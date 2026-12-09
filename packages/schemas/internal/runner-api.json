@@ -128,6 +128,15 @@
               "message": {"type": "string"}
             }
           }
+        },
+        "blocked": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["projection", "error"],
+            "properties": {"projection": {"type": "string"}, "error": {"type": "string"}}
+          },
+          "description": "Candidates named that it left out: every extraction the latest sweep made of each failed, the first error saying why."
         }
       }
     },

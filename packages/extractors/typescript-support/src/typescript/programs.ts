@@ -199,15 +199,16 @@ function unresolvedText(root: string, items: readonly Unresolved[]): string {
 }
 
 /**
- * Why analysis failed: `errors`, with what to do about them; `scoped` when entry points limit the program; and the
+ * Why analysis failed: `errors`, with what to do about them; `scoped` when entry points limit the program; the
  * types the public API uses that didn't resolve, which TypeScript may not report (it doesn't check a declaration file
- * under `skipLibCheck`).
+ * under `skipLibCheck`); and, of `errors`, those that fail the API (`fatal`, all of them unless given).
  */
 export function analysisFailure(
   root: string,
   errors: readonly ts.Diagnostic[],
   scoped: boolean,
   unresolvedTypes: readonly Unresolved[] = [],
+  fatal: readonly ts.Diagnostic[] = errors,
 ): Error {
   const unresolved = errors.some(diagnostic => UNRESOLVED_MODULE.has(diagnostic.code))
   // Without entry points the program is everything the tsconfig includes, so its tests and scripts fail it too.
@@ -226,8 +227,13 @@ export function analysisFailure(
         ]),
   ].join(' ')
   return new ExtractorFailure(
-    failureSummary(errors.length, unresolved, unresolvedTypes.length),
-    firstError(root, errors, unresolvedTypes),
+    // The summary and first error are of what fails the API (`fatal`), not errors elsewhere listed beside them.
+    failureSummary(
+      fatal.length,
+      fatal.some(diagnostic => UNRESOLVED_MODULE.has(diagnostic.code)),
+      unresolvedTypes.length,
+    ),
+    firstError(root, fatal, unresolvedTypes),
     `TypeScript analysis failed. Fix the project or select \`inputs.tsconfig\` or \`inputs.entrypoints\`. ${guidance}\n${diagnosticText(root, errors)}`,
   )
 }

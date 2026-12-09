@@ -42,12 +42,26 @@ pub fn mark<'a>(row: &mut Value, tally: &Tally, cells: impl IntoIterator<Item = 
 /// Of `rows`, the ready candidates whose every extraction (of `cells`) failed, with their first errors. How often changes
 /// touch them doesn't matter to that.
 pub fn among(rows: &[Value], cells: &[Value]) -> Vec<(String, String)> {
-    rows.iter()
+    let ready: Vec<String> = rows
+        .iter()
         .filter(|row| row["status"] == "ready")
-        .filter_map(|row| row["projection"].as_str())
+        .filter_map(|row| row["projection"].as_str().map(str::to_owned))
+        .collect();
+    of(&ready, cells)
+}
+
+/// Of `ids`, those whose every extraction (of `cells`) failed, with their first errors: none for one `cells` doesn't
+/// hold.
+pub fn of(ids: &[String], cells: &[Value]) -> Vec<(String, String)> {
+    ids.iter()
         .filter(|id| super::signal::tally(id, cells, None).signal == Signal::Blocked)
-        .map(|id| (id.to_owned(), first_error(id, cells).unwrap_or_default()))
+        .map(|id| (id.clone(), first_error(id, cells).unwrap_or_default()))
         .collect()
+}
+
+/// What adopting says of a blocked candidate it skips.
+pub fn not_adopted(id: &str, error: &str) -> String {
+    format!("{id} isn't adopted: every extraction of it failed, so it can't run here as proposed. The first error: {error}")
 }
 
 /// A blocked candidate's lines in a sweep's text: its first error, what that means, and what it said around it.

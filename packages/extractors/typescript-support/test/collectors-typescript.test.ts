@@ -1819,7 +1819,7 @@ test('an unresolved type TypeScript reports no error for is named, with where it
         'package.json': JSON.stringify({name: 'library', types: './index.d.ts'}),
         'tsconfig.json': JSON.stringify({
           compilerOptions: {strict: true, types: [], skipLibCheck: true, module: 'ESNext', moduleResolution: 'Bundler'},
-          include: ['index.d.ts', 'shape.d.ts'],
+          include: ['index.d.ts', 'shape.d.ts', 'check.ts'],
         }),
         'index.d.ts': [
           'import type {Thing} from "not-installed";',
@@ -1827,13 +1827,18 @@ test('an unresolved type TypeScript reports no error for is named, with where it
           'export declare function make(options: Missing): {thing: Thing};',
         ].join('\n'),
         'shape.d.ts': 'export declare const shape: {inner: Gone};',
+        // An error the API doesn't reach: listed with the rest, but never the report's summary or first error.
+        'check.ts': 'export const count: number = "one"',
       },
       'typescript-public-api',
     ),
   )
   await assert.rejects(failure, (error: HelperFailure) => {
+    assert.ok(error.report, 'a failure report')
+    const {summary, first} = error.report.failure
+    assert.equal(summary, "3 types the public API uses didn't resolve; install the dependencies that declare them")
     // TypeScript reported none of them, so the report's first error is the first that didn't resolve, where it is.
-    assert.deepEqual(error.report?.failure.first, {message: "The type `Missing` didn't resolve", path: 'index.d.ts', line: 3})
+    assert.deepEqual(first, {message: "The type `Missing` didn't resolve", path: 'index.d.ts', line: 3})
     assert.match(error.message, /TypeScript analysis failed/u)
     assert.match(error.message, /Types the public API uses didn't resolve: .*\x60Missing\x60 \(index\.d\.ts:3\)/u)
     assert.match(error.message, /\x60Thing\x60 \(index\.d\.ts:3\)/u)

@@ -179,6 +179,11 @@ export const AdoptResponseSchema = Type.Object({
     ),
   ),
   skipped: Type.Optional(Type.Array(BookmarkSkipSchema)),
+  blocked: Type.Optional(
+    Type.Array(Type.Object({projection: Type.String(), error: Type.String()}), {
+      description: 'Candidates named that it left out: every extraction the latest sweep made of each failed, the first error saying why.',
+    }),
+  ),
 })
 
 /** `GET /api/explore`. */

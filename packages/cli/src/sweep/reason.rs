@@ -15,6 +15,25 @@ pub(super) fn context<'a>(cell: &'a Value, reason: &str) -> Vec<&'a str> {
     }
 }
 
+/// Why a swept extraction failed, chosen when it failed from all of its `stderr`: the extractor's own report of its
+/// failure, with what the runner knows about the run; else, when it `exited` unsuccessfully, the line [`failure_reason`]
+/// picks, with what the runner knows unless that is the runner's own reason (`error`), which says it already; else a
+/// timeout, cancellation or output limit, `error` itself.
+pub(super) fn chosen(failure: &anyhow::Error, exited: bool, error: &Value, stderr: &str) -> String {
+    if let Some(reported) = crate::runtime::reported_failure(failure) {
+        return reported;
+    }
+    if !exited {
+        return error.as_str().unwrap_or_default().to_owned();
+    }
+    let reason = failure_reason(&serde_json::json!({"error": error, "stderr": stderr}));
+    if *error == reason.as_str() {
+        reason
+    } else {
+        crate::runtime::with_circumstances(failure, reason)
+    }
+}
+
 /// Lines of a failed cell's stderr shown under its reason, at most.
 const CONTEXT_LINES: usize = 4;
 

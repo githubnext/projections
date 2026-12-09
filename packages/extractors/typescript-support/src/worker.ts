@@ -133,8 +133,12 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  // A failure it understood is reported on stdout too, where the extractor reads it (an SDK's `fail`).
-  if (error instanceof ExtractorFailure) process.stdout.write(error.report())
   // Loaded application code may hold the process open; the failure is final once reported.
-  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`, () => process.exit(1))
+  const explain = (): void => {
+    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`, () => process.exit(1))
+  }
+  // A failure it understood is reported on stdout too, where the extractor reads it (an SDK's `fail`): whole, before
+  // the process exits.
+  if (error instanceof ExtractorFailure) process.stdout.write(error.report(), explain)
+  else explain()
 })

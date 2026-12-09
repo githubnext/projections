@@ -137,12 +137,19 @@ pub fn reported(stderr: &str) -> Option<String> {
 /// such line is where a compiler's errors start, where the last line is often the end of a nested explanation.
 pub fn located_line(line: &str) -> bool {
     static LOCATED: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        regex::Regex::new(r"^(?:[A-Za-z]:)?[\w./\\@~+-]*\.\w+(?::\d+(?::\d+)?|\(\d+(?:,\s*\d+)*\))(?::|\s+-)?\s+(\S.*)$")
-            .expect("a valid pattern")
+        // A path may hold brackets, parentheses and spaces (`src/[id]/page.tsx`, `app/(shop)/my page.tsx`).
+        regex::Regex::new(
+            r"^(?:[A-Za-z]:)?[\w./\\@~+\-\[\]()][\w./\\@~+\-\[\]() ]*\.\w+(?::\d+(?::\d+)?|\(\d+(?:,\s*\d+)*\))(?::|\s+-)?\s+(\S.*)$",
+        )
+        .expect("a valid pattern")
     });
     // The severity that follows the location, not a word in its path or message (`src/warning.ts`).
     static WARNING: std::sync::LazyLock<regex::Regex> =
         std::sync::LazyLock::new(|| regex::Regex::new(r"^(?:(?i:warning)\b|\w*Warning:)").expect("a valid pattern"));
+    // A stack frame names a location too, but where the error passed through, not what it is.
+    if line.starts_with("at ") {
+        return false;
+    }
     LOCATED
         .captures(line)
         .and_then(|captures| captures.get(1))
@@ -368,6 +375,18 @@ done";
         assert!(!super::located_line("/app/x.js:3:9"));
         // A warning is told by the severity after its location, not by a word in its path or message.
         assert!(super::located_line("src/warning.ts:3: TS2304: Cannot find name 'warning'."));
+        assert!(super::located_line("src/[id]/page.tsx:3: TS2304: Cannot find name 'x'."));
+        assert!(super::located_line(
+            "app/(shop)/my page.tsx:4:2 - error TS2322: Type 'string' is not assignable."
+        ));
+        assert!(super::located_line(
+            "src/App.cs(12,7): error CS0103: The name 'Strings' does not exist"
+        ));
+        assert!(!super::located_line("at render (src/app.js:1:2) in the loop"));
+        assert_eq!(
+            super::reported("Building pages\nsrc/[id]/page.tsx:3: TS2304: Cannot find name 'x'.\nDone").unwrap(),
+            "src/[id]/page.tsx:3: TS2304: Cannot find name 'x'."
+        );
         assert!(!super::located_line(
             "src/a.ts(3,5): warning TS6133: 'x' is declared but never read."
         ));

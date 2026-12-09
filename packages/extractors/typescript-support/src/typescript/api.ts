@@ -98,7 +98,7 @@ export function publicApi(project: Project): Warned<Extraction> {
     diagnostic.file === undefined || diagnostic.file.fileName.endsWith('.json') || declaring.has(relative(diagnostic.file.fileName))
   const fatal = project.errors.filter(inApi)
   if (unresolved.length || fatal.length) {
-    throw analysisFailure(project.root, [...fatal, ...project.errors.filter(error => !inApi(error))], scoped, unresolved)
+    throw analysisFailure(project.root, [...fatal, ...project.errors.filter(error => !inApi(error))], scoped, unresolved, fatal)
   }
   const limitations = [
     'Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.',

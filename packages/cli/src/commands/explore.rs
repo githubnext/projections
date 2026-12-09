@@ -209,11 +209,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             let rows = rows.into_inner().unwrap();
             // A candidate whose every extraction failed can't run here as proposed: writing it would only fail later.
             blocked = sweep::blocked::among(&rows, &cells);
-            for (id, error) in &blocked {
-                notes.push(format!(
-                    "{id} isn't adopted: every extraction of it failed, so it can't run here as proposed. The first error: {error}"
-                ));
-            }
+            notes.extend(blocked.iter().map(|(id, error)| sweep::blocked::not_adopted(id, error)));
             for row in rows {
                 let id = row["projection"].as_str().unwrap_or_default();
                 if untouched(id) || blocked.iter().any(|(blocked, _)| blocked == id) {

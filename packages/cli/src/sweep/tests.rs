@@ -1985,7 +1985,7 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
     assert!(row.get("signal").is_none(), "{row}");
     assert_eq!((row["sampled"].clone(), row["failedOutsideHints"].clone()), (json!(0), json!(1)));
     assert_eq!(
-        super::blocked::among(&[json!({"projection": "p", "status": "ready"})], &[only.clone()]).len(),
+        super::blocked::among(&[json!({"projection": "p", "status": "ready"})], std::slice::from_ref(&only)).len(),
         1
     );
     let advice = super::wording::advice(&[(&row, Some(failed))]);
@@ -2270,4 +2270,25 @@ fn comparing_a_change_again_holds_only_its_comparison() {
         super::run::comparison_with(&runner, "api", change, &cache).unwrap();
         assert_eq!(cache.len(), 0);
     }
+}
+
+#[test]
+fn what_the_run_borrowed_is_said_once_after_the_reason() {
+    let borrowed = "This commit's lockfiles differ from the working tree's (package-lock.json), and it used the working tree's packages.";
+    let failed = |stderr: &str| {
+        anyhow::Error::from(crate::runtime::ProcessFailure::exited(
+            "node",
+            "node exited with exit status: 1",
+            stderr,
+            false,
+        ))
+        .context(crate::runtime::Circumstance(borrowed.to_owned()))
+    };
+    // A line of stderr chosen as the reason: what the run borrowed follows it.
+    let located = super::run::failure(&failed("Loading\nsrc/a.ts:3: TS2304: Cannot find name 'x'.\n"));
+    assert_eq!(located["reason"], format!("src/a.ts:3: TS2304: Cannot find name 'x'. {borrowed}"));
+    // The runner's own reason, which says it already: once.
+    let plain = super::run::failure(&failed("cannot read the schema\n"));
+    assert_eq!(plain["reason"], plain["error"]);
+    assert_eq!(plain["reason"].as_str().unwrap().matches(borrowed).count(), 1, "{plain}");
 }

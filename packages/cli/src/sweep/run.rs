@@ -520,14 +520,7 @@ pub(super) fn failure(error: &anyhow::Error) -> Value {
         // The extractor's own report of its failure is the reason. Else the first error can come before the tail a
         // cell keeps, so the reason is chosen from all of it; a timeout, cancellation or output limit is the reason
         // itself.
-        failure["reason"] = match crate::runtime::reported_failure(error) {
-            Some(reported) => json!(reported),
-            None if exited => json!(crate::runtime::with_circumstances(
-                error,
-                super::failure_reason(&json!({"error": failure["error"], "stderr": stderr}))
-            )),
-            None => failure["error"].clone(),
-        };
+        failure["reason"] = json!(super::reason::chosen(error, exited, &failure["error"], stderr));
         failure["stderr"] = json!(tail(stderr, STDERR_TAIL));
     }
     failure

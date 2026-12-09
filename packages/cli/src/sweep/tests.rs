@@ -1737,6 +1737,57 @@ fn results_adopt_adds_come_first_and_never_outgrow_one_sweep() {
 }
 
 #[test]
+fn a_sample_takes_peoples_changes_before_bots_and_bots_fill_the_rest() {
+    use super::sample::{Sampling, Touched, pool};
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let git = repository(root);
+    let release = "--author=github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>";
+    // Oldest first: a person's change, a release bot's version bumps either side of another person's, and a
+    // Dependabot pull request a maintainer merged, which is still the bot's.
+    git(&["commit", "-q", "--allow-empty", "-m", "Reshape the schema (#1)"]);
+    git(&["commit", "-q", "--allow-empty", release, "-m", "chore: release v11.36.0"]);
+    git(&["checkout", "-q", "-b", "dependabot/npm_and_yarn/zod-3.24.0"]);
+    let dependabot = "--author=dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>";
+    git(&["commit", "-q", "--allow-empty", dependabot, "-m", "Bump zod from 3.23.0 to 3.24.0"]);
+    git(&["checkout", "-q", "main"]);
+    let merged = "Merge pull request #3 from acme/dependabot/npm_and_yarn/zod-3.24.0";
+    git(&["merge", "-q", "--no-ff", "dependabot/npm_and_yarn/zod-3.24.0", "-m", merged]);
+    git(&["commit", "-q", "--allow-empty", "-m", "Add the routes (#4)"]);
+    git(&["commit", "-q", "--allow-empty", release, "-m", "chore: release v11.36.1"]);
+    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    let pool = pool(&runner, root, 20, None).unwrap();
+    // Newest first: the release, the routes, the merge, the release, the schema.
+    assert_eq!(pool.bots, [true, false, true, true, false]);
+    let every = |id: &str| {
+        let hits = vec![true; pool.commits.len()];
+        (
+            id.to_owned(),
+            Touched {
+                hits,
+                ..Default::default()
+            },
+        )
+    };
+    let touched = std::collections::HashMap::from([every("api")]);
+    let people = [pool.commits[1].clone(), pool.commits[4].clone()];
+    // Evenly spread, two slots took the newest and the oldest, a release among them; now both people's changes.
+    assert_eq!(Sampling::new(&pool, &touched, 2).samples["api"].commits, people);
+    // Bots' changes fill the slots people's leave, spread across theirs, newest first as the pool is.
+    let filled = Sampling::new(&pool, &touched, 4).samples["api"].commits.clone();
+    let expected: Vec<String> = [0, 1, 3, 4].map(|index| pool.commits[index].clone()).to_vec();
+    assert_eq!(filled, expected);
+    // A projection only bots' changes touch still samples theirs.
+    let bots_only = Touched {
+        hits: pool.bots.clone(),
+        ..Default::default()
+    };
+    let touched = std::collections::HashMap::from([("dependencies".to_owned(), bots_only)]);
+    let sampled = Sampling::new(&pool, &touched, 2).samples["dependencies"].commits.clone();
+    assert_eq!(sampled, [pool.commits[0].clone(), pool.commits[3].clone()]);
+}
+
+#[test]
 fn each_projection_samples_the_changes_that_touch_it_and_is_judged_by_both_rates() {
     use super::sample::{Pool, Sampling, Touch};
     use super::signal::{Signal, tally};
@@ -1745,6 +1796,7 @@ fn each_projection_samples_the_changes_that_touch_it_and_is_judged_by_both_rates
         commits: commits.clone(),
         files: vec![Vec::new(); 10],
         held: 10,
+        bots: Vec::new(),
     };
     let touched = |hits: Vec<bool>| super::sample::Touched {
         hits,
@@ -2151,6 +2203,7 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
         commits: commits.clone(),
         files: vec![Vec::new(); 30],
         held: 30,
+        bots: Vec::new(),
     };
     let hits: Vec<bool> = (0..30).map(|index| index % 3 == 0).collect();
     let touched = std::collections::HashMap::from([

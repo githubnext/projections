@@ -12,9 +12,10 @@
 //! every projection, and at most [`DEFAULT_CONCURRENCY`] extractor processes
 //! run at once.
 //!
-//! Bot changes ([`bots`]) and changes that only move versions ([`versions`]) are swept like
-//! any other; they only count for less, or not at all, when projections are
-//! ranked ([`signal`]). Neither changes an extraction, a comparison or a picture.
+//! Bot changes ([`bots`]) are sampled only after people's ([`humans`]), and
+//! changes that only move versions ([`versions`]) like any other. Swept, both
+//! count for less, or not at all, when projections are ranked ([`signal`]).
+//! Neither changes an extraction, a comparison or a picture.
 
 use crate::runtime::Runner;
 use anyhow::Result;
@@ -27,6 +28,7 @@ mod cache;
 mod constants;
 pub mod counts;
 pub mod footprint;
+mod humans;
 mod lines;
 mod log;
 pub mod needs;

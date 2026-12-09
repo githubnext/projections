@@ -233,7 +233,7 @@ export const SweepProjectionSchema = define(
       sampled: Type.Optional(
         annotated(Count, {
           description:
-            'The changes it sampled from those `touching` it, spread across them: all of them when fewer than `--last`, none when no change touched it.',
+            "The changes it sampled from those `touching` it: people's first, spread across them, and bots' only in the slots left (all of them when fewer than `--last`), none when no change touched it.",
         }),
       ),
       outsideHints: Type.Optional(

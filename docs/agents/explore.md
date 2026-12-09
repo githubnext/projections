@@ -88,11 +88,12 @@ The sweep reports how often each projection changed across those pull requests
 and distinguishes noisy ones (changing on nearly every pull request) from
 structural ones (showing up only when a change reshapes something). Dependency
 bumps count for less: a pull request from Renovate, Dependabot or a release bot
-counts a quarter as much. In the built-in dependency and GitHub Actions
-projections, whose definitions name their version attributes, a change that only
-moves versions, transitive lockfile entries included, doesn't count. Neither
-changes what a projection extracts or draws, only how the sweep ranks it. Pass
-`--json` if you want structured output for scripts or tools.
+is tried only when fewer changes by people touch a projection than the sweep
+samples, and counts a quarter as much. In the built-in dependency and GitHub
+Actions projections, whose definitions name their version attributes, a change
+that only moves versions, transitive lockfile entries included, doesn't count.
+Neither changes what a projection extracts or draws, only how the sweep ranks
+it. Pass `--json` if you want structured output for scripts or tools.
 
 A monorepo can hold dozens of projects. Where a projection can show them all in
 one picture, explore proposes it once: your TypeScript packages' public APIs are
@@ -148,10 +149,11 @@ it is never `ready` and `quiet`, and `adopt` skips it.
 In a busy repository, the last 20 changes might cover only a few hours, so every
 projection looks quiet. Pass `--since` to widen the window:
 `projections explore --sweep --since 30d` gives each projection up to 20 of the
-changes from the last 30 days that touch its files, spaced evenly across them
-(or pass a date, like `--since 2026-11-01`). The sweep resolves the window once,
-when it starts, and says where it starts. `projections adopt` then looks for
-each projection's bookmarks across the very changes it sampled.
+changes from the last 30 days that touch its files, people's before bots',
+spaced evenly across them (or pass a date, like `--since 2026-11-01`). The sweep
+resolves the window once, when it starts, and says where it starts.
+`projections adopt` then looks for each projection's bookmarks across the very
+changes it sampled.
 
 Any projection whose extractor executes repository code (including some
 built-ins that invoke your toolchain) is listed in the output but skipped until

@@ -382,8 +382,7 @@ impl Runner {
             &output.stderr,
         );
         let bytes = output.stdout.len() as u64;
-        let (stdout, warnings) = super::limits::without_warnings(output.stdout);
-        let extraction = super::limits::decode(definition, stdout)?;
+        let (extraction, warnings) = super::limits::decode(definition, &output.stdout)?;
         let entities = extraction["entities"].as_array().map_or(0, Vec::len) as u64;
         super::sizes::record(self, definition, bytes, entities);
         Ok((extraction, warnings))
@@ -411,8 +410,7 @@ impl Runner {
         let written = bytes.len() as u64;
         let text = String::from_utf8(bytes).with_context(|| format!("{} is not UTF-8", path.display()))?;
         // As an extractor's output is read when it runs: the warnings beside it go among the limitations.
-        let (text, warnings) = super::limits::without_warnings(text);
-        let extraction = engine("decode", json!({"json": text}))?;
+        let (extraction, warnings) = super::extractor_output::read(&text)?;
         let mut document = self
             .supplied_within(id, vec![(extraction, path.to_path_buf(), Some(written))])?
             .remove(0)?;

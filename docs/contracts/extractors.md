@@ -294,6 +294,15 @@ extraction's limitations (`The extractor warned: …`). The SDKs do all of this:
 exits), `Context::warn` and `fail` in Rust and `Request.Warn` and `Fail` in Go
 (returned as the error, which `main`/`Main` writes as the report).
 
+The protocol reserves the top-level names `failure` and `warnings` in what an
+extractor writes: neither is a field of an extraction in any schema, and the
+Engine rejects an extraction that has one, so a schema's own warnings or
+failures go in `metadata` or an item's `data`. The runner parses the extractor's
+stdout as JSON once, takes these from the parsed top-level object (whatever way
+the key is spelled, `"warn\u0069ngs"` included), and gives the Engine the rest
+as the extraction. A `failure` in the output of an extractor that exited
+successfully is an error.
+
 ## An absent subject
 
 If what the projection describes doesn't exist at the revision, emit an absent

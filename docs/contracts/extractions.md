@@ -3,10 +3,12 @@
 An extraction is the snapshot an extractor produces for a single revision. Every
 extraction includes `protocolVersion: 0`, a domain `schema`, `entities`, and
 `relationships`, along with optional `volatile`, `missingInputs`, `presence`,
-and `metadata` fields. The seven domain schemas are `graph/v0`, `dag/v0`,
-`treemap/v0`, `metrics/v0`, `api/v0`, `database/v0`, and `architecture/v0`.
-Extractor IDs are just names—they are not an engine-owned catalog or extension
-boundary.
+and `metadata` fields; `failure` and `warnings` are reserved for what the
+extractor protocol carries beside an extraction (see
+[failures and warnings](extractors.md#failures-and-warnings)) and are never its
+fields. The seven domain schemas are `graph/v0`, `dag/v0`, `treemap/v0`,
+`metrics/v0`, `api/v0`, `database/v0`, and `architecture/v0`. Extractor IDs are
+just names—they are not an engine-owned catalog or extension boundary.
 
 `missingInputs` records any declared inputs (repository-relative files, folders,
 or globs) that do not exist at the examined revision—for instance, an older

@@ -126,28 +126,6 @@ pub(super) fn output_advice(definition: &Value, error: anyhow::Error) -> anyhow:
     }
 }
 
-/// What an extractor wrote to stdout without the `warnings` it reported beside its extraction, and those warnings
-/// (see docs/contracts/extractors.md#failures-and-warnings), which the Engine, reading only the extraction, would reject.
-/// Output that holds none, or that the Engine's strict parser rejects (the Engine then says why), is left as it is.
-pub(super) fn without_warnings(stdout: String) -> (String, Vec<projections_extractor_sdk::Diagnostic>) {
-    // Parsing twice costs a large extraction's time, so only output that may hold them is parsed here.
-    if !stdout.contains("\"warnings\"") || stdout.len() > MAX_OUTPUT_BYTES as usize {
-        return (stdout, Vec::new());
-    }
-    let Ok(mut value) = projections_engine::parse_json(&stdout) else {
-        return (stdout, Vec::new());
-    };
-    let Some(object) = value.as_object_mut().filter(|object| object.contains_key("warnings")) else {
-        return (stdout, Vec::new());
-    };
-    let warnings = projections_extractor_sdk::take_warnings(object);
-    // The strict parser has checked its keys and numbers, so the text written again says the same.
-    match serde_json::to_string(&value) {
-        Ok(text) => (text, warnings),
-        Err(_) => (stdout, Vec::new()),
-    }
-}
-
 /// A warning an extractor reported, as a limitation of its extraction.
 pub(super) fn warned(warning: &projections_extractor_sdk::Diagnostic) -> String {
     format!("The extractor warned: {warning}")
@@ -160,39 +138,38 @@ pub(super) fn record_warnings(document: &mut Value, warnings: &[projections_extr
     }
 }
 
-/// The extraction the extractor wrote, decoded by the Engine, within the
+/// The extraction the extractor wrote, read by the Engine ([`super::extractor_output`]) with its warnings, within the
 /// definition's entity limit; an extraction over it says which setting to raise.
-pub(super) fn decode(definition: &Value, stdout: String) -> Result<Value> {
-    let mut response = projections_engine::handle(&serde_json::to_vec(&json!({
-        "version": projections_engine::ABI_VERSION, "operation": "decode", "json": stdout,
-    }))?);
-    if response["ok"] != true {
-        let entities = response["diagnostics"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|diagnostic| diagnostic["code"] == "entity-limit" && diagnostic["path"] == "/entities");
-        // "Collection has N items, more than the M allowed"
-        let count = entities.and_then(|diagnostic| {
-            diagnostic["message"]
-                .as_str()?
-                .strip_prefix("Collection has ")?
-                .split(' ')
-                .next()?
-                .parse()
-                .ok()
-        });
-        if let Some(message) = count.and_then(|count| entities_error(definition, count)) {
-            bail!(message);
-        }
-        bail!("Engine rejected input: {}", response["diagnostics"]);
-    }
-    let extraction = response["result"].take();
+pub(super) fn decode(definition: &Value, stdout: &str) -> Result<(Value, Vec<projections_extractor_sdk::Diagnostic>)> {
+    let (extraction, warnings) = super::extractor_output::read(stdout).map_err(|error| entities_advice(definition, error))?;
     let count = extraction["entities"].as_array().map_or(0, Vec::len) as u64;
     if let Some(message) = entities_error(definition, count) {
         bail!(message);
     }
-    Ok(extraction)
+    Ok((extraction, warnings))
+}
+
+/// An extraction the Engine rejected for having more entities than it allows, as the setting that raises the limit;
+/// any other rejection as it is.
+fn entities_advice(definition: &Value, error: anyhow::Error) -> anyhow::Error {
+    let diagnostics = crate::diagnostics::engine_diagnostics(&error).unwrap_or_default();
+    let entities = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic["code"] == "entity-limit" && diagnostic["path"] == "/entities");
+    // "Collection has N items, more than the M allowed"
+    let count = entities.and_then(|diagnostic| {
+        diagnostic["message"]
+            .as_str()?
+            .strip_prefix("Collection has ")?
+            .split(' ')
+            .next()?
+            .parse()
+            .ok()
+    });
+    match count.and_then(|count| entities_error(definition, count)) {
+        Some(message) => anyhow::anyhow!(message),
+        None => error,
+    }
 }
 
 /// A new log for an extraction of `definition`'s stderr, in this runner's

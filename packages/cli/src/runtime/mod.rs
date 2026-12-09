@@ -13,6 +13,7 @@ mod document;
 mod entries;
 mod environment;
 mod extract;
+mod extractor_output;
 mod files_access;
 mod freshness;
 mod identity;

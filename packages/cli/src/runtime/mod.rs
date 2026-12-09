@@ -1,6 +1,7 @@
 //! The runner: finds projection definitions at revisions, extracts them
 //! where it is cheapest and still trustworthy, and compares the results.
 
+mod apart;
 mod batch;
 mod build_outputs;
 mod capture;

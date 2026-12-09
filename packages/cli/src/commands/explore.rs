@@ -120,7 +120,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     // The candidates found blocked, with their first errors: by the latest sweep, whatever adopt sweeps itself, then by
     // adopt's own sweep of those it sweeps.
     let mut blocked: Vec<(String, String)> = sweep::results::latest(&runner)
-        .map(|results| results.blocked)
+        .map(|results| results.blocked_here())
         .unwrap_or_default()
         .into_iter()
         .filter(|(id, _)| args.projections.contains(id))

@@ -46,9 +46,11 @@ pub struct Results {
     pub cli_version: String,
     /// Each projection's digest and its cells, by ID.
     pub projections: BTreeMap<String, Kept>,
-    /// The projections, pure or not, whose every extraction failed when last swept, with their first errors: `adopt`
-    /// skips them ([`super::blocked`]) until a sweep finds otherwise.
-    pub blocked: BTreeMap<String, String>,
+    /// The projections, pure or not, whose every extraction failed when last swept, with their first errors, by the
+    /// project (its directory in the repository) they belong to and their ID: `adopt` skips them ([`super::blocked`])
+    /// until a sweep of that project finds otherwise. The file is the repository's, so another project's ID is another
+    /// candidate.
+    pub blocked: BTreeMap<String, BTreeMap<String, String>>,
     /// The projections the sweep these were just made from tried, whose `blocked` entries replace older ones. Never
     /// written to the file.
     pub swept: std::collections::BTreeSet<String>,
@@ -141,7 +143,10 @@ impl Results {
         Self {
             cli_version: cli_version().to_owned(),
             projections,
-            blocked: super::blocked::of(&ids, cells).into_iter().collect(),
+            blocked: BTreeMap::from([(
+                crate::project::prefix().to_owned(),
+                super::blocked::of(&ids, cells).into_iter().collect(),
+            )]),
             swept,
         }
     }
@@ -165,8 +170,12 @@ impl Results {
             }
             self.projections.insert(id, kept);
         }
-        self.blocked.retain(|id, _| !newer.swept.contains(id));
-        self.blocked.extend(newer.blocked);
+        for (project, blocked) in newer.blocked {
+            let mine = self.blocked.entry(project).or_default();
+            mine.retain(|id, _| !newer.swept.contains(id));
+            mine.extend(blocked);
+        }
+        self.blocked.retain(|_, blocked| !blocked.is_empty());
         self
     }
 
@@ -227,7 +236,15 @@ impl Results {
             .as_object()
             .into_iter()
             .flatten()
-            .filter_map(|(id, error)| Some((id.clone(), error.as_str()?.to_owned())))
+            .map(|(project, blocked)| {
+                let blocked = blocked.as_object().into_iter().flatten();
+                (
+                    project.clone(),
+                    blocked
+                        .filter_map(|(id, error)| Some((id.clone(), error.as_str()?.to_owned())))
+                        .collect(),
+                )
+            })
             .collect();
         Some(Self {
             cli_version: value["cliVersion"].as_str()?.to_owned(),
@@ -332,4 +349,11 @@ pub fn notes(reuse: &[Reuse], results: Option<&Results>) -> Vec<String> {
         });
     }
     notes
+}
+
+impl Results {
+    /// The candidates of this project (`crate::project::prefix`) found blocked, with their first errors.
+    pub fn blocked_here(&self) -> BTreeMap<String, String> {
+        self.blocked.get(crate::project::prefix()).cloned().unwrap_or_default()
+    }
 }

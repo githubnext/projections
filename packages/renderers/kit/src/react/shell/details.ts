@@ -1,8 +1,9 @@
 // The renderer's own details of the selection (`MountOptions.details`), sent to the host as they change.
 import {useEffect, useMemo, useRef} from 'react'
 import type {RendererClient} from '@githubnext/projections-renderer-sdk/client'
-import type {ControlValue, RendererDetails} from '@githubnext/projections-renderer-sdk/protocol'
+import type {ControlValue, InitPayload, RendererDetails} from '@githubnext/projections-renderer-sdk/protocol'
 import type {ComparisonModel} from '../../model.js'
+import type {DocumentModel} from './document.js'
 import type {DetailsOf} from './props.js'
 
 /** What `useDetailsReport` describes: the document, the selection and what the details may depend on. */
@@ -42,13 +43,41 @@ export function selectionDetails(details: DetailsOf | undefined, source: Details
   return {id: selected, sections: [...(details(row, context) ?? [])]}
 }
 
+/** What the shell gives `useDetailsReport`: its document, the `init` it has now, the selection and its pane. */
+export interface DetailsReportSource {
+  document: DocumentModel | undefined
+  init: InitPayload | undefined
+  selected: string | null
+  partOf: (id: string) => string | undefined
+  controls: Record<string, ControlValue>
+  /** The held pane this frame is, if it is one (`RendererProps.pane` in a comparison held still). */
+  held: 'before' | 'after' | undefined
+}
+
+/**
+ * What the details describe, from the shell's state: the model of the document `init` names (a reused frame's new
+ * `init` arrives a render before its model), and whether the frame speaks for the view: not a held Before pane.
+ */
+function detailsSource({document, init, selected, partOf, controls, held}: DetailsReportSource): DetailsSource {
+  const model = document?.init === init ? document?.model : undefined
+  return {
+    model: model instanceof Error ? undefined : model,
+    selected,
+    partOf,
+    controls,
+    rendererName: init?.projection.renderer,
+    speaks: held !== 'before',
+  }
+}
+
 /**
  * Sends the host the renderer's own details of the selection (`MountOptions.details`) whenever they change: a new
- * selection, document or control value. Each is sent once per document; a selection the renderer has nothing for is sent with no
- * sections, so the host shows its own. A frame that doesn't speak for the view (`DetailsSource.speaks`) sends none.
+ * selection, document or control value. Each is sent once per document; a selection the renderer has nothing for is
+ * sent with no sections, so the host shows its own. A frame that doesn't speak for the view (`DetailsSource.speaks`)
+ * sends none.
  */
-export function useDetailsReport(client: RendererClient | undefined, details: DetailsOf | undefined, source: DetailsSource): void {
-  const {model, selected, partOf, controls, rendererName, speaks} = source
+export function useDetailsReport(client: RendererClient | undefined, details: DetailsOf | undefined, shell: DetailsReportSource): void {
+  const {model, selected, partOf, controls, rendererName, speaks} = detailsSource(shell)
   const described = useMemo(
     () => (speaks ? selectionDetails(details, {model, selected, partOf, controls, rendererName, speaks}) : undefined),
     [details, model, selected, partOf, controls, rendererName, speaks],

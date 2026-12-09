@@ -2,9 +2,16 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {stepEmphasis} from '@githubnext/projections-renderer-kit'
+import {stepEmphasis, stepWindows} from '@githubnext/projections-renderer-kit'
 // `npm test` compiles src/ (without the browser entry) to this cache directory first.
-import {implementationChange, matchRegistrations, nameBefore, rowChangeParts} from '../node_modules/.cache/test/registrations.js'
+import {
+  implementationChange,
+  matchRegistrations,
+  nameBefore,
+  registrationSlots,
+  rowChangeParts,
+} from '../node_modules/.cache/test/registrations.js'
+import {rowFrames, transitionListing} from '../node_modules/.cache/test/listing-transition.js'
 import {registrationsText} from '../node_modules/.cache/test/registration-text.js'
 import {collectionNotes} from '../node_modules/.cache/test/collection.js'
 import {createDiDiff, diListing, rowLifetime} from '../node_modules/.cache/test/diff-model.js'
@@ -511,4 +518,92 @@ test('a registration inserted above a row makes room over the step that moves it
   const [firstEnd] = stepEnds(scheduleSteps(model))
   assert.equal(shifted(firstEnd).dy, 0)
   assert.equal(inserted(firstEnd).opacity, 0)
+})
+
+test('a reorder pairs each registration with itself: no row is added or removed, the moved one moves', () => {
+  const reg = implementation => ({...entry(`registration:${implementation}`, implementation), link: `link:${implementation}`})
+  const [a, b] = [reg('A'), reg('B')]
+  assert.deepEqual(shape(matchRegistrations([a, b], [b, a])), [
+    ['B', 'unchanged'],
+    ['A', 'unchanged'],
+  ])
+  assert.deepEqual(
+    registrationSlots([a, b], [b, a]).map(slot => [slot.row.entry.implementation, slot.kind]),
+    [
+      ['A', 'moves-from'],
+      ['B', 'stays'],
+      ['A', 'moves-to'],
+    ],
+  )
+})
+
+/** A service's unit with these registrations, as `buildDiModel` composes it. */
+const unitWith = entries => ({
+  id: 'service:S',
+  serviceId: 'service:S',
+  service: 'IService',
+  implementation: entries.at(-1).implementation,
+  lifetime: 'transient',
+  registrations: entries.length,
+  entries: entries.map((item, position) => ({...item, position, count: entries.length, resolved: position === entries.length - 1})),
+  parts: [],
+})
+/** A step at `time` changing `rows`, with its kit windows (`stepWindows`), the way a schedule lays them out. */
+const stepAt = (time, entities, relationships = []) => ({time, radius: 0.12, entities, relationships, id: `step-${time}`, index: 0})
+
+/** No row is drawn over another while both are visible, at any moment, and none past the card's bottom. */
+function assertNeverOverlaps(before, after, steps, label) {
+  const rows = new Map()
+  for (const item of [...before, ...after]) {
+    rows.set(item.id, {
+      id: item.id,
+      status: 'unchanged',
+      before: before.includes(item) ? item : undefined,
+      after: after.includes(item) ? item : undefined,
+    })
+  }
+  const windows = new Map(steps.flatMap(step => [...step.entities, ...step.relationships].map(id => [id, stepWindows(step, rows)])))
+  const stepOf = id => steps.find(step => step.entities.includes(id) || step.relationships.includes(id))
+  const listing = transitionListing(unitWith(before), unitWith(after), 18, {
+    windowsOf: id => windows.get(id),
+    fallback: {time: 0.5, radius: 0.16},
+  })
+  for (let index = 0; index <= 200; index++) {
+    const progress = index / 200
+    const drawn = rowFrames(listing, true, progress, stepOf, {window: {time: 0.5, radius: 0.16}, row: 'service:S', local: progress})
+      .filter(row => row.opacity > 0.001)
+      .map(row => ({name: row.entry.implementation, top: row.text.top + row.dy, bottom: row.text.top + row.dy + row.text.extent}))
+      .toSorted((x, y) => x.top - y.top)
+    for (const [at, row] of drawn.entries()) {
+      const next = drawn[at + 1]
+      if (next) assert.ok(row.bottom <= next.top + 1e-6, `${label} at ${progress}: ${row.name} overlaps ${next.name}`)
+      assert.ok(row.bottom <= listing.layout.height - 18 + 1e-6, `${label} at ${progress}: ${row.name} passes the card's bottom`)
+    }
+  }
+}
+
+test('rows never overlap while one is replaced by a taller one, whatever order the steps come in', () => {
+  const reg = (implementation, ordinal) => ({
+    ...entry(`registration:${implementation}`, implementation),
+    link: `link:${implementation}:${ordinal}`,
+  })
+  const [a, b, c] = [reg('A', 0), reg('B', 1), reg('C', 2)]
+  const d = reg('DAVeryLongImplementationNameThatWrapsOntoMoreThanOneLine', 1)
+  const before = [a, b, c],
+    after = [a, d, c]
+  const removeB = ['registration:B'],
+    addD = [d.id]
+  assertNeverOverlaps(before, after, [stepAt(0.5, [...removeB, ...addD])], 'one step')
+  assertNeverOverlaps(before, after, [stepAt(0.3, removeB), stepAt(0.7, addD)], 'removal first')
+  assertNeverOverlaps(before, after, [stepAt(0.3, addD), stepAt(0.7, removeB)], 'addition first')
+})
+
+test('an insertion makes room before it arrives, even when its step comes before the shifted link', () => {
+  const [a, c] = [
+    {...entry('registration:A', 'A'), link: 'link:A'},
+    {...entry('registration:C', 'C'), link: 'link:C'},
+  ]
+  const b = {...entry('registration:B', 'BAVeryLongImplementationNameThatWrapsOntoMoreThanOneLine'), link: 'link:B'}
+  assertNeverOverlaps([a, c], [a, b, c], [stepAt(0.3, [b.id]), stepAt(0.7, [], ['link:C'])], 'addition first')
+  assertNeverOverlaps([a, c], [a, b, c], [stepAt(0.3, [], ['link:C']), stepAt(0.7, [b.id])], 'link first')
 })

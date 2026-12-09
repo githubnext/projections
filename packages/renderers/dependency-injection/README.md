@@ -139,17 +139,20 @@ implementation), so a part that changed tints its own slice with its own change
   differs between the revisions shows Before's struck through above After's, and
   a row whose registration is unchanged states its implementation's own change
   (`Renamed`). Each row is announced by its place in its own revision. The
-  transition lays each revision's rows out in its own order, room kept for the
-  longer of each value that differs, and the card is as tall as the taller, so
-  it never resizes. A row in both revisions moves from its place in Before to
-  its place in After over the step that changes its link to its service (the
-  link's `ordinal`), so a registration inserted above it first makes room; a row
-  one revision alone has fades in or out over its registration's step (hidden
-  from focus and hit testing until it arrives), each revision's text shows in
-  its half of the step, a removal is struck only while it is emphasized, and the
-  resolved note moves to the new last row. The card's form is shared by both
-  revisions, so it is marked `unionFormMark`, which `neutral-endpoints` lists as
-  exempt with its reason.
+  transition packs the rows of both revisions in their merged order, each taking
+  a share of its room at each moment, with the kit's step windows
+  (`stepWindows`): a departing row fades out, then its room closes; an arriving
+  row's room opens, then it fades in; a row out of order moves from its place in
+  Before to its place in After over its link's step. So a visible row never
+  overlaps another whatever order a comparator gives the steps, each endpoint
+  packs its own revision's rows, and an inserted registration's room opens in
+  the step that shifts the rows after it (their links' `ordinal`), so it makes
+  room before it arrives. The card is as tall as the packing ever reaches, so it
+  never resizes; a row not yet arrived is hidden from focus and hit testing,
+  each revision's text shows in its half of the step, a removal is struck only
+  while it is emphasized, and the resolved note moves to the new last row. The
+  card's form is shared by both revisions, so it is marked `unionFormMark`,
+  which `neutral-endpoints` lists as exempt with its reason.
 - A card in both revisions that gained or lost links stays neutral, its status
   in the modified hue, lists them under its name by the cards they point at
   (`− IPricing + IPriceCalculator`) and says so in its band

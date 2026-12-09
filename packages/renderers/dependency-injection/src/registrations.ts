@@ -30,51 +30,100 @@ export interface RegistrationRow {
 const shown = (entry: DiRegistration) => `${entry.lifetime}|${entry.scope ?? ''}|${entry.declaredLifetime ?? ''}`
 
 /**
- * The rows of a service's card, in registration order: one revision's registrations matched to the other's by the
- * comparison's identity (`DiRegistration.id`, the presented row), merged in order by the longest common subsequence of
- * the two revisions' registrations. An extractor identifies a registration by what it binds, not by its place (dotnet-di
- * since identity version 2), so a registration inserted in the middle is the only one added, and the card, the
- * comparison, its table and its text agree. A registration one revision alone has is added or removed; between two
- * matched rows, the removed come first, then the added. A matched pair is `modified` when its lifetime differs.
+ * Where a row stands in the merged order of a card's two revisions: in both, in the same order (`stays`); in one alone
+ * (`arrives`, `departs`); or in both but out of order (a reorder), once where Before has it (`moves-from`, a place it
+ * leaves) and once where After has it (`moves-to`, where it is drawn).
  */
-export function matchRegistrations(before: readonly DiRegistration[], after: readonly DiRegistration[]): RegistrationRow[] {
-  const keysBefore = before.map(entry => entry.id),
-    keysAfter = after.map(entry => entry.id)
-  // The longest common subsequence of before[i..] and after[j..], row by row.
-  const width = after.length + 1
-  const common = Array.from({length: (before.length + 1) * width}, () => 0)
-  const longest = (i: number, j: number) => common[i * width + j] ?? 0
-  for (let i = before.length - 1; i >= 0; i--) {
-    for (let j = after.length - 1; j >= 0; j--) {
-      common[i * width + j] = keysBefore[i] === keysAfter[j] ? longest(i + 1, j + 1) + 1 : Math.max(longest(i + 1, j), longest(i, j + 1))
+export type SlotKind = 'stays' | 'arrives' | 'departs' | 'moves-from' | 'moves-to'
+
+/** A place in a card's merged order, and the row that holds it. */
+export interface RegistrationSlot {
+  row: RegistrationRow
+  kind: SlotKind
+}
+
+/** The longest common subsequence of two lists of IDs. */
+function longestCommon(left: readonly string[], right: readonly string[]): string[] {
+  const width = right.length + 1
+  const common = Array.from({length: (left.length + 1) * width}, () => 0)
+  const at = (i: number, j: number) => common[i * width + j] ?? 0
+  for (let i = left.length - 1; i >= 0; i--) {
+    for (let j = right.length - 1; j >= 0; j--) {
+      common[i * width + j] = left[i] === right[j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1))
     }
   }
-  const rows: RegistrationRow[] = []
-  // The added of a gap wait for its next match, so its removed come first.
-  const pending: DiRegistration[] = []
-  const flush = () => {
-    for (const entry of pending.splice(0)) rows.push({key: `|${entry.id}`, after: entry, entry, status: 'added'})
+  const kept: string[] = []
+  for (let i = 0, j = 0; i < left.length && j < right.length;) {
+    if (left[i] === right[j]) {
+      kept.push(left[i] ?? '')
+      i++
+      j++
+    } else if (at(i + 1, j) >= at(i, j + 1)) i++
+    else j++
   }
+  return kept
+}
+
+/**
+ * A card's places in the merged order of its revisions' registrations. Registrations are paired by the comparison's
+ * identity (`DiRegistration.id`, the presented row) whatever their order: an extractor identifies a registration by
+ * what it binds, not its place (dotnet-di since identity version 2), so one inserted in the middle is the only one
+ * added, and the card, the comparison, its table and its text agree. The pairs in the same order in both revisions
+ * (the longest common subsequence) stay; a pair out of order moves, from its place in Before to its place in After; a
+ * registration one revision alone has arrives or departs. Between two places that stay, Before's come first, then
+ * After's.
+ */
+export function registrationSlots(before: readonly DiRegistration[], after: readonly DiRegistration[]): RegistrationSlot[] {
+  const beforeById = new Map(before.map(entry => [entry.id, entry]))
+  const afterById = new Map(after.map(entry => [entry.id, entry]))
+  const paired = (id: string): RegistrationRow | undefined => {
+    const [a, b] = [beforeById.get(id), afterById.get(id)]
+    return a && b
+      ? {key: `${id}|${id}`, before: a, after: b, entry: b, status: shown(a) === shown(b) ? 'unchanged' : 'modified'}
+      : undefined
+  }
+  const stable = new Set(
+    longestCommon(
+      before.filter(entry => afterById.has(entry.id)).map(entry => entry.id),
+      after.filter(entry => beforeById.has(entry.id)).map(entry => entry.id),
+    ),
+  )
+  const slots: RegistrationSlot[] = []
+  // After's places of a gap wait for the next place that stays, so Before's come first.
+  const pending: RegistrationSlot[] = []
+  const flush = () => slots.push(...pending.splice(0))
   let i = 0,
     j = 0
   while (i < before.length || j < after.length) {
     const a = before[i],
       b = after[j]
-    if (a && b && keysBefore[i] === keysAfter[j]) {
-      flush()
-      rows.push({key: `${a.id}|${b.id}`, before: a, after: b, entry: b, status: shown(a) === shown(b) ? 'unchanged' : 'modified'})
+    const moved = (id: string) => (stable.has(id) ? undefined : paired(id))
+    if (a && !stable.has(a.id)) {
+      const row = moved(a.id)
+      slots.push(row ? {row, kind: 'moves-from'} : {row: {key: `${a.id}|`, before: a, entry: a, status: 'removed'}, kind: 'departs'})
       i++
+    } else if (b && !stable.has(b.id)) {
+      const row = moved(b.id)
+      pending.push(row ? {row, kind: 'moves-to'} : {row: {key: `|${b.id}`, after: b, entry: b, status: 'added'}, kind: 'arrives'})
       j++
-    } else if (a && (!b || longest(i + 1, j) >= longest(i, j + 1))) {
-      rows.push({key: `${a.id}|`, before: a, entry: a, status: 'removed'})
+    } else {
+      // Both stay, and the places that stay stand in the same order in both revisions: the same pair.
+      flush()
+      const row = a ? paired(a.id) : undefined
+      if (row) slots.push({row, kind: 'stays'})
       i++
-    } else if (b) {
-      pending.push(b)
       j++
     }
   }
   flush()
-  return rows
+  return slots
+}
+
+/** A card's rows in merged order (see `registrationSlots`): each pair once, where After has it. */
+export function matchRegistrations(before: readonly DiRegistration[], after: readonly DiRegistration[]): RegistrationRow[] {
+  return registrationSlots(before, after)
+    .filter(slot => slot.kind !== 'moves-from')
+    .map(slot => slot.row)
 }
 
 /** The rows a card lists for a unit drawn in one revision only (added or removed whole): its own registrations. */
@@ -87,6 +136,12 @@ export function registrationRows(before: DiUnit | undefined, after: DiUnit | und
   if (before && after) return matchRegistrations(before.entries, after.entries)
   if (before) return ownRows(before, 'before')
   return after ? ownRows(after, 'after') : []
+}
+
+/** A card's places (see `registrationSlots`), or, for a card one revision alone has, its own rows, each staying. */
+export function cardSlots(before: DiUnit | undefined, after: DiUnit | undefined): RegistrationSlot[] {
+  if (before && after) return registrationSlots(before.entries, after.entries)
+  return registrationRows(before, after).map(row => ({row, kind: 'stays'}))
 }
 
 /** What a card that lists registrations says changed in them, in words: "Registration added", "Registrations changed". */

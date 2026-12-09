@@ -76,8 +76,15 @@ test('a selectable cell is drawn as the cell it would be, and passes the same ch
   const shot = async (selectable: boolean) => {
     await target.evaluate(shown => globalThis.showMatrix(1, shown), selectable)
     await target.evaluate(() => document.fonts.ready)
-    // Selection tints the selected cell: compare the grid with nothing selected but its geometry.
-    return target.locator('.pk-matrix-cell').evaluateAll(cells => cells.map(cell => JSON.stringify(cell.getBoundingClientRect())))
+    // Selection tints the selected cell: compare the grid with nothing selected but its geometry, its content's place
+    // in it and its alignment (a native button centres its text).
+    return target.locator('.pk-matrix-cell').evaluateAll(cells =>
+      cells.map(cell => {
+        const content = document.createRange()
+        content.selectNodeContents(cell)
+        return JSON.stringify([cell.getBoundingClientRect(), content.getBoundingClientRect(), getComputedStyle(cell).textAlign])
+      }),
+    )
   }
   const plain = await shot(false)
   expect(await shot(true)).toEqual(plain)

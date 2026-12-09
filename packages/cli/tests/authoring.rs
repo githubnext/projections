@@ -496,14 +496,30 @@ fn check_names_the_matching_sdk_tarball_this_machine_has() {
         step["message"].as_str().unwrap().to_owned()
     };
 
+    // A renderer init scaffolded from such a pack overrides the SDK too, which npm would hold to: the fix drops it.
+    manifest["overrides"]["@githubnext/projections-sdk"] = json!("file:vendor/githubnext-projections-sdk-0.3.6.tgz");
+    fs::write(root.join(path), manifest.to_string()).unwrap();
     let packs = tempfile::tempdir().unwrap();
     let packs = projections_extractor_sdk::canonical(packs.path()).unwrap();
     fs::write(packs.join(&file), "").unwrap();
     let message = warning(Path::new(env!("CARGO_BIN_EXE_projections")), Some(&packs));
     assert!(
         message.contains(&format!(
-            "so copy {} (the SDK tarball in PROJECTIONS_RENDERER_PACKAGES) into .github/projections/flags/renderer/vendor/, then run npm install ./vendor/{file} there",
+            "so copy {} (the SDK tarball in PROJECTIONS_RENDERER_PACKAGES) into .github/projections/flags/renderer/vendor/, then run npm pkg delete \"overrides.@githubnext/projections-sdk\" && npm install ./vendor/{file} there",
             packs.join(&file).display()
+        )),
+        "{message}"
+    );
+    manifest["overrides"].as_object_mut().unwrap().remove("@githubnext/projections-sdk");
+    fs::write(root.join(path), manifest.to_string()).unwrap();
+    // A relative directory with nothing packed yet is where this run found it, quoted for the shell.
+    let message = warning(Path::new(env!("CARGO_BIN_EXE_projections")), Some(Path::new("sdk packs")));
+    let relative = projections_extractor_sdk::canonical(root).unwrap().join("sdk packs");
+    assert!(
+        message.contains(&format!(
+            "so pack it into {0} first with npm pack --workspace packages/sdk --pack-destination '{0}' in the checkout this projections was built from, then copy {1} ",
+            relative.display(),
+            relative.join(&file).display()
         )),
         "{message}"
     );

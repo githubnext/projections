@@ -277,15 +277,21 @@ pub fn machine_specific_dependency(package: &Path, root: &Path, shown: &str) -> 
         .find_map(|specifier| place(specifier).map(|place| (specifier, place)))?;
     let path = specifier.trim_start_matches("file:");
     let file = path.rsplit(['/', '\\']).next().unwrap_or(path);
-    // npm refuses to install a dependency its override contradicts, so the fix drops the override.
-    let unoverride = if manifest["overrides"].get(RENDERER_PACKAGE).is_some() {
-        format!("npm pkg delete \"overrides.{RENDERER_PACKAGE}\" && ")
-    } else {
-        String::new()
-    };
+    let unoverride = unoverride(&manifest);
     Some(format!(
         "{shown} depends on {RENDERER_PACKAGE} at {specifier}, {place}, so it won't install from another clone, such as in CI: copy the tarball into {shown}/{VENDOR_DIRECTORY}/ and run {unoverride}npm install ./{VENDOR_DIRECTORY}/{file} there, or depend on a release's tarball (projections help init)"
     ))
+}
+
+/// The command that drops the renderer package's override of `@githubnext/projections-sdk`, with `&&` after it, when
+/// its manifest has one, as `init` writes for a pack in `PROJECTIONS_RENDERER_PACKAGES`: npm refuses to install a
+/// dependency its override contradicts, so a fix that installs another tarball drops it first. Empty otherwise.
+fn unoverride(manifest: &Value) -> String {
+    if manifest["overrides"].get(RENDERER_PACKAGE).is_some() {
+        format!("npm pkg delete \"overrides.{RENDERER_PACKAGE}\" && ")
+    } else {
+        String::new()
+    }
 }
 
 /// What needs fixing in the renderer package in `package`, in the repository
@@ -406,10 +412,15 @@ pub fn version_mismatch(package: &Path, shown: &str) -> Option<String> {
     let packed_here = version.contains("-dev.") && sdk == crate::NEXT_RELEASE;
     (sdk != VERSION && sdk != released(crate::VERSION) && !packed_here).then(|| {
         let install = this_matching_sdk().install(shown);
+        let manifest: Value = fs::read_to_string(package.join("package.json"))
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or(Value::Null);
         format!(
-            "{shown} uses {RENDERER_PACKAGE} {version}, but this projections is {}; they release together, so {}run npm install {} there (projections help init)",
+            "{shown} uses {RENDERER_PACKAGE} {version}, but this projections is {}; they release together, so {}run {}npm install {} there (projections help init)",
             crate::VERSION,
             install.first.map_or_else(String::new, |first| format!("{first}, then ")),
+            unoverride(&manifest),
             install.specifier
         )
     })

@@ -11,6 +11,7 @@ mod churn;
 mod constants;
 mod projection;
 mod render;
+pub(crate) use render::shell_word;
 mod renderer;
 mod reproducibility;
 mod rules;

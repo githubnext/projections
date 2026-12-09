@@ -5,6 +5,7 @@
 
 use super::VERSION;
 use super::package::{CHECKOUT_TARBALL, RENDERER_PACKAGES_VARIABLE, VENDOR_DIRECTORY, release_tarball, source_checkout, tarball_name};
+use crate::check::shell_word;
 use std::path::{Path, PathBuf};
 
 /// The directory beside the executable that a build shipped with its renderer SDK holds the SDK's tarball in.
@@ -63,9 +64,10 @@ pub fn matching_sdk(version: &str, variable: Option<&Path>, executable_directory
 /// [`matching_sdk`] for this process: its `PROJECTIONS_RENDERER_PACKAGES`, the directory of its executable (through any
 /// symlink, such as `~/.local/bin/projections`) and its source checkout.
 pub fn this_matching_sdk() -> MatchingSdk {
+    // Resolved against the working directory now, as the instructions run elsewhere (the pack in the CLI's checkout).
     let variable = std::env::var_os(RENDERER_PACKAGES_VARIABLE)
         .filter(|directory| !directory.is_empty())
-        .map(PathBuf::from);
+        .and_then(|directory| std::path::absolute(PathBuf::from(directory)).ok());
     let executable = std::env::current_exe()
         .ok()
         .and_then(|path| projections_extractor_sdk::canonical(&path).ok());
@@ -130,7 +132,8 @@ impl LocalSdk {
         let directory = tarball.parent().map_or_else(String::new, |path| path.display().to_string());
         match self {
             LocalSdk::Variable => Some(format!(
-                "pack it into {directory} first with npm pack --workspace packages/sdk --pack-destination {directory} in the checkout this projections was built from"
+                "pack it into {directory} first with npm pack --workspace packages/sdk --pack-destination {} in the checkout this projections was built from",
+                shell_word(&directory)
             )),
             LocalSdk::Checkout => tarball
                 .ancestors()

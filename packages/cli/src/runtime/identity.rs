@@ -157,7 +157,8 @@ impl Runner {
         }
         let root = self.repository_root()?;
         let lockfiles = self.working_lockfiles()?;
-        let ids = crate::environment::blobs(self, &root, &lockfiles.iter().collect::<Vec<_>>())?;
+        // What the run reads through them: a linked lockfile's target's content, not its link.
+        let ids = crate::environment::contents(self, &root, &lockfiles.iter().collect::<Vec<_>>())?;
         Ok(json!({"borrowed": ids}))
     }
 

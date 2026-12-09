@@ -932,6 +932,30 @@ fn without_an_environment_borrowed_dependencies_are_labelled_approximate() {
 }
 
 #[test]
+fn a_borrowed_lockfile_reached_through_a_link_keys_the_extraction_by_what_it_holds() {
+    let repository = Repository::new(INSTALL, false);
+    let path = repository.path();
+    fs::remove_file(path.join("package-lock.json")).unwrap();
+    fs::write(path.join("selected.lock"), "{}").unwrap();
+    std::os::unix::fs::symlink("selected.lock", path.join("package-lock.json")).unwrap();
+    let first = commit(path);
+    fs::write(path.join("src.txt"), "second").unwrap();
+    commit(path);
+    let runner = repository.runner(true).with_cache_in(repository.cache.path()).unwrap();
+    let request = repository.requests.path().join("request.json");
+    let ran = |runner: &Runner| {
+        let _ = fs::remove_file(&request);
+        runner.show("probe", &first, None).unwrap();
+        request.exists()
+    };
+    assert!(ran(&runner), "extracted the first time");
+    assert!(!ran(&runner), "reused while the borrowed dependencies are the same");
+    // The link is unchanged, but what it points to, which the run reads, isn't: the extraction runs again.
+    fs::write(path.join("selected.lock"), r#"{"v":2}"#).unwrap();
+    assert!(ran(&runner), "reused though the borrowed lockfile changed");
+}
+
+#[test]
 fn the_strategies_fall_back_and_explain_themselves() {
     let repository = Repository::new(INSTALL, false);
     let first = git(repository.path(), &["rev-parse", "HEAD"]);

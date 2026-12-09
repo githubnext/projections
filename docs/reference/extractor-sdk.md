@@ -937,6 +937,7 @@ A program a built-in extractor runs, which Projections never installs: `projecti
 
 | Member | Signature | Description |
 |---|---|---|
+| `alternatives` | `pub alternatives: Vec<String>` | Other names the extractor runs when `program` isn't installed, in order (`python` and `py` for `python3`): it is missing only when none of them is. |
 | `directory` | `pub directory: Option<String>` | Where the extractor runs it, from the project, when not the project's root: a relative `program` (`./bin/indexer`) is found from there. |
 | `fixed` | `pub fn fixed(program: &str, install: &'static str) -> Self` | `program`, which no input names: installed as `install` says. |
 | `from` | `pub fn from(self, directory: Option<&str>) -> Self` | This program, run from `directory` (from the project) when one is given. |
@@ -944,6 +945,7 @@ A program a built-in extractor runs, which Projections never installs: `projecti
 | `input` | `pub input: Option<&'static str>` | The input that names another program instead, if any (`terraformPath`). |
 | `install` | `pub install: &'static str` | How to install it, in a clause: `install Terraform (https://…)`. |
 | `named` | `pub fn named(inputs: &Value, input: &'static str, program: &str, install: &'static str) -> Self` | `program`, or the one `inputs` names in `input` when it names one: installed as `install` says. |
+| `or` | `pub fn or(self, alternatives: &[&str]) -> Self` | This program, or when it isn't installed the first of `alternatives` that is. |
 | `program` | `pub program: String` | What the extractor runs: a name it finds on `PATH`, or a path from the project. |
 
 ### `Scratch`

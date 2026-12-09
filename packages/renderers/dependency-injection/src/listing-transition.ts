@@ -47,6 +47,8 @@ export interface DiTransitionSlot {
   fade?: Window | undefined
   /** The implementation's own change (see `implementationChange`). */
   implementation?: RowChange | undefined
+  /** Where its place in its revision (`position`, `count`) changes: a moving row's swap, else its link's move. */
+  order?: Window | undefined
 }
 
 /** A transition card's places, in merged order, and its layout: as tall as the packing ever reaches. */
@@ -64,7 +66,10 @@ export interface DiTransitionListing {
  */
 export interface DiRowFrame {
   row: RegistrationRow
-  /** The registration shown: After's once the row's step is half done, else Before's. */
+  /**
+   * The registration shown: what it binds and its lifetime are After's once its own step is half done (`revision`);
+   * its place (`position`, `count`) follows the reordering (`order`), and `resolved` the resolved note.
+   */
   entry: DiRegistration
   /**
    * The revision whose implementation name shows: After's once the implementation's own step (a rename) is half done,
@@ -161,13 +166,15 @@ export function transitionListing(
   const slots = places.flatMap((slot, index): DiTransitionSlot[] => {
     const text = layout.rows[index]
     if (!text) return []
+    const windows = slotWindows(slot, timing.windowsOf, shifts, timing.fallback)
     return [
       {
         ...slot,
         text,
         room: text.extent,
-        ...slotWindows(slot, timing.windowsOf, shifts, timing.fallback),
+        ...windows,
         implementation: implementationChange(slot.row, changeOf),
+        order: slot.kind === 'moves-to' ? windows.size : timing.windowsOf(slot.row.after?.link)?.move,
       },
     ]
   })
@@ -213,7 +220,12 @@ export function rowFrames(
     const side = row.status === 'removed' && row.before ? row.before : row.entry
     const step = stepOf(side.id)
     const local = smoothstep(stepProgress(step ?? unit.window, progress))
-    const entry = (local * 2 < 1 ? row.before : row.after) ?? row.entry
+    const content = (local * 2 < 1 ? row.before : row.after) ?? row.entry
+    // Its place and whether it is resolved follow the reordering and the note, not its own step (see `DiRowFrame.entry`).
+    const ordered = smoothstep(stepProgress(slot.order ?? listing.resolved, progress))
+    const placed = (ordered * 2 < 1 ? row.before : row.after) ?? content
+    const last = (resolved * 2 < 1 ? row.before : row.after) ?? content
+    const entry = {...content, position: placed.position, count: placed.count, resolved: last.resolved}
     // The name follows the implementation's own step, as its emphasis does, else the registration's.
     const named = implementationStep(side, stepOf)
     const nameLocal = named ? smoothstep(stepProgress(stepOf(named) ?? unit.window, progress)) : local

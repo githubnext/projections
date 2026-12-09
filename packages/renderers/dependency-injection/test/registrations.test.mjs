@@ -638,6 +638,16 @@ test("the resolved note moves with the reorder that changes the last registratio
   const end = step.time + step.radius
   // Settled once the reorder's step ends, long before the fallback window (0.34 to 0.66) begins.
   assert.deepEqual(resolvedAt(end), {A: 1, B: 0})
+  // What a row's label says (its place and whether it is resolved) settles with it, not over the fallback window.
+  const labels = progress =>
+    Object.fromEntries(
+      rowFrames(listing, true, progress, noop, {window: {time: 0.5, radius: 0.16}, row: 'service:S'}).map(row => [
+        row.entry.implementation,
+        [row.entry.position, row.entry.resolved, row.revision],
+      ]),
+    )
+  assert.deepEqual(labels(0), {A: [0, false, 'after'], B: [1, true, 'after']})
+  assert.deepEqual(labels(end), {A: [1, true, 'after'], B: [0, false, 'after']})
   assert.deepEqual(resolvedAt(0), {A: 0, B: 1})
   assert.deepEqual(resolvedAt(0.4), resolvedAt(0.6))
 })

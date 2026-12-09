@@ -1224,10 +1224,13 @@ test('a program scoped to entry points keeps the ambient type packages its tscon
         compilerOptions: {strict: true, module: 'ESNext', moduleResolution: 'Bundler', skipLibCheck: true, types: []},
         include: ['src'],
       }),
-      'src/index.ts': 'export function open(): FixtureDisposable { return {dispose() {}} }',
-      'src/index.test.ts': '/// <reference types="fixture-node" />\nexport {}',
+      'src/index.ts': 'export function open(): FixtureDisposable { return {dispose() {}} }\nexport interface Options { path: string }',
+      'src/index.test.ts': '/// <reference types="fixture-node" />\nimport "fixture-augment"\nexport {}',
       'node_modules/@types/fixture-node/package.json': '{"name":"@types/fixture-node","types":"index.d.ts"}',
       'node_modules/@types/fixture-node/index.d.ts': 'interface FixtureDisposable { dispose(): void }',
+      // A module only a test imports, which augments the API's own types: not a global, so it is left out.
+      'node_modules/fixture-augment/package.json': '{"name":"fixture-augment","types":"index.d.ts"}',
+      'node_modules/fixture-augment/index.d.ts': 'declare module "../../src/index" { interface Options { injected: true } }\nexport {}',
     },
     'typescript-public-api',
     {tsconfig: 'tsconfig.json', entrypoints: {'.': 'src/index.ts'}},
@@ -1241,10 +1244,10 @@ test('a program scoped to entry points keeps the ambient type packages its tscon
     ),
     'open(): FixtureDisposable',
   )
-  // Its globals add no declarations to the API, which only entry points give.
+  // Its globals add no declarations to the API, which only entry points give, and a test-only augmentation adds none.
   assert.deepEqual(
     state.entities.map(node => node.label),
-    ['open'],
+    ['Options', 'path', 'open'],
   )
 })
 test('actionable diagnostics and missing config/entrypoints fail instead of empty success', async t => {

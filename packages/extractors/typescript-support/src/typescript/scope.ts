@@ -104,13 +104,16 @@ export function scopeToEntries(
   }
 }
 
-/** Whether a file is a declaration file: its globals are used without an import. */
+/** Whether a file is a declaration file. */
 const declarationFile = /\.d\.[cm]?ts$/u
+/** Whether a module's text declares globals (`declare global`), which other files use without importing it. */
+const declaresGlobal = (text: string): boolean => /\bdeclare\s+global\b/u.test(text)
 
 /**
  * The ambient type packages a tsconfig's full program loads that a program narrowed to its entry points doesn't: the
  * declaration files from installed packages that declare globals (a script, such as `@types/node`'s, or a module
- * with `declare global`), whatever loaded them. `tsc -p` compiles a tsconfig's sources with them, so a source may
+ * with `declare global`), whatever loaded them. A module that declares none, or only augments other modules, adds
+ * nothing a source can use without importing it, so it is left to what imports it. `tsc -p` compiles a tsconfig's sources with them, so a source may
  * depend on them without importing them, as one using `AsyncDisposable` from `@types/node` does when only a test
  * file brought it in. They add globals, never declarations of the API, which only entry points give.
  */
@@ -124,7 +127,7 @@ export function ambientTypes(program: ts.Program, roots: readonly string[]): str
         !program.isSourceFileDefaultLibrary(file) &&
         program.isSourceFileFromExternalLibrary(file) &&
         declarationFile.test(file.fileName) &&
-        (!ts.isExternalModule(file) || ambient(file.fileName, file.text)),
+        (!ts.isExternalModule(file) || declaresGlobal(file.text)),
     )
     .map(file => file.fileName)
 }

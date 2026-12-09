@@ -2,7 +2,7 @@ import type {Extraction, Json} from '../types.js'
 import {extraction} from '../shared.js'
 import {compareIds} from '../values.js'
 import {ArchitectureItems} from './entities.js'
-import {classOrigins} from './classes.js'
+import {classOrigins, withRegisteredClasses} from './classes.js'
 import {moduleKeys, tokenIdentities} from './identity.js'
 import {linksOf, registrationsOf, type Link, type Registrations} from './links.js'
 import type {Graph, NestModule, Registration, Wrapper} from './model.js'
@@ -38,7 +38,7 @@ function keptRegistrations(registrations: Registrations, links: Link[], include:
 
 /** The composed container as an `architecture/v0` extraction. */
 export function compose(input: Composition): Extraction {
-  const origins = classOrigins(input.root, input.esModules)
+  const origins = withRegisteredClasses(classOrigins(input.root, input.esModules), input.modules)
   const classes = origins.application
   const unkept = tokenIdentities(input.modules, origins)
   const keys = moduleKeys(input.modules, input.coreProviders, unkept.tokenLabel)

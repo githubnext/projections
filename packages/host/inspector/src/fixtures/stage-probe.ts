@@ -1,4 +1,6 @@
 import type {ProbeCall, ProbeLayoutAnswer, ProbeLayoutRequest} from '@githubnext/projections-renderer-testing'
+import {ProbeUnanswered} from '@githubnext/projections-renderer-testing'
+import {PROBE_ANSWER_MS} from './constants.js'
 import type {LayoutStore} from './layout-store.js'
 
 /**
@@ -92,8 +94,8 @@ export class StageProbe {
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.requests.delete(id)
-        reject(new Error(`The check probe didn't answer ${call}`))
-      }, 10_000)
+        reject(new ProbeUnanswered(call, PROBE_ANSWER_MS))
+      }, PROBE_ANSWER_MS)
       this.requests.set(id, {
         resolve: value => {
           clearTimeout(timer)

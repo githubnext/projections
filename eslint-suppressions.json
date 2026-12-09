@@ -5610,9 +5610,6 @@
   "packages/renderers/testing/src/checks/runner.ts": {
     "constants/no-bare-numbers": {
       "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/renderers/testing/src/checks/style.ts": {

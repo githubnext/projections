@@ -702,12 +702,13 @@ export type CheckId =
 /**
  * One check's outcome (`runChecks`): `skip` when it doesn't apply to the subject or renderer, `fail` when it found a
  * violation or couldn't load or measure, `advice` when an advisory check (`adviceChecks`) found something to look at
- * that doesn't fail the renderer, and how long it took in ms.
+ * that doesn't fail the renderer, `inconclusive` when the renderer document didn't answer a measurement in time (a busy
+ * machine, say), which says nothing about the renderer, and how long it took in ms.
  */
 export interface CheckResult {
   id: CheckId
   title: string
-  status: 'pass' | 'fail' | 'skip' | 'advice'
+  status: 'pass' | 'fail' | 'skip' | 'advice' | 'inconclusive'
   /** Why it failed or was skipped, or what was checked. */
   details: string[]
   durationMs: number

@@ -9,3 +9,6 @@ export const stageOverflowWidths: readonly number[] = [1280, 748]
 export const separatorContext = 12
 /** CSS px a box's content may run past its width, from rounding, before the box counts as cutting it short. */
 export const overflowSlack = 0.5
+
+/** Milliseconds in a second, for saying a wait in seconds. */
+export const MS_PER_SECOND = 1000

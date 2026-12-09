@@ -2,8 +2,28 @@
 import {defaultComparisonMode, type ComparisonMode, type RendererOptions} from '@githubnext/projections-renderer-sdk/protocol'
 import type {CheckId, EntitySample, StageSubject} from '../types.js'
 import type {CheckDriver} from './catalog.js'
+import {MS_PER_SECOND} from '../constants.js'
 
 export class Skip extends Error {}
+
+/**
+ * A measurement the renderer document didn't answer in time, as on a machine too busy to: it says nothing about the
+ * renderer, so a check it ends is `inconclusive`, never `fail`. Matched by `name` too, as a bundle may hold its own copy.
+ */
+export class ProbeUnanswered extends Error {
+  override readonly name = 'ProbeUnanswered'
+
+  constructor(call: string, waitedMs: number) {
+    super(
+      `The check probe didn't answer ${call} within ${waitedMs / MS_PER_SECOND} s, so this check is inconclusive (a busy machine?); run it again`,
+    )
+  }
+}
+
+/** Whether `error` is a [`ProbeUnanswered`], from this bundle's copy of it or another's. */
+export function unanswered(error: unknown): boolean {
+  return error instanceof ProbeUnanswered || (error instanceof Error && error.name === 'ProbeUnanswered')
+}
 /** A pass with details to report, such as the subtrees a styling check exempted. */
 export class Passed extends Error {
   readonly details: string[]

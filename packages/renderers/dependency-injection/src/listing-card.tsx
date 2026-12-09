@@ -10,7 +10,7 @@ import type {DiDiff, DiDiffUnit, DiListing} from './diff-model.js'
 import {diMetrics, halfWidth, rightX, textX} from './geometry.js'
 import {lifetimePattern} from './lifetime-mark.js'
 import type {DiUnit} from './model.js'
-import type {RegistrationsText} from './registration-text.js'
+import type {RegistrationsText, TextLine} from './registration-text.js'
 import {entryLifetime} from './facets.js'
 import type {DiRowFrame} from './listing-transition.js'
 import type {DiUnitFrame} from './transition.js'
@@ -43,6 +43,7 @@ const rowsMarked = (card: {before?: DiUnit | undefined; after?: DiUnit | undefin
 function ServicePart({
   unit,
   layout,
+  kind,
   top,
   clipId,
   tintInset,
@@ -53,6 +54,8 @@ function ServicePart({
 }: {
   unit: DiUnit
   layout: RegistrationsText
+  /** The kind lines drawn: the service's type in the revision shown. */
+  kind: readonly TextLine[]
   top: number
   clipId: string
   tintInset: number
@@ -70,7 +73,7 @@ function ServicePart({
       <rect className="di-tint di-tint-contract" clipPath={`url(#${clipId})`} {...box} />
       {selected && <rect className="di-zone-highlight" clipPath={`url(#${clipId})`} {...box} />}
       <g className="di-card-text" aria-hidden="true">
-        {layout.kind.map(line => (
+        {kind.map(line => (
           <text key={line.y} className="node-kind di-contract" x={textX} y={top + line.y} {...identifier}>
             {line.text}
           </text>
@@ -183,6 +186,8 @@ export function ListingDiffCard({
         const rowStatus = marked ? row.status : 'unchanged'
         return {
           text,
+          names: text.names,
+          struck: rowStatus === 'removed',
           entry,
           status: rowStatus,
           emphasis: rowEmphasis(rowStatus, entry, emphasis),
@@ -210,6 +215,7 @@ export function ListingDiffCard({
       <ServicePart
         unit={unit}
         layout={listing.layout}
+        kind={listing.layout.kind}
         top={top}
         clipId={clipId}
         tintInset={fillInset}
@@ -263,11 +269,14 @@ function drawnRow(row: DiRowFrame, emphasize: (change: {status: ChangeStatus}, i
   const before = row.row.before ? entryLifetime(row.row.before) : undefined
   const after = row.row.after ? entryLifetime(row.row.after) : undefined
   const crossfading = before !== undefined && after !== undefined && before !== after && row.local > 0 && row.local < 1
+  const emphasis = rowEmphasis(row.status, {id: row.stepRow, implementationId: row.implementationStepRow}, emphasize)
   return {
     text: row.text,
+    names: row.entry === row.row.before ? (row.text.namesBefore ?? row.text.names) : row.text.names,
+    struck: row.status === 'removed' && emphasis.implementation > markVisible,
     entry: row.entry,
     status: row.status,
-    emphasis: rowEmphasis(row.status, {id: row.stepRow, implementationId: row.implementationStepRow}, emphasize),
+    emphasis,
     opacity: row.opacity,
     lifetime: [{text: entryLifetime(row.entry), code: !!row.entry.scope}],
     crossfade: crossfading ? {before, after, local: row.local} : undefined,
@@ -336,6 +345,7 @@ export function ListingCard({
       <ServicePart
         unit={unit}
         layout={listing.layout}
+        kind={frame.unit === frame.before ? (listing.layout.kindBefore ?? listing.layout.kind) : listing.layout.kind}
         top={top}
         clipId={clipId}
         tintInset={tintInset}

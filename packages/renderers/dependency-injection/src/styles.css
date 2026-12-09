@@ -199,7 +199,7 @@
 .di-row-registration[data-change] > .di-lifetime-pill-surface {
   fill: color-mix(in srgb, var(--pk-region-fill) calc(var(--emphasis, 1) * 100%), color-mix(in srgb, var(--text) 6%, transparent));
 }
-.di-row[data-row-change='removed'] .di-implementation {
+.di-row[data-struck] .di-implementation {
   fill: var(--muted);
   text-decoration: line-through;
 }

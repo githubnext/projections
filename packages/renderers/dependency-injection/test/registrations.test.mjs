@@ -5,6 +5,7 @@ import {renderToStaticMarkup} from 'react-dom/server'
 import {stepEmphasis} from '@githubnext/projections-renderer-kit'
 // `npm test` compiles src/ (without the browser entry) to this cache directory first.
 import {matchRegistrations} from '../node_modules/.cache/test/registrations.js'
+import {registrationsText} from '../node_modules/.cache/test/registration-text.js'
 import {createDiDiff} from '../node_modules/.cache/test/diff-model.js'
 import {unitFacets} from '../node_modules/.cache/test/facets.js'
 import {unitStatusParts} from '../node_modules/.cache/test/diff.js'
@@ -139,4 +140,77 @@ test('a listing card keeps its size while its added row fades in over its own st
   ])
   assert.equal(at(0).height, at(1).height)
   assert.ok(at(0).height > transition.height)
+})
+
+/** Renderer props for the transition at `progress`, with the host's highlighting at `highlighting`. */
+const transitionProps = (model, progress, highlighting) => ({
+  init: {},
+  model,
+  comparing: true,
+  progress,
+  highlighting,
+  direction: 1,
+  schedule: scheduleSteps(model),
+  selectedId: null,
+  onSelect: noop,
+  onOpen: noop,
+  reportSteps: noop,
+  reportLegend: noop,
+  controls: {},
+  declareControls: noop,
+  get emphasis() {
+    return stepEmphasis(this.schedule, this.progress, this.highlighting)
+  },
+  onAction: () => noop,
+  options: {},
+  reducedMotion: false,
+  locale: 'en-US',
+})
+const rowOf = (html, name) => html.match(new RegExp(`<g class="di-row"[^>]*>(?:(?!<g class="di-row").)*?>${name}</text>`, 'su'))?.[0]
+
+test('a row not yet arrived is hidden from sight, focus and hit testing, and a removal is struck only while emphasized', async () => {
+  const {before, after} = loadPair('forwarded-headers')
+  const {model} = await compared(before, after)
+  // At Before, the appended registration's row keeps its room but is no part of the card.
+  const start = renderToStaticMarkup(createElement(DependencyInjectionRenderer, transitionProps(model, 0, 1)))
+  assert.match(
+    rowOf(start, 'ConfigureForwardedHeadersOptions') ?? rowOf(start, 'ConfigureForwardedHeaders'),
+    /visibility="hidden" aria-hidden="true"/u,
+  )
+  assert.doesNotMatch(rowOf(start, 'ForwardedHeadersOptionsSetup'), /visibility="hidden"/u)
+  // Played backward (After → Before), the registration is removed: plain at the endpoint, struck in the diff.
+  const {model: reverse} = await compared(after, before)
+  const endpoint = renderToStaticMarkup(createElement(DependencyInjectionRenderer, transitionProps(reverse, 0, 0)))
+  assert.doesNotMatch(endpoint, /data-struck/u)
+  const diff = renderToStaticMarkup(
+    createElement(DependencyInjectionRenderer, {...transitionProps(reverse, 1, 0), diff: true, comparisonMode: 'diff'}),
+  )
+  assert.match(diff, /data-row-change="removed" data-struck=""/u)
+})
+
+test('a row whose name differs between revisions keeps room for the longer, and draws each in its revision', () => {
+  const layout = registrationsText({
+    service: 'IStartupFilter',
+    serviceBefore: 'IStartupFilterWithAMuchLongerNameThanItHadBefore',
+    rows: [
+      {
+        key: 'a',
+        name: 'Short',
+        nameBefore: 'AVeryLongImplementationNameThatWrapsOntoTwoLines',
+        lifetime: [{text: 'Transient', code: false}],
+        resolved: true,
+        status: [],
+      },
+    ],
+    footer: 0,
+  })
+  const [row] = layout.rows
+  assert.deepEqual(
+    row.names.map(line => line.text),
+    ['Short'],
+  )
+  assert.ok(row.namesBefore.length > 1)
+  // The pill sits under the longer name, so neither revision's name runs into it.
+  assert.ok(row.pill > row.namesBefore.at(-1).y)
+  assert.ok(layout.kindBefore.length > layout.kind.length)
 })

@@ -55,10 +55,12 @@ export function transitionListing(before: DiUnit | undefined, after: DiUnit | un
   const rows = registrationRows(before, after)
   const layout = registrationsText({
     service: unit.service ?? unit.implementation,
+    serviceBefore: before?.service,
     note: listingNote(unit),
     rows: rows.map(row => ({
       key: row.key,
       name: row.entry.implementation,
+      nameBefore: row.before?.implementation,
       lifetime: [{text: widestLifetime(row), code: !!row.entry.scope}],
       resolved: row.before?.resolved === true || row.after?.resolved === true,
       // A card one revision alone has marks no row: it is added or removed whole.

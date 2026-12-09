@@ -10,7 +10,7 @@ import {halfWidth, monoAdvance, rightX, sansAdvance, textX, type DiSpan} from '.
 import type {LifetimePattern} from './lifetime-mark.js'
 import {LifetimePill, useTextAdvances} from './lifetime-pill.js'
 import type {DiRegistration, Lifetime} from './model.js'
-import type {RegistrationRowText} from './registration-text.js'
+import type {RegistrationRowText, TextLine} from './registration-text.js'
 
 /*
  * The rows of a card that lists its registrations (`listsRegistrations`), drawn the same in diff mode and the
@@ -24,6 +24,13 @@ import type {RegistrationRowText} from './registration-text.js'
 /** A row as drawn at one moment: its registration, layout and change, and how far it has faded in. */
 export interface DrawnRow {
   text: RegistrationRowText
+  /** The implementation's name as drawn now: its revision's lines (see `RegistrationRowText.namesBefore`). */
+  names: readonly TextLine[]
+  /**
+   * Whether the name is struck through as removed: always in diff mode, and in the transition only while the removal
+   * is emphasized, so an endpoint, or a moment before its step, never looks changed.
+   */
+  struck: boolean
   /** The registration shown: After's once the row's step is half done, else Before's. */
   entry: DiRegistration
   /** The row's change, drawn as its mark (none for `unchanged`, and for a card added or removed whole). */
@@ -185,7 +192,14 @@ function Row({
   const status = rowStatusParts(row.status)
   const filled = row.status === 'added' || row.status === 'removed'
   return (
-    <g className="di-row" opacity={row.opacity} data-row-change={row.status}>
+    <g
+      className="di-row"
+      opacity={row.opacity}
+      data-row-change={row.status}
+      {...(row.struck ? {'data-struck': ''} : {})}
+      // A row not yet arrived, or already gone, keeps its room but is no part of the card: not drawn, focused or hit.
+      {...(row.opacity > 0 ? {} : {visibility: 'hidden', 'aria-hidden': true})}
+    >
       {text.rule !== undefined && (
         <line
           className="di-row-rule"
@@ -211,7 +225,7 @@ function Row({
         {selectedId === implementationId && <rect className="di-zone-highlight" clipPath={`url(#${clipId})`} {...band} />}
         <LifetimeMark lifetime={row.lifetimeKind} top={top + text.mark.top} bottom={top + text.mark.bottom} pattern={row.pattern} />
         <g className="di-card-text" aria-hidden="true">
-          {text.names.map(line => (
+          {row.names.map(line => (
             <text
               key={line.y}
               className="node-label di-implementation"

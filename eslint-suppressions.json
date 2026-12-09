@@ -3350,7 +3350,7 @@
       "count": 5
     },
     "no-nested-ternary": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/renderers/dependency-injection/src/diff-text.ts": {
@@ -3369,7 +3369,7 @@
       "count": 3
     },
     "constants/no-bare-numbers": {
-      "count": 8
+      "count": 6
     },
     "no-nested-ternary": {
       "count": 2
@@ -3425,10 +3425,10 @@
       "count": 2
     },
     "constants/no-bare-numbers": {
-      "count": 13
+      "count": 11
     },
     "no-nested-ternary": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/renderers/dependency-injection/src/summary.ts": {

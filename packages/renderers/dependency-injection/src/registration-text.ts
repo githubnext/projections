@@ -29,6 +29,8 @@ import type {DiUnit} from './model.js'
 export interface RegistrationRowInput {
   key: string
   name: string
+  /** The name in Before, when the transition shows it there and it differs: room is kept for the longer. */
+  nameBefore?: string | undefined
   /** The lifetime pill's text: the widest it shows (the transition's two labels, or diff mode's old → new). */
   lifetime: readonly DiSpan[]
   /** Whether the row is the resolved one in either revision: room for its note is kept beside the pill or under it. */
@@ -39,6 +41,8 @@ export interface RegistrationRowInput {
 
 export interface RegistrationsTextInput {
   service: string
+  /** The service's type in Before, when the transition shows it there and it differs: room is kept for the longer. */
+  serviceBefore?: string | undefined
   note?: {text: string; prefix?: string | undefined; code: boolean} | undefined
   rows: readonly RegistrationRowInput[]
   /** The links the unit gained and lost, listed under the rows (diff mode's; see `dependencyLines`). */
@@ -47,11 +51,32 @@ export interface RegistrationsTextInput {
   footer: number
 }
 
+/** A line of text and its baseline, in card units from the card's top. */
+export interface TextLine {
+  y: number
+  text: string
+}
+
+/** `text` wrapped at the card's line room in the monospace font, its first baseline at `baseline`. */
+function codeLines(text: string, baseline: number): TextLine[] {
+  return wrapText(text, charsIn(lineRoom, monoAdvance)).map((line, index) => ({text: line, y: baseline + index * diLineHeight}))
+}
+
+/** The lines of a value in both revisions (`before` only when it differs), and the last baseline the longer reaches. */
+function bothRevisions(after: string, before: string | undefined, baseline: number): {lines: TextLine[]; before?: TextLine[]; end: number} {
+  const lines = codeLines(after, baseline)
+  const earlier = before === undefined || before === after ? undefined : codeLines(before, baseline)
+  const end = Math.max(...[...lines, ...(earlier ?? [])].map(line => line.y), baseline)
+  return earlier ? {lines, before: earlier, end} : {lines, end}
+}
+
 /** A row, laid out. */
 export interface RegistrationRowText {
   key: string
   /** The name's lines and their baselines; `wrap` names a name drawn on more than one line. */
-  names: {y: number; text: string}[]
+  names: TextLine[]
+  /** Before's name's lines, when it differs (`RegistrationRowInput.nameBefore`). */
+  namesBefore?: TextLine[] | undefined
   wrap: boolean
   /** The pill line's baseline. */
   pill: number
@@ -72,7 +97,9 @@ export interface RegistrationsText {
   /** The card's height: its text, then its footer. At least a one-registration card's. */
   height: number
   /** The kind line's lines (the service type, wrapped). */
-  kind: {y: number; text: string}[]
+  kind: TextLine[]
+  /** Before's kind lines, when its service type differs (`RegistrationsTextInput.serviceBefore`). */
+  kindBefore?: TextLine[] | undefined
   /** The key or note: at the last kind line's right (`beside`), or on lines of its own under it. */
   note?: {beside: boolean; lines: {y: number; spans: DiSpan[]}[]} | undefined
   /** Where the service's part (the kind lines) ends and the rows begin. */
@@ -97,17 +124,21 @@ export function rowLine(pill: number, note: number, status: number): {noteBeside
 /** Lays out a card's registration rows under its service type (see the module comment). */
 export function registrationsText(input: RegistrationsTextInput): RegistrationsText {
   const {pillLine, step, rule, bandPad} = registrationRowMetrics
-  const kind = wrapText(input.service, charsIn(lineRoom, monoAdvance)).map((text, index) => ({
-    text,
-    y: kindBaseline + index * diLineHeight,
-  }))
-  const lastKind = kind.at(-1) ?? {text: '', y: kindBaseline}
-  let y = lastKind.y
+  const kinds = bothRevisions(input.service, input.serviceBefore, kindBaseline)
+  const kind = kinds.lines
+  // The note sits beside the last kind line only when it fits beside both revisions' last lines.
+  const longestLast = [kind, kinds.before ?? []]
+    .map(lines => lines.at(-1)?.text ?? '')
+    .reduce((most, text) => (text.length > most.length ? text : most), '')
+  let y = kinds.end
   let note: RegistrationsText['note']
   const given = input.note
   if (given) {
     const spans: DiSpan[] = [...(given.prefix ? [{text: given.prefix, code: false}] : []), {text: given.text, code: given.code}]
-    if (spansWidth([{text: lastKind.text, code: true}]) + textGap + spansWidth(spans) <= lineRoom) {
+    if (
+      kinds.lines.length === (kinds.before ?? kinds.lines).length &&
+      spansWidth([{text: longestLast, code: true}]) + textGap + spansWidth(spans) <= lineRoom
+    ) {
       note = {beside: true, lines: [{y, spans}]}
     } else {
       const lines = wrapText(`${given.prefix ?? ''}${given.text}`, charsIn(lineRoom, given.code ? monoAdvance : sansAdvance))
@@ -119,9 +150,10 @@ export function registrationsText(input: RegistrationsTextInput): RegistrationsT
   const split = baseline - lifetimeMark.capHeight - bandPad
   let previous = split
   const rows = input.rows.map((row, index): RegistrationRowText => {
-    const names = wrapText(row.name, charsIn(lineRoom, monoAdvance)).map((text, line) => ({text, y: baseline + line * diLineHeight}))
-    const first = names[0]?.y ?? baseline
-    const pill = (names.at(-1)?.y ?? baseline) + pillLine
+    const named = bothRevisions(row.name, row.nameBefore, baseline)
+    const names = named.lines
+    const first = baseline
+    const pill = named.end + pillLine
     const pillWidth = spansWidth(row.lifetime) + 2 * pillMetrics.padding
     const statusWidth = row.status.length ? svgStatusWidth(row.status) : 0
     const placed = rowLine(pillWidth, row.resolved ? resolvedNote.length * sansAdvance : 0, statusWidth)
@@ -135,7 +167,8 @@ export function registrationsText(input: RegistrationsTextInput): RegistrationsT
     return {
       key: row.key,
       names,
-      wrap: names.length > 1,
+      ...(named.before ? {namesBefore: named.before} : {}),
+      wrap: names.length > 1 || (named.before?.length ?? 0) > 1,
       pill,
       note: {beside: placed.noteBeside, y: noteLine},
       status: {y: statusLine},
@@ -154,7 +187,7 @@ export function registrationsText(input: RegistrationsTextInput): RegistrationsT
   // The last row's band reaches the footer, unless the links the unit gained and lost are listed under it.
   const lastRow = rows.at(-1)
   if (lastRow && !dependencies.length) lastRow.bottom = height - input.footer
-  return {height, kind, note, split, rows, dependencies}
+  return {height, kind, ...(kinds.before ? {kindBefore: kinds.before} : {}), note, split, rows, dependencies}
 }
 
 /** What a listing card shows at its kind line's right: its key, or else its note (a container name or module). */

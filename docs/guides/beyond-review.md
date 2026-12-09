@@ -16,7 +16,7 @@ go, whether or not it's built yet. Some of what follows works today, some is
 partly implemented, and some is future direction. Each section says which:
 
 - **Available today**: works with the current CLI, viewer and agent tools.
-- **In development**: designed and being built; details may change.
+- **Partly available**: some of it works today, and the section says which part.
 - **Exploring**: ideas we think the model makes possible, not yet designed.
 
 ## Understand a system as it stands
@@ -105,7 +105,7 @@ projection gives an agent the same structured view a person gets:
 
 ## Enforce the structure you intend
 
-_In development._
+_Available today._
 
 Most codebases have structural rules that live only in people's heads or in a
 design doc: the web layer never imports the database driver, every endpoint
@@ -113,12 +113,15 @@ requires authentication, no package depends on an internal one. An extraction is
 already a precise model of that structure, so it is a natural thing to check
 those rules against.
 
-Structural verification will let a repository write rules over its extractions,
-record justified exceptions next to them, test the rules, and enforce them in CI
-like any other check. Rules judge a single revision, so they hold for the system
-as a whole, not only for what one pull request touched. See the
-[structural verification proposal](../design/proposals/verification-proposal.md)
-for the design.
+Structural verification lets a repository write rules over its extractions in
+`.github/projections/<id>.rules.yaml`, record justified exceptions next to them,
+test the rules, and enforce them with `projections enforce` and in CI like any
+other check. The viewer marks the items that break a rule, and the GitHub Action
+can annotate violations or send them to code scanning. Rules judge a single
+revision, so they hold for the system as a whole, not only for what one pull
+request touched. See the
+[structural verification guide](structural-verification.md) to write your first
+rule.
 
 ## See how a system evolved
 

@@ -1903,3 +1903,33 @@ fn a_comparison_leads_with_a_changed_recipe_and_not_with_changed_code() {
             .starts_with("The before extraction was saved before")
     );
 }
+
+#[test]
+fn a_sparse_checkout_records_the_configuration_it_left_out_as_the_commit_does() {
+    let root = fixture();
+    let path = no_node_path();
+    let repo = root.path();
+    fs::create_dir_all(repo.join(".projections")).unwrap();
+    fs::create_dir_all(repo.join("config")).unwrap();
+    fs::write(
+        repo.join(".projections/files.json"),
+        serde_json::to_vec(&json!({"id":"files","extractor":"repository-map","renderer":"file-packing",
+            "configuration":["config/*.yml"]}))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::write(repo.join("config/rewrite.yml"), "type: specs.openrewrite.org/v1beta/recipe\n").unwrap();
+    let head = commit(repo);
+    git(repo, &["sparse-checkout", "set", "--no-cone", "/*", "!/config/"]);
+    assert!(!repo.join("config/rewrite.yml").exists());
+    let (ok, stdout, stderr) = run(repo, path.path(), &["compare", &head, "-p", "files", "--json"]);
+    assert!(ok, "{stderr}");
+    let comparison: Value = serde_json::from_str(&stdout).unwrap();
+    for side in ["before", "after"] {
+        assert_eq!(
+            comparison[side]["provenance"]["configuration"]["files"][0]["path"], "config/rewrite.yml",
+            "{side}"
+        );
+    }
+    assert_eq!(comparison["attribution"]["status"], "same", "{}", comparison["attribution"]);
+}

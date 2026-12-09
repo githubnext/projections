@@ -22,6 +22,8 @@ const MAX_GLOB_LENGTH: usize = 1_024;
 /// How many configuration files are read at once: their digests are taken batch by batch, so a record never holds
 /// every matched file's bytes at once.
 const READ_BATCH: usize = 32;
+/// The most bytes `git ls-files` may print for a record's files left out of a sparse checkout.
+const INDEX_LISTING_BYTES: usize = 4 * 1024 * 1024;
 /// Git's mode for a symbolic link.
 const SYMLINK_MODE: &str = "120000";
 /// The characters a glob gives meaning to, which a literal directory name in one must escape.
@@ -63,17 +65,23 @@ pub(super) fn declared(definition: &Value) -> Vec<String> {
         .collect()
 }
 
-/// Whether a revision's `file` can be a configuration file: a regular file, not a symbolic link (whose recorded bytes
-/// would be its target's name, and which Windows checkouts leave out, so one side would lack it), and, for a revision
-/// on disk, there (a sparse checkout lists files it left out, which Git doesn't report as deleted).
-fn readable(revision: &Revision, file: &str) -> bool {
-    // A path longer than a saved record's paths may be can't be recorded.
-    if file.chars().count() > MAX_GLOB_LENGTH || revision.entries.get(file).is_some_and(|(mode, _)| mode == SYMLINK_MODE) {
-        return false;
-    }
+/// Whether a revision's `file` can be a configuration file: not a symbolic link, whose recorded bytes would be its
+/// target's name and which Windows checkouts leave out, so one side would lack it, and no longer than a saved record's
+/// paths may be.
+fn recordable(revision: &Revision, file: &str) -> bool {
+    file.chars().count() <= MAX_GLOB_LENGTH
+        && !revision.entries.get(file).is_some_and(|(mode, _)| mode == SYMLINK_MODE)
+        && revision
+            .directory()
+            .is_none_or(|root| !std::fs::symlink_metadata(root.join(file)).is_ok_and(|stat| stat.is_symlink()))
+}
+
+/// Whether a revision on disk lacks `file`, which it lists: a sparse checkout lists the files it left out, and Git
+/// doesn't report them as deleted, so they are read from the blobs the index keeps for them.
+fn sparse(revision: &Revision, file: &str) -> bool {
     revision
         .directory()
-        .is_none_or(|root| std::fs::symlink_metadata(root.join(file)).is_ok_and(|stat| stat.is_file()))
+        .is_some_and(|root| std::fs::symlink_metadata(root.join(file)).is_err())
 }
 
 /// A configuration file's digest: the SHA-256 of its bytes with each CRLF line
@@ -104,22 +112,60 @@ impl Runner {
             globs.add(GlobBuilder::new(glob).literal_separator(true).build()?);
         }
         let globs = globs.build()?;
-        let files: Vec<String> = examined
+        // Build output (`execution.buildOutputs`) is what a build produced, which `execution` records, not configuration.
+        let mut outputs = GlobSetBuilder::new();
+        for glob in super::build_outputs::declared(definition) {
+            outputs.add(GlobBuilder::new(&glob).literal_separator(true).build()?);
+        }
+        let outputs = outputs.build()?;
+        let files: Vec<&String> = examined
             .files
             .iter()
-            .filter(|file| globs.is_match(file.as_str()) && readable(examined, file))
-            .cloned()
+            .filter(|file| globs.is_match(file.as_str()) && !outputs.is_match(file.as_str()) && recordable(examined, file))
             .collect();
         if files.len() > MAX_FILES {
             bail!("The definition's configuration matches more than {MAX_FILES} files; narrow its globs");
         }
-        let mut recorded = Vec::with_capacity(files.len());
-        for batch in files.chunks(READ_BATCH) {
+        let (omitted, present): (Vec<String>, Vec<String>) = files.into_iter().cloned().partition(|file| sparse(examined, file));
+        let mut recorded = std::collections::BTreeMap::new();
+        for batch in present.chunks(READ_BATCH) {
             for (path, bytes) in batch.iter().zip(self.read_entries(examined, batch)?) {
-                recorded.push(json!({"path": path, "sha256": digest(&bytes)}));
+                recorded.insert(path.clone(), digest(&bytes));
             }
         }
-        Ok(json!({"declared": declared, "files": recorded}))
+        recorded.extend(self.indexed_digests(examined, &omitted)?);
+        let files: Vec<Value> = recorded
+            .into_iter()
+            .map(|(path, sha256)| json!({"path": path, "sha256": sha256}))
+            .collect();
+        Ok(json!({"declared": declared, "files": files}))
+    }
+
+    /// The [`digest`]s of files a sparse checkout of `examined` left out, from the blobs its index keeps for them; a
+    /// file the index doesn't hold is left out.
+    fn indexed_digests(&self, examined: &Revision, files: &[String]) -> Result<Vec<(String, String)>> {
+        let Some(root) = examined.directory().filter(|_| !files.is_empty()) else {
+            return Ok(Vec::new());
+        };
+        let mut arguments = vec!["--literal-pathspecs", "ls-files", "-s", "-z", "--"];
+        arguments.extend(files.iter().map(String::as_str));
+        let listed = self.git(root, &arguments, None, INDEX_LISTING_BYTES)?;
+        // Each entry is `<mode> <blob> <stage>\t<path>`.
+        let indexed: Vec<(String, String)> = listed
+            .split(|byte| *byte == 0)
+            .filter_map(|entry| {
+                let (head, path) = std::str::from_utf8(entry).ok()?.split_once('\t')?;
+                Some((path.to_owned(), head.split(' ').nth(1)?.to_owned()))
+            })
+            .collect();
+        let mut digests = Vec::with_capacity(indexed.len());
+        for batch in indexed.chunks(READ_BATCH) {
+            let blobs: Vec<&str> = batch.iter().map(|(_, blob)| blob.as_str()).collect();
+            for ((path, _), bytes) in batch.iter().zip(self.blobs(&blobs, super::MAX_BYTES)?) {
+                digests.push((path.clone(), digest(&bytes)));
+            }
+        }
+        Ok(digests)
     }
 
     /// Takes a CI extraction's configuration record again for `examined`, with

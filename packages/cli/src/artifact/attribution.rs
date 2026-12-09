@@ -32,9 +32,13 @@ pub fn attribution(before: &Value, after: &Value) -> Option<Value> {
     projections_engine::attribution_of(before, after).ok()
 }
 
-/// A saved comparison's `attribution`, checked for its shape only: whatever it
-/// says, the comparison's own is derived again from its extractions
-/// ([`attribution`]), but a document that doesn't fit its schema isn't valid.
+/// The most differences an attribution lists: one per part.
+const MAX_DIFFERENCES: usize = 3;
+
+/// A saved comparison's `attribution`, checked for its shape only, as its
+/// schema has it: whatever it says, the comparison's own is derived again from
+/// its extractions ([`attribution`]), but a document that doesn't fit its
+/// schema isn't valid.
 pub fn check_saved_attribution(value: &Value) -> Result<()> {
     super::fields(value, &["status", "differences", "unrecorded"], "attribution")?;
     ensure!(
@@ -43,22 +47,15 @@ pub fn check_saved_attribution(value: &Value) -> Result<()> {
             .is_some_and(|status| ["same", "differs", "unknown"].contains(&status)),
         "attribution.status is same, differs or unknown"
     );
-    for difference in value["differences"]
+    let differences = value["differences"]
         .as_array()
-        .context("attribution.differences must be an array")?
-    {
-        let part = difference["part"].as_str().unwrap_or_default();
-        let fields: &[&str] = match part {
-            "configuration" => &["part", "changed", "added", "removed"],
-            "identity" | "release" => &["part", "before", "after"],
-            _ => anyhow::bail!("attribution.differences[].part is configuration, identity or release"),
-        };
-        super::fields(difference, fields, "attribution.differences[]")?;
-        ensure!(
-            fields[1..].iter().all(|field| difference.get(*field).is_some()),
-            "attribution.differences[] lists its {part} difference's {}",
-            fields[1..].join(", ")
-        );
+        .context("attribution.differences must be an array")?;
+    ensure!(
+        differences.len() <= MAX_DIFFERENCES,
+        "attribution.differences lists at most {MAX_DIFFERENCES}"
+    );
+    for difference in differences {
+        check_difference(difference)?;
     }
     let sides = value["unrecorded"].as_array().context("attribution.unrecorded must be an array")?;
     ensure!(
@@ -67,6 +64,39 @@ pub fn check_saved_attribution(value: &Value) -> Result<()> {
     );
     Ok(())
 }
+
+/// One saved difference: a `configuration` one's `changed`, `added` and
+/// `removed` paths, or an `identity` or `release` one's nonempty `before` and
+/// `after`.
+fn check_difference(difference: &Value) -> Result<()> {
+    match difference["part"].as_str() {
+        Some("configuration") => {
+            super::fields(difference, &["part", "changed", "added", "removed"], "attribution.differences[]")?;
+            for key in ["changed", "added", "removed"] {
+                let paths = difference[key]
+                    .as_array()
+                    .with_context(|| format!("attribution.differences[].{key} must be an array of paths"))?;
+                ensure!(
+                    paths.iter().all(|path| path
+                        .as_str()
+                        .is_some_and(|path| !path.is_empty() && path.chars().count() <= MAX_SAVED_PATH)),
+                    "attribution.differences[].{key} holds paths of 1-{MAX_SAVED_PATH} characters"
+                );
+            }
+        }
+        Some("identity" | "release") => {
+            super::fields(difference, &["part", "before", "after"], "attribution.differences[]")?;
+            for key in ["before", "after"] {
+                super::text(&difference[key], &format!("attribution.differences[].{key}"))?;
+            }
+        }
+        _ => anyhow::bail!("attribution.differences[].part is configuration, identity or release"),
+    }
+    Ok(())
+}
+
+/// The longest path a saved attribution names, as the schema's repository paths are.
+const MAX_SAVED_PATH: usize = 1_024;
 
 /// A comparison's attribution notices: the lead, when what produced the
 /// extractions differs, and the note, when a side doesn't record it.
@@ -241,6 +271,24 @@ mod tests {
         assert!(notices.note.unwrap().starts_with("The before extraction was saved before"));
         let both = json!({"status": "unknown", "differences": [], "unrecorded": ["before", "after"]});
         assert!(attribution_notices(&both, 3).note.unwrap().starts_with("Both extractions"));
+    }
+
+    #[test]
+    fn a_saved_attribution_must_fit_its_schema() {
+        let valid = json!({"status": "differs", "unrecorded": ["before"],
+            "differences": [{"part": "configuration", "changed": ["rewrite.yml"], "added": [], "removed": []},
+                {"part": "identity", "before": "1", "after": "2"}]});
+        assert!(check_saved_attribution(&valid).is_ok());
+        let identity = |before: Value, after: Value| json!({"part": "identity", "before": before, "after": after});
+        for invalid in [
+            json!({"status": "differs", "unrecorded": [], "differences": [identity(json!(null), json!(42))]}),
+            json!({"status": "differs", "unrecorded": [], "differences": [{"part": "configuration", "changed": "rewrite.yml", "added": [], "removed": []}]}),
+            json!({"status": "differs", "unrecorded": [], "differences": Value::Array(vec![identity(json!("1"), json!("2")); 4])}),
+            json!({"status": "maybe", "unrecorded": [], "differences": []}),
+            json!({"status": "unknown", "unrecorded": ["before", "before"], "differences": []}),
+        ] {
+            assert!(check_saved_attribution(&invalid).is_err(), "{invalid}");
+        }
     }
 
     #[test]

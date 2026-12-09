@@ -252,7 +252,10 @@ test("a constant whose type is a literal states its value; any other variable do
     'typescript-public-api',
   )
   const state = await collectTypeScript(context)
-  const value = (label: string) => (state.entities.find(node => node.label === label)?.data?.contract as {value?: string})?.value
+  const value = (label: string): Json | undefined => {
+    const contract = state.entities.find(node => node.label === label)?.data?.contract
+    return typeof contract === 'object' && contract !== null && !Array.isArray(contract) ? contract.value : undefined
+  }
   assert.equal(value('VERSION'), '"1.2.3"')
   assert.equal(value('RETRIES'), '3')
   assert.equal(value('mutable'), undefined)

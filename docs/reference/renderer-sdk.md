@@ -2057,6 +2057,25 @@ describeAccepts(accepts: Array<RendererAccepts>): string
 
 `accepts` in words: `` `database/v0` `` or `` `architecture/v0` with `dependency-injection/v0` ``.
 
+### `drawnRemedy`
+
+```ts
+drawnRemedy: string
+```
+
+Why a renderer most likely painted without saying what it draws, and what to do. A bundle doesn't record the SDK it
+was built with, so this names the likely cause rather than a detected one: a bundle built with an SDK before
+`drawnSinceSdk`, which neither sends `drawn` nor has the kit's components report it. Hosts show it in their renderer
+diagnostic, and the `drawn-reported` check in its failure.
+
+### `drawnSinceSdk`
+
+```ts
+drawnSinceSdk: "0.4.0"
+```
+
+The first renderer SDK release with which renderers say what they draw (`drawn`) with every paint.
+
 ### `DrawnSize`
 
 ```ts

@@ -32,6 +32,9 @@ pub const RENDERER_FILTER_IDS: u64 = 20_000;
 /// Most changes adopt draws per projection to measure what their pictures draw. Each is a render in a headless
 /// browser, so past it a change is judged by its changed items, as when nothing can draw it.
 pub const MAX_DRAWN_PER_PROJECTION: usize = 8;
+/// The first renderer SDK release with which renderers say what they draw (the SDK's `drawnSinceSdk`): a renderer that
+/// doesn't was most likely built with an earlier one, since a bundle doesn't record the SDK it was built with.
+pub const DRAWN_SINCE_SDK: &str = "0.4.0";
 
 /// The bound a picture exceeds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,8 +63,8 @@ impl Bound {
 pub enum Measure {
     /// Its renderer drew it and said what it draws.
     Drawn(Drawn),
-    /// Its renderer drew it without saying what it draws, which breaks the renderer contract: only a renderer bundle built
-    /// before `drawn` was required does, and the change is judged by its changed items.
+    /// Its renderer drew it without saying what it draws, which breaks the renderer contract: most likely a renderer
+    /// bundle built with an SDK before [`DRAWN_SINCE_SDK`], and the change is judged by its changed items.
     Unreported,
     /// It wasn't drawn: it didn't need to be ([`worth_drawing`]), past [`MAX_DRAWN_PER_PROJECTION`], or nothing could
     /// draw it.
@@ -131,7 +134,7 @@ pub fn judge(cell: &Value, measure: Measure) -> Option<Illegible> {
         Measure::Drawn(_) => return None,
         _ if changed <= MAX_READABLE_CHANGES => return None,
         Measure::Unreported => format!(
-            "it changed {changed} items, more than the {MAX_READABLE_CHANGES} a readable picture shows, and its renderer breaks the renderer contract: it painted without saying what it draws (the message `drawn`), so a picture it may fold can't be judged; rebuild it with a current SDK"
+            "it changed {changed} items, more than the {MAX_READABLE_CHANGES} a readable picture shows, and its renderer breaks the renderer contract: it painted without saying what it draws (the message `drawn`), so a picture it may fold can't be judged. Most likely its bundle was built with a renderer SDK before {DRAWN_SINCE_SDK}, which didn't send it: rebuild it against the current SDK"
         ),
         Measure::Unmeasured => {
             format!("it changed {changed} items, more than the {MAX_READABLE_CHANGES} a readable picture shows")
@@ -209,7 +212,7 @@ mod tests {
             judge(&large, Measure::Unreported)
                 .unwrap()
                 .message
-                .ends_with("it painted without saying what it draws (the message `drawn`), so a picture it may fold can't be judged; rebuild it with a current SDK")
+                .ends_with("it painted without saying what it draws (the message `drawn`), so a picture it may fold can't be judged. Most likely its bundle was built with a renderer SDK before 0.4.0, which didn't send it: rebuild it against the current SDK")
         );
         let small = cell(MAX_READABLE_CHANGES, 2, 400);
         assert!(!worth_drawing(&small));

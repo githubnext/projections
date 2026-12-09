@@ -1511,6 +1511,11 @@ test('drawn-reported fails a renderer that painted without saying what it draws,
   const silent = await run(changed, undefined)
   assert.equal(silent.status, 'fail')
   assert.match(silent.details[0], /acknowledged painting without saying what it draws/u)
+  // A bundle built with an SDK before renderers said what they draw is the likely cause; rebuilding it is the fix.
+  assert.match(
+    silent.details[0],
+    /built with a renderer SDK before 0\.4\.0, which didn't send it: rebuild the bundle against the current SDK/u,
+  )
   assert.equal((await run(changed, undefined, ['animated'])).status, 'fail')
   // A view that aggregates can rightly draw no change for a comparison that has some.
   assert.equal((await run(changed, {items: 3, changes: 0})).status, 'pass')

@@ -364,3 +364,37 @@ test("a table's groups come where their first rows do, each its rows in order, r
     [],
   )
 })
+
+test("a group's heading is as present as its rows: absent with them while all enter or all leave, and kept in the diff", () => {
+  const entering = {id: 'e', after: {name: 'e', lines: 1, owner: 'x'}, status: 'added'}
+  const leaving = {id: 'l', before: {name: 'l', lines: 1, owner: 'y'}, status: 'removed'}
+  const ownerOf = row => (row.after ?? row.before).owner
+  const grouped = props =>
+    renderToStaticMarkup(
+      createElement(DataTable, {
+        label: 'Files',
+        columns,
+        rows: [entering, leaving],
+        comparing: true,
+        group: row => ({key: ownerOf(row), label: `Owner ${ownerOf(row)}`}),
+        ...props,
+      }),
+    )
+  // A heading's own attributes, before its cell.
+  const heading = (markup, owner) =>
+    markup.match(new RegExp(`<div role="row" class="pk-table-row pk-table-group"([^>]*)><div[^>]*><span[^>]*>Owner ${owner}<`, 'u'))?.[1]
+  const absent = /aria-hidden="true".*opacity:0/u
+  const whole = /aria-hidden|opacity/u
+  // At the start the entering group is absent and the leaving one wholly there; at the end, the other way round.
+  assert.match(heading(grouped({progress: 0}), 'x'), absent)
+  assert.doesNotMatch(heading(grouped({progress: 0}), 'y'), whole)
+  assert.doesNotMatch(heading(grouped({progress: 1}), 'x'), whole)
+  assert.match(heading(grouped({progress: 1}), 'y'), absent)
+  // Midway both fade in view; in the diff both are wholly there.
+  const midway = heading(grouped({progress: 0.5}), 'x')
+  assert.match(midway, /opacity:0\.5/u)
+  assert.doesNotMatch(midway, /aria-hidden/u)
+  for (const owner of ['x', 'y']) {
+    assert.doesNotMatch(heading(grouped({diff: true, progress: 0}), owner), whole)
+  }
+})

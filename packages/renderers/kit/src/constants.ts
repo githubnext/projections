@@ -30,3 +30,6 @@ export const proseDiffMaxTokens = 2000
  * it, the items left are drawn removed and added, so two long unrelated lists never take seconds to draw.
  */
 export const listPairComparisons = 4000
+
+/** The least presence (`rowPresence`) a table row or a group's heading is drawn at; at or below it, it is absent. */
+export const tablePresentFrom = 0.01

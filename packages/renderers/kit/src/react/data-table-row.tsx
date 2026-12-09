@@ -10,6 +10,7 @@ import {toneAttributes, type Tone} from '../tone.js'
 import {ChangeStatus} from './components.js'
 import type {DataTableColumn} from './data-table.js'
 import {codeCell, wrapping} from './data-table-font.js'
+import {absentAt, rowPresence} from './data-table-presence.js'
 import {CellChange, CellReserve, ValuePill, wrapMark} from './data-table-cell.js'
 
 const join = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
@@ -63,13 +64,13 @@ export function Row<T>({
         : 'before'
   const item = diff ? sortedVersion(row) : (row[side] ?? sortedVersion(row))
   // An entering or leaving row keeps its slot, fading in or out with its step.
-  const presence = diff || (row.before !== undefined && row.after !== undefined) ? 1 : row.after !== undefined ? progress : 1 - progress
+  const presence = rowPresence(row, progress, diff)
   // A row absent from the revision shown (wholly faded out) isn't drawn.
   useDrawnItem(changed, presence > 0)
   const struck = marked && row.status === 'removed'
   const style = {'--emphasis': emphasis, ...(presence < 1 ? {opacity: Math.max(0, presence)} : {})}
   // A row absent from the revision shown keeps its slot but is out of the tab order and the accessibility tree.
-  const absent = presence <= 0.01
+  const absent = absentAt(presence)
   return (
     <div
       role="row"

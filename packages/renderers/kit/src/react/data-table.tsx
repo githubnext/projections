@@ -4,6 +4,7 @@ import {groupRows, isSortable, nextSort, sortTableRows, type SortableColumn, typ
 import {foldList, type ChangesScope, type Folded} from '../scope.js'
 import {tableSortOf, tableSortValue} from '../table-controls.js'
 import {Row} from './data-table-row.js'
+import {absentAt, rowPresence} from './data-table-presence.js'
 import {Fold, useFoldState} from './fold.js'
 import {useSelectable} from './shell/frame.js'
 import {useDrawnItem, useDrawnPart} from './drawn-report.js'
@@ -109,7 +110,7 @@ export interface TableRowGroup {
 }
 
 /** One entry of a grouped table: a group's heading, or one of its rows or folds (`Folded`). */
-type TableEntry<T> = Folded<TableRow<T>> | {type: 'group'; key: string; label: ReactNode}
+type TableEntry<T> = Folded<TableRow<T>> | {type: 'group'; key: string; label: ReactNode; rows: readonly TableRow<T>[]}
 
 /**
  * The table's entries: its rows, each run the Changes scope doesn't show folded (`foldList`); with `group`, each
@@ -130,7 +131,7 @@ function tableEntries<T>(
     return found?.key
   }
   return groupRows(rows, keyOf).flatMap(({key, rows: part}): TableEntry<T>[] =>
-    key === undefined ? fold(part) : [{type: 'group', key, label: labels.get(key)}, ...fold(part)],
+    key === undefined ? fold(part) : [{type: 'group', key, label: labels.get(key), rows: part}, ...fold(part)],
   )
 }
 
@@ -286,7 +287,15 @@ export function DataTable<T>({
           </div>
           {entries.map(entry => {
             if (entry.type === 'group') {
-              return <GroupHeading key={entryKeys.group(entry.key)} label={entry.label} span={columnCount(columns, comparing)} />
+              const presence = Math.max(...entry.rows.map(row => rowPresence(row, rowProgress ? rowProgress(row) : progress, diff)))
+              return (
+                <GroupHeading
+                  key={entryKeys.group(entry.key)}
+                  label={entry.label}
+                  span={columnCount(columns, comparing)}
+                  presence={presence}
+                />
+              )
             }
             if (entry.type === 'fold') {
               return (
@@ -327,13 +336,22 @@ export function DataTable<T>({
 /**
  * A group's heading row (`DataTable`'s `group`): one cell across the table, a quiet band that names the group once, its
  * words in view when the table scrolls sideways, and across every column (`span`) for assistive technology too. It is
- * no item and holds no change mark of its own, and is drawn once as a band (`drawn`).
+ * no item and holds no change mark of its own, and is drawn once as a band (`drawn`). It is as present as its most
+ * present row (`presence`, `rowPresence`): a group whose rows all enter or all leave fades with them, keeping its slot,
+ * and while they are all absent it is too, out of the accessibility tree and not drawn.
  */
-function GroupHeading({label, span}: {label: ReactNode; span: number}) {
-  // A band drawn once, which says no change of its own (`drawn`).
-  useDrawnItem(false)
+function GroupHeading({label, span, presence}: {label: ReactNode; span: number; presence: number}) {
+  const absent = absentAt(presence)
+  // A band drawn once, which says no change of its own (`drawn`), while any of its rows is drawn.
+  useDrawnItem(false, !absent)
   return (
-    <div role="row" className="pk-table-row pk-table-group" {...surfaceMark('band')}>
+    <div
+      role="row"
+      className="pk-table-row pk-table-group"
+      {...surfaceMark('band')}
+      {...(absent ? {inert: true, 'aria-hidden': true} : {})}
+      {...(presence < 1 ? {style: {opacity: Math.max(0, presence)}} : {})}
+    >
       <div role="rowheader" aria-colspan={span} className="pk-table-group-cell">
         <span className="pk-table-group-label pk-label pk-type-label">{label}</span>
       </div>

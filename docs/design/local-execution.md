@@ -89,6 +89,8 @@ covers.
 
 Each cache key is the SHA-256 of:
 
+- the **Projections build** (the version `projections --version` reports, which
+  names a development build's commit) and the extractor's **identity version**;
 - the **definition digest** (the canonical definition plus its extractor's and
   comparator's declared sources);
 - the examined revision's **Git tree hash**, along with the definition

@@ -3,6 +3,7 @@
 
 mod batch;
 mod build_outputs;
+mod cache_key;
 mod capture;
 mod compare;
 mod components;

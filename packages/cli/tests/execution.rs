@@ -294,6 +294,48 @@ fn commits_and_read_only_extractions_are_cached_by_their_git_identity() {
 }
 
 #[test]
+fn a_cached_extraction_made_by_another_build_or_identity_version_is_never_served() {
+    let repository = Repository::new("");
+    let cache = tempfile::tempdir().unwrap();
+    let head = git(repository.path(), &["rev-parse", "HEAD"]);
+    let cached = || repository.runner().with_cache_in(cache.path()).unwrap();
+    // The one entry an environmental extraction of a commit leaves.
+    let entry = || {
+        let mut files = Vec::new();
+        for repository in fs::read_dir(cache.path().join("extractions")).unwrap().flatten() {
+            for shard in fs::read_dir(repository.path()).unwrap().flatten() {
+                files.extend(fs::read_dir(shard.path()).unwrap().flatten().map(|file| file.path()));
+            }
+        }
+        assert_eq!(files.len(), 1, "{files:?}");
+        files.remove(0)
+    };
+    let made = cached().show("probe", &head, None).unwrap();
+    assert_eq!(made["provenance"]["toolchain"]["projections"], projections_cli::VERSION);
+    let path = entry();
+    let original = fs::read(&path).unwrap();
+    // Another Projections build (a release and the development builds after it share the crate version), or
+    // another identity version of the extractor: either one's entry is extracted again, not served.
+    for (pointer, other) in [
+        ("/provenance/toolchain/projections", "0.0.0-another-build"),
+        ("/provenance/extractor/version", "another-identity"),
+    ] {
+        let mut document: Value = serde_json::from_slice(&original).unwrap();
+        *document.pointer_mut(pointer).unwrap() = json!(other);
+        fs::write(&path, serde_json::to_vec(&document).unwrap()).unwrap();
+        let runner = cached();
+        let extracted = runner.show("probe", &head, None).unwrap();
+        assert_eq!(runner.cache_hits(), 0, "{pointer}");
+        assert!(repository.probe_ran(), "{pointer}");
+        assert_eq!(extracted["provenance"]["toolchain"]["projections"], projections_cli::VERSION);
+    }
+    // This build's own entry is served.
+    let runner = cached();
+    runner.show("probe", &head, None).unwrap();
+    assert_eq!(runner.cache_hits(), 1);
+}
+
+#[test]
 fn a_stale_extraction_is_never_cached() {
     let repository = Repository::new("printf x >> file.txt;");
     let cache = tempfile::tempdir().unwrap();

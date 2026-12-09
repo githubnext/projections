@@ -72,9 +72,10 @@ impl Runner {
         Ok(identity)
     }
 
-    /// The persistent cache key of an extraction: the definition digest (and
-    /// a nested definition's project), the examined tree (and the definition revision's, when it differs), the
-    /// access mode and the environment the extractor receives.
+    /// The persistent cache key of an extraction (see [`super::cache_key::KeyParts`]):
+    /// who makes it, the definition digest (and a nested definition's project), the
+    /// examined tree (and the definition revision's, when it differs), the access
+    /// mode and the environment the extractor receives.
     pub(super) fn cache_key(
         &self,
         examined: &Revision,
@@ -98,21 +99,17 @@ impl Runner {
         } else {
             Some(self.identity(program)?)
         };
-        let mut key = json!({
-            "version": 1,
-            "projections": env!("CARGO_PKG_VERSION"),
-            "definitionDigest": digest,
-            "tree": self.keyed_tree(examined, definition, digest, files_only)?,
-            "program": program_tree,
-            "access": if files_only { "files" } else { "checkout" },
-            "environment": environment,
-            "isolation": self.isolation.as_ref().map(|(engine, image)| format!("{engine} {image}")),
-        });
-        // The digest covers the project too; a nested project's key names it as well.
-        if !crate::project::prefix().is_empty() {
-            key["project"] = json!(crate::project::prefix());
-        }
-        Ok(format!("{:x}", Sha256::digest(serde_json::to_vec(&key)?)))
+        let tree = self.keyed_tree(examined, definition, digest, files_only)?;
+        super::cache_key::cache_key(&super::cache_key::KeyParts {
+            producer: super::cache_key::Producer::of(definition),
+            definition_digest: digest,
+            tree: &tree,
+            program: program_tree.as_deref(),
+            files_only,
+            environment,
+            isolation: self.isolation.as_ref().map(|(engine, image)| format!("{engine} {image}")),
+            project: crate::project::prefix(),
+        })
     }
 
     /// What a toolchain extraction of `examined` would use as dependencies, for
@@ -287,11 +284,11 @@ impl Runner {
     }
 
     /// The environment an extractor of `definition` runs in, as a `sha256:`
-    /// fingerprint: this Projections version, `PATH` and the granted
+    /// fingerprint: the version this build reports, `PATH` and the granted
     /// variables' values (hashed, never stored).
     pub(super) fn fingerprint(&self, definition: &Value) -> Result<String> {
         let mut hasher = Sha256::new();
-        hasher.update(env!("CARGO_PKG_VERSION").as_bytes());
+        hasher.update(crate::VERSION.as_bytes());
         hasher.update(b"\0");
         hasher.update(self.toolchain_identity().as_bytes());
         hasher.update(b"\0");
@@ -317,8 +314,10 @@ impl Runner {
         let mut document = cache.get(key)?;
         // CI's extractions (cached by earlier versions) come from artifacts,
         // under the current artifact policy, never from this cache.
+        // Its key names its producer; an entry recording another one is refused all the same.
         if document["provenance"]["definitionDigest"] != digest
             || document["projection"]["id"] != definition["id"]
+            || !super::cache_key::Producer::of(definition).made(&document)
             || document["provenance"]["execution"]["source"] == "ci"
         {
             return None;

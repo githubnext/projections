@@ -24,10 +24,11 @@ exclude = [
   "package-lock.json",
   "packages.lock.json",
   "pnpm-lock.yaml",
-  # Python projects as the python-dependencies extractor tests and the dependencies scenario read them. SchemaStore's
-  # catalog points pyproject.toml at a schema on raw.githubusercontent.com, outside the allowed domains below; uv,
-  # Poetry and PDM validate these when they lock the fixtures.
+  # Python projects as the python-dependencies and python-public-api extractor tests and the dependencies scenario read
+  # them. SchemaStore's catalog points pyproject.toml at a schema on raw.githubusercontent.com, outside the allowed
+  # domains below; uv, Poetry and PDM validate these when they lock the fixtures, and the extractors' tests parse them.
   "packages/extractors/python-dependencies/tests/fixtures/**/pyproject.toml",
+  "packages/extractors/python-public-api/tests/fixtures/**/pyproject.toml",
   "packages/renderers/graph/fixtures/python-workspace/**/pyproject.toml",
   # Kubernetes manifests (Tetragon TracingPolicies, their CRDs, workloads, Helm values and kernel profiles) as the
   # tetragon-policies extractor and its docs examples read them. Kubernetes schemas are per kind and per cluster

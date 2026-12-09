@@ -115,7 +115,7 @@ impl<'a> Document<'a> {
 
     /// Where a declaration comes from: the document, at the line of the nearest key on `pointer`, the JSON pointer
     /// of what declares it (`/paths/~1pets/get`), when the text writes one. A declaration the document brings in
-    /// from elsewhere (a path item a `$ref` names, a property an `allOf` adds) is at the key that holds it.
+    /// from elsewhere (the operations of a path item a `$ref` names) is at the key that holds it.
     pub fn evidence(&self, source: &str, pointer: &str) -> Value {
         let mut evidence = json!({"kind": "openapi", "source": source});
         if let Some(line) = self.lines.nearest(pointer) {

@@ -14,7 +14,7 @@ use crate::yaml::Document;
 use projections_engine::{Extraction, Failure};
 use read::read;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const FORMAT: &str = "projections.rule-tests";
 
@@ -39,26 +39,33 @@ fn witnesses(body: &Body, evaluation: &Evaluation) -> bool {
 }
 
 /// Why a rule finds something else once the case's empty `data` fields are
-/// left out, as extractors write them; `None` when it finds the same outcome
-/// and violations either way.
+/// left out, as extractors write them: its other outcome, and the violations
+/// it no longer or newly reports; `None` when it finds the same outcome and
+/// violations either way.
 fn differs_when_omitted(rule: &Rule, written: &Evaluation, omitted: &Evaluation, fields: &[String]) -> Option<String> {
-    let keys = |evaluation: &Evaluation| {
-        let mut keys: Vec<String> = evaluation.violations.iter().map(|violation| canonical(&violation.keys)).collect();
-        keys.sort();
-        keys
+    let keys = |evaluation: &Evaluation| -> BTreeSet<String> {
+        evaluation.violations.iter().map(|violation| canonical(&violation.keys)).collect()
     };
-    if written.outcome == omitted.outcome && keys(written) == keys(omitted) {
+    let (was, now) = (keys(written), keys(omitted));
+    if written.outcome == omitted.outcome && was == now {
         return None;
     }
-    let why = omitted.error.as_ref().map(|error| format!(": {error}")).unwrap_or_default();
+    let mut differences = Vec::new();
+    if written.outcome != omitted.outcome {
+        let why = omitted.error.as_ref().map(|error| format!(": {error}")).unwrap_or_default();
+        differences.push(format!(
+            "the outcome is {}{why} rather than {}",
+            omitted.outcome.name(),
+            written.outcome.name()
+        ));
+    }
+    differences.extend(was.difference(&now).map(|key| format!("it doesn't report {key}")));
+    differences.extend(now.difference(&was).map(|key| format!("it also reports {key}")));
     Some(format!(
-        "{}: with {} left out, as extractors that omit empty lists and objects write them, the outcome is {} ({} violations){why} rather than {} ({} violations); read a field that may be absent with `has()` or an optional (`item.data.?tags.orValue([])`)",
+        "{}: with {} left out, as extractors that omit empty lists and objects write them, {}; read a field that may be absent with `has()` or an optional (`item.data.?tags.orValue([])`)",
         rule.id,
         omitted::describe(fields),
-        omitted.outcome.name(),
-        omitted.violations.len(),
-        written.outcome.name(),
-        written.violations.len(),
+        differences.join("; "),
     ))
 }
 

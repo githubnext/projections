@@ -246,6 +246,21 @@ mod tests {
     }
 
     #[test]
+    fn a_file_only_one_side_records_differs_alone() {
+        let (none, recipe) = (producer("1", None, &[]), producer("1", None, &[("rewrite.yml", "a")]));
+        let only = |changed: &[&str], added: &[&str], removed: &[&str]| {
+            let owned = |paths: &[&str]| paths.iter().map(|path| (*path).to_owned()).collect();
+            vec![Difference::Configuration {
+                changed: owned(changed),
+                added: owned(added),
+                removed: owned(removed),
+            }]
+        };
+        assert_eq!(attribute(&none, &recipe).differences, only(&[], &["rewrite.yml"], &[]));
+        assert_eq!(attribute(&recipe, &none).differences, only(&[], &[], &["rewrite.yml"]));
+    }
+
+    #[test]
     fn files_a_new_declaration_matches_are_not_new() {
         let before = producer("1", None, &[("pom.xml", "p")]);
         let mut after = producer("1", None, &[("pom.xml", "p"), ("rewrite.yml", "a")]);

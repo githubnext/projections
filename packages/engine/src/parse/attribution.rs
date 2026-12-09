@@ -116,6 +116,22 @@ mod tests {
     }
 
     #[test]
+    fn declarations_are_read_so_a_newly_declared_file_isnt_new() {
+        let record = |declared: Value, files: Value| side("1", Some(json!({"declared": declared, "files": files})));
+        let recipe = json!([{"path": "rewrite.yml", "sha256": "a"}]);
+        let added = attribution(
+            &record(json!(["rewrite.yml"]), json!([])),
+            &record(json!(["rewrite.yml"]), recipe.clone()),
+        )
+        .unwrap();
+        assert_eq!(added["differences"][0]["added"], json!(["rewrite.yml"]));
+        let declared = attribution(&record(json!([]), json!([])), &record(json!(["rewrite.yml"]), recipe)).unwrap();
+        assert_eq!(declared["status"], "same");
+        let blank = attribution(&record(json!([" "]), json!([])), &record(json!([]), json!([]))).unwrap_err();
+        assert_eq!(blank[0].path, "/before/provenance/configuration/declared/0");
+    }
+
+    #[test]
     fn a_side_without_a_configuration_record_is_unrecorded() {
         let recorded = side("1", Some(json!({"declared": [], "files": []})));
         let result = attribution(&side("1", None), &recorded).unwrap();

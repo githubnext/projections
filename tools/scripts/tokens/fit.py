@@ -3,7 +3,7 @@
 import math
 from collections import Counter
 
-from settings import TABLES, SCRIPTS, MIN_SAMPLES, MIN_SCRIPT_SAMPLES, MAX_LENGTHS, REGULARIZATION, SPELLED_TABLES, RANGE_QUANTILES
+from settings import TABLES, SCRIPTS, MIN_PIECE_COST, ADD_ON_TABLES, MIN_BEYOND, MIN_TABLE_PIECES, WELL_COVERED_SCRIPTS, UNMEASURED_LENGTHS, CLASS_WEIGHTS, MIN_SAMPLES, MIN_SCRIPT_SAMPLES, MAX_LENGTHS, REGULARIZATION, SPELLED_TABLES, RANGE_QUANTILES
 
 
 def table_lengths(train):
@@ -64,7 +64,9 @@ def fit_family(family, documents, counts, lengths, regularization=REGULARIZATION
         weight = math.sqrt(frequency[text])
         rows[r] *= weight
         targets[r] = counts[family][text] * weight
-    prior = solve(nnls, rows, targets, len(index))
+    bounds = lower_bounds(index)
+    unmeasured = unmeasured_tables(train)
+    prior = solve(nnls, rows, targets, bounds)
 
     # Per document, relative error, each class weighing the same; held to the prior per column.
     weights = balance_weights(train)
@@ -80,32 +82,55 @@ def fit_family(family, documents, counts, lengths, regularization=REGULARIZATION
     strength = math.sqrt(regularization)
     stacked = numpy.vstack([doc_rows, strength * numpy.eye(len(index))])
     stacked_targets = numpy.concatenate([doc_targets, strength * prior])
-    fitted = solve(nnls, stacked, stacked_targets, len(index))
-    return column_of(fitted, index, lengths)
+    fitted = solve(nnls, stacked, stacked_targets, bounds)
+    return column_of(fitted, index, lengths, unmeasured)
 
 
 def balance_weights(train):
-    """Each document's weight in the per-document fit: every class weighs the same, and within a class every language
-    (a code class's programming language, another language's script) weighs the same."""
+    """Each document's weight in the per-document fit: every class weighs the same (or its CLASS_WEIGHTS), and within
+    a class every language (a code class's programming language, another language's script) weighs the same."""
     groups = Counter((d["class"], d["language"]) for d in train)
     per_class = Counter(cls for cls, _ in groups)
-    return [1 / (len(per_class) * per_class[d["class"]] * groups[(d["class"], d["language"])]) for d in train]
+    weight = lambda d: CLASS_WEIGHTS.get(d["class"], 1)  # noqa: E731
+    return [weight(d) / (len(per_class) * per_class[d["class"]] * groups[(d["class"], d["language"])]) for d in train]
 
 
-def solve(nnls, rows, targets, columns):
-    """Non-negative least squares. NumPy on Apple's Accelerate warns of overflow in matrix products that are finite
-    (numpy/numpy#26843), so the warnings are silenced and the answer is checked instead."""
+def lower_bounds(index):
+    """The least each weight may be: MIN_PIECE_COST for a whole piece's lengths, MIN_BEYOND for each character past
+    them, nothing for what only adds to a piece."""
+    import numpy
+
+    bounds = numpy.zeros(len(index))
+    for (table, length), column in index.items():
+        if length == "beyond":
+            bounds[column] = MIN_BEYOND
+        elif table not in ADD_ON_TABLES:
+            bounds[column] = MIN_PIECE_COST
+    return bounds
+
+
+def unmeasured_tables(train):
+    """Scripts' tables too few training pieces read to fit, and `other`'s."""
+    pieces = Counter(table for d in train for _, terms in d["pieces"] for table, _ in terms)
+    return {table for table in SCRIPTS if table == "other" or pieces[table] < MIN_TABLE_PIECES}
+
+
+def solve(nnls, rows, targets, bounds):
+    """Least squares with each weight at least its bound: non-negative least squares over how far each is above it.
+    NumPy on Apple's Accelerate warns of overflow in matrix products that are finite (numpy/numpy#26843), so the
+    warnings are silenced and the answer is checked instead."""
     import numpy
 
     with numpy.errstate(all="ignore"):
-        weights, _ = nnls(rows, targets, maxiter=50 * columns)
+        above, _ = nnls(rows, targets - rows @ bounds, maxiter=50 * len(bounds))
+    weights = above + bounds
     if not numpy.isfinite(weights).all():
         raise SystemExit("the fit diverged")
     return weights
 
 
-def column_of(weights, index, lengths):
-    """Fitted weights as a weights.json column, in milli-tokens."""
+def column_of(weights, index, lengths, unmeasured=()):
+    """Fitted weights as a weights.json column, in milli-tokens; an unmeasured script's table is the `other` one's."""
     tables = {}
     for table in TABLES:
         costs = [milli(weights[index[(table, n)]]) for n in range(1, lengths[table] + 1)]
@@ -113,7 +138,18 @@ def column_of(weights, index, lengths):
         if table in SPELLED_TABLES:
             beyond = max(beyond, costs[-1] // len(costs))
         tables[table] = {"lengths": costs, "beyond": beyond}
+    per_letter = unmeasured_letter_cost(tables, unmeasured)
+    for table in unmeasured:
+        tables[table] = {"lengths": [per_letter * n for n in range(1, UNMEASURED_LENGTHS + 1)], "beyond": per_letter}
     return {"tables": tables}
+
+
+def unmeasured_letter_cost(tables, unmeasured):
+    """What a letter of an unmeasured script costs, in milli-tokens: the average, over the measured scripts
+    tokenizers don't cover well, of what each letter of their longest fitted word costs."""
+    measured = [t for t in SCRIPTS if t not in unmeasured and t not in WELL_COVERED_SCRIPTS]
+    per_letter = [tables[t]["lengths"][-1] / len(tables[t]["lengths"]) for t in measured]
+    return int(round(sum(per_letter) / len(per_letter)))
 
 
 def milli(tokens):

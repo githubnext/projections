@@ -41,7 +41,8 @@ UDHR = {
     "hin": "devanagari", "mar": "devanagari", "ben": "bengali", "tam": "tamil", "tel": "telugu", "guj": "gujarati", "kan": "kannada",
     "mal": "malayalam", "pan": "gurmukhi", "sin": "sinhala",
     "tha": "thai",
-    "amh": "ethiopic", "kat": "georgian", "hye": "armenian", "khm": "khmer", "mya": "myanmar", "lao": "lao",
+    "amh": "ethiopic", "kat": "georgian", "bod": "tibetan", "iii": "yi", "tzm_tfng": "tifinagh", "div": "thaana",
+    "ike": "canadian-syllabics", "hye": "armenian", "khm": "khmer", "mya": "myanmar", "lao": "lao",
     "cmn_hans": "cjk", "cmn_hant": "cjk", "jpn": "cjk", "kor": "cjk",
 }
 # A translation is cut into documents of about this many characters, whole paragraphs each.
@@ -87,7 +88,7 @@ DESCRIPTIONS = {
 SCRIPTS = [
     "latin", "latin-extended", "greek", "cyrillic", "cyrillic-extended", "armenian", "hebrew", "arabic", "devanagari", "bengali", "gurmukhi", "gujarati",
     "oriya", "tamil", "telugu", "kannada", "malayalam", "sinhala", "thai", "lao", "myanmar", "georgian", "ethiopic",
-    "khmer", "other",
+    "khmer", "thaana", "tibetan", "canadian-syllabics", "tifinagh", "yi", "other",
 ]
 TABLES = [
     "spaces", "newlines", "lower", "capitalized", "upper", "common", "prefix", "digits", "punct", "breaks", "cjk", "emoji",
@@ -102,19 +103,19 @@ CLASS_RANGES = [
     ("0100", "036F", "latin-extended"), ("0370", "03FF", "greek"), ("0400", "0400", "cyrillic-extended"),
     ("0401", "0401", "cyrillic"), ("0402", "040F", "cyrillic-extended"), ("0410", "044F", "cyrillic"),
     ("0450", "0450", "cyrillic-extended"), ("0451", "0451", "cyrillic"), ("0452", "052F", "cyrillic-extended"), ("0530", "058F", "armenian"), ("0590", "05FF", "hebrew"),
-    ("0600", "06FF", "arabic"), ("0750", "077F", "arabic"), ("08A0", "08FF", "arabic"), ("0900", "097F", "devanagari"),
+    ("0600", "06FF", "arabic"), ("0750", "077F", "arabic"), ("0780", "07BF", "thaana"), ("08A0", "08FF", "arabic"), ("0900", "097F", "devanagari"),
     ("0980", "09FF", "bengali"), ("0A00", "0A7F", "gurmukhi"), ("0A80", "0AFF", "gujarati"), ("0B00", "0B7F", "oriya"),
     ("0B80", "0BFF", "tamil"), ("0C00", "0C7F", "telugu"), ("0C80", "0CFF", "kannada"), ("0D00", "0D7F", "malayalam"),
-    ("0D80", "0DFF", "sinhala"), ("0E00", "0E7F", "thai"), ("0E80", "0EFF", "lao"), ("1000", "109F", "myanmar"),
-    ("10A0", "10FF", "georgian"), ("1100", "11FF", "cjk"), ("1200", "139F", "ethiopic"), ("1780", "17FF", "khmer"),
-    ("19E0", "19FF", "khmer"), ("1C80", "1C8F", "cyrillic-extended"), ("1C90", "1CBF", "georgian"), ("1E00", "1EFF", "latin-extended"),
+    ("0D80", "0DFF", "sinhala"), ("0E00", "0E7F", "thai"), ("0E80", "0EFF", "lao"), ("0F00", "0FFF", "tibetan"), ("1000", "109F", "myanmar"),
+    ("10A0", "10FF", "georgian"), ("1100", "11FF", "cjk"), ("1200", "139F", "ethiopic"), ("1400", "167F", "canadian-syllabics"), ("1780", "17FF", "khmer"),
+    ("18B0", "18FF", "canadian-syllabics"), ("19E0", "19FF", "khmer"), ("1C80", "1C8F", "cyrillic-extended"), ("1C90", "1CBF", "georgian"), ("1E00", "1EFF", "latin-extended"),
     ("1F00", "1FFF", "greek"), ("2000", "200A", "blank"), ("200B", "200C", "punct"), ("200D", "200D", "emoji"),
     ("200E", "2027", "punct"), ("2028", "2029", "newline"), ("202A", "202E", "punct"), ("202F", "202F", "blank"),
     ("2030", "205E", "punct"), ("205F", "205F", "blank"), ("2060", "20E2", "punct"), ("20E3", "20E3", "emoji"),
     ("20E4", "25FF", "punct"), ("2600", "27BF", "emoji"), ("27C0", "2AFF", "punct"), ("2B00", "2BFF", "emoji"),
-    ("2C60", "2C7F", "latin-extended"), ("2D00", "2D2F", "georgian"), ("2D80", "2DDF", "ethiopic"), ("2DE0", "2DFF", "cyrillic-extended"),
+    ("2C60", "2C7F", "latin-extended"), ("2D00", "2D2F", "georgian"), ("2D30", "2D7F", "tifinagh"), ("2D80", "2DDF", "ethiopic"), ("2DE0", "2DFF", "cyrillic-extended"),
     ("2E00", "2E7F", "punct"), ("2E80", "2FFF", "cjk"), ("3000", "3000", "blank"), ("3001", "33FF", "cjk"),
-    ("3400", "4DBF", "cjk"), ("4DC0", "4DFF", "punct"), ("4E00", "9FFF", "cjk"), ("A640", "A69F", "cyrillic-extended"),
+    ("3400", "4DBF", "cjk"), ("4DC0", "4DFF", "punct"), ("4E00", "9FFF", "cjk"), ("A000", "A4CF", "yi"), ("A640", "A69F", "cyrillic-extended"),
     ("A720", "A7FF", "latin-extended"), ("A960", "A97F", "cjk"), ("AB00", "AB2F", "ethiopic"), ("AB30", "AB6F", "latin-extended"),
     ("AC00", "D7FF", "cjk"), ("D800", "F8FF", "punct"), ("F900", "FAFF", "cjk"), ("FB1D", "FB4F", "hebrew"),
     ("FB50", "FDFF", "arabic"), ("FE00", "FE0F", "emoji"), ("FE10", "FE1F", "cjk"), ("FE20", "FE2F", "latin"),
@@ -134,6 +135,31 @@ MIN_SAMPLES = 80
 # Scripts' tables, fitted on far fewer pieces, take a length with at least this many.
 MIN_SCRIPT_SAMPLES = 20
 MAX_LENGTHS = 24
+# The least a whole piece costs at any length, in tokens, so an estimate always grows with its text: without it, a fit
+# can leave a piece class nearly free. It's below one token, the least a piece costs in a byte-pair tokenizer, because
+# a higher bound for words cost accuracy on real text. The prefix and line-break tables only add to a piece and may cost
+# nothing.
+MIN_PIECE_COST = 0.5
+ADD_ON_TABLES = ["prefix", "breaks"]
+# The least each character past a table's last length adds: tokenizers' longest whitespace tokens are about 128
+# characters, so even a run of spaces grows by that much.
+MIN_BEYOND = 1 / 128
+# A script's table with fewer training pieces than this is unmeasured, as `other` (any script no range names) always
+# is, and Odia, which the corpus has no text in: each of its letters costs what a letter of the measured scripts
+# tokenizers cover least costs on average, rather than whatever an unconstrained fit leaves it. The well-covered
+# scripts don't count toward that average.
+MIN_TABLE_PIECES = 40
+WELL_COVERED_SCRIPTS = ["latin", "latin-extended", "greek", "cyrillic", "cyrillic-extended"]
+UNMEASURED_LENGTHS = 8
+# Synthetic runs of one blank or punctuation character, for how long runs grow (tokenizers have whole tokens for long
+# runs of them): each document is RUN_SEGMENTS runs of RUN_LENGTHS.
+RUN_CHARACTERS = ["\n", " ", "\t", "=", "-", "#", "*", "_", ".", "~"]
+RUN_DOCUMENTS = 120
+# How much a class weighs in the per-document fit, besides 1: synthetic runs say what long pieces cost, but no prompt
+# is made of them, so they weigh less than real text.
+CLASS_WEIGHTS = {"runs": 0.25}
+RUN_SEGMENTS = (1, 4)
+RUN_LENGTHS = (8, 600)
 # How strongly the per-document fit is held to the per-piece costs, per column.
 REGULARIZATION = 0.03
 # Tables whose long pieces a tokenizer has to spell out, ASCII words, digits and emoji: a character past the table's
@@ -173,5 +199,5 @@ CODE = {
     "terraform": ["*.tf"],
 }
 CLASSES = [
-    "prose", "markdown", "code", "json", "json-schema", "yaml", "latin-script", "multilingual", "cjk", "emoji",
+    "prose", "markdown", "code", "json", "json-schema", "yaml", "latin-script", "multilingual", "cjk", "emoji", "runs",
 ]

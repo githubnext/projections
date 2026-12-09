@@ -9,7 +9,7 @@ import subprocess
 import sys
 import urllib.request
 
-from settings import HERE, ROOT, WORK, GUTENBERG, UDHR, UDHR_URL, UDHR_CHUNK_CHARS, SEED, CHUNK_CHARS, MIN_DOCUMENT_CHARS, MAX_DOCUMENTS, MAX_CODE_DOCUMENTS, SYNTHETIC_DOCUMENTS, SYNTHETIC_PARAGRAPHS, TEST_SHARE, MAX_FILE_BYTES, CODE
+from settings import HERE, ROOT, WORK, GUTENBERG, UDHR, UDHR_URL, UDHR_CHUNK_CHARS, RUN_CHARACTERS, RUN_DOCUMENTS, RUN_SEGMENTS, RUN_LENGTHS, SEED, CHUNK_CHARS, MIN_DOCUMENT_CHARS, MAX_DOCUMENTS, MAX_CODE_DOCUMENTS, SYNTHETIC_DOCUMENTS, SYNTHETIC_PARAGRAPHS, TEST_SHARE, MAX_FILE_BYTES, CODE
 
 
 def download(url, path, sha256=None):
@@ -152,6 +152,20 @@ def udhr_document(code, script, index, paragraphs):
     return {"id": identifier, "class": cls, "language": language, "text": "\n\n".join(paragraphs), "test": is_test(identifier)}
 
 
+def run_documents(rng):
+    """Runs of one blank or punctuation character, separated by a word, for what long runs cost."""
+    out = []
+    for index in range(RUN_DOCUMENTS):
+        segments = []
+        for _ in range(rng.randint(*RUN_SEGMENTS)):
+            character = rng.choice(RUN_CHARACTERS)
+            length = rng.randint(*RUN_LENGTHS)
+            segments.append(character * length)
+        text = " word ".join(["Runs:", *segments])
+        out.append({"id": f"runs:synthetic#{index}", "class": "runs", "language": None, "text": text, "test": index % TEST_SHARE == 0})
+    return out
+
+
 def corpus():
     rng = random.Random(SEED)
     docs = []
@@ -173,4 +187,5 @@ def corpus():
     for cls in ["cjk", "multilingual", "emoji"]:
         docs += synthetic_documents(cls, synthetic[cls], rng)
     docs += udhr_documents()
+    docs += run_documents(rng)
     return docs

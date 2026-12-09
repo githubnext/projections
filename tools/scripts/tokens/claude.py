@@ -131,8 +131,9 @@ def piece_context(piece):
 
 
 def error_type(error):
-    """Anthropic's error type, such as `rate_limit_error`; never the request."""
+    """Anthropic's error type and message, such as `rate_limit_error`; never the request."""
     try:
-        return json.loads(error.read())["error"]["type"]
+        detail = json.loads(error.read())["error"]
+        return f"{detail['type']}: {detail.get('message', '')}"
     except (ValueError, KeyError, TypeError):
         return ""

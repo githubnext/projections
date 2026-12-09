@@ -72,10 +72,12 @@ def estimator_argument():
 
 
 def refuse_shipped(version):
-    """A version on main has shipped, and a shipped version never changes."""
-    path = f"packages/tokens/weights/{version}.json"
-    shipped = subprocess.run(["git", "cat-file", "-e", f"origin/main:{path}"], cwd=ROOT, capture_output=True).returncode == 0
-    if shipped:
+    """A version on main has shipped, and a shipped version never changes. Without origin/main to look in, whether it
+    has can't be told, so that fails too."""
+    git = lambda *args: subprocess.run(["git", *args], cwd=ROOT, capture_output=True).returncode == 0  # noqa: E731
+    if not git("rev-parse", "--verify", "--quiet", "origin/main^{commit}"):
+        raise SystemExit("can't tell whether this version has shipped without origin/main: run `git fetch origin main`")
+    if git("cat-file", "-e", f"origin/main:packages/tokens/weights/{version}.json"):
         raise SystemExit(f"estimator {version} has shipped and never changes; calibrate a new version instead")
 
 
@@ -125,7 +127,7 @@ def split_pieces(documents, table):
     binary = ROOT / "target" / "debug" / "examples" / "pieces"
     lines = "".join(json.dumps({"id": i, "text": d["text"]}) + "\n" for i, d in enumerate(documents))
     out = subprocess.run([str(binary), "--weights", str(candidate)], input=lines.encode(), check=True, capture_output=True).stdout
-    for line in out.decode().splitlines():
+    for line in out.decode().split("\n")[:-1]:
         record = json.loads(line)
         documents[record["id"]]["pieces"] = [(text, [tuple(t) for t in terms]) for text, terms in record["pieces"]]
 

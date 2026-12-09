@@ -89,7 +89,7 @@ cl100k) and Gemma 3's SentencePiece model in a virtual environment under
 under `target/`), and assembles a corpus: this repository's own files
 (documentation, code in a dozen languages, JSON, JSON Schema and YAML), three
 public-domain books from Project Gutenberg, translations of the Universal
-Declaration of Human Rights in 43 languages, and
+Declaration of Human Rights in 48 languages, and
 [synthetic text](../../tools/scripts/tokens/synthetic.json) mixing languages,
 scripts and emoji.
 
@@ -102,6 +102,21 @@ toward the per-piece costs, so that what a tokenizer merges across pieces is
 accounted for. Every class weighs the same in the fit, and within a class every
 programming language or script does. One document in four is held out, and the
 error on those is reported below.
+
+Three rules keep an estimate sensible on text unlike the corpus:
+
+- **Every piece costs something.** A whole piece costs at least half a token at
+  any length, and each character past a table's longest entry adds at least
+  1/128 of a token (about the longest whitespace token there is), so an estimate
+  always grows with its text.
+- **Long runs are measured.** Synthetic runs of one blank or punctuation
+  character, up to 600 long, say what long runs cost. They weigh a quarter of a
+  class in the per-document fit, since no prompt is made of them, and are
+  reported below as a check rather than a class.
+- **An unmeasured script costs like the scripts tokenizers cover least.** A
+  script with too little text in the corpus (Odia, or `other`, any script no
+  range names) costs, per letter, the average of the measured scripts beyond
+  Latin, Greek and Cyrillic.
 
 To calibrate a new version:
 
@@ -126,71 +141,76 @@ Universal Declaration of Human Rights by paragraphs). The class's row gives the
 number of documents; `chars / 4` is the median error of dividing characters by
 four on o200k, for comparison.
 
-| Class              | o200k        | cl100k       | claude       | gemini       | `chars / 4` |
-| ------------------ | ------------ | ------------ | ------------ | ------------ | ----------- |
-| prose (106)        | 1.2% · 3.1%  | 1.9% · 4.0%  | 3.1% · 7.7%  | 0.9% · 2.3%  | 9.0%        |
-| markdown (77)      | 1.4% · 5.5%  | 1.9% · 5.4%  | 2.2% · 6.1%  | 1.1% · 3.0%  | 7.6%        |
-| code (152)         | 2.1% · 6.6%  | 2.0% · 7.6%  | 3.4% · 9.2%  | 1.9% · 5.7%  | 9.9%        |
-| json (91)          | 2.4% · 5.5%  | 2.0% · 5.7%  | 3.6% · 7.0%  | 1.6% · 4.2%  | 8.9%        |
-| json-schema (19)   | 1.8% · 2.8%  | 2.0% · 3.4%  | 2.2% · 4.8%  | 0.7% · 2.3%  | 4.7%        |
-| yaml (50)          | 1.2% · 2.9%  | 1.0% · 3.0%  | 2.0% · 5.3%  | 1.1% · 2.3%  | 4.3%        |
-| latin-script (64)  | 7.4% · 15.8% | 4.7% · 17.6% | 5.3% · 13.9% | 7.1% · 13.6% | 17.4%       |
-| multilingual (124) | 3.8% · 12.6% | 2.1% · 8.9%  | 3.2% · 8.2%  | 4.6% · 12.6% | 25.1%       |
-| cjk (45)           | 5.5% · 11.7% | 4.0% · 10.2% | 5.0% · 10.4% | 1.3% · 5.8%  | 61.3%       |
-| emoji (35)         | 8.0% · 23.8% | 3.4% · 9.3%  | 4.7% · 17.7% | 8.8% · 18.2% | 36.0%       |
-| all (763)          | 2.3% · 9.4%  | 2.1% · 7.3%  | 3.4% · 8.8%  | 1.8% · 7.7%  |             |
+| Class              | o200k         | cl100k        | claude        | gemini       | `chars / 4` |
+| ------------------ | ------------- | ------------- | ------------- | ------------ | ----------- |
+| prose (102)        | 1.4% · 3.2%   | 1.4% · 3.7%   | 3.3% · 9.9%   | 1.0% · 2.5%  | 8.7%        |
+| markdown (68)      | 1.5% · 5.1%   | 1.6% · 4.0%   | 2.4% · 7.1%   | 1.0% · 2.9%  | 6.8%        |
+| code (151)         | 1.9% · 7.2%   | 1.8% · 7.4%   | 3.0% · 9.4%   | 2.0% · 5.5%  | 10.1%       |
+| json (92)          | 2.0% · 5.3%   | 1.6% · 4.8%   | 3.5% · 9.5%   | 1.6% · 3.9%  | 9.2%        |
+| json-schema (19)   | 2.1% · 3.3%   | 2.5% · 3.9%   | 2.1% · 5.1%   | 0.7% · 2.8%  | 4.7%        |
+| yaml (50)          | 1.2% · 2.7%   | 1.3% · 2.8%   | 2.1% · 6.9%   | 1.2% · 2.8%  | 4.3%        |
+| latin-script (64)  | 7.8% · 16.3%  | 5.2% · 17.8%  | 5.3% · 13.9%  | 7.2% · 13.8% | 17.4%       |
+| multilingual (133) | 3.7% · 13.8%  | 1.5% · 8.8%   | 3.0% · 8.2%   | 4.2% · 13.8% | 27.5%       |
+| cjk (45)           | 5.9% · 10.2%  | 4.7% · 9.8%   | 4.7% · 12.3%  | 2.3% · 7.7%  | 61.3%       |
+| emoji (35)         | 6.7% · 18.6%  | 3.4% · 5.4%   | 7.9% · 17.1%  | 7.4% · 14.6% | 36.0%       |
+| runs (30)          | 11.4% · 34.0% | 11.9% · 33.3% | 24.8% · 84.1% | 0.0% · 4.9%  | 733.1%      |
+| all (789)          | 2.2% · 10.2%  | 1.9% · 8.7%   | 3.5% · 11.0%  | 1.8% · 7.6%  |             |
 
 Code, by language:
 
 |                 | o200k        | cl100k       | claude       | gemini      |
 | --------------- | ------------ | ------------ | ------------ | ----------- |
-| csharp (17)     | 3.0% · 6.0%  | 2.7% · 7.8%  | 7.9% · 11.0% | 2.4% · 4.5% |
-| css (17)        | 1.4% · 3.0%  | 0.7% · 2.4%  | 1.9% · 4.6%  | 2.4% · 3.2% |
-| elixir (12)     | 1.5% · 2.6%  | 1.4% · 2.1%  | 5.3% · 10.8% | 0.8% · 7.6% |
-| go (7)          | 2.5% · 6.8%  | 2.3% · 5.4%  | 3.0% · 9.3%  | 2.1% · 4.3% |
-| java (20)       | 5.9% · 13.4% | 8.2% · 11.9% | 3.0% · 6.6%  | 4.9% · 7.8% |
-| javascript (20) | 1.9% · 3.8%  | 1.8% · 2.9%  | 1.5% · 5.5%  | 0.9% · 2.3% |
-| python (13)     | 2.8% · 7.5%  | 2.4% · 8.8%  | 2.4% · 6.0%  | 2.0% · 4.9% |
+| csharp (17)     | 3.2% · 6.3%  | 2.7% · 8.1%  | 8.1% · 12.3% | 2.4% · 4.5% |
+| css (15)        | 1.4% · 2.8%  | 0.9% · 2.0%  | 2.8% · 7.8%  | 2.6% · 3.2% |
+| elixir (12)     | 1.8% · 2.6%  | 1.6% · 2.9%  | 4.1% · 8.4%  | 0.8% · 7.6% |
+| go (7)          | 2.6% · 5.5%  | 2.1% · 5.5%  | 5.2% · 9.5%  | 2.9% · 5.0% |
+| java (20)       | 5.0% · 12.5% | 6.7% · 11.9% | 3.6% · 7.1%  | 4.9% · 7.1% |
+| javascript (22) | 1.2% · 3.2%  | 1.3% · 3.9%  | 1.8% · 5.9%  | 0.8% · 2.9% |
+| python (15)     | 2.6% · 7.0%  | 1.1% · 8.5%  | 1.8% · 6.0%  | 2.2% · 5.0% |
 | ruby (1)        | 0.0% · 0.0%  | 2.9% · 2.9%  | 9.5% · 9.5%  | 0.0% · 0.0% |
-| rust (19)       | 1.3% · 3.1%  | 1.2% · 2.2%  | 2.9% · 5.1%  | 1.0% · 1.8% |
-| swift (4)       | 1.8% · 3.4%  | 4.2% · 5.9%  | 6.9% · 8.8%  | 1.4% · 3.5% |
-| terraform (5)   | 1.6% · 5.7%  | 3.2% · 9.7%  | 7.0% · 9.8%  | 5.1% · 5.5% |
-| typescript (17) | 1.5% · 3.3%  | 2.1% · 5.0%  | 3.3% · 8.1%  | 1.8% · 4.0% |
+| rust (19)       | 0.8% · 2.9%  | 1.2% · 2.6%  | 2.8% · 4.4%  | 1.5% · 2.1% |
+| swift (4)       | 1.6% · 3.4%  | 4.2% · 5.9%  | 8.2% · 11.0% | 1.2% · 3.1% |
+| terraform (5)   | 1.6% · 5.7%  | 3.6% · 9.7%  | 5.3% · 11.1% | 5.1% · 6.0% |
+| typescript (14) | 1.1% · 2.5%  | 1.4% · 5.1%  | 2.0% · 6.4%  | 1.5% · 3.4% |
 
 Languages in other scripts, by script (`mixed` is synthetic text in several):
 
-|                | o200k        | cl100k       | claude       | gemini       |
-| -------------- | ------------ | ------------ | ------------ | ------------ |
-| arabic (10)    | 3.4% · 6.0%  | 8.8% · 11.0% | 8.6% · 10.8% | 4.5% · 7.9%  |
-| bengali (3)    | 3.3% · 5.0%  | 2.0% · 2.2%  | 5.1% · 6.8%  | 1.8% · 3.0%  |
-| cyrillic (11)  | 8.5% · 14.3% | 4.5% · 8.3%  | 7.7% · 9.8%  | 6.5% · 14.1% |
-| devanagari (6) | 4.3% · 6.4%  | 2.0% · 3.4%  | 7.0% · 8.3%  | 2.1% · 6.4%  |
-| ethiopic (2)   | 0.0% · 0.1%  | 0.3% · 0.3%  | 2.3% · 3.9%  | 0.6% · 0.8%  |
-| georgian (4)   | 3.4% · 6.5%  | 0.0% · 0.2%  | 1.3% · 2.7%  | 1.5% · 5.3%  |
-| greek (5)      | 3.3% · 5.5%  | 0.4% · 1.5%  | 3.0% · 6.5%  | 2.2% · 3.8%  |
-| gujarati (3)   | 2.7% · 3.7%  | 0.1% · 0.1%  | 5.2% · 5.5%  | 4.7% · 5.9%  |
-| gurmukhi (7)   | 3.1% · 4.8%  | 0.2% · 0.3%  | 4.6% · 4.8%  | 0.8% · 6.3%  |
-| hebrew (5)     | 1.5% · 2.9%  | 0.7% · 1.9%  | 1.4% · 3.8%  | 0.3% · 3.2%  |
-| kannada (3)    | 2.0% · 5.8%  | 0.1% · 0.2%  | 4.5% · 4.7%  | 2.0% · 5.3%  |
-| khmer (5)      | 1.0% · 5.2%  | 0.7% · 1.2%  | 0.7% · 2.8%  | 2.3% · 9.4%  |
-| lao (2)        | 0.3% · 0.3%  | 0.5% · 0.6%  | 3.7% · 5.0%  | 2.2% · 4.0%  |
-| malayalam (5)  | 2.8% · 5.2%  | 1.5% · 2.0%  | 2.1% · 3.6%  | 6.1% · 6.9%  |
-| mixed (35)     | 7.4% · 14.3% | 3.2% · 14.5% | 2.9% · 5.8%  | 5.3% · 18.6% |
-| myanmar (2)    | 3.9% · 5.2%  | 0.3% · 0.4%  | 1.6% · 2.8%  | 2.0% · 3.3%  |
-| sinhala (4)    | 3.5% · 6.7%  | 0.2% · 0.4%  | 0.8% · 5.4%  | 6.0% · 7.5%  |
-| tamil (3)      | 2.2% · 3.4%  | 0.6% · 1.1%  | 1.9% · 2.2%  | 2.1% · 5.1%  |
-| telugu (6)     | 3.4% · 4.7%  | 0.2% · 0.3%  | 1.3% · 2.9%  | 3.7% · 6.4%  |
-| thai (3)       | 3.7% · 6.0%  | 2.1% · 3.3%  | 2.8% · 3.1%  | 0.9% · 4.7%  |
+|                        | o200k         | cl100k       | claude       | gemini       |
+| ---------------------- | ------------- | ------------ | ------------ | ------------ |
+| arabic (10)            | 3.2% · 6.0%   | 9.1% · 11.0% | 8.7% · 11.1% | 4.5% · 7.9%  |
+| bengali (3)            | 2.8% · 4.9%   | 2.1% · 2.1%  | 5.2% · 7.1%  | 1.8% · 3.5%  |
+| canadian-syllabics (1) | 0.0% · 0.0%   | 0.4% · 0.4%  | 0.0% · 0.0%  | 0.1% · 0.1%  |
+| cyrillic (11)          | 8.1% · 14.9%  | 4.5% · 8.3%  | 8.1% · 9.8%  | 6.0% · 14.8% |
+| devanagari (6)         | 4.9% · 6.5%   | 1.9% · 3.4%  | 8.0% · 9.1%  | 2.1% · 6.9%  |
+| ethiopic (2)           | 0.0% · 0.1%   | 0.3% · 0.3%  | 2.2% · 3.8%  | 0.6% · 0.8%  |
+| georgian (4)           | 3.4% · 6.5%   | 0.1% · 0.2%  | 1.4% · 2.7%  | 1.5% · 5.3%  |
+| greek (5)              | 3.0% · 5.6%   | 0.4% · 1.4%  | 3.2% · 6.7%  | 2.2% · 3.8%  |
+| gujarati (3)           | 2.7% · 3.7%   | 0.1% · 0.1%  | 6.2% · 6.4%  | 4.7% · 5.9%  |
+| gurmukhi (7)           | 3.1% · 4.8%   | 0.2% · 0.4%  | 4.8% · 5.0%  | 0.8% · 6.4%  |
+| hebrew (5)             | 1.5% · 2.9%   | 0.7% · 1.9%  | 1.4% · 3.6%  | 0.3% · 3.2%  |
+| kannada (3)            | 2.0% · 5.8%   | 0.1% · 0.2%  | 4.6% · 4.8%  | 2.0% · 5.3%  |
+| khmer (5)              | 1.0% · 5.2%   | 0.7% · 1.2%  | 0.8% · 2.7%  | 2.3% · 9.7%  |
+| lao (2)                | 0.3% · 0.3%   | 0.6% · 0.7%  | 3.7% · 5.0%  | 2.3% · 4.0%  |
+| malayalam (5)          | 2.8% · 5.2%   | 1.4% · 2.0%  | 2.1% · 3.6%  | 6.1% · 6.9%  |
+| mixed (35)             | 10.8% · 20.7% | 3.2% · 18.3% | 2.4% · 5.6%  | 6.8% · 20.4% |
+| myanmar (2)            | 3.9% · 5.2%   | 0.3% · 0.4%  | 1.6% · 2.7%  | 2.0% · 3.3%  |
+| sinhala (4)            | 3.7% · 6.6%   | 0.2% · 0.4%  | 0.9% · 5.7%  | 6.3% · 7.6%  |
+| tamil (3)              | 2.2% · 3.4%   | 0.7% · 1.1%  | 1.7% · 2.1%  | 2.1% · 5.1%  |
+| telugu (6)             | 3.4% · 4.9%   | 0.3% · 0.3%  | 1.5% · 3.1%  | 3.7% · 6.3%  |
+| thaana (4)             | 0.2% · 0.4%   | 0.2% · 0.3%  | 1.2% · 1.4%  | 2.9% · 4.0%  |
+| thai (3)               | 3.7% · 6.0%   | 2.1% · 3.1%  | 2.4% · 2.9%  | 0.9% · 5.0%  |
+| tibetan (2)            | 0.6% · 0.7%   | 0.6% · 0.9%  | 2.9% · 3.0%  | 0.6% · 0.7%  |
+| yi (2)                 | 0.4% · 0.5%   | 0.4% · 0.6%  | 0.2% · 0.2%  | 0.4% · 0.5%  |
 
 Each measured family's range holds 90% of the training documents' counts. On the
 held-out documents, real counts fell within it:
 
 | Family | `low` | `high` | Held-out counts in range |
 | ------ | ----- | ------ | ------------------------ |
-| o200k  | 90.6% | 107.1% | 90%                      |
-| cl100k | 92.6% | 108.0% | 92%                      |
-| claude | 92.4% | 110.6% | 91%                      |
-| gemini | 90.9% | 106.4% | 92%                      |
+| o200k  | 89.9% | 108.5% | 92%                      |
+| cl100k | 92.0% | 109.1% | 91%                      |
+| claude | 91.7% | 112.5% | 88%                      |
+| gemini | 91.0% | 106.1% | 91%                      |
 
 `typical` averages o200k, claude, gemini, and its range runs from the lowest to
 the highest end of theirs. It held all three families' real counts for:
@@ -198,16 +218,17 @@ the highest end of theirs. It held all three families' real counts for:
 | Class        | Documents in range |
 | ------------ | ------------------ |
 | prose        | 100%               |
-| markdown     | 97%                |
-| code         | 92%                |
-| json         | 98%                |
+| markdown     | 100%               |
+| code         | 94%                |
+| json         | 97%                |
 | json-schema  | 100%               |
 | yaml         | 100%               |
-| latin-script | 64%                |
-| multilingual | 91%                |
+| latin-script | 69%                |
+| multilingual | 92%                |
 | cjk          | 89%                |
-| emoji        | 80%                |
-| all          | 92%                |
+| emoji        | 83%                |
+| runs         | 47%                |
+| all          | 91%                |
 
 `claude` was counted with `claude-opus-5-5`.
 

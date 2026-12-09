@@ -1,6 +1,6 @@
 // A job card: its kind above its name, a line that sums it up (its runs, its policy, its timeout), its facts in one
 // list whose names share a column (what it calls, runs on, its steps, what every run shares, how each run is named,
-// its condition, environment, container and services), then its matrix's runs.
+// its condition, whether it continues on error, environment, container and services), then its matrix's runs.
 import type {ReactNode} from 'react'
 import {classifyChange, isChanged} from '@githubnext/projections-renderer-kit'
 import {EntityCard, Facts as FactList} from '@githubnext/projections-renderer-kit/react'
@@ -149,6 +149,7 @@ function Facts({
         <Template text={text} />
       ))}
       {single('If', job => job.condition, spelled)}
+      {single('Continue on error', job => job.continueOnError, spelled)}
       {single('Environment', job => job.environment, spelled)}
       {single('Container', job => job.container, spelled)}
       {list('Services', serviceItems)}

@@ -123,25 +123,26 @@ fn and_list(items: &[String]) -> String {
     }
 }
 
-/// What generated messages call each entity: its label, as a person knows it, unless another entity of the
-/// extraction has the same label (or it has none), when its ID, which is unique, tells them apart.
+/// What generated messages call each entity: its label, as a person knows it, unless it could be mistaken for
+/// another entity (another has the same label, or it is another's ID, which is what an entity without a label is
+/// called), or it has none; then its ID, which is unique.
 fn entity_names(entities: &[Value]) -> Vec<String> {
-    let label = |entity: &Value| {
-        entity["label"]
-            .as_str()
-            .map(str::trim)
-            .filter(|label| !label.is_empty())
-            .map(str::to_owned)
-    };
-    let mut counts: HashMap<String, usize> = HashMap::new();
-    for label in entities.iter().filter_map(label) {
-        *counts.entry(label).or_default() += 1;
+    fn label(entity: &Value) -> Option<&str> {
+        entity["label"].as_str().map(str::trim).filter(|label| !label.is_empty())
     }
+    fn id(entity: &Value) -> &str {
+        entity["id"].as_str().unwrap_or_default()
+    }
+    let mut labels: HashMap<&str, usize> = HashMap::new();
+    for label in entities.iter().filter_map(label) {
+        *labels.entry(label).or_default() += 1;
+    }
+    let ids: BTreeSet<&str> = entities.iter().map(id).collect();
     entities
         .iter()
         .map(|entity| match label(entity) {
-            Some(label) if counts[&label] == 1 => label,
-            _ => entity["id"].as_str().unwrap_or_default().to_owned(),
+            Some(label) if labels[label] == 1 && (label == id(entity) || !ids.contains(label)) => label.to_owned(),
+            _ => id(entity).to_owned(),
         })
         .collect()
 }

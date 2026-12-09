@@ -43,7 +43,10 @@ test('a check run records its first render, what finished and what is running', 
       error: 'The stage closed',
     },
   )
-  // A new run forgets the last.
-  tracker.start()
+  // A new run forgets the last, and the old run's callbacks touch only its own progress.
+  const next = tracker.start()
+  next.onStart('palette')
+  run.onStart('relationships')
+  assert.equal(tracker.current().running?.id, 'palette')
   assert.equal(tracker.current().finished.length, 0)
 })

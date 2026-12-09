@@ -6,7 +6,7 @@ use super::{
     failed,
     projection::{Checker, Rendered},
     scenarios::write_scenarios,
-    stage::{ScenarioChecks, Scenarios, renderer_checks},
+    stage::{Checked, ScenarioChecks, Scenarios, renderer_checks},
     step,
 };
 use crate::{assets, browser, fixtures, runtime::DefinitionSource, snapshot};
@@ -110,7 +110,10 @@ impl Checker<'_> {
         )
         .await
         {
-            Ok(results) => steps.extend(results.into_iter().map(|checked| checks_step(&titles, &rerun, checked))),
+            Ok(Checked { scenarios, stopped }) => {
+                steps.extend(scenarios.into_iter().map(|checked| checks_step(&titles, &rerun, checked)));
+                steps.extend(stopped.map(|error| failed("render", "Renderer checks", &error)));
+            }
             Err(error) => steps.push(failed("render", "Renderer checks", &error)),
         }
         match target.document {

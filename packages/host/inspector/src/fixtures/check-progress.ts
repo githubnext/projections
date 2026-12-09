@@ -17,19 +17,22 @@ export interface CheckProgressRun {
  */
 export class CheckProgressTracker {
   private progress: CheckProgress = {firstRenderMs: null, finished: [], running: null, done: true, error: null}
-  private runningSince = 0
+  /** When the latest run's running check started: each run keeps its own, so a replaced run's callbacks can't move it. */
+  private runningSince = (): number => Date.now()
 
   /** Starts recording a new run, forgetting the last. */
   start(): CheckProgressRun {
     const progress: CheckProgress = {firstRenderMs: null, finished: [], running: null, done: false, error: null}
+    let since = Date.now()
     this.progress = progress
+    this.runningSince = () => since
     return {
       onLoaded: durationMs => {
         progress.firstRenderMs = durationMs
       },
       onStart: id => {
         progress.running = {id, title: checkTitles[id], elapsedMs: 0}
-        this.runningSince = Date.now()
+        since = Date.now()
       },
       onResult: result => {
         progress.finished.push(result)
@@ -46,6 +49,6 @@ export class CheckProgressTracker {
   /** The latest run's progress, the running check's time counted to now. */
   current(): CheckProgress {
     const {running} = this.progress
-    return {...this.progress, running: running && {...running, elapsedMs: Date.now() - this.runningSince}}
+    return {...this.progress, running: running && {...running, elapsedMs: Date.now() - this.runningSince()}}
   }
 }

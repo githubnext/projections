@@ -28,6 +28,13 @@ pub(super) struct Scenarios<'a> {
     pub checks: &'a [String],
 }
 
+/// The renderer checks' results: each scenario's that ran, and, when one could not run (or the stage could not be
+/// opened again after a scenario ran out), why the rest weren't, the results so far kept.
+pub(super) struct Checked {
+    pub scenarios: Vec<ScenarioChecks>,
+    pub stopped: Option<anyhow::Error>,
+}
+
 /// One scenario's renderer check results, and whether its budget ran out before they finished ([`RanOut`]).
 pub(super) struct ScenarioChecks {
     pub key: String,
@@ -49,7 +56,7 @@ pub(super) async fn renderer_checks(
     browsers: &browser::Pool,
     given: Option<Duration>,
     cancel: Arc<AtomicBool>,
-) -> Result<Vec<ScenarioChecks>> {
+) -> Result<Checked> {
     let timeout = given.unwrap_or(CHECKS_TIMEOUT);
     let budget = Budget::new(given);
     let client = assets::inspector_assets()?;
@@ -79,7 +86,7 @@ pub(super) async fn renderer_checks(
     let keys = keys.to_vec();
     let options = if checks.is_empty() { json!({}) } else { json!({"checks": checks}) };
     let browsers = browsers.clone();
-    let results = tokio::task::spawn_blocking(move || -> Result<Vec<ScenarioChecks>> {
+    let results = tokio::task::spawn_blocking(move || -> Result<Checked> {
         let mut browser = browsers.take(browser::LaunchOptions {
             executable: &executable,
             transport: browser::Transport::default(),
@@ -107,7 +114,8 @@ pub(super) async fn renderer_checks(
 }
 
 /// Opens the stage at `url` on `session` and runs the checks of every scenario in `keys`, each held to its `budget`.
-/// A scenario whose budget runs out keeps the checks that finished, and the stage is opened again for the next.
+/// A scenario whose budget runs out keeps the checks that finished, and the stage is opened again for the next one. A
+/// scenario that can't run, or a stage that can't be opened again, stops the rest, keeping the results so far.
 fn run_stage(
     browser: &mut browser::Browser,
     session: &str,
@@ -115,18 +123,32 @@ fn run_stage(
     (keys, options): (Vec<String>, &Value),
     budget: Budget,
     deadline: Instant,
-) -> Result<Vec<ScenarioChecks>> {
+) -> Result<Checked> {
     open_stage(browser, session, url, deadline)?;
-    let mut results = Vec::new();
-    for key in keys {
-        let checked = run_scenario(browser, session, &key, options, budget)?;
-        if checked.ran_out.is_some() {
-            // Its last check still runs in the page: a fresh stage for the next scenario.
-            open_stage(browser, session, url, Instant::now() + CHECKS_TIMEOUT)?;
+    let mut scenarios = Vec::new();
+    let count = keys.len();
+    for (index, key) in keys.into_iter().enumerate() {
+        let checked = match run_scenario(browser, session, &key, options, budget) {
+            Ok(checked) => checked,
+            Err(error) if scenarios.is_empty() => return Err(error),
+            Err(error) => {
+                return Ok(Checked {
+                    scenarios,
+                    stopped: Some(error),
+                });
+            }
+        };
+        let reopen = checked.ran_out.is_some() && index + 1 < count;
+        scenarios.push(checked);
+        // Its last check still runs in the page: a fresh stage for the next scenario.
+        if reopen && let Err(error) = open_stage(browser, session, url, Instant::now() + CHECKS_TIMEOUT) {
+            return Ok(Checked {
+                scenarios,
+                stopped: Some(error),
+            });
         }
-        results.push(checked);
     }
-    Ok(results)
+    Ok(Checked { scenarios, stopped: None })
 }
 
 /// Opens (or opens again) the stage at `url` on `session`, and waits until it is ready.
@@ -151,14 +173,15 @@ fn run_scenario(browser: &mut browser::Browser, session: &str, key: &str, option
     let mut last = json!({"finished": []});
     loop {
         thread::sleep(PROGRESS_POLL);
-        // A page too busy to answer is still running its checks; the last progress read stands.
-        if let Ok(read) = evaluate(
-            browser,
-            session,
-            Instant::now() + PROGRESS_RESPONSE,
-            "JSON.stringify(window.projectionsStage.checkProgress())",
-        ) {
-            last = serde_json::from_str(read.as_str().unwrap_or("{}"))?;
+        // Each read ends by the budget's end, so a run that finishes after it never passes.
+        let first_render = last["firstRenderMs"].as_u64().map(Duration::from_millis);
+        let read_by = (Instant::now() + PROGRESS_RESPONSE).min(started + budget.limit(first_render));
+        match evaluate(browser, session, read_by, "JSON.stringify(window.projectionsStage.checkProgress())") {
+            Ok(read) => last = serde_json::from_str(read.as_str().unwrap_or("{}"))?,
+            // A page too busy to answer in time is still running its checks; the last progress read stands. Anything
+            // else (a cancellation, a browser that went away) ends the run.
+            Err(_) if Instant::now() >= read_by => {}
+            Err(error) => return Err(error),
         }
         if last["done"] == true {
             if let Some(error) = last["error"].as_str() {

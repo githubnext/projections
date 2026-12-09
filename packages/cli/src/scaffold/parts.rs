@@ -4,6 +4,7 @@
 use super::{
     COMPARATOR, COMPARATOR_TESTS, Extractor, RENDERER, Renderer, Report, detect_language, fill,
     package::{VENDOR_DIRECTORY, renderer_manifest},
+    sources::command_sources,
 };
 use crate::extractors;
 use anyhow::{Context, Result, ensure};
@@ -53,7 +54,12 @@ impl Draft<'_> {
                 }
             }
             Extractor::Command(command) => {
+                let own = self.declared(&self.component);
+                let sources = command_sources(&command, &crate::project::directory(self.root), self.root, &own);
                 self.definition["extractor"] = json!({"command": command});
+                if !sources.is_empty() {
+                    self.definition["extractor"]["sources"] = json!(sources);
+                }
                 replace_version_attributes(&mut self.definition, &Value::Null);
             }
             Extractor::Starter(language) => {

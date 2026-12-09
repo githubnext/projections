@@ -443,6 +443,57 @@ fn a_command_or_starter_extractor_drops_the_old_extractors_version_attributes() 
 }
 
 #[test]
+fn a_command_extractor_declares_its_own_code_as_sources() {
+    let repository = tempfile::tempdir().unwrap();
+    let init_command = |id: &str, command: Value| {
+        init(Options {
+            root: repository.path().to_path_buf(),
+            id: Some(id.into()),
+            title: None,
+            extractor: Some(Extractor::Command(command)),
+            renderer: None,
+            comparator: false,
+            definition_directory: ".github/projections".into(),
+            checkout: None,
+            skills: crate::skill::install::Options {
+                skip: true,
+                ..Default::default()
+            },
+        })
+        .unwrap()
+        .definition
+        .unwrap()["extractor"]
+            .clone()
+    };
+    for file in ["tools/flags.rb", "config/flags.yml"] {
+        fs::create_dir_all(repository.path().join(file).parent().unwrap()).unwrap();
+        fs::write(repository.path().join(file), "").unwrap();
+    }
+
+    // In the projection's own directory, written yet or not: the program and what else it names there.
+    assert_eq!(
+        init_command(
+            "flags",
+            json!(["ruby", ".github/projections/flags/extract.rb", "./.github/projections/flags/lib/"])
+        )["sources"],
+        json!([".github/projections/flags/extract.rb", ".github/projections/flags/lib"])
+    );
+    // Elsewhere, the program only: what it reads is the examined revision's.
+    assert_eq!(
+        init_command("tools", json!(["ruby", "./tools/flags.rb", "config/flags.yml", "--strict"]))["sources"],
+        json!(["tools/flags.rb"])
+    );
+    // A program that isn't there, a script in a shell string, an interpreter or a module name declare nothing.
+    for (id, command) in [
+        ("missing", json!(["ruby", "tools/missing.rb"])),
+        ("shell", json!(["sh", "-c", "ruby tools/flags.rb > /dev/null"])),
+        ("module", json!(["python3", "-m", "tools.extract"])),
+    ] {
+        assert_eq!(init_command(id, command.clone()), json!({"command": command}), "{id}");
+    }
+}
+
+#[test]
 fn titles_and_renderer_names_derive_from_ids() {
     assert_eq!(title_for("service-map"), "Service map");
     assert_eq!(title_for("contracts-api"), "Contracts API");

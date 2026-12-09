@@ -30,6 +30,7 @@ use parts::Draft;
 
 mod package;
 mod parts;
+mod sources;
 
 const EXTRACT_NODE: &str = include_str!("../../templates/extract.mjs");
 const EXTRACT_PYTHON: &str = include_str!("../../templates/extract.py");

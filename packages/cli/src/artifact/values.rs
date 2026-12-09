@@ -282,13 +282,19 @@ pub(super) fn safe_positive_integer(value: &Value, maximum: f64, label: &str) ->
 pub(super) fn repository_path<'a>(value: &'a Value, label: &str) -> Result<&'a str> {
     let path = text(value, label)?;
     ensure!(
-        path.len() <= 1024
-            && !path.starts_with('/')
-            && !path.chars().any(|character| character.is_control() || "\\?#:".contains(character))
-            && project_relative(path),
+        plain_path(path),
         "{label} must be a plain path relative to the project (it may start with `../`)"
     );
     Ok(path)
+}
+
+/// Whether `path` is a plain path relative to the project, as a definition declares one (`sources`, a bundle, a
+/// comparator file): no root, drive, query or control characters, only plain segments after optional leading `..`.
+pub(crate) fn plain_path(path: &str) -> bool {
+    path.len() <= 1024
+        && !path.starts_with('/')
+        && !path.chars().any(|character| character.is_control() || "\\?#:".contains(character))
+        && project_relative(path)
 }
 
 /// Whether `path` is plain segments after optional leading `..` segments (or only `..` segments).

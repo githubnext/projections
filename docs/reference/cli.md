@@ -108,7 +108,7 @@ projections init [OPTIONS] [ID]
 | `--language <LANGUAGE>` | Scaffold a starter extractor in this language. Default: the repository's toolchain. One of: `node` — A Node.js ES module (extract.mjs); `python` — A Python 3 script (extract.py); `go` — A Go program (extract.go, run with go run). |
 | `--extractor <ID>` | Use this built-in extractor (projections extractor list shows them). |
 | `--input <NAME=VALUE>` | With --extractor, set one of its inputs: NAME=VALUE, VALUE being JSON or else a string (for example workflowPath=.github/workflows/release.yml). Repeatable. |
-| `--command <ARGV_JSON>` | Use this existing program as the extractor: a JSON argv array, for example '["ruby","tools/flags.rb"]'. |
+| `--command <ARGV_JSON>` | Use this existing program as the extractor: a JSON argv array, for example '["ruby","tools/flags.rb"]'. Its program, and any path it names in the projection's own directory, become extractor.sources. |
 | `--renderer <NAME\|custom>` | A built-in renderer name (for example graph, dag, database; projections help authoring lists them), or `custom` to scaffold one. |
 | `--comparator <custom>` | Scaffold a custom comparator: a starter comparator file (<ID>.comparator.yaml) and its tests. One of `custom`. |
 | `--definition-directory <DEFINITION_DIRECTORY>` | Where the definition goes. One of `.github/projections`, `.projections`. Default: `.github/projections`. |

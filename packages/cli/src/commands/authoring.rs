@@ -54,7 +54,7 @@ pub struct Init {
     /// With --extractor, set one of its inputs: NAME=VALUE, VALUE being JSON or else a string (for example workflowPath=.github/workflows/release.yml)
     #[arg(long = "input", value_name = "NAME=VALUE", requires = "extractor")]
     pub inputs: Vec<String>,
-    /// Use this existing program as the extractor: a JSON argv array, for example '["ruby","tools/flags.rb"]'
+    /// Use this existing program as the extractor: a JSON argv array, for example '["ruby","tools/flags.rb"]'. Its program, and any path it names in the projection's own directory, become extractor.sources
     #[arg(long, value_name = "ARGV_JSON", requires = "id")]
     pub command: Option<String>,
     /// A built-in renderer name (for example graph, dag, database; projections help authoring lists them), or `custom` to scaffold one

@@ -429,8 +429,7 @@ pub(super) fn program_paths(definition: &Value) -> Vec<String> {
     paths.extend(crate::artifact::definition_sources(definition));
     for argument in definition["extractor"]["command"].as_array().into_iter().flatten().skip(1) {
         let argument = argument.as_str().unwrap_or_default();
-        if argument.contains('/')
-            && !argument.starts_with(['/', '-'])
+        if crate::project::path_argument(argument)
             && let Ok(path) = crate::project::resolve(argument)
             && !path.is_empty()
         {
@@ -450,8 +449,7 @@ fn required_paths(definition: &Value) -> Vec<String> {
     let mut paths = crate::artifact::definition_sources(definition);
     for argument in definition["extractor"]["command"].as_array().into_iter().flatten() {
         let argument = argument.as_str().unwrap_or_default();
-        if argument.contains('/')
-            && !argument.starts_with(['/', '-'])
+        if crate::project::path_argument(argument)
             && let Ok(path) = crate::project::resolve(argument)
             && !path.is_empty()
         {

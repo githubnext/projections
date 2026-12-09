@@ -25,11 +25,11 @@ type Collect = fn(&Context) -> Result<Value>;
 const IDENTITY_VERSIONS: &[(&str, &str)] = &[
     // 0.3.4 (#440): every non-local package is `cargo:<name>:<source>@<line>`.
     ("cargo-dependencies", "2"),
-    // 0.4.1 (#PR): a dependency is its requested token and occurrence (`dependsOn:constructor:class:Repository#2`),
+    // 0.4.1 (#784): a dependency is its requested token and occurrence (`dependsOn:constructor:class:Repository#2`),
     // not its parameter position. Version 2: a package's class token is `class:<name>@<package>`; only kept
     // application classes fall back to their file.
     ("nestjs-di", "3"),
-    // 0.4.1 (#PR): a dependency is its requested type and occurrence (`dependsOn:constructor:com.example.Repository#2`),
+    // 0.4.1 (#784): a dependency is its requested type and occurrence (`dependsOn:constructor:com.example.Repository#2`),
     // not its parameter position.
     ("spring-di", "2"),
 ];

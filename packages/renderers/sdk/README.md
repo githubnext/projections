@@ -274,20 +274,24 @@ entity and relationship elements carry their selection ID in `data-entity-id`
   right. A renderer can choose another corner per item, or for a container of
   items, with `annotationAnchorAttribute`
   (`data-projections-annotation-anchor="top-left|top-right|bottom-left|bottom-right"`).
-  Badges stay inside the item's clipping containers and the viewport, and follow
-  the item on the same scroll, resize and DOM-change schedule as anchors; it is
-  hidden while the entity isn't visible or is filtered out. It shows the `count`
-  (`99+` above 99) or a dot, its accessible name is
-  `annotationName(mark, itemName)` (the `label`, or `2 annotations`, or
-  `Annotation`, then `on <item>`), and it takes its colors from `tone`, never
-  from change tokens: `neutral` is `--projections-color-fg-muted` on
-  `--projections-color-bg-subtle` with a `--projections-color-border` outline;
-  `attention` is `--projections-color-fg-on-emphasis` on
-  `--projections-color-accent-emphasis`; `done` is muted without an outline;
-  `subtle` has a dashed outline on `--projections-color-bg`. Focus shows a
-  `--projections-color-focus` ring. Clicking it, or Enter or Space while it has
-  focus, selects the entity (through `select`, default `client.select`) and
-  reports `annotation`.
+  Where an item's own box is a poor place for its badge, such as a
+  relationship's line, whose box's corners can lie on other relationships, it
+  marks the element inside it whose box the badge straddles instead with
+  `annotationAtAttribute` (`data-projections-annotation-at`), for example a
+  small mark where its arrowhead starts. Badges stay inside the item's clipping
+  containers and the viewport, and follow the item on the same scroll, resize
+  and DOM-change schedule as anchors; it is hidden while the entity isn't
+  visible or is filtered out. It shows the `count` (`99+` above 99) or a dot,
+  its accessible name is `annotationName(mark, itemName)` (the `label`, or
+  `2 annotations`, or `Annotation`, then `on <item>`), and it takes its colors
+  from `tone`, never from change tokens: `neutral` is
+  `--projections-color-fg-muted` on `--projections-color-bg-subtle` with a
+  `--projections-color-border` outline; `attention` is
+  `--projections-color-fg-on-emphasis` on `--projections-color-accent-emphasis`;
+  `done` is muted without an outline; `subtle` has a dashed outline on
+  `--projections-color-bg`. Focus shows a `--projections-color-focus` ring.
+  Clicking it, or Enter or Space while it has focus, selects the entity (through
+  `select`, default `client.select`) and reports `annotation`.
 - Anchors also cover annotated entities while they are visible (at most 200, in
   document order), at a bounded rate (40 per second, bursts of 80) that stays
   within the host's message budget; one that scrolls out of view or loses its

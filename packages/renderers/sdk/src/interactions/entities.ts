@@ -1,7 +1,7 @@
 // The renderer's entity elements: finding an item's, marking them hovered, filtered and annotated, and measuring
 // where annotated items are visible.
 import type {AnchorRect} from '../protocol.js'
-import {annotatedAttribute, filteredAttribute, hoveredAttribute, toggle} from './attributes.js'
+import {annotatedAttribute, annotationAtAttribute, filteredAttribute, hoveredAttribute, toggle} from './attributes.js'
 import {visibleRect} from './geometry.js'
 import {elementsPresenting, entityIds} from '../entity-aliases.js'
 
@@ -64,26 +64,45 @@ export function markHovered(entities: Entities, hovered: string | null) {
   }
 }
 
-/** Where each visible annotated item is, from one pass over the entity elements in document order. */
+/**
+ * The element an item's annotation badge straddles: the first inside the item's element marked `annotationAtAttribute`
+ * that is its own (not an item's nested in it), else the item's element itself.
+ */
+export function annotationAnchorOf(element: Element, attribute: string): Element {
+  for (const candidate of element.querySelectorAll(`[${annotationAtAttribute}]`)) {
+    if (candidate.closest(`[${attribute}]`) === element) return candidate
+  }
+  return element
+}
+
+/**
+ * Where each visible annotated item is (`anchors`, reported to the host) and where its badge goes (`badges`, the box of
+ * `annotationAnchorOf`), from one pass over the entity elements in document order.
+ */
 export function annotatedRects(
   entities: Entities,
   view: Window,
   isAnnotated: (id: string) => boolean,
   isVisible: (id: string) => boolean,
   clips: Map<Element, boolean>,
-): Map<string, AnchorRect> {
+): {anchors: Map<string, AnchorRect>; badges: Map<string, AnchorRect>} {
   const {root, attribute, excluded} = entities
-  const annotated = new Map<string, AnchorRect>()
+  const anchors = new Map<string, AnchorRect>()
+  const badges = new Map<string, AnchorRect>()
   for (const element of root.querySelectorAll(`[${attribute}]`)) {
     if (excluded(element)) continue
     // An element's own ID and its aliases each badge where it is.
     for (const id of entityIds(element, attribute)) {
-      if (!isAnnotated(id) || annotated.has(id) || !isVisible(id)) continue
+      if (!isAnnotated(id) || anchors.has(id) || !isVisible(id)) continue
       const rect = visibleRect(view, element, clips)
-      if (rect) annotated.set(id, rect)
+      if (!rect) continue
+      anchors.set(id, rect)
+      const at = annotationAnchorOf(element, attribute)
+      const badge = at === element ? rect : visibleRect(view, at, clips)
+      if (badge) badges.set(id, badge)
     }
   }
-  return annotated
+  return {anchors, badges}
 }
 
 /** Where an item is visible: its first element that is, or `null`. */

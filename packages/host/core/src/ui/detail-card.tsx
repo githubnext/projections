@@ -1,6 +1,7 @@
 import {useId} from 'react'
 import {X} from 'lucide-react'
 import {rowDetails} from '../details.js'
+import {rowTitle} from '../model.js'
 import {useDetailCard} from '../detail-card.js'
 import {AnnotationMarker} from './annotations.js'
 import {Button} from './components/button.js'
@@ -38,6 +39,7 @@ export function DetailCard({
   const sheet = placement?.sheet ?? false
   const own = p.rendererDetails
   const titleId = `${id}-title`
+  const title = rowTitle(row, p.rows)
   return (
     <aside
       ref={ref}
@@ -57,9 +59,9 @@ export function DetailCard({
           data-detail-card-title=""
           className="pj:min-w-0 pj:flex-1 pj:self-center pj:break-words pj:font-semibold pj:leading-tight pj:focus-visible:outline-hidden"
         >
-          {row.label}
+          {title}
         </h3>
-        {mark && <AnnotationMarker mark={mark} rowLabel={row.label} onActivate={p.activateAnnotation} className="pj:mt-1" />}
+        {mark && <AnnotationMarker mark={mark} rowLabel={title} onActivate={p.activateAnnotation} className="pj:mt-1" />}
         <Button type="button" variant="ghost" size="icon" className="pj:h-7 pj:w-7 pj:shrink-0" aria-label="Close details" onClick={close}>
           <X />
         </Button>

@@ -147,6 +147,19 @@ export function subjectRows(subject: ViewSubject): Row[] {
   return [...changes, ...unchanged]
 }
 
+/**
+ * A row's name where it stands alone, as a heading or a button: its label, except for a relationship whose label the
+ * extraction gave (a version range, say), which doesn't say what it joins: then the label its endpoints make
+ * (`relationshipLabel`), then that label ("web → ui: ^1.2.0"). Endpoints the rows don't present show their IDs.
+ */
+export function rowTitle(row: Row, rows: readonly Row[]): string {
+  if (row.collection !== 'relationships' || row.derivedLabel || !row.from || !row.to) return row.label
+  const endpoint = (id: string) =>
+    rows.find(candidate => candidate.collection === 'entities' && (candidate.after.includes(id) || candidate.before.includes(id)))?.label ??
+    id
+  return `${relationshipLabel({from: row.from, to: row.to, kind: row.kind}, endpoint)}: ${row.label}`
+}
+
 const statusWords: Record<ChangeStatus, string> = {added: 'Added', removed: 'Removed', modified: 'Modified', unchanged: 'Unchanged'}
 
 /** A change status as a sentence-case label ("Added"), for chips and badges; the status itself stays the data value. */

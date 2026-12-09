@@ -1,5 +1,6 @@
 // A relationship as drawn: its hit target and emphasised line, and its arrowhead and origin dot over the cards.
 import type {KeyboardEvent} from 'react'
+import {annotationAtAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 import {relationshipName} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Relationship} from '@githubnext/projections-schemas'
 import {arrowHeadStyle} from '../../arrowhead.js'
@@ -143,7 +144,6 @@ export function GraphLink({
   const control = synthetic || drawing.selectable
   // A selected or hovered card's relationships, drawn again over the others (`raisedLinks`).
   const incident = [props.selectedId, props.hoveredId].some(id => id !== null && (id === edge.fromId || id === edge.toId))
-  // A relationship's annotation badge sits at its target end, clear of the source card's status footer.
   return (
     <g
       className={`graph-link${linkRecedes(link, drawing) ? ' receded' : ''}${synthetic && hot ? ' hot' : ''}`}
@@ -161,6 +161,8 @@ export function GraphLink({
       data-incident={incident ? '' : undefined}
       data-end={`${arrow.tip.x},${arrow.tip.y}`}
     >
+      {/* Its name, for its tooltip and for what names it elsewhere, such as its annotation badge. */}
+      <title>{name}</title>
       <path
         d={arrow.d}
         className="edge-hit"
@@ -184,10 +186,23 @@ export function GraphLink({
               },
             }
           : {role: 'img'})}
-      >
-        <title>{name}</title>
-      </path>
+      />
       <EdgeLine link={link} />
+      {/*
+        A relationship's annotation badge sits at its target end, where its arrowhead starts, clear of the source card's
+        status footer: not at a corner of its line's box, which can lie on another relationship (an edge rising to its
+        target has its box's bottom right beside its source).
+      */}
+      <rect
+        x={arrow.base.x - 1}
+        y={arrow.base.y - 1}
+        width={2}
+        height={2}
+        fill="none"
+        pointerEvents="none"
+        aria-hidden="true"
+        {...{[annotationAtAttribute]: ''}}
+      />
     </g>
   )
 }

@@ -5,6 +5,7 @@ import Ajv2020 from 'ajv/dist/2020.js'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {
+  rowTitle,
   rowViolations,
   subjectRows,
   useProjection,
@@ -12,6 +13,7 @@ import {
   verificationSentence,
   verificationStatus,
   verificationView,
+  violationItems,
   violationsFilter,
 } from '../dist/index.js'
 import {RawDetails, SummaryBar, VerificationPanel, ViolationList} from '../dist/ui/index.js'
@@ -193,6 +195,50 @@ test('the summary bar counts the violations as a filter toggle, and the details 
   const quiet = renderToStaticMarkup(createElement(SummaryBar, {projection: passing}))
   assert.doesNotMatch(quiet, /data-violations/u)
   assert.match(quiet, /aria-label="Structural rules: Rules pass"/u)
+})
+
+test('the panel lists every violation of an item, each offering the items it names, a relationship by its endpoints', () => {
+  const view = verificationView(verification)
+  assert.deepEqual(
+    view.itemViolations.map(violation => violation.rule),
+    ['ui-never-uses-db', 'cache-is-labelled'],
+  )
+  const rows = subjectRows(subject)
+  const [ui] = view.itemViolations
+  assert.deepEqual(
+    violationItems(ui, subject, rows).map(item => [item.rowId, item.label]),
+    [
+      ['ui', 'ui'],
+      ['db', 'db'],
+    ],
+  )
+  // A violation naming only a relationship offers it, named by what it joins, not its label (a version range).
+  const ranged = {
+    ...subject,
+    extraction: {...extraction, relationships: [{...relationship('ui->db', 'ui', 'db'), label: '^1.2.0'}]},
+  }
+  const rangedRows = subjectRows(ranged)
+  const edge = {...ui, evidence: evidence([], ['ui->db'])}
+  assert.deepEqual(
+    violationItems(edge, ranged, rangedRows).map(item => [item.target, item.label]),
+    [[{kind: 'relationship', id: 'ui->db', side: 'after'}, 'ui → db (depends-on): ^1.2.0']],
+  )
+  assert.equal(
+    rowTitle(
+      rows.find(row => row.id === 'ui->db'),
+      rows,
+    ),
+    'ui → db (depends-on)',
+  )
+  const selected = []
+  const panel = renderToStaticMarkup(
+    createElement(VerificationPanel, {
+      verification: view,
+      showing: {items: violation => violationItems(violation, subject, rows), onShow: item => selected.push(item)},
+    }),
+  )
+  assert.match(panel, /Violations.*data-rule="ui-never-uses-db".*aria-label="Show ui".*aria-label="Show db"/u)
+  assert.match(panel, /data-rule="cache-is-labelled".*Reason: The cache is shared\..*aria-label="Show cache"/u)
 })
 
 test('stale and loose exceptions, and exceptions recorded for another extractor, keep the rules from reading as passing', () => {

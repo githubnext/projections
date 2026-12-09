@@ -143,8 +143,10 @@ export function connectInteractions(client: RendererClient, root: HTMLElement, o
     markHovered(entities, hovered)
     markFiltered(entities, isVisible, isAnnotated)
     const clips = new Map<Element, boolean>()
-    const annotated = marks.size ? annotatedRects(entities, view, isAnnotated, isVisible, clips) : new Map<string, AnchorRect>()
-    badges.place(annotated)
+    const {anchors: annotated, badges: badged} = marks.size
+      ? annotatedRects(entities, view, isAnnotated, isVisible, clips)
+      : {anchors: new Map<string, AnchorRect>(), badges: new Map<string, AnchorRect>()}
+    badges.place(badged)
     anchors.report({
       primary: new Set([selected, hovered].filter((id): id is string => id !== null)),
       rectOf: id => itemRect(entities, view, id, clips),

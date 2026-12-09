@@ -90,13 +90,31 @@ export const CandidateSchema = define(
   ),
 )
 
+/**
+ * A project explore found but didn't propose, `cli/explore#/$defs/notProposed`, so none is dropped silently: a Rust
+ * workspace's library crates past the 50 it proposes, for one.
+ */
+export const NotProposedSchema = define(
+  'cli/explore',
+  'notProposed',
+  Closed(
+    {
+      projection: Type.String({description: 'The ID its candidate would have had.'}),
+      extractor: Type.String(),
+      project: Type.String({description: 'Its directory, relative to the project.'}),
+      reason: Type.String({description: 'Why it was left out, and how to add it.'}),
+    },
+    {description: 'A project explore found but didn’t propose.'},
+  ),
+)
+
 /** The JSON Schema of `projections.explore`, what `projections explore --list --json` prints. */
 export const CliExploreSchema = define(
   'cli/explore',
   undefined,
   Document(
     'projections.explore',
-    {candidates: Type.Array(CandidateSchema)},
+    {candidates: Type.Array(CandidateSchema), notProposed: Type.Optional(Type.Array(NotProposedSchema))},
     {description: 'The built-in projections that apply to the repository (`projections explore --list --json`).'},
   ),
 )
@@ -332,6 +350,7 @@ export const CliSweepSchema = define(
       botChanges: annotated(Count, {description: 'How many of the changes a bot made.'}),
       projections: Type.Array(SweepProjectionSchema),
       notSwept: Type.Optional(Type.Array(SweepNotSweptSchema)),
+      notProposed: Type.Optional(Type.Array(NotProposedSchema)),
       cells: Type.Array(SweepCellSchema),
       notes: Type.Array(SweepNoteSchema),
     },
@@ -359,6 +378,7 @@ export const SweepStartLineSchema = define(
       ),
       botChanges: annotated(Count, {description: 'How many of the changes a bot made.'}),
       notSwept: Type.Optional(Type.Array(SweepNotSweptSchema)),
+      notProposed: Type.Optional(Type.Array(NotProposedSchema)),
       notes: Type.Array(SweepNoteSchema),
     },
     {description: 'The first line: the changes the sweep tries, the candidates it leaves out and its notes.'},

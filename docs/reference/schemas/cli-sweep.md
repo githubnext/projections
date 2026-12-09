@@ -16,6 +16,7 @@ definitions into [`packages/schemas/schemas/cli/sweep/v0.json`](../../../package
 | `botChanges` | integer | Yes | How many of the changes a bot made. At least 0. At most 9007199254740991. |
 | `projections` | array of [`projection`](#projection) | Yes |  |
 | `notSwept` | array of [`notSwept`](#notswept) |  |  |
+| `notProposed` | array of [`notProposed`](cli-explore.md#notproposed) |  |  |
 | `cells` | array of [`cell`](#cell) | Yes |  |
 | `notes` | array of [`note`](#note) | Yes |  |
 

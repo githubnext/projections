@@ -187,6 +187,12 @@ export const ExploreResponseSchema = Type.Object({
     description: 'Whether this Inspector is an explore session (no projections yet), whose candidates every revision defines.',
   }),
   candidates: Type.Array(ExploreCandidateSchema),
+  notProposed: Type.Optional(
+    Type.Array(Type.Object({projection: Type.String(), extractor: Type.String(), project: Type.String(), reason: Type.String()}), {
+      description:
+        'Projects explore found but didn’t propose, each with the reason: a Rust workspace’s library crates past the 50 it proposes.',
+    }),
+  ),
 })
 
 /** `POST /api/sweep` starting a sweep. */

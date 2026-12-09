@@ -207,6 +207,20 @@
               }
             }
           }
+        },
+        "notProposed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["projection", "extractor", "project", "reason"],
+            "properties": {
+              "projection": {"type": "string"},
+              "extractor": {"type": "string"},
+              "project": {"type": "string"},
+              "reason": {"type": "string"}
+            }
+          },
+          "description": "Projects explore found but didn’t propose, each with the reason: a Rust workspace’s library crates past the 50 it proposes."
         }
       }
     },

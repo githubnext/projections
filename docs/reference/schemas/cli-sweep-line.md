@@ -24,6 +24,7 @@ The first line: the changes the sweep tries, the candidates it leaves out and it
 | `window` | integer |  | The changes each projection sampled its own from (every change since `--since`, at most 5000 spread across them; else the last `--last`), those that touched its files. At least 0. At most 9007199254740991. |
 | `botChanges` | integer | Yes | How many of the changes a bot made. At least 0. At most 9007199254740991. |
 | `notSwept` | array of [`notSwept`](cli-sweep.md#notswept) |  |  |
+| `notProposed` | array of [`notProposed`](cli-explore.md#notproposed) |  |  |
 | `notes` | array of [`note`](cli-sweep.md#note) | Yes |  |
 
 No other properties are allowed.
@@ -102,6 +103,7 @@ The whole sweep, as `projections explore --sweep --json` prints it (`cli/sweep`)
 | `botChanges` | integer | Yes | How many of the changes a bot made. At least 0. At most 9007199254740991. |
 | `projections` | array of [`projection`](cli-sweep.md#projection) | Yes |  |
 | `notSwept` | array of [`notSwept`](cli-sweep.md#notswept) |  |  |
+| `notProposed` | array of [`notProposed`](cli-explore.md#notproposed) |  |  |
 | `cells` | array of [`cell`](cli-sweep.md#cell) | Yes |  |
 | `notes` | array of [`note`](cli-sweep.md#note) | Yes |  |
 

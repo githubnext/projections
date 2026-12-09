@@ -34,6 +34,12 @@
           "type": "array",
           "items": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/notSwept"}
         },
+        "notProposed": {
+          "type": "array",
+          "items": {
+            "$ref": "https://schemas.projections.githubnext.com/cli/explore/v0.json#/$defs/notProposed"
+          }
+        },
         "notes": {
           "type": "array",
           "items": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/note"}
@@ -271,6 +277,12 @@
         "notSwept": {
           "type": "array",
           "items": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/notSwept"}
+        },
+        "notProposed": {
+          "type": "array",
+          "items": {
+            "$ref": "https://schemas.projections.githubnext.com/cli/explore/v0.json#/$defs/notProposed"
+          }
         },
         "cells": {
           "type": "array",

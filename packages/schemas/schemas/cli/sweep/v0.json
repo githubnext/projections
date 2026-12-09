@@ -24,6 +24,10 @@
     },
     "projections": {"type": "array", "items": {"$ref": "#/$defs/projection"}},
     "notSwept": {"type": "array", "items": {"$ref": "#/$defs/notSwept"}},
+    "notProposed": {
+      "type": "array",
+      "items": {"$ref": "https://schemas.projections.githubnext.com/cli/explore/v0.json#/$defs/notProposed"}
+    },
     "cells": {"type": "array", "items": {"$ref": "#/$defs/cell"}},
     "notes": {"type": "array", "items": {"$ref": "#/$defs/note"}}
   },

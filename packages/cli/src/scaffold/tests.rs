@@ -532,6 +532,7 @@ fn a_command_extractor_declares_its_own_code_as_sources() {
         ("climbing", json!(["ruby", "tools/../tools/flags.rb", "config/flags.yml"])),
         ("climbing-script", json!(["./tools/../tools/flags.sh", "config/flags.yml"])),
         ("module", json!(["python3", "-m", "tools.extract", "config/flags.yml"])),
+        ("bare-module", json!(["python3", "-m", "extract", "config/flags.yml"])),
         ("shell", json!(["sh", "-c", "ruby tools/flags.rb > /dev/null"])),
         (
             "own-shell",

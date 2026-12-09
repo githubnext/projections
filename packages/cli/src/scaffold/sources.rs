@@ -34,7 +34,7 @@ pub(super) fn command_sources(command: &Value, project: &Path, own: &str, listed
 ///   declarable path in the `project` directory that isn't a source because the revision lacks it
 ///   (`./node_modules/.bin/tsx`); any other path that isn't a source (missing, or not declarable) means none;
 /// - otherwise, the executable being an interpreter or launcher, its first operand (`["node", "extract.mjs"]`,
-///   `["python3", "extract"]`), past any subcommand words: bare names, without `/` or `.`, that name nothing in the
+///   `["python3", "extract"]`), past any subcommand words: bare names, without `/` or `.` and not flags, that name nothing in the
 ///   `project` directory (`["go", "run", "./tools/gen"]`, `["npx", "tsx", "tools/x.ts"]`).
 ///
 /// A flag before that operand means none (`["python3", "-m", "tools.extract", "config.yml"]`): which argument a flag
@@ -52,7 +52,7 @@ fn program(arguments: &[&str], project: &Path, source: &impl Fn(&str) -> bool) -
             return None;
         }
     }
-    let word = |argument: &str| !argument.contains(['/', '.']) && !present(argument);
+    let word = |argument: &str| !argument.starts_with('-') && !argument.contains(['/', '.']) && !present(argument);
     let operand = operands.iter().find(|argument| !word(argument))?;
     let path = declared(operand);
     (!operand.starts_with('-') && source(&path)).then_some(path)

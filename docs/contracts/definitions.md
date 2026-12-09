@@ -157,6 +157,18 @@ A `package.json`, `package-lock.json` or `npm-shrinkwrap.json` left directly in
 the definition directory is reported as an invalid definition that says to move
 it into a subfolder; the valid definitions beside it still load.
 
+### Invalid definitions
+
+A definition file that isn't valid never hides the others: `list` and `check`
+report it with each problem's file, line, column and JSON pointer, and the valid
+definitions beside it still load. While the working tree has a definition file
+for a projection, that file is the one `-p ID` names: no built-in default or
+projection `projections explore` proposes stands in for it, even one with the
+same ID. If it isn't valid, `show`, `compare` and `enforce` fail before
+extracting anything, with the `INVALID_DEFINITION` code and the same
+diagnostics, so a definition being edited never falls back to a built-in
+extractor's default inputs.
+
 ## Reference data that doesn't vary by revision
 
 Some projections read data that is about the projection rather than about the

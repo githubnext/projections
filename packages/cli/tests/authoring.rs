@@ -1650,6 +1650,56 @@ fn a_candidate_is_shown_and_compared_before_it_is_adopted() {
     assert!(!stderr.contains("work tree") && !stderr.contains(adopt), "{stderr}");
 }
 
+#[test]
+fn an_invalid_definition_file_named_with_p_is_an_error_and_never_falls_back_to_a_candidate() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    let workflow = "on: push\njobs:\n  build:\n    runs-on: x\n";
+    fs::write(root.join(".github/workflows/ci.yml"), workflow).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(
+        root.join(".github/workflows/ci.yml"),
+        format!("{workflow}  test:\n    runs-on: x\n"),
+    )
+    .unwrap();
+    git(root, &["commit", "--quiet", "-am", "Test"]);
+    // The working tree, not yet committed, defines the candidate's ID with a definition that fails validation: explore
+    // proposes the same ID, which the commands must never fall back to.
+    let id = "github-actions-jobs-ci";
+    let file = format!(".github/projections/{id}.json");
+    fs::create_dir_all(root.join(".github/projections")).unwrap();
+    let definition = json!({"id": id, "title": "CI jobs", "extractor": "github-actions-jobs", "renderer": "dag",
+        "inputs": {"workflowPath": ".github/workflows/ci.yml"}, "comparator": "ci"});
+    fs::write(root.join(&file), format!("{definition:#}\n")).unwrap();
+
+    for command in [
+        &["compare", "HEAD~1..HEAD", "-p", id][..],
+        &["show", "HEAD~1", "-p", id],
+        &["show", "-p", id],
+        &["enforce", "-p", id],
+    ] {
+        let output = cli(root, &[command, &["--json"]].concat());
+        assert!(!output.status.success(), "{command:?} succeeded");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        // Only the error: nothing was extracted.
+        let document: Value = serde_json::from_str(&stdout).unwrap_or_else(|error| panic!("{command:?}: {error}: {stdout}"));
+        assert_eq!(document["format"], "projections.error", "{command:?}: {document}");
+        let error = &document["error"];
+        assert_eq!(error["code"], "INVALID_DEFINITION", "{command:?}: {error}");
+        let diagnostic = &error["diagnostics"][0];
+        assert_eq!(diagnostic["path"], file.as_str(), "{command:?}: {error}");
+        assert_eq!(diagnostic["pointer"], "/comparator", "{command:?}: {error}");
+        assert!(
+            stderr.contains(&format!("INVALID_DEFINITION /comparator at {file}:")),
+            "{command:?}: {stderr}"
+        );
+        assert!(!stderr.contains("isn't adopted here"), "{command:?}: {stderr}");
+    }
+}
+
 fn merge(root: &Path, branch: &str, number: u32, title: &str, change: impl FnOnce()) {
     git(root, &["checkout", "--quiet", "-b", branch]);
     change();

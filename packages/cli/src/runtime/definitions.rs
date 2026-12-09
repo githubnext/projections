@@ -85,8 +85,12 @@ impl Runner {
                 }
             }
         }
+        // A trial never stands in for a definition file, valid or not (see `require_definition_file_valid`).
         for trial in self.trials.iter() {
             let id = trial["id"].as_str().unwrap_or_default().to_owned();
+            if invalid.iter().any(|failure| failure["id"] == id.as_str()) {
+                continue;
+            }
             definitions.entry(id).or_insert_with(|| trial.clone());
         }
         // A repository whose definition files are all invalid defines projections
@@ -142,10 +146,30 @@ impl Runner {
             "revision": revision.repository, "projections": projections, "invalid": invalid}))
     }
 
+    /// **A definition file in the working tree is what `-p ID` names.** When the
+    /// working tree has a definition file for projection `id`, no built-in
+    /// default, `projections explore` candidate or other revision's definition
+    /// stands in for it, and when that file isn't valid, naming `id` is an
+    /// [`InvalidDefinition`] error, reported before anything is extracted.
+    /// Commands that take `-p` check this first, so a definition being edited
+    /// never silently falls back to a built-in extractor's default inputs (which
+    /// may read far more than the definition does). A bare repository has no
+    /// working tree, so nothing to check.
+    pub fn require_definition_file_valid(&self, id: &str) -> Result<()> {
+        if self.git_text(&self.repository_root()?, &["rev-parse", "--is-bare-repository"])? == "true" {
+            return Ok(());
+        }
+        let (_, invalid) = self.discover_all(super::compare::WORKING_TREE)?;
+        match invalid.into_iter().find(|failure| failure["id"] == id) {
+            Some(failure) => Err(InvalidDefinition(failure).into()),
+            None => Ok(()),
+        }
+    }
+
     pub(super) fn definition(&self, revision: &Revision, id: &str) -> Result<Value> {
         let (definitions, invalid) = self.scan(revision)?;
-        if let Some(failure) = invalid.iter().find(|failure| failure["id"] == id) {
-            bail!("{}", invalid_summary(failure));
+        if let Some(failure) = invalid.into_iter().find(|failure| failure["id"] == id) {
+            return Err(InvalidDefinition(failure).into());
         }
         definitions
             .into_iter()
@@ -281,6 +305,35 @@ fn invalid_definition(file: &str, text: &str, id: Option<String>, error: &anyhow
     }
     json!({"id": id, "path": file, "diagnostics": [diagnostic]})
 }
+
+/// A projection's definition file that isn't valid, as an error: its
+/// `{id, path, diagnostics}` failure (see `invalid_definition`), which
+/// [`crate::diagnostics::report`] reports as `INVALID_DEFINITION` with each
+/// diagnostic's file, location and JSON pointer, as `projections check` does.
+#[derive(Debug)]
+pub struct InvalidDefinition(pub Value);
+
+impl InvalidDefinition {
+    pub fn id(&self) -> &str {
+        self.0["id"].as_str().unwrap_or_default()
+    }
+
+    pub fn path(&self) -> &str {
+        self.0["path"].as_str().unwrap_or_default()
+    }
+
+    pub fn diagnostics(&self) -> &Value {
+        &self.0["diagnostics"]
+    }
+}
+
+impl std::fmt::Display for InvalidDefinition {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&invalid_summary(&self.0))
+    }
+}
+
+impl std::error::Error for InvalidDefinition {}
 
 /// An invalid definition file as one line: `path:line:column: message`.
 pub fn invalid_summary(failure: &Value) -> String {

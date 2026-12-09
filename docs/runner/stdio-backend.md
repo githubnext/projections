@@ -300,12 +300,12 @@ using a shared definition revision, then run the comparator fetched from
 browser-safe types are exported from `@githubnext/projections-inspector`.
 
 Jobs surface raw stdout and stderr, normalized extractions or comparisons, and
-engine diagnostics (`TRUST_REQUIRED`, `RUNNER_ERROR`, or Engine codes). One job
-executes at a time across all connected views (panels and projection tabs), with
-up to 16 running or queued; the four most recent finished results stay in memory
-without persisting raw output. `--document FILE` loads a validated offline
-document and disables repository execution completely. `--png` runs the same
-in-process service for a single document and opens its chrome-free
+engine diagnostics (`TRUST_REQUIRED`, `INVALID_DEFINITION`, `RUNNER_ERROR`, or
+Engine codes). One job executes at a time across all connected views (panels and
+projection tabs), with up to 16 running or queued; the four most recent finished
+results stay in memory without persisting raw output. `--document FILE` loads a
+validated offline document and disables repository execution completely. `--png`
+runs the same in-process service for a single document and opens its chrome-free
 `?view=snapshot&theme=…&frame=…[&matte=…][&mode=…][&progress=…]` page, which
 sets `<html data-projections-snapshot="ready">` once every pane finishes
 painting (or `"failed"` with `data-projections-snapshot-error`).

@@ -126,10 +126,12 @@ export function resultsOf(
     const row = ref ? rows?.[ref] : undefined
     if (!ref || row?.status !== 'done') continue
     const provenance = (
-      row.document as {provenance?: {definitionDigest?: unknown; execution?: unknown; configuration?: unknown}} | undefined
+      row.document as
+        | {provenance?: {definitionDigest?: unknown; execution?: unknown; configuration?: InspectorResultIdentity['configuration']}}
+        | undefined
     )?.provenance
     const execution = provenance?.execution as InspectorResultIdentity['execution'] | undefined
-    const configuration = provenance?.configuration as InspectorResultIdentity['configuration'] | undefined
+    const configuration = provenance?.configuration
     results[ref] = {
       ...(row.jobId ? {job: row.jobId} : {}),
       ...(typeof provenance?.definitionDigest === 'string' ? {definitionDigest: provenance.definitionDigest} : {}),

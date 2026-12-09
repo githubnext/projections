@@ -142,9 +142,10 @@ export function failedVerifications(manifest) {
 
 /**
  * The summary's structural rules section: each projection's enforcement, its unexcepted violations, stale and loose
- * exceptions, and its excepted violations collapsed. `text` escapes repository text for Markdown.
+ * exceptions, and its excepted violations collapsed. `text` escapes repository text for Markdown, `prose` turns the
+ * CLI's prose (messages that mark code with backticks) into Markdown and `code` makes a code span.
  */
-export function verificationMarkdown(manifest, verifications, {text, code}) {
+export function verificationMarkdown(manifest, verifications, {text, prose, code}) {
   const entries = manifest.projections.filter(projection => projection.verification)
   if (!entries.length) return []
   const mark = {pass: '✅', warn: '⚠️', fail: '❌'}
@@ -153,7 +154,7 @@ export function verificationMarkdown(manifest, verifications, {text, code}) {
     const document = verifications.get(projection.id)
     const enforcement = projection.verification.enforcement
     if (!document) {
-      const messages = (projection.verification.diagnostics ?? []).map(diagnostic => text(diagnostic.message)).join('; ')
+      const messages = (projection.verification.diagnostics ?? []).map(diagnostic => prose(diagnostic.message)).join('; ')
       lines.push(`- ${mark.fail} ${code(projection.id)}: the rules couldn't be enforced: ${messages}`)
       continue
     }
@@ -162,19 +163,19 @@ export function verificationMarkdown(manifest, verifications, {text, code}) {
     lines.push(
       `- ${mark[enforcement]} ${code(projection.id)}: ${enforcement}, ${results.length} rules in ${code(document.rules.path)}${failing.length ? '' : ', all pass'}`,
     )
-    if (document.exceptions?.message) lines.push(`  - ${text(document.exceptions.message)}`)
+    if (document.exceptions?.message) lines.push(`  - ${prose(document.exceptions.message)}`)
     for (const result of failing) {
       lines.push(`  - ${mark[result.enforcement]} ${code(result.rule)} (${result.level}): ${result.outcome}`)
       const unexcepted = unexceptedViolations(result)
-      for (const violation of unexcepted.slice(0, 10)) lines.push(`    - ${described(violation, code, text)}`)
+      for (const violation of unexcepted.slice(0, 10)) lines.push(`    - ${described(violation, code, prose)}`)
       if (unexcepted.length > 10) lines.push(`    - … and ${unexcepted.length - 10} more`)
-      if (result.error) lines.push(`    - ${text(result.error)}`)
+      if (result.error) lines.push(`    - ${prose(result.error)}`)
       for (const finding of exceptionFindings(result)) lines.push(`    - ${exceptionAdvice(finding, code)}`)
     }
     const excepted = results.flatMap(result => (result.violations ?? []).filter(violation => violation.exception))
     if (excepted.length) {
       lines.push(`  <details><summary>${excepted.length} excepted</summary>`, '')
-      for (const violation of excepted.slice(0, 50)) lines.push(`  - ${text(violation.message)} (${text(violation.reason ?? '')})`)
+      for (const violation of excepted.slice(0, 50)) lines.push(`  - ${prose(violation.message)} (${text(violation.reason ?? '')})`)
       lines.push('', '  </details>')
     }
   }

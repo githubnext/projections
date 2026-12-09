@@ -1257,6 +1257,80 @@ test('the projection step writes each verification beside its extraction, annota
   assert.match(summary, /❌ \x60flags\x60: the rules couldn't be enforced/u)
 })
 
+test("the summary formats the CLI's prose as Markdown: code spans stay code, and the rest can't add markup", async () => {
+  const violation = (message, extra = {}) => ({from: 'a', to: 'b', message, evidence: {entities: ['a', 'b'], relationships: []}, ...extra})
+  const verification = {
+    projection: 'workspace-dependencies',
+    rules: {path: '.github/projections/workspace-dependencies.rules.yaml'},
+    exceptions: {message: 'Recorded with `cargo-dependencies` 1; re-record them.'},
+    results: [
+      {
+        rule: 'packages-follow-layers',
+        level: 'required',
+        outcome: 'violation',
+        enforcement: 'fail',
+        violations: [
+          violation("`@acme/ui` depends on `@acme/reports`, which its row doesn't allow (packages-follow-layers).", {
+            rejectedBy: {exception: '/rules/0/exceptions/1', why: 'it names `reports` *only* via `build`'},
+          }),
+          violation('`a \\` b` is <b>not</b> [a link](https://x.invalid) and `unclosed'),
+          violation('`@acme/api` depends on `@acme/db` (packages-follow-layers).', {
+            exception: '/rules/0/exceptions/0',
+            reason: 'Uses `db` *for now*',
+          }),
+        ],
+      },
+    ],
+  }
+  const manifest = {
+    subject: {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')},
+    run: {id: 1},
+    projections: [
+      {
+        id: 'workspace-dependencies',
+        status: 'extracted',
+        path: 'projections/workspace-dependencies.json',
+        notices: ['Read `package.json` from @octocat'],
+        verification: {enforcement: 'fail'},
+      },
+      {
+        id: 'flags',
+        status: 'error',
+        diagnostics: [{severity: 'error', code: 'RUNNER_ERROR', path: '', message: 'Missing `flags.yaml`'}],
+        verification: {enforcement: 'fail', diagnostics: [{message: '`flags.rules.yaml` is invalid'}]},
+      },
+    ],
+  }
+  const summary = summaryMarkdown(manifest, new Map(), {verifications: new Map([['workspace-dependencies', verification]])})
+  const line = pattern => summary.split('\n').find(text => text.includes(pattern))
+  assert.equal(
+    line('depends on \x60@\u2060acme/reports'),
+    "    - \x60@\u2060acme/ui\x60 depends on \x60@\u2060acme/reports\x60, which its row doesn't allow \\(packages-follow-layers\\). The entry at \x60/rules/0/exceptions/1\x60 matches but doesn't accept it: it names \x60reports\x60 \\*only\\* via \x60build\x60.",
+  )
+  // A code span holding a backtick gets a longer fence; repository text outside code adds no markup; an unclosed
+  // backtick is literal.
+  assert.equal(line('is '), '    - \x60\x60a \x60 b\x60\x60 is \\<b\\>not\\</b\\> \\[a link\\]\\(https://x.invalid\\) and \\\x60unclosed')
+  // The exception's reason is repository text, not prose: its backticks stay literal.
+  assert.equal(
+    line('@\u2060acme/db'),
+    '  - \x60@\u2060acme/api\x60 depends on \x60@\u2060acme/db\x60 \\(packages-follow-layers\\). (Uses \\\x60db\\\x60 \\*for now\\*)',
+  )
+  assert.equal(line('re-record'), '  - Recorded with \x60cargo-dependencies\x60 1; re-record them.')
+  assert.equal(line("couldn't be enforced"), "- ❌ \x60flags\x60: the rules couldn't be enforced: \x60flags.rules.yaml\x60 is invalid")
+  assert.equal(line('RUNNER_ERROR'), '- \x60RUNNER_ERROR\x60: Missing \x60flags.yaml\x60')
+  assert.equal(line('Read '), '> Read \x60package.json\x60 from @\u2060octocat')
+  // No code span arrives escaped, which GitHub would show as literal backticks.
+  assert.doesNotMatch(summary, /\\\x60@/u)
+})
+
+test("the Action reads prose as @githubnext/projections-schemas' proseSpans does", async () => {
+  const {proseSpans} = await import('../src/prose.mjs')
+  const shared = await import('@githubnext/projections-schemas')
+  for (const text of ['plain', '`a` uses `b`', 'a \\` b `c \\\\ d`', '`unclosed', '``', 'trailing \\', '`a` and `b']) {
+    assert.deepEqual(proseSpans(text), shared.proseSpans(text), text)
+  }
+})
+
 test('a violation is annotated on the code the CLI located it at, so it shows in the diff', async () => {
   const {verificationAnnotations} = await import('../src/verification.mjs')
   const violation = (message, location) => ({message, evidence: {entities: [], relationships: []}, ...(location && {location})})

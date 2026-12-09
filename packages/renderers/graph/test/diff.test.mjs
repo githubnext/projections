@@ -192,6 +192,27 @@ test('what terraform modules declare is no plan: no plan facts, and changes to c
   assert.deepEqual(attributeChanges(eip), [{key: 'count', before: 'var.enable_nat_gateway ? 1 : 0', after: 'local.nat_gateway_count'}])
 })
 
+test("a resource's own top-level data fields show when they change, never the plan's own", async () => {
+  const model = await compare(fixture('route-gates-before'), fixture('route-gates-after'))
+  const route = model.entities.find(row => row.id === 'aws_route.public_internet_gateway')
+  assert.deepEqual(attributeChanges(route), [
+    {key: 'count', before: 'var.create_igw ? 1 : 0', after: 'local.create_public_subnets && var.create_igw ? 1 : 0'},
+  ])
+  // Plan fields are said by the card's status words, and its address by its label and Moved word; values come first,
+  // then the resource's other fields.
+  const resource = (data, action) => ({id: 'r', kind: 'resource', label: 'r', data: {...data, ...(action ? {action} : {})}})
+  const row = {
+    id: 'r',
+    status: 'modified',
+    before: resource({values: {size: 1}, version: '1.0', replaceReason: 'a', address: 'a.r'}, 'update'),
+    after: resource({values: {size: 2}, version: '1.1', replaceReason: 'b', address: 'b.r'}, 'replace'),
+  }
+  assert.deepEqual(attributeChanges(row), [
+    {key: 'size', before: '1', after: '2'},
+    {key: 'version', before: '1.0', after: '1.1'},
+  ])
+})
+
 test('every planned action is a badge and a word, as the change kinds are', () => {
   const actions = ['create', 'delete', 'replace', 'update', 'deploy', 'read', 'import', 'forget']
   const parts = actions.map(action => actionPart(action))

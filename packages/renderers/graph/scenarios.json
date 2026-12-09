@@ -1869,6 +1869,14 @@
     },
     {
       "renderer": "infrastructure",
+      "id": "route-gates",
+      "title": "Routes gated on public subnets",
+      "description": "A synthetic custom extraction that keeps each route's count and destination at the top of data rather than under values: the internet gateway routes are now created only when public subnets are. Each modified card lists its changed count, old and new.",
+      "before": "fixtures/route-gates-before.json",
+      "after": "fixtures/route-gates-after.json"
+    },
+    {
+      "renderer": "infrastructure",
       "id": "terraform-modules-nat-per-az",
       "title": "Terraform modules: one NAT gateway per availability zone",
       "description": "What a module library's code declares, not a plan: a new variable and local make one NAT gateway per availability zone, the NAT gateway is renamed with a moved block, an output is replaced and the flow-log module gains log retention, which its example passes.",

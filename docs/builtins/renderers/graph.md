@@ -377,8 +377,12 @@ Animated, and Swipe. Set `presentation.mode` to open in another mode.
   the rest. In `infrastructure`, changed resource cards instead list
   attribute-level diffs (down to paths like
   `properties.hardwareProfile.vmSize`), putting changes that force replacement
-  first and apply-time values last. Added badges appear in the added color and
-  removed badges are struck through.
+  first and apply-time values last, then any other `data` field of the resource
+  that changed (a `count` an extractor keeps at the top of `data`, a module's
+  `version`). The plan's own fields (`action`, the replacement's order, reason
+  and paths, ARM's `changedProperties`) and the resource's `address` are left to
+  the status words and label. Added badges appear in the added color and removed
+  badges are struck through.
 
 Change marks follow the host's highlighting toggle, so Before, After, and
 unhighlighted views render plain.

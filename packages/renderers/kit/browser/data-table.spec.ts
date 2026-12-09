@@ -181,6 +181,42 @@ test('a table whose columns all fit still fills its frame, its Change column at 
   }
 })
 
+test('a column of value lists that wrap keeps the table to its frame, every column in view', async ({page: target}) => {
+  await target.setContent(await tablePage())
+  await target.addScriptTag({path: probeScript})
+  for (const width of [1280, 600]) {
+    await target.setViewportSize({width, height: 900})
+    for (const mode of [
+      {diff: true, progress: 1, emphasis: 1, listed: true},
+      {diff: false, progress: 0.25, emphasis: 0.5, listed: true},
+    ] satisfies TableMode[]) {
+      await target.evaluate(shown => globalThis.showTable(shown), mode)
+      await expect(target.locator('[data-entity-id="engine"]')).toBeVisible()
+      const measured = await target
+        .locator('.pk-table-frame')
+        .first()
+        .evaluate(frame => {
+          const scroll = frame.querySelector('.pk-table-scroll')
+          if (!scroll) throw new Error('The table has no scroll box')
+          const lists = [...frame.querySelectorAll('.pk-table-cell[data-wrap] .pk-value-list')].map(list => {
+            const tops = new Set([...list.querySelectorAll('.pk-value-item')].map(item => Math.round(item.getBoundingClientRect().top)))
+            return tops.size
+          })
+          const statuses = [...frame.querySelectorAll('.pk-table-status')].map(status => status.getBoundingClientRect().right)
+          return {overflow: scroll.scrollWidth - scroll.clientWidth, lists, statuses, frame: frame.getBoundingClientRect().right}
+        })
+      const label = `${width}px ${JSON.stringify(mode)}`
+      // Nothing past the frame: the table doesn't scroll sideways, and every Change cell is inside its right edge.
+      expect(measured.overflow, label).toBeLessThanOrEqual(1)
+      for (const right of measured.statuses) expect(measured.frame - right, label).toBeLessThan(1.5)
+      // Each list wraps onto lines in its cell rather than widening the column.
+      for (const lines of measured.lists) expect(lines, label).toBeGreaterThan(1)
+      expect(await probeOn(target, 'clipping'), label).toEqual([])
+      expect(await probeOn(target, 'textBreaks'), label).toEqual([])
+    }
+  }
+})
+
 test("a cell that wraps keeps its lines' room from the row's lines, in the diff and while it changes", async ({page: target}) => {
   await target.setContent(await tablePage())
   for (const mode of [

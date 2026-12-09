@@ -37,6 +37,13 @@ export interface DataTableColumn<T> extends SortableColumn<T> {
    * spare width is left blank before the Change column (`tableTracks`), so the table still fills its frame.
    */
   width?: 'fill' | 'fit'
+  /**
+   * Content that wraps within the column rather than widening the table: a list of values (`ValueList`), a passage. The
+   * column takes the width the table has to spare, at least `--pk-table-wrap-min` (12rem), and its cells wrap there; the
+   * table is as wide as its frame (`wrapsTable`), so the columns after it stay in view. Its `width` doesn't apply, and
+   * the other `fill` columns fit their content instead, as `fit` ones do.
+   */
+  wrap?: boolean
 }
 
 /** Props of `DataTable`. */
@@ -92,23 +99,40 @@ export interface DataTableProps<T> {
  */
 const longestCell = 'var(--pk-table-fit-max)'
 
-/** How wide a column is: `fill` for the first column, `fit` for the others, unless it says. */
-const widthOf = <T,>(column: DataTableColumn<T>, index: number) => column.width ?? (index === 0 ? 'fill' : 'fit')
+/** The least width a column whose content wraps keeps (`--pk-table-wrap-min`, table.css), however narrow the frame. */
+const wrapMinimum = 'var(--pk-table-wrap-min)'
 
-/** The width each column's grid track takes. */
-function track<T>(column: DataTableColumn<T>, index: number): string {
-  return widthOf(column, index) === 'fill' ? 'minmax(max-content, 1fr)' : `fit-content(${longestCell})`
+/** Whether a table has a column whose content wraps within it (`DataTableColumn.wrap`): then it is as wide as its frame. */
+export const wrapsTable = <T,>(columns: readonly DataTableColumn<T>[]) => columns.some(column => column.wrap === true)
+
+/**
+ * How wide a column is: `wrap` for one whose content wraps; else `fill` for the first column, `fit` for the others,
+ * unless it says, but only `fit` beside a column that wraps, which takes the spare width itself.
+ */
+function widthOf<T>(column: DataTableColumn<T>, index: number, wraps: boolean): 'fill' | 'fit' | 'wrap' {
+  if (column.wrap === true) return 'wrap'
+  if (wraps) return 'fit'
+  return column.width ?? (index === 0 ? 'fill' : 'fit')
+}
+
+/** The grid track of each width: fill the spare width; fit the content, up to `longestCell`; or wrap in the spare width. */
+const tracks: Record<'fill' | 'fit' | 'wrap', string> = {
+  fill: 'minmax(max-content, 1fr)',
+  fit: `fit-content(${longestCell})`,
+  wrap: `minmax(${wrapMinimum}, 1fr)`,
 }
 
 /**
  * The table's grid tracks: a track per column, then, in a comparison, the Change column's. The table always fills its
- * frame, so its rows, their lines and the frame's edges end at the frame's right edge: a `fill` column takes the
- * width to spare, and when every column fits, an empty track takes it, before the Change column,
+ * frame, so its rows, their lines and the frame's edges end at the frame's right edge: a `fill` or `wrap` column takes
+ * the width to spare, and when every column fits, an empty track takes it, before the Change column,
  * which stays at the right edge (table.css).
  */
 export function tableTracks<T>(columns: readonly DataTableColumn<T>[], comparing: boolean): string {
-  const spare = columns.some((column, index) => widthOf(column, index) === 'fill') ? [] : ['minmax(0, 1fr)']
-  return [...columns.map(track), ...spare, ...(comparing ? ['max-content'] : [])].join(' ')
+  const wraps = wrapsTable(columns)
+  const widths = columns.map((column, index) => widthOf(column, index, wraps))
+  const spare = widths.some(width => width !== 'fit') ? [] : ['minmax(0, 1fr)']
+  return [...widths.map(width => tracks[width]), ...spare, ...(comparing ? ['max-content'] : [])].join(' ')
 }
 
 /** The sort mark after a sortable heading: both ways unsorted, else the direction, in a box that never changes size. */
@@ -172,6 +196,7 @@ export function DataTable<T>({
           className="pk-table"
           {...surfaceMark('table')}
           data-frozen={frozen ? '' : undefined}
+          data-wraps={wrapsTable(columns) ? '' : undefined}
           style={{gridTemplateColumns: template}}
         >
           <div role="row" className="pk-table-row pk-table-head">

@@ -149,6 +149,7 @@ export function Row<T>({
             role={index === 0 ? 'rowheader' : 'cell'}
             className={join('pk-table-cell', index === 0 && 'pk-table-first')}
             data-align={align}
+            data-wrap={column.wrap === true ? '' : undefined}
           >
             {index === 0 && onSelect ? (
               <button type="button" className="pk-table-select" aria-pressed={selected} onClick={() => onSelect(row.id)}>

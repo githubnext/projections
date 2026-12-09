@@ -3904,11 +3904,6 @@
       "count": 2
     }
   },
-  "packages/renderers/kit/browser/data-table-page.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
   "packages/renderers/kit/browser/fixtures.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2

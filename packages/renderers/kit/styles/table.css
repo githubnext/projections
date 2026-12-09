@@ -46,6 +46,8 @@
 .pk .pk-table {
   /* The widest a fitted column grows before its cells wrap (`DataTable`'s tracks). */
   --pk-table-fit-max: 24rem;
+  /* The least a column whose content wraps keeps (`DataTableColumn.wrap`). */
+  --pk-table-wrap-min: 12rem;
   display: grid;
   /*
    * As wide as its content where the frame has room, and no wider than the frame where its fitted columns can wrap
@@ -220,6 +222,17 @@
  */
 .pk .pk-table-row > .pk-table-cell:not(.pk-table-heading, .pk-table-status, :first-child) {
   padding-block: calc(var(--projections-space-1) / 2);
+  white-space: normal;
+}
+/*
+ * A table with a column whose content wraps (`DataTableColumn.wrap`) is as wide as its frame, not its content's widest
+ * line, so that column takes the width to spare and wraps there rather than pushing the columns after it out of the
+ * frame. Its cells wrap whatever column they are in, the first included.
+ */
+.pk .pk-table[data-wraps] {
+  width: 100%;
+}
+.pk .pk-table-row > .pk-table-cell[data-wrap] {
   white-space: normal;
 }
 .pk .pk-table-cell[data-align='end'] {

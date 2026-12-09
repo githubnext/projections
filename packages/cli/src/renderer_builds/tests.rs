@@ -288,8 +288,10 @@ fn a_committed_bundle_without_its_dependencies_says_nothing_to_a_reader() {
     )
     .unwrap();
     std::fs::write(package.join("dist/index.html"), "built").unwrap();
-    // A fresh checkout: its sources may well be newer than its bundle.
     std::fs::write(package.join("src/a.ts"), "x").unwrap();
+    // A fresh checkout: its sources may well be newer than its bundle.
+    let bundle = std::fs::File::options().write(true).open(package.join("dist/index.html")).unwrap();
+    bundle.set_modified(SystemTime::UNIX_EPOCH).unwrap();
     let builds = RendererBuilds::new(root.path().to_path_buf(), true);
     let definition = json!({"renderer": {"bundle": "renderers/r/dist"}});
     builds.event("map", &definition, "opened").unwrap();

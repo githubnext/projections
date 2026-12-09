@@ -221,7 +221,7 @@ test('the panel lists every violation of an item, each offering the items it nam
   const edge = {...ui, evidence: evidence([], ['ui->db'])}
   assert.deepEqual(
     violationItemsOf(ranged, rangedRows)(edge).map(item => [item.target, item.label]),
-    [[{kind: 'relationship', id: 'ui->db', side: 'after'}, 'ui → db (depends-on): ^1.2.0']],
+    [[{kind: 'relationship', id: 'ui->db', side: 'after'}, 'ui → db (depends-on), ^1.2.0']],
   )
   assert.equal(rowTitles(subject)(rows.find(row => row.id === 'ui->db')), 'ui → db (depends-on)')
   const selected = []

@@ -2,6 +2,7 @@ import {
   entityLabels,
   regenerated,
   relationshipLabel,
+  relationshipName,
   variedBeyond,
   variedWithinTolerance,
 } from '@githubnext/projections-renderer-sdk/presentation'
@@ -155,8 +156,8 @@ function sideExtraction(subject: ViewSubject, side: 'before' | 'after'): Extract
 
 /**
  * Names a subject's rows where they stand alone, as a heading or a button: a row's label, except for a relationship
- * whose label the extraction gave (a version range, say), which doesn't say what it joins: then the label its
- * endpoints make (`relationshipLabel`), then that label ("web → ui: ^1.2.0"). Endpoints are named from the extraction
+ * whose label the extraction gave (a version range, say), which doesn't say what it joins: then its name
+ * (`relationshipName`), its ends and kind, then that label ("web → ui, ^1.2.0"). Endpoints are named from the extraction
  * the relationship is taken from (its after side, else its before), as `subjectRows` names them, so the parts of a
  * split or merged entity keep their own names. Each side's labels are read once, for every row named.
  */
@@ -166,7 +167,7 @@ export function rowTitles(subject: ViewSubject): (row: Row) => string {
   return row => {
     if (row.collection !== 'relationships' || row.derivedLabel || !row.from || !row.to) return row.label
     const side = row.after.length > 0 ? 'after' : 'before'
-    return `${relationshipLabel({from: row.from, to: row.to, kind: row.kind}, labelsOn(side))}: ${row.label}`
+    return relationshipName({from: row.from, to: row.to, kind: row.kind, label: row.label}, labelsOn(side))
   }
 }
 

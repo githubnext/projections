@@ -184,7 +184,7 @@ test('a table whose columns all fit still fills its frame, its Change column at 
 test('a column of value lists that wrap keeps the table to its frame, every column in view', async ({page: target}) => {
   await target.setContent(await tablePage())
   await target.addScriptTag({path: probeScript})
-  for (const width of [1280, 600]) {
+  for (const width of [1280, 600, 390]) {
     await target.setViewportSize({width, height: 900})
     for (const mode of [
       {diff: true, progress: 1, emphasis: 1, listed: true},
@@ -203,12 +203,32 @@ test('a column of value lists that wrap keeps the table to its frame, every colu
             return tops.size
           })
           const statuses = [...frame.querySelectorAll('.pk-table-status')].map(status => status.getBoundingClientRect().right)
-          return {overflow: scroll.scrollWidth - scroll.clientWidth, lists, statuses, frame: frame.getBoundingClientRect().right}
+          // A wrapped list ends inside its row, and every cell is at least as wide as its heading's first word.
+          const spills = [...frame.querySelectorAll('.pk-table-cell[data-wrap] .pk-value-list')].filter(list => {
+            const row = list.closest('.pk-table-row')
+            return row !== null && list.getBoundingClientRect().bottom > row.getBoundingClientRect().bottom + 0.5
+          }).length
+          const crushed = [...frame.querySelectorAll('.pk-table-head > .pk-table-cell')].filter(
+            cell => cell.scrollWidth > cell.clientWidth + 1,
+          ).length
+          return {
+            overflow: scroll.scrollWidth - scroll.clientWidth,
+            lists,
+            statuses,
+            frame: frame.getBoundingClientRect().right,
+            spills,
+            crushed,
+          }
         })
       const label = `${width}px ${JSON.stringify(mode)}`
-      // Nothing past the frame: the table doesn't scroll sideways, and every Change cell is inside its right edge.
-      expect(measured.overflow, label).toBeLessThanOrEqual(1)
-      for (const right of measured.statuses) expect(measured.frame - right, label).toBeLessThan(1.5)
+      // Where the frame has room for every column and the list's least width, nothing is past it: the table doesn't scroll
+      // sideways, and every Change cell is inside its right edge. A phone's frame scrolls instead, crushing no column.
+      if (width > 390) {
+        expect(measured.overflow, label).toBeLessThanOrEqual(1)
+        for (const right of measured.statuses) expect(measured.frame - right, label).toBeLessThan(1.5)
+      }
+      expect(measured.crushed, label).toBe(0)
+      expect(measured.spills, label).toBe(0)
       // Each list wraps onto lines in its cell rather than widening the column.
       for (const lines of measured.lists) expect(lines, label).toBeGreaterThan(1)
       expect(await probeOn(target, 'clipping'), label).toEqual([])

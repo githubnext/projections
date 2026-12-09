@@ -39,9 +39,9 @@ export interface DataTableColumn<T> extends SortableColumn<T> {
   width?: 'fill' | 'fit'
   /**
    * Content that wraps within the column rather than widening the table: a list of values (`ValueList`), a passage. The
-   * column takes the width the table has to spare, at least `--pk-table-wrap-min` (12rem), and its cells wrap there; the
-   * table is as wide as its frame (`wrapsTable`), so the columns after it stay in view. Its `width` doesn't apply, and
-   * the other `fill` columns fit their content instead, as `fit` ones do.
+   * column takes the width the table has to spare, at least `--pk-table-wrap-min` (12rem), and its cells wrap there;
+   * their content doesn't widen it (table.css), so the columns after it stay in view. Its `width` doesn't apply, and
+   * the other `fill` columns fit their content instead (`wrapsTable`), as `fit` ones do.
    */
   wrap?: boolean
 }
@@ -102,7 +102,7 @@ const longestCell = 'var(--pk-table-fit-max)'
 /** The least width a column whose content wraps keeps (`--pk-table-wrap-min`, table.css), however narrow the frame. */
 const wrapMinimum = 'var(--pk-table-wrap-min)'
 
-/** Whether a table has a column whose content wraps within it (`DataTableColumn.wrap`): then it is as wide as its frame. */
+/** Whether a table has a column whose content wraps within it (`DataTableColumn.wrap`), which takes the spare width. */
 export const wrapsTable = <T,>(columns: readonly DataTableColumn<T>[]) => columns.some(column => column.wrap === true)
 
 /**
@@ -196,7 +196,6 @@ export function DataTable<T>({
           className="pk-table"
           {...surfaceMark('table')}
           data-frozen={frozen ? '' : undefined}
-          data-wraps={wrapsTable(columns) ? '' : undefined}
           style={{gridTemplateColumns: template}}
         >
           <div role="row" className="pk-table-row pk-table-head">

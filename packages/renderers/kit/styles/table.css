@@ -225,15 +225,19 @@
   white-space: normal;
 }
 /*
- * A table with a column whose content wraps (`DataTableColumn.wrap`) is as wide as its frame, not its content's widest
- * line, so that column takes the width to spare and wraps there rather than pushing the columns after it out of the
- * frame. Its cells wrap whatever column they are in, the first included.
+ * A column whose content wraps within it (`DataTableColumn.wrap`): its cells' content doesn't size the column (it is
+ * contained inline), so the column takes its track's least width (`--pk-table-wrap-min`) and the width the table has to
+ * spare, and wraps there rather than pushing the columns after it out of the frame; where the frame is too narrow even
+ * so, the table scrolls sideways as any does, every column keeping its width. Its content keeps its lines' own boxes,
+ * not a label's trimmed to its capitals (`pk-table-text`), so a cell as tall as its lines makes its row that tall.
  */
-.pk .pk-table[data-wraps] {
-  width: 100%;
-}
 .pk .pk-table-row > .pk-table-cell[data-wrap] {
+  contain: inline-size;
   white-space: normal;
+}
+.pk .pk-table-cell[data-wrap] .pk-table-text {
+  text-box: none;
+  line-height: inherit;
 }
 .pk .pk-table-cell[data-align='end'] {
   justify-content: flex-end;

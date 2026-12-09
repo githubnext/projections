@@ -393,9 +393,21 @@ test('the Changes scope of a job added beside many others draws that job and its
     relationships: names.map(name => ({id: `triggers:${name}`, kind: 'triggers', from: 'trigger:on', to: `job:${name}`})),
   })
   const databases = [
-    ...['mysql_57', 'mysql_8', 'mysql_9', 'mariadb_10', 'mariadb_11'],
-    ...['pgsql_14', 'pgsql_15', 'pgsql_16', 'pgsql_17', 'pgsql_18'],
-    ...['mssql_2019', 'mssql_2022', 'sqlite', 'sqlite_wal', 'mongodb'],
+    'mysql_57',
+    'mysql_8',
+    'mysql_9',
+    'mariadb_10',
+    'mariadb_11',
+    'pgsql_14',
+    'pgsql_15',
+    'pgsql_16',
+    'pgsql_17',
+    'pgsql_18',
+    'mssql_2019',
+    'mssql_2022',
+    'sqlite',
+    'sqlite_wal',
+    'mongodb',
   ]
   const renderer = await openRenderer(page, {
     renderer: 'github-actions',

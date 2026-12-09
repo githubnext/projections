@@ -78,6 +78,7 @@ fn native_dotnet_host_and_design_time_conventions() {
         "MinimalHost/MinimalHost.csproj",
         "TelemetryHost/TelemetryHost.csproj",
         "RoslynHost/RoslynHost.csproj",
+        "EfCore6Host/EfCore6Host.csproj",
     ];
     let packages = prime_nuget_packages(&dotnet, &scratch.0, root, &projects);
     if let Ok(version) = std::env::var("PROJECTIONS_DOTNET_SDK_VERSION") {
@@ -205,6 +206,10 @@ fn native_dotnet_host_and_design_time_conventions() {
     );
     let schema = collect("efcore-schema", "MinimalHost/MinimalHost.csproj", json!({})).unwrap();
     assert_eq!(tables(&schema), ["items"]);
+    // EF Core 7 and later report each index column's sort order.
+    let index = items(&schema, "entities").iter().find(|entity| entity["kind"] == "index").unwrap();
+    assert_eq!(index["data"]["columns"], json!(["Name", "Id"]));
+    assert_eq!(index["data"]["descending"], json!([false, true]));
     // A column's databaseType is its EF Core store type.
     for column in schema["entities"]
         .as_array()
@@ -264,6 +269,19 @@ fn native_dotnet_host_and_design_time_conventions() {
         ["snippets"]
     );
     never_started("RoslynHost");
+
+    // EF Core 6, the oldest supported version, has no ITableIndex.IsDescending (EF Core 7): its indexes, always
+    // ascending, read with the null descending EF Core 7 reports for all-ascending indexes.
+    let ef6 = collect("efcore-schema", "EfCore6Host/EfCore6Host.csproj", json!({})).unwrap();
+    assert_eq!(tables(&ef6), ["orders"]);
+    let mut indexes = items(&ef6, "entities")
+        .iter()
+        .filter(|entity| entity["kind"] == "index")
+        .map(|index| json!([index["data"]["columns"], index["data"]["unique"], index["data"]["descending"]]))
+        .collect::<Vec<_>>();
+    indexes.sort_by_key(|index| index.to_string());
+    assert_eq!(indexes, [json!([["Number"], true, null]), json!([["PlacedAt"], false, null])]);
+    never_started("EfCore6Host");
 
     // An explicit factory still overrides the conventions.
     let error = collect(

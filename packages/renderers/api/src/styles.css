@@ -249,12 +249,17 @@ del.api-attribute-change .api-attribute-value,
   text-indent: 0;
   /*
    * A part that wraps inside sits on its first line and grows down, as text does: on its last line it would grow up past
-   * the signature's first line, which the label trims to its capitals, so its row wouldn't grow with it. The last part
-   * keeps its last line on the signature's, past which the label trims its end.
+   * the signature's first line, which the label trims to its capitals, so its row wouldn't grow with it. So it hangs from
+   * its line's top, where its first line is the line's own (a part is set in the signature's font and line height).
+   * Aligned by its first baseline instead (`baseline-source: first`), WebKit, which has no `baseline-source`, would align
+   * it by its last, and would add a 64th of a pixel every few lines of parts, so a long signature's height (a label's,
+   * `label-lines`) would not be a whole number of pixels. The last part keeps its last line on the signature's, past
+   * which the label trims its end.
    */
-  baseline-source: first;
+  vertical-align: top;
 }
 .api-part:not(:has(~ .api-part)) {
+  vertical-align: baseline;
   baseline-source: last;
 }
 /*

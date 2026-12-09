@@ -54,7 +54,8 @@ fn pointer_token(key: &str) -> String {
 }
 
 /// Where a definition validation error points: its field's pointer, or one read
-/// from a message that starts with a dotted field name (`comparator.file must …`).
+/// from a message that starts with a dotted field name (`comparator.file must …`,
+/// or `tokens.family: …`).
 pub fn error_pointer(error: &anyhow::Error) -> Option<String> {
     if let Some(field) = error.downcast_ref::<FieldError>() {
         return Some(field.pointer.clone());
@@ -62,6 +63,7 @@ pub fn error_pointer(error: &anyhow::Error) -> Option<String> {
     let message = error.to_string();
     let first = message.split_whitespace().next()?;
     let first = first.strip_prefix("projection.").unwrap_or(first);
+    let first = first.strip_suffix(':').unwrap_or(first);
     let top = first.split('.').next()?;
     let known = [
         "id",
@@ -74,6 +76,7 @@ pub fn error_pointer(error: &anyhow::Error) -> Option<String> {
         "correspondence",
         "execution",
         "relevance",
+        "tokens",
         "presentation",
     ];
     (known.contains(&top) && first.chars().all(|character| character.is_ascii_alphanumeric() || character == '.'))

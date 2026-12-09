@@ -85,7 +85,9 @@ and whether it is backed by a type, factory, or instance), and an
 recorded as `dependsOn` relationships from each implementation to the services
 it injects, computed using the container's own rule (the greediest public
 constructor whose parameters are all registered or have defaults) and marked
-`derived`. `IEnumerable<T>` parameters, open generics, and `[FromKeyedServices]`
+`derived`. Each is identified by its parameter's name, not its position, so
+adding a constructor parameter adds one dependency rather than changing every
+later one. `IEnumerable<T>` parameters, open generics, and `[FromKeyedServices]`
 resolve the same way the container resolves them. The snapshot is complete and
 includes host and framework registrations. Entity IDs use the assembly and full
 type name, so renaming or moving a class appears as a removal and an addition.

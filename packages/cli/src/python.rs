@@ -30,6 +30,11 @@ const FILES: &[crate::cache::Entry] = &[
     ("projections/__init__.py", include_bytes!("../python/projections/__init__.py")),
     ("projections/_messages.py", include_bytes!("../python/projections/_messages.py")),
     ("projections/_report.py", include_bytes!("../python/projections/_report.py")),
+    ("projections/_tokens.py", include_bytes!("../python/projections/_tokens.py")),
+    (
+        "projections/_token_weights.py",
+        include_bytes!("../python/projections/_token_weights.py"),
+    ),
 ];
 
 /// The directory holding the `projections` module, unpacked and verified under the cache base `base`.

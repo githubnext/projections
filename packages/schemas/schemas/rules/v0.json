@@ -23,6 +23,26 @@
         "version": {"type": "string", "minLength": 1, "pattern": "\\S"}
       }
     },
+    "tokens": {
+      "description": "The token estimator `tokens()` estimates with: a version (which never changes, so neither do the file's estimates) and optionally a family, the version's default (`typical`) when omitted. Without it, an expression that calls `tokens()` doesn't load.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["estimator"],
+      "properties": {
+        "estimator": {
+          "description": "The token estimator version, such as `1`.",
+          "oneOf": [
+            {"type": "string", "pattern": "^[1-9][0-9]*$"},
+            {"type": "integer", "minimum": 1}
+          ]
+        },
+        "family": {
+          "description": "The tokenizer family, such as `claude` or `o200k`.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        }
+      }
+    },
     "selectors": {
       "type": "object",
       "additionalProperties": false,

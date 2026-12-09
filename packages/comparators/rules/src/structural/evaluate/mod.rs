@@ -164,7 +164,7 @@ impl<'a> Subject<'a> {
             .map(|(entity, value)| (entity["id"].as_str().unwrap_or_default().to_owned(), value.clone()))
             .collect();
         let keys = Arc::new(TableKeys::new(&file.tables, entities));
-        let scope = root(super::cel::environment(), Arc::new(by_id), &file.tables, keys);
+        let scope = root(super::cel::environment(), Arc::new(by_id), &file.tables, keys, file.tokens.clone());
         let mut renames: HashMap<String, String> = HashMap::new();
         let mut ambiguous = Vec::new();
         for entity in entities {

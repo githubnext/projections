@@ -125,10 +125,11 @@ A grouped definition (several packages in `inputs.tsconfigs`) is sized from your
 working tree, but an older revision may need far more memory for the same
 packages, for example when its tsconfigs' `paths` reach a large app. When the
 group runs out of memory at a revision, that revision alone is read one package
-at a time and the results merged into one extraction, with the same IDs, since
-each declaration's ID carries its package. Its `metadata.limitations` says so.
-Revisions where the group fits stay one extraction. If one package runs out of
-memory on its own, the error names its tsconfig.
+at a time, with a fresh timeout of the same size, and the results merged into
+one extraction, with the same IDs, since each declaration's ID carries its
+package. Its `metadata.limitations` says so. Revisions where the group fits stay
+one extraction. If one package runs out of memory on its own, the error names
+its tsconfig, and so does one that runs out of time.
 
 ## What it reads
 

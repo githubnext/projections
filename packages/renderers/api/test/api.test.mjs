@@ -20,6 +20,7 @@ import {
 import {parameterBreaks, partsAt} from '../node_modules/.cache/test/parts.js'
 import {Plain, Segments} from '../node_modules/.cache/test/runs.js'
 import {signatureLayout, signatureSegments, signatureTokens} from '../node_modules/.cache/test/signature.js'
+import {tokenize} from '../node_modules/.cache/test/tokenize.js'
 import {fieldIsCode} from '../node_modules/.cache/test/signature-view.js'
 import {ApiView} from '../node_modules/.cache/test/view.js'
 import {declarationSections, rowSection} from '../node_modules/.cache/test/sections.js'
@@ -237,7 +238,7 @@ test('a long type compared past the token budget marks only the member that chan
   // A member of 200,000 tokens, changed at its end, keeps its common start.
   const words = Array.from({length: 100_000}, (_, index) => `w${index}`).join(' ')
   assert.deepEqual(
-    signatureSegments(`type Text = "${words}"`, `type Text = "${words} more"`).filter(segment => segment.kind !== 'same'),
+    signatureSegments(`type Text = Words<${words}>`, `type Text = Words<${words} more>`).filter(segment => segment.kind !== 'same'),
     [{text: ' more', kind: 'added'}],
   )
   // A long union that loses one member.
@@ -248,6 +249,78 @@ test('a long type compared past the token budget marks only the member that chan
     ),
     [{text: '| "event-200" ', kind: 'removed'}],
   )
+})
+
+/** Members of a string-literal union, as a schema's enum writes them. */
+const literalUnion = values => values.map(value => `"${value}"`).join(' | ')
+/** Rendered markup's text, its quotes unescaped. */
+const quoted = markup => plain(markup).replaceAll('&quot;', '"')
+
+test("a union's inline diff marks whole members: an inserted one whole, the unchanged ones around it not at all", () => {
+  // Members that share their quotes and a prefix: aligned on those, the inserted ones borrowed `"trunk-` of the next.
+  const was = ['trunk-2c8p', 'trunk-2c12p', 'trunk-4c1p', 'trunk-4c2p', 'trunk-4c8p', 'trunk-8c1p', 'trunk-8c4p']
+  const now = [
+    'trunk-2c8p',
+    'trunk-2c12p',
+    'trunk-3c8p',
+    'trunk-3c12p',
+    'trunk-4c1p',
+    'trunk-4c2p',
+    'trunk-4c8p',
+    'trunk-4c12p',
+    'trunk-8c1p',
+    'trunk-8c4p',
+  ]
+  const segments = signatureSegments(`profile?: ${literalUnion(was)}`, `profile?: ${literalUnion(now)}`)
+  assert.deepEqual(
+    segments.filter(segment => segment.kind !== 'same'),
+    [
+      {text: '"trunk-3c8p" | "trunk-3c12p" | ', kind: 'added'},
+      {text: '"trunk-4c12p" | ', kind: 'added'},
+    ],
+  )
+  assert.equal(signatureLayout(segments), 'inline')
+  // Drawn, each part an added run marks is a whole member or its separator, never part of one.
+  const marked = [...renderToStaticMarkup(createElement(Segments, {segments})).matchAll(/<ins[^>]*>(.*?)<\/ins>/gu)].map(([, run]) =>
+    quoted(run).trim(),
+  )
+  assert.deepEqual(marked, ['"trunk-3c8p"', '|', '"trunk-3c12p"', '|', '"trunk-4c12p"', '|'])
+  // In an object type, where the union is one part, its spaces are drawn outside the marks, which end on the members.
+  const nested = signatureSegments(`profile?: { value?: ${literalUnion(was)} }`, `profile?: { value?: ${literalUnion(now)} }`)
+  assert.deepEqual(
+    [...renderToStaticMarkup(createElement(Segments, {segments: nested})).matchAll(/<ins[^>]*>(.*?)<\/ins>/gu)].map(([, run]) =>
+      quoted(run),
+    ),
+    ['"trunk-3c8p" | "trunk-3c12p" |', '"trunk-4c12p" |'],
+  )
+  // A literal changed in place is one member removed and another added, whole; an escaped quote stays in its literal.
+  assert.deepEqual(
+    signatureSegments('kind: "a\\"b" | "c"', 'kind: "a\\"d" | "c"').filter(segment => segment.kind !== 'same'),
+    [
+      {text: '"a\\"b"', kind: 'removed'},
+      {text: '"a\\"d"', kind: 'added'},
+    ],
+  )
+})
+
+test('a string literal is one token, and a quote no quote closes is a character of its own', () => {
+  assert.deepEqual(tokenize('a "x \\"y\\" z" | "w"'), ['a', ' ', '"x \\"y\\" z"', ' ', '|', ' ', '"w"'])
+  // Unclosed on its line: the quote stands alone, and the next line's literal is still one token.
+  assert.deepEqual(tokenize('f("a\n"b"'), ['f', '(', '"', 'a', '\n', '"b"'])
+  // Every quote escaped, so none closes: each is read once, not again from each quote to the end of the line.
+  const escaped = '\\"x\\"'.repeat(20_000)
+  const tokens = tokenize(escaped)
+  assert.equal(tokens.join(''), escaped)
+  assert.equal(tokens.length, 5 * 20_000)
+})
+
+test("a union's member wraps between its words, never inside a code such as 4C8P", () => {
+  const text = `profile?: { label?: ${literalUnion(['1C4P', '4C8P trunk', '1C4P:4C1P breakout'])} }`
+  // Each break opportunity (`pk-wbr`) drawn as `¦`: none falls between two letters or digits.
+  const breaks = quoted(renderToStaticMarkup(createElement(Plain, {text})).replaceAll('<span class="pk-wbr"></span>', '¦'))
+  assert.equal(breaks.replaceAll('¦', ''), text)
+  assert.doesNotMatch(breaks, /[\p{L}\p{N}]¦[\p{L}\p{N}]/u)
+  assert.match(breaks, /"4C8P ¦trunk"/u)
 })
 
 test('a mostly surviving signature reads inline; a rewritten one splits into removed and added lines', () => {

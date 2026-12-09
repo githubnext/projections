@@ -37,7 +37,11 @@ const sdks = {
   },
   Rust: {
     sources: files('packages/extractors/sdk/src', name => name.endsWith('.rs')),
-    declares: name => [new RegExp(`\\bpub\\s+(?:fn|struct|enum|const|type|trait)\\s+${name}\\b`, 'u')],
+    declares: name => [
+      new RegExp(`\\bpub\\s+(?:fn|struct|enum|const|type|trait)\\s+${name}\\b`, 'u'),
+      // A re-export under its SDK name (`pub use projections_tokens::{estimate as estimate_tokens}`).
+      new RegExp(`\\bas\\s+${name}\\b`, 'u'),
+    ],
   },
   Go: {
     sources: files('packages/extractors/sdk-go/extractor', name => name.endsWith('.go') && !name.endsWith('_test.go')),

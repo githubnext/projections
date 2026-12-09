@@ -30,6 +30,7 @@ definitions into [`packages/schemas/schemas/definition/v0.json`](../../../packag
 | `execution.buildOutputs` | array of string |  | Globs, relative to the definition's project, naming files an earlier build step produces rather than files the repository tracks, such as `target/rewrite/datatables/**/*.csv`. Extracted in place, they're read from disk even when Git ignores them; elsewhere they're only there when the environment's prepare steps produce them. When a glob matches no file, the extraction fails as unavailable instead of describing a revision without them. At least 1 item. At most 50 items. Items are unique. |
 | `execution.prepare` | array of string |  | The IDs of the environment's prepare steps the extractor needs before it reads another revision, run in the environment's order; `[]` runs none (the runner may still install a commit's Node packages). Omitted, every step runs. A step it names that a revision's environment doesn't declare is passed over. At most 50 items. Items are unique. |
 | `relevance` | array of string |  | Globs, relative to the definition's project, naming the files whose changes may change what it shows, such as `["db/schema.rb", "config/routes.rb"]`: `*` within a path segment, `**` across them, and a directory holds everything in it. Leading `../` segments reach beyond a nested project. Soft hints, never a boundary: they never limit what the extractor reads, an extraction never fails because they are wrong, and CI never skips extracting because of them. A sweep (`projections explore --sweep`) samples the changes that touch them, and a few that touch none of them, so a hint that misses files the projection reads shows. They steer a sweep even when `execution.scope` is set: the scope is what the extractor may read, these are where its changes usually come from, and the changes sampled outside them are drawn from those the scope can see. Omitted, a projection with a scope is sampled by its scope, a built-in extractor's default for its inputs applies (`projections extractor list --json` shows each one's `relevance`), and a custom extractor may read any file. Extractions, comparisons and their definition digest ignore it. At least 1 item. At most 100 items. Items are unique. |
+| `tokens` | [`tokens`](#tokens) |  |  |
 | `presentation` | [`presentation`](#presentation) |  |  |
 
 No other properties are allowed.
@@ -123,5 +124,16 @@ Initial host and renderer settings for viewers, and how a sweep ranks the projec
 | `rendererOptions` | map of string or number or boolean |  | Initial values of the renderer's declared controls, keyed by control ID. Hosts ignore unknown IDs and invalid values, with a notice. At most 32 properties. |
 | `kinds` | [`kinds`](#kinds) |  |  |
 | `versionAttributes` | array of string |  | The data attributes of entities and relationships that hold only versions, such as `["version"]` for a dependency graph. When a sweep (`projections explore --sweep`) ranks projections, a change that only moved the versions in these attributes counts as version-only, not as a change. Omitted, no change is version-only. Extractions, comparisons and pictures ignore it. At least 1 item. At most 16 items. Items are unique. |
+
+No other properties are allowed.
+
+### `tokens`
+
+How the extractor estimates tokens, when it does (docs/guides/token-estimates.md): which estimator version, never an implicit latest, and which family. The SDKs' token helpers read it from the request's definition, and it's part of the definition digest, so changing it reads as a definition change.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `estimator` | string | Yes | The token estimator version, such as `"1"`. A version never changes, so estimates made with it reproduce in every release; upgrading is changing it here. Pattern `^[1-9][0-9]*$`. |
+| `family` | string |  | The tokenizer family to estimate for, such as `claude` or `o200k`. Omitted, the version's default, `typical`. Pattern `^[a-z][a-z0-9-]*$`. |
 
 No other properties are allowed.

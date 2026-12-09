@@ -817,6 +817,66 @@ test('a drawn report says how much a picture draws, never more changes than item
   assert.deepEqual(floored, {type: 'drawn', items: 0, changes: 0})
 })
 
+test("a renderer's details of a selection are validated strictly, skip unknown item types, and the client fits them", () => {
+  const sections = [
+    {title: 'Covers', items: [{type: 'line', text: 'Asks before `git push`', change: 'modified', before: 'Asks first'}]},
+    {
+      items: [
+        {type: 'passage', text: 'Judges the reply', before: 'Judged the reply'},
+        {type: 'field', label: 'Model', value: 'gpt-5', font: 'code', change: 'modified', before: 'gpt-4'},
+        {type: 'chart', points: [1, 2]},
+      ],
+    },
+  ]
+  assert.deepEqual(parseRendererMessage(envelope({type: 'details', id: 'rule:a', sections}), channel), {
+    type: 'details',
+    id: 'rule:a',
+    sections: [sections[0], {items: sections[1].items.slice(0, 2)}],
+  })
+  assert.deepEqual(parseRendererMessage(envelope({type: 'details', id: 'rule:a', sections: []}), channel), {
+    type: 'details',
+    id: 'rule:a',
+    sections: [],
+  })
+  const item = extra => ({type: 'details', id: 'rule:a', sections: [{items: [{type: 'line', text: 'x', ...extra}]}]})
+  for (const message of [
+    {type: 'details', id: '', sections: []},
+    {type: 'details', sections: []},
+    {type: 'details', id: 'a', sections: [], extra: 1},
+    {type: 'details', id: 'a', sections: [{title: '  ', items: []}]},
+    {type: 'details', id: 'a', sections: Array.from({length: 17}, () => ({items: []}))},
+    {type: 'details', id: 'a', sections: [{items: [{type: 'field', label: '', value: 'x'}]}]},
+    {type: 'details', id: 'a', sections: [{items: [{type: 'field', label: 'L', value: 'x', font: 'serif'}]}]},
+    {type: 'details', id: 'a', sections: [{items: [{type: 7}]}]},
+    item({change: 'moved'}),
+    // A line's old wording comes only with a rewording.
+    item({before: 'y'}),
+    item({change: 'added', before: 'y'}),
+    item({note: 'n'}),
+    item({text: 'x'.repeat(4097)}),
+  ]) {
+    assert.equal(parseRendererMessage(envelope(message), channel), undefined, JSON.stringify(message).slice(0, 120))
+  }
+
+  const fake = fakeWindow()
+  const client = connectRenderer({}, {capabilities: {changeHighlighting: 'none'}, window: fake.view})
+  const long = 'word '.repeat(2000)
+  client.details({
+    id: 'rule:a',
+    sections: Array.from({length: 20}, (_, index) => ({
+      title: `Section ${index} ${'x'.repeat(100)}`,
+      items: Array.from({length: 250}, () => ({type: 'passage', text: long})),
+    })),
+  })
+  const [, fitted] = fake.posted.map(({data}) => data)
+  assert.ok(JSON.stringify(fitted).length <= 64 * 1024, 'it fits one message')
+  const parsed = parseRendererMessage(fitted, channel)
+  assert.equal(parsed?.type, 'details')
+  assert.ok(parsed.sections.length >= 1 && parsed.sections.length <= 16)
+  assert.ok(parsed.sections[0].title.endsWith('…') && parsed.sections[0].title.length === 80)
+  assert.ok(parsed.sections[0].items[0].text.endsWith('…') && parsed.sections[0].items[0].text.length === 4096)
+})
+
 test('connectRenderer targets any origin only when the host origin is opaque', () => {
   const fake = fakeWindow(rendererFragment(channel, 'null'))
   const received = []

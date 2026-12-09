@@ -115,7 +115,7 @@ impl Runner {
     /// What a toolchain extraction of `examined` would use as dependencies, for
     /// the cache key: the prepare steps' keys at a commit when they run
     /// (trusted), the runner's own install of its Node packages when it runs
-    /// (trusted, and a lockfile governing the extraction differs), else the
+    /// (trusted, and a lockfile governing the extraction, which concerns it, differs: as placement decides), else the
     /// working tree's lockfiles it borrows. The steps come from the environment
     /// file in `program` (the definition revision).
     pub(super) fn dependencies(&self, examined: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<Value> {
@@ -147,14 +147,15 @@ impl Runner {
             return Ok(json!({"prepared": prepared}));
         }
         if self.trust
-            && let Some(install) = self.node_install(examined, definition, &self.borrowed_lockfiles(examined)?)
+            && let Some(install) = self.node_install(examined, definition, &self.borrowed_lockfiles_for(examined, definition)?)
         {
             let keys = self.prepare_keys(examined, &install.environment)?;
             return Ok(json!({"installed": keys}));
         }
         let root = self.repository_root()?;
         let lockfiles = self.working_lockfiles()?;
-        let ids = crate::environment::blobs(self, &root, &lockfiles.iter().collect::<Vec<_>>())?;
+        // What the run reads through them: a linked lockfile's target's content, not its link.
+        let ids = crate::environment::contents(self, &root, &lockfiles.iter().collect::<Vec<_>>())?;
         Ok(json!({"borrowed": ids}))
     }
 

@@ -203,6 +203,23 @@ fn a_host_directory_in_an_extraction_is_refused_whichever_revision_defines_it() 
 }
 
 #[test]
+fn an_extractor_asking_to_read_apart_runs_again_so_with_a_fresh_timeout() {
+    let repository = Repository::new("");
+    // Each run takes most of the timeout: the second finishes only with a budget of its own.
+    let script = r#"cat > /dev/null; sleep 4; if [ "$PROJECTIONS_READ_APART" = 1 ]; then printf '{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"apart","kind":"item","label":"apart"}],"relationships":[]}'; else printf '{"protocolVersion":0,"failure":{"summary":"Too much to read at once","first":{"message":"Read its parts one at a time instead","code":"retry-apart"}}}'; exit 1; fi"#;
+    fs::write(
+        repository.path().join(".projections/apart.json"),
+        serde_json::to_vec(&json!({"id":"apart","renderer":"graph",
+            "extractor":{"command":["/bin/sh","-c",script]},"execution":{"timeoutMs":6000}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let head = commit(repository.path());
+    let document = repository.runner().show("apart", &head, None).unwrap();
+    assert_eq!(document["extraction"]["entities"][0]["id"], "apart", "{document:#}");
+}
+
+#[test]
 fn untracked_files_keep_head_out_of_place_unless_in_place_is_allowed() {
     let repository = Repository::new("");
     let head = git(repository.path(), &["rev-parse", "HEAD"]);

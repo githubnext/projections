@@ -18,6 +18,7 @@ const readOnly: ReadonlySet<ProbeCall> = new Set<ProbeCall>([
   'hovered',
   'settle',
   'clipping',
+  'covered',
   'identifiers',
   'statusText',
   'contentTop',

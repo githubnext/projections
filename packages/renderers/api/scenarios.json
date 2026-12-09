@@ -171,6 +171,13 @@
       "after": "fixtures/long-type-after.json"
     },
     {
+      "id": "union-members",
+      "title": "An enum gains members",
+      "description": "A schema property whose enum, written as a string-literal union of codes such as \"trunk-4c1p\" and labels such as \"4C8P trunk\", gains three members in two places. Each added member is marked whole and the members beside it not at all, and a label wraps between its words, never inside a code such as 4C8P.",
+      "before": "fixtures/union-members-before.json",
+      "after": "fixtures/union-members-after.json"
+    },
+    {
       "id": "long-names",
       "title": "Long names with no parameters",
       "description": "A client's methods whose names are one long camelCase word and which take no parameters, so nothing in their signatures breaks before the name: send keeps its first letters, and broadcastReconnectNotification arrives whole.",

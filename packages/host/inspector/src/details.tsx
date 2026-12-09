@@ -1,6 +1,6 @@
 import {useSyncExternalStore} from 'react'
 import type {ProjectionController} from '@githubnext/projections-host'
-import {RawDetails} from '@githubnext/projections-host/ui'
+import {RawDetails, RendererDetailSections} from '@githubnext/projections-host/ui'
 import {MousePointerClick} from 'lucide-react'
 
 /**
@@ -36,8 +36,9 @@ export function createControllerStore(): ControllerStore {
 }
 
 /**
- * The docked Details panel's content: the raw details of the selection in the presented view (its identity, kind
- * and change, each side's item with its confidence, all its `data` and its evidence), for authors. It stays open and
+ * The docked Details panel's content: the renderer's own details of the selection first, where it gives any
+ * (`ProjectionController.rendererDetails`), then its raw details in the presented view (its identity, kind and change,
+ * each side's item with its confidence, all its `data` and its evidence), for authors. It stays open and
  * follows the selection; with nothing selected it says how to choose something.
  */
 export function DetailsDock({
@@ -67,6 +68,11 @@ export function DetailsDock({
   }
   return (
     <div className="pi-details-dock pj:flex pj:min-w-0 pj:flex-col">
+      {projection.rendererDetails && (
+        <div className="pi-renderer-details pj:flex pj:min-w-0 pj:flex-col pj:border-b">
+          <RendererDetailSections sections={projection.rendererDetails} id={`details-${row.id}`} />
+        </div>
+      )}
       <RawDetails projection={projection} onOpen={onOpen} beforeLabel={beforeLabel} afterLabel={afterLabel} />
     </div>
   )

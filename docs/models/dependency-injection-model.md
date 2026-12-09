@@ -91,7 +91,7 @@ the remaining fields are documented here and stay open.
 | `implementation` | `type`, or `factory` for a factory function |
 | `registration` (service → registration) | The binding |
 | `implements` (registration → implementation) | What the registration produces |
-| `dependsOn` (implementation → service) | `parameter`, `position`, `injection` (`constructor`, `property`, `field`, `method`, `factory`, `factory-method`), the requested `token` or `requestedType`, `qualifier`, `optional`, `collection`, `lazy` |
+| `dependsOn` (implementation → service) | `parameter`, `injection` (`constructor`, `property`, `field`, `method`, `factory`, `factory-method`), the requested `token` or `requestedType`, `qualifier`, `optional`, `collection`, `lazy` |
 | `aliases` (registration → service) | A registration that forwards to another service instead of producing an instance |
 | `resolves` (implementation → service) | A service looked up from a scope at run time rather than injected |
 | `module`, `imports`, `provides` | A module boundary (NestJS), its declared imports and the registrations it provides |

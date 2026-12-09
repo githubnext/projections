@@ -46,6 +46,7 @@ import {useScopeContextReport, useScopeView} from './scope.js'
 import {useHostFilter, useOpeningReveal} from './focus.js'
 import {useSelection} from './selection.js'
 import {useSummaryReport} from './summary.js'
+import {useDetailsReport} from './details.js'
 import {uncheckedSurfacesAttribute} from '../../surfaces.js'
 
 const ignoreSelect = () => undefined
@@ -172,6 +173,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   )
   // A held pane is a static comparison of its own revision: the kit's change marks draw it so (`HeldPane`).
   const held = comparing && !diff ? pane : undefined
+  useDetailsReport(client, options.details, {document: model, init, selected, partOf, controls, held})
   useEffect(() => {
     if (model?.model instanceof Error) onError(model.model.message)
   }, [model, onError])

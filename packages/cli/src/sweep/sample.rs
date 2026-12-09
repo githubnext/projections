@@ -1,7 +1,8 @@
 //! Each projection's own sample of a sweep's window. A projection whose files a change doesn't touch can't change on
 //! it, so rather than every projection sweeping the same changes, each samples its changes from those of the window
-//! that touch its files, read from Git (`git log --name-only`) without extracting anything. Its signal then combines
-//! how often changes touch it (its touch rate) with how often its sampled changes changed it.
+//! that touch its files, read from Git (`git log --name-only`) without extracting anything, people's changes before
+//! bots' ([`super::humans`]). Its signal then combines how often changes touch it (its touch rate) with how often its
+//! sampled changes changed it.
 //!
 //! What a projection reads ([`footprint`]): the paths its definition's `execution.scope` names, which are all its
 //! extractor is given; else its relevance hints, the globs its definition's `relevance` names or, without them, its
@@ -12,11 +13,12 @@
 //! for [`crate::explore::cap`] ([`touches`]): it isn't all an extractor may read.
 
 use super::footprint::{Footprint, footprint};
-use super::{Change, MAX_LAST, Window, spread, window};
+use super::humans::humans_first;
+use super::{Change, MAX_LAST, Window, log, window};
 use crate::runtime::Runner;
 use anyhow::Result;
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 /// Changes of a window read for their files at most: a larger window is read at this many changes spread across it.
@@ -29,6 +31,9 @@ pub struct Pool {
     pub files: Vec<Vec<String>>,
     /// How many changes the window holds: more than `commits` when it held more than [`MAX_POOL`].
     pub held: usize,
+    /// Whether a bot made each change ([`super::bots`]), in `commits`' order, so samples take people's first
+    /// ([`super::humans`]). Empty means none did.
+    pub bots: Vec<bool>,
 }
 
 /// The pool for a sweep of `last` changes: with `since`, every first-parent change since it starts (at most
@@ -45,10 +50,16 @@ pub fn pool(runner: &Runner, root: &Path, last: usize, since: Option<&Window>) -
     let held = commits.len();
     let commits = spread_to(commits, MAX_POOL);
     let files = files(runner, root, &commits)?;
-    Ok(Pool { commits, files, held })
+    let bots = log::bots(runner, root, &commits)?;
+    Ok(Pool {
+        commits,
+        files,
+        held,
+        bots,
+    })
 }
 
-/// `items` spread to `count` at most, like [`spread`] but past [`MAX_LAST`].
+/// `items` spread to `count` at most, like [`super::spread`] but past [`MAX_LAST`].
 fn spread_to<T>(items: Vec<T>, count: usize) -> Vec<T> {
     if items.len() <= count {
         return items;
@@ -64,6 +75,15 @@ fn spread_to<T>(items: Vec<T>, count: usize) -> Vec<T> {
 }
 
 impl Pool {
+    /// The commits of the changes bots made.
+    fn bot_commits(&self) -> HashSet<&String> {
+        self.commits
+            .iter()
+            .zip(&self.bots)
+            .filter_map(|(commit, bot)| bot.then_some(commit))
+            .collect()
+    }
+
     /// The files each change touched relative to the project, those outside it left out.
     pub fn project_files(&self) -> Vec<Vec<String>> {
         let prefix = crate::project::prefix();
@@ -271,10 +291,11 @@ pub struct Touch {
 }
 
 impl Sampling {
-    /// Samples `last` of the changes of `pool` that touch each projection (`touched`, by ID), spread across them; and,
-    /// for one its relevance hints told, [`outside`] of those that touch none of them for as many as it sampled,
-    /// spread across those.
+    /// Samples `last` of the changes of `pool` that touch each projection (`touched`, by ID), people's first and bots'
+    /// in the slots left ([`humans_first`]), each spread across theirs; and, for one its relevance hints told,
+    /// [`outside`] of those that touch none of them for as many as it sampled, chosen the same way.
     pub fn new(pool: &Pool, touched: &HashMap<String, Touched>, last: usize) -> Self {
+        let bots = pool.bot_commits();
         let samples = touched
             .iter()
             .map(|(id, touched)| {
@@ -291,7 +312,8 @@ impl Sampling {
                     if changes.is_empty() {
                         return Vec::new();
                     }
-                    spread(changes.into_iter().cloned().collect(), most)
+                    let changes = changes.into_iter().map(|commit| (commit.clone(), bots.contains(commit))).collect();
+                    humans_first(changes, most)
                 };
                 let mut sampled = commits(touching, last);
                 let outside = touched.hinted.then(|| commits(untouched, outside(sampled.len())));

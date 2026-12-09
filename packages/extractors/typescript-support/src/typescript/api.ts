@@ -9,7 +9,7 @@ import {apiEntries, type Entry} from './entries.js'
 import {entryModule, entrySource} from './modules.js'
 import {MemberNodes} from './members.js'
 import {analysisFailure, toleratedErrors, toleratedWarning} from './programs.js'
-import type {Diagnostic, Warned} from '../report.js'
+import {ExtractorFailure, type Diagnostic, type Warned} from '../report.js'
 import {resolve} from './symbols.js'
 import type {Unresolved} from './unresolved.js'
 import {untypedModules} from './untyped.js'
@@ -82,9 +82,11 @@ export function publicApi(project: Project): Warned<Extraction> {
   try {
     built = collect(project)
   } catch (error) {
-    // What the compiler reported explains most failures to find the API.
+    // What the compiler reported explains most failures to find the API: reported as the analysis failure it is, with
+    // why the API couldn't be found ahead of its explanation.
     if (!project.errors.length || !(error instanceof Error)) throw error
-    throw new Error(`${error.message}\n${analysisFailure(project.root, project.errors, scoped).message}`, {cause: error})
+    const failure = analysisFailure(project.root, project.errors, scoped)
+    throw new ExtractorFailure(failure.summary, failure.first, `${error.message}\n${failure.message}`, {cause: error})
   }
   const {entities, relationships, unresolved, entries, named} = built
   const relative = (file: string): string => slash(path.relative(project.root, native(file)))

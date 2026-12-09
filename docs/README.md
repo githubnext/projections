@@ -48,7 +48,8 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
 ## Extend Projections
 
 - **Extractors** read a repository and emit an extraction. Begin with
-  [write your first extractor](guides/first-extractor.md), then keep the
+  [write your first extractor](guides/first-extractor.md) (and
+  [estimate tokens](guides/token-estimates.md) in it), then keep the
   [extractor SDK API](reference/extractor-sdk.md) (Rust), the
   [Go extractor SDK API](reference/go-extractor-sdk.md) and the
   [extraction schemas](reference/schemas/README.md) nearby as references.
@@ -64,7 +65,8 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [renderer kit guide](guides/renderer-kit.md) (including
   [graphs](guides/renderer-kit-graphs.md) and
   [components](guides/renderer-kit-components.md),
-  [type and values](guides/renderer-kit-type.md), and
+  [type and values](guides/renderer-kit-type.md),
+  [tables](guides/renderer-kit-tables.md), and
   [change emphasis](guides/change-emphasis.md)), and the
   [renderer SDK guide](guides/renderer-sdk.md). When you need API details, check
   the [renderer kit API](reference/renderer-kit.md), the

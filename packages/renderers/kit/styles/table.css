@@ -46,8 +46,16 @@
 .pk .pk-table {
   /* The widest a fitted column grows before its cells wrap (`DataTable`'s tracks). */
   --pk-table-fit-max: 24rem;
+  /* The least a column whose content wraps keeps (`DataTableColumn.wrap`). */
+  --pk-table-wrap-min: 12rem;
   display: grid;
-  width: max-content;
+  /*
+   * As wide as its content where the frame has room, and no wider than the frame where its fitted columns can wrap
+   * (`fit-content`): a fitted column narrows toward its longest word and its cells wrap between their words, rather
+   * than running under the Change column pinned at the frame's right edge, which a still image can't scroll past. Only
+   * content that can't wrap narrower scrolls sideways.
+   */
+  width: fit-content;
   min-width: 100%;
   font-size: var(--projections-font-size-sm);
   line-height: var(--projections-line-height);
@@ -192,10 +200,14 @@
   left: calc(var(--projections-space-3) + 16px + var(--projections-space-2));
 }
 
+/*
+ * A cell is never narrower than its longest word (its automatic minimum, the min-content of what it holds): a table no
+ * wider than its frame (`fit-content`) narrows its fitted columns that far and no further, so nothing in a cell runs
+ * past its edge. A column whose content wraps within it (`DataTableColumn.wrap`) sets its own least width.
+ */
 .pk .pk-table-cell {
   display: flex;
   align-items: center;
-  min-width: 0;
   min-height: var(--projections-control-height-sm);
   padding: 0 var(--projections-space-3);
   white-space: nowrap;
@@ -212,9 +224,49 @@
   padding-block: calc(var(--projections-space-1) / 2);
   white-space: normal;
 }
+/*
+ * A column whose content wraps within it (`DataTableColumn.wrap`): its cells' content doesn't size the column (it is
+ * contained inline), so the column takes its track's least width (`--pk-table-wrap-min`) and the width the table has to
+ * spare, and wraps there rather than pushing the columns after it out of the frame; where the frame is too narrow even
+ * so, the table scrolls sideways as any does, every column keeping its width. Its content keeps its lines' own boxes,
+ * not a label's trimmed to its capitals (`pk-table-text`), with none of the padding a trimmed label is given back, so a
+ * cell as tall as its lines makes its row that tall, whether its value is plain text or a pill.
+ */
+.pk .pk-table-row > .pk-table-cell[data-wrap] {
+  contain: inline-size;
+  white-space: normal;
+}
+.pk .pk-table-cell[data-wrap] .pk-table-text {
+  text-box: none;
+  padding-block: 0;
+  line-height: inherit;
+}
+/*
+ * A changed value's pills there shrink to the cell and wrap inside it, each keeping its lines' own boxes (a list in a
+ * pill is lines of items, not a label trimmed to its capitals), so what they hold stays inside their edges.
+ */
+.pk .pk-table-cell[data-wrap] :is(.pk-change-pill, .pk-table-value-room) {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+.pk .pk-table-cell[data-wrap] :is(.pk-change-pill, .pk-table-value-room) > .pk-label.pk-label {
+  min-width: 0;
+  text-box: none;
+  padding-block: 0;
+}
 .pk .pk-table-cell[data-align='end'] {
   justify-content: flex-end;
   font-variant-numeric: tabular-nums;
+}
+/*
+ * A numeric column (`align: 'end'`) never wraps: a figure, and its change from one figure to another, reads on one line,
+ * so a table no wider than its frame narrows its columns of words and code, never its figures (`16,|890`).
+ */
+.pk .pk-table-row > .pk-table-cell[data-align='end']:not(.pk-table-heading, .pk-table-status, :first-child) {
+  white-space: nowrap;
+}
+.pk .pk-table-row > .pk-table-cell[data-align='end']:not(.pk-table-heading, .pk-table-status, :first-child) .pk-value-change {
+  flex-wrap: nowrap;
 }
 /*
  * The frozen first column: the row's heading stays in view when the table scrolls sideways, on the row's own surface
@@ -381,14 +433,19 @@
 }
 /*
  * In a cell that wraps (see the cells), a long change wraps too: its old and new values each on lines of their own
- * when they don't fit beside each other, and each between its words.
+ * when they don't fit beside each other, and each between its words. So does a change in a first column whose content
+ * wraps within it (`[data-wrap]`), its row heading's included.
  */
-.pk .pk-table-row > .pk-table-cell:not(.pk-table-heading, .pk-table-status, :first-child) .pk-value-change {
+.pk .pk-table-row > .pk-table-cell:is(:not(.pk-table-heading, .pk-table-status, :first-child), [data-wrap]) .pk-value-change {
   flex-wrap: wrap;
   /* As wide as the cell and the padding its pills reach into. */
   max-width: calc(100% + var(--projections-label-padding-x) + var(--stroke));
 }
-.pk .pk-table-row > .pk-table-cell:not(.pk-table-heading, .pk-table-status, :first-child) .pk-value-change > .pk-change-pill {
+.pk
+  .pk-table-row
+  > .pk-table-cell:is(:not(.pk-table-heading, .pk-table-status, :first-child), [data-wrap])
+  .pk-value-change
+  > .pk-change-pill {
   flex: 0 1 auto;
   max-width: 100%;
 }

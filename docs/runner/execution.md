@@ -270,9 +270,10 @@ summaries.
 Passing `--trust` explicitly authorizes local execution of the projection's
 extractor—and any code or subprocesses it runs—on **both revisions**. Without
 it, custom argv extractors and tool-executing adapters fail before running,
-reporting `TRUST_REQUIRED` in batch and Inspector results (other runner failures
-report `RUNNER_ERROR`). Parser-only built-ins can read repository data without
-trust. `--trust` also authorizes a custom renderer that differs from the default
+reporting `TRUST_REQUIRED` in batch and Inspector results (a definition file
+that isn't valid reports `INVALID_DEFINITION`, other runner failures
+`RUNNER_ERROR`). Parser-only built-ins can read repository data without trust.
+`--trust` also authorizes a custom renderer that differs from the default
 branch's bundle; see [Trust](../contracts.md#trust) for the full policy and the
 self-navigation threat it mitigates. Declarations like `network: false` or
 `hermetic` are metadata, not sandboxes, and normal local runs honestly report

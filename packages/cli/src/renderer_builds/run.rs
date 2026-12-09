@@ -43,6 +43,7 @@ impl RendererBuilds {
             script: Some(script.to_owned()),
             package: Some(package.to_owned()),
             located: false,
+            started: false,
         };
         if !self.trust {
             self.set(
@@ -91,6 +92,7 @@ impl RendererBuilds {
             let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(build) = builds.get_mut(projection) {
                 build.pid = Some(child.id());
+                build.state.started = true;
             }
         }
         self.line(projection, run, &format!("> npm run {script}"));

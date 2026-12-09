@@ -557,6 +557,30 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
         1,
         "lifetime changes keep registration identity"
     );
+    let audit = collect("dotnet-di", json!({"factoryMethod":"Services","variant":"audit"})).unwrap();
+    let insertion = compare(&di, &audit);
+    let relationships = |status: &str| -> Vec<String> {
+        insertion["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|change| change["collection"] == "relationships" && change["status"] == status)
+            .map(|change| change["id"].as_str().unwrap_or("").to_owned())
+            .collect()
+    };
+    assert_eq!(
+        relationships("modified"),
+        Vec::<String>::new(),
+        "a parameter inserted before the others changes no other dependency"
+    );
+    assert!(
+        relationships("added")
+            .iter()
+            .any(|id| id.starts_with("edge:dependsOn:") && id.contains("Fixture.IAudit")),
+        "the inserted parameter is one added dependency: {:?}",
+        relationships("added")
+    );
+    assert!(modified_entities(&insertion, &audit).is_empty());
     let asynchronous = collect("dotnet-di", json!({"factoryMethod":"AsyncServices"})).unwrap();
     assert_eq!(canonical(&di), canonical(&asynchronous));
     let parameterless = collect("dotnet-di", json!({"factoryMethod":"ParameterlessServices"})).unwrap();

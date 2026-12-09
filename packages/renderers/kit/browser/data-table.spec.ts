@@ -181,6 +181,79 @@ test('a table whose columns all fit still fills its frame, its Change column at 
   }
 })
 
+test('a column of value lists that wrap keeps the table to its frame, every column in view', async ({page: target}) => {
+  await target.setContent(await tablePage())
+  await target.addScriptTag({path: probeScript})
+  for (const width of [1280, 600, 390]) {
+    await target.setViewportSize({width, height: 900})
+    for (const mode of [
+      {diff: true, progress: 1, emphasis: 1, listed: true},
+      {diff: false, progress: 0.25, emphasis: 0.5, listed: true},
+    ] satisfies TableMode[]) {
+      await target.evaluate(shown => globalThis.showTable(shown), mode)
+      await expect(target.locator('[data-entity-id="engine"]')).toBeVisible()
+      const measured = await target
+        .locator('.pk-table-frame')
+        .first()
+        .evaluate(frame => {
+          const scroll = frame.querySelector('.pk-table-scroll')
+          if (!scroll) throw new Error('The table has no scroll box')
+          const lists = [...frame.querySelectorAll('.pk-table-cell[data-wrap] .pk-value-list')].map(list => {
+            const tops = new Set([...list.querySelectorAll('.pk-value-item')].map(item => Math.round(item.getBoundingClientRect().top)))
+            return tops.size
+          })
+          const statuses = [...frame.querySelectorAll('.pk-table-status')].map(status => status.getBoundingClientRect().right)
+          // A wrapped list ends inside its row, and every cell is at least as wide as its heading's first word.
+          const spills = [...frame.querySelectorAll('.pk-table-cell[data-wrap] .pk-value-list')].filter(list => {
+            const row = list.closest('.pk-table-row')
+            return row !== null && list.getBoundingClientRect().bottom > row.getBoundingClientRect().bottom + 0.5
+          }).length
+          // Each item of a list in a changed value's pill is inside the pill, and each pill inside its cell.
+          const outside = [...frame.querySelectorAll('.pk-table-cell[data-wrap] .pk-change-pill')].flatMap(pill => {
+            const box = pill.getBoundingClientRect()
+            const cell = pill.closest('.pk-table-cell')?.getBoundingClientRect()
+            const items = [...pill.querySelectorAll('.pk-value-item')].filter(
+              item => item.getBoundingClientRect().bottom > box.bottom + 0.5,
+            )
+            return [...items, ...(cell && box.right > cell.right + 0.5 ? [pill] : [])]
+          }).length
+          // A plain value that wraps keeps its lines' own boxes, with none of a trimmed label's padding.
+          const padded = [
+            ...frame.querySelectorAll('.pk-table-row:not(.pk-table-head) > .pk-table-cell[data-wrap] .pk-table-text.pk-label'),
+          ].filter(text => getComputedStyle(text).paddingTop !== '0px' || getComputedStyle(text).paddingBottom !== '0px').length
+          const crushed = [...frame.querySelectorAll('.pk-table-head > .pk-table-cell')].filter(
+            cell => cell.scrollWidth > cell.clientWidth + 1,
+          ).length
+          return {
+            overflow: scroll.scrollWidth - scroll.clientWidth,
+            lists,
+            statuses,
+            frame: frame.getBoundingClientRect().right,
+            spills,
+            crushed,
+            outside,
+            padded,
+          }
+        })
+      const label = `${width}px ${JSON.stringify(mode)}`
+      // Where the frame has room for every column and the list's least width, nothing is past it: the table doesn't scroll
+      // sideways, and every Change cell is inside its right edge. A narrower frame scrolls instead, crushing no column.
+      if (width > 600) {
+        expect(measured.overflow, label).toBeLessThanOrEqual(1)
+        for (const right of measured.statuses) expect(measured.frame - right, label).toBeLessThan(1.5)
+      }
+      expect(measured.crushed, label).toBe(0)
+      expect(measured.spills, label).toBe(0)
+      expect(measured.outside, label).toBe(0)
+      expect(measured.padded, label).toBe(0)
+      // Each list wraps onto lines in its cell rather than widening the column.
+      for (const lines of measured.lists) expect(lines, label).toBeGreaterThan(1)
+      expect(await probeOn(target, 'clipping'), label).toEqual([])
+      expect(await probeOn(target, 'textBreaks'), label).toEqual([])
+    }
+  }
+})
+
 test("a cell that wraps keeps its lines' room from the row's lines, in the diff and while it changes", async ({page: target}) => {
   await target.setContent(await tablePage())
   for (const mode of [
@@ -289,4 +362,60 @@ test("a fold keeps the frame's left edge when a table with a frozen column scrol
     },
   )
   expect(Math.abs((beside ?? 255) - (besideRow ?? 0))).toBeLessThan(24)
+})
+
+test('a fitted column narrower than its content wraps its code between words, nothing past its cell or under the Change column', async ({
+  page: target,
+}) => {
+  await target.setContent(await tablePage())
+  await target.addScriptTag({path: probeScript})
+  // The forem trial's settings at its image's width (1280px), and narrower while the fitted columns can still wrap.
+  for (const width of [1280, 1100]) {
+    await target.setViewportSize({width, height: 900})
+    for (const mode of [
+      {diff: true, progress: 1, emphasis: 1, settings: true},
+      {diff: false, progress: 1, emphasis: 0, settings: true},
+    ] satisfies TableMode[]) {
+      await target.evaluate(shown => globalThis.showTable(shown), mode)
+      // Each cell's text, as its lines draw it: the characters past the cell's right edge, which its overflow hides.
+      const past = await target.locator('.pk-table').evaluate(table =>
+        [...table.querySelectorAll('.pk-table-row:not(.pk-table-head) > .pk-table-cell')].flatMap(cell => {
+          const right = cell.getBoundingClientRect().right
+          const range = document.createRange()
+          range.selectNodeContents(cell)
+          return [...range.getClientRects()].some(rect => rect.width > 0 && rect.right > right + 0.5) ? [cell.textContent] : []
+        }),
+      )
+      const label = `${width}px ${JSON.stringify(mode)}`
+      expect(past, label).toEqual([])
+      // Nothing runs under the Change column pinned at the frame's right edge (the renderer checks' `covered`): the table
+      // fits its frame.
+      expect(await probeOn(target, 'covered'), label).toEqual([])
+      const overflow = await target.locator('.pk-table-scroll').evaluate(scroll => scroll.scrollWidth - scroll.clientWidth)
+      expect(overflow, label).toBeLessThanOrEqual(1)
+      expect(await probeOn(target, 'clipping'), label).toEqual([])
+    }
+  }
+})
+
+test('a first column that wraps wraps a long change too, each pill inside its cell', async ({page: target}) => {
+  await target.setContent(await tablePage())
+  for (const width of [1280, 390]) {
+    await target.setViewportSize({width, height: 900})
+    await target.evaluate(() => globalThis.showTable({diff: true, progress: 1, emphasis: 1, headed: true}))
+    const change = target.locator('.pk-table-first .pk-value-change').first()
+    await expect(change).toBeVisible()
+    const measured = await change.evaluate(element => {
+      const cell = element.closest('.pk-table-cell')?.getBoundingClientRect()
+      const pills = [...element.querySelectorAll('.pk-change-pill')].map(pill => pill.getBoundingClientRect())
+      return {
+        wraps: getComputedStyle(element).flexWrap,
+        outside: pills.filter(pill => cell !== undefined && pill.right > cell.right + 0.5).length,
+        lines: new Set(pills.map(pill => Math.round(pill.top))).size,
+      }
+    })
+    expect(measured, `${width}px`).toMatchObject({wraps: 'wrap', outside: 0})
+    // Too long for one line beside each other at the column's least width: the new value takes a line of its own.
+    if (width === 390) expect(measured.lines, `${width}px`).toBe(2)
+  }
 })

@@ -75,7 +75,8 @@ impl Runner {
     ///   can be and the definition declares build outputs, which aren't in Git);
     /// - otherwise in place when the examined revision is the working tree, or a
     ///   commit that is the clean checkout's `HEAD` (or, with `--in-place`, one
-    ///   whose tracked files are unmodified);
+    ///   whose tracked files are unmodified) holding what a workspace would be
+    ///   prepared with ([`Runner::in_place_for`]);
     /// - otherwise, for a custom extractor that only reads files (`access: files`), a temporary copy of the commit
     ///   with nothing prepared;
     /// - otherwise a workspace holding the commit.
@@ -130,7 +131,8 @@ impl Runner {
             });
         }
         // Build outputs are on disk, so a commit that can be read in place is.
-        let outputs_in_place = !super::build_outputs::declared(definition).is_empty() && self.in_place(examined)?.is_some();
+        let outputs_in_place = !super::build_outputs::declared(definition).is_empty()
+            && self.in_place_for(examined, program, definition, files_only)?.is_some();
         if files_only && examined.is_commit() && !outputs_in_place {
             let directory = self.git_text(&repository, &["rev-parse", "--git-common-dir"])?;
             let directory = repository.join(directory);
@@ -174,7 +176,7 @@ impl Runner {
             Ok(root)
         };
         let mut held = Vec::new();
-        if let Some(check) = self.in_place(examined)? {
+        if let Some(check) = self.in_place_for(examined, program, definition, files_only)? {
             let mut cwd = program_directory(&mut held, &mut notes)?;
             if cwd.as_os_str().is_empty() {
                 cwd = repository.clone();
@@ -315,7 +317,8 @@ impl Runner {
                 root.clone()
             }
             _ => {
-                let differing = self.borrowed_lockfiles(examined)?;
+                // Only the lockfiles that may pin what it reads: another's say nothing about this extraction.
+                let differing = self.borrowed_lockfiles_for(examined, definition)?;
                 let install = self.node_install(examined, definition, &differing);
                 let mut checkout = repository.clone();
                 let mut failure = None;

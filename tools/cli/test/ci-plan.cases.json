@@ -82,6 +82,15 @@
       }
     },
     {
+      "name": "The graph renderer's change keeps every harness shard: its own tests outgrow one job",
+      "files": ["packages/renderers/graph/src/infrastructure/resources.ts"],
+      "expect": {
+        "renderers": ["graph"],
+        "suitesInclude": ["packages/renderers/harness"],
+        "harnessJobs": 13
+      }
+    },
+    {
       "name": "A scenario's extraction is its renderer's change",
       "files": ["packages/extractors/tetragon-policies/tests/fixtures/credentials/after.expected.json"],
       "expect": {

@@ -21,13 +21,16 @@ use std::{
 pub use crate::skill::authoring_guide;
 pub use package::{
     CHECKOUT_TARBALL, PackageSource, RENDERER_PACKAGE, RENDERER_PACKAGES_VARIABLE, VENDOR_DIRECTORY, file_specifier,
-    machine_specific_dependency, packages_directory_set, release_tarball, renderer_package_problems, renderer_package_version, sdk_source,
+    machine_specific_dependency, packages_directory_set, release_tarball, renderer_package_problems, renderer_package_version,
     source_checkout, unreleased_sdk, version_mismatch,
 };
 #[cfg(test)]
 use package::{checkout_for, local_tarball};
 use parts::Draft;
 
+pub use matching_sdk::{Install, LocalSdk, MatchingSdk, SHIPPED_PACKAGES, matching_sdk, this_matching_sdk};
+
+mod matching_sdk;
 mod package;
 mod parts;
 mod sources;
@@ -349,6 +352,11 @@ pub fn init(options: Options) -> Result<Report> {
     };
     if let Some(extractor) = options.extractor.or_else(|| (!existing).then_some(Extractor::Starter(None))) {
         draft.extractor(extractor)?;
+    }
+    // A new custom extractor's definition names the newest token estimator, so any estimates it makes are pinned from
+    // the start; a built-in extractor estimates none.
+    if !existing && draft.definition["extractor"].is_object() {
+        draft.definition["tokens"] = json!({"estimator": projections_tokens::latest()});
     }
     let renderer = options
         .renderer

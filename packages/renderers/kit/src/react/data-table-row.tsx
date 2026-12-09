@@ -10,7 +10,7 @@ import {toneAttributes, type Tone} from '../tone.js'
 import {ChangeStatus} from './components.js'
 import type {DataTableColumn} from './data-table.js'
 import {codeCell, wrapping} from './data-table-font.js'
-import {CellChange, CellReserve, ValuePill} from './data-table-cell.js'
+import {CellChange, CellReserve, ValuePill, wrapMark} from './data-table-cell.js'
 
 const join = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
@@ -149,6 +149,7 @@ export function Row<T>({
             role={index === 0 ? 'rowheader' : 'cell'}
             className={join('pk-table-cell', index === 0 && 'pk-table-first')}
             data-align={align}
+            {...wrapMark(column)}
           >
             {index === 0 && onSelect ? (
               <button type="button" className="pk-table-select" aria-pressed={selected} onClick={() => onSelect(row.id)}>

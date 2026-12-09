@@ -17,6 +17,8 @@ const stories = {
   'kit-word-diff': 'renderer-kit-prose--word-diff',
   'kit-lines': 'renderer-kit-prose--lines',
   'kit-unpainted': 'renderer-kit-prose--unpainted',
+  'renderer-details': 'default-ui-building-blocks--renderer-details',
+  'kit-tables': 'renderer-kit-tables--wrapping-column',
 }
 await mkdir(output, {recursive: true})
 const server = await startStorybookServer()

@@ -136,7 +136,7 @@ via `client.error`), and passes `RendererProps` to your component:
 - `controls`, `declareControls`, and `setControl(id, value)` — Current control
   values (with defaults populated), dynamic control replacement, and updating a
   control from inside the view (such as
-  [a sorting heading](renderer-kit-components.md#data-tables)).
+  [a sorting heading](renderer-kit-tables.md)).
 - `onAction(listener)` — Subscribes to `action` messages (or use
   `useControlActions(onAction, {id: handler})`).
 - `options`, `viewport`, `reducedMotion`, and `locale` — Remaining host state.

@@ -248,7 +248,7 @@ impl Rerun<'_> {
 }
 
 /// A word a POSIX shell reads as one argument: as it is when no character in it is special, else single-quoted.
-fn shell_word(word: &str) -> String {
+pub(crate) fn shell_word(word: &str) -> String {
     if !word.is_empty()
         && word
             .chars()

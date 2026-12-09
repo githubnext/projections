@@ -220,7 +220,7 @@ export function analysisFailure(
   scoped: boolean,
   unresolvedTypes: readonly Unresolved[] = [],
   fatal: readonly ts.Diagnostic[] = errors,
-): Error {
+): ExtractorFailure {
   const unresolved = errors.some(diagnostic => UNRESOLVED_MODULE.has(diagnostic.code))
   // Without entry points the program is everything the tsconfig includes, so its tests and scripts fail it too.
   const guidance = [

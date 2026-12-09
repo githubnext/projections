@@ -165,6 +165,14 @@
         "string"
       ],
       "returns": "string"
+    },
+    {
+      "cost": "Linear in the number's digits",
+      "name": "prose.number",
+      "params": [
+        "dyn"
+      ],
+      "returns": "string"
     }
   ],
   "macros": [

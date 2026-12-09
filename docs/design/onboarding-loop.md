@@ -94,6 +94,20 @@ adopted instead.
   first-parent commits is compared against its parent. Changes are labeled with
   the pull request number from their commit message (`#123`), and GitHub merge
   commits use the pull request title from the first line of the message body.
+- **Unmet needs.** A candidate whose `needs` explore reports as unmet (an
+  install, such as the repository's own TypeScript, or a need it marks
+  `blocking`) isn't extracted: its row is `blocked`, with those `needs` and an
+  `error` naming the command that meets them, and it takes none of the capped
+  places. Extracting it would only fail on every sampled change, minutes a
+  change in a large repository. Naming it with `-p` sweeps it anyway, which is
+  how a need reported wrongly is overridden; a candidate already adopted is
+  swept as its definition says (`packages/cli/src/sweep/needs.rs`).
+- **Sampling.** Each projection samples up to `--last` of the changes that touch
+  its files, people's first: bot changes (below) fill only the slots people's
+  leave, so the rare change a person makes to a schema that Dependabot otherwise
+  churns is sampled, and a release bot's version bumps don't each cost an
+  extraction. A projection only bots change still samples theirs. The rule is
+  `packages/cli/src/sweep/humans.rs`.
 - **Ranking.** A projection's signal (`rare`, `steady`, `noisy`, `quiet`, or
   `unknown`, `partial` or `failed` when it isn't judged) comes from how many
   swept changes it changed on, and two kinds of change count for less. A change

@@ -459,6 +459,99 @@ fn doctor_and_check_warn_when_a_renderer_package_is_not_this_version() {
     );
 }
 
+/// A renderer package on another SDK is told the tarball of the matching SDK this machine has: the one
+/// `PROJECTIONS_RENDERER_PACKAGES` holds, or the one shipped in the `packages` directory beside the executable, as the
+/// rolling `cli-main` build ships it. It copies it into its `vendor/` directory and installs it from there.
+#[test]
+fn check_names_the_matching_sdk_tarball_this_machine_has() {
+    let repo = repository(Some("package.json"));
+    let root = repo.path();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    succeed(cli(
+        root,
+        &["init", "flags", "--extractor", "workspace-dependencies", "--renderer", "custom"],
+    ));
+    let path = ".github/projections/flags/renderer/package.json";
+    let mut manifest = read(root, path);
+    manifest["dependencies"]["@githubnext/projections-sdk"] =
+        json!("https://github.com/githubnext/projections/releases/download/v0.3.6/githubnext-projections-sdk-0.3.6.tgz");
+    fs::write(root.join(path), manifest.to_string()).unwrap();
+    let file = format!("githubnext-projections-sdk-{}.tgz", env!("CARGO_PKG_VERSION"));
+    let warning = |projections: &Path, packages: Option<&Path>| -> String {
+        let mut command = Command::new(projections);
+        command
+            .args(["check", "-p", "flags", "--no-render", "--json"])
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env_remove("PROJECTIONS_RENDERER_PACKAGES");
+        if let Some(packages) = packages {
+            command.env("PROJECTIONS_RENDERER_PACKAGES", packages);
+        }
+        let check: Value = serde_json::from_slice(&command.output().unwrap().stdout).unwrap();
+        let steps = check["projections"][0]["steps"].as_array().unwrap();
+        let step = steps
+            .iter()
+            .find(|step| step["id"] == "renderer-package")
+            .unwrap_or_else(|| panic!("{steps:?}"));
+        step["message"].as_str().unwrap().to_owned()
+    };
+
+    // A renderer init scaffolded from such a pack overrides the SDK too, which npm would hold to: the fix drops it.
+    manifest["overrides"]["@githubnext/projections-sdk"] = json!("file:vendor/githubnext-projections-sdk-0.3.6.tgz");
+    fs::write(root.join(path), manifest.to_string()).unwrap();
+    let packs = tempfile::tempdir().unwrap();
+    let packs = projections_extractor_sdk::canonical(packs.path()).unwrap();
+    fs::write(packs.join(&file), "").unwrap();
+    let message = warning(Path::new(env!("CARGO_BIN_EXE_projections")), Some(&packs));
+    assert!(
+        message.contains(&format!(
+            "so copy {} (the SDK tarball in PROJECTIONS_RENDERER_PACKAGES) into .github/projections/flags/renderer/vendor/, then run npm pkg delete \"overrides.@githubnext/projections-sdk\" && npm install ./vendor/{file} there",
+            packs.join(&file).display()
+        )),
+        "{message}"
+    );
+    manifest["overrides"].as_object_mut().unwrap().remove("@githubnext/projections-sdk");
+    fs::write(root.join(path), manifest.to_string()).unwrap();
+    // A relative directory with nothing packed yet is where this run found it, quoted for the shell.
+    let message = warning(Path::new(env!("CARGO_BIN_EXE_projections")), Some(Path::new("sdk packs")));
+    let destination = message
+        .split_once("--pack-destination '")
+        .and_then(|(_, rest)| rest.split_once("' in the checkout this projections was built from, then copy "))
+        .map(|(destination, _)| Path::new(destination).to_path_buf())
+        .unwrap_or_else(|| panic!("{message}"));
+    // As the run saw its working directory, which may be spelled differently (Windows' short names).
+    assert!(destination.is_absolute(), "{message}");
+    assert_eq!(destination.file_name().unwrap(), "sdk packs", "{message}");
+    assert_eq!(
+        projections_extractor_sdk::canonical(destination.parent().unwrap()).unwrap(),
+        projections_extractor_sdk::canonical(root).unwrap(),
+        "{message}"
+    );
+    assert!(
+        message.contains(&format!(
+            "so pack it into {} first with npm pack --workspace packages/sdk",
+            destination.display()
+        )),
+        "{message}"
+    );
+
+    // A build shipped with its SDK beside it, copied out of the checkout it was built in.
+    let shipped = tempfile::tempdir().unwrap();
+    let shipped = projections_extractor_sdk::canonical(shipped.path()).unwrap();
+    let projections = shipped.join(Path::new(env!("CARGO_BIN_EXE_projections")).file_name().unwrap());
+    fs::copy(env!("CARGO_BIN_EXE_projections"), &projections).unwrap();
+    fs::create_dir_all(shipped.join("packages")).unwrap();
+    fs::write(shipped.join("packages").join(&file), "").unwrap();
+    let message = warning(&projections, None);
+    assert!(
+        message.contains(&format!(
+            "so copy {} (the SDK tarball shipped beside this projections) into .github/projections/flags/renderer/vendor/, then run npm install ./vendor/{file} there",
+            shipped.join("packages").join(&file).display()
+        )),
+        "{message}"
+    );
+}
+
 #[test]
 fn a_development_build_outside_its_checkout_says_it_has_no_renderer_sdk_before_scaffolding_one() {
     // The build, copied out of the checkout it was built in, as one copied onto another machine is.
@@ -1650,6 +1743,56 @@ fn a_candidate_is_shown_and_compared_before_it_is_adopted() {
     assert!(!stderr.contains("work tree") && !stderr.contains(adopt), "{stderr}");
 }
 
+#[test]
+fn an_invalid_definition_file_named_with_p_is_an_error_and_never_falls_back_to_a_candidate() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    let workflow = "on: push\njobs:\n  build:\n    runs-on: x\n";
+    fs::write(root.join(".github/workflows/ci.yml"), workflow).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(
+        root.join(".github/workflows/ci.yml"),
+        format!("{workflow}  test:\n    runs-on: x\n"),
+    )
+    .unwrap();
+    git(root, &["commit", "--quiet", "-am", "Test"]);
+    // The working tree, not yet committed, defines the candidate's ID with a definition that fails validation: explore
+    // proposes the same ID, which the commands must never fall back to.
+    let id = "github-actions-jobs-ci";
+    let file = format!(".github/projections/{id}.json");
+    fs::create_dir_all(root.join(".github/projections")).unwrap();
+    let definition = json!({"id": id, "title": "CI jobs", "extractor": "github-actions-jobs", "renderer": "dag",
+        "inputs": {"workflowPath": ".github/workflows/ci.yml"}, "comparator": "ci"});
+    fs::write(root.join(&file), format!("{definition:#}\n")).unwrap();
+
+    for command in [
+        &["compare", "HEAD~1..HEAD", "-p", id][..],
+        &["show", "HEAD~1", "-p", id],
+        &["show", "-p", id],
+        &["enforce", "-p", id],
+    ] {
+        let output = cli(root, &[command, &["--json"]].concat());
+        assert!(!output.status.success(), "{command:?} succeeded");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        // Only the error: nothing was extracted.
+        let document: Value = serde_json::from_str(&stdout).unwrap_or_else(|error| panic!("{command:?}: {error}: {stdout}"));
+        assert_eq!(document["format"], "projections.error", "{command:?}: {document}");
+        let error = &document["error"];
+        assert_eq!(error["code"], "INVALID_DEFINITION", "{command:?}: {error}");
+        let diagnostic = &error["diagnostics"][0];
+        assert_eq!(diagnostic["path"], file.as_str(), "{command:?}: {error}");
+        assert_eq!(diagnostic["pointer"], "/comparator", "{command:?}: {error}");
+        assert!(
+            stderr.contains(&format!("INVALID_DEFINITION /comparator at {file}:")),
+            "{command:?}: {stderr}"
+        );
+        assert!(!stderr.contains("isn't adopted here"), "{command:?}: {stderr}");
+    }
+}
+
 fn merge(root: &Path, branch: &str, number: u32, title: &str, change: impl FnOnce()) {
     git(root, &["checkout", "--quiet", "-b", branch]);
     change();
@@ -2185,7 +2328,7 @@ fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it
     let note = swept["notes"][0].as_str().unwrap();
     assert!(
         note.starts_with("Each projection sampled up to 1 of the 2 changes since 20")
-            && note.ends_with("Z (--since 1d), spread across those that touched its files"),
+            && note.ends_with("Z (--since 1d), people's changes before bots', spread across those that touched its files"),
         "{swept}"
     );
     // Adopt looks across the same window.
@@ -3132,12 +3275,19 @@ fn a_sweep_discounts_bot_updates_and_lockfile_churn_only_in_dependency_projectio
     assert!(text.contains("#2 (") && text.contains(", bot update)"), "{text}");
 }
 
+/// A bump in `swept_repository`'s schema, as a bot's regenerating it would make, for a change the sweep samples.
+fn bump_schema(root: &Path) {
+    let schema = fs::read_to_string(root.join("prisma/schema.prisma")).unwrap();
+    fs::write(root.join("prisma/schema.prisma"), format!("// Generated by b 2.1.0\n{schema}")).unwrap();
+}
+
 #[test]
 fn a_merged_pull_request_is_a_bot_change_by_its_author_not_its_merger() {
     let repo = swept_repository();
     let root = repo.path();
     git(root, &["checkout", "--quiet", "-b", "bump"]);
-    fs::write(root.join("README.md"), "# Docs, bumped\n").unwrap();
+    // It touches the schema, so the sweep samples it: people's changes come first only among those outside its hints.
+    bump_schema(root);
     let dependabot = "--author=dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>";
     git(root, &["commit", "--quiet", "-am", "Bump b from 2.0.0 to 2.1.0", dependabot]);
     git(root, &["checkout", "--quiet", "-"]);
@@ -3161,8 +3311,8 @@ fn a_merged_pull_request_is_a_bot_change_by_its_author_not_its_merger() {
         .iter()
         .map(|change| (change["number"].clone(), change["bot"].clone()))
         .collect();
-    // #7 changed the schema; #9 is the one change outside its relevance hints it checks them on.
-    assert_eq!(bots, [(json!(9), json!(true)), (json!(7), json!(false))]);
+    // #9 and #7 touch the schema; #8, a person's, is the one change outside its relevance hints it checks them on.
+    assert_eq!(bots, [(json!(9), json!(true)), (json!(8), json!(false)), (json!(7), json!(false))]);
     assert_eq!(swept["changes"][0]["author"], "dependabot[bot]");
     assert_eq!(swept["botChanges"], 1);
 }
@@ -3173,7 +3323,7 @@ fn a_merged_bot_branch_is_a_bot_change_though_a_maintainer_updated_it() {
     let root = repo.path();
     let branch = "dependabot/npm_and_yarn/b-2.1.0";
     git(root, &["checkout", "--quiet", "-b", branch]);
-    fs::write(root.join("README.md"), "# Docs, bumped\n").unwrap();
+    bump_schema(root);
     let dependabot = "--author=dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>";
     git(root, &["commit", "--quiet", "-am", "Bump b from 2.0.0 to 2.1.0", dependabot]);
     // A maintainer fixed up the bump on Dependabot's branch, so its head commit is theirs.
@@ -4205,4 +4355,79 @@ fn adopt_and_doctor_warn_when_git_ignores_the_bookmarks() {
     .unwrap();
     let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json"]).stdout).unwrap();
     assert!(!flagged(&doctor), "{doctor}");
+}
+
+/// A candidate explore reports an unmet need for (here, a TypeScript package whose own TypeScript isn't installed)
+/// isn't extracted by a sweep: its row is `blocked` with that need. Named with `-p`, it's swept anyway.
+#[test]
+fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
+    let repo = repository(None);
+    let root = repo.path();
+    let write = |version: &str| {
+        fs::write(
+            root.join("package.json"),
+            format!(r#"{{"name": "lib", "version": "{version}", "types": "src/index.ts", "devDependencies": {{"typescript": "^5.6.0"}}}}"#),
+        )
+        .unwrap();
+    };
+    write("1.0.0");
+    fs::write(
+        root.join("tsconfig.json"),
+        r#"{"compilerOptions": {"strict": true}, "include": ["src"]}"#,
+    )
+    .unwrap();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/index.ts"), "export const one = 1;\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(root.join("src/index.ts"), "export const one = 1;\nexport const two = 2;\n").unwrap();
+    git(root, &["commit", "--quiet", "-am", "Add two (#2)"]);
+
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let api = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|candidate| candidate["extractor"] == "typescript-public-api")
+        .unwrap_or_else(|| panic!("{listed}"));
+    let id = api["id"].as_str().unwrap();
+    assert!(
+        api["needs"].as_array().unwrap().iter().any(|need| need["kind"] == "install"),
+        "{api}"
+    );
+
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json"]))).unwrap();
+    let row = swept["projections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["projection"] == id)
+        .unwrap_or_else(|| panic!("{swept}"));
+    assert_eq!(row["status"], "blocked", "{row}");
+    assert!(row["error"].as_str().unwrap().contains("isn't installed"), "{row}");
+    assert!(row["error"].as_str().unwrap().contains(&format!("-p {id}")), "{row}");
+    assert_eq!(row["needs"][0]["kind"], "install", "{row}");
+    assert!(
+        !swept["cells"].as_array().unwrap().iter().any(|cell| cell["projection"] == id),
+        "{swept}"
+    );
+
+    // Its extraction fails without TypeScript, so the sweep reports it as one that failed.
+    let named = cli(root, &["explore", "--sweep", "--json", "-p", id]);
+    let named: Value = serde_json::from_slice(&named.stdout).unwrap();
+    assert!(
+        named["cells"].as_array().unwrap().iter().any(|cell| cell["projection"] == id),
+        "{named}"
+    );
+    // Its failure is told beside the need explore reported, which may be why.
+    let row = &named["projections"][0];
+    assert_eq!(row["status"], "blocked", "{row}");
+    assert!(
+        row["error"]
+            .as_str()
+            .unwrap()
+            .contains("explore reported it needs, which may be why: the repository's own TypeScript isn't installed"),
+        "{row}"
+    );
+    assert_eq!(row["needs"][0]["kind"], "install", "{row}");
 }

@@ -30,6 +30,31 @@ pub(super) fn escape(args: &[Cel]) -> Result<Cel, String> {
     }
 }
 
+/// Digits between thousands separators.
+const DIGIT_GROUP: usize = 3;
+
+/// A number with its whole part's digits in groups of three, separated by commas: `25000` reads `25,000`, and
+/// `-1234567.5` reads `-1,234,567.5`.
+pub(super) fn number(args: &[Cel]) -> Result<Cel, String> {
+    arity(args, 1)?;
+    let written = match &args[0] {
+        Cel::Int(n) => n.to_string(),
+        Cel::UInt(n) => n.to_string(),
+        Cel::Float(n) if n.is_finite() => n.to_string(),
+        _ => return Err("prose.number takes a finite number".into()),
+    };
+    let (sign, unsigned) = written.split_at(usize::from(written.starts_with('-')));
+    let (whole, fraction) = unsigned.split_at(unsigned.find('.').unwrap_or(unsigned.len()));
+    let mut grouped = String::with_capacity(written.len() + whole.len() / DIGIT_GROUP);
+    for (index, digit) in whole.chars().enumerate() {
+        if index > 0 && (whole.len() - index) % DIGIT_GROUP == 0 {
+            grouped.push(',');
+        }
+        grouped.push(digit);
+    }
+    Ok(string(&format!("{sign}{grouped}{fraction}")))
+}
+
 pub(super) fn classify(args: &[Cel]) -> Result<Cel, String> {
     arity(args, 2)?;
     let findings = to_json(&args[0])?;

@@ -2026,6 +2026,20 @@ test('an analysis failure reports its first error located, by its headline rathe
     assert.match(error.message, /TypeScript analysis failed[\s\S]*Type 'null' is not assignable to type 'string'/u)
     return true
   })
+  // So is one whose program is everything its tsconfig includes (no entry points), where finding the API itself fails.
+  const unscoped = {
+    ...files,
+    'src/plugin.ts': 'export const plugin = 1',
+    'src/index.ts': 'export {missing} from "./nope.js"\nexport const count: number = "one"',
+  }
+  const tsconfigOnly = await fixture(t, unscoped, 'typescript-public-api', {tsconfig: 'tsconfig.json'})
+  await assert.rejects(collectTypeScript(tsconfigOnly), (error: HelperFailure) => {
+    assert.ok(error.report, 'a failure report')
+    assert.match(error.report.failure.summary, /^TypeScript reported 2 errors in the sources the public API reads/u)
+    assert.deepEqual([error.report.failure.first?.path, error.report.failure.first?.code], ['src/index.ts', 'TS2307'])
+    assert.match(error.message, /^Cannot resolve public export \x60library:missing\x60/u)
+    return true
+  })
   // Errors outside the API's declarations are a warning beside the extraction, located at the first.
   const tolerated = await collectTypeScript(
     await fixture(

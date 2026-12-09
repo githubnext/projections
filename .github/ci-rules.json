@@ -404,7 +404,8 @@
         "narrow": {
           "description": "A change to some built-in renderers alone leaves the other renderers' tests out (--grep-invert)",
           "group": "harness-renderers",
-          "projects": {"performance": ["database", "graph"]}
+          "projects": {"performance": ["database", "graph"]},
+          "full": ["graph"]
         }
       },
       "packages/host/inspector": {

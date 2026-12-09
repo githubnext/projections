@@ -150,6 +150,30 @@
 .pk .pk-value-sign[data-paint='false'] {
   color: var(--muted);
 }
+/*
+ * A sign that grows on the progress clock (`ValueItem.sign`, `stepSigns`, as a `Chip`'s): the item is the growing mark
+ * (`data-projections-grows`, its growth in `--projections-grow`, which the stable-layout check sets to 1). Its sign takes
+ * a box a monospace glyph wide at its widest, scaling in from its inline start, and the item keeps the room its sign
+ * hasn't taken after its value, so the items after it and the lines of the list stay where they are as it grows; at 0
+ * (both endpoints) the item is drawn as an unchanged one, keeping that room and an empty sign box (`SignRoom`), so it
+ * keeps one box when the stable-layout check grows it whole.
+ */
+.pk .pk-value-item[data-projections-grows] {
+  --pk-value-sign-width: round(0.6em, 1px);
+  --pk-value-sign-gap: 2px;
+  padding-inline-end: calc((1 - var(--projections-grow)) * (var(--pk-value-sign-width) + var(--pk-value-sign-gap)));
+}
+.pk .pk-value-item[data-projections-grows] .pk-value-sign {
+  display: inline-block;
+  width: calc(var(--projections-grow) * var(--pk-value-sign-width));
+  margin-inline-end: calc(var(--projections-grow) * var(--pk-value-sign-gap));
+  opacity: var(--projections-grow);
+  scale: var(--projections-grow);
+  transform-origin: left center;
+  white-space: nowrap;
+  /* Only as tall as its font, so its monospace glyph never makes the item's line taller. */
+  line-height: 1;
+}
 /* A sign stays when highlighting is off, muted, as a chip's does, so a change never rests on its hue and strike alone. */
 .pk .pk-value-sign {
   margin-inline-end: 2px;

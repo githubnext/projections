@@ -285,13 +285,14 @@ impl Runner {
         self.run_request_in(definition, argv, request, &root, &placement.cwd)
     }
 
-    fn run_request_in(
+    pub(super) fn run_attempt(
         &self,
         definition: &Value,
         argv: &[String],
         request: Value,
         root: &Path,
         program: &Path,
+        overrides: std::collections::BTreeMap<String, String>,
     ) -> Result<(Value, Vec<projections_extractor_sdk::Diagnostic>)> {
         let names: Vec<String> = definition["execution"]["environment"]
             .as_array()
@@ -304,6 +305,8 @@ impl Runner {
             .transpose()?
             .unwrap_or_default();
         let mut environment = self.environment(&names)?;
+        // Set by the runner for this run only, such as reading apart (`super::apart`).
+        environment.extend(overrides);
         // An extractor reading the revision from Git objects runs Git itself.
         if request["repository"]["git"].is_object() && self.isolation.is_none() {
             Self::add_git_installation(&mut environment);

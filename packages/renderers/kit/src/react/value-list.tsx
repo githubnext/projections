@@ -12,6 +12,7 @@ import {Prose} from './components.js'
 import {reworded, RewordedLine} from './value-lines.js'
 import {useDiffEmphasis, useHeldPane, useSelectable} from './shell/frame.js'
 import {emphasisStyle, ValueMark} from './value-mark.js'
+import {chipSign, drawsPrevious, growingItem, SignRoom, steppedChange, stepSign} from './step-sign.js'
 import type {TextFont} from './type.js'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 
@@ -37,6 +38,14 @@ export interface ValueItem {
    * words then, not in pills.
    */
   paint?: boolean | undefined
+  /**
+   * How far the item's sign has grown in now, 0 to 1, as a `Chip`'s numeric `sign`: pass `props.sign(row)` for the row
+   * whose change it is (`stepSigns`). The item is then drawn as unchanged at 0 (both endpoints, and before its change's
+   * step), and as its change, sign growing in, from there, whatever the host's highlighting; it keeps the room its sign
+   * hasn't taken, so nothing around it moves (facts.css). A stepping item shows one value, its `label`, never `was →`
+   * before it (`drawsPrevious`): pass the value the step shows. Left out, the item is marked as its `change` says.
+   */
+  sign?: number | undefined
 }
 
 /**
@@ -107,7 +116,7 @@ export function ValueList({
    * container; any other item, its own value.
    */
   const chipLabel = (item: ValueItem): ReactNode => {
-    if (item.change !== 'modified' || item.was === undefined || pane) return own(item)
+    if (!drawsPrevious(item, item.change ?? 'unchanged', pane, stepSign(item, pane, sign))) return own(item)
     if (item.paint === false) {
       const side = (value: ReactNode) => (code ? <span {...identifierAttributes}>{breakable(value)}</span> : breakable(value))
       return <ValueText before={side(item.was)} after={side(item.label)} paint={false} />
@@ -127,7 +136,7 @@ export function ValueList({
               label={chipLabel(item)}
               font={code ? 'code' : 'text'}
               change={change}
-              sign={sign}
+              sign={chipSign(item, sign)}
               paint={item.paint ?? true}
               {...(strength !== undefined ? {emphasis: strength} : {})}
               {...(id !== undefined && onSelect ? {id, onSelect, selected: selectedId === id} : {})}
@@ -147,10 +156,16 @@ export function ValueList({
   /**
    * What an item draws, by the first rule that applies: a reworded line, as a word diff of its two wordings
    * (`RewordedLine`); a modified item outside a held pane, its old value struck through, an arrow, then its new one,
-   * said in words; an unchanged item (or one its pane doesn't mark), its value alone; any other, its value marked with
-   * its change (`ValueMark`).
+   * said in words; an unchanged item (or one its pane doesn't mark), its value alone, after the room a sign that hasn't
+   * grown yet keeps (`SignRoom`); any other, its value marked with its change (`ValueMark`).
    */
-  const valueOf = (item: ValueItem, change: ChangeClassification, both: boolean, suffix: ReactNode): ReactNode => {
+  const valueOf = (
+    item: ValueItem,
+    change: ChangeClassification,
+    both: boolean,
+    suffix: ReactNode,
+    growth: number | undefined,
+  ): ReactNode => {
     if (reworded(layout, item)) {
       return (
         <RewordedLine
@@ -170,7 +185,14 @@ export function ValueList({
         </>
       )
     }
-    if (change === 'unchanged') return text(own(item), suffix)
+    if (change === 'unchanged') {
+      return (
+        <>
+          <SignRoom growth={growth} />
+          {text(own(item), suffix)}
+        </>
+      )
+    }
     return (
       <ValueMark change={change} sign={sign} paint={item.paint ?? true}>
         {text(own(item), suffix)}
@@ -219,17 +241,19 @@ export function ValueList({
       style={emphasisStyle(strength)}
     >
       {items.map((item, index) => {
-        const change = paneChange(item.change ?? 'unchanged', pane)
+        // A sign that grows on the progress clock: at 0 the item is drawn as an unchanged one (see `ValueItem.sign`).
+        const growth = stepSign(item, pane, sign)
+        const change = steppedChange(paneChange(item.change ?? 'unchanged', pane), growth)
         const id = item.entityId
         const separated = <ValueSeparator layout={layout} separator={separator} last={index === items.length - 1} />
-        const both = change === 'modified' && item.was !== undefined && !pane
+        const both = drawsPrevious(item, change, pane, growth)
         // The text it ends with: a modified item's new value, else its own.
         const inline = separatorInside(both ? item.label : own(item))
         const suffix = inline && drawsSeparator(layout, separator, index === items.length - 1) ? separated : undefined
-        const value = valueOf(item, change, both, suffix)
+        const value = valueOf(item, change, both, suffix, growth)
         const button = id !== undefined && onSelect !== undefined && selectable
         return (
-          <li key={item.key} className="pk-value-item">
+          <li key={item.key} className="pk-value-item" {...growingItem(growth)}>
             <span className="pk-value-body" data-select={button ? '' : undefined}>
               {holder(id, change, button, value, inline ? null : separated)}
               {!inline && !button && separated}

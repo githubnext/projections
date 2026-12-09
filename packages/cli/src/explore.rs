@@ -247,6 +247,7 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
         rust::locate_workspace(&mut definition, id, root, &files);
         rust::document_as_docs_rs(&mut definition, id, root);
         aspire::scope(&mut definition, id, root, &files, &matched);
+        elixir::relevance(&mut definition, id, &matched);
         let adopted = authored.iter().find(|item| item["extractor"] == id || item["id"] == id).copied();
         let mut needs = nestjs::prepare(&mut definition, id, root, &listing, &matched, &committed, adopted);
         // Inputs only the project's own files can name, in place of the template's placeholders, or the

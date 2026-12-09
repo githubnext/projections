@@ -1,6 +1,7 @@
 //! The packages a repository's Composer projects need: every `composer.json` (a monorepo's packages too) and the
 //! `composer.lock` beside it, read from the revision's files, with no PHP, no Composer and no network.
 
+mod constraint;
 mod data;
 mod graph;
 mod identity;

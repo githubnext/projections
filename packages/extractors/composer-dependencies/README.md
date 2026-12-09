@@ -49,9 +49,14 @@ applies (`Resolver::resolve` in `src/graph.rs`):
 1. The package the lockfile locks by that name: the project a `path` dist
    installs, else the locked package.
 2. A project of that name, when any project's path repository installs from its
-   directory (a glob such as `packages/*` matches directories), or any project
-   replaces the name.
-3. The packages the lockfile locks that replace or provide it.
+   directory, or any project replaces the name. A path repository's `url` is
+   matched as PHP's `glob` reads it, segment by segment: `*`, `?`, `[a-z]`,
+   `[!c]` and braces (`packages/{billing,support}`).
+3. The packages the lockfile locks that replace or provide it at a version the
+   requirement accepts (`src/constraint.rs`, Composer's carets, tildes,
+   wildcards, hyphen ranges and comparisons; `self.version` is the package's own
+   version). An offer that isn't a list of versions (`*`), or a constraint it
+   can't read, counts as accepted.
 4. A name a project replaces with no project of that name: nothing, which is
    neither drawn nor unresolved.
 5. The package by name, with no version.
@@ -71,17 +76,21 @@ no `resolved` version, isn't unresolved, and doesn't reach locked packages.
 
 A project's label is its `name`, else its manifest's path. Composer locks one
 version of a package per lockfile, so a package's name is its identity and an
-upgrade, even a major one, is one modified package. Only when the repository's
-lockfiles lock several versions of a name, or a project without a lockfile
-requires it besides, are they told apart: a locked one by its compatible line
-(`package:symfony%2Fconsole@7`), or its whole version when two share the line;
-the unlocked one keeps the bare name.
+upgrade, even a major one, is one modified package. When the repository's
+lockfiles lock a name differently (another version, or the same branch at
+another commit), or a project without a lockfile requires it besides, each
+lockfile's is told apart by the directory of the project whose lockfile it is
+(`package:symfony%2Fconsole@apps%2Fadmin`), which an update in that lockfile
+doesn't move; the unlocked one keeps the bare name.
 
-Relationships, each with ID `<kind>:<from>:<to>`:
+Relationships, each with ID `<kind>:<from>:<to>` unless noted:
 
 - `depends-on`: a project's `require`, and a locked package's `require`.
   `data.version` is the constraint (also the label), `data.resolved` the version
-  locked for it.
+  locked for it. One that reaches its target by a name the target replaces or
+  provides has that name as `data.name` and in its ID
+  (`<kind>:<from>:<to>:<name>`), so requiring a package by its own name and by
+  one it provides draws both.
 - `devDependencies`: a project's `require-dev`, alike.
 - `replaces`: a project to each project whose name it replaces, labelled with
   the constraint (`self.version`).

@@ -44,6 +44,95 @@ pub(crate) fn is_glob(url: &str) -> bool {
     url.contains(GLOB_CHARACTERS)
 }
 
+/// `pattern`'s brace alternatives expanded (`packages/{billing,support}` is two patterns), as PHP's `glob` with
+/// `GLOB_BRACE`, which Composer's path repositories use, expands them. Nested braces expand from the first.
+fn expand(pattern: &str) -> Vec<String> {
+    let Some(open) = pattern.find('{') else {
+        return vec![pattern.to_owned()];
+    };
+    let mut depth = 0;
+    let close = pattern[open..].char_indices().find_map(|(at, character)| {
+        match character {
+            '{' => depth += 1,
+            '}' => depth -= 1,
+            _ => {}
+        }
+        (depth == 0).then_some(open + at)
+    });
+    let Some(close) = close else {
+        return vec![pattern.to_owned()];
+    };
+    let (head, body, tail) = (&pattern[..open], &pattern[open + 1..close], &pattern[close + 1..]);
+    let mut alternatives = vec![];
+    let (mut depth, mut start) = (0, 0);
+    for (at, character) in body.char_indices() {
+        match character {
+            '{' => depth += 1,
+            '}' => depth -= 1,
+            ',' if depth == 0 => {
+                alternatives.push(&body[start..at]);
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    alternatives.push(&body[start..]);
+    alternatives
+        .into_iter()
+        .flat_map(|alternative| expand(&format!("{head}{alternative}{tail}")))
+        .collect()
+}
+
+/// Whether one path segment matches one glob segment as PHP's `glob` (`fnmatch`) reads it: `*` any characters, `?`
+/// one, `[abc]`, `[a-z]` and `[!abc]` (or `[^abc]`) one of a set; anything else itself.
+fn segment(pattern: &[char], name: &[char]) -> bool {
+    match pattern.split_first() {
+        None => name.is_empty(),
+        Some(('*', rest)) => (0..=name.len()).any(|skip| segment(rest, &name[skip..])),
+        Some(('?', rest)) => !name.is_empty() && segment(rest, &name[1..]),
+        Some(('[', rest)) if rest.contains(&']') => {
+            let Some((first, others)) = name.split_first() else {
+                return false;
+            };
+            let negated = matches!(rest.first(), Some('!' | '^'));
+            let set = &rest[usize::from(negated)..];
+            // A `]` first in the set is a member, not its end.
+            let end = set.iter().skip(1).position(|character| *character == ']').map(|at| at + 1);
+            let Some(end) = end.filter(|_| !set.is_empty()) else {
+                return false;
+            };
+            let members = &set[..end];
+            let mut found = false;
+            let mut index = 0;
+            while index < members.len() {
+                if index + 2 < members.len() && members[index + 1] == '-' {
+                    found |= (members[index]..=members[index + 2]).contains(first);
+                    index += 3;
+                } else {
+                    found |= members[index] == *first;
+                    index += 1;
+                }
+            }
+            found != negated && segment(&set[end + 1..], others)
+        }
+        Some((literal, rest)) => name.first() == Some(literal) && segment(rest, &name[1..]),
+    }
+}
+
+/// Whether `directory` matches a path repository's resolved `url` glob, segment by segment, as Composer's path
+/// repository finds its directories (PHP's `glob` with braces): a `*` never crosses a `/`.
+pub(crate) fn glob_matches(pattern: &str, directory: &str) -> bool {
+    expand(pattern).iter().any(|pattern| {
+        let patterns: Vec<&str> = pattern.split('/').collect();
+        let names: Vec<&str> = directory.split('/').collect();
+        patterns.len() == names.len()
+            && patterns.iter().zip(&names).all(|(pattern, name)| {
+                let (pattern, name): (Vec<char>, Vec<char>) = (pattern.chars().collect(), name.chars().collect());
+                segment(&pattern, &name)
+            })
+    })
+}
+
 /// A project directory as its data and ID name it: `.` for the root.
 pub(crate) fn shown(directory: &str) -> &str {
     if directory.is_empty() { "." } else { directory }
@@ -72,5 +161,18 @@ mod tests {
         assert_eq!(join("", "/opt/packages/x"), None);
         assert_eq!(join("", "~/code/x"), None);
         assert!(is_glob("packages/*") && !is_glob("packages/billing"));
+    }
+
+    #[test]
+    fn path_globs_match_as_php_s_glob_does() {
+        assert!(glob_matches("packages/*", "packages/billing"));
+        assert!(!glob_matches("packages/*", "packages/billing/sub"));
+        assert!(glob_matches("packages/[ab]*", "packages/billing"));
+        assert!(!glob_matches("packages/[ab]*", "packages/catalog"));
+        assert!(glob_matches("packages/[!c]*", "packages/billing"));
+        assert!(glob_matches("packages/[a-c]atalog", "packages/catalog"));
+        assert!(glob_matches("packages/{billing,support}", "packages/support"));
+        assert!(glob_matches("src/*/{Http,Queue}", "src/Foundation/Queue"));
+        assert!(glob_matches("packages/bil?ing", "packages/billing"));
     }
 }

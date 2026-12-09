@@ -262,6 +262,88 @@ fn a_lockfile_out_of_date_keeps_its_packages_and_names_what_it_lacks() {
 }
 
 #[test]
+fn a_package_required_by_its_own_name_and_one_it_provides_draws_both() {
+    let fixture = fixture("storefront/v2");
+    let manifest = fixture.path().join("packages/catalog/composer.json");
+    let text = fs::read_to_string(&manifest).unwrap();
+    fs::write(
+        &manifest,
+        text.replace(
+            "\"acme/support\": \"@dev\",",
+            "\"acme/support\": \"@dev\",\n        \"monolog/monolog\": \"^3.8\",",
+        ),
+    )
+    .unwrap();
+    let extraction = extract_at(fixture.path(), json!({}));
+    let to_monolog: Vec<&Value> = extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|relationship| relationship["from"] == "project:packages%2Fcatalog" && relationship["to"] == "package:monolog%2Fmonolog")
+        .collect();
+    let constraints: Vec<(&Value, &Value)> = to_monolog
+        .iter()
+        .map(|relationship| (&relationship["data"]["version"], &relationship["data"]["name"]))
+        .collect();
+    assert_eq!(
+        constraints,
+        [
+            (&json!("^3.8"), &Value::Null),
+            (&json!("^1.0 || ^2.0 || ^3.0"), &json!("psr/log-implementation"))
+        ]
+    );
+}
+
+#[test]
+fn a_provider_counts_only_at_a_version_the_constraint_accepts() {
+    let fixture = fixture("storefront/v2");
+    let manifest = fixture.path().join("packages/catalog/composer.json");
+    let text = fs::read_to_string(&manifest).unwrap();
+    fs::write(&manifest, text.replace("^1.0 || ^2.0 || ^3.0", "^1.0")).unwrap();
+    let extraction = extract_at(fixture.path(), json!({}));
+    // Monolog provides psr/log-implementation 3.0.0, which ^1.0 doesn't accept: the lockfile locks nothing that does.
+    assert!(edge(&extraction, "project:packages%2Fcatalog", "package:monolog%2Fmonolog").is_none());
+    assert_eq!(
+        extraction["metadata"]["unresolved"],
+        json!([["project:packages%2Fcatalog", "psr/log-implementation"]])
+    );
+}
+
+#[test]
+fn lockfiles_that_pin_a_branch_at_different_commits_keep_both() {
+    let fixture = fixture("storefront/v2");
+    let lockfile = |reference: &str| json!({"packages": [{"name": "acme/sdk", "version": "dev-main", "source": {"type": "git", "url": "https://example.com/sdk.git", "reference": reference}}], "packages-dev": []});
+    for (directory, reference) in [("tools/a", "0a1b2c"), ("tools/b", "9f8e7d")] {
+        let root = fixture.path().join(directory);
+        fs::create_dir_all(&root).unwrap();
+        fs::write(
+            root.join("composer.json"),
+            r#"{"name": "acme/tool", "require": {"acme/sdk": "dev-main"}}"#.replace("tool", directory.rsplit('/').next().unwrap()),
+        )
+        .unwrap();
+        fs::write(root.join("composer.lock"), lockfile(reference).to_string()).unwrap();
+    }
+    let extraction = extract_at(fixture.path(), json!({}));
+    assert_eq!(entity(&extraction, "package:acme%2Fsdk@tools%2Fa")["data"]["reference"], "0a1b2c");
+    assert_eq!(entity(&extraction, "package:acme%2Fsdk@tools%2Fb")["data"]["reference"], "9f8e7d");
+    assert!(edge(&extraction, "project:tools%2Fb", "package:acme%2Fsdk@tools%2Fb").is_some());
+}
+
+#[test]
+fn path_repositories_match_character_classes_without_a_lockfile() {
+    let fixture = fixture("storefront/v2");
+    fs::remove_file(fixture.path().join("composer.lock")).unwrap();
+    let manifest = fixture.path().join("composer.json");
+    let text = fs::read_to_string(&manifest).unwrap();
+    fs::write(&manifest, text.replace("\"packages/*\"", "\"packages/[bc]*\"")).unwrap();
+    let extraction = extract_at(fixture.path(), json!({}));
+    assert!(edge(&extraction, "project:.", "project:packages%2Fbilling").is_some());
+    assert!(edge(&extraction, "project:.", "project:packages%2Fcatalog").is_some());
+    // support is outside the class, so the name stays a package.
+    assert!(edge(&extraction, "project:packages%2Fbilling", "package:acme%2Fsupport").is_some());
+}
+
+#[test]
 fn root_and_exclude_choose_the_projects() {
     let fixture = fixture("storefront/v2");
     let only = extract_at(fixture.path(), json!({"root": "packages"}));

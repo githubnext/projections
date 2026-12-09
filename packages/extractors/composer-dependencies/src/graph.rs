@@ -4,7 +4,7 @@
 //! with what they require in turn.
 
 use crate::data::{locked_data, project_data};
-use crate::identity::{self, Packages};
+use crate::identity::{self, Packages, Pin};
 use crate::manifest::{Manifest, REQUIRE, REQUIRE_DEV, Requirement, is_platform};
 use crate::paths::shown;
 use crate::resolve::{Lock, Locking, Resolution, Resolver, Target, governing};
@@ -34,6 +34,7 @@ pub(crate) struct Graph {
 /// Relationships and entities, as they are drawn.
 struct Drawing<'a> {
     resolver: &'a Resolver<'a>,
+    projects: &'a [Manifest],
     packages: Packages,
     project_ids: Vec<String>,
     entities: BTreeMap<String, Value>,
@@ -46,15 +47,34 @@ impl<'a> Drawing<'a> {
         match target {
             Target::Project(project) => self.project_ids[project].clone(),
             Target::Locked(lock, index) => {
-                let package = &self.resolver.locks[lock].lockfile.packages[index];
-                self.packages.id(&package.name, Some(&package.version))
+                let lock = &self.resolver.locks[lock];
+                self.packages.id(&lock.lockfile.packages[index].name, Some(&lock.directory))
             }
             Target::Unlocked(name) => self.packages.id(name, None),
         }
     }
 
-    fn relate(&mut self, kind: &str, from: &str, to: &str, data: Value, label: Option<&str>, evidence: Value) {
-        let id = projections_extractor_sdk::key(&[kind, from, to]);
+    /// The name a target goes by: a project's or a locked package's own name, or the name an unlocked package was
+    /// required by.
+    fn name(&self, target: Target<'a>, projects: &'a [Manifest]) -> Option<&'a str> {
+        match target {
+            Target::Project(project) => projects[project].name.as_deref(),
+            Target::Locked(lock, index) => Some(self.resolver.locks[lock].lockfile.packages[index].name.as_str()),
+            Target::Unlocked(name) => Some(name),
+        }
+    }
+
+    /// Draws a relationship, `<kind>:<from>:<to>`. One that names its target by another name, which it replaces or
+    /// provides (`psr/log-implementation` for Monolog), is `<kind>:<from>:<to>:<name>` with that name as `data.name`,
+    /// so requiring the package both by its own name and by the one it provides draws both, each with its constraint.
+    fn relate(&mut self, (kind, from, to): (&str, &str, &str), by: Option<&str>, mut data: Value, label: Option<&str>, evidence: Value) {
+        let id = match by {
+            Some(name) => {
+                data["name"] = json!(name);
+                projections_extractor_sdk::key(&[kind, from, to, name])
+            }
+            None => projections_extractor_sdk::key(&[kind, from, to]),
+        };
         let mut relationship =
             json!({"id": id, "kind": kind, "from": from, "to": to, "data": data, "confidence": "authoritative", "evidence": [evidence]});
         if let Some(label) = label {
@@ -75,7 +95,7 @@ impl<'a> Drawing<'a> {
         evidence: &Value,
     ) -> Vec<(usize, usize)> {
         let resolver = self.resolver;
-        let Resolution::To(targets) = resolver.resolve(lock, &requirement.name) else {
+        let Resolution::To(targets) = resolver.resolve(lock, requirement) else {
             return vec![];
         };
         let mut reached = vec![];
@@ -100,7 +120,8 @@ impl<'a> Drawing<'a> {
             if let Some(version) = version {
                 data["resolved"] = json!(version);
             }
-            self.relate(kind, from.0, &to, data, Some(&requirement.constraint), evidence.clone());
+            let by = (self.name(target, self.projects) != Some(requirement.name.as_str())).then_some(requirement.name.as_str());
+            self.relate((kind, from.0, &to), by, data, Some(&requirement.constraint), evidence.clone());
         }
         reached
     }
@@ -111,10 +132,10 @@ impl<'a> Drawing<'a> {
 fn variants<'a>(resolver: &Resolver<'a>, projects: &'a [Manifest], governing: &[Option<usize>]) -> Packages {
     let mut packages = Packages::default();
     let unlocked = |lock: Option<usize>, requirement: &'a Requirement, packages: &mut Packages| {
-        if let Resolution::To(targets) = resolver.resolve(lock, &requirement.name) {
+        if let Resolution::To(targets) = resolver.resolve(lock, requirement) {
             for (target, _) in targets {
                 if let Target::Unlocked(name) = target {
-                    packages.add(name, None);
+                    packages.unlock(name);
                 }
             }
         }
@@ -122,7 +143,11 @@ fn variants<'a>(resolver: &Resolver<'a>, projects: &'a [Manifest], governing: &[
     for (lock_index, lock) in resolver.locks.iter().enumerate() {
         for (index, package) in lock.lockfile.packages.iter().enumerate() {
             if lock.local[index].is_none() {
-                packages.add(&package.name, Some(&package.version));
+                let pin = Pin {
+                    version: package.version.clone(),
+                    reference: package.reference.clone(),
+                };
+                packages.lock(&package.name, &lock.directory, pin);
             }
             for requirement in package.require.iter().filter(|requirement| !is_platform(&requirement.name)) {
                 unlocked(Some(lock_index), requirement, &mut packages);
@@ -141,8 +166,8 @@ fn variants<'a>(resolver: &Resolver<'a>, projects: &'a [Manifest], governing: &[
 
 impl<'a> Drawing<'a> {
     /// Each project's card, its requirements and what it replaces; returns the locked packages its requirements reach.
-    fn projects(&mut self, projects: &'a [Manifest], governing: &[Option<usize>]) -> Vec<(usize, usize)> {
-        let resolver = self.resolver;
+    fn projects(&mut self, governing: &[Option<usize>]) -> Vec<(usize, usize)> {
+        let (resolver, projects) = (self.resolver, self.projects);
         let mut reached = vec![];
         for (project, manifest) in projects.iter().enumerate() {
             let id = self.project_ids[project].clone();
@@ -178,7 +203,7 @@ impl<'a> Drawing<'a> {
                 let evidence = manifest.evidence(&["replace", &replace.written]);
                 let to = self.project_ids[other].clone();
                 let data = json!({"version": replace.constraint});
-                self.relate(REPLACES, &id, &to, data, Some(&replace.constraint), evidence);
+                self.relate((REPLACES, &id, &to), None, data, Some(&replace.constraint), evidence);
             }
         }
         reached
@@ -226,7 +251,7 @@ impl<'a> Drawing<'a> {
                 continue;
             }
             for requirement in &resolver.locks[lock].lockfile.packages[index].require {
-                if let Resolution::To(targets) = resolver.resolve(Some(lock), &requirement.name) {
+                if let Resolution::To(targets) = resolver.resolve(Some(lock), requirement) {
                     queue.extend(targets.into_iter().filter_map(|(target, _)| match target {
                         Target::Locked(lock, index) => Some((lock, index)),
                         _ => None,
@@ -239,7 +264,7 @@ impl<'a> Drawing<'a> {
                 if lock.local[index].is_none() && !reached.contains(&(lock_index, index)) {
                     let (from, to) = (self.project_ids[lock.project].clone(), self.id(Target::Locked(lock_index, index)));
                     let evidence = lock.lockfile.evidence(package.line);
-                    self.relate(RUNTIME, &from, &to, json!({"indirect": true}), None, evidence);
+                    self.relate((RUNTIME, &from, &to), None, json!({"indirect": true}), None, evidence);
                 }
             }
         }
@@ -266,13 +291,14 @@ pub(crate) fn graph<'a>(projects: &'a [Manifest], locks: &'a [Lock]) -> Graph {
     let governing = governing(projects, locks);
     let mut drawing = Drawing {
         resolver: &resolver,
+        projects,
         packages: variants(&resolver, projects, &governing),
         project_ids: projects.iter().map(|project| identity::project(&project.directory)).collect(),
         entities: BTreeMap::new(),
         relationships: BTreeMap::new(),
         unresolved: BTreeSet::new(),
     };
-    let reached = drawing.projects(projects, &governing);
+    let reached = drawing.projects(&governing);
     drawing.locked();
     drawing.unreached(reached);
     Graph {

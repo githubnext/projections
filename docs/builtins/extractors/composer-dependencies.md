@@ -62,8 +62,9 @@ with its constraint (`^7.9`) and carrying the version it resolved to. A name
 resolves, in order, to the package its lockfile locks by that name (a path
 repository's package is the project itself), a project of the repository
 (below), the locked packages that replace or provide it
-(`psr/log-implementation`), or, without a lockfile, the package with no version:
-a project that tracks no lockfile shows its constraints.
+(`psr/log-implementation`) at a version the constraint accepts, or, without a
+lockfile, the package with no version: a project that tracks no lockfile shows
+its constraints.
 
 A required name is the repository's own project when a path repository
 (`{"type": "path", "url": "packages/*"}`) installs from a project of that name,
@@ -75,7 +76,9 @@ point at their cards. A name a project replaces with no project of that name
 nothing, so it isn't drawn; the project's card lists it under `replace`.
 
 Composer locks one version of a package per lockfile, so a package's name is its
-identity and an upgrade, even a major one, is one modified package.
+identity and an upgrade, even a major one, is one modified package. When two
+lockfiles lock a package differently, each is its own card, named by its
+project's directory.
 
 ## Options
 

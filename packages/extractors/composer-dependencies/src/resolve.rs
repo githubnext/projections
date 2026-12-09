@@ -1,16 +1,18 @@
 //! How a requirement resolves: against a project's lockfile, the repository's own projects (through path repositories
 //! and `replace`), and the packages a lockfile locks that replace or provide it.
 
+use crate::constraint::offers;
 use crate::lockfile::Lockfile;
-use crate::manifest::Manifest;
-use crate::paths::{is_glob, join};
-use projections_extractor_sdk::glob;
+use crate::manifest::{Manifest, Requirement};
+use crate::paths::{glob_matches, is_glob, join};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A project's lockfile, and where each package it locks is installed from.
 pub(crate) struct Lock {
     /// The project whose lockfile it is.
     pub project: usize,
+    /// That project's directory.
+    pub directory: String,
     pub lockfile: Lockfile,
     /// For each locked package, the project a path repository installs it from, if any.
     pub local: Vec<Option<usize>>,
@@ -37,6 +39,7 @@ impl Lock {
             .collect();
         Self {
             project,
+            directory: directory.clone(),
             lockfile,
             local,
             by_name,
@@ -126,10 +129,12 @@ impl<'a> Resolver<'a> {
     /// 1. The package the lockfile locks by that name: the project a path repository installs it from, else the
     ///    locked package.
     /// 2. The project the name means in the repository ([`Resolver::local`]): a path repository's, or one replaced.
-    /// 3. The packages the lockfile locks that replace or provide it (`psr/log-implementation`).
+    /// 3. The packages the lockfile locks that replace or provide it (`psr/log-implementation`) at a version the
+    ///    requirement's constraint accepts ([`offers`]).
     /// 4. A name a project replaces with no project of that name: nothing ([`Resolution::Replaced`]).
     /// 5. Otherwise, the package unlocked: without a lockfile, a project's requirements are only constraints.
-    pub(crate) fn resolve(&self, lock: Option<usize>, name: &'a str) -> Resolution<'a> {
+    pub(crate) fn resolve(&self, lock: Option<usize>, requirement: &'a Requirement) -> Resolution<'a> {
+        let name = requirement.name.as_str();
         if let Some(lock) = lock
             && let Some(index) = self.locks[lock].by_name.get(name)
         {
@@ -149,7 +154,13 @@ impl<'a> Resolver<'a> {
                 .packages
                 .iter()
                 .enumerate()
-                .filter(|(_, package)| package.replace.iter().chain(&package.provide).any(|other| other.name == name))
+                .filter(|(_, package)| {
+                    package
+                        .replace
+                        .iter()
+                        .chain(&package.provide)
+                        .any(|offer| offer.name == name && offers(&offer.constraint, &package.version, &requirement.constraint))
+                })
                 .map(|(index, package)| {
                     let target = match self.locks[lock].local[index] {
                         Some(project) => Target::Project(project),
@@ -175,13 +186,16 @@ fn installed_from(projects: &[Manifest], directory: &str, url: &str) -> Vec<usiz
     let Some(path) = join(directory, url) else {
         return vec![];
     };
-    let matcher = if is_glob(&path) { glob(&path).ok() } else { None };
+    let glob = is_glob(&path);
     projects
         .iter()
         .enumerate()
-        .filter(|(_, project)| match &matcher {
-            Some(matcher) => matcher.is_match(&project.directory),
-            None => project.directory == path,
+        .filter(|(_, project)| {
+            if glob {
+                glob_matches(&path, &project.directory)
+            } else {
+                project.directory == path
+            }
         })
         .map(|(index, _)| index)
         .collect()

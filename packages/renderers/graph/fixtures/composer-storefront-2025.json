@@ -867,6 +867,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "name": "psr/log-implementation",
         "resolved": "3.8.1",
         "version": "^1.0 || ^2.0 || ^3.0"
       },
@@ -880,7 +881,7 @@
         }
       ],
       "from": "project:packages%2Fcatalog",
-      "id": "depends-on:project%3Apackages%252Fcatalog:package%3Amonolog%252Fmonolog",
+      "id": "depends-on:project%3Apackages%252Fcatalog:package%3Amonolog%252Fmonolog:psr%2Flog-implementation",
       "kind": "depends-on",
       "label": "^1.0 || ^2.0 || ^3.0",
       "to": "package:monolog%2Fmonolog"

@@ -26,6 +26,7 @@ export function unhide(ctx: RoutingContext): void {
     return index.along(segment).length === 0
   }
   for (const a of all) {
+    if (!ctx.polishing()) return
     for (const b of index.along(a)) {
       for (const segment of [b, a]) {
         if (tried.has(segment)) continue

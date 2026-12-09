@@ -46,6 +46,7 @@ export function routeEdges(
     routingWork.stopped++
     return {crowding: ctx.crowding}
   }
+  // Past the polish budget (`RoutingContext.polishing`), each pass below leaves the routes as they are.
   untangleConverging(ctx)
   // Turns moved to keep converging routes apart may now lie on another gap's runs: separate them again.
   separateRuns(ctx)
@@ -93,6 +94,7 @@ export function routeEdges(
 function rebuildCorridors(ctx: RoutingContext): void {
   for (const list of ctx.segments.values()) {
     for (const segment of list) {
+      if (!ctx.polishing()) return
       const route = segment.route
       if (!route || route !== ctx.corridors.get(segment)?.route || !onOtherRuns(ctx, segment, route)) continue
       ctx.corridors.delete(segment)

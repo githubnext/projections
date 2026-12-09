@@ -15,6 +15,7 @@ const staggerLimit = 48
 
 export function untangleConverging(ctx: RoutingContext): void {
   for (const [target, list] of ctx.incoming) {
+    if (!ctx.polishing()) return
     if (list.length < 2) continue
     // Ports in the order the routes come from (where they leave their sources), as `assign` placed them first.
     const ordered = byLeaving(ctx, list)

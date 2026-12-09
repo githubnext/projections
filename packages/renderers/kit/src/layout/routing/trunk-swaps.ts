@@ -69,6 +69,7 @@ function hidden(ctx: RoutingContext, moving: readonly Segment[]): number {
 /** Last, two direct routes into one card that still cross change places with their trunks. */
 export function swapCrossingTrunks(ctx: RoutingContext): void {
   for (const list of ctx.incoming.values()) {
+    if (!ctx.polishing()) return
     for (let i = 0; i < list.length; i++) {
       for (let j = i + 1; j < list.length; j++) {
         const [a, b] = [list[i]!, list[j]!]

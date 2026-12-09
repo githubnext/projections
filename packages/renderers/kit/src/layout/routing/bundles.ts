@@ -65,6 +65,11 @@ export function separateBundles(ctx: RoutingContext, all: readonly Segment[], ru
       }
     }
   }
+  // Past the polish budget, the bundles take their tracks in the rule's order.
+  if (!ctx.polishing()) {
+    place()
+    return
+  }
   const related = relatedCrossings(ctx, all, group)
   const saved = new Map(group.map(segment => [segment, segment.run]))
   const relatedBefore = related()
@@ -73,7 +78,7 @@ export function separateBundles(ctx: RoutingContext, all: readonly Segment[], ru
   // Neighbouring swaps until none helps; a very large bundle of runs keeps the rule's order.
   for (let round = 0; round < Math.min(order.length, 4) && best > 0 && order.length <= 16; round++) {
     let improved = false
-    for (let index = 0; index + 1 < order.length; index++) {
+    for (let index = 0; index + 1 < order.length && ctx.polishing(); index++) {
       ;[order[index], order[index + 1]] = [order[index + 1]!, order[index]!]
       place()
       const count = bundleCrossings(order)

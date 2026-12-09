@@ -30,3 +30,16 @@ export const proseDiffMaxTokens = 2000
  * it, the items left are drawn removed and added, so two long unrelated lists never take seconds to draw.
  */
 export const listPairComparisons = 4000
+
+/**
+ * How much crossing work one routing pass spends polishing its routes, in samples walked (`crossingWork.walked`: both
+ * routes' samples for each pair whose bounds meet): a corridor between cards, tracks ordered to cross least,
+ * converging routes untangled, trunks swapped and hidden lines moved off. Each weighs a route against the others it
+ * may cross, so around hubs hundreds of long routes share (a module every example calls, a variable every resource
+ * reads) the work grows with the square of their routes, and a graph of thousands of relationships took minutes.
+ * Past it, the routes not yet built take one S where it is clear and ELK's course elsewhere, runs sharing a gap still
+ * take tracks of their own in the rule's order, and the gap still grows for them: every route is drawn, with less
+ * polish. The heaviest graphs the kit lays out in full (a monorepo's 592 imports, a hub-heavy module graph) walk at
+ * most about half of it.
+ */
+export const routePolishSamples = 300_000_000

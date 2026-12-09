@@ -48,8 +48,8 @@ It covers Composer only. For Node use
   it writes one, the `php` version it requires and its other platform
   requirements (`ext-*`, `lib-*`, `composer-plugin-api`) as `platform`, and
   those of `require-dev` as `platformDev`, each a list as Composer prints them
-  (`ext-intl *`). Platform requirements are the PHP
-  that runs the project, not packages, so they are never cards.
+  (`ext-intl *`). Platform requirements are the PHP that runs the project, not
+  packages, so they are never cards.
 - The `composer.lock` beside a project: each package in `packages` and
   `packages-dev` with its `version`, its source and the commit it pins
   (`reference`), and what it requires in turn. A package only `require-dev`

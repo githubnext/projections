@@ -215,3 +215,19 @@ test('struck code is the size of the code beside it, and its sign the size of an
     expect(sizes.removedSign, `facts ${facts}`).toBe(sizes.addedSign)
   }
 })
+
+test('removed prose with inline code keeps the prose font and size, as added prose does', async ({page: target}) => {
+  await target.setContent(await valueListPage())
+  await target.evaluate(() => globalThis.showProse(400))
+  await target.evaluate(() => document.fonts.ready)
+  const fonts = await target.evaluate(() => {
+    const font = (selector: string) => {
+      const found = document.querySelector(selector)
+      if (!found) throw new Error(`No ${selector}`)
+      const style = getComputedStyle(found)
+      return `${style.fontFamily} ${style.fontSize}`
+    }
+    return {removed: font('del.pk-value-mark'), added: font('ins.pk-value-mark')}
+  })
+  expect(fonts.removed).toBe(fonts.added)
+})

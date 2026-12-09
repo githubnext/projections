@@ -220,3 +220,34 @@ for (const font of ['code', 'text'] as const) {
     })
   }
 }
+
+test('struck code is the size of the code beside it in a box whose text is code already (`pk-type-code`)', async ({page: target}) => {
+  await target.setContent(await neighbourPage())
+  await target.evaluate(() =>
+    globalThis.showItems(
+      [
+        ['accountId', 'unchanged'],
+        ['sessionToken', 'removed'],
+        ['createdAt', 'added'],
+      ],
+      'code',
+      true,
+    ),
+  )
+  await target.evaluate(() => document.fonts.ready)
+  const sizes = await target.evaluate(() => {
+    const size = (selector: string) => {
+      const found = document.querySelector(`.pk-type-code ${selector}`)
+      if (!found) throw new Error(`No ${selector}`)
+      return getComputedStyle(found).fontSize
+    }
+    return {
+      struck: size('del.pk-value-mark > .pk-code-value'),
+      code: size('.pk-value-text > .pk-code-value, button > .pk-code-value'),
+      removedSign: size('del.pk-value-mark > .pk-value-sign'),
+      addedSign: size('ins.pk-value-mark > .pk-value-sign'),
+    }
+  })
+  expect(sizes.struck).toBe(sizes.code)
+  expect(sizes.removedSign).toBe(sizes.addedSign)
+})

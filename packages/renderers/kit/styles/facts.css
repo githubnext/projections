@@ -177,23 +177,25 @@
 /*
  * One straight strike over code. A line-through sits where the font of the box that declares it puts it, and a word
  * set whole (`pk-unbreakable`, an atomic box the mark's line can't reach) declares its own, in the font it is set in:
- * the code font, a pixel smaller than the text around it (text.css). So a mark striking code is set in the code font
- * at the code size, and both lines sit at one height across the value. Its code keeps its size (it is the mark's), and
- * its sign the size of the text around the mark. Inside code already (a list that is a code fact's value), the code is
- * the size of the text around it (text.css), and so are the mark and its sign.
+ * the code font, a pixel smaller than the text around it (text.css). So a mark striking a value that is code whole
+ * (`CodeValue`, `pk-code-value`) is set in the code font at the code size, and both lines sit at one height across
+ * the value. Its code keeps its size (it is the mark's), and its sign the size of the text around the mark. Prose with
+ * inline code in it isn't code whole, and keeps its font. Inside code already (a list that is a code fact's value, or
+ * in a `pk-type-code` box), the code is the size of the text around it (text.css, type.css), and so are the mark and
+ * its sign.
  */
-.pk del.pk-value-mark:has(> [data-projections-identifier]) {
+.pk del.pk-value-mark:has(> .pk-code-value) {
   font-family: var(--font-mono);
   font-size: calc(1em - 1px);
 }
-.pk del.pk-value-mark > [data-projections-identifier] {
+.pk del.pk-value-mark > .pk-code-value {
   font-size: inherit;
 }
-.pk del.pk-value-mark:has(> [data-projections-identifier]) > .pk-value-sign {
+.pk del.pk-value-mark:has(> .pk-code-value) > .pk-value-sign {
   font-size: calc(1em + 1px);
 }
-.pk [data-projections-identifier] del.pk-value-mark:has(> [data-projections-identifier]),
-.pk [data-projections-identifier] del.pk-value-mark:has(> [data-projections-identifier]) > .pk-value-sign {
+.pk :is([data-projections-identifier], .pk-type-code) del.pk-value-mark:has(> .pk-code-value),
+.pk :is([data-projections-identifier], .pk-type-code) del.pk-value-mark:has(> .pk-code-value) > .pk-value-sign {
   font-size: inherit;
 }
 /* A sign stays when highlighting is off, muted, as a chip's does, so a change never rests on its hue and strike alone. */

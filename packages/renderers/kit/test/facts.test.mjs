@@ -123,7 +123,7 @@ test('a value list is text: changed items marked inline with their sign, none bo
   assert.doesNotMatch(markup, /pk-chip|pk-change-pill/u)
   assert.match(
     markup,
-    /<ins class="pk-value-mark" data-change="added" data-projections-changed-value=""><span class="sr-only">Added: <\/span><span class="pk-value-sign" aria-hidden="true">\+<\/span><span data-projections-identifier=""><span class="pk-breakable">setup-<span class="pk-wbr"><\/span><span class="pk-unbreakable" title="setup-node@v5"><span class="pk-unbreakable-text">node@v5<\/span><span class="pk-value-separator" aria-hidden="true" data-projections-context="">,<\/span><\/span><\/span><\/span><\/ins>/u,
+    /<ins class="pk-value-mark" data-change="added" data-projections-changed-value=""><span class="sr-only">Added: <\/span><span class="pk-value-sign" aria-hidden="true">\+<\/span><span class="pk-code-value" data-projections-identifier=""><span class="pk-breakable">setup-<span class="pk-wbr"><\/span><span class="pk-unbreakable" title="setup-node@v5"><span class="pk-unbreakable-text">node@v5<\/span><span class="pk-value-separator" aria-hidden="true" data-projections-context="">,<\/span><\/span><\/span><\/span><\/ins>/u,
   )
   assert.match(markup, /<del class="pk-value-mark" data-change="removed">/u)
   assert.equal(plain(markup), 'checkout@v5,Added: +setup-node@v5,Removed: −cache@v3,Modified: was upload@v3→, now upload@v4')

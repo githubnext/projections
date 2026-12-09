@@ -9,13 +9,21 @@ import {CardGrid, ContentView, EntityCard} from '../src/react/layout-components.
 import '../react.css'
 
 declare global {
-  var showItems: (items: [name: string, change: ValueItem['change']][], font?: 'code' | 'text') => void
+  var showItems: (items: [name: string, change: ValueItem['change']][], font?: 'code' | 'text', typeCode?: boolean) => void
 }
 
 const container = document.getElementById('root')
 if (!container) throw new Error('The page has no #root')
 const root = createRoot(container)
-globalThis.showItems = (items, font = 'code') => {
+globalThis.showItems = (items, font = 'code', typeCode = false) => {
+  const list = h(ValueList, {
+    label: 'JSON fields',
+    font,
+    items: items.map(([name, change]) => ({key: name, label: name, change, entityId: `field:${name}`})),
+    emphasis: 1,
+    onSelect: () => undefined,
+    selectedId: null,
+  })
   flushSync(() => {
     root.render(
       h(
@@ -31,14 +39,8 @@ globalThis.showItems = (items, font = 'code') => {
               selected: false,
               onSelect: () => undefined,
               emphasis: 0,
-              children: h(ValueList, {
-                label: 'JSON fields',
-                font,
-                items: items.map(([name, change]) => ({key: name, label: name, change, entityId: `field:${name}`})),
-                emphasis: 1,
-                onSelect: () => undefined,
-                selectedId: null,
-              }),
+              // In a box whose text is code already (`pk-type-code`), if asked.
+              children: typeCode ? h('div', {className: 'pk-type-code', children: list}) : list,
             }),
           }),
         }),

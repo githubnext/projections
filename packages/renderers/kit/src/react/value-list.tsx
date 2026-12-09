@@ -14,7 +14,7 @@ import {useDiffEmphasis, useHeldPane, useSelectable} from './shell/frame.js'
 import {emphasisStyle, ValueMark} from './value-mark.js'
 import {chipSign, drawsPrevious, growingItem, SignRoom, steppedChange, stepSign} from './step-sign.js'
 import type {TextFont} from './type.js'
-import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
+import {CodeValue} from './code-value.js'
 
 /** One item of a `ValueList`. */
 export interface ValueItem {
@@ -118,7 +118,7 @@ export function ValueList({
   const chipLabel = (item: ValueItem): ReactNode => {
     if (!drawsPrevious(item, item.change ?? 'unchanged', pane, stepSign(item, pane, sign))) return own(item)
     if (item.paint === false) {
-      const side = (value: ReactNode) => (code ? <span {...identifierAttributes}>{breakable(value)}</span> : breakable(value))
+      const side = (value: ReactNode) => (code ? <CodeValue>{breakable(value)}</CodeValue> : breakable(value))
       return <ValueText before={side(item.was)} after={side(item.label)} paint={false} />
     }
     return <ValueChange layout="inline" font={code ? 'code' : 'text'} before={item.was} after={item.label} />
@@ -151,7 +151,7 @@ export function ValueList({
   const prose = layout === 'lines'
   const text = (content: ReactNode, suffix?: ReactNode) => {
     if (prose) return typeof content === 'string' ? <Prose>{content}</Prose> : content
-    return code ? <span {...identifierAttributes}>{breakable(content, suffix)}</span> : breakable(content, suffix)
+    return code ? <CodeValue>{breakable(content, suffix)}</CodeValue> : breakable(content, suffix)
   }
   /**
    * What an item draws, by the first rule that applies: a reworded line, as a word diff of its two wordings

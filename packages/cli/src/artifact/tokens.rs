@@ -17,14 +17,14 @@ pub(super) fn normalize(definition: &Value, result: &mut Value) -> Result<()> {
 fn token_settings(value: &Value) -> Result<Value> {
     fields(value, &["estimator", "family"], "tokens")?;
     let version = text(&value["estimator"], "tokens.estimator")?;
-    let estimator = projections_tokens::estimator(&version).map_err(|error| {
+    let estimator = projections_tokens::estimator(version).map_err(|error| {
         anyhow::anyhow!("tokens.estimator: {error}. A newer Projections ships newer versions; upgrade it to use this one")
     })?;
     let mut result = json!({"estimator": version});
     if let Some(family) = value.get("family") {
         let family = text(family, "tokens.family")?;
         estimator
-            .family(Some(&family))
+            .family(Some(family))
             .map_err(|error| anyhow::anyhow!("tokens.family: {error}"))?;
         result["family"] = json!(family);
     }

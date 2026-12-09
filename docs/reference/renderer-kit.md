@@ -5552,6 +5552,7 @@ One column of a `DataTable`: its heading, what its cells show and how it sorts.
 | `sort` | `sort?: ColumnSort<T>` | How the column orders rows (see `ColumnSort`). |
 | `value` | `value?: (item: T) => TableValue` | The cell's value in one version of a row: what the column sorts by, and shows unless the column renders its own. |
 | `width` | `width?: "fill" \| "fit"` | `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content, up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. Where the frame has less room, a `fit` column of words or code narrows further, down to its longest word, so the table stays within its frame; a numeric one (`align: 'end'`) never wraps, and only what can't narrow scrolls sideways. When every column fits, the spare width is left blank before the Change column (`tableTracks`), so the table still fills its frame. |
+| `wrap` | `wrap?: boolean` | Content that wraps within the column rather than widening the table: a list of values (`ValueList`), a passage. The column takes the width the table has to spare, at least `--pk-table-wrap-min` (12rem), and its cells wrap there; their content doesn't widen it (table.css), so the columns after it stay in view. Its `width` doesn't apply, and the other `fill` columns fit their content instead (`wrapsTable`), as `fit` ones do. |
 
 ### `DataTableProps`
 

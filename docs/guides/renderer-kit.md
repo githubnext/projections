@@ -136,7 +136,7 @@ via `client.error`), and passes `RendererProps` to your component:
 - `controls`, `declareControls`, and `setControl(id, value)` — Current control
   values (with defaults populated), dynamic control replacement, and updating a
   control from inside the view (such as
-  [a sorting heading](renderer-kit-components.md#data-tables)).
+  [a sorting heading](renderer-kit-tables.md)).
 - `onAction(listener)` — Subscribes to `action` messages (or use
   `useControlActions(onAction, {id: handler})`).
 - `options`, `viewport`, `reducedMotion`, and `locale` — Remaining host state.
@@ -320,6 +320,7 @@ Two companion pages cover the rest of the kit:
 
 - [Renderer kit: graph canvas and geometry](renderer-kit-graphs.md) covers
   `GraphCanvas`, ELK layout, edge routing, splines, and arrowheads.
+- [Renderer kit: tables](renderer-kit-tables.md) covers `DataTable`.
 - [Renderer kit components](renderer-kit-components.md) covers presentation
   helpers, item rings, layout primitives, and data tables.
 

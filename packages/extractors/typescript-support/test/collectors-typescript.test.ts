@@ -702,7 +702,12 @@ test('a type is written as the source names it: aliases by name at any depth, de
           export function WithComponentProps({ children }: { children: React.ReactElement }): void {}
           export function explicit(element: React.ReactElement<{ id: string }>): void {}
           export function pair(same: React.Pair<string>, other: React.Pair<string, number>): void {}
-          export interface Manifest { errorElement?: React.ReactElement; kind?: React.JSXElementConstructor<any> | string }`,
+          export interface Manifest { errorElement?: React.ReactElement; kind?: React.JSXElementConstructor<any> | string }
+          export interface Link<A, B = A> { same: Link<string, A>; twice: Link<A, A> }
+          export interface Boxed<A, C = Array<A>> { own: Boxed<string>; other: Boxed<A, Array<string>> }
+          type Truthy = true | string
+          type Countable = true | number
+          export type Either = Truthy | Countable`,
       },
       'typescript-public-api',
     ),
@@ -713,9 +718,17 @@ test('a type is written as the source names it: aliases by name at any depth, de
       'signature',
     )
   assert.equal(signature('WithComponentProps'), 'WithComponentProps({ children }: { children: ReactElement }): void')
-  // An argument the source writes stays; one equal to an earlier parameter its default names doesn't.
+  // An argument other than its default stays, and so does one equal to an earlier parameter's its default names.
   assert.equal(signature('explicit'), 'explicit(element: ReactElement<{ id: string }>): void')
   assert.equal(signature('pair'), 'pair(same: Pair<string>, other: Pair<string, number>): void')
+  // Inside the declaration, its own parameter isn't the default an earlier argument gives it.
+  assert.equal(signature('same'), 'same: Link<string, A>')
+  assert.equal(signature('twice'), 'twice: Link<A>')
+  // A default computed from the parameters (`Array<A>`) is kept, since its arguments can't be told from it.
+  assert.equal(signature('own'), 'own: Boxed<string, Array<string>>')
+  assert.equal(signature('other'), 'other: Boxed<A, Array<string>>')
+  // Overlapping unexported aliases give a shared constituent once: `true` twice isn't `boolean`.
+  assert.equal(signature('Either'), 'type Either = number | string | true')
   assert.equal(signature('errorElement'), 'errorElement?: ReactElement')
   // A union an alias names stays named inside another union, rather than being spread into its signatures.
   assert.equal(signature('kind'), 'kind?: JSXElementConstructor<any> | string')

@@ -121,11 +121,14 @@ another union (`JSXElementConstructor<any> | string`) rather than spread into
 its constituents. A reference's trailing type arguments equal to their
 parameters' defaults are left out, as the source leaves them out
 (`children: ReactElement`, not
-`ReactElement<unknown, string | JSXElementConstructor<any>>`); one the source
-writes stays, and one a default computes from an earlier parameter other than by
-naming it (`B = Box<A>`) is kept. An unexported type alias, interface, class or
-enum declared in the same package is expanded up to 320 characters so changes to
-a function's internal return interface remain observable; longer expansions are
+`ReactElement<unknown, string | JSXElementConstructor<any>>`). An argument other
+than its default stays; one written equal to its default is left out too, since
+TypeScript gives `Pair<string, string>` and `Pair<string>` the same type. A
+default naming an earlier parameter (`B = A`) is that parameter's argument, and
+one computed from the parameters (`C = Array<A>`) is kept, as its arguments
+can't be told from it. An unexported type alias, interface, class or enum
+declared in the same package is expanded up to 320 characters so changes to a
+function's internal return interface remain observable; longer expansions are
 written by name. Anonymous object types are expanded. A value's own type is
 written `typeof` it for a module, class or enum (`typeof globalThis`, a class's
 constructor) and expanded for a function or member, never written as the value's

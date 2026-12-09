@@ -11,10 +11,12 @@ import ts from 'typescript'
 export function namedConstituents(value: ts.UnionType, spelled: (symbol: ts.Symbol) => boolean): ts.Type[] {
   const origin = originOf(value)
   if (!origin) return [...value.types]
-  return origin.types.flatMap(item => {
+  const flattened = origin.types.flatMap(item => {
     if (!item.isUnion()) return [item]
     return item.aliasSymbol && spelled(item.aliasSymbol) ? [item] : namedConstituents(item, spelled)
   })
+  // Unions flattened from overlapping aliases (`A | B`, both holding `true`) give a constituent once, as the checker's do.
+  return [...new Set(flattened)]
 }
 
 /** The union a union was written as, before the checker flattened the named unions in it, when it had any. */
@@ -30,9 +32,9 @@ function isUnion(value: unknown): value is ts.UnionType {
 
 /**
  * A reference's type arguments without the trailing ones equal to their parameters' defaults, as the source leaves
- * them out (`ReactElement`, not `ReactElement<unknown, string | JSXElementConstructor<any>>`). An argument equals its
- * default when it is the default's type, or, for a default naming an earlier parameter (`B = A`), that parameter's
- * argument. An argument a default depends on otherwise is kept, as it can't be told apart from one written.
+ * them out (`ReactElement`, not `ReactElement<unknown, string | JSXElementConstructor<any>>`). The checker gives a
+ * reference written with an argument equal to its default the same type as one leaving it out, so both are written
+ * without it. See `isDefault` for when an argument is its default.
  */
 export function withoutDefaults(
   checker: ts.TypeChecker,
@@ -44,13 +46,32 @@ export function withoutDefaults(
   return arguments_.slice(0, length)
 }
 
+/**
+ * Whether an argument is its parameter's default. A default naming an earlier parameter (`B = A`) is that parameter's
+ * argument. Any other default depending on the parameters (`B = Box<A>`) is kept, since inside the declaration the
+ * same text means something else (`Pair<string, A>` isn't `Pair<string>`), and an independent one is its own type.
+ */
 function isDefault(checker: ts.TypeChecker, arguments_: readonly ts.Type[], parameters: readonly ts.Type[], index: number): boolean {
   const parameter = parameters[index]
-  const fallback = parameter && checker.getDefaultFromTypeParameter(parameter)
-  if (!fallback) return false
-  if (fallback === arguments_[index]) return true
-  const earlier = parameters.indexOf(fallback)
-  return earlier >= 0 && earlier < index && arguments_[earlier] === arguments_[index]
+  const fallback = defaultNode(parameter)
+  if (!parameter || !fallback) return false
+  const resolved = checker.getTypeFromTypeNode(fallback)
+  const earlier = parameters.indexOf(resolved)
+  if (ts.isTypeReferenceNode(fallback) && earlier >= 0) return earlier < index && arguments_[earlier] === arguments_[index]
+  if (dependsOn(checker, fallback, parameters)) return false
+  return checker.getDefaultFromTypeParameter(parameter) === arguments_[index]
+}
+
+/** A type parameter's default as its declaration writes it. */
+function defaultNode(parameter: ts.Type | undefined): ts.TypeNode | undefined {
+  const symbol: ts.Symbol | undefined = parameter?.symbol
+  return symbol?.declarations?.find(ts.isTypeParameterDeclaration)?.default
+}
+
+/** Whether a type node names any of the parameters. */
+function dependsOn(checker: ts.TypeChecker, node: ts.Node, parameters: readonly ts.Type[]): boolean {
+  if (ts.isTypeReferenceNode(node) && parameters.includes(checker.getTypeFromTypeNode(node))) return true
+  return ts.forEachChild(node, child => dependsOn(checker, child, parameters) || undefined) ?? false
 }
 
 /**

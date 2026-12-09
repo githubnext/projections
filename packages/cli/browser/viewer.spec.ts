@@ -252,6 +252,20 @@ test('an item selected in the viewer opens its card, with the rules it breaks an
   try {
     await page.goto(url)
     expect((await control('control/show', {projection: 'packages', choice: 'now', entity: 'workspace:./packages/b'})).status).toBe(200)
+    // Its marker in the renderer is a diamond: a square box, its count upright on a square turned 45° behind it.
+    const badge = page
+      .locator('iframe.ph-frame')
+      .first()
+      .contentFrame()
+      .locator('[data-projections-annotation][data-tone="attention"]:not([hidden])')
+      .first()
+    await expect(badge).toHaveAttribute('data-shape', 'diamond', {timeout: 30_000})
+    const drawn = await badge.evaluate(element => {
+      const box = element.getBoundingClientRect()
+      return {width: box.width, height: box.height, turned: getComputedStyle(element, '::after').transform}
+    })
+    expect(drawn.width).toBe(drawn.height)
+    expect(drawn.turned).toMatch(/^matrix\(0\.707/u)
     const card = page.locator('[data-detail-card]')
     await expect(card.locator('.ph-details-rules')).toContainText('b-never-uses-a', {timeout: 30_000})
     // Where in the code is the agent's to read: the page names no files.

@@ -205,6 +205,7 @@ export {
   rendererSandbox,
   rendererLimits,
   rendererProtocolVersion,
+  annotationShapes,
   annotationTones,
   badgeIconNames,
   controlIcons,
@@ -224,6 +225,7 @@ export {
 export type {
   AnchorRect,
   AnnotationMark,
+  AnnotationShape,
   AnnotationTone,
   ControlIcon,
   LegendItem,

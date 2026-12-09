@@ -46,6 +46,23 @@ export const badgeCountLimit = 99
 /** Space between badges that share a corner (an element's own item's and its aliases', see `entityAliasesAttribute`). */
 export const badgeGap = 4
 
+// interactions/badge-style.ts
+
+/**
+ * A diamond badge's smallest box, in CSS px: square, larger than a round badge's 20px so the turned square inside it
+ * (`badgeDiamondInset`) is larger than that disc and draws the eye, a rule violation's mark.
+ */
+export const badgeDiamondSize = 28
+/**
+ * How far inside its box a diamond badge's square sits, in CSS px: at the smallest box a 20px square, whose diagonal
+ * (28.3px) spans the 28px box once turned 45°. A whole pixel on each side, so the square's own edges are whole.
+ */
+export const badgeDiamondInset = 4
+/** A diamond badge's room on either side of its count, in CSS px: half a digit's height, so a wider count still fits inside its slanted sides. */
+export const badgeDiamondPadding = 5
+/** The diamond's corner radius, in CSS px: slightly rounded, still a diamond. */
+export const badgeDiamondRadius = 3
+
 // interactions/pulse.ts
 
 /** How long the pulse on an item selected in another pane or view lasts, in milliseconds. */

@@ -129,9 +129,9 @@ test('violations mark every item their evidence names: unexcepted for attention,
       {...mark, side: target.side},
     ]),
   )
-  assert.deepEqual(marks['entity:db'], {count: 2, label: '2 rule violations', tone: 'attention', side: 'after'})
-  assert.deepEqual(marks['relationship:ui->db'], {count: 1, label: '1 rule violation', tone: 'attention', side: 'after'})
-  assert.deepEqual(marks['entity:cache'], {count: 1, label: '1 excepted rule violation', tone: 'subtle', side: 'after'})
+  assert.deepEqual(marks['entity:db'], {count: 2, label: '2 rule violations', tone: 'attention', shape: 'diamond', side: 'after'})
+  assert.deepEqual(marks['relationship:ui->db'], {count: 1, label: '1 rule violation', tone: 'attention', shape: 'diamond', side: 'after'})
+  assert.deepEqual(marks['entity:cache'], {count: 1, label: '1 excepted rule violation', tone: 'subtle', shape: 'diamond', side: 'after'})
   const rows = subjectRows(subject)
   const db = rows.find(row => row.id === 'db')
   assert.deepEqual(
@@ -147,8 +147,10 @@ test('the controller merges the markers with the embedder’s, filters to violat
     onAnnotationActivate: activation => activated.push(activation.rowId),
   })
   const marks = Object.fromEntries(controller.annotationMarks.map(mark => [mark.id, mark]))
-  assert.deepEqual(marks.ui, {id: 'ui', count: 4, label: '3 comments, 1 rule violation', tone: 'attention'})
+  // A rule violation makes the marker a diamond, the embedder's comments with it; excepted ones are diamonds too.
+  assert.deepEqual(marks.ui, {id: 'ui', count: 4, label: '3 comments, 1 rule violation', tone: 'attention', shape: 'diamond'})
   assert.equal(marks.cache.tone, 'subtle')
+  assert.equal(marks.cache.shape, 'diamond')
   assert.deepEqual(controller.stage.annotations, controller.annotationMarks)
   // The embedder's own annotations stay its own.
   assert.equal(controller.annotationsFor('ui').length, 1)

@@ -313,3 +313,23 @@ test('structural rules: the panel shows each item a violation names, opening its
   // The same item again, still selected: its details open again.
   await show()
 })
+
+test('structural rules: a violation marker is a diamond, excepted ones too, its count upright on a turned square', async ({page}) => {
+  await page.goto(story('default-ui-projection-view--structural-rules'))
+  const markers = page.locator('.ph-annotation')
+  await expect(markers.first()).toBeVisible()
+  for (const tone of ['attention', 'subtle']) {
+    const marker = page.locator(`.ph-annotation[data-tone="${tone}"]`).first()
+    await expect(marker).toHaveAttribute('data-shape', 'diamond')
+    const drawn = await marker.evaluate(element => {
+      const box = element.getBoundingClientRect()
+      const square = element.querySelector('span')
+      return {width: box.width, height: box.height, turned: square ? getComputedStyle(square).rotate : '', text: element.textContent}
+    })
+    // A square box, at least 28px, holding a square turned 45° behind an upright count.
+    expect(drawn.width).toBe(drawn.height)
+    expect(drawn.width).toBeGreaterThanOrEqual(28)
+    expect(drawn.turned).toBe('45deg')
+    expect(drawn.text).toMatch(/^\d+$/u)
+  }
+})

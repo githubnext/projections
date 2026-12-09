@@ -289,9 +289,12 @@ entity and relationship elements carry their selection ID in `data-entity-id`
   `--projections-color-border` outline; `attention` is
   `--projections-color-fg-on-emphasis` on `--projections-color-accent-emphasis`;
   `done` is muted without an outline; `subtle` has a dashed outline on
-  `--projections-color-bg`. Focus shows a `--projections-color-focus` ring.
-  Clicking it, or Enter or Space while it has focus, selects the entity (through
-  `select`, default `client.select`) and reports `annotation`.
+  `--projections-color-bg`. A `diamond` mark (a structural rule violation) is a
+  square turned 45° with slightly rounded corners, in the same tone, its count
+  upright inside it, in a square box at least 28px across that grows with the
+  count. Focus shows a `--projections-color-focus` ring. Clicking it, or Enter
+  or Space while it has focus, selects the entity (through `select`, default
+  `client.select`) and reports `annotation`.
 - Anchors also cover annotated entities while they are visible (at most 200, in
   document order), at a bounded rate (40 per second, bursts of 80) that stays
   within the host's message budget; one that scrolls out of view or loses its

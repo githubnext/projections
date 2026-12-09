@@ -80,8 +80,8 @@ scrolling synchronized between them.
 - `scroll` (capability `scrollSync`) carries `x` and `y` (CSS px, ≥ 0) and an
   optional `key` to mirror scrolling from another pane.
 - `annotations` (capability `annotations`) carries `items` of
-  `{id, count?, label?, tone?}` markers to display on items, replacing any
-  previous set.
+  `{id, count?, label?, tone?, shape?}` markers to display on items, replacing
+  any previous set.
 
 **Renderer-to-host messages:**
 
@@ -272,14 +272,15 @@ whose meaning stays in the host while the renderer draws them on items. Each
 `AnnotationMark` includes the item's selection `id`, an optional integer `count`
 (0 to `rendererLimits.annotationCount`, 1,000,000), an optional short `label`
 (up to `rendererLimits.annotationLabel`, 64 characters, used as the accessible
-description), and an optional `tone` from `annotationTones` (`neutral`,
-`attention` for unresolved items, `done` for resolved ones, or `subtle` for
-outdated ones). These tones are intentionally distinct from change colors. Each
-message holds at most `rendererLimits.annotations` (10,000) items and replaces
-all prior markers (an empty list clears them); unknown fields reject the entire
-message. When a user activates a marker, the renderer posts `select` for the
-item followed by `annotation` with its ID, leaving the host to decide what UI to
-open.
+description), an optional `tone` from `annotationTones` (`neutral`, `attention`
+for unresolved items, `done` for resolved ones, or `subtle` for outdated ones),
+and an optional `shape` from `annotationShapes` (`round`, the default, or
+`diamond`, which hosts give structural rule violations). These tones are
+intentionally distinct from change colors. Each message holds at most
+`rendererLimits.annotations` (10,000) items and replaces all prior markers (an
+empty list clears them); unknown fields reject the entire message. When a user
+activates a marker, the renderer posts `select` for the item followed by
+`annotation` with its ID, leaving the host to decide what UI to open.
 
 <!-- prettier-ignore -->
 | Capability | Renderer promises |

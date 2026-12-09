@@ -240,8 +240,8 @@ export function verificationView(document: Verification): VerificationView {
 
 /**
  * The verification's markers: one on each item an unexcepted violation's evidence names, in the `attention` tone and
- * counting them, and a `subtle` one on each item only excepted violations name. They mark the extraction shown, a
- * comparison's `after`.
+ * counting them, and a `subtle` one on each item only excepted violations name. Each is a `diamond`, so a rule
+ * violation stands apart from an embedder's round markers. They mark the extraction shown, a comparison's `after`.
  */
 export function verificationAnnotations(view: VerificationView): TargetAnnotation[] {
   return [...view.byItem].map(([key, list]) => {
@@ -250,8 +250,8 @@ export function verificationAnnotations(view: VerificationView): TargetAnnotatio
     const unexcepted = list.filter(item => !item.excepted).length
     const target: ProjectionTarget = {kind, id, side: 'after'}
     return unexcepted > 0
-      ? {target, count: unexcepted, label: violationsText(unexcepted), tone: 'attention'}
-      : {target, count: list.length, label: exceptedText(list.length), tone: 'subtle'}
+      ? {target, count: unexcepted, label: violationsText(unexcepted), tone: 'attention', shape: 'diamond'}
+      : {target, count: list.length, label: exceptedText(list.length), tone: 'subtle', shape: 'diamond'}
   })
 }
 

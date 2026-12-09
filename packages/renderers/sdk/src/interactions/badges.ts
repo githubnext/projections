@@ -184,6 +184,7 @@ export function createBadgeOverlay(options: BadgeOverlayOptions): BadgeOverlay {
         badge.mark = mark
         badge.named = null
         button.dataset.tone = mark.tone ?? 'neutral'
+        button.dataset.shape = mark.shape ?? 'round'
         const count = countText(mark)
         if (button.textContent !== count) button.textContent = count
         toggle(button, 'data-dot', !count)

@@ -54,7 +54,25 @@ of comments or findings. `id` is the item's selection ID.
 | `count` | `count?: number` | A number to show, for example how many comments. |
 | `id` | `id: string` | The annotated item's selection ID, never empty. |
 | `label` | `label?: string` | Short accessible description, for example `2 comments`. |
+| `shape` | `shape?: "diamond" \| "round"` | `diamond` for a structural rule violation, which a marker draws apart from others; `round` by default. |
 | `tone` | `tone?: "attention" \| "done" \| "neutral" \| "subtle"` | `attention` for something unresolved, `done` for something resolved. |
+
+### `AnnotationShape`
+
+```ts
+type AnnotationShape = "diamond" | "round"
+```
+
+One of `annotationShapes`.
+
+### `annotationShapes`
+
+```ts
+annotationShapes: readonly ["round", "diamond"]
+```
+
+Marker shapes: `round` (the default, for example comments) and `diamond`, a square turned 45° that a structural
+rule violation takes so it stands apart from the embedder's own markers.
 
 ### `AnnotationTone`
 

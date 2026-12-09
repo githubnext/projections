@@ -100,6 +100,8 @@ export interface AnnotationMark {
   label?: string
   /** `attention` for something unresolved, `done` for something resolved. */
   tone?: AnnotationTone
+  /** `diamond` for a structural rule violation, which a marker draws apart from others; `round` by default. */
+  shape?: AnnotationShape
 }
 /**
  * Marker tones, deliberately unlike change colors: `neutral`, `attention`
@@ -107,6 +109,13 @@ export interface AnnotationMark {
  * `subtle` (for example outdated, quieter, with a muted fill).
  */
 export const annotationTones = ['neutral', 'attention', 'done', 'subtle'] as const
+/**
+ * Marker shapes: `round` (the default, for example comments) and `diamond`, a square turned 45° that a structural
+ * rule violation takes so it stands apart from the embedder's own markers.
+ */
+export const annotationShapes = ['round', 'diamond'] as const
+/** One of `annotationShapes`. */
+export type AnnotationShape = (typeof annotationShapes)[number]
 /** One of `annotationTones`: how a marker reads, independent of the item's change status. */
 export type AnnotationTone = (typeof annotationTones)[number]
 

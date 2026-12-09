@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {customRendererPrefix, snapshotScope, snapshotSettings} from '../dist/ui/snapshot/settings.js'
+import {snapshotScope} from '../dist/ui/snapshot/scope.js'
+import {customRendererPrefix, snapshotSettings} from '../dist/ui/snapshot/settings.js'
 
 test('snapshot settings come from the query string, with light theme, the card frame and no explicit mode or progress by default', () => {
   assert.deepEqual(snapshotSettings('?view=snapshot'), {theme: 'light', frame: 'card', withheld: false})

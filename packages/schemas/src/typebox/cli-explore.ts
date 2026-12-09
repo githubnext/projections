@@ -266,7 +266,7 @@ export const SweepCellSchema = define(
       versionOnly: Type.Optional(
         Type.Literal(true, {
           description:
-            "Changed, but only the versions in its definition's `presentation.versionAttributes` moved (a dependency or action bump, or a lockfile update that only moved transitive packages).",
+            "Changed, but only the versions in its definition's `presentation.versionAttributes` moved (a dependency's patch or minor bump, an action bump, a lockfile update that only moved transitive packages, or a public API constant that only holds a release version). A direct dependency's major upgrade is never version-only.",
         }),
       ),
       bot: Type.Optional(Type.Literal(true, {description: 'A bot made the change, so it counts a quarter as much when ranking.'})),

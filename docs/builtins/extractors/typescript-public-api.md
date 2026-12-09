@@ -335,6 +335,11 @@ for the complete rule list.
 {
   "extractor": "typescript-public-api",
   "id": "typescript-public-api",
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": "TypeScript public API"
 }

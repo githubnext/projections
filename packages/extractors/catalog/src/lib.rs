@@ -120,7 +120,7 @@ registry!(
 
 /// The data attributes that hold only versions, by built-in extractor: written into its template as
 /// `presentation.versionAttributes`, so `explore --sweep` can tell a change that only moved versions (a dependency or
-/// action bump) from one that changed what the projection shows. Extractors not listed are never version-only.
+/// action bump, or a release's version constant) from one that changed what the projection shows. Extractors not listed are never version-only.
 pub const VERSION_ATTRIBUTES: &[(&str, &[&str])] = &[
     // A package's version, and a declaration's range and the version it resolved to.
     ("workspace-dependencies", &["version", "resolved"]),
@@ -139,6 +139,14 @@ pub const VERSION_ATTRIBUTES: &[(&str, &[&str])] = &[
     ("go-dependencies", &["version", "replace", "go", "toolchain"]),
     ("mix-dependencies", &["version", "revision"]),
     ("python-dependencies", &["version", "resolved"]),
+    // A constant's value, where it's a version or an image reference (`"v0.19.3"`, `"node:22@sha256:…"`): a release
+    // that only moves the version a library declares is version churn, not an API change. Only its versions mask, so
+    // any other value moving still counts, though a decimal (`1.5` to `2.5`) reads as a version.
+    ("go-public-api", &["value"]),
+    ("rust-public-api", &["value"]),
+    ("dotnet-public-api", &["value"]),
+    ("swift-public-api", &["value"]),
+    ("typescript-public-api", &["value"]),
 ];
 
 fn template(descriptor: &Descriptor) -> Value {

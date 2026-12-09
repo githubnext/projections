@@ -964,6 +964,133 @@ fn a_requirement_that_gains_or_loses_a_bound_only_moves_versions() {
 }
 
 #[test]
+fn a_requirement_declared_for_the_first_time_only_gains_a_bound() {
+    use super::versions::version_only;
+    // As bundler-dependencies extracts i18n-tasks 1.1.2 to 1.2.1 (mastodon #41665): its lockfile entry's `prism`
+    // became `prism (>= 0.28)`, so the dependency gained a `version` and a label where it had neither.
+    let requirement = |data: serde_json::Value, label: Option<&str>| {
+        let mut edge = json!({"id": "depends-on:package%3Ai18n-tasks:package%3Aprism", "kind": "depends-on",
+                              "from": "package:i18n-tasks", "to": "package:prism", "data": data});
+        if let Some(label) = label {
+            edge["label"] = json!(label);
+        }
+        json!({"extraction": {"entities": [
+            {"id": "project-root", "kind": "project", "label": "Gemfile", "data": {}},
+        ], "relationships": [edge]}})
+    };
+    let edge = compared(&[("relationships", "depends-on:package%3Ai18n-tasks:package%3Aprism", "modified")]);
+    let versions = |before: &serde_json::Value, after: &serde_json::Value| version_only(DEPENDENCIES, &edge, before, after);
+    let unbounded = requirement(json!({}), None);
+    let bounded = requirement(json!({"version": ">= 0.28"}), Some(">= 0.28"));
+    assert!(versions(&unbounded, &bounded));
+    assert!(versions(&bounded, &unbounded));
+    // A requirement that names something other than versions, or a label of its own, is still a real change.
+    assert!(!versions(&unbounded, &requirement(json!({"version": "path: ../prism"}), None)));
+    assert!(!versions(&unbounded, &requirement(json!({"version": ">= 0.28"}), Some("prism"))));
+    // Outside a dependency graph, a version where there was none is a change.
+    let rootless = |mut document: serde_json::Value| {
+        document["extraction"]["entities"] = json!([]);
+        document
+    };
+    assert!(!versions(&rootless(unbounded), &rootless(bounded)));
+}
+
+#[test]
+fn a_direct_dependencys_major_upgrade_is_a_real_change() {
+    use super::versions::version_only;
+    // As nuget-dependencies extracts TMDbLib 3.0.0 to 4.0.0 (jellyfin #18566): a framework declares TMDbLib, which
+    // needed Newtonsoft.Json until its new major version.
+    let nuget = |tmdblib: &str, newtonsoft: &str, edge: bool| {
+        let mut relationships = vec![
+            json!({"id": "direct:net9.0:tmdblib", "kind": "direct-dependency", "from": "framework:net9.0", "to": "package:tmdblib",
+                   "data": {"version": tmdblib}}),
+            json!({"id": "resolved:net9.0:newtonsoft.json", "kind": "resolved", "from": "framework:net9.0",
+                   "to": "package:newtonsoft.json", "data": {}}),
+        ];
+        if edge {
+            relationships.push(
+                json!({"id": "depends-on:tmdblib:newtonsoft.json", "kind": "depends-on", "from": "package:tmdblib",
+                                      "to": "package:newtonsoft.json", "data": {"version": ">= 12.0.0"}}),
+            );
+        }
+        json!({"extraction": {"entities": [
+            {"id": "framework:net9.0", "kind": "target-framework", "label": "net9.0", "data": {}},
+            {"id": "package:tmdblib", "kind": "package", "label": "TMDbLib", "data": {"version": tmdblib}},
+            {"id": "package:newtonsoft.json", "kind": "package", "label": "Newtonsoft.Json", "data": {"version": newtonsoft}},
+        ], "relationships": relationships}})
+    };
+    let upgrade = compared(&[
+        ("entities", "package:tmdblib", "modified"),
+        ("relationships", "direct:net9.0:tmdblib", "modified"),
+        ("relationships", "depends-on:tmdblib:newtonsoft.json", "removed"),
+    ]);
+    let versions = |changes: &serde_json::Value, before: &serde_json::Value, after: &serde_json::Value| {
+        version_only(DEPENDENCIES, changes, before, after)
+    };
+    assert!(!versions(
+        &upgrade,
+        &nuget("3.0.0", "13.0.1", true),
+        &nuget("4.0.0", "13.0.1", false)
+    ));
+    // A patch or minor bump stays version-only, though its lockfile drops a transitive edge.
+    assert!(versions(
+        &upgrade,
+        &nuget("3.0.0", "13.0.1", true),
+        &nuget("3.1.0", "13.0.1", false)
+    ));
+    // Below 1.0, a minor bump is a major one; a patch isn't.
+    assert!(!versions(
+        &upgrade,
+        &nuget("0.3.1", "13.0.1", true),
+        &nuget("0.4.0", "13.0.1", false)
+    ));
+    assert!(versions(
+        &upgrade,
+        &nuget("0.3.1", "13.0.1", true),
+        &nuget("0.3.2", "13.0.1", false)
+    ));
+    // A transitive package's major upgrade is lockfile churn.
+    let transitive = compared(&[("entities", "package:newtonsoft.json", "modified")]);
+    assert!(versions(
+        &transitive,
+        &nuget("3.0.0", "12.0.3", true),
+        &nuget("3.0.0", "13.0.1", true)
+    ));
+    // A commit has no major version, so moving from one to another is still a bump.
+    let pinned = |commit: &str| nuget(commit, "13.0.1", true);
+    let declared = compared(&[("entities", "package:tmdblib", "modified")]);
+    assert!(versions(&declared, &pinned(&"1".repeat(40)), &pinned(&"2".repeat(40))));
+}
+
+#[test]
+fn a_public_api_constant_that_only_moves_a_version_is_version_only() {
+    use super::versions::version_only;
+    // As go-public-api extracts a constant: its signature restates its value, which `value` holds exactly.
+    let constant = |value: &str, shown: &str| {
+        json!({"extraction": {"entities": [
+            {"id": "go:dagger.io/dagger/engineconn.CLIVersion", "kind": "constant", "label": "CLIVersion",
+             "data": {"signature": format!("const CLIVersion untyped string = {shown}"),
+                      "contract": {"kind": "constant", "facts": {"type": "untyped string", "value": value}}}},
+        ], "relationships": []}})
+    };
+    let exact = |value: &str| constant(value, value);
+    let change = compared(&[("entities", "go:dagger.io/dagger/engineconn.CLIVersion", "modified")]);
+    let versions = |before: &serde_json::Value, after: &serde_json::Value| version_only(&["value"], &change, before, after);
+    assert!(versions(&exact("\"v0.19.3\""), &exact("\"v0.19.4\"")));
+    // An image reference's tag and digest, which Go shows shortened in the signature once it's long.
+    let image = |tag: &str, digest: char| format!("\"registry.dagger.io/engine:{tag}@sha256:{}\"", digest.to_string().repeat(64));
+    let shortened = |value: &str| format!("{}...", value.chars().take(69).collect::<String>());
+    let (old, new) = (image("v0.19.3", 'a'), image("v0.19.4", 'b'));
+    assert!(versions(&constant(&old, &shortened(&old)), &constant(&new, &shortened(&new))));
+    // Any other value is a real change, and so is anything else about the constant.
+    assert!(!versions(&exact("3"), &exact("5")));
+    assert!(!versions(&exact("\"stable\""), &exact("\"beta\"")));
+    let mut retyped = exact("\"v0.19.4\"");
+    retyped["extraction"]["entities"][0]["data"]["contract"]["facts"]["type"] = json!("string");
+    assert!(!versions(&exact("\"v0.19.3\""), &retyped));
+}
+
+#[test]
 fn a_dependency_a_manifest_declares_is_never_churn_though_nothing_uses_it() {
     use super::versions::version_only;
     // A Swift package's graph: a target, and a package Package.resolved pins that no manifest declares.

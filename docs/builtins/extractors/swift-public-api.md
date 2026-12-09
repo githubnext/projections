@@ -165,6 +165,11 @@ than being flagged as breaking.
 {
   "extractor": "swift-public-api",
   "id": "swift-public-api",
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": "Swift public API"
 }

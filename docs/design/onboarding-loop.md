@@ -111,16 +111,22 @@ adopted instead.
   projections whose definitions name their version attributes
   (`presentation.versionAttributes`), and only in those attributes. Explore
   writes the field into the built-in dependency and GitHub Actions templates,
-  and a custom projection can opt in. The definition says it, not the renderer,
-  because only the extractor's author knows which attributes are just versions.
-  In a dependency graph, a lockfile update that only added, removed or moved
-  transitive packages is version-only, while a direct dependency or workspace
-  member added or removed is not. In a projection without the field, such as a
-  custom one whose items carry release versions, versions are what it shows and
-  always count. Neither rule changes an extraction, a comparison or a picture,
-  only the ranking. Both apply only to judged changes: one that added or removed
-  what a projection describes, or lacked it on both sides (its `presence`),
-  isn't judged at all, so it is neither weighted as a bot's nor `versionOnly`.
+  and into the public API ones as a constant's `value`, so a release that only
+  moves a version constant or an image tag is version-only while any other
+  constant's value still counts; a custom projection can opt in. The definition
+  says it, not the renderer, because only the extractor's author knows which
+  attributes are just versions. In a dependency graph, a lockfile update that
+  only added, removed or moved transitive packages is version-only, as is a
+  requirement declared for the first time (`prism` to `prism (>= 0.28)`), while
+  a direct dependency or workspace member added or removed, or a direct
+  dependency moved to another major version (SemVer's: `3.x` to `4.x`, or `0.3`
+  to `0.4` below 1.0), is not: a major upgrade may break callers and drop what
+  it pulled in. In a projection without the field, such as a custom one whose
+  items carry release versions, versions are what it shows and always count.
+  Neither rule changes an extraction, a comparison or a picture, only the
+  ranking. Both apply only to judged changes: one that added or removed what a
+  projection describes, or lacked it on both sides (its `presence`), isn't
+  judged at all, so it is neither weighted as a bot's nor `versionOnly`.
 - **One definition.** Every revision is extracted with the working tree's
   definition (matching `compare --definition-revision working-tree`), so a sweep
   evaluates the projection you are tuning rather than whatever older definition

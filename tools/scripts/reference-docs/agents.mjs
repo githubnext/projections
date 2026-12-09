@@ -131,8 +131,9 @@ ${await agentBody('docs/setup/install.md')}`,
           'it can’t run here as defined, whatever explore predicted (a repository’s own code generation, a package it never installed). ' +
           'Report its `error`, the first of them, never as ready or quiet; `adopt` skips it, and `-p <id>` sweeps it again once that’s fixed; and the pull requests where several changed. ' +
           'A change Renovate, Dependabot or a release bot made is marked `bot` and counts a quarter as much in the ranking (the sweep says how many there were). ' +
-          'Only projections whose definitions list their version attributes in `presentation.versionAttributes`, which explore fills in for the built-in dependency and GitHub Actions projections, can be `versionOnly`, ' +
-          'a lockfile update that only moved transitive packages included; in any other projection a version that changed counts. Neither changes what a projection extracts, compares or draws. ' +
+          'Only projections whose definitions list their version attributes in `presentation.versionAttributes`, which explore fills in for the built-in dependency, GitHub Actions and public API projections, can be `versionOnly`, ' +
+          "a lockfile update that only moved transitive packages included, and a public API constant that only holds a release version or image reference; a direct dependency's major upgrade always counts, and in any other projection a version that changed counts. " +
+          'Neither changes what a projection extracts, compares or draws. ' +
           "A change that added or removed what a projection describes (a cell's `presence`, such as a new workflow) shows every item as added or removed, so it isn't judged, whoever made it: report it as added or removed, not as its item count. " +
           'Recommend projections that show something characteristic of this codebase (the picture a long-time maintainer would recognize as theirs), not just the ones that change least. Don’t add `repository-map` or `code-statistics`, which explore no longer proposes: they only show what Projections can draw, not this codebase. ' +
           'To look at one yourself, draw it: `projections compare <before>..<after> -p <id> --png FILE` (a new file outside the repository).',

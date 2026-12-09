@@ -243,6 +243,11 @@ for the complete rule list.
   "inputs": {
     "toolchain": "nightly"
   },
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": "Rust public API"
 }

@@ -4047,7 +4047,8 @@ fn a_python_pre_release_bump_is_only_a_version() {
     fs::write(root.join("uv.lock"), uv_lock("0.65b0")).unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
-    fs::write(root.join("uv.lock"), uv_lock("0.66b1")).unwrap();
+    // A pre-release of the same minor version: below 1.0, a new minor version is a major upgrade, which counts.
+    fs::write(root.join("uv.lock"), uv_lock("0.65rc1")).unwrap();
     git(root, &["commit", "--quiet", "-am", "Bump starlette (#2)"]);
     let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "-p", "python-dependencies"]))).unwrap();
     let cell = &swept["cells"][0];

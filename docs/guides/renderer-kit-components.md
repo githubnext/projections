@@ -504,11 +504,11 @@ export function View(props: RendererProps) {
 
 - **Columns** — `value(item)` extracts the sortable value for one version of a
   row and formats it for display (using the host's locale for numbers) unless
-  `render(item)` overrides it. Set `font: 'code'` for identifiers while keeping
-  column headings in the UI font. `align` defaults to `end` for numeric columns,
-  and `width` defaults to `fill` for the first column and `fit` for the rest. A
-  cell counts as changed when `value` differs between revisions or when
-  `changed(before, after)` returns true.
+  `render(item)` does. Set `font: 'code'` for identifiers (headings stay in the
+  UI font). `align` defaults to `end` for numeric columns, and `width` defaults
+  to `fill` for the first column and `fit` for the rest. A `fit` column of words
+  or code narrows to its longest word before the table scrolls; figures never
+  wrap. A cell changed when `value` differs or `changed(before, after)` says so.
 - **Rows** — Pass `model.entities` or any compatible `TableRow` list (`id`,
   `before`, `after`, `status`). Each row is a ring unit with `data-entity-id`,
   and its first cell serves as the select button. `tone(item)` gives a row a

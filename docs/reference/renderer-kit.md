@@ -5496,7 +5496,7 @@ One column of a `DataTable`: its heading, what its cells show and how it sorts.
 | `render` | `render?: (item: T) => ReactNode` | A cell's content for one version of a row; the formatted `value` by default. |
 | `sort` | `sort?: ColumnSort<T>` | How the column orders rows (see `ColumnSort`). |
 | `value` | `value?: (item: T) => TableValue` | The cell's value in one version of a row: what the column sorts by, and shows unless the column renders its own. |
-| `width` | `width?: "fill" \| "fit"` | `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content, up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. When every column fits, the spare width is left blank before the Change column (`tableTracks`), so the table still fills its frame. |
+| `width` | `width?: "fill" \| "fit"` | `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content, up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. Where the frame has less room, a `fit` column of words or code narrows further, down to its longest word, so the table stays within its frame; a numeric one (`align: 'end'`) never wraps, and only what can't narrow scrolls sideways. When every column fits, the spare width is left blank before the Change column (`tableTracks`), so the table still fills its frame. |
 
 ### `DataTableProps`
 

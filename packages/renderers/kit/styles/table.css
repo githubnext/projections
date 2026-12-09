@@ -47,7 +47,13 @@
   /* The widest a fitted column grows before its cells wrap (`DataTable`'s tracks). */
   --pk-table-fit-max: 24rem;
   display: grid;
-  width: max-content;
+  /*
+   * As wide as its content where the frame has room, and no wider than the frame where its fitted columns can wrap
+   * (`fit-content`): a fitted column narrows toward its longest word and its cells wrap between their words, rather
+   * than running under the Change column pinned at the frame's right edge, which a still image can't scroll past. Only
+   * content that can't wrap narrower scrolls sideways.
+   */
+  width: fit-content;
   min-width: 100%;
   font-size: var(--projections-font-size-sm);
   line-height: var(--projections-line-height);
@@ -192,10 +198,14 @@
   left: calc(var(--projections-space-3) + 16px + var(--projections-space-2));
 }
 
+/*
+ * A cell is never narrower than its longest word (its automatic minimum, the min-content of what it holds): a table no
+ * wider than its frame (`fit-content`) narrows its fitted columns that far and no further, so nothing in a cell runs
+ * past its edge. A column whose content wraps within it (`DataTableColumn.wrap`) sets its own least width.
+ */
 .pk .pk-table-cell {
   display: flex;
   align-items: center;
-  min-width: 0;
   min-height: var(--projections-control-height-sm);
   padding: 0 var(--projections-space-3);
   white-space: nowrap;
@@ -215,6 +225,16 @@
 .pk .pk-table-cell[data-align='end'] {
   justify-content: flex-end;
   font-variant-numeric: tabular-nums;
+}
+/*
+ * A numeric column (`align: 'end'`) never wraps: a figure, and its change from one figure to another, reads on one line,
+ * so a table no wider than its frame narrows its columns of words and code, never its figures (`16,|890`).
+ */
+.pk .pk-table-row > .pk-table-cell[data-align='end']:not(.pk-table-heading, .pk-table-status, :first-child) {
+  white-space: nowrap;
+}
+.pk .pk-table-row > .pk-table-cell[data-align='end']:not(.pk-table-heading, .pk-table-status, :first-child) .pk-value-change {
+  flex-wrap: nowrap;
 }
 /*
  * The frozen first column: the row's heading stays in view when the table scrolls sideways, on the row's own surface

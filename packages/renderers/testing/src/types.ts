@@ -163,6 +163,7 @@ export type ProbeCall =
   | 'click'
   | 'clickBackground'
   | 'clipping'
+  | 'covered'
   | 'identifiers'
   | 'statusText'
   | 'contentTop'

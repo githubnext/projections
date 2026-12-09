@@ -20,6 +20,7 @@ import {
 import {parameterBreaks, partsAt} from '../node_modules/.cache/test/parts.js'
 import {Plain, Segments} from '../node_modules/.cache/test/runs.js'
 import {signatureLayout, signatureSegments, signatureTokens} from '../node_modules/.cache/test/signature.js'
+import {tokenize} from '../node_modules/.cache/test/tokenize.js'
 import {fieldIsCode} from '../node_modules/.cache/test/signature-view.js'
 import {ApiView} from '../node_modules/.cache/test/view.js'
 import {declarationSections, rowSection} from '../node_modules/.cache/test/sections.js'
@@ -300,6 +301,17 @@ test("a union's inline diff marks whole members: an inserted one whole, the unch
       {text: '"a\\"d"', kind: 'added'},
     ],
   )
+})
+
+test('a string literal is one token, and a quote no quote closes is a character of its own', () => {
+  assert.deepEqual(tokenize('a "x \\"y\\" z" | "w"'), ['a', ' ', '"x \\"y\\" z"', ' ', '|', ' ', '"w"'])
+  // Unclosed on its line: the quote stands alone, and the next line's literal is still one token.
+  assert.deepEqual(tokenize('f("a\n"b"'), ['f', '(', '"', 'a', '\n', '"b"'])
+  // Every quote escaped, so none closes: each is read once, not again from each quote to the end of the line.
+  const escaped = '\\"x\\"'.repeat(20_000)
+  const tokens = tokenize(escaped)
+  assert.equal(tokens.join(''), escaped)
+  assert.equal(tokens.length, 5 * 20_000)
 })
 
 test("a union's member wraps between its words, never inside a code such as 4C8P", () => {

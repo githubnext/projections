@@ -102,3 +102,20 @@ test('each line of prose wraps across the whole list, a reworded one after its s
   for (const {lines, share, full} of widths) if (lines > 1) expect(share / full).toBeGreaterThan(0.85)
   await expect(target.locator('.pk-value-item .pk-value-sign[data-change-hue="modified"]')).toHaveCount(2)
 })
+
+test('unpainted items in a card marked around them leave the card its fill, and still state their change', async ({page: target}) => {
+  await target.setContent(await prosePage())
+  const fill = () => target.locator('.pk-entity-card').evaluate(card => getComputedStyle(card).getPropertyValue('--pk-region-fill').trim())
+  await target.evaluate(() => globalThis.showUnpainted(true))
+  // Painted, the items hold changes: the card is drawn neutral, its fill drained (nesting.css).
+  const drained = await fill()
+  await target.evaluate(() => globalThis.showUnpainted(false))
+  const own = await fill()
+  expect(own).not.toEqual(drained)
+  expect(own).not.toEqual('transparent')
+  const {accents} = await target.evaluate(() => globalThis.proseChecks())
+  expect(accents).toEqual([])
+  // Each item still says its change in words, and keeps its sign.
+  await expect(target.locator('.pk-value-item .sr-only')).toHaveText(['Added:', 'Added:', 'Added:'].map(word => new RegExp(word, 'u')))
+  await expect(target.locator('.pk-value-item .pk-value-sign')).toHaveCount(3)
+})

@@ -16,6 +16,7 @@ const stories = {
   'core-stage': 'core-projection-stage--side-by-side',
   'kit-word-diff': 'renderer-kit-prose--word-diff',
   'kit-lines': 'renderer-kit-prose--lines',
+  'kit-unpainted': 'renderer-kit-prose--unpainted',
 }
 await mkdir(output, {recursive: true})
 const server = await startStorybookServer()

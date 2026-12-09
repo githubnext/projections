@@ -30,6 +30,12 @@ export interface ValueItem {
   was?: ReactNode
   /** Makes the item a selectable part (`data-entity-id`), with the list's `onSelect`. */
   entityId?: string | undefined
+  /**
+   * Paints the item's change in its hue (the default). Turn it off for an item that arrives or leaves with an item
+   * already marked around it (a grader of a new stimulus in its Added card), so change colors never nest and the card
+   * keeps its fill: its sign, strike and words still say the change.
+   */
+  paint?: boolean | undefined
 }
 
 /**
@@ -114,6 +120,7 @@ export function ValueList({
               font={code ? 'code' : 'text'}
               change={change}
               sign={sign}
+              paint={item.paint ?? true}
               {...(strength !== undefined ? {emphasis: strength} : {})}
               {...(id !== undefined && onSelect ? {id, onSelect, selected: selectedId === id} : {})}
             />
@@ -137,19 +144,27 @@ export function ValueList({
    */
   const valueOf = (item: ValueItem, change: ChangeClassification, both: boolean, suffix: ReactNode): ReactNode => {
     if (reworded(layout, item)) {
-      return <RewordedLine was={item.was} label={item.label} sign={sign} {...(strength !== undefined ? {emphasis: strength} : {})} />
+      return (
+        <RewordedLine
+          was={item.was}
+          label={item.label}
+          sign={sign}
+          paint={item.paint ?? true}
+          {...(strength !== undefined ? {emphasis: strength} : {})}
+        />
+      )
     }
     if (both) {
       return (
         <>
           <span className="sr-only">{statusLabels.modified}: </span>
-          <ValueText before={text(item.was)} after={text(item.label, suffix)} />
+          <ValueText before={text(item.was)} after={text(item.label, suffix)} paint={item.paint ?? true} />
         </>
       )
     }
     if (change === 'unchanged') return text(own(item), suffix)
     return (
-      <ValueMark change={change} sign={sign}>
+      <ValueMark change={change} sign={sign} paint={item.paint ?? true}>
         {text(own(item), suffix)}
       </ValueMark>
     )

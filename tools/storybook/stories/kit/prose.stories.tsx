@@ -100,3 +100,35 @@ export const Lines: Story = {
     />
   ),
 }
+
+/** Graders of an added stimulus: painted, they drain the card's fill; unpainted (`paint: false`), the card keeps it. */
+const graders = (paint: boolean): ValueItem[] =>
+  ['asks-before-pushing', 'names-the-pull-request', 'no-new-thread'].map(name => ({key: name, label: name, change: 'added', paint}))
+
+export const Unpainted: Story = {
+  name: 'Values marked by their card',
+  render: () => (
+    <KitPanels
+      views={['diff']}
+      render={() => (
+        <>
+          {[false, true].map(paint => (
+            <EntityCard
+              key={String(paint)}
+              id={`stimulus:${String(paint)}`}
+              label={paint ? 'Graders painted' : 'Graders unpainted (paint: false)'}
+              kind="Stimulus"
+              selected={false}
+              onSelect={noop}
+              change={{status: 'added'}}
+              emphasis={1}
+              mark="added"
+            >
+              <ValueList label="Graders" font="code" items={graders(paint)} />
+            </EntityCard>
+          ))}
+        </>
+      )}
+    />
+  ),
+}

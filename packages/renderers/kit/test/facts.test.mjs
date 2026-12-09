@@ -392,3 +392,29 @@ test("a list's separator is marked as context, so checks comparing an item acros
   )
   assert.match(markup, /<span class="pk-value-separator" aria-hidden="true" data-projections-context="">,<\/span>/u)
 })
+
+test('an unpainted item says its change in its sign and words, with no change of its own to nest in its container', () => {
+  const list = html(
+    createElement(ValueList, {
+      label: 'Graders',
+      items: [
+        {key: 'a', label: 'judge-asks-first', change: 'added', paint: false},
+        {key: 'b', label: 'no-push', change: 'removed', paint: false},
+        {key: 'c', label: 'confirms', was: 'asks', change: 'modified', paint: false},
+        {key: 'd', label: 'replies', change: 'added'},
+      ],
+    }),
+  )
+  // Unpainted marks carry no `data-change`, so the card around them keeps its own mark and fill (nesting.css).
+  const unpainted = list.split('</li>').slice(0, 3).join('</li>')
+  assert.doesNotMatch(unpainted, /data-change=/u)
+  assert.equal(unpainted.match(/data-paint="false"/gu)?.length, 4, 'two marks, and both sides of the modified value')
+  // The sign, the strike and the words remain.
+  assert.match(
+    unpainted,
+    /<ins class="pk-value-mark" data-paint="false"[^>]*><span class="sr-only">Added: <\/span><span class="pk-value-sign" aria-hidden="true">\+<\/span>/u,
+  )
+  assert.match(unpainted, /<del class="pk-value-mark" data-paint="false"/u)
+  // A painted item beside them is marked as before.
+  assert.match(list, /<ins class="pk-value-mark" data-change="added"/u)
+})

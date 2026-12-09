@@ -673,29 +673,51 @@ test("a list's change reads as the list: both whole, only what one side alone ha
   })
 })
 
-test('a prose diff keeps code spans whole on each side and spaces a replacement from what it replaces', () => {
+test('a prose diff keeps code whole on each side and spaces a replacement from what it replaces', () => {
   const was = 'Describe what changed that the reviewer asked for, then run `gh pr edit --body-file` once.'
   const now = 'Describe what changed and a correction of a claim its fix made untrue, then run `gh pr edit --body` once.'
   const diff = proseDiff(was, now)
   assert.equal(diff.kind, 'runs')
-  const runs = diff.runs.map(({op, text, spaced}) => ({op, text, spaced}))
+  const text = run => run.parts.map(part => part.text).join('')
   // Replaced words gather into one removed run then one added run, and the added run is spaced from the removed one.
-  const replaced = runs.findIndex(run => run.op === 'removed' && run.text.includes('that'))
-  assert.ok(replaced >= 0, JSON.stringify(runs))
-  assert.equal(runs[replaced + 1].op, 'added')
-  assert.equal(runs[replaced + 1].spaced, !runs[replaced].text.endsWith(' ') && !runs[replaced + 1].text.startsWith(' '))
-  // Every run balances its backticks, so each sets its code as the whole passage does.
-  for (const run of runs) assert.equal(run.text.split('\x60').length % 2, 1, run.text)
-  // The two sides spell the passages again, less the ticks a run adds where a span crosses into it.
+  const replaced = diff.runs.findIndex(run => run.op === 'removed' && text(run).includes('that'))
+  assert.ok(replaced >= 0, JSON.stringify(diff.runs))
+  const replacing = diff.runs[replaced + 1]
+  assert.equal(replacing.op, 'added')
+  assert.equal(replacing.spaced, !text(diff.runs[replaced]).endsWith(' ') && !text(replacing).startsWith(' '))
+  // The flag's dropped part is code, as on its side.
+  assert.ok(diff.runs.some(run => run.op === 'removed' && run.parts.some(part => part.code && part.text === '-file')))
+  // The two sides spell the passages as `Prose` reads them.
   const side = op =>
-    runs
+    diff.runs
       .filter(run => run.op === 'same' || run.op === op)
-      .map(run => run.text)
+      .map(text)
       .join('')
-      .replaceAll('\x60', '')
   assert.equal(side('removed'), was.replaceAll('\x60', ''))
   assert.equal(side('added'), now.replaceAll('\x60', ''))
   assert.equal(new Set(diff.runs.map(run => run.key)).size, diff.runs.length, 'keys are unique')
+})
+
+test('a prose diff reads backticks as Prose does: escaped or unclosed ones are words, and a change of font is a change', () => {
+  const words = diff => diff.runs.flatMap(run => run.parts.map(part => `${run.op}:${part.code ? 'code' : 'text'}:${part.text}`))
+  // An escaped backtick is a literal one: a word changed after it changes no font.
+  const escaped = proseDiff('Wrap it in \\` and say when.', 'Wrap it in \\` and say why.')
+  assert.ok(
+    words(escaped).every(word => word.includes(':text:')),
+    JSON.stringify(words(escaped)),
+  )
+  // An unclosed backtick is literal too.
+  const unclosed = proseDiff('Type ` to open code here', 'Type ` to open code there')
+  assert.ok(
+    words(unclosed).every(word => word.includes(':text:')),
+    JSON.stringify(words(unclosed)),
+  )
+  // Code that became words is a change on both sides, though the letters match.
+  const unformatted = proseDiff('Run `foo` today.', 'Run foo today.')
+  assert.deepEqual(
+    words(unformatted).filter(word => !word.startsWith('same:')),
+    ['removed:code:foo', 'added:text:foo'],
+  )
 })
 
 test('a passage mostly rewritten is a rewrite, not interleaved fragments', () => {
@@ -725,6 +747,15 @@ test('a list diff keeps order and pairs a reworded item with the one it replaces
       {op: 'added', text: 'Adding a label'},
     ],
   )
+  // Rewording is compared within a budget: two long unrelated lists draw at once, their items removed and added.
+  const long = count => Array.from({length: count}, (_, index) => `Item number ${index} of a long list of clauses`)
+  const started = performance.now()
+  const unrelated = listDiff(
+    long(1100),
+    long(1100).map(item => `${item}, reworded`),
+  )
+  assert.ok(performance.now() - started < 5000, 'the budget bounds the work')
+  assert.equal(unrelated.length > 0, true)
   // An item nothing rewords stays removed, before what follows it in Before.
   assert.deepEqual(
     listDiff(['a b c', 'Removing caches', 'x y z'], ['a b c', 'Adding a label', 'x y z']).map(item => item.op),

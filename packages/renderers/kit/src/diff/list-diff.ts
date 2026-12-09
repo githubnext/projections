@@ -1,7 +1,7 @@
 // An ordered diff of two lists of prose items (`listDiff`): each item kept, removed or added in list order, and a
 // removed item paired with the added one that rewords it.
 import {wordDiff} from '@githubnext/projections-renderer-sdk/presentation'
-import {listDiffMaxItems, listPairedShare} from '../constants.js'
+import {listDiffMaxItems, listPairComparisons, listPairedShare} from '../constants.js'
 
 /** One item of `listDiff`, in list order. */
 export interface ListDiffItem {
@@ -41,11 +41,11 @@ export function itemLikeness(before: string, after: string): number {
 
 /**
  * The two lists aligned item by item, in order: a longest common subsequence of equal items kept, each other item
- * removed (Before's) or added (After's), a stretch's removed items before its added ones. Lists longer than
- * `listDiffMaxItems` are aligned only where they start and end alike.
+ * removed (Before's) or added (After's), a stretch's removed items before its added ones. Lists longer than `limit`
+ * (`listDiffMaxItems` by default) are aligned only where they start and end alike.
  */
-export function alignItems(before: readonly string[], after: readonly string[]): Step[] {
-  if (before.length > listDiffMaxItems || after.length > listDiffMaxItems) return alignEnds(before, after)
+export function alignItems(before: readonly string[], after: readonly string[], limit = listDiffMaxItems): Step[] {
+  if (before.length > limit || after.length > limit) return alignEnds(before, after)
   const width = after.length + 1
   const lengths = new Uint32Array((before.length + 1) * width)
   // How many items the lists from `i` and `j` on keep in common.
@@ -88,18 +88,29 @@ function alignEnds(before: readonly string[], after: readonly string[]): Step[] 
   ]
 }
 
+/** How many word-diff comparisons `pairRewords` may still make, across every stretch of one `listDiff`. */
+interface PairBudget {
+  left: number
+}
+
 /**
  * In one stretch of changes, which removed item each added one rewords, in order: for each added item, the removed
  * item after the last one paired that reads most alike it, if at least `listPairedShare` alike (`itemLikeness`). Pairs
- * never cross, so the list keeps its order. Returns, per added item, the removed item's index or -1.
+ * never cross, so the list keeps its order. Each comparison spends one of `budget`'s (`listPairComparisons` by
+ * default); once it is spent, the items left aren't paired. Returns, per added item, the removed item's index or -1.
  */
-export function pairRewords(removed: readonly string[], added: readonly string[]): number[] {
+export function pairRewords(
+  removed: readonly string[],
+  added: readonly string[],
+  budget: PairBudget = {left: listPairComparisons},
+): number[] {
   let after = 0
   return added.map(text => {
     let best = -1
     let likeness = listPairedShare
     removed.forEach((was, index) => {
-      if (index < after) return
+      if (index < after || budget.left <= 0) return
+      budget.left--
       const alike = itemLikeness(was, text)
       if (alike >= likeness) [best, likeness] = [index, alike]
     })
@@ -145,13 +156,14 @@ export function listDiff(before: readonly string[], after: readonly string[]): L
     seen.set(base, count + 1)
     items.push({key: `${base}:${count}`, op, text, ...(was !== undefined ? {was} : {})})
   }
+  const budget: PairBudget = {left: listPairComparisons}
   for (const stretch of stretches(alignItems(before, after))) {
     if (stretch.same !== undefined) {
       push('same', stretch.same)
       continue
     }
     const {removed, added} = stretch
-    const pairs = pairRewords(removed, added)
+    const pairs = pairRewords(removed, added, budget)
     const paired = new Set(pairs)
     // Each removed item not paired, up to (not including) `end`, in Before's order.
     let next = 0

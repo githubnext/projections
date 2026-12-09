@@ -1,7 +1,8 @@
 // A changed prose passage as a word diff (`ProseDiff`), on the kit's change marks (`ValueMark`).
 import {Fragment, useMemo, type ReactNode} from 'react'
-import {changedValue} from '@githubnext/projections-renderer-sdk/presentation'
-import {proseDiff, type ProseDiffResult, type ProseRun} from '../diff/prose-diff.js'
+import {changedValue, identifier, keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {proseDiff, type ProseDiffResult, type ProsePart, type ProseRun} from '../diff/prose-diff.js'
+import {BreakableText} from './breakable.js'
 import {Prose} from './components.js'
 import {useHeldPane} from './shell/frame.js'
 import {ValueMark} from './value-mark.js'
@@ -12,23 +13,58 @@ const paneRuns: Record<'before' | 'after', (run: ProseRun) => boolean> = {
   after: run => run.op !== 'removed',
 }
 
+/** What a changed run is drawn from: its parts, or a whole passage (a rewrite's), as `Prose` reads it. */
+type Content = readonly ProsePart[] | string
+
+/** A run's words and inline code, as `Prose` sets them: code as an identifier, wrapping only between its words. */
+function Parts({parts}: {parts: readonly ProsePart[]}) {
+  return keyed(
+    parts.map((part, index) => ({...part, index})),
+    part => `${String(part.index)}:${part.code ? 'code' : 'text'}`,
+  ).map(([key, part]) =>
+    part.code ? (
+      <code key={key} className="pk-code" {...identifier}>
+        <BreakableText text={part.text} />
+      </code>
+    ) : (
+      <Fragment key={key}>{part.text}</Fragment>
+    ),
+  )
+}
+
+/** Content drawn: parts as `Parts`, a passage as `Prose`. */
+const drawn = (content: Content) => (typeof content === 'string' ? <Prose>{content}</Prose> : <Parts parts={content} />)
+
+/**
+ * A removed run's parts with the spaces it ends in apart (`trailing`): they are drawn after its strike, not in it, so
+ * the line through the words stops where they do and the words that replace them start a space later.
+ */
+function struckParts(parts: readonly ProsePart[]): {struck: ProsePart[]; trailing: string} {
+  const last = parts.at(-1)
+  if (!last || last.code) return {struck: [...parts], trailing: ''}
+  const text = last.text.trimEnd()
+  const trailing = last.text.slice(text.length)
+  return {struck: [...parts.slice(0, -1), ...(text ? [{text, code: false}] : [])], trailing}
+}
+
 /**
  * A prose passage that changed, as a word diff: the words both revisions have as they are, words only Before has
  * struck through in the removed hue, and words only After has in the added hue, each run fading with `emphasis` (or
- * the item's around it) and said in words. Inline code (backtick spans, as `Prose` sets them) stays code on each side,
- * a run that replaces another is spaced from it, and where most of the passage changed (`proseDiff`) the old passage
- * is struck through whole, followed by the new one. A held pane draws its own revision, marking only its side's
- * changes in their hue. Without `before`, or when nothing changed, it is the passage as `Prose`. No run is signed: an
- * item that holds it states its change (a `ValueList` line's sign), and the passage itself is never boxed or filled,
- * so whatever holds it stays neutral.
+ * the item's around it) and said in words. Inline code is code on each side as `Prose` reads it (escaped and unclosed
+ * backticks literal), and code that became words, or words that became code, is a change. A run that replaces another
+ * is spaced from it, and where most of the passage changed (`proseDiff`) the old passage is struck through whole,
+ * followed by the new one. A held pane draws its own revision, marking only its side's changes in their hue. Without
+ * `before`, or when nothing changed, it is the passage as `Prose`. No run is signed: an item that holds it states its
+ * change (a `ValueList` line's sign), and the passage itself is never boxed or filled, so whatever holds it stays
+ * neutral.
  */
 export function ProseDiff({before, after, emphasis}: {before?: string | undefined; after: string; emphasis?: number}) {
   const pane = useHeldPane()
   const diff = useMemo(() => (before === undefined || before === after ? undefined : proseDiff(before, after)), [before, after])
   if (!diff) return <Prose>{after}</Prose>
-  const mark = (change: 'added' | 'removed', text: string) => (
+  const mark = (change: 'added' | 'removed', content: Content) => (
     <ValueMark change={change} sign={false} {...(emphasis !== undefined ? {emphasis} : {})}>
-      <Prose>{text}</Prose>
+      {drawn(content)}
     </ValueMark>
   )
   if (pane) return <PaneSide diff={diff} pane={pane} mark={mark} />
@@ -43,11 +79,24 @@ export function ProseDiff({before, after, emphasis}: {before?: string | undefine
         diff.runs.map(run => (
           <Fragment key={run.key}>
             {run.spaced && ' '}
-            {run.op === 'same' ? <Prose>{run.text}</Prose> : <Changed run={run} mark={mark} />}
+            <Run run={run} mark={mark} />
           </Fragment>
         ))
       )}
     </span>
+  )
+}
+
+/** One run in the diff: kept words as they are, a change in its hue, a removed run's trailing spaces after its strike. */
+function Run({run, mark}: {run: ProseRun; mark: (change: 'added' | 'removed', content: Content) => ReactNode}) {
+  if (run.op === 'same') return <Parts parts={run.parts} />
+  if (run.op === 'added') return mark('added', run.parts)
+  const {struck, trailing} = struckParts(run.parts)
+  return (
+    <>
+      {mark('removed', struck)}
+      {trailing}
+    </>
   )
 }
 
@@ -59,30 +108,15 @@ function PaneSide({
 }: {
   diff: ProseDiffResult
   pane: 'before' | 'after'
-  mark: (change: 'added' | 'removed', text: string) => ReactNode
+  mark: (change: 'added' | 'removed', content: Content) => ReactNode
 }) {
   const change = pane === 'before' ? 'removed' : 'added'
   if (diff.kind === 'rewrite') return mark(change, diff[pane])
   return (
     <>
       {diff.runs.filter(paneRuns[pane]).map(run => (
-        <Fragment key={run.key}>{run.op === 'same' ? <Prose>{run.text}</Prose> : mark(change, run.text)}</Fragment>
+        <Fragment key={run.key}>{run.op === 'same' ? <Parts parts={run.parts} /> : mark(change, run.parts)}</Fragment>
       ))}
-    </>
-  )
-}
-
-/**
- * A changed run in the diff, in its hue: a removed run's trailing spaces are drawn after its strike, not in it, so the
- * line through the words stops where they do and the words that replace them start a space later.
- */
-function Changed({run, mark}: {run: ProseRun; mark: (change: 'added' | 'removed', text: string) => ReactNode}) {
-  if (run.op === 'same') return <Prose>{run.text}</Prose>
-  const struck = run.op === 'removed' ? run.text.trimEnd() : run.text
-  return (
-    <>
-      {mark(run.op, struck)}
-      {run.text.slice(struck.length)}
     </>
   )
 }

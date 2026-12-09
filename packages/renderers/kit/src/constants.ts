@@ -18,3 +18,15 @@ export const listPairedShare = 0.5
  * wholes (every item that differs removed or added), since alignment takes time in the product of their lengths.
  */
 export const listDiffMaxItems = 1000
+
+/**
+ * The most tokens (words, spaces, punctuation) either passage may have for `proseDiff` to align them word by word, as
+ * the SDK's `wordDiff` allows; a longer passage is drawn as a rewrite.
+ */
+export const proseDiffMaxTokens = 2000
+
+/**
+ * The most removed and added items `listDiff` compares for rewording (`pairRewords`), each comparison a word diff: past
+ * it, the items left are drawn removed and added, so two long unrelated lists never take seconds to draw.
+ */
+export const listPairComparisons = 4000

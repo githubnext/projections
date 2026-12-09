@@ -79,9 +79,9 @@ final class Injections {
                 point = "factory-method:" + requested;
             } else {
                 injection = "method";
-                point = "method:" + executable.getName() + ":" + requested;
+                point = "method:" + DependencyPoints.method((Method) executable) + ":" + requested;
             }
-            if (parameter == null) parameter = methodParameter.getParameter().getName();
+            if (parameter == null) parameter = DependencyPoints.name(methodParameter.getParameter());
         }
         ResolvableType type = descriptor.getResolvableType();
         Class<?> raw = type.resolve(Object.class);

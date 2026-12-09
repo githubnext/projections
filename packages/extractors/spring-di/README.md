@@ -173,7 +173,10 @@ A parameter's dependency is identified by the type it requests and its
 occurrence among its executable's parameters requesting that type
 (`…:dependsOn:constructor:com.example.Repository`, then `…#2`), a field's by its
 name, and never by position (identity version 2): an inserted parameter adds one
-dependency and changes no other.
+dependency and changes no other. An overloaded injection method is named with
+its parameter types, so two overloads' parameters never share an ID, and a
+parameter name reflection made up (`arg0`, when the class was compiled without
+`-parameters`) is not recorded.
 
 ## Requirements
 

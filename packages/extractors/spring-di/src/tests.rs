@@ -368,7 +368,8 @@ fn classpath_files_are_named_without_where_the_build_or_caches_put_them() {
 
 /// The helper's DependencyPoints, compiled and run with the user's JDK (no Spring): a parameter is identified by the type
 /// it requests and its occurrence among the parameters requesting it, never its position, so one inserted before the
-/// others is the only new dependency and every other keeps its identity.
+/// others is the only new dependency and every other keeps its identity; an overloaded injection method's parameters
+/// are told apart by its parameter types; and a name reflection made up (`arg0`) is no name.
 #[test]
 fn a_parameter_inserted_before_the_others_shifts_no_dependencys_identity() {
     use std::process::Command;
@@ -399,6 +400,10 @@ fn a_parameter_inserted_before_the_others_shifts_no_dependencys_identity() {
         [
             "Repository Gateway Repository#2 java.util.List<Gateway>",
             "Audit Repository Gateway Repository#2 java.util.List<Gateway>",
+            "configure(java.lang.String,Repository)",
+            "configure(Repository)",
+            "start",
+            "null",
         ]
     );
 }

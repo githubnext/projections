@@ -1,7 +1,10 @@
 package projections.spring;
 
 import java.lang.reflect.Executable;
+import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
+import java.util.Arrays;
+import java.util.stream.Collectors;
 
 /**
  * What identifies a dependency among its bean's: a field by its name, and a constructor, factory-method or method
@@ -21,5 +24,29 @@ final class DependencyPoints {
             if (parameters[earlier].getParameterizedType().getTypeName().equals(type)) occurrence++;
         }
         return occurrence == 1 ? type : type + "#" + occurrence;
+    }
+
+    /**
+     * An injection method's name, and when its class or a superclass declares another method of that name (an
+     * overload), its parameter types too, so two overloads' parameters never share a point: {@code configure}, or
+     * {@code configure(java.lang.String,com.example.Repository)}.
+     */
+    static String method(Method method) {
+        long named = 0;
+        for (Class<?> type = method.getDeclaringClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+            named += Arrays.stream(type.getDeclaredMethods()).filter(other -> other.getName().equals(method.getName()) && !other.isBridge()).count();
+        }
+        if (named <= 1) return method.getName();
+        return method.getName() + Arrays.stream(method.getParameters())
+            .map(parameter -> parameter.getParameterizedType().getTypeName())
+            .collect(Collectors.joining(",", "(", ")"));
+    }
+
+    /**
+     * A parameter's name when the class was compiled with it ({@code -parameters}), else none: reflection's own
+     * {@code arg0}, {@code arg1} are positions, which an inserted parameter would shift.
+     */
+    static String name(Parameter parameter) {
+        return parameter.isNamePresent() ? parameter.getName() : null;
     }
 }

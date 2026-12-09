@@ -195,11 +195,12 @@ export class ArchitectureItems {
 /**
  * What identifies a dependency among its implementation's: a property's key, or a parameter's requested token and its
  * occurrence among the parameters requesting it (`#2` for the second), never its position (see `occurrences`). The
- * position is no part of the edge either: reordering parameters changes no dependency.
+ * position is no part of the edge either: reordering parameters changes no dependency. A `#` (and `%`) in the token is
+ * escaped, so the second `CACHE` (`string:CACHE#2`) and a token named `CACHE#2` (`string:CACHE%232`) never collide.
  */
 function dependencyKey(dependency: Dependency | undefined, requested: string | undefined): string | undefined {
   if (!dependency) return undefined
   if (dependency.injection === 'property') return String(dependency.keyOrIndex)
-  const token = requested ?? String(dependency.keyOrIndex)
+  const token = (requested ?? String(dependency.keyOrIndex)).replaceAll('%', '%25').replaceAll('#', '%23')
   return dependency.occurrence > 1 ? `${token}#${dependency.occurrence}` : token
 }

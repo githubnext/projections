@@ -185,13 +185,13 @@ test('adding a service, changing a lifetime and swapping an implementation', asy
 /** A base class providers inherit their constructor from, as immich's `BaseService` is, and a module providing two. */
 function inherited(parameters: string): Record<string, string> {
   return {
-    'src/orders/base.service.ts': `import { Injectable } from '@nestjs/common';
+    'src/orders/base.service.ts': `import { Inject, Injectable } from '@nestjs/common';
 import { PaymentGateway } from '../payments/payment-gateway';
 import { AuditLogger } from './audit.logger';
 import { OrdersRepository } from './orders.repository';
 @Injectable()
 export abstract class BaseService {
-  constructor(${parameters}) {}
+  constructor(${parameters}, @Inject('CACHE') protected cache: unknown, @Inject('CACHE') protected copy: unknown, @Inject('CACHE#2') protected other: unknown) {}
 }
 `,
     'src/orders/reports.service.ts': `import { Injectable } from '@nestjs/common';
@@ -214,7 +214,7 @@ export function systemClock(): Clock {
 @Module({
   imports: [PaymentsModule],
   controllers: [OrdersController],
-  providers: [OrdersService, OrdersRepository, RequestContext, AuditLogger, ReportsService, ExportsService, { provide: CLOCK, useFactory: systemClock }],
+  providers: [OrdersService, OrdersRepository, RequestContext, AuditLogger, ReportsService, ExportsService, { provide: CLOCK, useFactory: systemClock }, { provide: 'CACHE', useValue: 1 }, { provide: 'CACHE#2', useValue: 2 }],
 })
 export class OrdersModule {}
 `,
@@ -245,7 +245,11 @@ test('a parameter inserted into an inherited constructor adds one dependency per
       ':dependsOn:constructor:class:OrdersRepository',
       ':dependsOn:constructor:class:OrdersRepository#2',
       ':dependsOn:constructor:class:PaymentGateway',
-    ],
+      // The second CACHE, and a token whose own name ends in `#2`, escaped so the two never collide.
+      ':dependsOn:constructor:string:CACHE',
+      ':dependsOn:constructor:string:CACHE#2',
+      ':dependsOn:constructor:string:CACHE%232',
+    ].toSorted((x, y) => x.localeCompare(y)),
   )
 })
 

@@ -89,7 +89,8 @@ occurrence among the parameters requesting it
 (`…:dependsOn:constructor:class:OrdersRepository`, then `…#2`), a property's by
 its key, and never by position (identity version 3): a parameter inserted into a
 constructor, even a base class's that many providers inherit, adds one
-dependency per provider and changes no other.
+dependency per provider and changes no other. A `#` or `%` in a token is escaped
+(`string:CACHE%232`), so a token can't collide with another's occurrence.
 
 ## Requirements
 

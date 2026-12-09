@@ -25,7 +25,7 @@ use std::{
 use anyhow::{Context, Result};
 use serde_json::json;
 
-use super::{Browser, Capture, MAX_PIXELS, evaluate_string, hugging, navigate, paint, pause, raster};
+use super::{Browser, Capture, MAX_PIXELS, evaluate_string, hugging, navigate, paint, pause, raster, reuse};
 
 /// The narrowest a fitted snapshot is, in CSS pixels: the width `--png` draws at when the content is narrower.
 pub const NARROWEST: u32 = 1280;
@@ -296,7 +296,13 @@ const PROBE_ZOOM: f64 = 1.0;
 /// content's own width was the image's own, give or take, so how much wider the image was drawn changed from run to
 /// run on a busy machine. Opened afresh, the page is ready only once its renderer has painted its frame at this width,
 /// and is opened again at each height it grows to, so it is measured at a height it opened at.
-fn measure_at(browser: &mut Browser, session: &str, options: &mut Capture, width: u32, deadline: Instant) -> Result<Option<Drawn>> {
+pub(super) fn measure_at(
+    browser: &mut Browser,
+    session: &str,
+    options: &mut Capture,
+    width: u32,
+    deadline: Instant,
+) -> Result<Option<Drawn>> {
     // As tall, in the image's pixels, as the page grew to before, at most the tallest page: a card that has grown to its
     // content's height there isn't opened shorter, to grow and open again.
     let grown = f64::from(options.height) * options.zoom;
@@ -310,38 +316,6 @@ fn measure_at(browser: &mut Browser, session: &str, options: &mut Capture, width
     options.grow = grow;
     opened?;
     steady(browser, session, options, deadline)
-}
-
-/// The content measured on the largest page (`raster::largest_page`), at its own size or fitted to that page, as
-/// `needed` measures it: the same page whatever width the image was captured at, so `fit` measures it once for all its
-/// widenings rather than opening the page there again each time (`widest_measure`).
-#[derive(Clone)]
-pub(super) struct Widest {
-    /// The page's URL it was measured at: a widening that asks its renderers to fit the content (`fitted`) measures
-    /// another page.
-    url: String,
-    drawn: Drawn,
-    /// One pixel of its capture, CSS px.
-    pixel: f64,
-}
-
-/// The content measured on the largest page (`Widest`): from `cache` when it holds a measure of the page's URL, else
-/// measured there (`measure_at`) and kept in `cache`. A page that measured nothing isn't kept.
-fn widest_measure(
-    browser: &mut Browser,
-    session: &str,
-    options: &mut Capture,
-    cache: &mut Option<Widest>,
-    deadline: Instant,
-) -> Result<Option<Widest>> {
-    if let Some(widest) = cache.as_ref().filter(|widest| widest.url == options.url) {
-        return Ok(Some(widest.clone()));
-    }
-    let url = options.url.clone();
-    let measured = measure_at(browser, session, options, raster::largest_page(options.scale), deadline)?;
-    let pixel = 1.0 / (options.scale * options.zoom);
-    *cache = measured.map(|drawn| Widest { url, drawn, pixel });
-    Ok(cache.clone())
 }
 
 /// What a hugging card's content needs, when its frame cut it off (see `needed`).
@@ -368,7 +342,7 @@ fn needed(
     browser: &mut Browser,
     session: &str,
     options: &mut Capture,
-    cache: &mut Option<Widest>,
+    cache: &mut Option<reuse::Widest>,
     deadline: Instant,
 ) -> Result<Option<Needed>> {
     let (start, zoom, height) = (options.width, options.zoom, options.height);
@@ -399,7 +373,7 @@ fn needed(
     };
     // Its own size: on the widest page its renderer fits it to that, at most at full size; then measured again on a
     // page just wide enough for every pane's, drawn at a higher density, for a finer measure of its height.
-    let Some(Widest {
+    let Some(reuse::Widest {
         drawn: Drawn {
             frames: widest_frames,
             boxes: widest,
@@ -407,7 +381,7 @@ fn needed(
         },
         pixel: widest_pixel,
         ..
-    }) = widest_measure(browser, session, options, cache, deadline)?.filter(|widest| widest.drawn.boxes.len() == count)
+    }) = reuse::widest_measure(browser, session, options, cache, deadline)?.filter(|widest| widest.drawn.boxes.len() == count)
     else {
         return Ok(None);
     };
@@ -421,16 +395,15 @@ fn needed(
         .map(|(frame, ([widest, _], [opened, _]))| widest.max(*opened) + 4.0 * PADDING - frame[2])
         .fold(0.0, f64::max);
     let probe = ((page + columns * lack).ceil() as u32).clamp(start, raster::largest_page(options.scale));
-    // A probe as wide as the page captured measures the page it captured, only more finely: that measure does instead,
-    // with its pixel's error, rather than opening the same page again.
-    let (probed, probe_pixel) = if probe == start {
-        (opened.clone(), pixel)
-    } else {
-        let Some(Drawn { boxes, .. }) = measure_at(browser, session, options, probe, deadline)?.filter(|drawn| drawn.boxes.len() == count)
-        else {
-            return Ok(None);
-        };
-        (boxes, 1.0 / (options.scale * options.zoom))
+    let captured = reuse::Captured {
+        width: start,
+        boxes: &opened,
+        pixel,
+    };
+    let Some((probed, probe_pixel)) =
+        reuse::probe_measure(browser, session, options, probe, captured, deadline)?.filter(|(boxes, _)| boxes.len() == count)
+    else {
+        return Ok(None);
     };
     let own_pixel = widest_pixel.max(probe_pixel);
     // No page draws the content larger than its own size: where the probe still cuts a pane off or fits it smaller,
@@ -504,7 +477,7 @@ fn widen(
     options: &mut Capture,
     height: u32,
     last: bool,
-    cache: &mut Option<Widest>,
+    cache: &mut Option<reuse::Widest>,
     deadline: Instant,
 ) -> Result<(bool, Option<String>)> {
     if !options.hug {
@@ -555,8 +528,7 @@ fn widen(
     options.zoom = (f64::from(widest) / f64::from(options.width)).min(1.0);
     // The page keeps its layout and draws at a lower density, so `height` stays what the image may be; a card that may
     // grow opens as tall as it grew to here (`reopened_height`), rather than growing there again.
-    let tallest = if options.grow { hugging::tallest_page(options) } else { largest };
-    options.height = ((reopened_height(height, grown, options.grow) / options.zoom).ceil() as u32).min(tallest);
+    options.height = reuse::reopened_page_height(options, height, grown, largest);
     let warning = too_small(options.zoom, fills).then(|| {
         format!(
             "The image draws {projection} at {}% of its size{} to fit {widest} px of width, so its text may be too small \
@@ -574,15 +546,6 @@ fn widen(
 /// such content is drawn at nearly its own size.
 fn too_small(zoom: f64, fills: bool) -> bool {
     fills || zoom < READABLE
-}
-
-/// The height, in the image's pixels, a card captured again wider opens at: `height`, the most the image is as asked
-/// for, or when the card may grow (`Capture::grow`), as tall as it `grown` to at the last width, where its renderer
-/// asked for that height. Opened shorter, it grows there again, and each growth opens the page afresh (`hugging::open`),
-/// which for a large comparison costs seconds; opened taller than its renderer asks for there, the card hugs its
-/// content all the same, and the capture is cropped to it.
-fn reopened_height(height: u32, grown: f64, grow: bool) -> f64 {
-    if grow { f64::from(height).max(grown) } else { f64::from(height) }
 }
 
 /// The least width, CSS px, a card captured again after `given` is: an eighth more, at least 64 px, up to the `largest`
@@ -666,14 +629,6 @@ mod tests {
         assert!(too_small(0.98, true));
         assert!(too_small(0.5, false));
         assert!(!too_small(0.98, false));
-    }
-
-    /// Captured again wider, a card that may grow opens as tall as it grew; one given `--height` keeps it.
-    #[test]
-    fn a_card_captured_again_opens_as_tall_as_it_grew() {
-        assert_eq!(reopened_height(800, 4096.0, true), 4096.0);
-        assert_eq!(reopened_height(800, 600.0, true), 800.0);
-        assert_eq!(reopened_height(800, 4096.0, false), 800.0);
     }
 
     /// Captured again, a card is always wider, up to the widest page.

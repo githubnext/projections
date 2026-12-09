@@ -95,9 +95,11 @@ tries per extractor tries them first.
   (`go-build*`) go in a private `GOTMPDIR` that is removed when the extraction
   ends, even on timeout.
 
-The four-minute default covers most first runs. A large module on a cold build
-cache and a small machine can take longer: set `execution.timeoutMs` (up to
-3600000, an hour) to give it more.
+The ten-minute default is sized for a first run: a large root module
+type-checked with an empty Go build cache on a 2-vCPU runner (the slowest seen
+took about 7 minutes; warm runs take seconds to a minute). A larger one can take
+longer still: set `execution.timeoutMs` (up to 3600000, an hour) to give it
+more.
 
 Source locations are always relative to the repository root, including for a
 module below it. A revision without the module's `go.mod` (before it was added)

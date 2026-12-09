@@ -24,13 +24,14 @@ const latest = (windows: readonly (Window | undefined)[]) =>
  * Where a place's room changes and where its row fades (see `listing-transition.ts`): an arriving row's room opens in the
  * move window of the earliest of its own step and the steps that shift a row after it down (`down`), and it fades in
  * its own step's fade-in; a departing row fades out in its own step and its room closes in the latest such move
- * window (`up`); a moving row's places change over its link's step (`reorderWindows`). A row no step changes uses
- * `fallback` for both.
+ * window (`up`); a moving row's places change over its link's step (`reorderWindows`), or, when no step changes its
+ * link (a row the reorder moved around, at the same place in both), the earliest step that changes a link of the card
+ * (`links`). A row no step changes uses `fallback` for both.
  */
 export function slotWindows(
   slot: RegistrationSlot,
   windowsOf: WindowsOf,
-  shifts: {down: readonly StepWindows[]; up: readonly StepWindows[]},
+  shifts: {down: readonly StepWindows[]; up: readonly StepWindows[]; links: readonly StepWindows[]},
   fallback: Window,
 ): {size?: Window; fade?: Window} {
   const own = windowsOf(slot.row.entry.id)
@@ -42,7 +43,7 @@ export function slotWindows(
     return {size: latest([own?.move, ...shifts.up.map(item => item.move)]) ?? fallback, fade: own?.fadeOut ?? fallback}
   }
   if (slot.kind === 'stays') return {}
-  return reorderWindows(link?.move ?? fallback, slot.kind)
+  return reorderWindows(link?.move ?? earliest(shifts.links.map(item => item.move)) ?? fallback, slot.kind)
 }
 
 /**

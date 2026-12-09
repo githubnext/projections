@@ -61,19 +61,28 @@ export interface RegistrationSlot {
   kind: SlotKind
 }
 
-/** The longest common subsequence of two lists of IDs. */
-function longestCommon(left: readonly string[], right: readonly string[]): string[] {
+/**
+ * The longest common subsequence of two lists of IDs, and of those the one that keeps the most `steady` IDs (a
+ * registration at the same place in both revisions, whose link no step changes): in a reversal `[A, B, C] → [C, B, A]`
+ * B stays and A and C move, each over its own link's step.
+ */
+function longestCommon(left: readonly string[], right: readonly string[], steady: (id: string) => boolean): string[] {
   const width = right.length + 1
+  // Each cell's score: the subsequence's length, then how many steady IDs it keeps, in one number.
+  const weight = left.length + right.length + 1
   const common = Array.from({length: (left.length + 1) * width}, () => 0)
   const at = (i: number, j: number) => common[i * width + j] ?? 0
   for (let i = left.length - 1; i >= 0; i--) {
     for (let j = right.length - 1; j >= 0; j--) {
-      common[i * width + j] = left[i] === right[j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1))
+      const id = left[i] ?? ''
+      const both = id === right[j] ? at(i + 1, j + 1) + weight + (steady(id) ? 1 : 0) : 0
+      common[i * width + j] = Math.max(both, at(i + 1, j), at(i, j + 1))
     }
   }
   const kept: string[] = []
   for (let i = 0, j = 0; i < left.length && j < right.length;) {
-    if (left[i] === right[j]) {
+    const id = left[i] ?? ''
+    if (id === right[j] && at(i, j) === at(i + 1, j + 1) + weight + (steady(id) ? 1 : 0)) {
       kept.push(left[i] ?? '')
       i++
       j++
@@ -103,6 +112,7 @@ export function registrationSlots(before: readonly DiRegistration[], after: read
     longestCommon(
       before.filter(entry => afterById.has(entry.id)).map(entry => entry.id),
       after.filter(entry => beforeById.has(entry.id)).map(entry => entry.id),
+      id => beforeById.get(id)?.position === afterById.get(id)?.position,
     ),
   )
   const slots: RegistrationSlot[] = []

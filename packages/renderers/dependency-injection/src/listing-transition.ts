@@ -152,7 +152,12 @@ export function transitionListing(
       const windows = kind === 'stays' && moved === direction ? timing.windowsOf(row.after?.link) : undefined
       return windows ? [windows] : []
     })
-  const shifts = {down: shifted(1), up: shifted(-1)}
+  // The steps that change any of the card's links (its reorder), for a row moved without its own link changing.
+  const links = places.flatMap(({row}) => {
+    const windows = row.before && row.after ? timing.windowsOf(row.after.link) : undefined
+    return windows ? [windows] : []
+  })
+  const shifts = {down: shifted(1), up: shifted(-1), links}
   const slots = places.flatMap((slot, index): DiTransitionSlot[] => {
     const text = layout.rows[index]
     if (!text) return []

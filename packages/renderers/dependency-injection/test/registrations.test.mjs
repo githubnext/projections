@@ -659,3 +659,38 @@ test('a row paired with a different binding is modified, and says its implementa
   const [renamed] = matchRegistrations([entry('r0', 'A')], [{...entry('r0', 'ARenamed'), implementationId: 'implementation:A'}])
   assert.equal(renamed.status, 'unchanged')
 })
+
+test("a reversal keeps the row at the same place, and moves the others over their own links' steps", () => {
+  const reg = (implementation, position) => ({
+    ...entry(`registration:${implementation}`, implementation),
+    link: `link:${implementation}`,
+    position,
+  })
+  const before = [reg('A', 0), reg('B', 1), reg('C', 2)]
+  const after = [reg('C', 0), reg('B', 1), reg('A', 2)]
+  assert.deepEqual(
+    registrationSlots(before, after).map(slot => [slot.row.entry.implementation, slot.kind]),
+    [
+      ['A', 'moves-from'],
+      ['C', 'moves-to'],
+      ['B', 'stays'],
+      ['C', 'moves-from'],
+      ['A', 'moves-to'],
+    ],
+  )
+  // Only the links whose ordinal changed are scheduled: everything settles by the step's end.
+  const step = stepAt(0.2, [], ['link:A', 'link:C'])
+  assertNeverOverlaps(before, after, [step], 'reversal')
+  const windows = stepWindows(step, new Map())
+  const listing = transitionListing(unitWith(before), unitWith(after), 18, {
+    windowsOf: id => (id === 'link:A' || id === 'link:C' ? windows : undefined),
+    fallback: {time: 0.5, radius: 0.16},
+  })
+  const frames = progress =>
+    rowFrames(listing, true, progress, noop, {window: {time: 0.5, radius: 0.16}, row: 'service:S'}).map(row => [
+      row.entry.implementation,
+      row.dy,
+      row.opacity,
+    ])
+  assert.deepEqual(frames(step.time + step.radius), frames(1))
+})

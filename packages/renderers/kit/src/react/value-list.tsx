@@ -33,7 +33,8 @@ export interface ValueItem {
   /**
    * Paints the item's change in its hue (the default). Turn it off for an item that arrives or leaves with an item
    * already marked around it (a grader of a new stimulus in its Added card), so change colors never nest and the card
-   * keeps its fill: its sign, strike and words still say the change.
+   * keeps its fill: its sign, strike and words still say the change. A modified chip says its old and new values in
+   * words then, not in pills.
    */
   paint?: boolean | undefined
 }
@@ -100,6 +101,19 @@ export function ValueList({
   // In the diff, each item marks its own change at the host's emphasis, even in an unchanged card (whose emphasis is 0).
   const diffEmphasis = useDiffEmphasis()
   const strength = emphasis ?? diffEmphasis
+  /**
+   * A chip's label: a modified item outside a held pane, its old value then its new one, as pills in their hues, or,
+   * unpainted (`paint: false`), in words with the old one struck through (`ValueText`), marking no change inside its
+   * container; any other item, its own value.
+   */
+  const chipLabel = (item: ValueItem): ReactNode => {
+    if (item.change !== 'modified' || item.was === undefined || pane) return own(item)
+    if (item.paint === false) {
+      const side = (value: ReactNode) => (code ? <span {...identifierAttributes}>{breakable(value)}</span> : breakable(value))
+      return <ValueText before={side(item.was)} after={side(item.label)} paint={false} />
+    }
+    return <ValueChange layout="inline" font={code ? 'code' : 'text'} before={item.was} after={item.label} />
+  }
   if (display === 'chips') {
     // Chips wrap in a row, so `layout` and `separator` don't apply; everything else does.
     return (
@@ -110,13 +124,7 @@ export function ValueList({
           return (
             <Chip
               key={item.key}
-              label={
-                change === 'modified' && item.was !== undefined && !pane ? (
-                  <ValueChange layout="inline" font={code ? 'code' : 'text'} before={item.was} after={item.label} />
-                ) : (
-                  own(item)
-                )
-              }
+              label={chipLabel(item)}
               font={code ? 'code' : 'text'}
               change={change}
               sign={sign}

@@ -418,3 +418,22 @@ test('an unpainted item says its change in its sign and words, with no change of
   // A painted item beside them is marked as before.
   assert.match(list, /<ins class="pk-value-mark" data-change="added"/u)
 })
+
+test('an unpainted chip that changed says its old and new values in words, with no pills in their hues', () => {
+  const chips = html(
+    createElement(ValueList, {
+      label: 'Graders',
+      display: 'chips',
+      items: [
+        {key: 'x', label: 'new', was: 'old', change: 'modified', paint: false},
+        {key: 'y', label: 'kept', was: 'held', change: 'modified'},
+      ],
+    }),
+  )
+  const [unpainted, painted] = chips.split('</li>')
+  assert.doesNotMatch(unpainted, /data-change=|pk-change-pill/u)
+  assert.match(unpainted, /<del class="pk-value-mark" data-paint="false"[^>]*><span class="sr-only">was <\/span>.*old.*<\/del>/u)
+  assert.match(unpainted, /<ins class="pk-value-mark" data-paint="false"[^>]*>.*new.*<\/ins>/u)
+  // A painted chip beside it keeps its pills.
+  assert.match(painted, /<del class="pk-change-pill" data-change="removed"/u)
+})

@@ -125,10 +125,11 @@ internal static partial class Composition
             foreach (var parameter in constructor.GetParameters())
             {
                 if (DependencyTarget(parameter, registered) is not { } target) continue;
+                // A dependency is its parameter's name, never its position, and its position is no part of it either:
+                // inserting or reordering parameters adds, removes or changes no other dependency.
                 graph.Link("dependsOn", id, target.Service, parameter.Name ?? parameter.Position.ToString(CultureInfo.InvariantCulture), new()
                 {
                     ["parameter"] = parameter.Name,
-                    ["position"] = parameter.Position,
                     ["collection"] = target.Collection,
                     ["optional"] = parameter.HasDefaultValue,
                 }, "derived");

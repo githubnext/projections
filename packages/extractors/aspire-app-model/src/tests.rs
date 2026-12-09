@@ -409,8 +409,8 @@ fn conditional_compilation_reads_the_branches_symbols_decide() {
     );
     assert_eq!(edges(&empty, "references"), [pair("api", "cloud [A]"), pair("api", "local")]);
     let parents = edges(&branches, "parent");
-    assert_eq!(parents, [pair("db [!A]", "server [!A]"), pair("db [A]", "server [A]")]);
-    assert_eq!(edges(&branches, "references"), [pair("api", "db [!A]"), pair("api", "db [A]")]);
+    assert_eq!(parents, [pair("db [A]", "server [A]"), pair("db [else]", "server [else]")]);
+    assert_eq!(edges(&branches, "references"), [pair("api", "db [A]"), pair("api", "db [else]")]);
     // Nothing reads the branches the symbols rule out, nor every branch of an undecided group.
     let mut every = AppHost::default();
     evaluate(
@@ -419,7 +419,68 @@ fn conditional_compilation_reads_the_branches_symbols_decide() {
         "var builder = DistributedApplication.CreateBuilder(args);\n#if A\nbuilder.AddRedis(\"a\");\n#elif B\nbuilder.AddRedis(\"a\");\n#else\nbuilder.AddRedis(\"a\");\n#endif\n",
     );
     let keys: Vec<&str> = every.resources.keys().map(String::as_str).collect();
-    assert_eq!(keys, ["a [!A && !B]", "a [!A && B]", "a [A]"]);
+    assert_eq!(keys, ["a [A]", "a [B]", "a [else]"]);
+}
+
+#[test]
+fn a_branch_resource_is_keyed_by_its_own_test_whatever_its_siblings() {
+    let keys = |source: &str| {
+        let mut app = AppHost::default();
+        evaluate(
+            &mut app,
+            "AppHost.cs",
+            &format!("var builder = DistributedApplication.CreateBuilder(args);\n{source}"),
+        );
+        app.resources
+            .iter()
+            .map(|(key, resource)| (key.clone(), resource.condition.clone()))
+            .collect::<Vec<_>>()
+    };
+    let owned = |pairs: &[(&str, Option<&str>)]| -> Vec<(String, Option<String>)> {
+        pairs
+            .iter()
+            .map(|(key, condition)| ((*key).to_owned(), condition.map(str::to_owned)))
+            .collect()
+    };
+    let before = keys(
+        "#if UsePostgreSQL\nvar dbserver = builder.AddAzurePostgresFlexibleServer(\"dbserver\");\nvar db = dbserver.AddDatabase(\"Db\");\n#elif UseSqlServer\nvar dbserver = builder.AddAzureSqlServer(\"dbserver\");\nvar db = dbserver.AddDatabase(\"Db\");\n#else\nvar db = builder.AddSqlite(\"Db\");\n#endif\n",
+    );
+    assert_eq!(
+        before,
+        owned(&[
+            ("Db [UsePostgreSQL]", Some("UsePostgreSQL")),
+            ("Db [UseSqlServer]", Some("!UsePostgreSQL && UseSqlServer")),
+            ("Db [else]", Some("!UsePostgreSQL && !UseSqlServer")),
+            ("dbserver [UsePostgreSQL]", Some("UsePostgreSQL")),
+            ("dbserver [UseSqlServer]", Some("!UsePostgreSQL && UseSqlServer")),
+        ])
+    );
+    // Deleting the first branch leaves the survivors' keys alone, dbserver's included though no branch shares its
+    // name now; only their full conditions change.
+    let after = keys(
+        "#if UseSqlServer\nvar dbserver = builder.AddAzureSqlServer(\"dbserver\");\nvar db = dbserver.AddDatabase(\"Db\");\n#else\nvar db = builder.AddSqlite(\"Db\");\n#endif\n",
+    );
+    assert_eq!(
+        after,
+        owned(&[
+            ("Db [UseSqlServer]", Some("UseSqlServer")),
+            ("Db [else]", Some("!UseSqlServer")),
+            ("dbserver [UseSqlServer]", Some("UseSqlServer")),
+        ])
+    );
+    // A nested branch's key leads with its enclosing branches' tests; two `#else`s of different groups that add the
+    // same name are told apart by the later one's full condition.
+    let nested = keys(
+        "#if Cloud\n#if UseRedis\nbuilder.AddRedis(\"cache\");\n#else\nbuilder.AddGarnet(\"cache\");\n#endif\n#endif\n#if Fast\n#else\nbuilder.AddGarnet(\"cache\");\n#endif\n",
+    );
+    assert_eq!(
+        nested,
+        owned(&[
+            ("cache [Cloud / UseRedis]", Some("Cloud && UseRedis")),
+            ("cache [Cloud / else]", Some("Cloud && !UseRedis")),
+            ("cache [else]", Some("!Fast")),
+        ])
+    );
 }
 
 #[test]

@@ -27,6 +27,8 @@ const IDENTITY_VERSIONS: &[(&str, &str)] = &[
     ("cargo-dependencies", "2"),
     // A package's class token is `class:<name>@<package>`; only kept application classes fall back to their file.
     ("nestjs-di", "2"),
+    // A resource from an undecided `#if` branch is `<name> [<its branch's own test>]`, whatever its siblings.
+    ("aspire-app-model", "2"),
 ];
 
 /// A built-in extractor's identity version (see [`IDENTITY_VERSIONS`]).
@@ -416,6 +418,7 @@ mod tests {
         }
         assert_eq!(identity_version("cargo-dependencies"), "2");
         assert_eq!(identity_version("nestjs-di"), "2");
+        assert_eq!(identity_version("aspire-app-model"), "2");
         assert_eq!(identity_version("workspace-dependencies"), "1");
     }
 

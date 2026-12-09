@@ -71,7 +71,9 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   database, database server, cache or storage, `event` for a broker, queue,
   topic or subscription, `setting` for a parameter or connection string and
   `credential` for a secret parameter (an environment or other resource draws
-  none). An icon the **Icon** control names from the card's data comes first.
+  none). An icon the **Icon** control names from the card's data comes first. A
+  conditional resource's `data.condition` is its subtitle, `when <condition>`
+  (`kindSubtitle`), where the **Subtitle** control's field gives none.
 - `infrastructure` presents
   [the infrastructure model](../../../docs/models/infrastructure-model.md)
   (`terraform-infrastructure`, `terraform-modules`, `azure-what-if`) as a

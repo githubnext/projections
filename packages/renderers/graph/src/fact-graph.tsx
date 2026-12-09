@@ -23,9 +23,14 @@ export function FactGraph(
      * whose data names none through the **Icon** control.
      */
     kindIcon?: ((entity: Entity) => SubjectIconName | undefined) | undefined
+    /**
+     * The subtitle the presentation gives a card (an Aspire resource's `when …` condition), for a card whose data
+     * names none through the **Subtitle** control. Pass a stable function.
+     */
+    kindSubtitle?: ((entity: Entity) => string | undefined) | undefined
   },
 ) {
-  const {document, extraControls, kindIcon, ...canvas} = props
+  const {document, extraControls, kindIcon, kindSubtitle, ...canvas} = props
   const {rendererName, declareControls, controls, colorMode} = canvas
   const model = document ?? canvas.model
   const fields = useMemo(() => factFields(model), [model])
@@ -75,6 +80,13 @@ export function FactGraph(
       return value === undefined || value === null || value === '' ? kindIcon(entity) : named(entity)
     }
   }, [facts.icon, kindIcon, icon])
+  // The subtitle the **Subtitle** control's field gives, else the one the presentation gives.
+  const cardSubtitle = useMemo(() => {
+    const chosen = facts.subtitle
+    if (!kindSubtitle) return chosen
+    if (!chosen) return kindSubtitle
+    return (entity: Entity) => chosen(entity) ?? kindSubtitle(entity)
+  }, [facts.subtitle, kindSubtitle])
   // A synthetic card (a collapsed boundary's summary) carries the facts its presentation gives it in its `data`.
   return (
     <GraphCanvas
@@ -83,7 +95,7 @@ export function FactGraph(
       model={graph}
       badges={facts.badges}
       accent={facts.accent}
-      subtitle={facts.subtitle}
+      subtitle={cardSubtitle}
       icon={cardIcon}
       detail={facts.detail ?? canvas.detail}
       relationshipColor={facts.relationshipColor}

@@ -53,6 +53,16 @@ function aspireIcon(entity: Entity): SubjectIconName | undefined {
   return Object.hasOwn(aspireIcons, entity.kind) ? aspireIcons[entity.kind] : undefined
 }
 
+/**
+ * When an Aspire resource applies: the full condition of the conditional compilation branch that adds it
+ * (`data.condition`, `when !UsePostgreSQL && UseSqlServer`), for every conditional resource, since its ID names only
+ * its branch's own test (`db [UseSqlServer]`). A resource no undecided branch adds has none.
+ */
+function aspireCondition(entity: Entity): string | undefined {
+  const condition = entity.data?.condition
+  return typeof condition === 'string' && condition.trim() ? `when ${condition}` : undefined
+}
+
 /** For an architecture large enough to collapse its unchanged boundaries, whether to show them all. */
 const componentsControls = defineControls([
   {
@@ -163,6 +173,7 @@ export function ArchitectureRenderer(props: RendererProps) {
         compound={architectureBoundaryKinds}
         kindLine={kindLine}
         kindIcon={kindIcon}
+        kindSubtitle={aspire ? aspireCondition : undefined}
         prose={entity => (entity.kind === 'collapse' || entity.kind === 'unchanged') && isSynthetic(entity.id)}
         synthetic={isSynthetic}
         syntheticAction={syntheticAction}

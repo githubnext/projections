@@ -160,7 +160,17 @@ an `enforcement` level (`required` or `advisory`), exactly one body and optional
 
 Any body but `must` takes an optional `message`, a CEL expression over
 `violation` (its keys), `item`, `from` and `to`, that replaces the generated
-message. A rule that reports more than 10,000 violations is an error.
+message. A `never` rule's message also reads `path`, the entities from `from` to
+`to` in order (the shortest path, for `reach: transitive`), so it can name the
+hops in its own words:
+
+```yaml
+message: >-
+  prose.code(from.label) + ' reaches the database through '
+  + path.map(entity, prose.code(entity.label)).join(' → ') + '.'
+```
+
+A rule that reports more than 10,000 violations is an error.
 
 ### Violations
 
@@ -179,8 +189,12 @@ for the role each plays in the rule's body:
 Several relationships between one pair are one violation, with each as evidence.
 Every violation carries a message naming its rule, such as:
 
-> `workspace:./packages/example` (`data.path` `packages/example`) has no
-> `layers` row (workspaces-depend-downward).
+> `@acme/example` (`data.path` `packages/example`) has no `layers` row
+> (workspaces-depend-downward).
+
+A generated message names each entity by its label, as people know it, and by
+its ID only where another entity of the extraction has the same label (or it has
+none). Keys and exceptions always use IDs.
 
 ## Exceptions
 

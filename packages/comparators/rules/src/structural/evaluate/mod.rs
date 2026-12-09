@@ -81,6 +81,8 @@ pub struct Subject<'a> {
     relationships: &'a [Value],
     index: HashMap<&'a str, usize>,
     entity_values: Vec<Cel>,
+    /// What a generated message calls each entity: see [`entity_names`].
+    names: Vec<String>,
     scope: Context<'static, 'static>,
     named_entities: RefCell<HashMap<String, Rc<Vec<bool>>>>,
     named_relationships: RefCell<HashMap<String, Rc<Vec<bool>>>>,
@@ -121,6 +123,29 @@ fn and_list(items: &[String]) -> String {
     }
 }
 
+/// What generated messages call each entity: its label, as a person knows it, unless another entity of the
+/// extraction has the same label (or it has none), when its ID, which is unique, tells them apart.
+fn entity_names(entities: &[Value]) -> Vec<String> {
+    let label = |entity: &Value| {
+        entity["label"]
+            .as_str()
+            .map(str::trim)
+            .filter(|label| !label.is_empty())
+            .map(str::to_owned)
+    };
+    let mut counts: HashMap<String, usize> = HashMap::new();
+    for label in entities.iter().filter_map(label) {
+        *counts.entry(label).or_default() += 1;
+    }
+    entities
+        .iter()
+        .map(|entity| match label(entity) {
+            Some(label) if counts[&label] == 1 => label,
+            _ => entity["id"].as_str().unwrap_or_default().to_owned(),
+        })
+        .collect()
+}
+
 impl<'a> Subject<'a> {
     pub fn new(file: &'a RulesFile, extraction: &'a Value, completeness: Completeness) -> Subject<'a> {
         let empty: &'a [Value] = &[];
@@ -158,6 +183,7 @@ impl<'a> Subject<'a> {
             entities,
             relationships,
             index,
+            names: entity_names(entities),
             entity_values,
             scope,
             named_entities: RefCell::default(),
@@ -170,6 +196,11 @@ impl<'a> Subject<'a> {
 impl Subject<'_> {
     pub(super) fn entity_id(&self, index: usize) -> &str {
         self.entities[index]["id"].as_str().unwrap_or_default()
+    }
+
+    /// What a generated message calls an entity: its label, or its ID where labels collide ([`entity_names`]).
+    pub(super) fn entity_name(&self, index: usize) -> &str {
+        &self.names[index]
     }
 
     pub(super) fn ends(&self, relationship: &Value) -> Option<(usize, usize)> {
@@ -252,23 +283,26 @@ impl Subject<'_> {
         }
     }
 
+    /// One violation between a pair of entities. `path` is the entities from `source` to `target` a `never` rule
+    /// found, which its own `message` reads as `path`.
     pub(super) fn pair_violation(
         &self,
         rule: &Rule,
         source: usize,
         target: usize,
         indexes: Vec<usize>,
+        path: Option<&[usize]>,
         message: String,
     ) -> Result<Violation, String> {
         let from = self.entity_id(source).to_owned();
         let to = self.entity_id(target).to_owned();
         let keys = json!({"from": from, "to": to});
-        let message = self.custom_message(
-            rule,
-            &keys,
-            &[("from", &self.entity_values[source]), ("to", &self.entity_values[target])],
-            message,
-        )?;
+        let path = path.map(|path| crate::value::list(path.iter().map(|&node| self.entity_values[node].clone())));
+        let mut variables = vec![("from", &self.entity_values[source]), ("to", &self.entity_values[target])];
+        if let Some(path) = &path {
+            variables.push(("path", path));
+        }
+        let message = self.custom_message(rule, &keys, &variables, message)?;
         Ok(Violation {
             keys,
             message,
@@ -296,7 +330,7 @@ impl Subject<'_> {
         let mut bound: Vec<(&str, &Cel)> = vec![("violation", &violation)];
         bound.extend_from_slice(variables);
         let nulls = Cel::Null;
-        for name in ["item", "from", "to"] {
+        for name in ["item", "from", "to", "path"] {
             if !bound.iter().any(|(bound, _)| *bound == name) {
                 bound.push((name, &nulls));
             }

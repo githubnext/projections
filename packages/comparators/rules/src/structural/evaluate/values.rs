@@ -21,7 +21,7 @@ impl Subject<'_> {
                 None | Some(Value::Null) => Vec::new(),
                 Some(Value::Array(values)) => values.clone(),
                 Some(_) => {
-                    return Err(format!("`{}` of {} is not a list", field.text, code(self.entity_id(index))));
+                    return Err(format!("`{}` of {} is not a list", field.text, code(self.entity_name(index))));
                 }
             };
             let mut reported = false;
@@ -30,7 +30,7 @@ impl Subject<'_> {
                     return Err(format!(
                         "`{}` of {} holds {value}, not a string, number or Boolean",
                         field.text,
-                        code(self.entity_id(index))
+                        code(self.entity_name(index))
                     ));
                 }
                 let offending = match mode {
@@ -46,7 +46,7 @@ impl Subject<'_> {
                 let message = match mode {
                     ValuesMode::NoneOf(listed) => format!(
                         "{} has {} in `{}`, one of {} ({}).",
-                        code(&id),
+                        code(self.entity_name(index)),
                         value_code(&value),
                         field.text,
                         and_list(&listed.iter().map(value_code).collect::<Vec<_>>()),
@@ -54,7 +54,7 @@ impl Subject<'_> {
                     ),
                     ValuesMode::SubsetOf(listed) => format!(
                         "{} has {} in `{}`, outside {} ({}).",
-                        code(&id),
+                        code(self.entity_name(index)),
                         value_code(&value),
                         field.text,
                         and_list(&listed.iter().map(value_code).collect::<Vec<_>>()),

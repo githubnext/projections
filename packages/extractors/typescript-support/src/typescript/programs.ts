@@ -125,7 +125,8 @@ function configurations(
 }
 
 /**
- * The checked programs of the selected configurations (each entry point in its owner's, given `owners`). Each pass builds them
+ * The checked programs of the selected configurations (each entry point in its owner's, given `owners`), and the
+ * root files of all of them (`roots`), built or not (see `only`). Each pass builds them
  * from the loaded texts and loads what the compiler asked for; the passes repeat
  * until resolution settles.
  */
@@ -136,7 +137,12 @@ export async function buildPrograms(
   entryFiles: string[],
   owners?: Map<string, string>,
   adopt = false,
-): Promise<{programs: ts.Program[]; errors: ts.Diagnostic[]}> {
+  only?: string,
+): Promise<{programs: ts.Program[]; errors: ts.Diagnostic[]; roots: string[]}> {
+  // Read alone (`--only`), every selected tsconfig is still parsed, so origins, owners and adoption are the group's,
+  // but only the programs that tsconfig is the origin of are built: the others are what ran out of memory.
+  const origin = only === undefined ? undefined : path.resolve(files.root, only)
+  let roots: string[] = []
   // Loaded texts never change, so each configuration parses (and binds) a file once
   // across resolution passes, as the language service's document registry does.
   // Programs themselves are rebuilt: reusing one would keep its failed resolutions.
@@ -147,8 +153,12 @@ export async function buildPrograms(
   for (let iteration = 0; iteration < 64; iteration++) {
     files.clearRequests()
     diagnostics = []
-    programs = configurations(files, hosts, configs, entryFiles, diagnostics, owners, adopt)
-      .filter(configuration => configuration.roots.length)
+    const all = configurations(files, hosts, configs, entryFiles, diagnostics, owners, adopt).filter(
+      configuration => configuration.roots.length,
+    )
+    roots = all.flatMap(configuration => configuration.roots.map(file => path.resolve(file)))
+    programs = all
+      .filter(configuration => origin === undefined || configuration.origin === origin)
       .map(configuration => {
         const key = JSON.stringify(configuration.options)
         const cache = parsed.get(key) ?? new Map<string, ts.SourceFile>()
@@ -177,7 +187,7 @@ export async function buildPrograms(
     throw new Error('TypeScript module/config resolution exceeded 64 passes; simplify `inputs.tsconfigs` or check dependency cycles')
   }
   // Errors are judged once the public API is known: those in its declarations fail it (`analysisFailure`).
-  return {programs, errors: diagnostics.filter(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error)}
+  return {programs, errors: diagnostics.filter(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error), roots}
 }
 
 /** Unresolved types, each placed relative to the repository (a file outside it by its name), in order of where. */

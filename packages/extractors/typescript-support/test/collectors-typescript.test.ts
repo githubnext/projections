@@ -1332,6 +1332,31 @@ test("`--only` reads one of a group's tsconfigs with the entry points it owns in
   }
   await assert.rejects(collectTypeScript({...spanning, only: 'packages/b/tsconfig.json'}), /can't be read apart/u)
 })
+test("`--only` keeps the group's packages: a solution read alone adds none the group leaves out", async t => {
+  const options = {compilerOptions: {strict: true, module: 'ESNext', moduleResolution: 'Bundler', skipLibCheck: true, types: []}}
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'workspace', private: true}),
+      'packages/a/package.json': JSON.stringify({name: '@acme/a', types: './index.ts'}),
+      'packages/a/tsconfig.json': JSON.stringify({...options, include: ['.']}),
+      'packages/a/index.ts': 'export const alpha = 1',
+      // A package-local solution: no files of its own, referencing another package's project.
+      'packages/s/package.json': JSON.stringify({name: '@acme/s', private: true}),
+      'packages/s/tsconfig.json': JSON.stringify({files: [], references: [{path: '../c'}]}),
+      'packages/c/package.json': JSON.stringify({name: '@acme/c', types: './index.ts'}),
+      'packages/c/tsconfig.json': JSON.stringify({compilerOptions: {...options.compilerOptions, composite: true}, include: ['.']}),
+      'packages/c/index.ts': 'export const gamma = 3',
+    },
+    'typescript-public-api',
+    {tsconfigs: ['packages/a/tsconfig.json', 'packages/s/tsconfig.json']},
+  )
+  const labels = async (only?: string) => (await collectTypeScript({...context, only})).entities.map(entity => entity.label)
+  // Read together, the group's packages are those its tsconfigs are in: `@acme/c`, which the solution reaches, isn't.
+  assert.deepEqual(await labels(), ['alpha'])
+  assert.deepEqual(await labels('packages/a/tsconfig.json'), ['alpha'])
+  assert.deepEqual(await labels('packages/s/tsconfig.json'), [])
+})
 test('actionable diagnostics and missing config/entrypoints fail instead of empty success', async t => {
   await assert.rejects(
     collectTypeScript(await fixture(t, {'index.ts': 'export const x: number = "bad";'}, 'typescript-public-api')),

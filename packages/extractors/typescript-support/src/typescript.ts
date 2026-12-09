@@ -4,7 +4,7 @@ import type {Extraction, Json} from './types.js'
 import {selectTypeScript} from './compiler.js'
 import {loadTypeScript, startDirectory} from './toolchain.js'
 import {code, inputs} from './typescript/model.js'
-import {OwnsNoEntryPoints, projectFor} from './typescript/project.js'
+import {AddsNothingAlone, projectFor} from './typescript/project.js'
 import {extraction, type ExtractorContext} from './shared.js'
 import {publicApi} from './typescript/api.js'
 
@@ -22,8 +22,8 @@ export async function collectTypeScript(context: ExtractorContext): Promise<Warn
   try {
     return publicApi(await projectFor(context))
   } catch (error) {
-    // A package of a group read alone that owns none of its entry points has no API of its own.
-    if (error instanceof OwnsNoEntryPoints) return extraction('api/v0', [], [], {ecosystem: 'typescript'})
+    // A tsconfig of a group read alone that holds none of its API adds nothing to it.
+    if (error instanceof AddsNothingAlone) return extraction('api/v0', [], [], {ecosystem: 'typescript'})
     throw error
   }
 }

@@ -47,9 +47,16 @@ function parse(files: SourceFiles, {file, directory, text}: Manifest): Package {
  * monorepo's unrelated packages and fixtures neither contribute exports nor
  * need unique names, and only the API packages' manifests are parsed. Without
  * entry points, a package's own tsconfig selects only that package, even when
- * it includes another's sources.
+ * it includes another's sources. `allRoots`, the roots of programs not built
+ * (a group read one tsconfig at a time), take part in that choice.
  */
-export function apiPackages(files: SourceFiles, programs: ts.Program[], entryFiles: string[], configs: string[]): Package[] {
+export function apiPackages(
+  files: SourceFiles,
+  programs: ts.Program[],
+  entryFiles: string[],
+  configs: string[],
+  allRoots?: readonly string[],
+): Package[] {
   const candidates = manifests(files)
   const ownerOf = (relative: string): Manifest | undefined =>
     candidates.find(item => !item.directory || relative === item.directory || relative.startsWith(`${item.directory}/`))
@@ -60,7 +67,8 @@ export function apiPackages(files: SourceFiles, programs: ts.Program[], entryFil
     ...entryFiles.map(file => path.resolve(files.root, file)),
   ])
   // A solution tsconfig in a package directory (`"files": []`) owns none of the roots: its references are the API.
-  const owners = [...rootFiles].map(file => ownerOf(slash(path.relative(files.root, file))))
+  // Of a group read one tsconfig at a time, that is decided on all the group's roots (`allRoots`), as read together.
+  const owners = [...(allRoots ?? rootFiles)].map(file => ownerOf(slash(path.relative(files.root, file))))
   const selected = only && owners.some(pkg => pkg && only.has(pkg)) ? only : undefined
   const packages: Package[] = []
   const parsed = new Set<Manifest>()

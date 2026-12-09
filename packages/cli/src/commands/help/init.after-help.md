@@ -30,4 +30,7 @@ as in CI. Commit the copy. projections doctor warns about a file: path that is
 absolute or leads out of the repository. A development build copied out of its
 clone has neither, and no release has its version's package: init stops before
 writing anything and asks for npm pack --workspace packages/sdk in that clone
-and PROJECTIONS_RENDERER_PACKAGES.
+and PROJECTIONS_RENDERER_PACKAGES. When a renderer's SDK isn't this CLI's, check
+and doctor name the matching tarball to copy into its vendor/ and install: the
+one in PROJECTIONS_RENDERER_PACKAGES, else one shipped in a packages directory
+beside the projections executable, else the release's, else the clone's pack.

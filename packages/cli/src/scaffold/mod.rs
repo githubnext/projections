@@ -21,13 +21,16 @@ use std::{
 pub use crate::skill::authoring_guide;
 pub use package::{
     CHECKOUT_TARBALL, PackageSource, RENDERER_PACKAGE, RENDERER_PACKAGES_VARIABLE, VENDOR_DIRECTORY, file_specifier,
-    machine_specific_dependency, packages_directory_set, release_tarball, renderer_package_problems, renderer_package_version, sdk_source,
+    machine_specific_dependency, packages_directory_set, release_tarball, renderer_package_problems, renderer_package_version,
     source_checkout, unreleased_sdk, version_mismatch,
 };
 #[cfg(test)]
 use package::{checkout_for, local_tarball};
 use parts::Draft;
 
+pub use matching_sdk::{Install, LocalSdk, MatchingSdk, SHIPPED_PACKAGES, matching_sdk, this_matching_sdk};
+
+mod matching_sdk;
 mod package;
 mod parts;
 mod sources;

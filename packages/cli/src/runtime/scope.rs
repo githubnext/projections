@@ -10,8 +10,9 @@ use globset::{Glob, GlobBuilder, GlobMatcher};
 /// The characters that make a scope's path a glob, as relevance hints write them.
 const GLOB_CHARACTERS: &[char] = &['*', '?', '[', '{'];
 
-/// What a scope whose globs match nothing in a revision names there: a path no revision holds, so every reader of the
-/// scope reads nothing. An empty list of paths would read as no scope, the whole revision, to Git's pathspecs.
+/// What a scope whose globs match nothing in a revision names there, unless the revision holds it ([`nothing`]): a path
+/// no reader finds, so every reader of the scope reads nothing. An empty list of paths would read as no scope, the
+/// whole revision, to Git's pathspecs.
 pub const NOTHING: &str = ".projections-scope-matches-nothing";
 
 /// Whether a scope's path is a glob rather than a file or directory.
@@ -39,15 +40,30 @@ pub fn within(scope: &[String], path: &str) -> bool {
     scope.iter().any(|entry| within_entry(entry, path))
 }
 
-/// Whether `path` is within one scope entry: see [`within`].
+/// Whether `path` is within one scope entry, as the path it names (a built-in's inferred `db/[tenant]/schema.prisma`
+/// is one), else as a glob: see [`within`].
 fn within_entry(entry: &str, path: &str) -> bool {
-    if !is_glob(entry) {
-        return entry.is_empty() || path == entry || path.strip_prefix(entry).is_some_and(|rest| rest.starts_with('/'));
+    if inside(entry, path) {
+        return true;
     }
-    let Some(matcher) = matcher(entry) else {
+    let Some(matcher) = matcher(entry).filter(|_| is_glob(entry)) else {
         return false;
     };
     matcher.is_match(path) || path.match_indices('/').any(|(at, _)| matcher.is_match(&path[..at]))
+}
+
+/// Whether `path` is `entry` or inside it, both taken as the paths they name.
+fn inside(entry: &str, path: &str) -> bool {
+    entry.is_empty() || path == entry || path.strip_prefix(entry).is_some_and(|rest| rest.starts_with('/'))
+}
+
+/// [`NOTHING`], or, should a revision hold a path by that name, a longer one it doesn't.
+fn nothing(files: &[String]) -> String {
+    let mut name = NOTHING.to_owned();
+    while files.iter().any(|file| inside(&name, file)) {
+        name.push('-');
+    }
+    name
 }
 
 /// `scope` as the paths a revision whose files are `files` (repository-relative) holds: its files and directories as
@@ -55,9 +71,14 @@ fn within_entry(entry: &str, path: &str) -> bool {
 /// rather than file by file. Sorted, each once; a path inside another left out. A glob that matches nothing adds
 /// nothing, so a scope whose globs all do is [`NOTHING`]: the extractor reads nothing, never everything.
 pub fn expand(scope: &[String], files: &[String]) -> Vec<String> {
-    let mut paths: Vec<String> = scope.iter().filter(|entry| !is_glob(entry)).cloned().collect();
-    for glob in scope.iter().filter(|entry| is_glob(entry)) {
-        let Some(matcher) = matcher(glob) else { continue };
+    let mut paths: Vec<String> = Vec::new();
+    for entry in scope {
+        // A path that looks like a glob but names what the revision holds is that path, as one a built-in infers.
+        if !is_glob(entry) || files.iter().any(|file| inside(entry, file)) {
+            paths.push(entry.clone());
+            continue;
+        }
+        let Some(matcher) = matcher(entry) else { continue };
         for file in files {
             // The outermost directory holding it that matches, else the file itself.
             let directory = file
@@ -69,15 +90,15 @@ pub fn expand(scope: &[String], files: &[String]) -> Vec<String> {
             }
         }
     }
-    paths.sort();
-    paths.dedup();
-    let outermost: Vec<String> = paths
+    let held: std::collections::BTreeSet<String> = paths.into_iter().collect();
+    // A path inside another is the other's: one of its directories is held too.
+    let outermost: Vec<String> = held
         .iter()
-        .filter(|path| !paths.iter().any(|other| other != *path && within_entry(other, path)))
+        .filter(|path| !path.match_indices('/').any(|(at, _)| held.contains(&path[..at])))
         .cloned()
         .collect();
     if outermost.is_empty() {
-        return vec![NOTHING.to_owned()];
+        return vec![nothing(files)];
     }
     outermost
 }
@@ -132,6 +153,21 @@ mod tests {
         // A glob that matches nothing reads nothing; a path inside another is the other's.
         assert_eq!(expand(&strings(&["**/*.kt"]), &files), [NOTHING]);
         assert_eq!(expand(&strings(&["src", "src/*.ts"]), &files), strings(&["src"]));
+        // Paths it resolves to are taken as named, brackets and all: `src/[id]` holds nothing of `src/i`.
+        let routes = strings(&["src/[id]/page.tsx", "src/i/page.tsx", "db/[tenant]/schema.prisma"]);
+        assert_eq!(
+            expand(&strings(&["src/*/page.tsx"]), &routes),
+            strings(&["src/[id]/page.tsx", "src/i/page.tsx"])
+        );
+        // A path a built-in infers is the path it names, though it reads as a glob.
+        assert_eq!(
+            expand(&strings(&["db/[tenant]/schema.prisma"]), &routes),
+            strings(&["db/[tenant]/schema.prisma"])
+        );
+        assert!(within(&strings(&["db/[tenant]/schema.prisma"]), "db/[tenant]/schema.prisma"));
+        // Matching nothing names a path the revision doesn't hold.
+        let held = strings(&[NOTHING]);
+        assert_eq!(expand(&strings(&["**/*.kt"]), &held), [format!("{NOTHING}-")]);
     }
 
     #[test]

@@ -185,10 +185,16 @@ impl Runner {
                 hasher.update(b"\0");
             }
         }
-        for path in revision.scope(definition).unwrap_or_default() {
-            let object = self
-                .git_text(&root, &["rev-parse", "--verify", "--quiet", &format!("{tree}:{path}")])
-                .unwrap_or_else(|_| "absent".into());
+        let paths = revision.scope(definition).unwrap_or_default();
+        // Every path's object in one Git process, however many a glob matched: `<object> <type> <size>`, or `missing`.
+        let queries: String = paths.iter().map(|path| format!("{tree}:{path}\n")).collect();
+        let found = self.git(&root, &["cat-file", "--batch-check"], Some(queries.as_bytes()), super::MAX_BYTES)?;
+        let found = String::from_utf8_lossy(&found);
+        for (path, line) in paths.iter().zip(found.lines()) {
+            let object = match line.split_once(' ') {
+                Some((object, kind)) if !kind.ends_with("missing") => object,
+                _ => "absent",
+            };
             hasher.update(path.as_bytes());
             hasher.update(b"=");
             hasher.update(object.as_bytes());

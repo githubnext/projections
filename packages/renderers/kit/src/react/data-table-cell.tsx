@@ -103,3 +103,8 @@ export function CellChange<T>({row, column, toned}: {row: TableRow<T>; column: D
     />
   )
 }
+
+/** A cell's mark when its column's content wraps within it (`DataTableColumn.wrap`): its `data-wrap` (table.css). */
+export function wrapMark(column: {wrap?: boolean | undefined}): {'data-wrap'?: ''} {
+  return column.wrap === true ? {'data-wrap': ''} : {}
+}

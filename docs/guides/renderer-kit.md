@@ -320,7 +320,6 @@ Two companion pages cover the rest of the kit:
 
 - [Renderer kit: graph canvas and geometry](renderer-kit-graphs.md) covers
   `GraphCanvas`, ELK layout, edge routing, splines, and arrowheads.
-- [Renderer kit: tables](renderer-kit-tables.md) covers `DataTable`.
 - [Renderer kit components](renderer-kit-components.md) covers presentation
   helpers, item rings, layout primitives, and data tables.
 

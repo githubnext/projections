@@ -3,7 +3,7 @@
 //! and states the rules it reads a package's manifest by for callers that
 //! don't run it ([`manifest`]).
 
-use anyhow::{Result, anyhow, ensure};
+use anyhow::{Result, ensure};
 use projections_extractor_sdk::{Context, Failure, MAX_REQUEST_BYTES, execute_reporting, parse_json};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -142,6 +142,30 @@ fn cgroup_limit_mib(read: impl Fn(&str) -> Option<String>) -> Option<u64> {
     limits.into_iter().min()
 }
 
+/// A helper that ran out of heap: what makes the program smaller or gives Node more. Callers that can make the program
+/// smaller themselves, as a grouped extraction can by reading one package at a time, recognise it with
+/// [`is_out_of_memory`].
+#[derive(Debug)]
+pub struct OutOfMemory;
+
+impl std::fmt::Display for OutOfMemory {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(
+            "The TypeScript program ran out of memory: Node.js reached its heap limit loading and checking it. \
+             Select a tsconfig that includes only this package's sources (inputs.tsconfig), or name its entry points \
+             (inputs.entrypoints) so the program holds only what they import. Or give Node more memory: set NODE_OPTIONS \
+             to --max-old-space-size=<MiB> and list NODE_OPTIONS in the definition's execution.environment",
+        )
+    }
+}
+
+impl std::error::Error for OutOfMemory {}
+
+/// Whether an extraction failed because the helper ran out of heap ([`OutOfMemory`]).
+pub fn is_out_of_memory(error: &anyhow::Error) -> bool {
+    error.downcast_ref::<OutOfMemory>().is_some()
+}
+
 /// Node stops a helper that runs out of heap with an abort and a garbage collector trace, which reads like a crash: the
 /// error says it ran out of memory instead, and what makes the program smaller or gives Node more.
 fn out_of_memory(error: anyhow::Error) -> anyhow::Error {
@@ -152,12 +176,7 @@ fn out_of_memory(error: anyhow::Error) -> anyhow::Error {
     if !heap {
         return error;
     }
-    anyhow!(
-        "The TypeScript program ran out of memory: Node.js reached its heap limit loading and checking it. \
-         Select a tsconfig that includes only this package's sources (inputs.tsconfig), or name its entry points \
-         (inputs.entrypoints) so the program holds only what they import. Or give Node more memory: set NODE_OPTIONS \
-         to --max-old-space-size=<MiB> and list NODE_OPTIONS in the definition's execution.environment"
-    )
+    anyhow::Error::new(OutOfMemory)
 }
 
 /// The request with only the declared `tsconfig`, `tsconfigs` and `entrypoints`
@@ -349,6 +368,7 @@ mod tests {
             })
         };
         let trace = "<--- Last few GCs --->\n[1:0x1]    25000 ms: Mark-Compact 4000.1 (4100.0) -> 3990.2 (4101.0) MB\n\nFATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\n";
+        assert!(is_out_of_memory(&out_of_memory(failure(trace))));
         let message = format!("{:#}", out_of_memory(failure(trace)));
         assert!(message.starts_with("The TypeScript program ran out of memory"), "{message}");
         assert!(

@@ -159,6 +159,13 @@ deep. Separate programs with different compiler options do not reconcile
 divergent interpretations of the same source. Project-reference builds are not
 run.
 
+A grouped definition (`inputs.tsconfigs` with several packages, as
+`projections explore` proposes) that runs out of Node's heap at a revision is
+read again one package at a time: each tsconfig with the entry point maps it
+owns (the nearest tsconfig above them, else the first), and the extractions are
+merged, every entity and relationship once, with a limitation saying so. A
+package that runs out of heap alone fails with an error naming its tsconfig.
+
 Each declaration also carries `data.contract`, its
 [language-neutral contract facts](../../../docs/reference/schemas/api.md#contract):
 its kind of declaration (with TypeScript's word for it as `term`, such as

@@ -4345,8 +4345,9 @@ A cell's value, as a column reads it from one version of a row: what it sorts by
 textBreaks(text: string): Array<number>
 ```
 
-Where `text` may break across lines, as indices a new line may start at, in order: after a space or one of
-`, . _ / - :` (after a run of them, so `::` and `__` stay whole, and never right before a closing `)` or `]`), before
+Where `text` may break across lines, as indices a new line may start at, in order: after a space or line break,
+whatever follows it; after one of `, . _ / - :` (after a run of them, so `::` and `__` stay whole, and never right
+before a closing `)` or `]`); before
 a capital that starts a word inside a camelCase or PascalCase identifier (`order|Service`, `HTTP|Server`, but
 `IClock` whole), and before a `(`, `[` or `<` that opens an argument list, index or generic after a name
 (`categorize|(transactions)`, `List|<Order>`, `items|[0]`). Nowhere else: a line never breaks inside a word, and a

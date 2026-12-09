@@ -1554,7 +1554,11 @@ fn each_projection_samples_the_changes_that_touch_it_and_is_judged_by_both_rates
         files: vec![Vec::new(); 10],
         held: 10,
     };
-    let touched = |hits: Vec<bool>| super::sample::Touched { hits, hinted: false };
+    let touched = |hits: Vec<bool>| super::sample::Touched {
+        hits,
+        hinted: false,
+        reachable: Vec::new(),
+    };
     let touched = std::collections::HashMap::from([
         ("busy".to_owned(), touched(vec![true; 10])),
         ("some".to_owned(), touched((0..10).map(|index| index % 3 == 0).collect())),
@@ -1645,7 +1649,7 @@ fn a_projection_none_of_whose_changes_could_be_judged_is_unknown_never_quiet() {
 }
 
 #[test]
-fn a_projection_reads_its_scope_else_its_relevance_hints_else_anywhere() {
+fn a_projection_reads_its_relevance_hints_else_its_scope_else_its_default_hints_else_anywhere() {
     use super::footprint::{Footprint, footprint};
     let definition = |extractor: serde_json::Value, inputs: serde_json::Value| json!({"id": "x", "extractor": extractor, "inputs": inputs});
     let builtin = |extractor: &str, inputs: serde_json::Value| definition(json!(extractor), inputs);
@@ -1815,13 +1819,47 @@ fn a_projection_reads_its_scope_else_its_relevance_hints_else_anywhere() {
     let mut schema = builtin("rails-schema", json!({"schema": "db/schema.rb"}));
     schema["relevance"] = json!(["db", "app/models/*.rb"]);
     assert_eq!(touching(&schema, &rails), ["db/schema.rb", "app/models/user.rb"]);
-    // Scope still wins over hints.
+    // A definition's own hints steer its sample even with a scope, which bounds what it can read: lobsters'
+    // `user-lifecycle` reads all of `app` and `lib`, but changes with its model and login controller.
+    let mut lifecycle = definition(json!({"command": ["ruby", "extract.rb"]}), json!({}));
+    lifecycle["execution"] = json!({"scope": ["app", "lib"]});
+    lifecycle["relevance"] = json!(["app/models/user.rb", "app/controllers/login_controller.rb"]);
+    let hinted = footprint(&lifecycle);
+    assert!(matches!(hinted, Footprint::Hints(_, Some(ref scope)) if scope == &["app", "lib"]));
+    assert_eq!(
+        touching(&lifecycle, &["app/models/user.rb", "app/models/post.rb", "README.md"]),
+        ["app/models/user.rb"]
+    );
+    // Its sample outside the hints is drawn from the changes its scope can see.
+    assert!(hinted.reachable(&["app/models/post.rb".to_owned()]));
+    assert!(!hinted.reachable(&["README.md".to_owned()]));
+    // A built-in's default hints don't: its scope comes first.
+    schema.as_object_mut().unwrap().remove("relevance");
     schema["execution"] = json!({"scope": ["db/schema.rb"]});
     assert!(matches!(footprint(&schema), Footprint::Scope(_)));
+    // A scope's globs are matched as they name files or directories, a new one included.
+    let mut gradle = definition(json!({"command": ["./extract"]}), json!({}));
+    gradle["execution"] = json!({"scope": ["settings.gradle.kts", "**/build.gradle.kts", "packages/**/tasker/trigger"]});
+    assert_eq!(
+        touching(
+            &gradle,
+            &[
+                "settings.gradle.kts",
+                "feature/new/build.gradle.kts",
+                "feature/new/src/A.kt",
+                "packages/mail/tasker/trigger/run.ts"
+            ]
+        ),
+        [
+            "settings.gradle.kts",
+            "feature/new/build.gradle.kts",
+            "packages/mail/tasker/trigger/run.ts"
+        ]
+    );
     // Hints that all leave the repository still hint, and no change in it touches them.
     let mut beyond = builtin("go-dependencies", json!({}));
     beyond["relevance"] = json!(["../shared/**"]);
-    assert!(matches!(footprint(&beyond), Footprint::Hints(_)));
+    assert!(matches!(footprint(&beyond), Footprint::Hints(..)));
     assert!(touching(&beyond, &["go.mod", "shared/a.go"]).is_empty());
     // What inputs name is matched as they mean it: a literal `[id]` directory, an SDK glob's `[` and `{`.
     let routes = ["src/app/[id]/page.tsx", "src/app/i/page.tsx", "lib/{a}/x.rs"];
@@ -1929,14 +1967,32 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
             Touched {
                 hits: hits.clone(),
                 hinted: true,
+                reachable: Vec::new(),
             },
         ),
-        ("scoped".to_owned(), Touched { hits, hinted: false }),
+        (
+            "scoped".to_owned(),
+            Touched {
+                hits,
+                hinted: false,
+                reachable: Vec::new(),
+            },
+        ),
         (
             "missed".to_owned(),
             Touched {
                 hits: vec![false; 30],
                 hinted: true,
+                reachable: Vec::new(),
+            },
+        ),
+        (
+            // Hinted within a scope only the last change touches besides its hints.
+            "bounded".to_owned(),
+            Touched {
+                hits: vec![false; 30],
+                hinted: true,
+                reachable: (0..30).map(|index| index == 29).collect(),
             },
         ),
     ]);
@@ -1957,6 +2013,8 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
     assert_eq!(sampling.samples["scoped"].commits.len(), 5);
     // Touching no change, a hinted projection still checks its hints on some.
     assert_eq!(sampling.samples["missed"].commits.len(), 1);
+    // Within a scope, only from the changes it can see.
+    assert_eq!(sampling.samples["bounded"].commits, [commits[29].clone()]);
     // The changes outside its hints are one for every ten it sampled, not for every ten it might have: with --last
     // 100, the 10 that touch it take one, and the one that touches none of them still one.
     let wide = Sampling::new(&pool, &touched, 100);

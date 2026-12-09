@@ -373,12 +373,20 @@ the log.
 By default, an extraction depends on the entire revision—or, for a
 [nested project](#nested-projects), on the project's own directory—which is
 always safe. To narrow that dependency set, declare `execution.scope` with
-project-relative file and directory paths (not globs; `.` means the project
-itself, and `../` widens a nested project's scope beyond it):
+project-relative files, directories and globs (`.` means the project itself, and
+`../` widens a nested project's scope beyond it):
 
 ```json
-"execution": {"scope": ["api", "package.json"]}
+"execution": {"scope": ["api", "package.json", "adapters/*/package.json", "**/build.gradle.kts"]}
 ```
+
+A glob (`*` within a path segment, `**` across them) names what it matches in
+each revision: the runner resolves it against that revision's own files, so a
+matching file or directory added later is in scope, and everything below names
+those paths (`repository.scope`, a sparse workspace, `check`'s copy and the
+cache key), whichever SDK an extractor bundles. A directory a glob matches holds
+everything in it, as `packages/features/**/tasker/trigger` does. A glob that
+matches nothing reads nothing.
 
 A few built-ins infer a default scope from their inputs: `github-actions-jobs`
 scopes to its `workflowPath`, `prisma-schema` to the `schema`, `schemas`, or

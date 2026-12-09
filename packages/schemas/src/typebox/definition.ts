@@ -274,11 +274,15 @@ export const DefinitionSchema = define(
           reproducibility: Type.Optional(ReproducibilityLevel),
           determinism: Type.Optional(DeterminismClass),
           scope: Type.Optional(
-            Type.Array(Type.String({minLength: 1, maxLength: 1024, pattern: '^[^/*?\\[\\\\]([^*?\\[\\\\]*[^/*?\\[\\\\])?/?$'}), {
+            Type.Array(Type.String({minLength: 1, maxLength: 1024, pattern: '^[^/\\\\]([^\\\\]*[^/\\\\])?/?$'}), {
               minItems: 1,
               maxItems: 100,
               description:
-                "Files and directories the extractor reads, not globs, relative to the definition's project: `.` is the project itself, and leading `../` segments widen a nested project's scope beyond it. Optional and enforced where reads are mediated; the default is the whole repository, or a nested project's own directory.",
+                'Files, directories and globs the extractor reads, relative to the definition’s project, such as `["package.json", "adapters/*/package.json", "**/build.gradle.kts"]`: ' +
+                '`*` within a path segment, `**` across them, and a directory (or one a glob matches) holds everything in it. ' +
+                'Each revision’s own files resolve the globs, so a matching file or directory added later is in scope. ' +
+                '`.` is the project itself, and leading `../` segments widen a nested project’s scope beyond it. ' +
+                'Optional and enforced where reads are mediated; the default is the whole repository, or a nested project’s own directory.',
             }),
           ),
           buildOutputs: Type.Optional(
@@ -324,7 +328,9 @@ export const DefinitionSchema = define(
               'Globs, relative to the definition\'s project, naming the files whose changes may change what it shows, such as `["db/schema.rb", "config/routes.rb"]`: `*` within a path segment, `**` across them, and a directory holds everything in it. Leading `../` segments reach beyond a nested project. ' +
               'Soft hints, never a boundary: they never limit what the extractor reads, an extraction never fails because they are wrong, and CI never skips extracting because of them. ' +
               'A sweep (`projections explore --sweep`) samples the changes that touch them, and a few that touch none of them, so a hint that misses files the projection reads shows. ' +
-              "`execution.scope`, when set, is what the extractor reads, so a sweep samples by it instead. Omitted, a built-in extractor's default for its inputs applies (`projections extractor list --json` shows each one's `relevance`), and a custom extractor may read any file. " +
+              'They steer a sweep even when `execution.scope` is set: the scope is what the extractor may read, these are where its changes usually come from, ' +
+              'and the changes sampled outside them are drawn from those the scope can see. ' +
+              "Omitted, a projection with a scope is sampled by its scope, a built-in extractor's default for its inputs applies (`projections extractor list --json` shows each one's `relevance`), and a custom extractor may read any file. " +
               'Extractions, comparisons and their definition digest ignore it.',
           },
         ),

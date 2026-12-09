@@ -73,8 +73,9 @@ Execution settings control caching and what files an extractor depends on:
   reproducible class, never a more reproducible one. See
   [determinism and authority](../models/domain-model/extension-points.md#determinism-and-authority).
 - `execution.scope` optionally narrows what the extractor depends on to specific
-  files and directories (not globs; `.` means the project itself), or widens a
-  nested project's scope beyond its directory using `../` paths. See the
+  files, directories and globs (`adapters/*/package.json`,
+  `**/build.gradle.kts`; `.` means the project itself), or widens a nested
+  project's scope beyond its directory using `../` paths. See the
   [runner](../runner/execution.md#scopes) docs for details.
 - `execution.buildOutputs` names files an earlier build step produces rather
   than files the repository tracks, as globs relative to the project, such as
@@ -98,14 +99,18 @@ they never limit what the extractor reads, an extraction never fails because
 they're wrong, and CI never skips extracting because of them.
 `projections explore --sweep` samples each projection's changes from those that
 touch them, plus one in ten (at least one) from those that don't; when one of
-those changes the projection, the sweep says its hints miss files it reads. A
-projection with `execution.scope` is sampled by its scope instead. Without
-`relevance`, a built-in extractor's default for its inputs applies
-(`projections extractor view <id>` lists it), and `projections explore` writes
-that default into each definition it proposes, so you can tune it; a custom
-extractor without it is swept on every change. Like `presentation`, it never
-changes an extraction or a comparison, and it's left out of the definition
-digest.
+those changes the projection, the sweep says its hints miss files it reads. They
+steer the sweep even when the definition has an `execution.scope`: the scope
+says what the extractor may read, and `relevance` where its changes usually come
+from, so a projection that must read all of `app` but changes with two files is
+sampled by those two, and the changes it samples outside them are drawn from
+those that touch its scope. Without `relevance`, a projection with
+`execution.scope` is sampled by its scope, and a built-in extractor's default
+for its inputs applies (`projections extractor view <id>` lists it), and
+`projections explore` writes that default into each definition it proposes, so
+you can tune it; a custom extractor without it is swept on every change. Like
+`presentation`, it never changes an extraction or a comparison, and it's left
+out of the definition digest.
 
 `$schema` optionally names the definition schema,
 `"https://schemas.projections.githubnext.com/definition/v0.json"`, so editors

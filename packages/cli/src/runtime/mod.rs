@@ -28,6 +28,7 @@ mod placement;
 mod portable;
 pub(crate) mod process;
 mod revision;
+pub mod scope;
 pub mod sizes;
 mod stale_outputs;
 mod temporary;

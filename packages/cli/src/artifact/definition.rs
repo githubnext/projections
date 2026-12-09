@@ -329,9 +329,12 @@ pub fn build_outputs(value: &Value) -> Result<Value> {
     Ok(value.clone())
 }
 
-/// A scope: 1–100 files or directories relative to the project, `/`-separated,
-/// normalized without a trailing slash, sorted and unique. `.` is the project
-/// itself, and leading `..` segments widen it beyond a nested project.
+/// A scope: 1–100 files, directories or globs relative to the project,
+/// `/`-separated, normalized without a trailing slash, sorted and unique. `.` is
+/// the project itself, and leading `..` segments widen it beyond a nested
+/// project. A glob (`*` and `?` within a segment, `**` across them, `[…]` and
+/// `{a,b}`) names what it matches in each revision
+/// ([`crate::runtime::scope`]).
 pub fn scope(value: &Value) -> Result<Value> {
     let paths = value.as_array().context("execution.scope must be an array of project paths")?;
     ensure!((1..=100).contains(&paths.len()), "execution.scope lists 1-100 paths");
@@ -347,9 +350,9 @@ pub fn scope(value: &Value) -> Result<Value> {
             !path.is_empty()
                 && path.len() <= 1024
                 && !path.starts_with('/')
-                && !path.contains(['\\', '\0', '*', '?', '['])
+                && crate::runtime::scope::valid(path)
                 && (path == "." || super::values::project_relative(path)),
-            "execution.scope paths are files or directories relative to the project (`.` is the project; `../` leaves it), not globs: {path}"
+            "execution.scope paths are files, directories or valid globs relative to the project (`.` is the project; `../` leaves it): {path}"
         );
         normalized.insert(path.to_owned());
     }

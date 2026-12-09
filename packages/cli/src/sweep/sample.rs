@@ -200,6 +200,9 @@ pub struct Touched {
     /// Whether its relevance hints told them ([`Footprint::Hints`]), so its sample also takes a few changes that
     /// touch none of them ([`outside`]).
     pub hinted: bool,
+    /// Whether each change of the pool could change it at all, in the pool's order: one that touches its scope, when
+    /// it has one ([`Footprint::reachable`]). Its sample outside its hints is drawn only from these. Empty means all.
+    pub reachable: Vec<bool>,
 }
 
 /// Which changes of `pool` touch what each of `ids` reads ([`footprint`]), by the working tree's definition of it
@@ -217,7 +220,8 @@ pub fn touching(pool: &Pool, ids: &[String], candidates: &[Value], definitions: 
             let footprint = definition.map_or(Footprint::Anywhere, footprint);
             let touched = Touched {
                 hits: pool.files.iter().map(|files| footprint.touched(files)).collect(),
-                hinted: matches!(footprint, Footprint::Hints(_)),
+                hinted: matches!(footprint, Footprint::Hints(..)),
+                reachable: pool.files.iter().map(|files| footprint.reachable(files)).collect(),
             };
             (id.clone(), touched)
         })
@@ -275,8 +279,12 @@ impl Sampling {
             .iter()
             .map(|(id, touched)| {
                 let (mut touching, mut untouched) = (Vec::new(), Vec::new());
-                for (commit, hit) in pool.commits.iter().zip(touched.hits.iter().copied()) {
-                    if hit { &mut touching } else { &mut untouched }.push(commit);
+                for (index, (commit, hit)) in pool.commits.iter().zip(touched.hits.iter().copied()).enumerate() {
+                    if hit {
+                        touching.push(commit);
+                    } else if touched.reachable.get(index).copied().unwrap_or(true) {
+                        untouched.push(commit);
+                    }
                 }
                 let count = touching.len();
                 let commits = |changes: Vec<&String>, most: usize| -> Vec<String> {

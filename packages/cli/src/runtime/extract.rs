@@ -246,7 +246,7 @@ impl Runner {
         {
             repository["checkout"] = json!(checkout);
         }
-        if let Some(scope) = effective_scope(definition) {
+        if let Some(scope) = &placement.scope {
             repository["scope"] = json!(scope);
         }
         placement.describe_files(&mut repository);

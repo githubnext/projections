@@ -3,7 +3,7 @@
 import {entries, orderFor, type Entry, type JobData, type Mark, type MatrixData, type Run, type Side} from './model.js'
 import {allValues, constants, index, policy, runnerKey, signature, telling, unknownOf, valueText} from './runs.js'
 import {axes, type Pair} from './axes.js'
-import {sharedBy, sharedOnlyByGrid, unlike, type Shared} from './shared.js'
+import {apartFrom, sharedBy, sharedOnlyByGrid, unlike, type Shared} from './shared.js'
 import {grids, notExpanded} from './panels.js'
 
 /** One run: what tells it apart beyond its place in the grid (nothing when its row and column say it all), its name and runner. */
@@ -128,7 +128,7 @@ export function matrixView(before: JobData, after: JobData, side: Side): MatrixV
     nowExtra = listed(pair.nowRuns)
   const fixed = (runs: readonly Run[]) => constants(sharedBy(runs, gridded)).filter(item => !plan.keys.includes(item.key))
   // Only a grid's runs share apart from the runs listed beside it; listed alone, the runs share what every run has.
-  const apart = gridded ? {old: fixed(pair.oldRuns), now: fixed(pair.nowRuns)} : {old: [], now: []}
+  const apart = {old: apartFrom(pair.oldRuns, gridded, fixed), now: apartFrom(pair.nowRuns, gridded, fixed)}
   const extra = orderFor([...oldExtra.keys()], [...nowExtra.keys()], side).flatMap(key => {
     const cell = cellOf(key, oldExtra.get(key), nowExtra.get(key), apart)
     return cell ? [cell] : []

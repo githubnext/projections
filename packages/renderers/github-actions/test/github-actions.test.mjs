@@ -649,3 +649,42 @@ test("a job's continue-on-error is drawn, and a dimension with one value is what
   assert.match(markup, /matrix\.experimental/u)
   assert.match(markup, /Every grid run/u)
 })
+
+test('a run listed beside the grid without a shared key says so, and a grid exclude empties shares what include adds', () => {
+  const matrixJob = (dimensions, runs) =>
+    jobData({
+      id: 'job:test',
+      kind: 'job',
+      label: 'test',
+      data: {runsOn: ['ubuntu'], actions: [], commands: 1, matrix: {dimensions, named: [], runs}},
+    })
+  // os × experimental: [false], and an include run without `experimental`.
+  const missing = matrixJob(
+    [
+      {key: 'os', values: ['ubuntu', 'windows']},
+      {key: 'experimental', values: [false]},
+    ],
+    [
+      {added: false, values: {os: 'ubuntu', experimental: false}},
+      {added: false, values: {os: 'windows', experimental: false}},
+      {added: true, values: {os: 'macos'}},
+    ],
+  )
+  const view = matrixView(missing, missing, 'after')
+  assert.equal(view.constantsOf, 'grid')
+  assert.equal(view.extra[0].label, 'macos · experimental —')
+  // Every grid combination excluded: what the one included run has is what every run has (os is an axis).
+  const sole = matrixJob(
+    [
+      {key: 'os', values: ['ubuntu', 'windows']},
+      {key: 'experimental', values: [false]},
+    ],
+    [{added: true, values: {os: 'macos', experimental: true}}],
+  )
+  const alone = matrixView(sole, sole, 'after')
+  assert.deepEqual(
+    alone.constants.map(({key, text}) => `${key} ${text}`),
+    ['experimental true'],
+  )
+  assert.equal(alone.constantsOf, 'runs')
+})

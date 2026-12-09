@@ -59,6 +59,8 @@ pub(super) struct SweepRun {
     /// The same changes, for bookmarking them.
     pub(super) swept: Vec<crate::sweep::Change>,
     rows: Vec<Value>,
+    /// The candidates left out, as `explore --sweep` leaves them out ([`crate::explore::cap`]).
+    not_swept: Vec<Value>,
     pub(super) cells: Vec<Value>,
     /// Each changed cell's comparison, by `projection|before|after`, for its thumbnail.
     pub(super) comparisons: HashMap<String, Arc<Value>>,
@@ -68,7 +70,7 @@ pub(super) struct SweepRun {
 impl SweepRun {
     pub(super) fn value(&self) -> Value {
         json!({"id": self.id, "status": self.status.name(), "error": self.status.error(), "changes": self.changes,
-            "projections": self.rows, "cells": self.cells})
+            "projections": self.rows, "notSwept": self.not_swept, "cells": self.cells})
     }
 }
 
@@ -142,6 +144,7 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
             changes: Vec::new(),
             swept: Vec::new(),
             rows: Vec::new(),
+            not_swept: Vec::new(),
             cells: Vec::new(),
             comparisons: HashMap::new(),
             cancel: cancel.clone(),
@@ -170,7 +173,16 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
                         Some(candidates) => candidates.clone(),
                         None => crate::explore::candidates(&runner, &root)?,
                     };
-                    crate::sweep::projections(&runner, &candidates)?
+                    let mut projections = crate::sweep::projections(&runner, &candidates)?;
+                    // Of each extractor's per-project candidates, those the recent changes touched most, as
+                    // `explore --sweep` tries them: a workspace's many crates are proposed, not all swept.
+                    if last > 0 {
+                        let pool = crate::sweep::sample::pool(&runner, &root, last, None)?;
+                        let capped = crate::explore::cap::select(&candidates, &pool.project_files());
+                        projections.retain(|id| !capped.ids().contains(&id.as_str()));
+                        update(&|sweep| sweep.not_swept = capped.not_swept.clone());
+                    }
+                    projections
                 }
             };
             let mut changes = if last == 0 {

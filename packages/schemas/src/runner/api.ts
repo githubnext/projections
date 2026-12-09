@@ -92,6 +92,12 @@ export const SweepSchema = Type.Object({
   error: Nullable(Type.String()),
   changes: Type.Array(SweepChangeSchema),
   projections: Type.Array(SweepProjectionSchema),
+  notSwept: Type.Optional(
+    Type.Array(Type.Object({projection: Type.String(), extractor: Type.String(), touched: Type.Integer({minimum: 0})}), {
+      description:
+        "Candidates left out: of an extractor's per-project candidates, the sweep tries the 5 whose files recent changes touched most. Name one to sweep it.",
+    }),
+  ),
   cells: Type.Array(SweepCellSchema),
 })
 

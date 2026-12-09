@@ -288,6 +288,19 @@
                     }
                   }
                 },
+                "notSwept": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["projection", "extractor", "touched"],
+                    "properties": {
+                      "projection": {"type": "string"},
+                      "extractor": {"type": "string"},
+                      "touched": {"type": "integer", "minimum": 0}
+                    }
+                  },
+                  "description": "Candidates left out: of an extractor's per-project candidates, the sweep tries the 5 whose files recent changes touched most. Name one to sweep it."
+                },
                 "cells": {
                   "type": "array",
                   "items": {

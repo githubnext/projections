@@ -108,6 +108,20 @@ pub(in crate::tools) fn summarize_sweep(sweep: &Value) -> Outcome {
     }
     let advice = signal::advice(&ranked);
     out.push_str(&advice);
+    // Candidates the sweep left out, as `explore --sweep` lists them: sweep one by naming it.
+    let not_swept: Vec<String> = sweep["notSwept"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|row| format!("{} ({} touched)", text(&row["projection"]), row["touched"]))
+        .collect();
+    if !not_swept.is_empty() {
+        let _ = writeln!(
+            out,
+            "Not swept (of each extractor's per-project candidates, it tried those recent changes touched most; name one to sweep it): {}.",
+            not_swept.join(", ")
+        );
+    }
     let busiest = busiest(&changes, &cells);
     if !busiest.is_empty() {
         let names: Vec<String> = busiest
@@ -122,7 +136,7 @@ pub(in crate::tools) fn summarize_sweep(sweep: &Value) -> Outcome {
         .collect();
     Outcome::new(
         out,
-        json!({"id": sweep["id"], "status": sweep["status"], "changes": total, "botChanges": bots, "projections": projections, "busiest": busiest}),
+        json!({"id": sweep["id"], "status": sweep["status"], "changes": total, "botChanges": bots, "projections": projections, "notSwept": sweep["notSwept"], "busiest": busiest}),
     )
 }
 

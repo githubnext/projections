@@ -58,3 +58,10 @@ export const markVisible = 0.01
  */
 export const listingUnionForm =
   "A service registered more than once in either revision lists its registrations in both, as tall as the taller revision's rows, so its card never changes form or size while scrubbing."
+
+/**
+ * How a reordered registration's row moves (`listing-transition.ts`): over its link's step, it fades out at its old
+ * place over the first `fade` of the step's move window, the rooms of its two places swap over the middle, and it fades
+ * in at its new place over the last `fade`. It is never drawn while it passes the rows between, so none overlaps it.
+ */
+export const reorderShares = {fade: 0.2}

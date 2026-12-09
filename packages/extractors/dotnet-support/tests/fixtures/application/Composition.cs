@@ -93,6 +93,9 @@ public static class Composition
         services.AddKeyedSingleton<IMessage, OtherMessage>(new OpaqueKey());
         services.AddKeyedSingleton<IMessage, OtherMessage>(new OpaqueKey());
         services.AddKeyedSingleton<IMessage, Message>(new CaseInsensitiveRoute("orders"));
+        // Closed generic factories are told apart by their type arguments, not their occurrence.
+        services.AddTransient<IMessage>(Build<Message>);
+        services.AddTransient<IMessage>(Build<OtherMessage>);
         services.AddSingleton<IMessage>(_ => throw new InvalidOperationException("Do not instantiate factories"));
         services.AddSingleton(new Message());
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
@@ -113,6 +116,8 @@ public static class Composition
         using var context = new ApplicationContext(Variant(input));
         return context.GetService<IDesignTimeModel>().Model;
     }
+
+    private static IMessage Build<T>(IServiceProvider _) where T : IMessage, new() => new T();
 
     public static IServiceCollection ParameterlessServices() => new ServiceCollection().AddSingleton<IMessage, Message>();
 

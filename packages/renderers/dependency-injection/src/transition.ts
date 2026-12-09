@@ -184,7 +184,6 @@ export function createDiTransition(
                 rows: rowFrames(listing, !!a && !!b, progress, row => stepOf.get(row), {
                   window: unitWindow.get(id) ?? unscheduledWindow,
                   row: unitPart.get(id) ?? id,
-                  local,
                 }),
               }
             : undefined,

@@ -570,7 +570,7 @@ function assertNeverOverlaps(before, after, steps, label) {
   })
   for (let index = 0; index <= 200; index++) {
     const progress = index / 200
-    const drawn = rowFrames(listing, true, progress, stepOf, {window: {time: 0.5, radius: 0.16}, row: 'service:S', local: progress})
+    const drawn = rowFrames(listing, true, progress, stepOf, {window: {time: 0.5, radius: 0.16}, row: 'service:S'})
       .filter(row => row.opacity > 0.001)
       .map(row => ({name: row.entry.implementation, top: row.text.top + row.dy, bottom: row.text.top + row.dy + row.text.extent}))
       .toSorted((x, y) => x.top - y.top)
@@ -606,4 +606,56 @@ test('an insertion makes room before it arrives, even when its step comes before
   const b = {...entry('registration:B', 'BAVeryLongImplementationNameThatWrapsOntoMoreThanOneLine'), link: 'link:B'}
   assertNeverOverlaps([a, c], [a, b, c], [stepAt(0.3, [b.id]), stepAt(0.7, [], ['link:C'])], 'addition first')
   assertNeverOverlaps([a, c], [a, b, c], [stepAt(0.3, [], ['link:C']), stepAt(0.7, [b.id])], 'link first')
+})
+
+test('a reordered row fades out, its places swap while it is hidden, and it fades in: it never crosses a visible row', () => {
+  const reg = implementation => ({...entry(`registration:${implementation}`, implementation), link: `link:${implementation}`})
+  const [a, b, c] = [reg('A'), reg('B'), reg('C')]
+  const links = ['link:A', 'link:B', 'link:C']
+  assertNeverOverlaps([a, b], [b, a], [stepAt(0.5, [], ['link:A', 'link:B'])], 'swap')
+  assertNeverOverlaps([a, b, c], [c, a, b], [stepAt(0.5, [], links)], 'last to first')
+  assertNeverOverlaps([a, b, c], [c, a, b], [stepAt(0.3, [], ['link:C']), stepAt(0.7, [], ['link:A', 'link:B'])], 'moved first')
+  assertNeverOverlaps([a, b, c], [c, a, b], [stepAt(0.3, [], ['link:A', 'link:B']), stepAt(0.7, [], ['link:C'])], 'moved last')
+})
+
+test("the resolved note moves with the reorder that changes the last registration, not the unit's fallback window", () => {
+  const reg = implementation => ({...entry(`registration:${implementation}`, implementation), link: `link:${implementation}`})
+  const [a, b] = [reg('A'), reg('B')]
+  const step = stepAt(0.2, [], ['link:A', 'link:B'])
+  const rows = new Map([a, b].map(item => [item.id, {id: item.id, status: 'unchanged', before: item, after: item}]))
+  const windows = stepWindows(step, rows)
+  const listing = transitionListing(unitWith([a, b]), unitWith([b, a]), 18, {
+    windowsOf: id => (id === 'link:A' || id === 'link:B' ? windows : undefined),
+    fallback: {time: 0.5, radius: 0.16},
+  })
+  const resolvedAt = progress =>
+    Object.fromEntries(
+      rowFrames(listing, true, progress, noop, {window: {time: 0.5, radius: 0.16}, row: 'service:S'}).map(row => [
+        row.entry.implementation,
+        row.resolved,
+      ]),
+    )
+  const end = step.time + step.radius
+  // Settled once the reorder's step ends, long before the fallback window (0.34 to 0.66) begins.
+  assert.deepEqual(resolvedAt(end), {A: 1, B: 0})
+  assert.deepEqual(resolvedAt(0), {A: 0, B: 1})
+  assert.deepEqual(resolvedAt(0.4), resolvedAt(0.6))
+})
+
+test('a row paired with a different binding is modified, and says its implementation changed', () => {
+  const [row] = matchRegistrations([entry('r0', 'A')], [entry('r0', 'B')])
+  assert.equal(row.status, 'modified')
+  assert.deepEqual(row.facets, ['implementation'])
+  assert.deepEqual(
+    rowChangeParts(row, implementationChange(row, noop)).map(part => part.label),
+    ['Implementation changed'],
+  )
+  const [both] = matchRegistrations([entry('r0', 'A')], [entry('r0', 'B', 'singleton')])
+  assert.deepEqual(
+    rowChangeParts(both, undefined).map(part => part.label),
+    ['Implementation and lifetime changed'],
+  )
+  // A renamed implementation is the same row of the comparison: no binding change.
+  const [renamed] = matchRegistrations([entry('r0', 'A')], [{...entry('r0', 'ARenamed'), implementationId: 'implementation:A'}])
+  assert.equal(renamed.status, 'unchanged')
 })

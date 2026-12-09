@@ -1,5 +1,6 @@
 import type {ChangeStatus} from '@githubnext/projections-schemas'
-import {moveEasing, smoothstep, stepProgress, type ScheduledStep, type StepWindows} from '@githubnext/projections-renderer-kit'
+import {moveEasing, smoothstep, stepProgress, type ScheduledStep} from '@githubnext/projections-renderer-kit'
+import {registrationRowMetrics} from './constants.js'
 import {diMetrics} from './geometry.js'
 import {entryLifetime} from './facets.js'
 import {lifetimePattern, morphPattern, type LifetimePattern} from './lifetime-mark.js'
@@ -13,22 +14,24 @@ import {
   nameBefore,
   rowChangeParts,
   type RegistrationRow,
-  type RegistrationSlot,
   type RowChange,
   type SlotKind,
 } from './registrations.js'
 import type {Window} from './union.js'
+import {resolvedWindow, slotOpacity, slotWindows, type WindowsOf} from './listing-windows.js'
 
 /*
  * The transition's cards that list their registrations (`listsRegistrations`). The rows stand in the merged order of
  * both revisions (`registrationSlots`), and each place takes a share of its room at each moment (presence-weighted
  * packing), with the kit's step windows (`stepWindows`): a departing row fades out, then its room closes; an arriving
- * row's room opens, then it fades in; a row out of order moves from its place in Before to its place in After over the
- * step that changes its link to its service (its `ordinal`). So a visible row never overlaps another, whatever order a
- * comparator gives the steps, and each endpoint packs its own revision's rows. An arriving row's room opens in the
+ * row's room opens, then it fades in; a row out of order (a reorder) fades out at its place in Before, the rooms of its
+ * two places swap, and it fades in at its place in After, all over the step that changes its link to its service (its
+ * `ordinal`, see `reorderShares`), so it never passes through the rows between. So a visible row never overlaps
+ * another, whatever order a comparator gives the steps, and each endpoint packs its own revision's rows. An arriving row's room opens in the
  * earliest of its own step and the steps that move a row after it down (the links an insertion shifts), so it makes
  * room before it arrives; a departing row's closes in the latest. The card is as tall as the packing ever reaches, so
- * it never resizes while scrubbing. Each row as it is at a moment is a `DiRowFrame`.
+ * it never resizes while scrubbing. The resolved note moves with the row it moves to (`resolvedWindow`). Each row as it
+ * is at a moment is a `DiRowFrame`.
  */
 
 /** A place in a transition card: its row, its kind (see `SlotKind`), its laid-out text and the room it takes. */
@@ -50,12 +53,14 @@ export interface DiTransitionSlot {
 export interface DiTransitionListing {
   slots: DiTransitionSlot[]
   layout: RegistrationsText
+  /** Where the resolved note moves from Before's resolved row to After's (see `resolvedWindow`). */
+  resolved: Window
 }
 
 /**
  * A listing card's row at one moment: where it is drawn (`dy` from its place in the layout of every place), how
  * visible it is, the registration shown (Before's until its step is half done), a changed lifetime crossfading over
- * its step, and the resolved note moving to the row a single injection resolves over the unit's step.
+ * its step, and the resolved note moving to the row a single injection resolves (see `resolvedWindow`).
  */
 export interface DiRowFrame {
   row: RegistrationRow
@@ -66,9 +71,12 @@ export interface DiRowFrame {
    * else once the registration's is.
    */
   revision: 'before' | 'after'
+  /** The place whose layout it is drawn in: a moving row's old place until its rooms are half swapped, else its own. */
   text: RegistrationRowText
   /** How far down from `text`'s place the row is drawn now. */
   dy: number
+  /** How visible the rule above it is: as much as the room above it, up to a rule's gap, so the top row has none. */
+  rule: number
   /** The implementation's own change on a row whose registration is unchanged (a rename), marked as the row's is. */
   implementation?: RowChange | undefined
   /** The row's change, marked only on a card in both revisions. */
@@ -89,40 +97,6 @@ export interface DiRowFrame {
 function widestLifetime(row: RegistrationRow): string {
   const labels = [row.before, row.after].flatMap(entry => (entry ? [entryLifetime(entry)] : []))
   return labels.reduce((most, label) => (label.length > most.length ? label : most), '')
-}
-
-/** A step's windows, by the row IDs it changes (see the kit's `stepWindows`). */
-export type WindowsOf = (id: string | undefined) => StepWindows | undefined
-
-/** The earliest, or latest, of some windows by their centre. */
-const earliest = (windows: readonly (Window | undefined)[]) =>
-  windows.filter(window => window !== undefined).toSorted((a, b) => a.time - b.time)[0]
-const latest = (windows: readonly (Window | undefined)[]) =>
-  windows.filter(window => window !== undefined).toSorted((a, b) => b.time - a.time)[0]
-
-/**
- * Where a place's room changes and where its row fades (see the module comment): an arriving row's room opens in the
- * move window of the earliest of its own step and the steps that shift a row after it down (`down`), and it fades in
- * its own step's fade-in; a departing row fades out in its own step and its room closes in the latest such move
- * window (`up`); a moving row's places change over its link's step. A row no step changes uses `fallback` for both.
- */
-function slotWindows(
-  slot: RegistrationSlot,
-  windowsOf: WindowsOf,
-  shifts: {down: readonly StepWindows[]; up: readonly StepWindows[]},
-  fallback: Window,
-): {size?: Window; fade?: Window} {
-  const own = windowsOf(slot.row.entry.id)
-  const link = windowsOf(slot.row.after?.link ?? slot.row.before?.link)
-  if (slot.kind === 'arrives') {
-    return {size: earliest([own?.move, ...shifts.down.map(item => item.move)]) ?? fallback, fade: own?.fadeIn ?? fallback}
-  }
-  if (slot.kind === 'departs') {
-    return {size: latest([own?.move, ...shifts.up.map(item => item.move)]) ?? fallback, fade: own?.fadeOut ?? fallback}
-  }
-  if (slot.kind === 'stays') return {}
-  // A moving row's places change over its link's step.
-  return {size: link?.move ?? fallback}
 }
 
 /** A place's share of its room at `progress`: a moving row's new place opens as its old one closes. */
@@ -192,7 +166,7 @@ export function transitionListing(
       },
     ]
   })
-  const listing = {slots, layout}
+  const listing = {slots, layout, resolved: resolvedWindow(slots, timing.windowsOf, timing.fallback)}
   // As tall as the packing ever reaches: every place's room changes in move windows, where it is affine in the step's
   // easing, so the most is at a window's ends.
   const moments = [
@@ -202,7 +176,7 @@ export function transitionListing(
   ]
   const missing = (progress: number) => slots.reduce((sum, slot) => sum + slot.room * (1 - sizeAt(slot, progress)), 0)
   const tallest = Math.max(...moments.map(progress => layout.height - missing(progress)))
-  return {slots: listing.slots, layout: {...layout, height: Math.max(diMetrics.height, tallest)}}
+  return {...listing, layout: {...layout, height: Math.max(diMetrics.height, tallest)}}
 }
 
 /** The implementation's row, when a step changes it: its emphasis follows that step, not the registration's. */
@@ -211,29 +185,23 @@ function implementationStep(entry: DiRegistration, stepOf: (id: string) => Sched
   return id && stepOf(id) ? id : undefined
 }
 
-/** How visible a place's row is: a moving row's old place draws nothing; an arriving or departing row fades. */
-function slotOpacity(slot: DiTransitionSlot, progress: number): number {
-  if (!slot.fade) return 1
-  const faded = smoothstep(stepProgress(slot.fade, progress))
-  return slot.kind === 'arrives' ? faded : 1 - faded
-}
-
 /**
  * A listing card's rows at `progress`, one per place but a moving row's old one, packed (see the module comment).
  * Each row's registration follows its own step (`stepOf`), else the unit's (`unit.window`, `unit.row`); the resolved
- * note moves over the unit's step (`unit.local`).
+ * note moves over `listing.resolved`.
  */
 export function rowFrames(
   listing: DiTransitionListing,
   both: boolean,
   progress: number,
   stepOf: (id: string) => ScheduledStep | undefined,
-  unit: {window: Window; row: string; local: number},
+  unit: {window: Window; row: string},
 ): DiRowFrame[] {
   const tops = packedTops(listing, progress)
   const from = new Map(
-    listing.slots.flatMap((slot, index) => (slot.kind === 'moves-from' ? [[slot.row.key, tops[index] ?? 0] as const] : [])),
+    listing.slots.flatMap((slot, index) => (slot.kind === 'moves-from' ? [[slot.row.key, {slot, top: tops[index] ?? 0}] as const] : [])),
   )
+  const resolved = smoothstep(stepProgress(listing.resolved, progress))
   return listing.slots.flatMap((slot, index): DiRowFrame[] => {
     if (slot.kind === 'moves-from') return []
     const {row, text, implementation} = slot
@@ -251,25 +219,27 @@ export function rowFrames(
     ] as const
     const resolvedBefore = row.before?.resolved ? 1 : 0,
       resolvedAfter = row.after?.resolved ? 1 : 0
-    // A moving row goes from its old place to its new one as the one closes and the other opens.
-    const top = tops[index] ?? text.top
+    // A moving row is at its old place, in its layout, until the rooms are half swapped, hidden by then (`reorderWindows`).
     const moving = from.get(row.key)
-    const y = moving === undefined ? top : moving + (top - moving) * sizeAt(slot, progress)
+    const old = moving && sizeAt(slot, progress) * 2 < 1 ? moving : undefined
+    const y = old ? old.top : (tops[index] ?? text.top)
+    const drawnText = old ? old.slot.text : text
     return [
       {
         row,
         entry,
         // Only a row whose name differs between the revisions shows Before's.
-        revision: text.names.before && nameLocal * 2 < 1 ? 'before' : 'after',
-        text,
-        dy: y - text.top,
+        revision: drawnText.names.before && nameLocal * 2 < 1 ? 'before' : 'after',
+        text: drawnText,
+        dy: y - drawnText.top,
+        rule: Math.min(1, Math.max(0, (y - listing.layout.split) / registrationRowMetrics.rule)),
         implementation,
         status: both ? row.status : 'unchanged',
         stepRow: step ? side.id : unit.row,
         implementationStepRow: implementationStep(side, stepOf) ?? (step ? side.id : unit.row),
-        opacity: slotOpacity(slot, progress),
+        opacity: slotOpacity(slot, progress, moving?.slot),
         local: both && step ? local : 1,
-        resolved: both ? resolvedBefore + (resolvedAfter - resolvedBefore) * unit.local : resolvedBefore + resolvedAfter,
+        resolved: both ? resolvedBefore + (resolvedAfter - resolvedBefore) * resolved : resolvedBefore + resolvedAfter,
         pattern: morphPattern(patterns[0], patterns[1], local),
       },
     ]

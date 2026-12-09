@@ -473,7 +473,7 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
         .iter()
         .filter(|node| node["kind"] == "registration")
         .collect();
-    assert_eq!(registrations.len(), 13);
+    assert_eq!(registrations.len(), 15);
     let registration_ids: Vec<_> = registrations.iter().filter_map(|node| node["id"].as_str()).collect();
     assert!(
         registration_ids
@@ -481,12 +481,20 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
             .any(|id| id.ends_with(":unkeyed:registration:Fixture:Fixture.OtherMessage#2")),
         "a registration is identified by its binding, and a binding registered again by its occurrence: {registration_ids:?}"
     );
+    for closed in ["Fixture.Message", "Fixture.OtherMessage"] {
+        assert!(
+            registration_ids
+                .iter()
+                .any(|id| id.contains(":registration:factory:") && id.contains(&format!("::Build<Fixture:{closed}>("))),
+            "a closed generic factory is identified by its type arguments: {registration_ids:?}"
+        );
+    }
     assert_eq!(
         registrations
             .iter()
             .filter(|node| node["data"]["registrationKind"] == "factory")
             .count(),
-        2
+        4
     );
     assert_eq!(
         registrations

@@ -26,6 +26,8 @@ export interface DrawnRow {
   text: RegistrationRowText
   /** How far down from `text`'s place the row is drawn: a transition row moving to its place in the other revision. */
   dy: number
+  /** How visible the rule above the row is (see `DiRowFrame.rule`); fully when absent. */
+  rule?: number | undefined
   /** The implementation's name as drawn: one revision's lines, or diff mode's old (struck) then new (see `shownRevisions`). */
   names: readonly Toned<TextLine>[]
   /** What the row's status line says (`rowChangeParts`), and the change it describes; none for an unchanged row. */
@@ -230,7 +232,15 @@ function Row({
       {...(row.opacity > 0 ? {} : {visibility: 'hidden', 'aria-hidden': true})}
     >
       {text.rule !== undefined && (
-        <line className="di-row-rule" x1={textX} x2={rightX} y1={top + text.rule} y2={top + text.rule} clipPath={`url(#${clipId})`} />
+        <line
+          className="di-row-rule"
+          x1={textX}
+          x2={rightX}
+          y1={top + text.rule}
+          y2={top + text.rule}
+          {...(row.rule === undefined || row.rule >= 1 ? {} : {opacity: row.rule})}
+          clipPath={`url(#${clipId})`}
+        />
       )}
       <g
         className="di-row-implementation"

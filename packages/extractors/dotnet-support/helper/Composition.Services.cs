@@ -110,7 +110,9 @@ internal static partial class Composition
             {
                 data["registrationKind"] = "factory";
                 var declaringType = factory.Method.DeclaringType;
-                data["factory"] = binds = $"{(declaringType is null ? "<dynamic>" : TypeId(declaringType))}::{factory.Method.Name}({string.Join(",", factory.Method.GetParameters().Select(p => TypeId(p.ParameterType)))})";
+                // A closed generic factory names its type arguments, so Create<Foo> and Create<Bar> differ.
+                var typeArguments = factory.Method.IsGenericMethod ? $"<{string.Join(",", factory.Method.GetGenericArguments().Select(TypeId))}>" : "";
+                data["factory"] = binds = $"{(declaringType is null ? "<dynamic>" : TypeId(declaringType))}::{factory.Method.Name}{typeArguments}({string.Join(",", factory.Method.GetParameters().Select(p => TypeId(p.ParameterType)))})";
                 data["factoryTargetType"] = factory.Target is null ? null : TypeId(factory.Target.GetType());
                 binds = "factory:" + binds;
                 shown = factory.Method.Name;

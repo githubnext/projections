@@ -316,6 +316,7 @@ function drawnRow(row: DiRowFrame, emphasize: (change: {status: ChangeStatus}, i
   return {
     text: row.text,
     dy: row.dy,
+    rule: row.rule,
     names: shownRevisions(row.text.names, row.revision),
     struck: row.status === 'removed' && emphasis.implementation > markVisible,
     statusParts: rowChangeParts(row.row, implementation),

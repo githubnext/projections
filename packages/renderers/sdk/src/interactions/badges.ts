@@ -20,8 +20,6 @@ export interface BadgeOverlayOptions {
   document: Document
   /** The host's marks, by item; the badges follow them on `update`. */
   marks: ReadonlyMap<string, AnnotationMark>
-  /** The renderer's elements for an item, in document order. */
-  elementsOf: (id: string) => Element[]
   /** The item an event target belongs to in the renderer, if any. */
   entityOf: (target: EventTarget | null) => string | null
   /** The person activated the badge of an annotated item. */
@@ -104,7 +102,7 @@ const badgeId = (target: EventTarget | null) =>
 
 /** The annotation badges for one controller, in an overlay it creates on first use. */
 export function createBadgeOverlay(options: BadgeOverlayOptions): BadgeOverlay {
-  const {view, document, marks, elementsOf} = options
+  const {view, document, marks} = options
   const badges = new Map<string, Badge>()
   const scope = `projections-annotations-${Math.random().toString(36).slice(2, 10)}`
   let overlay: HTMLDivElement | null = null
@@ -156,13 +154,15 @@ export function createBadgeOverlay(options: BadgeOverlayOptions): BadgeOverlay {
     return badge
   }
 
-  /** Names each shown badge from its mark and its item's accessible name, when either changed. */
+  /**
+   * Names each shown badge from its mark and the accessible name of the item's element it sits on (a rewired
+   * relationship's other route names its own ends), when either changed.
+   */
   function name(shown: [Badge, BadgeAnchor][]) {
-    for (const [badge] of shown) {
-      const element = elementsOf(badge.mark.id)[0] ?? null
+    for (const [badge, {element}] of shown) {
       if (badge.named === element && badge.button.hasAttribute('aria-label')) continue
       badge.named = element
-      const label = annotationName(badge.mark, element ? itemName(element) : undefined)
+      const label = annotationName(badge.mark, itemName(element))
       badge.button.setAttribute('aria-label', label)
       badge.button.title = label
     }

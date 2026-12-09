@@ -121,7 +121,6 @@ export function connectInteractions(client: RendererClient, root: HTMLElement, o
     view,
     document,
     marks,
-    elementsOf,
     entityOf,
     hover: reportHover,
     activate(id) {

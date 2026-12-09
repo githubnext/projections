@@ -98,10 +98,9 @@ failure of it names them. A lockfile may pin what an extractor reads unless:
 - it is under a definition directory (`.github/projections`, `.projections`),
   where it pins Projections' own packages, such as a custom renderer's, which
   come with the definition rather than the commit;
-- it belongs to an ecosystem whose packages the extractor doesn't read: a
-  `package-lock.json` for `dotnet-public-api`, or a `Cargo.lock` for a custom
-  extractor run with `node` (one run with `sh` or another program may read any);
-  or
+- it belongs to an ecosystem whose packages a built-in extractor doesn't read: a
+  `package-lock.json` for `dotnet-public-api` (a custom extractor may read any,
+  whatever its program); or
 - it is outside the extraction's `execution.scope`, neither at, above nor inside
   one of its paths.
 

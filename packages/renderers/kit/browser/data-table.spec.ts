@@ -218,9 +218,9 @@ test('a column of value lists that wrap keeps the table to its frame, every colu
             return [...items, ...(cell && box.right > cell.right + 0.5 ? [pill] : [])]
           }).length
           // A plain value that wraps keeps its lines' own boxes, with none of a trimmed label's padding.
-          const padded = [...frame.querySelectorAll('.pk-table-row:not(.pk-table-head) > .pk-table-cell[data-wrap] .pk-table-text.pk-label')].filter(
-            text => getComputedStyle(text).paddingTop !== '0px' || getComputedStyle(text).paddingBottom !== '0px',
-          ).length
+          const padded = [
+            ...frame.querySelectorAll('.pk-table-row:not(.pk-table-head) > .pk-table-cell[data-wrap] .pk-table-text.pk-label'),
+          ].filter(text => getComputedStyle(text).paddingTop !== '0px' || getComputedStyle(text).paddingBottom !== '0px').length
           const crushed = [...frame.querySelectorAll('.pk-table-head > .pk-table-cell')].filter(
             cell => cell.scrollWidth > cell.clientWidth + 1,
           ).length

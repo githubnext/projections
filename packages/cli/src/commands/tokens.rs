@@ -35,8 +35,8 @@ pub struct Tokens {
     pub json: bool,
 }
 
-pub fn tokens(args: Tokens) -> Result<()> {
-    let text = read(&args.file)?;
+pub fn tokens(directory: &Path, args: Tokens) -> Result<()> {
+    let text = read(directory, &args.file)?;
     let version = args.estimator.as_deref().unwrap_or_else(|| projections_tokens::latest());
     let weights = projections_tokens::estimator(version)?;
     let families: Vec<Option<&str>> = match args.all {
@@ -60,8 +60,8 @@ pub fn tokens(args: Tokens) -> Result<()> {
     Ok(())
 }
 
-/// The text: the file's, or standard input's for `-`.
-fn read(file: &Path) -> Result<String> {
+/// The text: the file's, relative to the directory the command runs in (`-C`), or standard input's for `-`.
+fn read(directory: &Path, file: &Path) -> Result<String> {
     let bytes = if file.as_os_str() == "-" {
         let mut bytes = Vec::new();
         io::stdin().take(MAX_DOCUMENT_BYTES as u64 + 1).read_to_end(&mut bytes)?;
@@ -72,7 +72,7 @@ fn read(file: &Path) -> Result<String> {
         );
         bytes
     } else {
-        artifact::read_artifact(file, MAX_DOCUMENT_BYTES)?
+        artifact::read_artifact(&directory.join(file), MAX_DOCUMENT_BYTES)?
     };
     String::from_utf8(bytes).context("The text must be UTF-8")
 }

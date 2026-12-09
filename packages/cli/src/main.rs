@@ -317,7 +317,7 @@ async fn run(directory: &Path, command: Commands) -> Result<()> {
         Commands::Pr(args) => commands::pull_request(directory, args),
         Commands::Extractor(command) => commands::extractor(command),
         Commands::Validate(args) => commands::validate(args),
-        Commands::Tokens(args) => commands::tokens(args),
+        Commands::Tokens(args) => commands::tokens(directory, args),
         Commands::Help { topic, all } => help(&topic, all),
         Commands::Licenses => {
             let licenses = assets::licenses().context(

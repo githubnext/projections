@@ -4454,4 +4454,8 @@ fn tokens_estimates_a_file_with_the_newest_estimator_and_says_which() {
         Some(projections_tokens::estimator("1").unwrap().order.len())
     );
     assert!(fail(cli(root.path(), &["tokens", "prompt.md", "--estimator", "999"])).contains("unknown token estimator"));
+    // A relative file is in the -C directory, as every other path is.
+    let elsewhere = tempfile::tempdir().unwrap();
+    let from_elsewhere = succeed(cli(elsewhere.path(), &["-C", root.path().to_str().unwrap(), "tokens", "prompt.md"]));
+    assert_eq!(from_elsewhere, line);
 }

@@ -99,6 +99,8 @@ function withSubject(document) {
 // src/extractor/constants.ts
 /** The most warnings one extraction reports; the rest are dropped. The Python module, Rust SDK and Go SDK keep as many. */
 const MAX_WARNINGS = 20
+/** Token estimates' costs are thousandths of a token, and their ranges per mille of the estimate. */
+const MILLI_PER_TOKEN = 1e3
 // src/extractor/report.ts
 const reported = []
 /** A diagnostic's optional text field, `name`, checked. */
@@ -283,9 +285,6 @@ function result(fields = {}) {
   written = true
   return document
 }
-// src/extractor/constants.ts
-/** Token estimates' costs are thousandths of a token, and their ranges per mille of the estimate. */
-const MILLI_PER_TOKEN = 1e3
 // src/extractor/token-classes.ts
 /** The classes a table's `classes` ranges name, besides its scripts. */
 const NAMED_CLASSES = {

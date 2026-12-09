@@ -120,6 +120,17 @@ func CompareUTF16(a string, b string) int
 CompareUTF16 orders a and b by their UTF-16 code units, JavaScript's string order and the Engine's order of IDs.
 It differs from Go's byte order only between characters above U+FFFF and those from U+E000 to U+FFFF.
 
+### `EstimateTokens`
+
+```go
+func EstimateTokens(text string, settings TokenSettings) (TokenEstimate, error)
+```
+
+EstimateTokens estimates how many tokens a language model counts in text, with the estimator version (and family)
+settings name: the estimate, the range a real count is expected to fall in, and the version and family that made
+it. The version is never implicit, so an estimate is the same in every release; `Request.EstimateTokens` takes it
+from the definition's `tokens`.
+
 ### `Fail`
 
 ```go
@@ -137,16 +148,6 @@ func FailureReport(failed *Failed, request *Request) []byte
 ```
 
 FailureReport is the failure report for failed, with the warnings request reported (request may be nil).
-### `EstimateTokens`
-
-```go
-func EstimateTokens(text string, settings TokenSettings) (TokenEstimate, error)
-```
-
-EstimateTokens estimates how many tokens a language model counts in text, with the estimator version (and family)
-settings name: the estimate, the range a real count is expected to fall in, and the version and family that made
-it. The version is never implicit, so an estimate is the same in every release; `Request.EstimateTokens` takes it
-from the definition's `tokens`.
 
 ### `Generate`
 

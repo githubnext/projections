@@ -272,8 +272,8 @@ boundaryGaps(boundaries: Array<ArrowBoundary>): Array<BoundaryGap>
 ```
 
 Every gap between two boundaries (see `BoundaryGap`) with room for a route outside both gutters: facing sides more
-than two `boundaryGutter`s apart, that face each other along some length, with no third boundary in between. Nested
-boundaries make no gap.
+than two `boundaryGutter`s apart, that face each other along some length, with no third boundary in between (a
+boundary enclosing both is round the gap, not in it). Nested boundaries make no gap.
 
 ### `boundaryGutter`
 

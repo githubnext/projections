@@ -286,6 +286,12 @@ export const SweepCellSchema = define(
         }),
       ),
       error: Type.Optional(Type.String()),
+      extracted: Type.Optional(
+        annotated(Type.Integer({minimum: 0, maximum: 2}), {
+          description:
+            'For a failed cell, how many of its two revisions extracted: 2 when only comparing them failed. A projection whose every extraction failed (none of its cells extracted either revision) is `blocked`.',
+        }),
+      ),
       reason: Type.Optional(
         Type.String({
           description:

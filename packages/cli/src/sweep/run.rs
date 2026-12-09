@@ -388,10 +388,13 @@ impl Sweep<'_> {
             self.extraction(id, definition, &change.after),
         ) {
             (Ok(before), Ok(after)) => (before, after),
-            (before, after) => return failed(base, either(before.err(), after.err())),
+            (before, after) => {
+                let extracted = usize::from(before.is_ok()) + usize::from(after.is_ok());
+                return failed(base, either(before.err(), after.err()), extracted);
+            }
         };
         if let Some(error) = absent(&self.project, &before, &after) {
-            return failed(base, json!({"error": error}));
+            return failed(base, json!({"error": error}), BOTH);
         }
         match artifact::compare_extractions_with(&before, &after, definition.rules.as_deref()).and_then(|comparison| {
             let counted = super::counts::counted(&comparison)?;
@@ -407,7 +410,7 @@ impl Sweep<'_> {
                 }
                 cell
             }
-            Err(error) => failed(base, json!({"error": format!("{error:#}")})),
+            Err(error) => failed(base, json!({"error": format!("{error:#}")}), BOTH),
         }
     }
 }
@@ -469,11 +472,17 @@ pub(super) fn drawn(comparison: &Value) -> usize {
     ids.len()
 }
 
+/// A cell's two revisions, both extracted: what failed was what came after (comparing them, or their inputs).
+const BOTH: usize = 2;
+
 /// A failed cell: `error`, `reason` and `stderr` when the extractor wrote
-/// some, and `skipped` when its projection stopped on timeouts before
-/// extracting it.
-fn failed(mut value: Value, failure: Value) -> Cell {
+/// some, `skipped` when its projection stopped on timeouts before
+/// extracting it, and how many of its revisions `extracted`, so a projection
+/// whose every extraction failed is told from one whose comparisons did
+/// ([`super::signal::Tally::every_extraction_failed`]).
+fn failed(mut value: Value, failure: Value, extracted: usize) -> Cell {
     value["status"] = json!("failed");
+    value["extracted"] = json!(extracted);
     value["error"] = failure["error"].clone();
     for field in ["reason", "stderr", "skipped"] {
         if !failure[field].is_null() {

@@ -152,9 +152,7 @@ impl Runner {
             .map_err(|error| super::reasons::with_circumstance(placement.borrowed.as_deref(), error))
             .map_err(|error| super::unprepared::explain(placement.unprepared.as_deref(), error))?;
         // What the extractor warned about without failing, among the extraction's limitations.
-        placement
-            .limitations
-            .extend(warnings.iter().map(|warning| format!("The extractor warned: {warning}")));
+        placement.limitations.extend(warnings.iter().map(super::limits::warned));
         drop(snapshot);
         self.label_changed_inputs(definition, &mut placement, &upstream_runs)?;
         let mut document = self.extraction_document(
@@ -412,9 +410,14 @@ impl Runner {
         let bytes = artifact::read_artifact(path, super::limits::MAX_OUTPUT_BYTES as usize)?;
         let written = bytes.len() as u64;
         let text = String::from_utf8(bytes).with_context(|| format!("{} is not UTF-8", path.display()))?;
+        // As an extractor's output is read when it runs: the warnings beside it go among the limitations.
+        let (text, warnings) = super::limits::without_warnings(text);
         let extraction = engine("decode", json!({"json": text}))?;
-        self.supplied_within(id, vec![(extraction, path.to_path_buf(), Some(written))])?
-            .remove(0)
+        let mut document = self
+            .supplied_within(id, vec![(extraction, path.to_path_buf(), Some(written))])?
+            .remove(0)?;
+        super::limits::record_warnings(&mut document, &warnings);
+        Ok(document)
     }
 
     /// The extraction document for a file to compare or show: a saved

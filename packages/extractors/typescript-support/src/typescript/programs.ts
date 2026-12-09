@@ -179,8 +179,8 @@ export async function buildPrograms(
   return {programs, errors: diagnostics.filter(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error)}
 }
 
-/** Where an unresolved type is written: `Missing` (src/index.d.ts:3), relative to the repository. */
-function unresolvedText(root: string, items: readonly Unresolved[]): string {
+/** Unresolved types, each placed relative to the repository (a file outside it by its name), in order of where. */
+function placedUnresolved(root: string, items: readonly Unresolved[]): Unresolved[] {
   const place = (file: string): string => {
     const relative = slash(path.relative(root, file))
     return relative.startsWith('../') || path.isAbsolute(relative) ? path.basename(file) : relative
@@ -188,6 +188,11 @@ function unresolvedText(root: string, items: readonly Unresolved[]): string {
   return items
     .map(item => ({...item, file: item.file && place(item.file)}))
     .toSorted((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)))
+}
+
+/** Where an unresolved type is written: `Missing` (src/index.d.ts:3), relative to the repository. */
+function unresolvedText(root: string, items: readonly Unresolved[]): string {
+  return placedUnresolved(root, items)
     .slice(0, 20)
     .map(item => `${code(item.name)}${item.file ? ` (${escape(item.file)}:${item.line})` : ''}`)
     .join(', ')
@@ -220,12 +225,23 @@ export function analysisFailure(
           'If the errors are in files the public API doesn\'t import, such as tests or scripts, set `inputs.entrypoints` to its source entry points (for example `{".": "src/index.ts"}`), so the program holds only what they import.',
         ]),
   ].join(' ')
-  const [first] = errors
   return new ExtractorFailure(
     failureSummary(errors.length, unresolved, unresolvedTypes.length),
-    first && located(root, first),
+    firstError(root, errors, unresolvedTypes),
     `TypeScript analysis failed. Fix the project or select \`inputs.tsconfig\` or \`inputs.entrypoints\`. ${guidance}\n${diagnosticText(root, errors)}`,
   )
+}
+
+/**
+ * The first error of a failed analysis: TypeScript's first, else, for types it reported nothing for (a declaration file
+ * it skips under `skipLibCheck`), the first that didn't resolve, where it is written.
+ */
+function firstError(root: string, errors: readonly ts.Diagnostic[], unresolvedTypes: readonly Unresolved[]): Diagnostic | undefined {
+  const [error] = errors
+  if (error) return located(root, error)
+  const [type] = placedUnresolved(root, unresolvedTypes)
+  if (!type) return undefined
+  return {message: `The type ${code(type.name)} didn't resolve`, ...(type.file ? {path: type.file, line: type.line} : {})}
 }
 
 /**

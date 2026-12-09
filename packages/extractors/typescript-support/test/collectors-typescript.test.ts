@@ -1831,7 +1831,9 @@ test('an unresolved type TypeScript reports no error for is named, with where it
       'typescript-public-api',
     ),
   )
-  await assert.rejects(failure, (error: Error) => {
+  await assert.rejects(failure, (error: HelperFailure) => {
+    // TypeScript reported none of them, so the report's first error is the first that didn't resolve, where it is.
+    assert.deepEqual(error.report?.failure.first, {message: "The type `Missing` didn't resolve", path: 'index.d.ts', line: 3})
     assert.match(error.message, /TypeScript analysis failed/u)
     assert.match(error.message, /Types the public API uses didn't resolve: .*\x60Missing\x60 \(index\.d\.ts:3\)/u)
     assert.match(error.message, /\x60Thing\x60 \(index\.d\.ts:3\)/u)

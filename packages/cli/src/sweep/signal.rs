@@ -88,6 +88,9 @@ pub struct Tally {
     pub changed_beyond_hints: usize,
     /// Changes outside its relevance hints it failed on, which checked nothing.
     pub failed_beyond_hints: usize,
+    /// Of the changes it failed on, within its hints or outside them, those where a revision extracted (only comparing
+    /// them, or the other revision, failed); a failed cell that doesn't say is counted as extracting neither.
+    pub failed_but_extracted: usize,
 }
 
 impl Tally {
@@ -136,9 +139,11 @@ impl Tally {
     }
 
     /// Every extraction the sweep made of it failed: it failed on at least one change, counting those outside its
-    /// relevance hints, and on none of them did it run.
+    /// relevance hints, on none of them did it run, and none of its failed changes extracted either revision.
     pub fn every_extraction_failed(&self) -> bool {
-        self.failed + self.failed_beyond_hints > 0 && self.judged + self.outside() + self.beyond_hints == 0
+        self.failed + self.failed_beyond_hints > 0
+            && self.judged + self.outside() + self.beyond_hints == 0
+            && self.failed_but_extracted == 0
     }
 
     /// It failed on every change it was swept on.
@@ -282,7 +287,9 @@ pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>, t
     let (mut changed, mut bots, mut versions, mut judged, mut bots_judged, mut failed) = (0, 0, 0, 0, 0, 0);
     let (mut added, mut removed, mut absent) = (0, 0, 0);
     let (mut beyond_hints, mut changed_beyond_hints, mut failed_beyond_hints) = (0, 0, 0);
+    let mut failed_but_extracted = 0;
     for cell in cells.into_iter().filter(|cell| cell["projection"] == projection) {
+        failed_but_extracted += usize::from(cell["status"] == "failed" && cell["extracted"].as_u64().unwrap_or(0) > 0);
         // A change outside its relevance hints only checks them: its rate is judged on the changes that touch them.
         if cell["outsideHints"] == true {
             if cell["status"] == "failed" {
@@ -331,6 +338,7 @@ pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>, t
         beyond_hints,
         changed_beyond_hints,
         failed_beyond_hints,
+        failed_but_extracted,
     };
     tally.signal = classify(&tally);
     tally

@@ -148,6 +148,18 @@ pub(super) fn without_warnings(stdout: String) -> (String, Vec<projections_extra
     }
 }
 
+/// A warning an extractor reported, as a limitation of its extraction.
+pub(super) fn warned(warning: &projections_extractor_sdk::Diagnostic) -> String {
+    format!("The extractor warned: {warning}")
+}
+
+/// `warnings` among an extraction document's limitations.
+pub(super) fn record_warnings(document: &mut Value, warnings: &[projections_extractor_sdk::Diagnostic]) {
+    if let Some(limitations) = document["provenance"]["limitations"].as_array_mut() {
+        limitations.extend(warnings.iter().map(|warning| json!(warned(warning))));
+    }
+}
+
 /// The extraction the extractor wrote, decoded by the Engine, within the
 /// definition's entity limit; an extraction over it says which setting to raise.
 pub(super) fn decode(definition: &Value, stdout: String) -> Result<Value> {

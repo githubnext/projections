@@ -2005,6 +2005,13 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
     assert_eq!(ran.signal, Signal::Quiet);
     let partly = tally("p", &[only, json!({"projection": "p", "status": "unchanged"})], None);
     assert_ne!(partly.signal, Signal::Blocked);
+    // Nor is one whose failures extracted a revision: comparing failed, or only the other revision's extraction did.
+    let compared = json!({"projection": "p", "status": "failed", "extracted": 2, "error": "Comparison failed"});
+    let parent = json!({"projection": "p", "status": "failed", "extracted": 1, "error": "Extractor x exited"});
+    for cell in [compared, parent] {
+        let failed = tally("p", std::slice::from_ref(&cell), None);
+        assert_eq!((failed.signal, failed.failed_but_extracted), (Signal::Failed, 1), "{cell}");
+    }
     // A span of only changes outside its hints says so.
     let missed = &sampling.samples["missed"];
     assert_eq!((missed.sampled(), missed.touching), (0, 0));

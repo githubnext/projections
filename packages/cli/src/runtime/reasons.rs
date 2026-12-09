@@ -137,12 +137,16 @@ pub fn reported(stderr: &str) -> Option<String> {
 /// such line is where a compiler's errors start, where the last line is often the end of a nested explanation.
 pub fn located_line(line: &str) -> bool {
     static LOCATED: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        regex::Regex::new(r"^(?:[A-Za-z]:)?[\w./\\@~+-]*\.\w+(?::\d+(?::\d+)?|\(\d+(?:,\s*\d+)*\))(?::|\s+-)?\s+\S")
+        regex::Regex::new(r"^(?:[A-Za-z]:)?[\w./\\@~+-]*\.\w+(?::\d+(?::\d+)?|\(\d+(?:,\s*\d+)*\))(?::|\s+-)?\s+(\S.*)$")
             .expect("a valid pattern")
     });
+    // The severity that follows the location, not a word in its path or message (`src/warning.ts`).
     static WARNING: std::sync::LazyLock<regex::Regex> =
-        std::sync::LazyLock::new(|| regex::Regex::new(r"(?i)\bwarning\b|Warning:").expect("a valid pattern"));
-    LOCATED.is_match(line) && !WARNING.is_match(line)
+        std::sync::LazyLock::new(|| regex::Regex::new(r"^(?:(?i:warning)\b|\w*Warning:)").expect("a valid pattern"));
+    LOCATED
+        .captures(line)
+        .and_then(|captures| captures.get(1))
+        .is_some_and(|said| !WARNING.is_match(said.as_str()))
 }
 
 /// The SDK's report `first` of a tool that failed (`Extractor <id>: … exited with exit status: 1: ` and the first
@@ -362,6 +366,12 @@ lib/a.go:3:9: undefined: missing
 done";
         assert_eq!(reported(located).unwrap(), "lib/a.go:3:9: undefined: missing");
         assert!(!super::located_line("/app/x.js:3:9"));
+        // A warning is told by the severity after its location, not by a word in its path or message.
+        assert!(super::located_line("src/warning.ts:3: TS2304: Cannot find name 'warning'."));
+        assert!(!super::located_line(
+            "src/a.ts(3,5): warning TS6133: 'x' is declared but never read."
+        ));
+        assert!(!super::located_line("/app/settings.py:105: DeprecationWarning: old"));
     }
 
     #[test]

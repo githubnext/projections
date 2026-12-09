@@ -240,6 +240,12 @@
           "enum": ["added", "removed", "absent"]
         },
         "error": {"type": "string"},
+        "extracted": {
+          "description": "For a failed cell, how many of its two revisions extracted: 2 when only comparing them failed. A projection whose every extraction failed (none of its cells extracted either revision) is `blocked`.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
         "reason": {
           "description": "Why a failed extractor failed, when it wrote to stderr: its own error, chosen from all of its stderr rather than the end `stderr` keeps, or the runner's reason for a timeout, cancellation or output limit.",
           "type": "string"

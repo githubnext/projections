@@ -78,8 +78,16 @@ def fail(summary, first=None):
     report = {"protocolVersion": 0, "failure": failure}
     if _warnings:
         report["warnings"] = _warnings
-    sys.stdout.write(json.dumps(report, ensure_ascii=False, separators=(",", ":")))
+    # UTF-8 whatever the locale's encoding, as `result()` writes the extraction.
+    text = json.dumps(report, ensure_ascii=False, separators=(",", ":"))
     sys.stdout.flush()
+    buffer = getattr(sys.stdout, "buffer", None)
+    if buffer is not None:
+        buffer.write(text.encode("utf-8"))
+        buffer.flush()
+    else:
+        sys.stdout.write(text)
+        sys.stdout.flush()
     stop = "" if summary.endswith((".", "!", "?", ":")) else "."
     said = f"{summary}{stop} First: {_diagnostic_text(located)}" if located is not None else summary
     sys.stderr.write(f"error: {said}\n")

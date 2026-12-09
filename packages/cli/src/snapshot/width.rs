@@ -42,10 +42,6 @@ pub const READABLE: f64 = 0.6;
 /// Room, CSS px, a fitted frame leaves on each side of its content's drawn extent: a renderer's padding around it.
 pub(super) const PADDING: f64 = 40.0;
 
-/// The widest probe image `measure` captures, in device pixels: dense enough on the widest page that a hairline border
-/// still stands out from the background.
-const PROBE_PIXELS: f64 = 8000.0;
-
 /// How many levels a channel of a pixel differs from the background's for `measure` to count it as content: more than
 /// the faint patterns a renderer draws on its background (the graph renderers' dot grid is 17 levels darker), less than
 /// a border or text.
@@ -140,7 +136,7 @@ pub(super) struct Drawn {
 /// and rows that differ from the frame's background (the colour most of its left edge has), leaving out a band 16 px
 /// wide along its edges for the columns' and rows' far ends, which a card's rounded corners clip, and what the stage
 /// draws over the frames (`covers`), and whether it runs into the frame's top or bottom (`height::ends`). The capture is
-/// at most `PROBE_PIXELS` wide; its pixels are read in the page, from the capture's own bytes.
+/// at most `MAX_PIXELS` wide (`raster::largest_page`); its pixels are read in the page, from the capture's own bytes.
 pub(super) fn measure(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<Option<Drawn>> {
     let frames = frames(browser, session, deadline)?;
     if frames.is_empty() {
@@ -279,7 +275,16 @@ pub(super) fn steady(browser: &mut Browser, session: &str, options: &Capture, de
     Ok(last)
 }
 
-/// Opens the page afresh `width` wide, drawn at most `PROBE_PIXELS` device pixels wide, and as tall as its renderers ask
+/// How much smaller than the image's density a probe (`measure_at`) draws its page: not at all. A page drawn at a lower
+/// density (`Capture::zoom`, `Emulation.setDeviceMetricsOverride`'s `deviceScaleFactor` below the browser's) reaches
+/// the renderers' frames, each in a process of its own, inconsistently: on CI's macOS runners a renderer's frame now and
+/// then took the page's density as its own and laid itself out at its frame's size divided by it (49,990 by 500 CSS px in a
+/// frame 19,996 by 200 at 0.4), so it never painted at its frame's size and the probe waited out its timeout. The probe
+/// needs no lower density: its page is at most the largest page (`raster::largest_page`), `MAX_PIXELS` device pixels
+/// wide at the image's density, as wide as any capture may be.
+const PROBE_ZOOM: f64 = 1.0;
+
+/// Opens the page afresh `width` wide, drawn at the image's density (`PROBE_ZOOM`), and as tall as its renderers ask
 /// for there, up to the tallest page, whatever height the image may have: a renderer fits its content to both of its
 /// frame's sides, so a frame shorter than the content draws it smaller, and its width measured there is less than its
 /// own. Measures the content there (`steady`).
@@ -293,7 +298,7 @@ pub(super) fn steady(browser: &mut Browser, session: &str, options: &Capture, de
 /// and is opened again at each height it grows to, so it is measured at a height it opened at.
 fn measure_at(browser: &mut Browser, session: &str, options: &mut Capture, width: u32, deadline: Instant) -> Result<Option<Drawn>> {
     options.width = width;
-    options.zoom = (PROBE_PIXELS / f64::from(width) / options.scale).min(1.0);
+    options.zoom = PROBE_ZOOM;
     hugging::resize(browser, session, options, deadline)?;
     // Measuring grows the page whatever the request lets the image do (`Capture::grow`).
     let grow = std::mem::replace(&mut options.grow, true);

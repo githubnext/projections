@@ -130,7 +130,7 @@ impl Reader<'_> {
                 return None;
             }
         };
-        for problem in check(program.expression(), variables, &self.tables) {
+        for problem in check(program.expression(), variables, &self.tables, self.tokens) {
             self.error(path, &problem);
         }
         Some(Expression {

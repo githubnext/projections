@@ -1482,6 +1482,7 @@ dependencies = [
  "projections-comparator-runtime",
  "projections-engine",
  "projections-rules-yaml",
+ "projections-tokens",
  "proptest",
  "serde_json",
  "sha2",

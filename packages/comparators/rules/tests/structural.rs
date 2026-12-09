@@ -824,3 +824,57 @@ fn review_fixes_hold() {
     let tests = "format: projections.rule-tests\nversion: 0\ncases:\n  - name: n\n    extraction: {protocolVersion: 0, schema: graph/v0, entities: [], relationships: []}\n    expect:\n      ids: {outcome: violation, violations: null}\n";
     assert!(Rules::from_yaml(rules).unwrap().test(tests).is_err());
 }
+
+#[test]
+fn tokens_estimates_with_the_files_estimator_and_a_rule_message_reads_numbers() {
+    let rules = r#"
+format: projections.rules
+version: 0
+tokens: {estimator: 1, family: o200k}
+rules:
+  - id: small-tools
+    description: A tool's description stays small.
+    enforcement: required
+    must:
+      select: {kind: tool}
+      expression: tokens(item.data.description) <= 6
+      message: "prose.code(item.id) + ' is ' + prose.number(tokens(item.data.description) * 1000) + ' thousandths of a budget'"
+"#;
+    let tools = extraction(
+        vec![
+            entity("short", "tool", json!({"description": "Reads a file."})),
+            entity(
+                "long",
+                "tool",
+                json!({"description": "Reads every file in the repository, recursively, and summarizes each one."}),
+            ),
+        ],
+        vec![],
+    );
+    let found = verify(rules, &tools, canonical());
+    let violations = &result(&found, "small-tools")["violations"];
+    assert_eq!(violations.as_array().map(Vec::len), Some(1), "{found}");
+    let long = projections_tokens::estimate(
+        "Reads every file in the repository, recursively, and summarizes each one.",
+        "1",
+        Some("o200k"),
+    )
+    .unwrap();
+    let message = violations[0]["message"].as_str().unwrap();
+    let thousands = long.estimate * 1000;
+    assert!(message.contains(&format!("{},000", thousands / 1000)), "{message}");
+}
+
+#[test]
+fn tokens_needs_the_file_to_name_a_version_it_ships() {
+    let without = "format: projections.rules\nversion: 0\nrules:\n  - id: t\n    description: d\n    enforcement: required\n    must: {select: {kind: tool}, expression: 'tokens(item.id) < 5', message: \"'x'\"}\n";
+    assert!(
+        load_errors(without)
+            .iter()
+            .any(|e| e.contains("`tokens()` needs the rules file to name a token estimator"))
+    );
+    let newer = without.replace("version: 0\n", "version: 0\ntokens: {estimator: '99'}\n");
+    assert!(load_errors(&newer).iter().any(|e| e.contains("newer than this Projections")));
+    let family = without.replace("version: 0\n", "version: 0\ntokens: {estimator: '1', family: gpt2}\n");
+    assert!(load_errors(&family).iter().any(|e| e.contains("unknown token family")));
+}

@@ -4,11 +4,12 @@
 //! Expressions see `item` (the entity or relationship judged), `from` and `to`
 //! (a relationship's end entities), and in a `message`, `violation` (the
 //! violation's keys). Every expression can call CEL's own functions,
-//! `prose.code` and `prose.escape`, `entity(id)`, which looks up any entity
-//! (`null` for an unknown ID), and `tables.<name>.row(entity)`, the entity's
-//! row of a table as an optional value.
+//! `prose.code`, `prose.escape` and `prose.number`, `entity(id)`, which looks
+//! up any entity (`null` for an unknown ID), `tables.<name>.row(entity)`, the
+//! entity's row of a table as an optional value, and, in a file that names a
+//! token estimator, `tokens(text)` and `tokens(text, family)`.
 
-use super::model::{Expression, Table};
+use super::model::{Expression, Table, TokenSettings};
 use crate::check::known;
 use crate::library;
 use crate::value::{list, object, string, to_cel};
@@ -35,12 +36,21 @@ fn qualified(expr: &IdedExpr) -> Option<String> {
     }
 }
 
-/// Checks what an expression names: every variable is one it can see, and
-/// every qualified function exists.
-pub fn check(expr: &IdedExpr, variables: &[&str], tables: &[Table]) -> Vec<String> {
+/// The library functions every rules expression can call.
+const PROSE: [&str; 3] = ["prose.code", "prose.escape", "prose.number"];
+
+/// What `tokens()` says when its file names no estimator: the version is never implicit.
+const NO_ESTIMATOR: &str = "`tokens()` needs the rules file to name a token estimator, such as `tokens: {estimator: '1'}`; a version never changes, so its estimates don't either";
+
+/// Checks what an expression names: every variable is one it can see, every
+/// qualified function exists, and `tokens()` has an estimator (`tokens`).
+pub fn check(expr: &IdedExpr, variables: &[&str], tables: &[Table], tokens: bool) -> Vec<String> {
     let mut problems = Vec::new();
     let mut bound = Vec::new();
     walk(expr, variables, tables, &mut bound, &mut problems);
+    if !tokens && calls_tokens(expr) {
+        problems.push(NO_ESTIMATOR.into());
+    }
     problems.sort();
     problems.dedup();
     problems
@@ -75,7 +85,8 @@ fn walk(expr: &IdedExpr, variables: &[&str], tables: &[Table], bound: &mut Vec<S
                     if let Some(target) = &call.target {
                         walk(target, variables, tables, bound, problems);
                     }
-                    if call.target.is_none() && call.func_name != "entity" && !known(&call.func_name) {
+                    let ours = ["entity", "tokens"].contains(&call.func_name.as_str());
+                    if call.target.is_none() && !ours && !known(&call.func_name) {
                         problems.push(format!("Unknown function `{}`", call.func_name));
                     }
                 }
@@ -112,6 +123,27 @@ fn walk(expr: &IdedExpr, variables: &[&str], tables: &[Table], bound: &mut Vec<S
     }
 }
 
+/// Whether an expression calls `tokens()` anywhere.
+fn calls_tokens(expr: &IdedExpr) -> bool {
+    match &expr.expr {
+        Expr::Call(call) => {
+            (call.target.is_none() && call.func_name == "tokens")
+                || call.target.as_deref().is_some_and(calls_tokens)
+                || call.args.iter().any(calls_tokens)
+        }
+        Expr::Select(select) => calls_tokens(&select.operand),
+        Expr::Comprehension(c) => [&c.iter_range, &c.accu_init, &c.loop_cond, &c.loop_step, &c.result]
+            .into_iter()
+            .any(calls_tokens),
+        Expr::List(items) => items.elements.iter().any(calls_tokens),
+        Expr::Map(map) => map.entries.iter().any(|entry| match &entry.expr {
+            EntryExpr::MapEntry(entry) => calls_tokens(&entry.key) || calls_tokens(&entry.value),
+            _ => false,
+        }),
+        _ => false,
+    }
+}
+
 fn seen(variables: &[&str]) -> String {
     if variables.is_empty() {
         "no variables".into()
@@ -121,7 +153,7 @@ fn seen(variables: &[&str]) -> String {
 }
 
 fn qualified_problem(name: &str, tables: &[Table]) -> Option<String> {
-    if name == "prose.code" || name == "prose.escape" {
+    if PROSE.contains(&name) {
         return None;
     }
     if let Some(rest) = name.strip_prefix("tables.") {
@@ -147,10 +179,19 @@ fn qualified_problem(name: &str, tables: &[Table]) -> Option<String> {
 }
 
 /// The root scope every expression of one evaluation runs in: the library,
-/// `entity` and each table's `row`.
-pub fn root(env: Arc<Env>, entities: Arc<HashMap<String, Cel>>, tables: &[Table], key_values: Arc<TableKeys>) -> Context<'static, 'static> {
+/// `entity`, each table's `row` and, with the file's estimator, `tokens`.
+pub fn root(
+    env: Arc<Env>,
+    entities: Arc<HashMap<String, Cel>>,
+    tables: &[Table],
+    key_values: Arc<TableKeys>,
+    tokens: Option<TokenSettings>,
+) -> Context<'static, 'static> {
     let mut scope = Context::with_env(env);
-    for name in ["prose.code", "prose.escape"] {
+    if let Some(settings) = tokens {
+        crate::eval::operator(&mut scope, "tokens", move |args| estimate_tokens(&settings, args));
+    }
+    for name in PROSE {
         let run = library::function(name)
             .and_then(|function| function.run)
             .expect("the library has prose");
@@ -181,6 +222,20 @@ pub fn root(env: Arc<Env>, entities: Arc<HashMap<String, Cel>>, tables: &[Table]
         });
     }
     scope
+}
+
+/// `tokens(text)` or `tokens(text, family)`: the text's estimated tokens with the file's estimator, for its family or
+/// the one named.
+fn estimate_tokens(settings: &TokenSettings, args: &[Cel]) -> Result<Cel, String> {
+    let (text, family) = match args {
+        [Cel::String(text)] => (text, settings.family.as_deref()),
+        [Cel::String(text), Cel::String(family)] => (text, Some(family.as_str())),
+        _ => return Err("tokens takes a string, and optionally a family's name".into()),
+    };
+    let estimate = projections_tokens::estimate(text, &settings.estimator, family).map_err(|error| error.to_string())?;
+    i64::try_from(estimate.estimate)
+        .map(Cel::Int)
+        .map_err(|_| "too many tokens to count".into())
 }
 
 /// Function names live as long as the scope; a file has few tables.

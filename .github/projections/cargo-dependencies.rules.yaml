@@ -45,7 +45,7 @@ tables:
       # The rules interpreter is Engine infrastructure layered on the default comparator's matching core; its tests
       # run it in the sandbox the comparator runtime provides.
       - key: projections-comparator-rules
-        production: [projections-engine, projections-comparator-default, projections-rules-yaml]
+        production: [projections-engine, projections-comparator-default, projections-rules-yaml, projections-tokens]
         development: ['projections-*']
       # The YAML subset rules and their tests are written in, and the tests' format: it never evaluates rules.
       - {key: projections-rules-yaml, production: [projections-engine]}

@@ -34,11 +34,29 @@ tables are the only shared definitions.
 format: projections.rules
 version: 0
 recorded-with: {extractor: cargo-dependencies, version: '2'} # optional: what the exceptions were recorded against
+tokens: {estimator: 1, family: claude} # optional: the token estimator tokens() uses
 selectors: # optional: named sets of entities and relationships
   entities: {}
   relationships: {}
 tables: {} # optional: named data tables
 rules: [] # the rules, each with its exceptions
+```
+
+`tokens` names a token estimator version, which never changes, and optionally a
+family (`typical` when omitted), so a rule such as "tool definitions stay under
+25,000 tokens" judges the same text the same way in every release:
+
+```yaml
+tokens: {estimator: 1, family: claude}
+rules:
+  - id: small-tool-definitions
+    description: The default tool definitions stay under 25,000 tokens.
+    enforcement: required
+    must:
+      select: {kind: tool}
+      expression: tokens(item.data.definition) <= 25000
+      message: >-
+        prose.code(item.id) + ' is ' + prose.number(tokens(item.data.definition)) + ' tokens'
 ```
 
 Every key is known, and every reference to a selector, table or column must
@@ -151,8 +169,14 @@ an `enforcement` level (`required` or `advisory`), exactly one body and optional
   offending value is one violation; an absent field is an empty list.
 - **`must`** takes `select`, `expression` and `message`, both CEL. Each item is
   `item`; for a relationship, `from` and `to` are its ends. `entity(id)` looks
-  up any entity (`null` when there is none), and `prose.code` and `prose.escape`
-  format messages as comparator messages do. Many extractors leave out a `data`
+  up any entity (`null` when there is none), `prose.code` and `prose.escape`
+  format messages as comparator messages do, and `prose.number(n)` writes a
+  number with its digits grouped (`25,000`). `tokens(text)` estimates how many
+  tokens a model counts in a text, as an integer, and `tokens(text, family)`
+  estimates for another family, with the token estimator the file's `tokens`
+  names (see [token estimates](../design/token-estimates.md)). Its version never
+  changes, so neither does a judgement that depends on it; a file without
+  `tokens` can't call `tokens()`. Many extractors leave out a `data`
   field whose list or object is empty (`openapi-spec`'s `attributes` and `tags`,
   say), and reading an absent field is an error ("No such key"), not `false`:
   read one that may be absent with `has(item.data.tags) && …` or an optional,

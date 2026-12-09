@@ -93,40 +93,97 @@ fn expand(pattern: &str, most: usize) -> Vec<String> {
     expanded
 }
 
-/// Whether one path segment matches one glob segment as PHP's `glob` (`fnmatch`) reads it: `*` any characters, `?`
-/// one, `[abc]`, `[a-z]` and `[!abc]` (or `[^abc]`) one of a set; anything else itself.
-fn segment(pattern: &[char], name: &[char]) -> bool {
-    match pattern.split_first() {
-        None => name.is_empty(),
-        Some(('*', rest)) => (0..=name.len()).any(|skip| segment(rest, &name[skip..])),
-        Some(('?', rest)) => !name.is_empty() && segment(rest, &name[1..]),
-        Some(('[', rest)) if rest.contains(&']') => {
-            let Some((first, others)) = name.split_first() else {
-                return false;
-            };
-            let negated = matches!(rest.first(), Some('!' | '^'));
-            let set = &rest[usize::from(negated)..];
-            // A `]` first in the set is a member, not its end.
-            let end = set.iter().skip(1).position(|character| *character == ']').map(|at| at + 1);
-            let Some(end) = end.filter(|_| !set.is_empty()) else {
-                return false;
-            };
-            let members = &set[..end];
-            let mut found = false;
-            let mut index = 0;
-            while index < members.len() {
-                if index + 2 < members.len() && members[index + 1] == '-' {
-                    found |= (members[index]..=members[index + 2]).contains(first);
-                    index += 3;
-                } else {
-                    found |= members[index] == *first;
-                    index += 1;
+/// One element of a glob segment, as PHP's `glob` (`fnmatch`) reads it.
+enum Token {
+    /// `*`: any characters.
+    Star,
+    /// `?`: one character.
+    Any,
+    /// `[abc]`, `[a-z]`, `[!abc]` or `[^abc]`: one character of a set (or, negated, not of it), as inclusive ranges.
+    Class {
+        ranges: Vec<(char, char)>,
+        negated: bool,
+    },
+    Literal(char),
+}
+
+impl Token {
+    fn matches(&self, character: char) -> bool {
+        match self {
+            Token::Star | Token::Any => true,
+            Token::Class { ranges, negated } => ranges.iter().any(|(low, high)| (*low..=*high).contains(&character)) != *negated,
+            Token::Literal(literal) => *literal == character,
+        }
+    }
+}
+
+/// A glob segment's tokens. A `[` without a closing `]` is itself; a `]` first in a set is a member, not its end.
+fn tokens(pattern: &str) -> Vec<Token> {
+    let characters: Vec<char> = pattern.chars().collect();
+    let mut tokens = vec![];
+    let mut index = 0;
+    while index < characters.len() {
+        let token = match characters[index] {
+            '*' => Token::Star,
+            '?' => Token::Any,
+            '[' => {
+                let negated = matches!(characters.get(index + 1), Some('!' | '^'));
+                let start = index + 1 + usize::from(negated);
+                match characters.iter().skip(start + 1).position(|character| *character == ']') {
+                    Some(offset) => {
+                        let members = &characters[start..=start + offset];
+                        index = start + offset + 1;
+                        let mut ranges = vec![];
+                        let mut at = 0;
+                        while at < members.len() {
+                            if at + 2 < members.len() && members[at + 1] == '-' {
+                                ranges.push((members[at], members[at + 2]));
+                                at += 3;
+                            } else {
+                                ranges.push((members[at], members[at]));
+                                at += 1;
+                            }
+                        }
+                        Token::Class { ranges, negated }
+                    }
+                    None => Token::Literal('['),
                 }
             }
-            found != negated && segment(&set[end + 1..], others)
-        }
-        Some((literal, rest)) => name.first() == Some(literal) && segment(rest, &name[1..]),
+            literal => Token::Literal(literal),
+        };
+        index += 1;
+        tokens.push(token);
     }
+    tokens
+}
+
+/// Whether a path segment matches a glob segment's tokens. Iterative, returning only to the last `*` on a mismatch, so
+/// it takes at most pattern × name steps however many stars the pattern writes.
+fn segment(pattern: &[Token], name: &[char]) -> bool {
+    let (mut at, mut position) = (0, 0);
+    // The last `*` seen, and the name position it was taken to match up to.
+    let mut star: Option<(usize, usize)> = None;
+    while position < name.len() {
+        match pattern.get(at) {
+            Some(Token::Star) => {
+                star = Some((at, position));
+                at += 1;
+            }
+            Some(token) if token.matches(name[position]) => {
+                at += 1;
+                position += 1;
+            }
+            _ => match star {
+                Some((star_at, star_position)) => {
+                    at = star_at + 1;
+                    position = star_position + 1;
+                    star = Some((star_at, position));
+                }
+                None => return false,
+            },
+        }
+    }
+    pattern[at..].iter().all(|token| matches!(token, Token::Star))
 }
 
 /// Whether `directory` matches a path repository's resolved `url` glob, segment by segment, as Composer's path
@@ -138,8 +195,8 @@ pub(crate) fn glob_matches(pattern: &str, directory: &str) -> bool {
         let names: Vec<&str> = directory.split('/').collect();
         patterns.len() == names.len()
             && patterns.iter().zip(&names).all(|(pattern, name)| {
-                let (pattern, name): (Vec<char>, Vec<char>) = (pattern.chars().collect(), name.chars().collect());
-                segment(&pattern, &name)
+                let name: Vec<char> = name.chars().collect();
+                segment(&tokens(pattern), &name)
             })
     })
 }
@@ -185,6 +242,14 @@ mod tests {
         assert!(glob_matches("packages/{billing,support}", "packages/support"));
         assert!(glob_matches("src/*/{Http,Queue}", "src/Foundation/Queue"));
         assert!(glob_matches("packages/bil?ing", "packages/billing"));
+    }
+
+    #[test]
+    fn many_stars_match_in_bounded_time() {
+        let pattern = format!("{}b", "*a".repeat(30));
+        assert!(!glob_matches(&pattern, &"a".repeat(30)));
+        assert!(glob_matches(&pattern, &format!("{}b", "a".repeat(30))));
+        assert!(glob_matches("[]x]*", "]y") && glob_matches("a[", "a["));
     }
 
     #[test]

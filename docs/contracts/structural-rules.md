@@ -244,8 +244,11 @@ current: observed violations are enforced as usual (an exception still accepts
 the violation its keys name), but no exception is found stale or loose, the
 document's `exceptions.message` says to re-record them, and its enforcement is
 at least `warn`. Everything still comes from one revision: its rules file and
-its extraction. A file without `recorded-with` is never checked; the recording
-command writes it.
+its extraction. A file without `recorded-with` is never checked. The recording
+command keeps a file's `recorded-with` current, and adds one when it writes IDs
+(adds an entry, or moves one to renamed IDs). Paying debt down, by removing
+entries or lowering budgets, writes no ID, so it doesn't add one, and its diff
+shows only the debt paid.
 
 ### Renames
 
@@ -342,11 +345,11 @@ witnesses nothing. `projections check -p <id>` runs a projection's rule tests.
 - `projections enforce --record` rewrites the working tree's rules files from a
   canonical, fully covered evaluation, keeping comments and order: it removes
   stale entries, moves renamed ones, lowers loose budgets and writes
-  `recorded-with`. A moved budget is lowered to the violations it then covers.
-  `--add` appends an exact entry, with an empty reason, for each violation no
-  entry matches, moved or not; it adds none for a rule with `reach: transitive`,
-  or for a violation an entry matches but doesn't accept, which it lists for a
-  person to decide.
+  `recorded-with` when it writes IDs or the file already has one. A moved budget
+  is lowered to the violations it then covers. `--add` appends an exact entry,
+  with an empty reason, for each violation no entry matches, moved or not; it
+  adds none for a rule with `reach: transitive`, or for a violation an entry
+  matches but doesn't accept, which it lists for a person to decide.
 - `projections check` runs the rule tests ("Rule tests") and enforces the rules
   on the working tree ("Structural rules"), each a step that passes, warns or
   fails like the projection's enforcement.

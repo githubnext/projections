@@ -88,7 +88,7 @@ export const RulesFileSchema = Type.Unsafe<RulesFile>({
     version: {const: 0},
     'recorded-with': {
       description:
-        "The extractor and identity version the exceptions were recorded against, which `projections enforce --record` writes. When an extraction's differ, its IDs may name other items: observed violations are still enforced, but no exception is found stale or loose until they are re-recorded.",
+        "The extractor and identity version the exceptions were recorded against, which `projections enforce --record` keeps current, and adds when it writes IDs (an added or moved entry). When an extraction's differ, its IDs may name other items: observed violations are still enforced, but no exception is found stale or loose until they are re-recorded.",
       type: 'object',
       additionalProperties: false,
       required: ['extractor', 'version'],

@@ -12,7 +12,7 @@ definitions into [`packages/schemas/schemas/rules/v0.json`](../../../packages/sc
 | `$schema` | string |  | Editors: `# yaml-language-server: $schema=<url>` at the top of the file works too. |
 | `format` | `"projections.rules"` | Yes |  |
 | `version` | `0` | Yes |  |
-| `recorded-with` | object |  | The extractor and identity version the exceptions were recorded against, which `projections enforce --record` writes. When an extraction's differ, its IDs may name other items: observed violations are still enforced, but no exception is found stale or loose until they are re-recorded. |
+| `recorded-with` | object |  | The extractor and identity version the exceptions were recorded against, which `projections enforce --record` keeps current, and adds when it writes IDs (an added or moved entry). When an extraction's differ, its IDs may name other items: observed violations are still enforced, but no exception is found stale or loose until they are re-recorded. |
 | `recorded-with.extractor` | string | Yes | Pattern `\S`. At least 1 character. |
 | `recorded-with.version` | string | Yes | Pattern `\S`. At least 1 character. |
 | `selectors` | object |  |  |

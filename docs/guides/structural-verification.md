@@ -183,9 +183,10 @@ rather than named; one above its count is **loose** and fails too.
 Don't edit exceptions by hand to keep up: `projections enforce --record`
 rewrites the rules file from the working tree's extraction, keeping its comments
 and order. It removes stale entries, lowers loose budgets, and records the
-extractor's identity version (`recorded-with`). `--record --add` also appends an
-exact entry for each new violation, with an empty reason the file rejects until
-someone writes one.
+extractor's identity version (`recorded-with`) when it writes IDs or the file
+already records one, so paying debt down changes only the entries paid.
+`--record --add` also appends an exact entry for each new violation, with an
+empty reason the file rejects until someone writes one.
 
 Two things can change an ID without changing the violation, and neither loses a
 reason:

@@ -181,6 +181,62 @@ fn recording_without_add_pays_down_only_and_updates_the_identity_version() {
     assert!(!recording.text.contains("reason: ''"));
 }
 
+/// `recorded-with` says what the IDs exceptions name mean, so recording writes it when it writes IDs (adds or moves an
+/// entry) and keeps an existing one current, but a paydown that only removes entries or lowers budgets doesn't add it:
+/// that diff is only the debt paid.
+#[test]
+fn recording_adds_recorded_with_only_when_it_writes_ids() {
+    let extractor = Recorded {
+        extractor: "workspace-dependencies".into(),
+        version: "1".into(),
+    };
+    let line = "recorded-with: {extractor: workspace-dependencies, version: '1'}\n";
+    let paid_down = "format: projections.rules
+version: 0
+rules:
+  - id: layers
+    description: Layers.
+    enforcement: required
+    never: {select: {from: {kind: package}}, reach: direct}
+    exceptions:
+      - {from: a, to: b, reason: Kept.}
+      - {from: c, to: d, reason: Paid.}
+      - {from: f, max: 5, reason: Counted.}
+";
+    let current = extraction(
+        ["a", "b", "f", "g"].map(package).into(),
+        vec![relationship("a", "b", "depends"), relationship("f", "g", "depends")],
+    );
+    let recording = record(paid_down, &current, Completeness::default(), Some(&extractor), false).unwrap();
+    assert_eq!((recording.removed, recording.lowered), (1, 1));
+    assert!(!recording.text.contains("recorded-with"), "{}", recording.text);
+
+    // Nothing to record at all: the file is unchanged.
+    let clean = "format: projections.rules\nversion: 0\nrules:\n  - id: layers\n    description: Layers.\n    enforcement: required\n    never: {select: {from: {kind: package}}, reach: direct}\n";
+    let recording = record(
+        clean,
+        &extraction(vec![package("a")], vec![]),
+        Completeness::default(),
+        Some(&extractor),
+        true,
+    )
+    .unwrap();
+    assert_eq!(recording.text, clean);
+
+    // Adding an entry writes IDs, so it records what they mean.
+    let recording = record(clean, &current, Completeness::default(), Some(&extractor), true).unwrap();
+    assert_eq!(recording.added, 2);
+    assert!(recording.text.contains(line), "{}", recording.text);
+
+    // A file that already records one keeps it current, even through a paydown.
+    let recorded = paid_down.replace(
+        "version: 0\n",
+        "version: 0\nrecorded-with: {extractor: workspace-dependencies, version: '0'}\n",
+    );
+    let recording = record(&recorded, &current, Completeness::default(), Some(&extractor), false).unwrap();
+    assert!(recording.text.contains(line), "{}", recording.text);
+}
+
 #[test]
 fn recording_refuses_a_partially_covered_or_erring_evaluation() {
     let partial = Completeness::parse(&json!({"entities": {"crate": "partial"}})).unwrap();

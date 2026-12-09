@@ -586,3 +586,38 @@ export class AppModule {}
   assert.ok(all.entities.some(item => item.id === 'service:ApiKeysModule:class:OrdersService@@acme/api-keys'))
   assert.ok(all.entities.some(item => item.id === 'service:ReportsModule:class:OrdersService@src/reports/orders.service.ts'))
 })
+
+test("a package's exports are listed without running its getters, and one that can't be listed is skipped", async t => {
+  const modules = path.join(await checkout(), 'node_modules')
+  // Express 5's request.js exports a bare request prototype whose `query` getter throws when read outside a request.
+  const getters = path.join(modules, 'getter-exports')
+  await mkdir(getters, {recursive: true})
+  await writeFile(path.join(getters, 'package.json'), JSON.stringify({name: 'getter-exports', version: '1.0.0', main: 'index.js'}))
+  await writeFile(
+    path.join(getters, 'index.js'),
+    `const getters = Object.create({});
+Object.defineProperty(getters, 'query', { enumerable: true, get() { return this.app.get('query parser fn'); } });
+module.exports = getters;
+`,
+  )
+  // Exports whose keys can't even be listed.
+  const hostile = path.join(modules, 'hostile-exports')
+  await mkdir(hostile, {recursive: true})
+  await writeFile(path.join(hostile, 'package.json'), JSON.stringify({name: 'hostile-exports', version: '1.0.0', main: 'index.js'}))
+  await writeFile(path.join(hostile, 'index.js'), `module.exports = new Proxy({}, { ownKeys() { throw new Error('no keys'); } });\n`)
+  const root = await revision(t, {
+    files: {
+      'src/app.module.ts': `import { Module } from '@nestjs/common';
+import 'getter-exports';
+import 'hostile-exports';
+import { ConfigModule } from './config/config.module';
+import { OrdersModule } from './orders/orders.module';
+@Module({ imports: [ConfigModule, OrdersModule] })
+export class AppModule {}
+`,
+    },
+  })
+  const state = await collect(root)
+  assert.ok(state.entities.some(item => item.id === 'service:OrdersModule:class:OrdersService'))
+  assert.deepEqual(state.metadata?.unreadModules, ['node_modules/hostile-exports/index.js'])
+})

@@ -483,10 +483,29 @@ fn a_command_extractor_declares_its_own_code_as_sources() {
         init_command("tools", json!(["ruby", "./tools/flags.rb", "config/flags.yml", "--strict"]))["sources"],
         json!(["tools/flags.rb"])
     );
-    // A program that isn't there, a script in a shell string, an interpreter or a module name declare nothing.
+    // A directory inside another declared one is left out: the other holds its files.
+    assert_eq!(
+        init_command(
+            "nested",
+            json!([
+                "ruby",
+                ".github/projections/nested/extract.rb",
+                ".github/projections/nested/lib/schema",
+                ".github/projections/nested/lib"
+            ])
+        )["sources"],
+        json!([".github/projections/nested/extract.rb", ".github/projections/nested/lib"])
+    );
+    // A program that isn't there or isn't a plain path (and then no later argument stands in for it), shell code, an
+    // interpreter or a module name declare nothing.
     for (id, command) in [
         ("missing", json!(["ruby", "tools/missing.rb"])),
+        ("climbing", json!(["ruby", "tools/../tools/flags.rb", "config/flags.yml"])),
         ("shell", json!(["sh", "-c", "ruby tools/flags.rb > /dev/null"])),
+        (
+            "own-shell",
+            json!(["sh", "-c", ".github/projections/own-shell/extract.sh --strict"]),
+        ),
         ("module", json!(["python3", "-m", "tools.extract"])),
     ] {
         assert_eq!(init_command(id, command.clone()), json!({"command": command}), "{id}");

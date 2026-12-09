@@ -9,6 +9,7 @@ import {type PaneState, loadingPane} from '../pane.js'
 import {endpointHoldMs, holdDuration, stepHoldMs, type Holds} from '../playback.js'
 import {viewPresence} from '../presence.js'
 import {summaryFigures} from '../summary.js'
+import {selectionDetails} from '../details/renderer.js'
 import {mergeMarks, placeAnnotations} from '../targets/annotations.js'
 import {resolveTarget, rowTargets, type ProjectionSelection, type ProjectionTarget, type TargetAnnotation} from '../targets/target.js'
 import {themeStyle} from '../theme.js'
@@ -357,6 +358,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
       controls,
       controlValues,
       legend: twoPaneMode(mode) ? (panes.after.legend ?? panes.before.legend) : panes.main.legend,
+      rendererDetails: selectionDetails(twoPaneMode(mode) ? (panes.after.details ?? panes.before.details) : panes.main.details, selectedId),
       seek,
       seekProgress: next => seek(toPosition(unit(next))),
       play: next => playback().play(next),

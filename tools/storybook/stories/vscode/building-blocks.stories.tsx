@@ -14,6 +14,7 @@ import {
   Notice,
   Playback,
   ProjectionPicker,
+  RendererDetailSections,
   RangeInput,
   SelectMenu,
   SettingsMenu,
@@ -30,6 +31,7 @@ import {
   type ViewKind,
 } from '@githubnext/projections-host-vscode'
 import {WithProjection} from '../../src/controller.js'
+import {sampleRendererDetails} from '../../src/renderer-details.js'
 import {vscodeThemeOf, withVscodeFrame} from '../../src/vscode-frame.js'
 import {preparedLoader, sampleAnnotations, scenarioArgTypes, scenarioFixture, type Loaded, type ScenarioArgs} from '../../src/stories.js'
 
@@ -141,6 +143,20 @@ export const Details: Story = {
       </WithProjection>
     )
   },
+}
+
+/**
+ * A renderer's own details of the selection (`ProjectionController.rendererDetails`, from its `details` message), as
+ * the hover widget and the side bar's details draw them: a reworded passage as a word diff, clauses as lines with their
+ * changes, and named values.
+ */
+export const RendererDetails: Story = {
+  name: 'RendererDetailSections',
+  render: () => (
+    <aside className="phv-detail-card" style={{position: 'static', width: 320}}>
+      <RendererDetailSections sections={sampleRendererDetails} id="sample" />
+    </aside>
+  ),
 }
 
 export const PlaybackBlock: Story = {

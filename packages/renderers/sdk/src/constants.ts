@@ -4,6 +4,14 @@
 /** Steps per CSS pixel that coordinates and sizes a renderer reports are rounded to: hundredths of a pixel. */
 export const pixelSteps = 100
 
+// client/details.ts
+
+/**
+ * Characters kept free for the envelope and a message's other fields when filling one to `rendererLimits.messageBytes`
+ * (`fittingDetails`).
+ */
+export const envelopeRoom = 512
+
 // client.ts
 
 /**
@@ -115,6 +123,13 @@ export const rendererLimits = {
   summaryFactIds: 1000,
   /** Longest summary fact description. */
   summaryDescription: 256,
+  /**
+   * Most sections in one `details` message, most items in a section, and the longest section title or field label. A
+   * passage, line or value is at most `textLength` characters.
+   */
+  detailsSections: 16,
+  detailsItems: 200,
+  detailsLabel: 80,
   /** Largest absolute anchor or scroll coordinate, in CSS pixels. */
   maxCoordinate: 1_000_000,
   /** Time the host waits for `ready` after the frame loads, in milliseconds. */

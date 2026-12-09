@@ -159,6 +159,22 @@ two-word edit isn't a struck paragraph followed by a new one. A removed item
 nothing rewords comes before the added items of its stretch. Keys are stable for
 the same lists.
 
+## Details of a selection
+
+The host's detail card and docked details show an item's raw `data` unless the
+renderer describes it. Give `details(row, context)` in the mount options (or the
+view's `options`) to describe the selected row in your own words: return
+sections of passages, lines and fields (`DetailsSection`), or nothing for the
+host's own. Build them from both sides of the row with `sidesOf(row, pick)` and
+`detailLines` (a list of prose lines, with added, removed and reworded lines
+paired as `listDiff` pairs them), `detailPassage` (a passage, reworded as a word
+diff) and `detailField` (a named value, old → new). An item added or removed
+whole lists its details unmarked: the item already says its change. The shell
+sends them for the selection whenever the selection, the document or the
+controls change (a part's selection is described by its row), so keep clause
+text, prompts and settings out of the overview and in the details. See the
+[frame protocol](../contracts/renderer-frames.md) for the `details` message.
+
 ## Quiet text pieces
 
 `Code` renders inline code in prose or a value (an expression, path, or version)

@@ -473,7 +473,9 @@ fn a_command_extractor_declares_its_own_code_as_sources() {
     assert!(status.success());
     for file in [
         "extract.mjs",
+        "extract",
         "tools/flags.rb",
+        "tools/flags.sh",
         "config/flags.yml",
         "node_modules/.bin/tsx",
         "tools/x.ts",
@@ -517,6 +519,7 @@ fn a_command_extractor_declares_its_own_code_as_sources() {
             "tools/flags.rb",
         ),
         ("root", json!(["node", "extract.mjs", "config/flags.yml"]), "extract.mjs"),
+        ("bare", json!(["python3", "extract", "config/flags.yml"]), "extract"),
         ("launcher", json!(["./node_modules/.bin/tsx", "tools/x.ts"]), "tools/x.ts"),
     ] {
         assert_eq!(init_command(id, command)["sources"], json!([program]), "{id}");
@@ -527,12 +530,14 @@ fn a_command_extractor_declares_its_own_code_as_sources() {
         ("missing", json!(["ruby", "tools/missing.rb", "config/flags.yml"])),
         ("missing-script", json!(["./tools/missing.sh", "config/flags.yml"])),
         ("climbing", json!(["ruby", "tools/../tools/flags.rb", "config/flags.yml"])),
+        ("climbing-script", json!(["./tools/../tools/flags.sh", "config/flags.yml"])),
         ("module", json!(["python3", "-m", "tools.extract", "config/flags.yml"])),
         ("shell", json!(["sh", "-c", "ruby tools/flags.rb > /dev/null"])),
         (
             "own-shell",
             json!(["sh", "-c", ".github/projections/own-shell/extract.sh --strict"]),
         ),
+        ("own-pipe", json!(["sh", "-c", ".github/projections/own-pipe/extract.sh|cat"])),
     ] {
         assert_eq!(init_command(id, command.clone()), json!({"command": command}), "{id}");
     }

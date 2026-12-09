@@ -28,38 +28,49 @@ pub(super) fn command_sources(command: &Value, project: &Path, own: &str, listed
     outermost(program.into_iter().chain(helpers))
 }
 
-/// The argument that is the program the command runs, as declared, when it can be told and is a `source`: the
-/// executable itself when it is one (`["./tools/flags.sh"]`, `["./.github/projections/x/extract.sh"]`), and none when
-/// it is a path to nothing in the `project` directory; otherwise, the executable being an interpreter on `PATH` or an
-/// installed launcher (`./node_modules/.bin/tsx`, which the revision lacks), its first operand after any subcommand words
-/// (`["node", "extract.mjs"]`, `["go", "run", "./tools/gen"]`, `["npx", "tsx", "tools/x.ts"]`). A word is a bare name,
-/// without `/` or `.`. A flag before the operand ends the search with none (`["python3", "-m", "tools.extract",
-/// "config.yml"]`): which argument a flag takes as its value can't be told, so no later input is mistaken for the
-/// program. An operand that isn't a source is not one, and nothing after it stands in for it.
+/// The argument that is the program the command runs, as declared, when it can be told and is a `source`:
+///
+/// - the executable itself when it is a path (`["./tools/flags.sh"]`), unless it is an installed launcher, a
+///   declarable path in the `project` directory that isn't a source because the revision lacks it
+///   (`./node_modules/.bin/tsx`); any other path that isn't a source (missing, or not declarable) means none;
+/// - otherwise, the executable being an interpreter or launcher, its first operand (`["node", "extract.mjs"]`,
+///   `["python3", "extract"]`), past any subcommand words: bare names, without `/` or `.`, that name nothing in the
+///   `project` directory (`["go", "run", "./tools/gen"]`, `["npx", "tsx", "tools/x.ts"]`).
+///
+/// A flag before that operand means none (`["python3", "-m", "tools.extract", "config.yml"]`): which argument a flag
+/// takes as its value can't be told. An operand that isn't a source is not the program, and nothing after it stands
+/// in for it, so an input is never mistaken for the program.
 fn program(arguments: &[&str], project: &Path, source: &impl Fn(&str) -> bool) -> Option<String> {
     let (executable, operands) = arguments.split_first()?;
+    let present = |path: &str| project.join(path).exists();
     if crate::project::path_argument(executable) {
         let path = declared(executable);
         if source(&path) {
             return Some(path);
         }
-        if !project.join(&path).exists() {
+        if !declarable(&path) || !present(&path) {
             return None;
         }
     }
-    let operand = operands
-        .iter()
-        .find(|argument| argument.starts_with('-') || argument.contains(['/', '.']))
-        .filter(|argument| !argument.starts_with('-'))?;
-    Some(declared(operand)).filter(|path| source(path))
+    let word = |argument: &str| !argument.contains(['/', '.']) && !present(argument);
+    let operand = operands.iter().find(|argument| !word(argument))?;
+    let path = declared(operand);
+    (!operand.starts_with('-') && source(&path)).then_some(path)
 }
 
 /// Whether a path argument can be declared as a source: a plain path relative to the project
-/// (`artifact::plain_path`) without whitespace, which an argument has only when it is shell code
-/// (`["sh", "-c", ".github/projections/x/extract.sh --strict"]`) rather than a path.
+/// (`artifact::plain_path`) of only ASCII letters, digits and `PATH_CHARACTERS`. An argument with any other
+/// character, such as shell code (`["sh", "-c", ".github/projections/x/extract.sh|cat"]`), is not inferred to be one.
 fn declarable(path: &str) -> bool {
-    artifact::plain_path(path) && !path.chars().any(char::is_whitespace)
+    artifact::plain_path(path)
+        && path
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || PATH_CHARACTERS.contains(character))
 }
+
+/// The characters besides ASCII letters and digits a path `init` infers from a command may have: none that a shell
+/// gives a meaning (`|`, `>`, `;`, `$`, whitespace, quotes, globs).
+const PATH_CHARACTERS: &str = "-_./@+,=%";
 
 /// `paths` in order, once each, without any inside another of them (`lib/schema` beside `lib`).
 fn outermost(paths: impl Iterator<Item = String>) -> Vec<String> {

@@ -30,9 +30,8 @@ import type {SchemaBox} from './schema.js'
 import {morphSchemaFrame} from './morph.js'
 import {useNaturalHeight, useViewSize} from './view-size.js'
 import {FoldAliases} from './mass-folds.js'
+import {moveMs} from './constants.js'
 
-/** How long cards, rows and links move to a new layout of the schema. */
-const moveMs = 320
 /** The most one painted frame advances a move: a move spans at least eight frames, however long each takes. */
 const moveFrameMs = moveMs / 8
 

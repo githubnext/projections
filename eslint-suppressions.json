@@ -3083,9 +3083,6 @@
   "packages/renderers/database/src/diff-start.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/database/src/diff-states.ts": {
@@ -3111,7 +3108,7 @@
       "count": 6
     },
     "constants/no-bare-numbers": {
-      "count": 6
+      "count": 5
     }
   },
   "packages/renderers/database/src/geometry.ts": {
@@ -3154,7 +3151,7 @@
       "count": 18
     },
     "constants/no-bare-numbers": {
-      "count": 6
+      "count": 5
     }
   },
   "packages/renderers/database/src/link-names.ts": {
@@ -3172,7 +3169,7 @@
       "count": 8
     },
     "constants/no-bare-numbers": {
-      "count": 4
+      "count": 1
     },
     "no-nested-ternary": {
       "count": 4
@@ -3223,11 +3220,6 @@
       "count": 2
     }
   },
-  "packages/renderers/database/src/schema.ts": {
-    "constants/no-bare-numbers": {
-      "count": 12
-    }
-  },
   "packages/renderers/database/src/stack-layout.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 7
@@ -3263,12 +3255,12 @@
       "count": 1
     },
     "constants/no-bare-numbers": {
-      "count": 7
+      "count": 4
     }
   },
   "packages/renderers/database/src/text.ts": {
     "constants/no-bare-numbers": {
-      "count": 23
+      "count": 18
     }
   },
   "packages/renderers/database/src/transition.ts": {
@@ -3294,7 +3286,7 @@
       "count": 5
     },
     "constants/no-bare-numbers": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/renderers/database/src/vocabulary.ts": {
@@ -5455,7 +5447,7 @@
       "count": 2
     },
     "constants/no-bare-numbers": {
-      "count": 12
+      "count": 8
     },
     "no-nested-ternary": {
       "count": 1
@@ -5500,12 +5492,12 @@
       "count": 1
     },
     "constants/no-bare-numbers": {
-      "count": 25
+      "count": 23
     }
   },
   "packages/renderers/testing/src/checks/support.ts": {
     "constants/no-bare-numbers": {
-      "count": 3
+      "count": 2
     },
     "no-nested-ternary": {
       "count": 1
@@ -5534,7 +5526,7 @@
       "count": 4
     },
     "constants/no-bare-numbers": {
-      "count": 13
+      "count": 11
     },
     "no-nested-ternary": {
       "count": 1
@@ -5552,7 +5544,7 @@
   },
   "packages/renderers/testing/src/measure/craft/boxes.ts": {
     "constants/no-bare-numbers": {
-      "count": 11
+      "count": 9
     },
     "no-nested-ternary": {
       "count": 1
@@ -5588,7 +5580,7 @@
       "count": 2
     },
     "constants/no-bare-numbers": {
-      "count": 7
+      "count": 6
     }
   },
   "packages/renderers/testing/src/measure/focus.ts": {
@@ -5616,17 +5608,12 @@
   },
   "packages/renderers/testing/src/measure/growing.ts": {
     "constants/no-bare-numbers": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/renderers/testing/src/measure/hidden-lines.ts": {
     "constants/no-bare-numbers": {
-      "count": 9
-    }
-  },
-  "packages/renderers/testing/src/measure/in-view.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
+      "count": 7
     }
   },
   "packages/renderers/testing/src/measure/interaction.ts": {
@@ -5644,7 +5631,7 @@
   },
   "packages/renderers/testing/src/measure/labels.ts": {
     "constants/no-bare-numbers": {
-      "count": 12
+      "count": 10
     }
   },
   "packages/renderers/testing/src/measure/opening.ts": {
@@ -5676,12 +5663,12 @@
   },
   "packages/renderers/testing/src/measure/pane-marks.ts": {
     "constants/no-bare-numbers": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/renderers/testing/src/measure/pixels.ts": {
     "constants/no-bare-numbers": {
-      "count": 15
+      "count": 13
     }
   },
   "packages/renderers/testing/src/measure/pseudo.ts": {
@@ -5691,7 +5678,7 @@
   },
   "packages/renderers/testing/src/measure/region-insets.ts": {
     "constants/no-bare-numbers": {
-      "count": 7
+      "count": 3
     }
   },
   "packages/renderers/testing/src/measure/rings.ts": {
@@ -5761,22 +5748,17 @@
   },
   "packages/renderers/testing/src/measure/subject-icons.ts": {
     "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
-  "packages/renderers/testing/src/measure/surfaces.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/renderers/testing/src/measure/surfaces/strokes.ts": {
     "constants/no-bare-numbers": {
-      "count": 6
+      "count": 4
     }
   },
   "packages/renderers/testing/src/measure/surfaces/text.ts": {
     "constants/no-bare-numbers": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/renderers/testing/src/measure/text-bounds.ts": {

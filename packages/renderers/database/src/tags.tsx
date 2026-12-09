@@ -16,8 +16,8 @@ import {StatusTab, ValueChange, type RendererProps, useSelectControl} from '@git
 import type {DatabaseTransition} from './transition.js'
 import type {FrameTag, SchemaFrame} from './frame.js'
 import {isOpenFold, useFoldAttributes} from './mass-folds.js'
-
-export const tagLimit = 500
+import {tagLimit, resizeHysteresis, tagValueLimit} from './constants.js'
+export {tagLimit} from './constants.js'
 
 const unchanged = {status: 'unchanged'} as const
 
@@ -29,12 +29,6 @@ interface TagSlot {
   y: number
   width: number
 }
-
-/** A pill wider than this never grows its line: the frame scrolls rather than squeezing it. */
-const resizeHysteresis = 16
-
-/** Most characters each value of a tag's change shows in the diff; the details have it whole. */
-const tagValueLimit = 24
 
 /**
  * What changed in a modified tag, under its name in the diff: each changed field by name, its old value struck

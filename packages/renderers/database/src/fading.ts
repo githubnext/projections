@@ -1,8 +1,7 @@
 import {ramp, type StepWindows} from '@githubnext/projections-renderer-kit'
 import type {SchemaBox} from './schema.js'
+export {VISIBLE} from './constants.js'
 
-/** Below this, an item is invisible and omitted from the frame. */
-export const VISIBLE = 1e-6
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 export const smooth = (value: number) => {
   const t = Math.max(0, Math.min(1, value))

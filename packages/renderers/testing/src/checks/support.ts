@@ -3,6 +3,7 @@ import {defaultComparisonMode, type ComparisonMode, type RendererOptions} from '
 import type {CheckId, EntitySample, StageSubject} from '../types.js'
 import type {CheckDriver} from './catalog.js'
 import {MS_PER_SECOND} from '../constants.js'
+export {limit} from '../constants.js'
 
 export class Skip extends Error {}
 
@@ -51,7 +52,6 @@ export interface Settings {
 export function primaryMode(subject: StageSubject, modes: readonly ComparisonMode[]): {comparisonMode?: ComparisonMode} {
   return subject.mode === 'comparison' && defaultComparisonMode(modes) === 'diff' ? {comparisonMode: 'diff'} : {}
 }
-export const limit = 10
 
 export async function until(predicate: () => Promise<boolean>, driver: CheckDriver, timeoutMs = 1500): Promise<boolean> {
   const deadline = Date.now() + timeoutMs

@@ -1,10 +1,9 @@
 // Growing marks (a chip's sign as it grows in): what moves when every one of them is drawn at its widest.
 import {describe} from './paint.js'
+import {growingTolerance} from '../constants.js'
 
 /** What a growing mark declares: `data-projections-grows`, its growth in `--projections-grow` (1 is its widest). */
 export const growingSelector = '[data-projections-grows]'
-
-const tolerance = 0.5
 
 /**
  * What a growing mark moves: the layout as drawn is compared with the same layout with every growing mark
@@ -37,8 +36,8 @@ export function growingShifts(root: Element = document.body, limit = 12): string
     const now = drawn[index],
       wide = grown[index]
     if (!now || !wide) continue
-    const vertical = Math.abs(now.top - wide.top) > tolerance || Math.abs(now.height - wide.height) > tolerance
-    const horizontal = Math.abs(now.left - wide.left) > tolerance || Math.abs(now.width - wide.width) > tolerance
+    const vertical = Math.abs(now.top - wide.top) > growingTolerance || Math.abs(now.height - wide.height) > growingTolerance
+    const horizontal = Math.abs(now.left - wide.left) > growingTolerance || Math.abs(now.width - wide.width) > growingTolerance
     if (holders.has(element) ? !vertical && !horizontal : !vertical) continue
     failures.push(
       holders.has(element)

@@ -21,8 +21,10 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   members (`data.workspaceMember`, as `workspace-dependencies` and
   `cargo-dependencies` write them), NuGet projects and target frameworks, Python
   projects (`python-dependencies`), or the `project` entities of
-  `bundler-dependencies`, `go-dependencies` and `mix-dependencies`: what each
-  one pulls in, directly and transitively. It replaces the former list renderer
+  `bundler-dependencies`, `go-dependencies`, `mix-dependencies` and
+  `composer-dependencies` (whose `replaces` relationships link a split
+  monorepo's root to the packages it replaces): what each one pulls in, directly
+  and transitively. It replaces the former list renderer
   (`@githubnext/projections-renderer-dependencies`), which only repeated the
   flat package list GitHub's dependency review already shows. See
   [Dependency graphs](#dependency-graphs).

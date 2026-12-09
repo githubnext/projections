@@ -94,6 +94,19 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         &root.join("go/go.mod"),
     );
     copy(&fixtures("mix-dependencies").join("phoenix-app/v2"), &root.join("mix"));
+    for file in [
+        "composer.json",
+        "composer.lock",
+        "packages/billing/composer.json",
+        "packages/catalog/composer.json",
+        "packages/search/composer.json",
+        "packages/support/composer.json",
+    ] {
+        copy(
+            &fixtures("composer-dependencies").join(format!("storefront/v2/{file}.fixture")),
+            &root.join("composer").join(file),
+        );
+    }
     copy(
         &fixtures("terraform-infrastructure").join("aws/base.plan.json"),
         &root.join("terraform/plan.json"),
@@ -166,6 +179,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("bundler-dependencies", json!({"lockfile": "bundler/Gemfile.lock"})),
         ("go-dependencies", json!({"module": "go"})),
         ("mix-dependencies", json!({"root": "mix"})),
+        ("composer-dependencies", json!({"root": "composer"})),
         ("terraform-infrastructure", json!({"planJsonPath": "terraform/plan.json"})),
         ("terraform-modules", json!({"include": ["terraform-modules/**/*.tf"]})),
         (

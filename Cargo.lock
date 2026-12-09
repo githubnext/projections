@@ -1583,6 +1583,7 @@ dependencies = [
  "projections-extractor-cargo-dependencies",
  "projections-extractor-code-statistics",
  "projections-extractor-command-output",
+ "projections-extractor-composer-dependencies",
  "projections-extractor-django-migrations",
  "projections-extractor-django-schema",
  "projections-extractor-dotnet-di",
@@ -1643,6 +1644,16 @@ dependencies = [
  "projections-extractor-sdk",
  "regex",
  "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-composer-dependencies"
+version = "0.4.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

@@ -31,12 +31,15 @@ from collections.abc import Iterable, Mapping
 
 from ._messages import _article, _described, _quoted
 from ._report import MAX_WARNINGS, _warnings, fail, warn
+from ._tokens import TOKEN_ESTIMATORS, estimate_tokens
 
 __all__ = [
     "DEFAULT_SCHEMA",
     "MAX_WARNINGS",
     "PROTOCOL_VERSION",
+    "TOKEN_ESTIMATORS",
     "Request",
+    "estimate_tokens",
     "extraction",
     "fail",
     "read_request",
@@ -183,6 +186,15 @@ class Request(dict):
     def trusted(self):
         """Whether the run is trusted (`--trust`)."""
         return (self.get("capabilities") or {}).get("trusted") is True
+
+    def estimate_tokens(self, text, family=None):
+        """Estimates how many tokens a language model counts in `text`, with the estimator version and family the
+        definition's `tokens` names (`family` overrides its family). A definition without `tokens` is an error: the
+        version is never implicit, so an extraction's estimates are the same in every release."""
+        settings = self.definition.get("tokens")
+        if not settings:
+            raise ValueError('estimate_tokens needs the definition to name a token estimator: add "tokens": {"estimator": "1"} to it')
+        return estimate_tokens(text, estimator=settings["estimator"], family=family or settings.get("family"))
 
 
 def _listed_before(file):

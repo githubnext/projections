@@ -12,6 +12,7 @@ import type {
   KindPresentationSchema,
   PresentationSettingsSchema,
   RendererBundleSchema,
+  TokenSettingsSchema,
 } from './typebox/definition.js'
 import type {
   ArtifactManifestSchema,
@@ -259,6 +260,8 @@ export interface RendererBundle extends Static<typeof RendererBundleSchema> {}
 export interface KindPresentation extends Static<typeof KindPresentationSchema> {}
 /** Initial settings a definition gives viewers, who can still change them. */
 export interface PresentationSettings extends Static<typeof PresentationSettingsSchema> {}
+/** Which token estimator version, and which family, a definition's extractor estimates tokens with. */
+export interface TokenSettings extends Static<typeof TokenSettingsSchema> {}
 /**
  * A projection definition, `.github/projections/<id>.json`, as the runner normalizes it: without `$schema`, which only
  * points editors at the schema.

@@ -148,6 +148,7 @@
       "maxItems": 100,
       "uniqueItems": true
     },
+    "tokens": {"$ref": "#/$defs/tokens"},
     "presentation": {"$ref": "#/$defs/presentation"}
   },
   "$defs": {
@@ -290,6 +291,24 @@
           "minItems": 1,
           "maxItems": 16,
           "uniqueItems": true
+        }
+      }
+    },
+    "tokens": {
+      "description": "How the extractor estimates tokens, when it does (docs/guides/token-estimates.md): which estimator version, never an implicit latest, and which family. The SDKs' token helpers read it from the request's definition, and it's part of the definition digest, so changing it reads as a definition change.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["estimator"],
+      "properties": {
+        "estimator": {
+          "description": "The token estimator version, such as `\"1\"`. A version never changes, so estimates made with it reproduce in every release; upgrading is changing it here.",
+          "type": "string",
+          "pattern": "^[1-9][0-9]*$"
+        },
+        "family": {
+          "description": "The tokenizer family to estimate for, such as `claude` or `o200k`. Omitted, the version's default, `typical`.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
         }
       }
     }

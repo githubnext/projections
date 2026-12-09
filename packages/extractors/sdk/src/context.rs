@@ -9,6 +9,7 @@ use std::sync::{Mutex, OnceLock};
 use subject::Subject;
 
 mod subject;
+mod tokens;
 
 /// The largest request an extractor reads, apart from its upstream extractions.
 pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;

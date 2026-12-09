@@ -545,6 +545,34 @@ fn a_command_extractor_declares_its_own_code_as_sources() {
 }
 
 #[test]
+fn a_new_custom_extractors_definition_pins_the_newest_token_estimator() {
+    let repository = tempfile::tempdir().unwrap();
+    let init_with = |id: &str, extractor: Extractor| {
+        init(Options {
+            root: repository.path().to_path_buf(),
+            id: Some(id.into()),
+            title: None,
+            extractor: Some(extractor),
+            renderer: Some(Renderer::Builtin("graph".into())),
+            comparator: false,
+            definition_directory: ".github/projections".into(),
+            checkout: None,
+            skills: crate::skill::install::Options {
+                skip: true,
+                ..Default::default()
+            },
+        })
+        .unwrap();
+        let path = repository.path().join(format!(".github/projections/{id}.json"));
+        serde_json::from_str::<Value>(&fs::read_to_string(path).unwrap()).unwrap()
+    };
+    let custom = init_with("prompts", Extractor::Starter(Some(Language::Node)));
+    assert_eq!(custom["tokens"], json!({"estimator": projections_tokens::latest()}));
+    let builtin = init_with("deps", Extractor::Builtin("workspace-dependencies".into()));
+    assert!(builtin.get("tokens").is_none(), "{builtin}");
+}
+
+#[test]
 fn titles_and_renderer_names_derive_from_ids() {
     assert_eq!(title_for("service-map"), "Service map");
     assert_eq!(title_for("contracts-api"), "Contracts API");

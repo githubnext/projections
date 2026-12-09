@@ -392,6 +392,9 @@ check:
 | The most warnings kept | `MAX_WARNINGS` | `MAX_WARNINGS` | `MAX_WARNINGS` | `MaxWarnings` |
 | Report a failure | `fail()` | `fail()` | `fail` | `Fail` |
 | The failure, as an error | — `fail()` writes it and exits | — `fail()` writes it and exits | `Failed` | `Failed` |
+| Estimate tokens, with the definition's estimator | `Request.estimateTokens()` | `Request.estimate_tokens()` | `Context::estimate_tokens` | `Request.EstimateTokens` |
+| Estimate tokens, with a named estimator | `estimateTokens()` | `estimate_tokens()` | `estimate_tokens` | `EstimateTokens` |
+| The token estimator versions | `TOKEN_ESTIMATORS` | `TOKEN_ESTIMATORS` | `token_estimators` | `TokenEstimators` |
 
 Where a name differs beyond case, the language requires it. In Go, `NewBasis`,
 `LoadGenerations` and `Normalize` avoid colliding with the `Basis` type, the
@@ -401,8 +404,12 @@ Where a name differs beyond case, the language requires it. In Go, `NewBasis`,
 `fail()` exits. `Generate` is a function because Go methods can't take type
 parameters. `Request.Finish` (Rust's `Context::finish`) is a separate step
 because Go keeps the subject checks on the request rather than in package state;
-`Main` applies it. A new SDK adds a column, its sources in the test, and a case
-runner for `extractor-helpers.json`.
+`Main` applies it. A new SDK adds a column, its sources in the test, and case
+runners for `extractor-helpers.json` and the token estimator's
+[`token-estimates.json`](../../packages/schemas/fixtures/token-estimates.json).
+Rust's token helpers are the reference estimator's own
+([`projections-tokens`](../../packages/tokens/README.md)); the others port it,
+with every version's weight table, and must give its answers exactly.
 
 ## Built-in extractors
 

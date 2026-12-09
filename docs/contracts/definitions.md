@@ -112,6 +112,18 @@ you can tune it; a custom extractor without it is swept on every change. Like
 `presentation`, it never changes an extraction or a comparison, and it's left
 out of the definition digest.
 
+`tokens` names the token estimator an extractor estimates tokens with:
+`{"estimator": "1", "family": "claude"}`. `estimator` is a version, and a
+version never changes, so the extraction's estimates are the same with every
+release of Projections; `family` is optional, the version's default (`typical`)
+when omitted. The SDKs' token helpers (`request.estimateTokens()` and the rest;
+see [token estimates](../guides/token-estimates.md)) read it, and fail when a
+definition has none rather than pick a version. It's part of the definition
+digest, so moving to a new version reads as a definition change beside the
+estimates it moves. A version newer than the CLI is an error that says to
+upgrade. `projections init` writes the newest version into the definitions it
+creates for a custom extractor.
+
 `$schema` optionally names the definition schema,
 `"https://schemas.projections.githubnext.com/definition/v0.json"`, so editors
 validate the file as you write it. Projections ignores it: it's left out of the

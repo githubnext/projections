@@ -223,6 +223,31 @@ export const PresentationSettingsSchema = define(
   ),
 )
 
+/** The JSON Schema of `TokenSettings`, the definition schema's `$defs/tokens`. */
+export const TokenSettingsSchema = define(
+  document,
+  'tokens',
+  Closed(
+    {
+      estimator: Type.String({
+        pattern: '^[1-9][0-9]*$',
+        description:
+          'The token estimator version, such as `"1"`. A version never changes, so estimates made with it reproduce in every release; upgrading is changing it here.',
+      }),
+      family: Type.Optional(
+        Type.String({
+          pattern: '^[a-z][a-z0-9-]*$',
+          description: "The tokenizer family to estimate for, such as `claude` or `o200k`. Omitted, the version's default, `typical`.",
+        }),
+      ),
+    },
+    {
+      description:
+        "How the extractor estimates tokens, when it does (docs/guides/token-estimates.md): which estimator version, never an implicit latest, and which family. The SDKs' token helpers read it from the request's definition, and it's part of the definition digest, so changing it reads as a definition change.",
+    },
+  ),
+)
+
 /**
  * The JSON Schema of a `Definition`, the root of the published `definition/v0.json`: `id`, `extractor` and `renderer`
  * required, the rest optional, unknown fields rejected.
@@ -335,6 +360,7 @@ export const DefinitionSchema = define(
           },
         ),
       ),
+      tokens: Type.Optional(TokenSettingsSchema),
       presentation: Type.Optional(PresentationSettingsSchema),
     },
     {description: 'A projection: an extractor, an optional comparator and a renderer, with their configuration.'},

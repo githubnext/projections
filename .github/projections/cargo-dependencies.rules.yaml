@@ -35,7 +35,7 @@ tables:
       - {key: projections-engine-verified}
       # The token estimator stands alone, so every host and SDK can use it.
       - {key: projections-tokens}
-      - {key: projections-extractor-sdk, production: [projections-engine]}
+      - {key: projections-extractor-sdk, production: [projections-engine, projections-tokens]}
       # Extractors use only the extractor SDK and each other; their tests may check extractions with the Engine and
       # the default comparator.
       - key: 'projections-extractor-*'
@@ -63,6 +63,7 @@ tables:
           - projections-extractor-catalog
           - projections-extractor-sdk
           - projections-rules-yaml
+          - projections-tokens
         development: ['projections-*']
 
 rules:

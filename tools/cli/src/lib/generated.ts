@@ -115,6 +115,20 @@ export const generators: Generator[] = [
     fix: true,
   },
   {
+    name: 'token-weights',
+    description: "The token estimator's weight tables as modules of the SDKs that port it: TypeScript, the runner's Python module and Go",
+    outputs: [
+      'packages/sdk/src/extractor/constants/token-weights.generated.ts',
+      'packages/cli/python/projections/_token_weights.py',
+      'packages/extractors/sdk-go/extractor/token_weights.go',
+    ],
+    inputs: ['packages/tokens/weights/*.json', 'tools/scripts/token-weights.mjs'],
+    generate: [node('tools/scripts/token-weights.mjs')],
+    check: {mode: 'script', commands: [node('tools/scripts/token-weights.mjs', '--check')]},
+    needs: [],
+    fix: true,
+  },
+  {
     name: 'product-icons',
     description: "The Projections mark and the parts' icons: brand/parts SVGs, the VS Code icon font and the SDK's default icon tokens",
     outputs: [

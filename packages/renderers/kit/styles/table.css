@@ -239,6 +239,19 @@
   text-box: none;
   line-height: inherit;
 }
+/*
+ * A changed value's pills there shrink to the cell and wrap inside it, each keeping its lines' own boxes (a list in a
+ * pill is lines of items, not a label trimmed to its capitals), so what they hold stays inside their edges.
+ */
+.pk .pk-table-cell[data-wrap] :is(.pk-change-pill, .pk-table-value-room) {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+.pk .pk-table-cell[data-wrap] :is(.pk-change-pill, .pk-table-value-room) > .pk-label.pk-label {
+  min-width: 0;
+  text-box: none;
+  padding-block: 0;
+}
 .pk .pk-table-cell[data-align='end'] {
   justify-content: flex-end;
   font-variant-numeric: tabular-nums;

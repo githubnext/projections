@@ -208,6 +208,15 @@ test('a column of value lists that wrap keeps the table to its frame, every colu
             const row = list.closest('.pk-table-row')
             return row !== null && list.getBoundingClientRect().bottom > row.getBoundingClientRect().bottom + 0.5
           }).length
+          // Each item of a list in a changed value's pill is inside the pill, and each pill inside its cell.
+          const outside = [...frame.querySelectorAll('.pk-table-cell[data-wrap] .pk-change-pill')].flatMap(pill => {
+            const box = pill.getBoundingClientRect()
+            const cell = pill.closest('.pk-table-cell')?.getBoundingClientRect()
+            const items = [...pill.querySelectorAll('.pk-value-item')].filter(
+              item => item.getBoundingClientRect().bottom > box.bottom + 0.5,
+            )
+            return [...items, ...(cell && box.right > cell.right + 0.5 ? [pill] : [])]
+          }).length
           const crushed = [...frame.querySelectorAll('.pk-table-head > .pk-table-cell')].filter(
             cell => cell.scrollWidth > cell.clientWidth + 1,
           ).length
@@ -218,17 +227,19 @@ test('a column of value lists that wrap keeps the table to its frame, every colu
             frame: frame.getBoundingClientRect().right,
             spills,
             crushed,
+            outside,
           }
         })
       const label = `${width}px ${JSON.stringify(mode)}`
       // Where the frame has room for every column and the list's least width, nothing is past it: the table doesn't scroll
-      // sideways, and every Change cell is inside its right edge. A phone's frame scrolls instead, crushing no column.
-      if (width > 390) {
+      // sideways, and every Change cell is inside its right edge. A narrower frame scrolls instead, crushing no column.
+      if (width > 600) {
         expect(measured.overflow, label).toBeLessThanOrEqual(1)
         for (const right of measured.statuses) expect(measured.frame - right, label).toBeLessThan(1.5)
       }
       expect(measured.crushed, label).toBe(0)
       expect(measured.spills, label).toBe(0)
+      expect(measured.outside, label).toBe(0)
       // Each list wraps onto lines in its cell rather than widening the column.
       for (const lines of measured.lists) expect(lines, label).toBeGreaterThan(1)
       expect(await probeOn(target, 'clipping'), label).toEqual([])

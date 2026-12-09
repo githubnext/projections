@@ -259,8 +259,14 @@ export interface RendererBundle extends Static<typeof RendererBundleSchema> {}
 export interface KindPresentation extends Static<typeof KindPresentationSchema> {}
 /** Initial settings a definition gives viewers, who can still change them. */
 export interface PresentationSettings extends Static<typeof PresentationSettingsSchema> {}
-/** A projection definition, `.github/projections/<id>.json`. */
-export interface Definition extends Omit<Static<typeof DefinitionSchema>, 'extractor' | 'comparator' | 'renderer' | 'presentation'> {
+/**
+ * A projection definition, `.github/projections/<id>.json`, as the runner normalizes it: without `$schema`, which only
+ * points editors at the schema.
+ */
+export interface Definition extends Omit<
+  Static<typeof DefinitionSchema>,
+  '$schema' | 'extractor' | 'comparator' | 'renderer' | 'presentation'
+> {
   extractor: string | CommandExtractor
   /** A comparator file's path or `{file, ...}` is a custom comparator; an object without `file` is the built-in one. */
   comparator?: string | CustomComparator | DefaultComparator

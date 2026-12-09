@@ -210,10 +210,7 @@ export interface DetailsContext {
  * (`sidesOf`), so a comparison's details say what changed in the kit's one vocabulary (`detailLines`, `detailPassage`,
  * `detailField`).
  */
-export type DetailsOf = (
-  row: EntityChange<Entity> | EntityChange<Relationship>,
-  context: DetailsContext,
-) => readonly DetailsSection[] | undefined
+export type DetailsOf = (row: EntityChange<Entity | Relationship>, context: DetailsContext) => readonly DetailsSection[] | undefined
 
 /** How `mountRenderer` connects a renderer component to its host. */
 export interface MountOptions {

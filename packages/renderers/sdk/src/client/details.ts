@@ -24,10 +24,15 @@ export function fittingDetails(given: RendererDetails): RendererDetails {
   }))
   const fitted = {id: given.id, sections}
   const room = rendererLimits.messageBytes - envelopeRoom
-  while (JSON.stringify(fitted).length > room) {
+  // Measured once, then less each item or section dropped (without the comma before it, so the measure never
+  // understates the message): a report of thousands of items is fitted in one pass.
+  let length = JSON.stringify(fitted).length
+  while (length > room) {
     const last = fitted.sections.at(-1)
     if (!last) break
-    if (last.items.pop() === undefined) fitted.sections.pop()
+    const item = last.items.pop()
+    if (item === undefined) length -= JSON.stringify(fitted.sections.pop()).length
+    else length -= JSON.stringify(item).length
   }
   return fitted
 }

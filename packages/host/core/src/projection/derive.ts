@@ -358,7 +358,8 @@ export function createDerive(primitives: ProjectionPrimitives) {
       controls,
       controlValues,
       legend: twoPaneMode(mode) ? (panes.after.legend ?? panes.before.legend) : panes.main.legend,
-      rendererDetails: selectionDetails(twoPaneMode(mode) ? (panes.after.details ?? panes.before.details) : panes.main.details, selectedId),
+      // In two panes, After's alone, as the protocol says: Before's may describe its own revision, or arrive first.
+      rendererDetails: selectionDetails(twoPaneMode(mode) ? panes.after.details : panes.main.details, selectedId),
       seek,
       seekProgress: next => seek(toPosition(unit(next))),
       play: next => playback().play(next),

@@ -111,4 +111,11 @@ test("the shell sends the host its renderer's details of each selection, in the 
   await target.evaluate(() => globalThis.hostSends({type: 'select', id: 'push'}))
   await expect.poll(() => target.evaluate(() => globalThis.detailsSent.at(-1)?.id)).toBe('push')
   expect(await target.evaluate(() => globalThis.detailsSent.length)).toBe(sent + 1)
+  // A new document clears the host's report: the same details are sent again for it.
+  await target.evaluate(document => {
+    globalThis.hostSends(document)
+    globalThis.hostSends({type: 'select', id: 'push'})
+  }, init)
+  await expect.poll(() => target.evaluate(() => globalThis.detailsSent.length)).toBe(sent + 2)
+  expect(await target.evaluate(() => globalThis.detailsSent.at(-1)?.id)).toBe('push')
 })

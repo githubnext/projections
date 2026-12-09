@@ -229,7 +229,8 @@
  * contained inline), so the column takes its track's least width (`--pk-table-wrap-min`) and the width the table has to
  * spare, and wraps there rather than pushing the columns after it out of the frame; where the frame is too narrow even
  * so, the table scrolls sideways as any does, every column keeping its width. Its content keeps its lines' own boxes,
- * not a label's trimmed to its capitals (`pk-table-text`), so a cell as tall as its lines makes its row that tall.
+ * not a label's trimmed to its capitals (`pk-table-text`), with none of the padding a trimmed label is given back, so a
+ * cell as tall as its lines makes its row that tall, whether its value is plain text or a pill.
  */
 .pk .pk-table-row > .pk-table-cell[data-wrap] {
   contain: inline-size;
@@ -237,6 +238,7 @@
 }
 .pk .pk-table-cell[data-wrap] .pk-table-text {
   text-box: none;
+  padding-block: 0;
   line-height: inherit;
 }
 /*

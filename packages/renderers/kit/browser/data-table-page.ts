@@ -36,7 +36,10 @@ export interface TableMode {
   settings?: boolean
   /** Every column fits its content (`width: 'fit'`), the first included, so none takes the spare width. */
   fit?: boolean
-  /** Adds a column of each package's exports as a list of values that wraps within it (`wrap`), after the name. */
+  /**
+   * Adds a column of each package's exports as a list of values that wraps within it (`wrap`), after the name, and a
+   * column of its plain value (no `render`) that wraps too.
+   */
   listed?: boolean
 }
 
@@ -132,6 +135,7 @@ const listedColumns: DataTableColumn<Package>[] = [
       h(ValueList, {label: `Exports of ${item.name}`, font: 'code', items: exportsOf(item).map(name => ({key: name, label: name}))}),
   },
   ...otherColumns,
+  {id: 'about', label: 'About', wrap: true, value: item => `${item.name} ${item.version} reads and checks every file it is given`},
 ]
 
 const container = document.getElementById('root')

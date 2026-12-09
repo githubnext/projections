@@ -161,10 +161,15 @@ run.
 
 A grouped definition (`inputs.tsconfigs` with several packages, as
 `projections explore` proposes) that runs out of Node's heap at a revision is
-read again one package at a time: each tsconfig with the entry point maps it
-owns (the nearest tsconfig above them, else the first), and the extractions are
-merged, every entity and relationship once, with a limitation saying so. A
-package that runs out of heap alone fails with an error naming its tsconfig.
+read again one tsconfig at a time (the Node helper's `--only <tsconfig>`), from
+the group's own request: the group's compiler, and the items of
+`inputs.entrypoints` that tsconfig owns in the group (the nearest selected
+tsconfig above their sources, else the first), each read with the options it has
+in the group. The extractions are merged, every entity and relationship once,
+with a limitation saying so. A tsconfig owning none of the entry points adds
+nothing; a package that runs out of heap alone fails with an error naming its
+tsconfig; and an item naming several tsconfigs' sources can't be read apart, so
+that revision fails as before.
 
 Each declaration also carries `data.contract`, its
 [language-neutral contract facts](../../../docs/reference/schemas/api.md#contract):

@@ -28,6 +28,13 @@ pub fn node_helper(cx: &Context) -> Result<Value> {
 /// [`node_helper`] with `request` in place of the context's own, for example one
 /// whose declared inputs leave out what the revision lacks ([`present_inputs`]).
 pub fn node_helper_with(cx: &Context, request: &Value) -> Result<Value> {
+    node_helper_reading(cx, request, None)
+}
+
+/// [`node_helper_with`] reading only `only` of a grouped definition's `inputs.tsconfigs` (the helper's `--only`), with
+/// the entry points the group gives it and the group's compiler: how a group that runs out of memory read together is
+/// read one package at a time.
+pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) -> Result<Value> {
     let id = cx.extractor().to_owned();
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("dist").join("extractor.mjs");
     let helper = cx.helper("helpers/node/extractor.mjs", source)?;
@@ -55,6 +62,9 @@ pub fn node_helper_with(cx: &Context, request: &Value) -> Result<Value> {
         argv.push(format!("--max-old-space-size={heap}"));
     }
     argv.extend([helper.to_string_lossy().into_owned(), id, checkout.to_string_lossy().into_owned()]);
+    if let Some(only) = only {
+        argv.extend(["--only".to_owned(), only.to_owned()]);
+    }
     let output = execute_reporting(cx, cx.root(), argv, Some(&request), BTreeMap::new(), false).map_err(out_of_memory)?;
     parse_json(&output)
 }

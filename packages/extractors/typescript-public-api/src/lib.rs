@@ -75,8 +75,8 @@ pub fn collect(cx: &Context) -> Result<Value> {
         // Present, also when the definition declares no paths and the helper finds the project.
         Some(request) => {
             // A grouped definition that runs out of heap at this revision reads its packages one at a time.
-            let mut extraction = split::collect_grouped(&request, |request| {
-                projections_extractor_typescript_support::node_helper_with(cx, request)
+            let mut extraction = split::collect_grouped(&request, |only| {
+                projections_extractor_typescript_support::node_helper_reading(cx, &request, only)
             })?;
             extraction["presence"] = json!("present");
             Ok(extraction)

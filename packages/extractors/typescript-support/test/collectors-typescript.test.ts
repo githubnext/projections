@@ -1294,6 +1294,44 @@ test('a program scoped to entry points keeps the ambient type packages its tscon
     ['Options', 'path', 'open'],
   )
 })
+test("`--only` reads one of a group's tsconfigs with the entry points it owns in the group", async t => {
+  const options = {compilerOptions: {strict: true, module: 'ESNext', moduleResolution: 'Bundler', skipLibCheck: true, types: []}}
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'workspace', private: true}),
+      'packages/a/package.json': JSON.stringify({name: '@acme/a', types: './index.ts'}),
+      'packages/a/tsconfig.json': JSON.stringify({...options, include: ['.']}),
+      'packages/a/index.ts': 'export const alpha = 1',
+      'packages/b/package.json': JSON.stringify({name: '@acme/b', types: './index.ts'}),
+      'packages/b/tsconfig.json': JSON.stringify({...options, include: ['.']}),
+      'packages/b/index.ts': 'export const beta = 2',
+      'packages/c/package.json': JSON.stringify({name: '@acme/c', types: './index.ts'}),
+      'packages/c/tsconfig.json': JSON.stringify({...options, include: ['.']}),
+      'packages/c/index.ts': 'export const gamma = 3',
+    },
+    'typescript-public-api',
+    {
+      tsconfigs: ['packages/a/tsconfig.json', 'packages/b/tsconfig.json', 'packages/c/tsconfig.json'],
+      // Each package's map, as explore writes them.
+      entrypoints: [{'.': 'packages/a/index.ts'}, {'.': './packages/b/index.ts'}],
+    },
+  )
+  const labels = async (only?: string) => (await collectTypeScript({...context, only})).entities.map(entity => entity.label)
+  assert.deepEqual(await labels(), ['alpha', 'beta'])
+  assert.deepEqual(await labels('packages/a/tsconfig.json'), ['alpha'])
+  assert.deepEqual(await labels('packages/b/tsconfig.json'), ['beta'])
+  // A tsconfig the entry points don't reach adds nothing, as in the group.
+  assert.deepEqual(await labels('packages/c/tsconfig.json'), [])
+  await assert.rejects(collectTypeScript({...context, only: 'packages/d/tsconfig.json'}), /is not one of the definition's/u)
+  // One map is one package's API: one naming two tsconfigs' sources can't be read apart.
+  const spanning = structuredClone(context)
+  spanning.input.projection.definition.inputs = {
+    tsconfigs: ['packages/a/tsconfig.json', 'packages/b/tsconfig.json'],
+    entrypoints: [{'.': 'packages/a/index.ts', './b': 'packages/b/index.ts'}],
+  }
+  await assert.rejects(collectTypeScript({...spanning, only: 'packages/b/tsconfig.json'}), /can't be read apart/u)
+})
 test('actionable diagnostics and missing config/entrypoints fail instead of empty success', async t => {
   await assert.rejects(
     collectTypeScript(await fixture(t, {'index.ts': 'export const x: number = "bad";'}, 'typescript-public-api')),

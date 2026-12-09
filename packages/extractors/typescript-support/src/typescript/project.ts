@@ -2,7 +2,7 @@ import path from 'node:path'
 import type ts from 'typescript'
 import {containedPath, sourcePath, type ExtractorContext} from '../shared.js'
 import {compareIds} from '../values.js'
-import {entryMappings, inputs, native, slash, sourceExtension, strings, type Project} from './model.js'
+import {code, entryMappings, inputs, native, slash, sourceExtension, strings, type Project} from './model.js'
 import {SourceFiles} from './files.js'
 import {createHosts, readLibraries} from './hosts.js'
 import {apiPackages} from './packages.js'
@@ -134,13 +134,64 @@ function programSources(files: SourceFiles, programs: Project['programs']): Proj
   return sources.toSorted((a, b) => compareIds(a.source.fileName, b.source.fileName))
 }
 
-export async function projectFor(context: ExtractorContext): Promise<Project> {
+/** A tsconfig read alone (`--only`) that owns none of the definition's entry points: it adds nothing to the group. */
+export class OwnsNoEntryPoints extends Error {
+  constructor() {
+    super('The tsconfig read alone owns none of the entry points')
+  }
+}
+
+/**
+ * Of a grouped definition, what reading only its tsconfig `only` reads: that tsconfig, and the items of
+ * `inputs.entrypoints` (a path, or one package's subpath map) whose sources it owns as the group assigns them (the
+ * nearest selected tsconfig above each, the first when none is), so each is read with the same options as in the group.
+ * An item is one package's API, so one whose sources different tsconfigs own can't be read apart. Throws
+ * `OwnsNoEntryPoints` when entry points are named and it owns none.
+ */
+function readAlone(
+  context: ExtractorContext,
+  files: SourceFiles,
+  only: string,
+): {context: ExtractorContext; isTarget: (config: string) => boolean} {
   const options = inputs(context)
-  const root = await sourcePath(context, '.')
-  const files = new SourceFiles(context, root)
-  await loadTracked(context, files)
+  const selection = selectedConfigs(options, files, selectedEntryFiles(options, context.files))
+  const resolve = (file: string): string => path.resolve(files.root, file)
+  // `only` is one of the tsconfigs as the definition writes it, which the group's owners are resolved from.
+  const isTarget = (config: string): boolean => config === only
+  if (!selection.configs.some(isTarget)) throw new Error(`${code(only)} is not one of the definition's \`inputs.tsconfigs\` as written`)
+  const target = resolve(only)
+  const {entrypoints} = options
+  if (entrypoints === undefined) return {context, isTarget}
+  const [first] = selection.configs
+  const ownerOf = (file: string): string | undefined => selection.owners?.get(resolve(file)) ?? (first && resolve(first))
+  const items = Array.isArray(entrypoints) ? entrypoints : [entrypoints]
+  const owned = items.filter(item => {
+    const sources = selectedEntryFiles({entrypoints: [item]}, context.files)
+    const owners = new Set(sources.map(ownerOf))
+    if (owners.size > 1) {
+      throw new Error(
+        `An item of \`inputs.entrypoints\` names sources of several of \`inputs.tsconfigs\` (${sources.map(code).join(', ')}), so its packages can't be read apart`,
+      )
+    }
+    return owners.has(target)
+  })
+  if (!owned.length) throw new OwnsNoEntryPoints()
+  const definition = {...context.input.projection.definition, inputs: {...options, entrypoints: owned}}
+  return {context: {...context, input: {...context.input, projection: {...context.input.projection, definition}}}, isTarget}
+}
+
+export async function projectFor(requested: ExtractorContext): Promise<Project> {
+  const root = await sourcePath(requested, '.')
+  const files = new SourceFiles(requested, root)
+  await loadTracked(requested, files)
+  // Read alone (`--only`), the request names only that tsconfig's entry points, and programs are built for it alone.
+  const alone = requested.only === undefined ? undefined : readAlone(requested, files, requested.only)
+  const context = alone?.context ?? requested
+  const options = inputs(context)
   const entryFiles = selectedEntryFiles(options, context.files)
-  const {configs, owners, adopt} = selectedConfigs(options, files, entryFiles)
+  const selection = selectedConfigs(options, files, entryFiles)
+  const {owners, adopt} = selection
+  const configs = alone ? selection.configs.filter(alone.isTarget) : selection.configs
   for (const file of [...configs, ...entryFiles]) {
     await containedPath(context, file)
     await files.load(path.join(root, file), true)

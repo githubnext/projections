@@ -3,6 +3,7 @@
 
 use crate::document::Document;
 use crate::inline::{SUMMARY, has_members};
+use crate::schemas::{OBJECT, object_signature};
 use crate::types::{literal, type_of};
 use serde_json::{Map, Value};
 
@@ -29,13 +30,13 @@ pub fn operation_media(document: &Document, content: Option<&Map<String, Value>>
     media_with(document, content, |schema| inline_type(document, schema))
 }
 
-/// The type an operation's own body or response carries: `{…}` for an object it declares in place, whose properties
-/// are members of their own (`inline`), else its type expression.
+/// The type an operation's own body or response carries: for an object it declares in place, whose properties are
+/// members of their own (`inline`), `{…}` and everything else it says, as a named object schema's signature does
+/// (`{…}(additionalProperties: false) extends Pet | null`); else its type expression.
 pub fn inline_type(document: &Document, schema: &Value) -> String {
-    if has_members(schema) {
-        SUMMARY.to_owned()
-    } else {
-        type_of(document, schema, 1)
+    match schema.as_object().filter(|_| has_members(schema)) {
+        Some(object) => object_signature(document, object).replacen(OBJECT, SUMMARY, 1),
+        None => type_of(document, schema, 1),
     }
 }
 

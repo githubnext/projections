@@ -122,7 +122,7 @@ fn inline_members(document: &Document, operation: &Operation, members: &mut Memb
     if let Some(body) = parameters.body().filter(|body| body.shared.is_none())
         && let Some(schema) = body.parameter.get("schema").filter(|schema| has_members(schema))
     {
-        members.object("body", schema, &json_pointer(&["parameters", "schema"]));
+        members.object("body", schema, &format!("{}{}", body.pointer, json_pointer(&["schema"])));
     }
     if let Some(declared) = operation.operation.get("requestBody")
         && document.shared_name(declared, Shared::RequestBody).is_none()
@@ -148,7 +148,10 @@ fn inline_members(document: &Document, operation: &Operation, members: &mut Memb
         let at = json_pointer(&["responses", code]);
         match response.get("schema") {
             // Swagger 2.0: the response's own schema.
-            Some(schema) if has_members(schema) => members.object(code, schema, &format!("{at}{}", json_pointer(&["schema"]))),
+            Some(schema) if has_members(schema) => {
+                let pointer = json_pointer(&[operation.container, operation.key, operation.method, "responses", code, "schema"]);
+                members.object(code, schema, &pointer);
+            }
             Some(_) => {}
             None => members.content(code, response.get("content").and_then(Value::as_object), &at),
         }

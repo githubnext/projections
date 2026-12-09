@@ -6,6 +6,7 @@ use crate::inline::{PARAMETERS, SUMMARY};
 use crate::media::{inline_type, listed, media, operation_media, referenced, with_media};
 use crate::operations::Operation;
 use crate::types::{default, quoted, type_of};
+use projections_extractor_sdk::json_pointer;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -19,6 +20,8 @@ pub struct Located<'a> {
     pub name: String,
     pub parameter: &'a Value,
     pub shared: Option<String>,
+    /// Where it is declared: its JSON pointer in the document, in its path item's or its operation's `parameters`.
+    pub pointer: String,
 }
 
 /// An operation's parameters, the path item's and its own (which override
@@ -33,8 +36,14 @@ pub struct Parameters<'a> {
 
 pub fn parameters<'a>(document: &Document<'a>, operation: &Operation<'a>) -> Parameters<'a> {
     let mut merged: BTreeMap<(String, String), Located<'a>> = BTreeMap::new();
-    for list in [operation.item.get("parameters"), operation.operation.get("parameters")] {
-        for parameter in list.and_then(Value::as_array).into_iter().flatten() {
+    let item = json_pointer(&[operation.container, operation.key]);
+    let own = json_pointer(&[operation.container, operation.key, operation.method]);
+    for (list, parent) in [
+        (operation.item.get("parameters"), &item),
+        (operation.operation.get("parameters"), &own),
+    ] {
+        for (index, parameter) in list.and_then(Value::as_array).into_iter().flatten().enumerate() {
+            let pointer = format!("{parent}{}", json_pointer(&["parameters", &index.to_string()]));
             let shared = document.shared_name(parameter, Shared::Parameter);
             // A shared parameter that can't be read (another file's) is still named, apart from the others.
             let located = match (document.resolve(parameter), shared) {
@@ -43,12 +52,14 @@ pub fn parameters<'a>(document: &Document<'a>, operation: &Operation<'a>) -> Par
                     name: text(resolved, "name"),
                     parameter: resolved,
                     shared,
+                    pointer,
                 },
                 (None, Some(shared)) => Located {
                     location: String::new(),
                     name: shared.clone(),
                     parameter,
                     shared: Some(shared),
+                    pointer,
                 },
                 (None, None) => continue,
             };

@@ -63,8 +63,13 @@ impl<'a> Members<'a> {
             &mut data,
             attributes::attributes(None, vec![], document.extensions(located.parameter), document.take_details()),
         );
-        let pointer = format!("{}{}", self.operation.1, json_pointer(&["parameters"]));
-        self.push(id, "parameter", &located.name, data, &pointer);
+        self.push(
+            id,
+            "parameter",
+            &located.name,
+            data,
+            &format!("{}{}", located.pointer, json_pointer(&["name"])),
+        );
     }
 
     /// A Swagger 2.0 `formData` field the operation declares itself: a property of its body, `alt?: string`, as an
@@ -80,8 +85,13 @@ impl<'a> Members<'a> {
             &mut data,
             attributes::attributes(None, vec![], document.extensions(located.parameter), document.take_details()),
         );
-        let pointer = format!("{}{}", self.operation.1, json_pointer(&["parameters"]));
-        self.push(id, "property", &located.name, data, &pointer);
+        self.push(
+            id,
+            "property",
+            &located.name,
+            data,
+            &format!("{}{}", located.pointer, json_pointer(&["name"])),
+        );
     }
 
     /// The properties of the inline objects a `content` map (an OpenAPI 3 body or response) declares at `place`
@@ -98,34 +108,47 @@ impl<'a> Members<'a> {
             })
             .collect();
         objects.sort_by_key(|(media, _)| *media);
-        // Media types that carry one object share its members; different ones are told apart by their media type.
-        let alike = objects.windows(2).all(|pair| pair[0].1 == pair[1].1);
+        // Media types that carry one object share its members; different ones are told apart by their media type. One
+        // object is the same members, as extracted: a description or an example one adds doesn't make another.
+        let read: Vec<Vec<Value>> = objects.iter().map(|(_, schema)| self.read(schema)).collect();
+        let alike = read.windows(2).all(|pair| pair[0] == pair[1]);
         for (index, (media, schema)) in objects.iter().enumerate() {
             if alike && index > 0 {
                 break;
             }
-            let pointer = format!("{at}{}", json_pointer(&["content", media, "schema"]));
+            let pointer = format!("{}{at}{}", self.operation.1, json_pointer(&["content", media, "schema"]));
             let named = if alike { place.to_owned() } else { format!("{place} {media}") };
             self.object(&named, schema, &pointer);
         }
     }
 
-    /// The properties of the inline object `schema` declares at `place`, under `at`, its JSON pointer from the operation.
+    /// The properties of the inline object `schema` declares at `place`, under `at`, its JSON pointer in the document.
     pub fn object(&mut self, place: &str, schema: &Value, at: &str) {
+        let (properties, _) = own_properties(schema);
+        for ((name, (_, declared_at)), (label, data)) in properties.into_iter().zip(self.read(schema).into_iter().map(split)) {
+            let id = format!("{} {place} {}", self.operation.0, id_part(name));
+            self.push(id, "property", &label, data, &format!("{at}{declared_at}"));
+        }
+    }
+
+    /// Each property an inline object declares, as its member is extracted: its name and its data (signature and
+    /// attributes), in name order.
+    fn read(&self, schema: &Value) -> Vec<Value> {
         let document = self.document;
         let (properties, required) = own_properties(schema);
-        for (name, (definition, declared_at)) in properties {
-            document.take_details();
-            let signature = member(document, name, definition, required.contains(name), 1);
-            let id = format!("{} {place} {}", self.operation.0, id_part(name));
-            let mut data = json!({"signature": signature});
-            attributes::set(
-                &mut data,
-                attributes::attributes(None, vec![], document.extensions(definition), document.take_details()),
-            );
-            let pointer = format!("{}{at}{declared_at}", self.operation.1);
-            self.push(id, "property", name, data, &pointer);
-        }
+        properties
+            .into_iter()
+            .map(|(name, (definition, _))| {
+                document.take_details();
+                let signature = member(document, name, definition, required.contains(name), 1);
+                let mut data = json!({"signature": signature});
+                attributes::set(
+                    &mut data,
+                    attributes::attributes(None, vec![], document.extensions(definition), document.take_details()),
+                );
+                json!([name, data])
+            })
+            .collect()
     }
 
     fn push(&mut self, id: String, kind: &str, label: &str, data: Value, pointer: &str) {
@@ -136,4 +159,10 @@ impl<'a> Members<'a> {
             "evidence": self.document.evidence(self.source, pointer),
         }));
     }
+}
+
+/// A property `read` as its name and data.
+fn split(read: Value) -> (String, Value) {
+    let name = read[0].as_str().unwrap_or_default().to_owned();
+    (name, read[1].clone())
 }

@@ -388,3 +388,66 @@ fn constraints_are_named_for_the_media_type_they_constrain_and_a_parameter_has_i
     assert_eq!(attributes("operation:create header id"), named(&[("pattern", "^b")]));
     assert_eq!(attributes("operation:create query id"), named(&[("pattern", "^a")]));
 }
+
+/// An operation's members: each at the line that declares it, one set of properties for media types that carry the
+/// same object whatever their descriptions, and the object's own semantics kept in the operation's signature.
+#[test]
+fn inline_members_are_where_they_are_declared_and_the_object_keeps_what_it_says() {
+    let source = r#"openapi: "3.0.3"
+info: {title: Items, version: "1"}
+paths:
+  /items/{itemId}:
+    parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema: {type: string}
+    get:
+      operationId: getItem
+      parameters:
+        - name: verbose
+          in: query
+          schema: {type: boolean}
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                nullable: true
+                additionalProperties: false
+                properties:
+                  id: {type: string}
+            application/xml:
+              schema:
+                type: object
+                nullable: true
+                additionalProperties: false
+                description: The item, as XML
+                properties:
+                  id: {type: string, example: abc}
+"#;
+    let (extraction, _) = crate::extract_source("openapi.yaml", source, &[]).unwrap();
+    let entity = |id: &str| {
+        extraction["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entity| entity["id"] == id)
+            .unwrap_or_else(|| panic!("no {id}"))
+            .clone()
+    };
+    let line = |id: &str| entity(id)["evidence"][0]["location"]["line"].as_u64().unwrap();
+    // The path item's parameter at its own name, not the operation's; the operation's own at its name.
+    assert_eq!(line("operation:getItem path itemId"), 6);
+    assert_eq!(line("operation:getItem query verbose"), 13);
+    // JSON and XML carry the same members (a description and an example aside): one set, not one per media type.
+    assert_eq!(entity("operation:getItem 200 id")["data"]["signature"], json!("id?: string"));
+    assert_eq!(line("operation:getItem 200 id"), 26);
+    // The object's own semantics stay on the operation: what else it allows, and that it may be null.
+    assert_eq!(
+        entity("operation:getItem")["data"]["signature"],
+        json!("getItem(itemId, verbose) → 200: {…}(additionalProperties: false) | null (application/json, application/xml)")
+    );
+}

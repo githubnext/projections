@@ -83,10 +83,11 @@ Swagger 2.0 and OpenAPI 3.x read alike: `definitions` are schemas as
   `application/json`: `body: NewPet (application/json, application/xml)`.
   Responses are listed by status code, ranges (`5XX`) then `default` after
   numbers, each with its content's type. An object a body or response declares
-  in place, with properties of its own, reads `{…}`: its properties are members
-  (below). `deprecated` precedes a deprecated operation. Data: `signature`,
-  `method`, `path`, `operationId`, `tags` and `attributes` (see below), each
-  left out when it would be empty.
+  in place, with properties of its own, reads `{…}` and what else it says, as a
+  named object schema does (`{…}(additionalProperties: false) | null`): its
+  properties are members (below). `deprecated` precedes a deprecated operation.
+  Data: `signature`, `method`, `path`, `operationId`, `tags` and `attributes`
+  (see below), each left out when it would be empty.
 
   An operation contains what it declares in place, each a member of its own, so
   a change to one is one row rather than a highlight in a long signature, and a
@@ -101,9 +102,10 @@ Swagger 2.0 and OpenAPI 3.x read alike: `definitions` are schemas as
     declares in place, identified by the operation's ID, where it is declared
     (`body`, or the response's status code) and its name,
     `operation:register 200 queue_id`; the media type follows the place when
-    several media types declare different objects there. A Swagger 2.0 form
-    field is a property of the body. Its signature is a member, as a schema's
-    property's is: `caption?: string(maxLength: 140)`.
+    several media types declare different members there (a description or an
+    example doesn't make them different). A Swagger 2.0 form field is a property
+    of the body. Its signature is a member, as a schema's property's is:
+    `caption?: string(maxLength: 140)`.
 
 - `webhook`: an OpenAPI 3.1 webhook, as an operation, identified by its name and
   method, `webhook:newPet POST`, with `webhook` in place of `path`.

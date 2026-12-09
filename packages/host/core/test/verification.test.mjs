@@ -5,8 +5,7 @@ import Ajv2020 from 'ajv/dist/2020.js'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {
-  entityRowLabels,
-  rowTitle,
+  rowTitles,
   rowViolations,
   subjectRows,
   useProjection,
@@ -224,13 +223,7 @@ test('the panel lists every violation of an item, each offering the items it nam
     violationItemsOf(ranged, rangedRows)(edge).map(item => [item.target, item.label]),
     [[{kind: 'relationship', id: 'ui->db', side: 'after'}, 'ui → db (depends-on): ^1.2.0']],
   )
-  assert.equal(
-    rowTitle(
-      rows.find(row => row.id === 'ui->db'),
-      entityRowLabels(rows),
-    ),
-    'ui → db (depends-on)',
-  )
+  assert.equal(rowTitles(subject)(rows.find(row => row.id === 'ui->db')), 'ui → db (depends-on)')
   const selected = []
   const panel = renderToStaticMarkup(
     createElement(VerificationPanel, {

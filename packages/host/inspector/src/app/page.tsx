@@ -155,8 +155,9 @@ export function ComparisonFailure({error, onRetry}: {error: ComparisonError | Er
 /**
  * Where the presented view details its selection (`ProjectionViewProps.details`): on the viewer's page (`chrome`
  * `viewer`), which has no panel, the view's own detail card, anchored to the selected item: what changed, the
- * structural rules it breaks with their messages, its evidence and its connections. Elsewhere `none`: the workbench's
- * docked Details panel (`DetailsDock`) presents it, and an editor tab's host (`chrome` `none`) its own way.
+ * structural rules it breaks with their messages and its connections (not its evidence: the page names no files).
+ * Elsewhere `none`: the workbench's docked Details panel (`DetailsDock`) presents it, and an editor tab's host
+ * (`chrome` `none`) its own way.
  */
 export function selectionDetails(viewer: boolean): 'card' | 'none' {
   return viewer ? 'card' : 'none'
@@ -184,6 +185,7 @@ export function PresentedView({
   toolbarStart,
   utilityArea,
   details,
+  evidence,
 }: {
   View: ComponentType<ComponentProps<typeof ProjectionView> & {running?: InspectorRunning | null}>
   subject: ViewSubject
@@ -213,6 +215,8 @@ export function PresentedView({
   utilityArea?: boolean
   /** Where the selection is detailed (`selectionDetails`). */
   details: 'card' | 'none'
+  /** Whether its details say where in the code the item is (`ProjectionViewProps.evidence`). */
+  evidence: boolean
 }) {
   return (
     <div
@@ -247,6 +251,7 @@ export function PresentedView({
         {...(onOpen ? {onOpen} : {})}
         {...(verification ? {verification} : {})}
         details={details}
+        evidence={evidence}
         controllerRef={controllers.set}
         {...(running !== undefined ? {running} : {})}
         {...(toolbarStart !== undefined && subject.mode !== 'comparison' ? {toolbarStart} : {})}

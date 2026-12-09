@@ -221,6 +221,16 @@ annotationAnchors: readonly ["top-left", "top-right", "bottom-left", "bottom-rig
 
 The corners an annotation badge can straddle, the values of `annotationAnchorAttribute`.
 
+### `annotationAtAttribute`
+
+```ts
+annotationAtAttribute: "data-projections-annotation-at"
+```
+
+Marks the element inside an item whose box its annotation badge straddles, in place of the item's own box: for an
+item whose box is a poor place for it, such as a relationship's line, the corners of whose box can lie on other
+relationships. The corner is still the item's (`annotationAnchorAttribute`).
+
 ### `annotationAttribute`
 
 ```ts

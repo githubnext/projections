@@ -147,24 +147,27 @@ export function subjectRows(subject: ViewSubject): Row[] {
   return [...changes, ...unchanged]
 }
 
-/** The labels of the entities that rows present, by entity ID on either side, for `rowTitle`; built once for many. */
-export function entityRowLabels(rows: readonly Row[]): (id: string) => string | undefined {
-  const labels = new Map<string, string>()
-  for (const row of rows) {
-    if (row.collection !== 'entities') continue
-    for (const id of [...row.after, ...row.before]) if (!labels.has(id)) labels.set(id, row.label)
-  }
-  return id => labels.get(id)
+/** The extraction a side of a subject shows: a single extraction is its `after`. */
+function sideExtraction(subject: ViewSubject, side: 'before' | 'after'): Extraction | undefined {
+  if (subject.mode === 'comparison') return subject[side]
+  return side === 'after' ? subject.extraction : undefined
 }
 
 /**
- * A row's name where it stands alone, as a heading or a button: its label, except for a relationship whose label the
- * extraction gave (a version range, say), which doesn't say what it joins: then the label its endpoints make
- * (`relationshipLabel`, with `entityLabel` from `entityRowLabels`), then that label ("web → ui: ^1.2.0").
+ * Names a subject's rows where they stand alone, as a heading or a button: a row's label, except for a relationship
+ * whose label the extraction gave (a version range, say), which doesn't say what it joins: then the label its
+ * endpoints make (`relationshipLabel`), then that label ("web → ui: ^1.2.0"). Endpoints are named from the extraction
+ * the relationship is taken from (its after side, else its before), as `subjectRows` names them, so the parts of a
+ * split or merged entity keep their own names. Each side's labels are read once, for every row named.
  */
-export function rowTitle(row: Row, entityLabel: (id: string) => string | undefined): string {
-  if (row.collection !== 'relationships' || row.derivedLabel || !row.from || !row.to) return row.label
-  return `${relationshipLabel({from: row.from, to: row.to, kind: row.kind}, entityLabel)}: ${row.label}`
+export function rowTitles(subject: ViewSubject): (row: Row) => string {
+  const labels: {before?: Labels; after?: Labels} = {}
+  const labelsOn = (side: 'before' | 'after') => (labels[side] ??= entityLabels(sideExtraction(subject, side)))
+  return row => {
+    if (row.collection !== 'relationships' || row.derivedLabel || !row.from || !row.to) return row.label
+    const side = row.after.length > 0 ? 'after' : 'before'
+    return `${relationshipLabel({from: row.from, to: row.to, kind: row.kind}, labelsOn(side))}: ${row.label}`
+  }
 }
 
 const statusWords: Record<ChangeStatus, string> = {added: 'Added', removed: 'Removed', modified: 'Modified', unchanged: 'Unchanged'}

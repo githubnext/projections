@@ -91,12 +91,14 @@ export function annotatedRects(
   const badges = new Map<string, AnchorRect>()
   for (const element of root.querySelectorAll(`[${attribute}]`)) {
     if (excluded(element)) continue
-    // An element's own ID and its aliases each badge where it is.
+    // An element's own ID and its aliases each badge where it is. The host's anchor is an item's first visible
+    // element; its badge goes on the first whose point is visible too (a rewired relationship's other route).
     for (const id of entityIds(element, attribute)) {
-      if (!isAnnotated(id) || anchors.has(id) || !isVisible(id)) continue
+      if (!isAnnotated(id) || (anchors.has(id) && badges.has(id)) || !isVisible(id)) continue
       const rect = visibleRect(view, element, clips)
       if (!rect) continue
-      anchors.set(id, rect)
+      if (!anchors.has(id)) anchors.set(id, rect)
+      if (badges.has(id)) continue
       const at = annotationAnchorOf(element, attribute)
       const badge = at === element ? rect : visibleMark(view, at, clips)
       if (badge) badges.set(id, badge)

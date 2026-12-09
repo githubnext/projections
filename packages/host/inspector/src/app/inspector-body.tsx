@@ -61,7 +61,7 @@ export interface InspectorBodyProps {
   /** Whether there is anything to compare. */
   chosen: boolean
   Loading: ComponentType<LoadingStatusProps>
-  presented: Omit<ComponentProps<typeof PresentedView>, 'subject' | 'pair' | 'document' | 'bare' | 'banner' | 'details'>
+  presented: Omit<ComponentProps<typeof PresentedView>, 'subject' | 'pair' | 'document' | 'bare' | 'banner' | 'details' | 'evidence'>
   empty: ComponentProps<typeof EmptyState>
 }
 
@@ -112,6 +112,8 @@ export function InspectorBody(props: InspectorBodyProps) {
           bare={bare}
           banner={banner}
           details={selectionDetails(viewer)}
+          // The viewer's page names no files (`mentionsPath`): its card leaves where in the code to the agent.
+          evidence={!viewer}
         />
       ) : (
         (!chosen || (status !== 'computing' && status !== 'failed')) && <EmptyState {...empty} />

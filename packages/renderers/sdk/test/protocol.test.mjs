@@ -1503,6 +1503,40 @@ test("an annotation badge's point is measured however small it gets as a rendere
   assert.equal(visibleMark(view, mark(100, 200, 0.5, false)), null)
 })
 
+test("a rewired relationship's badge goes on the route whose point shows, its host anchor on the first route", async () => {
+  const {annotatedRects} = await import('../dist/interactions/entities.js')
+  const view = {innerWidth: 800, innerHeight: 600, getComputedStyle: () => ({overflowX: 'visible', overflowY: 'visible'})}
+  const box = (left, top, size) => ({left, top, right: left + size, bottom: top + size, width: size, height: size})
+  const node = (rect, extra = {}) => ({
+    ownerDocument: {documentElement: {}},
+    parentElement: null,
+    getClientRects: () => [{}],
+    getBoundingClientRect: () => rect,
+    ...extra,
+  })
+  const route = (shaft, point) => {
+    const marks = []
+    const element = node(shaft, {
+      getAttribute: name => (name === 'data-entity-id' ? 'a->b' : null),
+      querySelectorAll: () => marks,
+    })
+    marks.push(node(point, {closest: () => element}))
+    return element
+  }
+  // The first route's shaft shows, its point is scrolled out of view; the second shows both.
+  const routes = [route(box(100, 100, 300), box(900, 100, 2)), route(box(100, 300, 200), box(250, 350, 2))]
+  const entities = {root: {querySelectorAll: () => routes}, attribute: 'data-entity-id', excluded: () => false}
+  const {anchors, badges} = annotatedRects(
+    entities,
+    view,
+    () => true,
+    () => true,
+    new Map(),
+  )
+  assert.deepEqual(anchors.get('a->b'), {x: 100, y: 100, width: 300, height: 300})
+  assert.deepEqual(badges.get('a->b'), {x: 250, y: 350, width: 2, height: 2})
+})
+
 test('a read-only view marks the document root, from init and environment alike, and only from them', async () => {
   const {markSelectable} = await import('../dist/client/dataset.js')
   const attributes = new Map()

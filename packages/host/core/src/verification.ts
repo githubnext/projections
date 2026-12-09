@@ -9,7 +9,7 @@ import {
   type VerificationResult,
   type VerificationViolation,
 } from '@githubnext/projections-schemas'
-import {entityRowLabels, rowTitle, type Row, type ViewSubject} from './model.js'
+import {rowTitles, type Row, type ViewSubject} from './model.js'
 import type {SummaryFilter} from './summary.js'
 import {rowTargets, targetResolver, type ProjectionTarget, type TargetAnnotation} from './targets/target.js'
 
@@ -275,12 +275,12 @@ export interface ViolationItem {
 
 /**
  * The items each violation names that the view presents, each once, to show from the verification panel: its
- * entities, else its relationships, each named by `rowTitle`. The indexes are built once, for every violation listed.
+ * entities, else its relationships, each named by `rowTitles`. The indexes are built once, for every violation listed.
  */
 export function violationItemsOf(subject: ViewSubject, rows: readonly Row[]): (violation: RuleViolation) => ViolationItem[] {
   const resolve = targetResolver(subject, rows)
   const rowById = new Map(rows.map(row => [row.id, row]))
-  const entityLabel = entityRowLabels(rows)
+  const title = rowTitles(subject)
   return violation => {
     const {entities, relationships} = violation.evidence
     const named: ProjectionTarget[] = entities.length
@@ -290,7 +290,7 @@ export function violationItemsOf(subject: ViewSubject, rows: readonly Row[]): (v
     for (const target of named) {
       const resolution = resolve(target)
       const row = resolution.status === 'present' ? rowById.get(resolution.rowId) : undefined
-      if (row && !items.has(row.id)) items.set(row.id, {target, rowId: row.id, label: rowTitle(row, entityLabel)})
+      if (row && !items.has(row.id)) items.set(row.id, {target, rowId: row.id, label: title(row)})
     }
     return [...items.values()]
   }

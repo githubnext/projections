@@ -3,7 +3,7 @@ import {exceptionAdvice} from '@githubnext/projections-schemas'
 import {ListChecks, ShieldAlert, ShieldCheck} from 'lucide-react'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ProjectionController} from '../projection.js'
-import {entityRowLabels, rowTitle, type Row} from '../model.js'
+import {rowTitles, type Row} from '../model.js'
 import {sameSummaryFilter} from '../summary.js'
 import {
   enforcementWords,
@@ -111,7 +111,7 @@ export function RuleViolations({projection: p, row, className}: {projection: Pro
       <h4 id={id} className={subheading}>
         Structural rules it breaks
       </h4>
-      <ViolationList violations={violations} label={`Rules ${rowTitle(row, entityRowLabels(p.rows))} breaks`} />
+      <ViolationList violations={violations} label={`Rules ${rowTitles(p.subject)(row)} breaks`} />
     </section>
   )
 }
@@ -261,15 +261,17 @@ export function VerificationFigure({projection: p}: {projection: ProjectionContr
   const {pressed, filterable} = figureShown(p)
   const status = verificationStatus(v)
   // Showing an item from the panel selects it and opens its details, even if closed on it before, and closes the panel
-  // so they aren't covered.
-  const showing: ViolationShowing = {
-    items,
-    onShow: item => {
-      setOpen(false)
-      p.selectTarget(item.target)
-      p.revealDetails()
-    },
-  }
+  // so they aren't covered. Where nothing can be selected, the panel offers none.
+  const showing: ViolationShowing | undefined = p.selectable
+    ? {
+        items,
+        onShow: item => {
+          setOpen(false)
+          p.selectTarget(item.target)
+          p.revealDetails()
+        },
+      }
+    : undefined
   return (
     <span data-summary-fixed="" data-verification={v.enforcement} className="pj:flex pj:shrink-0 pj:items-center">
       {filterable && (

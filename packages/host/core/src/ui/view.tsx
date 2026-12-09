@@ -217,6 +217,7 @@ function DefaultView({projection: p, props}: {projection: ProjectionController; 
             afterLabel={afterLabel}
             renderDetails={props.renderDetails}
             annotations={on('annotations')}
+            evidence={props.evidence !== false}
           />
         )}
       </div>

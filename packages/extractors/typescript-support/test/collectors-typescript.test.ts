@@ -705,6 +705,9 @@ test('a type is written as the source names it: aliases by name at any depth, de
           export interface Manifest { errorElement?: React.ReactElement; kind?: React.JSXElementConstructor<any> | string }
           export interface Link<A, B = A> { same: Link<string, A>; twice: Link<A, A> }
           export interface Boxed<A, C = Array<A>> { own: Boxed<string>; other: Boxed<A, Array<string>> }
+          export interface Merged<T> { value: T }
+          export interface Merged<T = string> { extra?: T }
+          export function merged(box: Merged): void {}
           type Truthy = true | string
           type Countable = true | number
           export type Either = Truthy | Countable`,
@@ -727,6 +730,8 @@ test('a type is written as the source names it: aliases by name at any depth, de
   // A default computed from the parameters (`Array<A>`) is kept, since its arguments can't be told from it.
   assert.equal(signature('own'), 'own: Boxed<string, Array<string>>')
   assert.equal(signature('other'), 'other: Boxed<A, Array<string>>')
+  // A default a later merged declaration gives is a default too.
+  assert.equal(signature('merged'), 'merged(box: Merged): void')
   // Overlapping unexported aliases give a shared constituent once: `true` twice isn't `boolean`.
   assert.equal(signature('Either'), 'type Either = number | string | true')
   assert.equal(signature('errorElement'), 'errorElement?: ReactElement')

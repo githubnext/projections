@@ -9,14 +9,24 @@ import ts from 'typescript'
  * unions, but records the named ones it flattened as the union's origin; any other union in it is flattened.
  */
 export function namedConstituents(value: ts.UnionType, spelled: (symbol: ts.Symbol) => boolean): ts.Type[] {
-  const origin = originOf(value)
-  if (!origin) return [...value.types]
-  const flattened = origin.types.flatMap(item => {
-    if (!item.isUnion()) return [item]
-    return item.aliasSymbol && spelled(item.aliasSymbol) ? [item] : namedConstituents(item, spelled)
-  })
-  // Unions flattened from overlapping aliases (`A | B`, both holding `true`) give a constituent once, as the checker's do.
-  return [...new Set(flattened)]
+  // Each union is recovered once, however many of the unions around it name it.
+  const recovered = new Map<ts.UnionType, ts.Type[]>()
+  const recover = (union: ts.UnionType): ts.Type[] => {
+    const known = recovered.get(union)
+    if (known) return known
+    const origin = originOf(union)
+    const flattened = origin
+      ? origin.types.flatMap(item => {
+          if (!item.isUnion()) return [item]
+          return item.aliasSymbol && spelled(item.aliasSymbol) ? [item] : recover(item)
+        })
+      : [...union.types]
+    // Unions flattened from overlapping aliases (`A | B`, both holding `true`) give a constituent once, as the checker's do.
+    const constituents = [...new Set(flattened)]
+    recovered.set(union, constituents)
+    return constituents
+  }
+  return recover(value)
 }
 
 /** The union a union was written as, before the checker flattened the named unions in it, when it had any. */
@@ -62,10 +72,13 @@ function isDefault(checker: ts.TypeChecker, arguments_: readonly ts.Type[], para
   return checker.getDefaultFromTypeParameter(parameter) === arguments_[index]
 }
 
-/** A type parameter's default as its declaration writes it. */
+/**
+ * A type parameter's default as a declaration of it writes one: merged declarations may give it in any of them
+ * (`interface Box<T> {}` then `interface Box<T = string> {}`).
+ */
 function defaultNode(parameter: ts.Type | undefined): ts.TypeNode | undefined {
   const symbol: ts.Symbol | undefined = parameter?.symbol
-  return symbol?.declarations?.find(ts.isTypeParameterDeclaration)?.default
+  return symbol?.declarations?.filter(ts.isTypeParameterDeclaration).find(declaration => declaration.default)?.default
 }
 
 /** Whether a type node names any of the parameters. */

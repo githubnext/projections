@@ -7,7 +7,7 @@ use anyhow::{Context, Result, ensure};
 use clap::Args;
 use serde_json::{Value, json};
 use std::io::{self, Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::artifact::{self, MAX_DOCUMENT_BYTES};
 use crate::help_text;
@@ -61,7 +61,7 @@ pub fn tokens(args: Tokens) -> Result<()> {
 }
 
 /// The text: the file's, or standard input's for `-`.
-fn read(file: &PathBuf) -> Result<String> {
+fn read(file: &Path) -> Result<String> {
     let bytes = if file.as_os_str() == "-" {
         let mut bytes = Vec::new();
         io::stdin().take(MAX_DOCUMENT_BYTES as u64 + 1).read_to_end(&mut bytes)?;
@@ -104,7 +104,7 @@ fn grouped(number: u64) -> String {
     let digits = number.to_string();
     let mut out = String::with_capacity(digits.len() + digits.len() / DIGIT_GROUP);
     for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index) % DIGIT_GROUP == 0 {
+        if index > 0 && (digits.len() - index).is_multiple_of(DIGIT_GROUP) {
             out.push(',');
         }
         out.push(digit);

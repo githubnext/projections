@@ -79,6 +79,12 @@ export const CandidateSchema = define(
               {description: 'The packages one candidate shows in one picture.'},
             ),
           ),
+          reason: Type.Optional(
+            Type.String({
+              description:
+                'Why the extractor applies, when explore checked more than a file matching: `python-public-api`’s `a library: pyproject.toml declares a [project] and publishes the package …`.',
+            }),
+          ),
         },
         {description: 'Why it was proposed: the detection pattern that matched, how many files and the first few.'},
       ),

@@ -35,6 +35,7 @@ projections-extractor-openapi-spec = { path = "../openapi-spec" }
 projections-extractor-phoenix-routes = { path = "../phoenix-routes" }
 projections-extractor-prisma-schema = { path = "../prisma-schema" }
 projections-extractor-python-dependencies = { path = "../python-dependencies" }
+projections-extractor-python-public-api = { path = "../python-public-api" }
 projections-extractor-rails-routes = { path = "../rails-routes" }
 projections-extractor-rails-schema = { path = "../rails-schema" }
 projections-extractor-renderer-scenarios = { path = "../renderer-scenarios" }

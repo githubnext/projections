@@ -54,6 +54,7 @@ A built-in projection that applies to the repository, as a trial definition.
 | `basis.crates` | integer |  | The Rust workspace's crates. At least 0. At most 9007199254740991. |
 | `basis.project` | string |  | The project directory a per-project candidate reads (`''` for the root), whose changes rank it in a sweep. |
 | `basis.packages` | array of object |  | The packages one candidate shows in one picture. |
+| `basis.reason` | string |  | Why the extractor applies, when explore checked more than a file matching: `python-public-api`’s `a library: pyproject.toml declares a [project] and publishes the package …`. |
 | `adopted` | string or null | Yes | The authored definition that already uses it, if any. |
 | `definition` | [Projection definition](definition.md) | Yes |  |
 | `needs` | array of [`need`](#need) |  |  |

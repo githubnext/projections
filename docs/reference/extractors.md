@@ -25,6 +25,7 @@ timeout that applies.
 | [`rust-public-api`](#rust-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`go-public-api`](#go-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`swift-public-api`](#swift-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`python-public-api`](#python-public-api) | `api/v0` | `api` | No (`none`) |
 | [`cargo-dependencies`](#cargo-dependencies) | `graph/v0` | `dependencies` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`swift-package-dependencies`](#swift-package-dependencies) | `graph/v0` | `dependencies` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`xcode-modules`](#xcode-modules) | `graph/v0` | `dependencies` | No (`none`) |
@@ -251,6 +252,32 @@ A definition to start from:
   "id": "swift-public-api",
   "renderer": "api",
   "title": "Swift public API"
+}
+```
+
+## `python-public-api`
+
+**Python public API.** A Python package's public modules, functions, classes and constants, parsed without importing it. See [its page](../builtins/extractors/python-public-api.md).
+
+- Schema: `api/v0`
+- Default renderer: `api`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `packages` | Import names of the packages to read (`acme`, `acme.client`); default those pyproject.toml publishes. |
+| `python` | Python 3.9+ interpreter that parses the sources with its standard library, by name on PATH or absolute path; default python3, python or py -3. |
+| `root` | The project's directory, holding pyproject.toml, relative to the repository; default the root. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "python-public-api",
+  "id": "python-public-api",
+  "renderer": "api",
+  "title": "Python public API"
 }
 ```
 

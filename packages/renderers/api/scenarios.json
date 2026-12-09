@@ -41,6 +41,13 @@
       "comparator": "../../comparators/api-compatibility/api-compatibility.comparator.yaml"
     },
     {
+      "id": "python-ledgerkit-release",
+      "title": "Ledger kit 2.0 (Python)",
+      "description": "The python-public-api extraction of a src-layout package, parsed without importing it: Ledger's constructor gains a keyword-only strict flag and makes name positional-only, post gains an overload, label gains a setter and an async sync method arrives; open_ledger gains a Literal mode, *readers and **options, merge is removed, the Entry dataclass trades note for keyword-only tags and memo after KW_ONLY, Kind gains a member, MAX_ENTRIES doubles, and the formats package re-exports a new JSON writer and its TypedDict options.",
+      "before": "fixtures/python-before.json",
+      "after": "fixtures/python-after.json"
+    },
+    {
       "id": "http-client-major-release",
       "title": "HTTP client 2.0",
       "description": "A major release removes token handling and an enum, widens several signatures, renames fetchJson to getJson, and adds streaming and retry types.",

@@ -45,6 +45,16 @@ fn git(root: &Path, args: &[&str]) {
     assert!(status.success(), "git {args:?}");
 }
 
+/// Whether Python 3, which `python-public-api` parses with, is on PATH under one of the names it tries.
+fn python_toolchain() -> bool {
+    ["python3", "python"].iter().any(|python| {
+        Command::new(python)
+            .args(["-c", "import sys; sys.exit(sys.version_info < (3, 9))"])
+            .output()
+            .is_ok_and(|output| output.status.success())
+    })
+}
+
 /// Whether the TypeScript extractors' toolchain is present: Node.js on PATH and
 /// the built Node helper.
 fn node_toolchain() -> bool {
@@ -205,6 +215,12 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
             json!({"commands": [{"id": "greeting", "label": "Greeting", "command": ["/bin/sh", "-c", "printf 'hello\\n'"]}]}),
         ));
     }
+    if python_toolchain() {
+        copy(&fixtures("python-public-api").join("tinyconf"), &root.join("python-api"));
+        cases.push(("python-public-api", json!({"root": "python-api"})));
+    } else {
+        eprintln!("python-public-api is not compared: it needs Python 3.9 or newer on PATH");
+    }
     if node_toolchain() {
         let opensource = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         for file in [
@@ -272,6 +288,7 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         .copied()
         .filter(|id| cfg!(unix) || !["go-public-api", "command-output"].contains(id))
         .filter(|id| node_toolchain() || *id != "typescript-public-api")
+        .filter(|id| python_toolchain() || *id != "python-public-api")
         .collect();
     assert_eq!(covered, expected, "every built-in extractor is compared");
 

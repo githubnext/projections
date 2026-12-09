@@ -1601,6 +1601,7 @@ dependencies = [
  "projections-extractor-phoenix-routes",
  "projections-extractor-prisma-schema",
  "projections-extractor-python-dependencies",
+ "projections-extractor-python-public-api",
  "projections-extractor-rails-routes",
  "projections-extractor-rails-schema",
  "projections-extractor-renderer-scenarios",
@@ -1867,6 +1868,16 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-python-dependencies"
+version = "0.4.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "projections-extractor-python-public-api"
 version = "0.4.0"
 dependencies = [
  "anyhow",

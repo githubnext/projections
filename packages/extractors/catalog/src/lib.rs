@@ -10,6 +10,8 @@ pub use projections_extractor_sdk::{Program, Trust};
 /// that propose definitions without running it (`projections explore`). They are the extractor's own rules, exposed by
 /// its crate, so a caller calls them rather than restating them and can't drift from the extractor.
 pub mod candidacy {
+    /// How `python-public-api` finds the packages a project publishes from its `pyproject.toml`.
+    pub use projections_extractor_python_public_api::layout as python_public_api;
     /// How `typescript-public-api` reads a package's public API from `package.json`.
     pub use projections_extractor_typescript_public_api::manifest as typescript_public_api;
 }
@@ -93,6 +95,7 @@ registry!(
     projections_extractor_rust_public_api => 300_000,
     projections_extractor_go_public_api => GO_PUBLIC_API_TIMEOUT_MS,
     projections_extractor_swift_public_api => 300_000,
+    projections_extractor_python_public_api => STATIC_TIMEOUT_MS,
     projections_extractor_cargo_dependencies => 180_000,
     projections_extractor_swift_package_dependencies => 180_000,
     projections_extractor_xcode_modules => STATIC_TIMEOUT_MS,
@@ -301,6 +304,7 @@ pub fn programs(definition: &Value) -> Vec<projections_extractor_sdk::Program> {
         Some(projections_extractor_go_public_api::ID) => projections_extractor_go_public_api::programs,
         Some(projections_extractor_swift_package_dependencies::ID) => projections_extractor_swift_package_dependencies::programs,
         Some(projections_extractor_swift_public_api::ID) => projections_extractor_swift_public_api::programs,
+        Some(projections_extractor_python_public_api::ID) => projections_extractor_python_public_api::programs,
         Some(projections_extractor_django_schema::ID) => projections_extractor_django_schema::programs,
         Some(projections_extractor_scip_file_references::ID) => projections_extractor_scip_file_references::programs,
         Some(projections_extractor_tetragon_policies::ID) => projections_extractor_tetragon_policies::programs,

@@ -35,6 +35,7 @@ mod nuget;
 mod openapi;
 mod prisma;
 mod python;
+mod python_api;
 mod rust;
 mod scip;
 mod spring;
@@ -249,6 +250,7 @@ pub fn explored(runner: &Runner, root: &Path, ids: &[String]) -> Result<Explored
             .or_else(|| prisma::candidates(descriptor, root, &files, &matched, &authored))
             .or_else(|| spring::candidates(descriptor, root, &files, &matched, &authored))
             .or_else(|| python::candidates(descriptor, &matched, &authored))
+            .or_else(|| python_api::candidates(root, descriptor, &matched, &files, &authored))
         {
             specific.extend(found);
             continue;
@@ -441,6 +443,7 @@ pub fn text(candidates: &[Value]) -> String {
                 .as_array()
                 .map(|packages| format!("{} packages in one picture", packages.len())),
         );
+        notes.extend(candidate["basis"]["reason"].as_str().map(str::to_owned));
         notes.extend(openapi::same_api_note(candidate));
         notes.extend(needs::trust_note(candidate));
         notes.extend(timeouts::note(candidate));

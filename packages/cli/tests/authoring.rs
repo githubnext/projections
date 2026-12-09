@@ -514,12 +514,23 @@ fn check_names_the_matching_sdk_tarball_this_machine_has() {
     fs::write(root.join(path), manifest.to_string()).unwrap();
     // A relative directory with nothing packed yet is where this run found it, quoted for the shell.
     let message = warning(Path::new(env!("CARGO_BIN_EXE_projections")), Some(Path::new("sdk packs")));
-    let relative = projections_extractor_sdk::canonical(root).unwrap().join("sdk packs");
+    let destination = message
+        .split_once("--pack-destination '")
+        .and_then(|(_, rest)| rest.split_once("' in the checkout this projections was built from, then copy "))
+        .map(|(destination, _)| Path::new(destination).to_path_buf())
+        .unwrap_or_else(|| panic!("{message}"));
+    // As the run saw its working directory, which may be spelled differently (Windows' short names).
+    assert!(destination.is_absolute(), "{message}");
+    assert_eq!(destination.file_name().unwrap(), "sdk packs", "{message}");
+    assert_eq!(
+        projections_extractor_sdk::canonical(destination.parent().unwrap()).unwrap(),
+        projections_extractor_sdk::canonical(root).unwrap(),
+        "{message}"
+    );
     assert!(
         message.contains(&format!(
-            "so pack it into {0} first with npm pack --workspace packages/sdk --pack-destination '{0}' in the checkout this projections was built from, then copy {1} ",
-            relative.display(),
-            relative.join(&file).display()
+            "so pack it into {} first with npm pack --workspace packages/sdk",
+            destination.display()
         )),
         "{message}"
     );

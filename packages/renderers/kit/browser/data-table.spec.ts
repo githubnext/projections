@@ -54,6 +54,9 @@ const modes: TableMode[] = [
   // Rows that wrap, as tall as their lines, whose height needn't be whole or even: the status still lands on whole pixels.
   {diff: true, progress: 1, emphasis: 1, long: true},
   {diff: false, progress: 1, emphasis: 1, long: true},
+  // Rows in groups, under the Changes scope: each group's heading once, and its own fold.
+  {diff: true, progress: 1, emphasis: 1, folded: true, grouped: true},
+  {diff: false, progress: 0.25, emphasis: 0.5, grouped: true},
 ]
 
 test('a DataTable in a Group, and Tags, centre their labels on their capitals, and edges are drawn over corners', async ({
@@ -252,6 +255,38 @@ test('a column of value lists that wrap keeps the table to its frame, every colu
       expect(await probeOn(target, 'textBreaks'), label).toEqual([])
     }
   }
+})
+
+test("grouped rows: each group's heading once above its rows, sorted within it, its unchanged rows folded on their own", async ({
+  page: target,
+}) => {
+  await target.setContent(await tablePage())
+  await target.addScriptTag({path: probeScript})
+  await target.evaluate(() => globalThis.showTable({diff: true, progress: 1, emphasis: 1, folded: true, grouped: true}))
+  const order = await target.locator('.pk-table > .pk-table-row:not(.pk-table-head)').evaluateAll(rows =>
+    rows.map(row => {
+      if (row.classList.contains('pk-table-group')) return `# ${row.textContent.trim()}`
+      if (row.classList.contains('pk-table-fold')) return `fold ${row.textContent.trim()}`
+      return row.getAttribute('data-entity-id')
+    }),
+  )
+  // The E group: three changed rows shown, its two unchanged ones folded; the L group: its change, its unchanged
+  // ones folded apart from the E group's.
+  expect(order).toEqual([
+    '# Starting with E',
+    'engine',
+    'export',
+    'events',
+    'fold 2 unchanged packages',
+    '# Starting with L',
+    'fold 2 unchanged packages',
+    'linker',
+  ])
+  // A heading is no item and holds no change mark; the frame's checks pass with it.
+  await expect(target.locator('.pk-table-group[data-entity-id], .pk-table-group [data-change]')).toHaveCount(0)
+  expect(await probeOn(target, 'frames')).toEqual([])
+  expect(await probeOn(target, 'accents')).toEqual([])
+  expect(await probeOn(target, 'clipping')).toEqual([])
 })
 
 test("a cell that wraps keeps its lines' room from the row's lines, in the diff and while it changes", async ({page: target}) => {

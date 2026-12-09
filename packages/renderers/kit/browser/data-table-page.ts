@@ -43,6 +43,8 @@ export interface TableMode {
   listed?: boolean
   /** The first column is each package's summary, wrapping within it (`wrap`), and one row's long summary changed. */
   headed?: boolean
+  /** Rows in groups by their name's first letter (`group`), each group's heading once above its rows. */
+  grouped?: boolean
 }
 
 declare global {
@@ -217,14 +219,33 @@ function columnsOf({long = false, listed = false, headed = false}: TableMode): D
   return long ? longColumns : columns
 }
 
-/** The rows a mode shows: with long summaries, with a run the Changes scope folds, or the plain ones. */
-function rowsOf({long = false, folded = false, headed = false}: TableMode): TableRow<Package>[] {
+/** A row's group: the letter its name starts with in the version the table sorts by, as a heading. */
+const byLetter = (row: TableRow<Package>) => {
+  const name = (row.after ?? row.before)?.name ?? ''
+  return name ? {key: name.charAt(0), label: `Starting with ${name.charAt(0)}`} : undefined
+}
+// Two groups, each with a run of two unchanged rows, which the Changes scope folds on their own.
+const groupedRows: TableRow<Package>[] = [
+  ...foldedRows,
+  ...['Logger', 'Lexer', 'Linker'].map(name => ({
+    id: name.toLowerCase(),
+    before: {name, version: '1.0.0', files: 1},
+    after: {name, version: name === 'Linker' ? '1.1.0' : '1.0.0', files: 1},
+    status: name === 'Linker' ? ('modified' as const) : ('unchanged' as const),
+  })),
+]
+const groupedShown = new Set([...shown, 'linker'])
+const groupedScope = {changes: groupedShown, context: new Set<string>(), shown: groupedShown}
+
+/** The rows a mode shows: in groups, with long summaries, with a run the Changes scope folds, or the plain ones. */
+function rowsOf({long = false, folded = false, grouped = false, headed = false}: TableMode): TableRow<Package>[] {
+  if (grouped) return groupedRows
   if (long || headed) return longRows
   return folded ? foldedRows : rows
 }
 
 globalThis.showTable = mode => {
-  const {diff, progress, emphasis, folded = false, fit = false, settings = false} = mode
+  const {diff, progress, emphasis, folded = false, fit = false, settings = false, grouped = false} = mode
   if (settings) {
     flushSync(() => {
       root.render(
@@ -264,7 +285,8 @@ globalThis.showTable = mode => {
     frozen: true,
     selectedId: null,
     onSelect: () => undefined,
-    ...(folded ? {scope} : {}),
+    ...(folded ? {scope: grouped ? groupedScope : scope} : {}),
+    ...(grouped ? {group: byLetter, noun: 'packages'} : {}),
   })
   flushSync(() => {
     root.render(

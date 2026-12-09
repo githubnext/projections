@@ -1,13 +1,13 @@
 import {useCallback, useMemo, type ReactNode} from 'react'
 import type {ControlValue} from '@githubnext/projections-renderer-sdk/protocol'
-import {isSortable, nextSort, sortTableRows, type SortableColumn, type TableRow, type TableSort} from '../table.js'
+import {groupRows, isSortable, nextSort, sortTableRows, type SortableColumn, type TableRow, type TableSort} from '../table.js'
+import {foldList, type ChangesScope, type Folded} from '../scope.js'
 import {tableSortOf, tableSortValue} from '../table-controls.js'
 import {Row} from './data-table-row.js'
-import {Fold, useFolds} from './fold.js'
+import {Fold, useFoldState} from './fold.js'
 import {useSelectable} from './shell/frame.js'
-import {useDrawnPart} from './drawn-report.js'
+import {useDrawnItem, useDrawnPart} from './drawn-report.js'
 import {nothingDrawn} from '../drawn.js'
-import type {ChangesScope} from '../scope.js'
 import {unitProgress} from '../motion.js'
 import {stepProgress, type ScheduledStep} from '../timeline.js'
 import type {Tone} from '../tone.js'
@@ -90,6 +90,48 @@ export interface DataTableProps<T> {
   scope?: ChangesScope | undefined
   /** The rows' plural noun, for a fold's words ("12 unchanged languages"); `rows` by default. */
   noun?: string
+  /**
+   * The group a row belongs to (the grant a clause is part of): its `key`, and the `label` its heading row says once,
+   * across the table, above its rows, so the rows don't repeat it in a column. Groups keep the order of their first rows
+   * in `rows`; a sort orders the rows within each group, and the Changes scope folds each group's rows it doesn't show
+   * on their own. A group's heading stays neutral: what changed in it is marked on its rows. Rows of no group
+   * (`undefined`) come first, under no heading.
+   */
+  group?: (row: TableRow<T>) => TableRowGroup | undefined
+}
+
+/** A row's group in a `DataTable` (`group`). */
+export interface TableRowGroup {
+  /** Stable within the table: the rows with one key are one group. */
+  key: string
+  /** The group's heading, in words or code. */
+  label: ReactNode
+}
+
+/** One entry of a grouped table: a group's heading, or one of its rows or folds (`Folded`). */
+type TableEntry<T> = Folded<TableRow<T>> | {type: 'group'; key: string; label: ReactNode}
+
+/**
+ * The table's entries: its rows, each run the Changes scope doesn't show folded (`foldList`); with `group`, each
+ * group's heading then its rows, folded within the group (`groupRows`).
+ */
+function tableEntries<T>(
+  rows: readonly TableRow<T>[],
+  group: DataTableProps<T>['group'],
+  shown: ReadonlySet<string> | undefined,
+  folds: ReadonlySet<string>,
+): TableEntry<T>[] {
+  const fold = (part: readonly TableRow<T>[]) => foldList(part, row => row.id, shown, folds)
+  if (!group) return fold(rows)
+  const labels = new Map<string, ReactNode>()
+  const keyOf = (row: TableRow<T>) => {
+    const found = group(row)
+    if (found && !labels.has(found.key)) labels.set(found.key, found.label)
+    return found?.key
+  }
+  return groupRows(rows, keyOf).flatMap(({key, rows: part}): TableEntry<T>[] =>
+    key === undefined ? fold(part) : [{type: 'group', key, label: labels.get(key)}, ...fold(part)],
+  )
 }
 
 /**
@@ -174,6 +216,7 @@ export function DataTable<T>({
   frozen = true,
   scope,
   noun = 'rows',
+  group,
 }: DataTableProps<T>) {
   // The table reports a picture of nothing as its baseline, so an empty table says what it draws; its rows and folds
   // report themselves.
@@ -184,7 +227,8 @@ export function DataTable<T>({
     () => sortTableRows(rows, columns, sort, {changesFirst: comparing && changesFirst, locale}),
     [rows, columns, sort, comparing, changesFirst, locale],
   )
-  const {entries, expand, collapse} = useFolds(ordered, row => row.id, scope)
+  const {folds, expand, collapse} = useFoldState(scope)
+  const entries = useMemo(() => tableEntries(ordered, group, scope?.shown, folds), [ordered, group, scope, folds])
   const template = tableTracks(columns, comparing)
   const sorted = sort && columns.some(column => column.id === sort.column && isSortable(column)) ? sort : null
   return (
@@ -227,19 +271,23 @@ export function DataTable<T>({
               </div>
             )}
           </div>
-          {entries.map(entry =>
-            entry.type === 'fold' ? (
-              <div key={`fold:${entry.key}`} role="row" className="pk-table-row pk-table-fold">
-                <div role="cell" className="pk-table-fold-cell">
-                  <Fold
-                    count={entry.items.length}
-                    noun={noun}
-                    open={entry.open}
-                    onToggle={() => (entry.open ? collapse : expand)(entry.key)}
-                  />
+          {entries.map(entry => {
+            if (entry.type === 'group') return <GroupHeading key={`group:${entry.key}`} label={entry.label} />
+            if (entry.type === 'fold') {
+              return (
+                <div key={`fold:${entry.key}`} role="row" className="pk-table-row pk-table-fold">
+                  <div role="cell" className="pk-table-fold-cell">
+                    <Fold
+                      count={entry.items.length}
+                      noun={noun}
+                      open={entry.open}
+                      onToggle={() => (entry.open ? collapse : expand)(entry.key)}
+                    />
+                  </div>
                 </div>
-              </div>
-            ) : (
+              )
+            }
+            return (
               <Row
                 key={entry.item.id}
                 row={entry.item}
@@ -253,9 +301,26 @@ export function DataTable<T>({
                 onSelect={selectable ? onSelect : undefined}
                 locale={locale}
               />
-            ),
-          )}
+            )
+          })}
         </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * A group's heading row (`DataTable`'s `group`): one cell across the table, a quiet band that names the group once, its
+ * words in view when the table scrolls sideways. It is no item and holds no change mark of its own, and is drawn once
+ * as a band (`drawn`).
+ */
+function GroupHeading({label}: {label: ReactNode}) {
+  // A band drawn once, which says no change of its own (`drawn`).
+  useDrawnItem(false)
+  return (
+    <div role="row" className="pk-table-row pk-table-group" {...surfaceMark('band')}>
+      <div role="rowheader" className="pk-table-group-cell">
+        <span className="pk-table-group-label pk-label pk-type-label">{label}</span>
       </div>
     </div>
   )

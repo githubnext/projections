@@ -80,7 +80,7 @@
   margin-top: calc(-1 * var(--stroke));
 }
 /* The frame's left edge, drawn by each row's first cell (see the frozen column), a fold's included. */
-.pk .pk-table > .pk-table-row > :is(.pk-table-cell, .pk-table-fold-cell):first-child {
+.pk .pk-table > .pk-table-row > :is(.pk-table-cell, .pk-table-fold-cell, .pk-table-group-cell):first-child {
   box-shadow: inset var(--stroke) 0 0 var(--pk-table-edge);
 }
 /* The heading row: a quiet band, the frame's top edge and corners, its divider over the first row's line. */
@@ -96,7 +96,7 @@
 .pk .pk-table > .pk-table-row:last-child {
   border-radius: 0 0 var(--projections-radius) var(--projections-radius);
 }
-.pk .pk-table > .pk-table-row:last-child > :is(.pk-table-cell, .pk-table-fold-cell):first-child {
+.pk .pk-table > .pk-table-row:last-child > :is(.pk-table-cell, .pk-table-fold-cell, .pk-table-group-cell):first-child {
   border-bottom-left-radius: var(--projections-radius);
 }
 .pk .pk-table > .pk-table-head:last-child {
@@ -175,6 +175,47 @@
   grid-area: 1 / 1;
 }
 .pk .pk-table[data-frozen] > .pk-table-fold > .pk-table-fold-cell::before {
+  content: '';
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  grid-area: 1 / 1;
+  width: var(--stroke);
+  margin-left: calc(-1 * var(--stroke));
+  background: var(--pk-table-edge);
+  pointer-events: none;
+}
+/*
+ * A group's heading (`DataTable`'s `group`) is a row like a fold: one cell across the table, a quiet band (the table
+ * heading's, lighter) that names the group once above its rows, its words at the label size and weight and in view when
+ * the table scrolls sideways. It is no item, so it is never ringed or marked: what changed in the group is on its rows.
+ */
+.pk .pk-table > .pk-table-group {
+  background: color-mix(in srgb, var(--band) 30%, var(--raised));
+}
+.pk .pk-table-group-cell {
+  grid-column: 1 / -1;
+  min-width: 0;
+  /* Room for the frame's left edge (its inset shadow), as a fold's cell keeps. */
+  padding-left: var(--stroke);
+}
+.pk .pk-table-group-label {
+  --pk-label-inset: var(--projections-space-1);
+  position: sticky;
+  left: 0;
+  display: block;
+  width: fit-content;
+  padding-inline: var(--projections-space-3);
+  font-weight: var(--projections-font-weight-semibold);
+}
+/* In a table with a frozen column, the frame's left edge stays put with it, as a fold draws it (above). */
+.pk .pk-table[data-frozen] > .pk-table-group > .pk-table-group-cell {
+  display: grid;
+}
+.pk .pk-table[data-frozen] > .pk-table-group > .pk-table-group-cell > * {
+  grid-area: 1 / 1;
+}
+.pk .pk-table[data-frozen] > .pk-table-group > .pk-table-group-cell::before {
   content: '';
   position: sticky;
   z-index: 1;

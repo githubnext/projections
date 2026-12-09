@@ -4,6 +4,7 @@ import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {parseControls} from '@githubnext/projections-renderer-sdk/protocol'
 import {
+  groupRows,
   nextSort,
   parseTableSort,
   scheduleSteps,
@@ -348,4 +349,18 @@ test("a wrapping column's changed value is drawn whole in the diff; another colu
   assert.match(draw(true), /Transient/u)
   assert.doesNotMatch(draw(false), /Transient/u)
   assert.match(draw(false), /…/u)
+})
+
+test("a table's groups come where their first rows do, each its rows in order, rows of no group first", () => {
+  const listed = ['merge:a', 'setup:b', 'merge:c', 'loose', 'setup:d', 'merge:e']
+  const groups = groupRows(listed, row => (row.includes(':') ? row.split(':')[0] : undefined))
+  assert.deepEqual(groups, [
+    {key: undefined, rows: ['loose']},
+    {key: 'merge', rows: ['merge:a', 'merge:c', 'merge:e']},
+    {key: 'setup', rows: ['setup:b', 'setup:d']},
+  ])
+  assert.deepEqual(
+    groupRows([], () => 'x'),
+    [],
+  )
 })

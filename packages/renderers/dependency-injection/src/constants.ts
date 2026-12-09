@@ -23,3 +23,21 @@ export const pillGap = 10
 
 /** How many blocks a lifetime's mark stacks. */
 export const blockCount: Record<Lifetime, number> = {singleton: 1, scoped: 2, transient: 4, unknown: 1}
+
+// registration-text.ts, registrations-card.tsx
+
+/**
+ * A card that lists its registrations (`listsRegistrations`) draws one row per registration, in card units: each row is
+ * its implementation's name, then its lifetime pill (the kit's `textPill`) `pillLine` below the name's last baseline
+ * (the name's descent, a gap and the pill's ascent); the next row's name is `step` below the row's last baseline, with
+ * a rule `rule` below it, between the row and the next name. The resolved row's note sits `noteGap` after its pill, and
+ * a changed row's status line (the kit's `SvgChangeStatus`) at the line's right, at least `statusGap` from the pill or
+ * the note. `bandPad` is how far a row's band (its hit area and tint) reaches above its name's cap height.
+ */
+export const registrationRowMetrics = {pillLine: 18, step: 26, rule: 10, noteGap: 8, statusGap: 12, bandPad: 6}
+
+/** What the resolved registration's row says beside its pill: a single injection (`GetService<T>`) resolves the last. */
+export const resolvedNote = 'Resolved (last wins)'
+
+/** The emphasis below which a change mark is not drawn: the host's highlighting is off, or has not reached it yet. */
+export const markVisible = 0.01

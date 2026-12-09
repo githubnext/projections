@@ -15,6 +15,25 @@ import {
 export type Lifetime = 'singleton' | 'scoped' | 'transient' | 'unknown'
 
 /**
+ * One registration of a service, as its card lists it when the service has several (see `listsRegistrations`): what it
+ * binds the service to and for how long. `resolved` marks the last one, which the container returns for a single
+ * injection (`GetService<T>`); a collection injection (`IEnumerable<T>`, `IConfigureOptions<T>`'s consumers) gets them all.
+ */
+export interface DiRegistration {
+  /** The registration entity. */
+  id: string
+  implementationId?: string | undefined
+  /** The implementation's shown name, or the contract an alias registration forwards to. */
+  implementation: string
+  lifetime: Lifetime
+  scope?: string | undefined
+  declaredLifetime?: Lifetime | undefined
+  aliasOf?: string | undefined
+  /** The last registration, which a single injection resolves. */
+  resolved: boolean
+}
+
+/**
  * One composed dependency-injection unit. A container registration is three
  * semantic entities — the requested contract, the registration that binds it,
  * and the implementation that satisfies it — but it is a single decision, so
@@ -26,6 +45,9 @@ export interface DiUnit {
   registrationId?: string | undefined
   implementationId?: string | undefined
   contract?: string | undefined
+  /** The service's type as shown, also when it is registered as its own type (a card listing registrations names it). */
+  service?: string | undefined
+  /** The resolved registration's implementation: the last registration's, which a single injection gets. */
   implementation: string
   lifetime: Lifetime
   /**
@@ -41,6 +63,8 @@ export interface DiUnit {
   /** The registration's container name or module, when it tells otherwise identical cards apart. */
   note?: string | undefined
   registrations: number
+  /** Every registration of the service, in registration order (`data.ordinal`); the last is `resolved`. */
+  entries: DiRegistration[]
   /** Every entity the unit folds in: its service, each registration and each implementation. */
   parts: string[]
 }
@@ -83,7 +107,8 @@ export function buildDiModel(state: Pick<DependencyInjectionExtraction, 'entitie
       const right = registrationOf(b)?.data.ordinal ?? 0
       return left === right ? compareIds(a, b) : left - right
     })
-    // The container resolves the last registration, so that one is the unit.
+    // A single injection resolves the last registration, so it is the card's headline; every registration is listed
+    // (`entries`), as a collection injection gets them all.
     const registration = registrationOf(registrationIds.at(-1))
     const implementationId = registration ? implementations.get(registration.id) : undefined
     const implementation = implementationId ? nodes.get(implementationId) : undefined
@@ -114,6 +139,29 @@ export function buildDiModel(state: Pick<DependencyInjectionExtraction, 'entitie
     }
     const lifetime = lifetimeOf(registration?.data.lifetime)
     const declaredLifetime = registration?.data.declaredLifetime === undefined ? undefined : lifetimeOf(registration.data.declaredLifetime)
+    const entries = registrationIds.flatMap((id, index): DiRegistration[] => {
+      const entry = registrationOf(id)
+      if (!entry) return []
+      const entryImplementationId = implementations.get(id)
+      const entryAlias = aliases.get(id)
+      const entryLifetime = lifetimeOf(entry.data.lifetime)
+      const entryDeclared = entry.data.declaredLifetime === undefined ? undefined : lifetimeOf(entry.data.declaredLifetime)
+      const entryType = typeOf(entryImplementationId ? nodes.get(entryImplementationId) : undefined) ?? entry.data.implementation
+      return [
+        {
+          id,
+          implementationId: entryImplementationId,
+          implementation: entryAlias
+            ? shortName(typeOf(nodes.get(entryAlias.to)) ?? entryAlias.to)
+            : shortName(entryType ?? contractType ?? service.label),
+          lifetime: entryLifetime,
+          scope: scopeOf(entry.data.scope, entryLifetime),
+          declaredLifetime: entryDeclared !== entryLifetime ? entryDeclared : undefined,
+          aliasOf: entryAlias ? shortName(typeOf(nodes.get(entryAlias.to)) ?? entryAlias.to) : undefined,
+          resolved: index === registrationIds.length - 1,
+        },
+      ]
+    })
     const name = text(service.data.name)
     const shownContract = selfRegistered ? undefined : shortName(contractType ?? service.label)
     const shownImplementation = aliasOf ?? shortName(implementationType ?? contractType ?? service.label)
@@ -123,6 +171,7 @@ export function buildDiModel(state: Pick<DependencyInjectionExtraction, 'entitie
       registrationId: registration?.id,
       implementationId,
       contract: aliasOf ? shortName(contractType ?? service.label) : shownContract,
+      service: shortName(contractType ?? service.label),
       implementation: shownImplementation,
       lifetime,
       scope: scopeOf(registration?.data.scope, lifetime),
@@ -135,6 +184,7 @@ export function buildDiModel(state: Pick<DependencyInjectionExtraction, 'entitie
           ? name
           : (text(registration?.data.module) ?? text(service.data.module)),
       registrations: Math.max(1, registrationIds.length),
+      entries,
       parts,
     })
   }
@@ -148,6 +198,7 @@ export function buildDiModel(state: Pick<DependencyInjectionExtraction, 'entitie
       implementation: shortName(typeOf(node) ?? node.id),
       lifetime: 'unknown',
       registrations: 0,
+      entries: [],
       parts: [node.id],
     })
   }
@@ -159,7 +210,13 @@ export function buildDiModel(state: Pick<DependencyInjectionExtraction, 'entitie
   return {units, links}
 }
 
-/** Rows a unit presents, for search and selection. */
+/** Rows a unit presents, for search and selection: its service, and each registration and its implementation. */
 export function unitParts(unit: DiUnit): string[] {
-  return [unit.serviceId, unit.registrationId, unit.implementationId].filter((part): part is string => !!part)
+  const ids = [
+    unit.serviceId,
+    unit.registrationId,
+    unit.implementationId,
+    ...unit.entries.flatMap(entry => [entry.id, entry.implementationId]),
+  ]
+  return [...new Set(ids.filter((part): part is string => !!part))]
 }

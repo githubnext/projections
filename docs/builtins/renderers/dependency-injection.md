@@ -53,10 +53,14 @@ folds them into one card:
   name also appears on the top right (`Singleton`, `Scoped`, `Transient`, or a
   container-specific scope like `Prototype`, `Request`, or `Session`), and the
   host's legend explains each mark.
-- **Multiple, keyed, and named registrations.** Multiple registrations for the
-  same service stack with a count (`×3`). Keyed services display their key, and
-  cards show their container name (such as a Spring bean name) or module when
-  needed to tell them apart.
+- **Multiple, keyed, and named registrations.** A service registered more than
+  once lists its registrations in order, one row each with its implementation,
+  lifetime mark and lifetime. The last one, which a single injection
+  (`GetService<T>`) resolves, says `Resolved (last wins)`; a collection
+  injection (`IEnumerable<T>`, the options pipeline's `IConfigureOptions<T>`)
+  gets every row. Keyed services display their key, and cards show their
+  container name (such as a Spring bean name) or module when needed to tell them
+  apart.
 - **Aliases and dependencies.** Alias registrations (such as NestJS
   `useExisting`) draw a dotted arrow to the target service. Constructor
   dependencies draw arrows from the injecting card to the service it receives:
@@ -100,7 +104,13 @@ Animated, and Swipe. Set `presentation.mode` to open in a different mode.
   coloured, with its status words in the change's colour. Modified cards show
   old values struck through beside new ones (such as `Scoped → Singleton` next
   to the contract) and state the change in their bottom band
-  (`Lifetime changed`). Cards whose dependencies changed list them directly
+  (`Lifetime changed`). A card that lists registrations marks each row with its
+  own change: an added registration's row green, a removed one's red and struck
+  through, a changed lifetime old → new in the row's pill, each with its status
+  icon, and the card says what changed in them (`Registration added`). Rows are
+  matched across revisions by implementation, in order, never by position, so
+  appending or inserting a registration adds one row and leaves the others
+  unchanged. Cards whose dependencies changed list them directly
   (`− IPricing + IPriceCalculator`) with `Dependencies changed` in the band,
   alongside green added arrows and red dashed removed arrows. Long names wrap
   rather than truncating, expanding the card as needed.
@@ -115,8 +125,8 @@ aliases
 (`10 services +2 −1 · 11 registrations +2 −1 ~1 · 10 dependencies +3 −2 · 1 runtime resolution +1`).
 In a comparison, it also lists in-place changes on surviving cards, each acting
 as a filter: `1 lifetime changed`, `1 implementation changed`,
-`1 service type changed`, `1 registration count changed`, and
-`1 service renamed`.
+`1 service type changed`, and `1 service renamed`. A registration added or
+removed is counted by the registrations figure, not as a change to its service.
 
 Every part of a card and every arrow is selectable. Selecting a card also labels
 its connected arrows with the constructor parameter each one fills (or "resolved

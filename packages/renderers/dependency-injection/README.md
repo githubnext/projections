@@ -26,8 +26,12 @@ but one decision, so they fold into one card:
   singleton, dashed for scoped, dotted for transient, faint dots for an
   implementation no registration resolves. The host's legend shows each mark
   with what it means (`Singleton: one per app`).
-- Several registrations of one service stack (`×n`); keyed services show their
-  key.
+- A service registered more than once (`listsRegistrations`) lists its
+  registrations in order, one row each: its lifetime mark, its implementation
+  and its lifetime pill. The last, which a single injection resolves, says
+  `Resolved (last wins)`; a collection injection gets every row. Its name
+  selects the implementation, its pill the registration. Keyed services show
+  their key.
 - The lifetime label is the container's own scope name when it says more than
   the lifetime (`Prototype`, `Request`, `Session`), from the registration's
   `data.scope`. A registration whose container changed its lifetime
@@ -47,9 +51,10 @@ but one decision, so they fold into one card:
 
 Composition is derived from endpoint kinds (`service`, `registration`,
 `implementation`), not relationship kinds. The last registration of a service
-(by `data.ordinal`) is the one the container resolves. Every card part, and
-every arrow, is a keyboard-focusable button that selects its entity or
-relationship row.
+(by `data.ordinal`) is the one a single injection resolves: the headline of a
+one-registration card, and the resolved row of a card that lists them. Every
+card part, and every arrow, is a keyboard-focusable button that selects its
+entity or relationship row.
 
 ## Timeline
 
@@ -91,9 +96,9 @@ transition uses. The host's summary bar, along the bottom of every view, counts
 the composition
 (`10 services +2 −1 · 11 registrations +2 −1 ~1 · 11 implementations +2 −1 · 10 dependencies +3 −2 · 1 runtime resolution +1`),
 then what changed about units in both revisions, by the field it is read from
-(`1 lifetime changed`; `implementation`, the service's `type`, the registration
-count) and units renamed, each filtering to its cards. A registration is counted
-once, as an entity: the relationships that fold a service's parts into its card
+(`1 lifetime changed`; `implementation`, the service's `type`) and units
+renamed, each filtering to its cards. A registration is counted once, as an
+entity: the relationships that fold a service's parts into its card
 (`registration`, `implements`, `provides`, `imports`) are structure. The view
 draws no summary line.
 
@@ -109,8 +114,20 @@ implementation), so a part that changed tints its own slice with its own change
   neutral border and band; change colours never nest) and its status words carry
   the change's hue: its old value struck through then the new one: a lifetime at
   the kind line's right (`Scoped → Singleton`), an implementation as the old
-  name above the new. Other changes (the service type, the registration count)
-  are listed under the name. Its band says what changed (`Lifetime changed`).
+  name above the new. Other changes (the service type) are listed under the
+  name. Its band says what changed (`Lifetime changed`).
+- A card that lists registrations matches them across revisions by
+  implementation, in order (`matchRegistrations`: the longest common
+  subsequence), never by position: extractors number registrations by position,
+  so one inserted in the middle shifts every later ID. Each row takes its own
+  change: an added row is filled green, a removed one red with its name struck,
+  a changed lifetime shows old → new in its pill, each with its status icon at
+  its right. The card holds those changes, so it stays neutral, and its band
+  says what changed in them (`Registration added`). A registration appended to
+  `IConfigureOptions<T>` therefore reads as one added row, not a swap, a
+  lifetime change and a count change. The transition draws the same rows, room
+  kept for every row either revision has: a row fades in or out over its
+  registration's step and the resolved note moves to the new last row.
 - A card in both revisions that gained or lost links stays neutral, its status
   in the modified hue, lists them under its name by the cards they point at
   (`− IPricing + IPriceCalculator`) and says so in its band

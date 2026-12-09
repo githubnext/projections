@@ -20,9 +20,7 @@
       "comparator": {
         "file": "../../../examples/comparators/priority-order/priority-order.comparator.yaml",
         "options": {
-          "priority": [
-            "service:Scoring:IScoreNormalizer:unkeyed"
-          ]
+          "priority": ["service:Scoring:IScoreNormalizer:unkeyed"]
         }
       }
     },
@@ -42,9 +40,7 @@
       "comparator": {
         "file": "../../../examples/comparators/priority-order/priority-order.comparator.yaml",
         "options": {
-          "priority": [
-            "service:Orders:IPriceCalculator:unkeyed"
-          ]
+          "priority": ["service:Orders:IPriceCalculator:unkeyed"]
         }
       }
     },

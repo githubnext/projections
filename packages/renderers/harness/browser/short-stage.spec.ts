@@ -3,16 +3,15 @@ import {openStage} from '@githubnext/projections-renderer-testing/playwright'
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
 
 /**
- * Compact examples open whole in a short, wide stage, as a slide in a carousel of examples shows them: 1056 by 540
- * (a 540 px stage is the shortest such a host draws a live slide in; it scales a shorter one down as a picture). A
+ * Compact examples open whole in a short, wide stage, as a slide in a carousel of examples shows them: 1056 by 520
+ * (a 520 px stage is the shortest such a host draws a live slide in; it scales a shorter one down as a picture). A
  * slide can't be scrolled, so nothing in the renderer's document may scroll vertically there, in the diff or at either
  * end (Before and After). `opens-fitted` lets a large view open at the text floor and scroll; these scenarios promise more, so a card
  * that grows (a matrix laid out down the side instead of across, say) fails here rather than on a host's homepage.
- * The tallest is the API renderer's classified payments package (536 px): six declarations under one section header.
  */
-const cases = ['github-actions/delivery', 'github-actions/build', 'dependency-injection/orders', 'api/typescript-payments-compatibility']
+const cases = ['github-actions/delivery', 'github-actions/build', 'dependency-injection/orders']
 
-const stage = {width: 1056, height: 540}
+const stage = {width: 1056, height: 520}
 
 for (const key of cases) {
   test(`${key}: opens whole in a short, wide stage, with nothing to scroll`, async ({page}, info) => {

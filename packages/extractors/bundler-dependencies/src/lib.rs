@@ -50,11 +50,19 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
-    named_or(
-        inputs,
-        &["lockfile", "gemspec"],
-        under(".", &["Gemfile.lock", "gems.locked", "*.gemspec"]),
-    )
+    // What it reads once tracked, beside what an input names: a named gemspec's lockfiles, a named lockfile's gemspecs.
+    let mut hints = named(inputs, &["lockfile", "gemspec"]);
+    for input in ["lockfile", "gemspec"] {
+        if let Some(named) = path(inputs, input) {
+            hints.extend(under(&parent(&named), &["Gemfile.lock", "gems.locked", "*.gemspec"]));
+        }
+    }
+    if hints.is_empty() {
+        return under(".", &["Gemfile.lock", "gems.locked", "*.gemspec"]);
+    }
+    hints.sort();
+    hints.dedup();
+    hints
 }
 
 pub fn collect(cx: &Context) -> Result<Value> {
@@ -82,7 +90,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
     };
     // The subject is the lockfile; a gem that tracks none is its gemspec, whose declarations stand in for it.
     if !cx.exists(&path)?
-        && let Some(gemspec) = gemspec.map_or_else(|| default_gemspec(cx, &path), |path| Ok(Some(path)))?
+        && let Some(gemspec) = gemspec.map_or_else(|| gemspec::beside(cx, &path), |path| Ok(Some(path)))?
         && cx.subject_exists(&gemspec)?
     {
         return Ok(gemspec::graph(&gemspec::parse(&cx.read_source(&gemspec)?), &gemspec));
@@ -93,26 +101,6 @@ pub fn collect(cx: &Context) -> Result<Value> {
     }
     let lockfile = lockfile::parse(&cx.read_source(&path)?).with_context(|| format!("Cannot read {path}"))?;
     Ok(graph(&lockfile, &path))
-}
-
-/// The one `*.gemspec` beside the lockfile `path`: none when there is none, and an error naming them when there are
-/// several, for `inputs.gemspec` to choose.
-fn default_gemspec(cx: &Context, path: &str) -> Result<Option<String>> {
-    let directory = parent(path);
-    let found: Vec<&String> = cx
-        .files()?
-        .iter()
-        .filter(|file| parent(file) == directory && file.ends_with(".gemspec"))
-        .collect();
-    match found.as_slice() {
-        [] => Ok(None),
-        [only] => Ok(Some((*only).clone())),
-        several => anyhow::bail!(
-            "{path} isn't tracked and {} gemspecs are beside it ({}); name one with inputs.gemspec",
-            several.len(),
-            several.iter().map(|file| file.as_str()).collect::<Vec<_>>().join(", ")
-        ),
-    }
 }
 
 /// The Gemfile a lockfile locks: `Gemfile` for `Gemfile.lock`, `gems.rb` for
@@ -338,5 +326,16 @@ mod tests {
         assert_eq!(manifest("apps/web/Gemfile.lock"), "Gemfile");
         assert_eq!(manifest("gems.locked"), "gems.rb");
         assert_eq!(manifest("gemfiles/rails_7.gemfile.lock"), "rails_7.gemfile");
+    }
+
+    #[test]
+    fn a_named_file_s_fallbacks_are_relevant_too() {
+        let gemspec = relevance(&serde_json::json!({"gemspec": "examples/ext/ext.gemspec"}));
+        assert!(
+            gemspec.iter().any(|hint| hint.ends_with("examples/ext/Gemfile.lock")),
+            "{gemspec:?}"
+        );
+        let lockfile = relevance(&serde_json::json!({"lockfile": "apps/web/Gemfile.lock"}));
+        assert!(lockfile.iter().any(|hint| hint.ends_with("apps/web/*.gemspec")), "{lockfile:?}");
     }
 }

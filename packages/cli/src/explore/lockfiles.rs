@@ -79,6 +79,14 @@ pub(super) fn candidates(descriptor: &Value, matched: &[(&str, &String)], author
     Some(proposals)
 }
 
+/// The file `name` in `file`'s directory.
+fn beside(file: &str, name: &str) -> String {
+    match file.rsplit_once('/') {
+        Some((directory, _)) => format!("{directory}/{name}"),
+        None => name.to_owned(),
+    }
+}
+
 /// The extractor that reads a gem's gemspec when it tracks no lockfile.
 const GEMSPEC_READER: &str = "bundler-dependencies";
 
@@ -130,7 +138,8 @@ fn gemspecs(
                 definition["title"] = json!(format!("{}: {file}", descriptor["title"].as_str().unwrap_or(GEMSPEC_READER)));
                 definition["inputs"] = json!({"gemspec": file});
             }
-            let value = if own { "Gemfile.lock".to_owned() } else { file.to_string() };
+            // What it reads, as `target` spells it: the lockfile beside the gemspec, once tracked.
+            let value = beside(file, "Gemfile.lock");
             let adopted = authored
                 .iter()
                 .find(|item| {
@@ -151,12 +160,14 @@ fn gemspecs(
 /// whichever the root has. An invalid path stays as written, matching only itself.
 pub(super) fn target(extractor: &str, inputs: &Value) -> Option<String> {
     let (_, names, input, file_input) = EXTRACTORS.iter().find(|(id, ..)| *id == extractor)?;
-    // A gemspec named without a lockfile is what the definition reads when its gem tracks none.
+    // A gemspec named without a lockfile reads the lockfile beside it once one is tracked, as collection does, so that
+    // lockfile is its target: it adopts the proposal that reads that lockfile as well as the gemspec's own.
     if *file_input
         && inputs.get(*input).is_none()
         && let Some(gemspec) = inputs.get("gemspec").and_then(Value::as_str)
     {
-        return Some(projections_extractor_sdk::repository_path(gemspec).unwrap_or_else(|_| gemspec.into()));
+        let gemspec = projections_extractor_sdk::repository_path(gemspec).unwrap_or_else(|_| gemspec.into());
+        return Some(beside(&gemspec, names[0]));
     }
     let resolved = match inputs.get(*input).and_then(Value::as_str) {
         None => String::new(),
@@ -280,5 +291,16 @@ mod tests {
         let mine = json!({"id": "mine", "extractor": "bundler-dependencies", "inputs": {"gemspec": "./examples/ext/ext.gemspec"}});
         let found = candidates(&descriptor("bundler-dependencies"), &matched, &[&mine]).unwrap();
         assert_eq!(found[1]["adopted"], "mine");
+        // Once the gem tracks its lockfile, which the definition then reads, it adopts the lockfile's proposal too.
+        let locked: Vec<String> = ["examples/ext/Gemfile.lock".to_owned()].into();
+        let found = candidates(&descriptor("bundler-dependencies"), &matched_lockfiles(&locked), &[&mine]).unwrap();
+        assert_eq!(
+            (found[0]["id"].as_str(), found[0]["adopted"].as_str()),
+            (Some("bundler-dependencies-examples-ext"), Some("mine"))
+        );
+    }
+
+    fn matched_lockfiles(files: &[String]) -> Vec<(&str, &String)> {
+        files.iter().map(|file| ("**/Gemfile.lock", file)).collect()
     }
 }

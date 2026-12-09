@@ -1,7 +1,7 @@
 //! A gem's `*.gemspec`, read statically: the literal calls a `Gem::Specification.new` block makes, with no Ruby.
 //! What a gem library declares when it tracks no lockfile: the contract its users install against.
 
-use projections_extractor_sdk::{extraction, key, parent};
+use projections_extractor_sdk::{Context, extraction, key, parent};
 use serde_json::{Value, json};
 
 /// The relationship kind of a development dependency, which the `dependencies` renderer names as one.
@@ -49,10 +49,13 @@ const PERCENT_DELIMITERS: [(char, char); 4] = [('(', ')'), ('[', ']'), ('{', '}'
 
 pub(crate) fn parse(source: &str) -> Gemspec {
     let mut gemspec = Gemspec::default();
-    for (index, raw) in source.lines().enumerate() {
+    let lines: Vec<&str> = source.lines().collect();
+    let mut index = 0;
+    while index < lines.len() {
         let line = index + 1;
-        let code = strip_comment(raw);
-        let code = code.trim();
+        let (statement, next) = statement(&lines, index);
+        index = next;
+        let code = statement.as_str();
         if let Some((method, rest)) = call(code) {
             let development = DEPENDENCY_METHODS
                 .iter()
@@ -85,6 +88,27 @@ pub(crate) fn parse(source: &str) -> Gemspec {
         }
     }
     gemspec
+}
+
+/// The statement starting at line `index` (0-based) of `lines`, comments removed, continued onto the lines after it
+/// while it ends with a comma or an operator or has a parenthesis or bracket open; and the index after it.
+fn statement(lines: &[&str], index: usize) -> (String, usize) {
+    let mut text = strip_comment(lines[index]).trim().to_owned();
+    let mut next = index + 1;
+    while next < lines.len() && continues(&text) {
+        text.push(' ');
+        text.push_str(strip_comment(lines[next]).trim());
+        next += 1;
+    }
+    (text, next)
+}
+
+/// Whether Ruby code goes on past its line: it ends with `,`, `\\` or an operator, or opens more brackets than it
+/// closes.
+fn continues(code: &str) -> bool {
+    let open = code.matches(['(', '[']).count();
+    let close = code.matches([')', ']']).count();
+    open > close || code.ends_with([',', '\\', '+', '('])
 }
 
 /// The line without its comment: from a `#` outside a string.
@@ -161,7 +185,7 @@ fn arguments(text: &str) -> Option<Vec<String>> {
         if let Some(array) = rest.strip_prefix('[') {
             let (inner, after) = array.split_once(']')?;
             values.extend(arguments(inner)?);
-            rest = after.trim_start();
+            rest = after.strip_prefix(".freeze").unwrap_or(after).trim_start();
         } else {
             let (value, after) = string(rest)?;
             values.push(value);
@@ -203,6 +227,26 @@ fn string(text: &str) -> Option<(String, &str)> {
         return None;
     }
     Some((value.to_owned(), &body[end + close.len_utf8()..]))
+}
+
+/// The one `*.gemspec` beside the lockfile `path`: none when there is none, and an error naming them when there are
+/// several, for `inputs.gemspec` to choose.
+pub(crate) fn beside(cx: &Context, path: &str) -> anyhow::Result<Option<String>> {
+    let directory = parent(path);
+    let found: Vec<&String> = cx
+        .files()?
+        .iter()
+        .filter(|file| parent(file) == directory && file.ends_with(".gemspec"))
+        .collect();
+    match found.as_slice() {
+        [] => Ok(None),
+        [only] => Ok(Some((*only).clone())),
+        several => anyhow::bail!(
+            "{path} isn't tracked and {} gemspecs are beside it ({}); name one with inputs.gemspec",
+            several.len(),
+            several.iter().map(|file| file.as_str()).collect::<Vec<_>>().join(", ")
+        ),
+    }
 }
 
 /// A gemspec's declarations as the dependency graph: the gemspec is the project (with `required_ruby_version` as its
@@ -302,6 +346,20 @@ end
             gemspec.unresolved,
             [(12, r#"gem.add_dependency "connection_pool", POOL_VERSION"#.to_owned())]
         );
+    }
+
+    #[test]
+    fn a_call_continued_on_the_next_lines_is_one_call() {
+        let gemspec = parse(
+            "Gem::Specification.new do |s|\n  s.add_dependency \"rack\",\n    \">= 3\"\n  s.add_dependency \"json\",\n    JSON_VERSION\n  s.add_dependency(\n    \"logger\", [\">= 1\"].freeze\n  )\nend\n",
+        );
+        let declared: Vec<(&str, Option<&str>, usize)> = gemspec
+            .dependencies
+            .iter()
+            .map(|item| (item.name.as_str(), item.requirement.as_deref(), item.line))
+            .collect();
+        assert_eq!(declared, [("rack", Some(">= 3"), 2), ("logger", Some(">= 1"), 6)]);
+        assert_eq!(gemspec.unresolved, [(4, r#"s.add_dependency "json", JSON_VERSION"#.to_owned())]);
     }
 
     #[test]

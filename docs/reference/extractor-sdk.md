@@ -701,6 +701,24 @@ out of time says which part it was reading.
 | `RETRY_APART` | `pub const RETRY_APART: &str = "retry-apart"` | The code of a failure's first diagnostic (`failure.first.code`) asking the runner to run the extractor again, reading apart. |
 | `without_announcements` | `pub fn without_announcements(stderr: &str) -> String` | `stderr` without the lines announcing parts (`announce_part`): progress, never a reason a run failed. |
 
+### `estimate_tokens`
+
+```rust
+pub use projections_tokens::estimate;
+```
+
+Token estimates, from the reference estimator: `estimate_tokens(text, version, family)`, the versions it ships and
+the newest of them. `Context::estimate_tokens` takes the version from the definition's `tokens`.
+
+### `latest_token_estimator`
+
+```rust
+pub use projections_tokens::latest;
+```
+
+Token estimates, from the reference estimator: `estimate_tokens(text, version, family)`, the versions it ships and
+the newest of them. `Context::estimate_tokens` takes the version from the definition's `tokens`.
+
 ### `relevance`
 
 ```rust
@@ -729,6 +747,33 @@ A path an input names is a literal, and an input's globs are the SDK's (`crate::
 | `path` | `pub fn path(inputs: &Value, name: &str) -> Option<String>` | The path the input `name` names, as a hint naming exactly it (`literal`). |
 | `under` | `pub fn under(directory: &str, patterns: &[&str]) -> Vec<String>` | `patterns` within `directory`, a path relative to the project already escaped as a hint (`literal`, `path`, `parent` of either): the patterns themselves for the project (`.` or empty). |
 | `under_input` | `pub fn under_input(inputs: &Value, name: &str, patterns: &[&str]) -> Vec<String>` | `patterns` within the directory the input `name` names, the project itself when `inputs` doesn't set it. |
+
+### `token_estimators`
+
+```rust
+pub use projections_tokens::versions;
+```
+
+Token estimates, from the reference estimator: `estimate_tokens(text, version, family)`, the versions it ships and
+the newest of them. `Context::estimate_tokens` takes the version from the definition's `tokens`.
+
+### `TokenEstimate`
+
+```rust
+pub use projections_tokens::Estimate;
+```
+
+Token estimates, from the reference estimator: `estimate_tokens(text, version, family)`, the versions it ships and
+the newest of them. `Context::estimate_tokens` takes the version from the definition's `tokens`.
+
+### `TokensError`
+
+```rust
+pub use projections_tokens::TokensError;
+```
+
+Token estimates, from the reference estimator: `estimate_tokens(text, version, family)`, the versions it ships and
+the newest of them. `Context::estimate_tokens` takes the version from the definition's `tokens`.
 
 ## Types
 
@@ -800,6 +845,7 @@ same whoever starts it.
 | `directory` | `pub fn directory(&self) -> Option<&Path>` | The project's directory, or `None` when the revision is read from Git objects. |
 | `entry` | `pub fn entry(&self, relative: &str) -> Result<FileEntry>` | One of the revision's files: whether it is a symlink, and its size. |
 | `environment` | `pub fn environment(&self, names: &[String]) -> BTreeMap<String, String>` | The base tool environment (a UTF-8 locale, UTC, `PATH`, `SystemRoot`, and the temporary directory the runner gives the extractor in `TMPDIR`, `TMP` and `TEMP`) plus each of `names` this process received. |
+| `estimate_tokens` | `pub fn estimate_tokens(&self, text: &str, family: Option<&str>) -> Result<Estimate>` | Estimates how many tokens a language model counts in `text`, with the estimator version and family the definition's `tokens` names (`family` overrides its family). A definition without `tokens` is an error: the version is never implicit, so an extraction's estimates are the same in every release. |
 | `exists` | `pub fn exists(&self, relative: &str) -> Result<bool>` | Whether `relative` is a file or directory of the examined revision: one of its files, or a directory some file is inside. A path Git ignores in a checkout isn't part of the revision. |
 | `extractor` | `pub fn extractor(&self) -> &str` | The name of the extractor this process runs. |
 | `files` | `pub fn files(&self) -> Result<&[String]>` | The project's files, as project-relative POSIX paths in byte order: the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), with the build outputs the definition declares; only those in the scope when one is declared. The runner lists them before any prepare step runs (`repository.files`), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. Files outside the project aren't listed, but a scope that includes them lets them be read with `..` paths. |

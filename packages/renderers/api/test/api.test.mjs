@@ -546,8 +546,10 @@ test('declarations sharing a name are told apart by what differs: package, then 
       // The same short types: only their full names tell them apart.
       method('M:Wait(A)', 'Wait', 'One.Handle'),
       method('M:Wait(B)', 'Wait', 'Two.Handle'),
-      // Literal types keep their dots.
+      // Literal types keep their dots, template literals too.
       method('M:Tag', 'Tag', '"a.b" | System.String'),
+      method('M:On(A)', 'On', `\`api.\${string}\``),
+      method('M:On(B)', 'On', `\`event.\${number}\``),
       {
         ...declaration('ts-api:@sveltejs/adapter-bun:.:AdapterOptions', 'interface AdapterOptions'),
         label: 'AdapterOptions',
@@ -561,7 +563,7 @@ test('declarations sharing a name are told apart by what differs: package, then 
       {...declaration('bun:envPrefix', 'envPrefix?: string'), label: 'envPrefix'},
       {...declaration('node:envPrefix', 'envPrefix?: string'), label: 'envPrefix'},
     ]),
-    relationships: ['M:Port(A)', 'M:Port(B)', 'M:Wait(A)', 'M:Wait(B)', 'M:Tag']
+    relationships: ['M:Port(A)', 'M:Port(B)', 'M:Wait(A)', 'M:Wait(B)', 'M:Tag', 'M:On(A)', 'M:On(B)']
       .map(id => contains('Ext', id))
       .concat([
         contains('ts-api:@sveltejs/adapter-bun:.:AdapterOptions', 'bun:envPrefix'),
@@ -574,11 +576,34 @@ test('declarations sharing a name are told apart by what differs: package, then 
   )
   assert.equal(names.get('M:Port(A)'), 'Aspire.Hosting.Redis.RedisBuilderExtensions.WithHostPort(IResourceBuilder<RedisResource>, Int32?)')
   assert.equal(names.get('M:Wait(A)'), 'Aspire.Hosting.Redis.RedisBuilderExtensions.Wait(One.Handle)')
+  assert.equal(names.get('M:On(A)'), `Aspire.Hosting.Redis.RedisBuilderExtensions.On(\`api.\${string}\`)`)
   // A name no other declaration has gets nothing more.
   assert.equal(names.get('M:Tag'), 'Aspire.Hosting.Redis.RedisBuilderExtensions.Tag')
   // The package, from the declaration or its nearest container that records one, comes first.
   assert.equal(names.get('bun:envPrefix'), '@sveltejs/adapter-bun · AdapterOptions.envPrefix')
   assert.equal(names.get('ts-api:@sveltejs/adapter-node:.:AdapterOptions'), '@sveltejs/adapter-node · AdapterOptions')
+})
+
+test('declarations sharing a name in either revision are told apart in both', () => {
+  const overload = (id, label, type) => ({
+    ...declaration(id, `${label}()`),
+    label,
+    data: {signature: `${label}()`, contract: {signatures: [{parameters: [{name: 'p', type: {text: type}}], returns: {text: 'void'}}]}},
+  })
+  // Renamed in After, `a` no longer shares its name there, but still does in Before.
+  const renamed = comparisonNames({
+    before: api([overload('a', 'use', 'One.Handle'), overload('b', 'use', 'Two.Token')]),
+    after: api([overload('a', 'renamed', 'One.Handle'), overload('b', 'use', 'Two.Token')]),
+  })
+  assert.deepEqual([renamed.before.get('a'), renamed.before.get('b')], ['use(Handle)', 'use(Token)'])
+  assert.equal(renamed.after.get('a'), 'renamed(Handle)')
+  // Short types that tell them apart in After but not in Before: both revisions get full types.
+  const retyped = comparisonNames({
+    before: api([overload('a', 'use', 'One.Handle'), overload('b', 'use', 'Two.Handle')]),
+    after: api([overload('a', 'use', 'One.Handle'), overload('b', 'use', 'Two.Token')]),
+  })
+  assert.deepEqual([retyped.before.get('a'), retyped.before.get('b')], ['use(One.Handle)', 'use(Two.Handle)'])
+  assert.deepEqual([retyped.after.get('a'), retyped.after.get('b')], ['use(One.Handle)', 'use(Two.Token)'])
 })
 
 test('an unchanged row in the diff is drawn exactly as an unchanged comparison draws it', async () => {

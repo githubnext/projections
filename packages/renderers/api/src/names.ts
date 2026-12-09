@@ -50,34 +50,58 @@ function parameterList(facts: Facts, parts: readonly Part[]): string {
 }
 
 /**
- * The parts each of a group of declarations that share a name needs: tried in order, a part is added only to the
- * declarations it tells apart from others still sharing their name, and a part that tells none of them apart is
- * skipped. `spelling` gives a declaration's name with any parts.
+ * The parts each of `ids` needs to be told apart from the others in every revision. `names` gives a declaration's name
+ * in each revision with any parts (undefined where it isn't in one). Declarations that share a name in either revision
+ * are a group; tried in order, a part is added only to the declarations of a group it tells apart (into smaller
+ * groups, which go on with the parts after it), and a part that tells none of them apart is skipped.
  */
-export function partsApart(ids: readonly string[], spelling: (id: string, parts: readonly Part[]) => string): Map<string, Part[]> {
+export function partsApart(
+  ids: readonly string[],
+  names: (id: string, parts: readonly Part[]) => readonly (string | undefined)[],
+): Map<string, Part[]> {
   const chosen = new Map<string, Part[]>()
   const settle = (group: readonly string[], parts: readonly Part[], from: number): void => {
-    if (group.length < 2) {
-      for (const id of group) chosen.set(id, [...parts])
-      return
-    }
     for (const [index, part] of PARTS.entries()) {
       if (index < from) continue
       const tried = [...parts, part]
-      const names = new Map<string, string[]>()
-      for (const id of group) {
-        const name = spelling(id, tried)
-        names.set(name, [...(names.get(name) ?? []), id])
-      }
-      if (names.size === 1) continue
-      for (const shared of names.values()) settle(shared, tried, index + 1)
+      const groups = collisions(group, id => names(id, tried))
+      if (groups.length === 1 && groups[0]?.length === group.length) continue
+      for (const id of group) chosen.set(id, tried)
+      for (const shared of groups) settle(shared, tried, index + 1)
       return
     }
-    // Nothing tells them apart (the same ID in both revisions): each keeps what it has.
-    for (const id of group) chosen.set(id, [...parts])
   }
-  settle(ids, [], 0)
+  for (const id of ids) chosen.set(id, [])
+  for (const group of collisions(ids, id => names(id, []))) settle(group, [], 0)
   return chosen
+}
+
+/**
+ * The groups of declarations that share a name in some revision, each declaration in at most one: those linked by
+ * sharing one name in one revision and another in the other are one group. Declarations whose names are their own in
+ * every revision are in none.
+ */
+function collisions(ids: readonly string[], names: (id: string) => readonly (string | undefined)[]): string[][] {
+  const root = new Map(ids.map(id => [id, id]))
+  const find = (id: string): string => {
+    let at = id
+    for (let up = root.get(at); up !== undefined && up !== at; up = root.get(at)) at = up
+    root.set(id, at)
+    return at
+  }
+  const first = new Map<string, string>()
+  for (const id of ids) {
+    for (const [side, name] of names(id).entries()) {
+      if (name === undefined) continue
+      const key = `${side}\u0000${name}`
+      const other = first.get(key)
+      if (other === undefined) first.set(key, id)
+      else root.set(find(id), find(other))
+    }
+  }
+  const groups = new Map<string, string[]>()
+  for (const id of ids) groups.set(find(id), [...(groups.get(find(id)) ?? []), id])
+  return [...groups.values()].filter(group => group.length > 1)
 }
 
 /** Each declaration's facts in one extraction: its parameters' types, and its package, its own or its nearest container's. */
@@ -120,15 +144,15 @@ function signaturesOf(entity: Entity): string[][] {
 }
 
 /**
- * A string literal in a type, which is never shortened, or a qualifier: identifiers and the `.` after each, followed by
+ * A string or template literal in a type, which is never shortened, or a qualifier: identifiers and the `.` after each, followed by
  * another identifier (`System.` in `System.Int32`).
  */
-const QUALIFIED = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(?:[\p{L}_$][\p{L}\p{N}_$]*\.)+(?=[\p{L}_$])/gu
+const QUALIFIED = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\x60(?:[^\x60\\]|\\.)*\x60)|(?:[\p{L}_$][\p{L}\p{N}_$]*\.)+(?=[\p{L}_$])/gu
 
 /**
  * A type's text without the namespaces it qualifies names with, as documentation lists overloads:
  * `Aspire.Hosting.ApplicationModel.IResourceBuilder<Aspire.Hosting.Redis.RedisCommanderResource>` is
- * `IResourceBuilder<RedisCommanderResource>`. String literals are kept as they are.
+ * `IResourceBuilder<RedisCommanderResource>`. String and template literals (`` `api.${string}` ``) are kept as they are.
  */
 export function withoutNamespaces(text: string): string {
   return text.replaceAll(QUALIFIED, (_match, quoted: string | undefined) => quoted ?? '')
@@ -168,41 +192,21 @@ export function comparisonNames(model: Pick<ComparisonModel, 'before' | 'after'>
   before: Map<string, string>
   after: Map<string, string>
 } {
-  const before = spelledNames(model.before),
-    after = spelledNames(model.after)
-  const facts = {before: factsOf(model.before, before.parent), after: factsOf(model.after, after.parent)}
-  const shared = new Set([...sharedNames(before.names), ...sharedNames(after.names)])
-  // Declarations sharing a name, grouped by the name they have in After, or in Before when removed.
-  const nameOf = (id: string): string => after.names.get(id) ?? before.names.get(id) ?? id
-  const groups = new Map<string, string[]>()
-  for (const id of new Set([...after.names.keys(), ...before.names.keys()])) {
-    if (!shared.has(after.names.get(id) ?? '') && !shared.has(before.names.get(id) ?? '')) continue
-    groups.set(nameOf(id), [...(groups.get(nameOf(id)) ?? []), id])
-  }
-  const spelling = (id: string) => ({
-    base: nameOf(id),
-    facts: facts.after.get(id) ?? facts.before.get(id) ?? NO_FACTS,
-    readable: readableId(id),
+  const revisions = [model.before, model.after].map(extraction => {
+    const {names, parent} = spelledNames(extraction)
+    return {names, facts: factsOf(extraction, parent)}
   })
-  const parts = new Map<string, Part[]>()
-  for (const ids of groups.values()) {
-    for (const [id, chosen] of partsApart(ids, (item, tried) => spell(spelling(item), tried))) parts.set(id, chosen)
+  // A declaration's name in a revision with parts, from that revision's facts.
+  const spelled = ({names, facts}: (typeof revisions)[number], id: string, parts: readonly Part[]): string | undefined => {
+    const base = names.get(id)
+    return base === undefined ? undefined : spell({base, facts: facts.get(id) ?? NO_FACTS, readable: readableId(id)}, parts)
   }
-  const named = (names: ReadonlyMap<string, string>, sideFacts: ReadonlyMap<string, Facts>) =>
-    new Map(
-      [...names].map(([id, base]) => [
-        id,
-        spell({base, facts: sideFacts.get(id) ?? NO_FACTS, readable: readableId(id)}, parts.get(id) ?? []),
-      ]),
-    )
-  return {before: named(before.names, facts.before), after: named(after.names, facts.after)}
-}
-
-/** The names more than one declaration has. */
-function sharedNames(names: ReadonlyMap<string, string>): Set<string> {
-  const counts = new Map<string, number>()
-  for (const name of names.values()) counts.set(name, (counts.get(name) ?? 0) + 1)
-  return new Set([...counts].filter(([, count]) => count > 1).map(([name]) => name))
+  const ids = [...new Set(revisions.flatMap(revision => [...revision.names.keys()]))]
+  const parts = partsApart(ids, (id, tried) => revisions.map(revision => spelled(revision, id, tried)))
+  const named = (revision: (typeof revisions)[number]): Map<string, string> =>
+    new Map([...revision.names.keys()].map(id => [id, spelled(revision, id, parts.get(id) ?? []) ?? id]))
+  const [before, after] = revisions
+  return {before: before ? named(before) : new Map<string, string>(), after: after ? named(after) : new Map<string, string>()}
 }
 
 /**

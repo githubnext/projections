@@ -19,6 +19,7 @@ declare global {
   var fieldKeysBreaks: () => ReturnType<typeof wordBreaks>
   var fieldKeysCut: () => string[]
   var fieldKeysStacked: () => Record<string, boolean>
+  var showFieldKeysScaled: (scale: number, width: number) => void
   var fieldKeysFirstField: (id: string) => Record<'name' | 'value', {left: number; top: number; bottom: number}>
 }
 
@@ -125,4 +126,12 @@ globalThis.fieldKeysFirstField = id => {
     return {left, top, bottom}
   }
   return {name: text(name), value: text(value)}
+}
+
+// The diff's cards mounted afresh in a container drawn at `scale`, as a stage fitted or zoomed draws them.
+globalThis.showFieldKeysScaled = (scale, width) => {
+  flushSync(() => root.render(null))
+  container.style.transform = `scale(${scale})`
+  container.style.transformOrigin = '0 0'
+  globalThis.showFieldKeys(true, width)
 }

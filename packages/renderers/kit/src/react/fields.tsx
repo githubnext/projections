@@ -22,28 +22,40 @@ const namesOf = (list: HTMLElement) => [...list.querySelectorAll<HTMLElement>(':
 function stacksFields(list: HTMLElement): boolean {
   const style = getComputedStyle(list)
   const content = list.clientWidth - Number.parseFloat(style.paddingInlineStart) - Number.parseFloat(style.paddingInlineEnd)
+  // Drawn widths include a transform around the list (a stage fitted or zoomed); its own layout width doesn't, so the
+  // names are measured in layout units, and zoom never changes the decision.
+  const drawn = list.getBoundingClientRect().width
+  const scale = drawn > 0 && list.offsetWidth > 0 ? drawn / list.offsetWidth : 1
   list.setAttribute('data-pk-measuring', '')
-  const longest = Math.max(0, ...namesOf(list).map(name => name.getBoundingClientRect().width))
+  const longest = Math.max(0, ...namesOf(list).map(name => name.getBoundingClientRect().width / scale))
   list.removeAttribute('data-pk-measuring')
   return longest > content / 2
 }
 
-/** What a list's stacking depends on: its width and its names. */
-const measuredBy = (list: HTMLElement) => [list.clientWidth, ...namesOf(list).map(name => name.textContent)].join('\n')
+/** What a list's stacking depends on: its width, and its names and the font each is set in. */
+const measuredBy = (list: HTMLElement) => [list.clientWidth, ...namesOf(list).flatMap(name => [name.textContent, fontOf(name)])].join('\n')
+
+/** The font a name's text is set in (its `Identifier`'s, which may differ from its term's). */
+const fontOf = (name: HTMLElement) => getComputedStyle(name.querySelector('.pk-identifier') ?? name).font
 
 /**
- * Whether the list `list` holds stacks (`stacksFields`), measured again when its width or names change, or a font
- * loads after the first frame. Its values don't count, so a value that changes over a comparison never moves a name.
+ * Whether the list `list` holds stacks (`stacksFields`), measured again when its width, its names or their font change:
+ * on a render, when the list or a name's box resizes (a name's box hugs its text, so a theme's narrower or wider
+ * monospace font resizes it), or when a font loads after the first frame. Its values don't count, so a value that
+ * changes over a comparison never moves a name.
  */
 function useStacked(list: RefObject<HTMLDListElement | null>): boolean {
   const [stacked, setStacked] = useState(false)
   const measured = useRef<string | null>(null)
   const measure = useRef<() => void>(() => undefined)
+  const observing = useRef<ResizeObserver | null>(null)
   useLayoutEffect(() => {
     const element = list.current
     if (!element) return
     measure.current = () => {
       measured.current = measuredBy(element)
+      // Names that arrived since the observer started are watched too.
+      for (const name of namesOf(element)) observing.current?.observe(name)
       setStacked(stacksFields(element))
     }
     if (measured.current !== measuredBy(element)) measure.current()
@@ -54,9 +66,12 @@ function useStacked(list: RefObject<HTMLDListElement | null>): boolean {
     const update = () => measure.current()
     const observer = new ResizeObserver(update)
     observer.observe(element)
+    for (const name of namesOf(element)) observer.observe(name)
+    observing.current = observer
     const fonts = element.ownerDocument.fonts as FontFaceSet | undefined
     fonts?.addEventListener('loadingdone', update)
     return () => {
+      observing.current = null
       observer.disconnect()
       fonts?.removeEventListener('loadingdone', update)
     }

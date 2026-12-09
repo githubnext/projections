@@ -493,10 +493,14 @@
 /*
  * Fields whose longest name doesn't fit on one line in its column (`stacksFields` in `fields.tsx`) stack, the whole list
  * at once: each name on its own line, its value under it, indented by the list's inset, so a value reads as its name's
- * and neither wraps into half the card. While measuring, a name is set at its widest, on one line.
+ * and neither wraps into half the card. A stacked name's box hugs its text, so a change of font resizes it and the
+ * list measures again. While measuring, a name is set at its widest, on one line.
  */
 .pk .pk-fields[data-stacked] {
   grid-template-columns: minmax(0, 1fr);
+}
+.pk .pk-fields[data-stacked] > .pk-field > dt {
+  justify-self: start;
 }
 .pk .pk-fields[data-stacked] > .pk-field > dd {
   padding-inline-start: var(--projections-space-3);

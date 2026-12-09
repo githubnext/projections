@@ -75,3 +75,14 @@ test('a list whose longest name is wider than half the card stacks, and one whos
   expect(value.top).toBeGreaterThanOrEqual(name.bottom - 1)
   expect(value.left).toBeGreaterThan(name.left)
 })
+
+test('a list decides in layout units, so a stage scaled to fit or zoomed stacks the same lists', async ({page: target}) => {
+  await target.setContent(await fieldKeysPage())
+  await target.evaluate(() => globalThis.showFieldKeys(true, 280))
+  const unscaled = await target.evaluate(() => globalThis.fieldKeysStacked())
+  for (const scale of [0.5, 2]) {
+    // Mounted afresh under the transform, so each list measures there.
+    await target.evaluate(([size]) => globalThis.showFieldKeysScaled(size, 280), [scale] as const)
+    expect(await target.evaluate(() => globalThis.fieldKeysStacked()), `at ${scale}×`).toEqual(unscaled)
+  }
+})

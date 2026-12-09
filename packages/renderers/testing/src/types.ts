@@ -2,6 +2,7 @@ import type {DefaultComparatorOptions, Comparison, Extraction} from '@githubnext
 import type {
   ColorMode,
   ComparisonMode,
+  DrawnSize,
   FilterPayload,
   RendererCapabilities,
   RendererControl,
@@ -115,6 +116,8 @@ export interface StageState {
   legend?: RendererLegend
   /** The words the renderer sent for the host's summary bar, if any (an empty summary clears them). */
   summary?: SummaryItem[]
+  /** What the renderer said it draws (its `drawn`) for the documents it was last sent, if it said. */
+  drawn?: DrawnSize
   /** The controls the renderer declares (in `ready`, then any `controls` message), which a host would draw. */
   controls: RendererControl[]
   height?: number
@@ -240,6 +243,29 @@ export interface RouteMeasurement {
   count: number
   /** Each link drawn across cards because no route around them exists, with the IDs of the cards it crosses. */
   crossing: {id: string; crosses: string[]}[]
+  /** Each link that crowds its arrowhead or a boundary round cards (see `RouteCraft`). */
+  craft?: RouteCraft[]
+}
+
+/**
+ * How a routed link meets the boundaries round cards (`data-projections-surface="group"`) and the room behind its
+ * arrowhead, where it falls short; lengths in its drawing units. Only what it falls short on is set.
+ */
+export interface RouteCraft {
+  /** The link: its `data-entity-id`, or its `data-edge-key`. */
+  id: string
+  /** The straight run of shaft behind its arrowhead, when shorter than the least: it bends right behind the head. */
+  approach?: number
+  /** Boundaries whose outline it crosses right behind its arrowhead, leaving the head no room inside. */
+  crowded?: string[]
+  /** Boundaries whose outline it runs along, and for how long. */
+  along?: {boundary: string; length: number}[]
+  /** Boundaries whose outline it crosses at a corner. */
+  corners?: string[]
+  /** Boundaries whose heading (text the boundary draws of its own) it crosses. */
+  headings?: string[]
+  /** Boundaries it passes through that hold neither of its ends. */
+  through?: string[]
 }
 
 /** Something a renderer draws outside the kit's marked primitives (see `SurfaceReport`). */
@@ -657,6 +683,7 @@ export type CheckId =
   | 'label-centring'
   | 'centred-pixels'
   | 'link-routes'
+  | 'link-craft'
   | 'touching'
   | 'repeated-headers'
   | 'status-bands'
@@ -670,6 +697,7 @@ export type CheckId =
   | 'subject-icons'
   | 'changes-shown'
   | 'label-lines'
+  | 'drawn-reported'
 
 /**
  * One check's outcome (`runChecks`): `skip` when it doesn't apply to the subject or renderer, `fail` when it found a

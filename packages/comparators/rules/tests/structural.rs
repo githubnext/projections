@@ -367,6 +367,76 @@ rules:
 }
 
 #[test]
+fn generated_messages_name_entities_by_label_and_a_never_message_reads_the_path() {
+    let named = |id: &str, label: &str| json!({"id": id, "kind": "package", "label": label, "data": {}});
+    let workspaces = extraction(
+        vec![
+            named("workspace:./packages/web", "@acme/web"),
+            named("workspace:./packages/ui", "@acme/ui"),
+            named("workspace:./packages/db", "@acme/db"),
+            // Two entities labelled alike are told apart by their IDs.
+            named("workspace:./packages/a/util", "util"),
+            named("workspace:./packages/b/util", "util"),
+        ],
+        vec![
+            relationship("workspace:./packages/web", "workspace:./packages/ui", "dependencies"),
+            relationship("workspace:./packages/ui", "workspace:./packages/db", "dependencies"),
+            relationship("workspace:./packages/a/util", "workspace:./packages/b/util", "dependencies"),
+            relationship("workspace:./packages/b/util", "workspace:./packages/a/util", "dependencies"),
+        ],
+    );
+    let rules = |message: &str| {
+        format!(
+            "format: projections.rules\nversion: 0\nrules:\n  - id: web-never-reaches-db\n    description: D.\n    enforcement: required\n    never:\n      select: {{from: {{id: 'workspace:./packages/web'}}, to: {{id: 'workspace:./packages/db'}}}}\n      reach: transitive\n{message}  - id: no-cycles\n    description: D.\n    enforcement: required\n    no-cycles: {{select: {{}}}}\n"
+        )
+    };
+    let verification = verify(&rules(""), &workspaces, canonical());
+    let found = result(&verification, "web-never-reaches-db");
+    assert_eq!(
+        found["violations"][0]["message"],
+        "`@acme/web` reaches `@acme/db` through `@acme/web` → `@acme/ui` → `@acme/db`: the rule's `from` never reaches the rule's `to` (web-never-reaches-db)."
+    );
+    // Keys stay IDs.
+    assert_eq!(
+        keys(found),
+        vec![json!({"from": "workspace:./packages/web", "to": "workspace:./packages/db"})]
+    );
+    assert_eq!(
+        result(&verification, "no-cycles")["violations"][0]["message"],
+        "`workspace:./packages/a/util` and `workspace:./packages/b/util` form a cycle (no-cycles)."
+    );
+    let reworded = rules(
+        "      message: >-\n        prose.code(from.label) + ' ships the database to the browser, through ' + path.map(entity, prose.code(entity.label)).join(' → ') + '.'\n",
+    );
+    let verification = verify(&reworded, &workspaces, canonical());
+    assert_eq!(
+        result(&verification, "web-never-reaches-db")["violations"][0]["message"],
+        "`@acme/web` ships the database to the browser, through `@acme/web` → `@acme/ui` → `@acme/db`."
+    );
+    // A label that is another entity's ID would be mistaken for it, so both are called by their IDs.
+    let shadowing = extraction(
+        vec![named("a", ""), named("b", "a")],
+        vec![relationship("a", "b", "dependencies"), relationship("b", "a", "dependencies")],
+    );
+    assert_eq!(
+        result(&verify(&rules(""), &shadowing, canonical()), "no-cycles")["violations"][0]["message"],
+        "`a` and `b` form a cycle (no-cycles)."
+    );
+    // A message that reads the path reads its entities' fields, so a partial field makes a rule that found nothing
+    // inconclusive rather than a pass.
+    let unreached = "format: projections.rules\nversion: 0\nrules:\n  - id: r\n    description: D.\n    enforcement: required\n    never:\n      select: {from: {kind: package}, to: {kind: database}}\n      reach: transitive\n      message: \"path.map(entity, entity.data.name).join(' → ')\"\n";
+    let partial = Completeness::parse(&json!({"entities": {"package": {"fields": {"data.name": "partial"}}}})).unwrap();
+    let found = Rules::from_yaml(unreached)
+        .unwrap()
+        .enforce(&shadowing, partial, canonical())
+        .unwrap();
+    assert_eq!(result(&found, "r")["outcome"], "inconclusive");
+    // Only a `never` rule's message reads `path`.
+    let errors = load_errors(&rules("").replace("no-cycles: {select: {}}", "no-cycles: {select: {}, message: 'path.join(\" \")'}"));
+    assert!(errors.iter().any(|error| error.contains("path")), "{errors:?}");
+}
+
+#[test]
 fn no_cycles_reports_components_and_same_value_reports_disagreement() {
     let rules = r#"
 format: projections.rules

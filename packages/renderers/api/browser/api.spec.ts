@@ -282,6 +282,36 @@ test('a long list draws each nested row on one line, closer together', async ({p
   expect(long).toBeLessThan(short * 0.75)
 })
 
+test("a focus on a declaration past the list's limit opens on the declaration that contains it", async ({page}) => {
+  const name = (index: number) => `fn${String(index).padStart(3, '0')}`
+  const declarations = Array.from({length: 600}, (_, index) => declaration(name(index), `${name(index)}(): void`))
+  // `fn590` is past the 500 the list draws; `fn400`, which contains it, is drawn far below the opening view.
+  const holds = {id: 'holds', kind: 'contains', from: name(400), to: name(590), confidence: 'authoritative' as const}
+  const inView = (renderer: Awaited<ReturnType<typeof openRenderer>>) =>
+    renderer.frame.locator(`[data-entity-id="${name(400)}"]`).evaluate(row => {
+      const box = row.getBoundingClientRect()
+      const scroller = row.closest('[data-projections-scroll]')?.getBoundingClientRect()
+      const [top, bottom] = scroller ? [Math.max(0, scroller.top), Math.min(innerHeight, scroller.bottom)] : [0, innerHeight]
+      return box.bottom > top && box.top < bottom
+    })
+  // A frame of a fixed height, as a host that sizes it gives it: the list scrolls inside it.
+  const loose = await openRenderer(page, {
+    renderer: 'api',
+    extraction: extraction('api/v0', declarations),
+    focus: {id: name(590)},
+    height: 600,
+  })
+  expect(await inView(loose), 'with nothing containing it, the view stays where it opens').toBe(false)
+  const held = await openRenderer(page, {
+    renderer: 'api',
+    extraction: extraction('api/v0', declarations, [holds]),
+    focus: {id: name(590)},
+    height: 600,
+  })
+  await expect(held.frame.locator(`[data-entity-id="${name(590)}"]`)).toHaveCount(0)
+  await expect.poll(() => inView(held)).toBe(true)
+})
+
 const renamedBefore = extraction('api/v0', [
   declaration('ClientOptions.retries', 'retries?: number', 'property'),
   declaration('fetchJson', 'export function fetchJson<T>(url: string): Promise<T>'),

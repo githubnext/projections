@@ -29,6 +29,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 104
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -56,6 +59,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 36
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -87,6 +93,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 13
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -114,6 +123,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 66
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -141,6 +153,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 81
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -163,6 +178,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 137
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -178,6 +196,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 148
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -193,6 +214,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 154
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -208,6 +232,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 209
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -223,6 +250,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 189
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -238,6 +268,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 194
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -253,6 +286,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 197
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -268,6 +304,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 204
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -283,6 +322,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 221
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -305,6 +347,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 227
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -320,6 +365,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 230
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -335,6 +383,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 180
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -350,6 +401,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 185
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -365,6 +419,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 187
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -380,6 +437,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 161
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -402,6 +462,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 170
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -417,6 +480,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 174
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -432,6 +498,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 178
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -447,6 +516,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 176
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -462,6 +534,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 215
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -477,6 +552,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 215
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -492,6 +570,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 215
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -507,6 +588,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 215
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -522,6 +606,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 233
+          },
           "source": "openapi.yaml"
         }
       ],

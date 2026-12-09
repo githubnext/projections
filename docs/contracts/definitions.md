@@ -107,6 +107,11 @@ extractor without it is swept on every change. Like `presentation`, it never
 changes an extraction or a comparison, and it's left out of the definition
 digest.
 
+`$schema` optionally names the definition schema,
+`"https://schemas.projections.githubnext.com/definition/v0.json"`, so editors
+validate the file as you write it. Projections ignores it: it's left out of the
+normalized definition, so it never changes the definition digest.
+
 A definition directory can also contain `environment.json`, the repository's
 environment file (`format: "projections.environment"`,
 [schema](../../packages/schemas/schemas/environment/v0.json)), which specifies
@@ -210,14 +215,17 @@ still override in the UI:
   Viewers ignore it. When `projections explore --sweep` ranks projections, a
   change that only moved the versions in these attributes counts as version-only
   (`versionOnly`), not as a change, even where a requirement gained or dropped a
-  bound (`~> 0.1` to `~> 0.1, >= 0.1.14`), and in a dependency graph so does a
-  lockfile update that only adds or drops transitive packages. Without it, no
-  change is version-only. `projections explore` and `projections init` fill it
-  in for the built-in dependency and GitHub Actions extractors, and when
-  `projections init` replaces a projection's extractor it replaces this list
-  with the new extractor's, removing it for a command or starter. Leave it out
-  of a projection whose versions are what it shows, such as one of releases. It
-  never changes an extraction, a comparison or a picture.
+  bound (`~> 0.1` to `~> 0.1, >= 0.1.14`), or where a bump unified or split the
+  versions of a list's tallied entries (a job using `actions/cache` at `v5` once
+  and `v6` twice, to `v6` three times; an entry tallies with a whole-number
+  `count`), and in a dependency graph so does a lockfile update that only adds
+  or drops transitive packages. Without it, no change is version-only.
+  `projections explore` and `projections init` fill it in for the built-in
+  dependency and GitHub Actions extractors, and when `projections init` replaces
+  a projection's extractor it replaces this list with the new extractor's,
+  removing it for a command or starter. Leave it out of a projection whose
+  versions are what it shows, such as one of releases. It never changes an
+  extraction, a comparison or a picture.
 
 ```json
 "presentation": {

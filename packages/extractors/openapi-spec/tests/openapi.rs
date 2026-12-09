@@ -617,3 +617,38 @@ fn swagger_response_headers_are_attributes_too() {
         ])
     );
 }
+
+/// The line an item's evidence cites.
+fn line(extraction: &Value, id: &str) -> Value {
+    entity(extraction, id)["evidence"][0]["location"]["line"].clone()
+}
+
+#[test]
+fn evidence_is_at_the_line_that_declares_each_item_in_yaml_and_json() {
+    let yaml = "openapi: 3.0.3\ninfo: {title: Pets, version: '1'}\npaths:\n  /pets:\n    get:\n      operationId: listPets\n      responses:\n        '200': {description: OK}\n    post:\n      responses:\n        '201': {description: Created}\ncomponents:\n  schemas:\n    Pet:\n      type: object\n      properties:\n        id: {type: string}\n    Dog:\n      allOf:\n        - $ref: '#/components/schemas/Pet'\n        - type: object\n          properties:\n            bark: {type: boolean}\n  securitySchemes:\n    key: {type: apiKey, in: header, name: X-Key}\n";
+    let (extraction, _) = projections_extractor_openapi_spec::extract_source("openapi.yaml", yaml, &[]).unwrap();
+    assert_eq!(line(&extraction, "operation:listPets"), 5);
+    assert_eq!(line(&extraction, "operation:POST /pets"), 9);
+    assert_eq!(line(&extraction, "schema:Pet"), 14);
+    assert_eq!(line(&extraction, "schema:Pet id"), 17);
+    // A property an inline `allOf` member declares is at its own key there.
+    assert_eq!(line(&extraction, "schema:Dog bark"), 23);
+    assert_eq!(line(&extraction, "security:key"), 25);
+
+    let json = "{\n  \"swagger\": \"2.0\",\n  \"info\": {\"title\": \"Items\", \"version\": \"1\"},\n  \"paths\": {\n    \"/items\": {\n      \"get\": {\"responses\": {\"200\": {\"description\": \"OK\"}}}\n    }\n  },\n  \"parameters\": {\n    \"itemId\": {\"name\": \"itemId\", \"in\": \"path\", \"required\": true, \"type\": \"string\"}\n  }\n}\n";
+    let (extraction, _) = projections_extractor_openapi_spec::extract_source("swagger.json", json, &[]).unwrap();
+    assert_eq!(line(&extraction, "operation:GET /items"), 6);
+    assert_eq!(line(&extraction, "parameter:itemId"), 10);
+}
+
+#[test]
+fn an_operation_that_only_moves_within_the_document_is_no_change() {
+    let before = "openapi: 3.0.3\ninfo: {title: Pets, version: '1'}\npaths:\n  /pets:\n    get:\n      responses:\n        '200': {description: OK}\n  /owners:\n    get:\n      responses:\n        '200': {description: OK}\n";
+    let after = "openapi: 3.0.3\ninfo: {title: Pets, version: '1'}\npaths:\n  /owners:\n    get:\n      responses:\n        '200': {description: OK}\n  /pets:\n    get:\n      responses:\n        '200': {description: OK}\n";
+    let (base, _) = projections_extractor_openapi_spec::extract_source("openapi.yaml", before, &[]).unwrap();
+    let (head, _) = projections_extractor_openapi_spec::extract_source("openapi.yaml", after, &[]).unwrap();
+    assert_eq!(line(&base, "operation:GET /pets"), 5);
+    assert_eq!(line(&head, "operation:GET /pets"), 9);
+    let comparison = projections_comparator_default::compare(&base, &head, &json!({})).unwrap();
+    assert_eq!(comparison["changes"], json!([]), "{comparison:#}");
+}

@@ -158,6 +158,7 @@ export {
 } from './modes.js'
 export type {ComparisonMode, Connector, Side} from './modes.js'
 export {RendererPane} from './pane.js'
+export {paintsUndrawn, paneDiagnostics, undrawnDiagnostic} from './drawn-contract.js'
 export type {PaneState, RendererPaneProps} from './pane.js'
 export {describeChange, rowItems, rowStatusCounts, statusLabel, subjectRows, subjectVariation} from './model.js'
 export type {Row, Variation, ViewSubject} from './model.js'

@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 46)
+  assert.equal(allChecks.length, 48)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -1105,6 +1105,68 @@ test('link-routes reports a link drawn across cards, and skips a renderer that r
   assert.match(unmeasured.details.join('\n'), /doesn't measure link routes/u)
 })
 
+test('link-craft reports links that crowd their arrowheads or the boundaries round cards', async () => {
+  const routesDriver = measurement => ({
+    async load() {
+      return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
+    },
+    async measure(call) {
+      return call === 'routes' ? measurement : undefined
+    },
+    sleep: () => Promise.resolve(),
+  })
+  const [clear] = await runChecks(routesDriver({count: 2, crossing: [], craft: []}), subject, {checks: ['link-craft']})
+  assert.equal(clear.status, 'pass', clear.details.join('\n'))
+  const craft = [
+    {id: 'app->contracts', approach: 3.5, crowded: ['providers'], along: [{boundary: 'app', length: 140}]},
+    {id: 'ext->model', headings: ['runtime'], through: ['runtime'], corners: ['foundations']},
+  ]
+  const [crowded] = await runChecks(routesDriver({count: 2, crossing: [], craft}), subject, {checks: ['link-craft']})
+  assert.equal(crowded.status, 'fail')
+  const lines = crowded.details.filter(line => line.startsWith('In the diff'))
+  assert.deepEqual(
+    lines.map(line => line.split(':')[0]),
+    [
+      'In the diff, app->contracts bends 3.5px behind its arrowhead',
+      'In the diff, app->contracts crosses the outline of providers less than 8px behind its arrowhead',
+      'In the diff, app->contracts runs along the outline of app for 140px (more than 12px)',
+      'In the diff, ext->model crosses the outline of foundations within 12px of a corner',
+      'In the diff, ext->model crosses the heading of runtime',
+      'In the diff, ext->model passes through runtime, which holds neither of its ends',
+    ],
+  )
+  const [none] = await runChecks(routesDriver({count: 0, crossing: []}), subject, {checks: ['link-craft']})
+  assert.equal(none.status, 'skip')
+  // A probe that measures routes but not how they meet boundaries skips, rather than passing what it never measured.
+  const [unmeasured] = await runChecks(routesDriver({count: 2, crossing: []}), subject, {checks: ['link-craft']})
+  assert.equal(unmeasured.status, 'skip')
+})
+
+test('link-craft reads the routes link-routes measured in the same views, without loading or measuring them again', async () => {
+  const counting = () => {
+    const calls = {load: 0, routes: 0}
+    const driver = {
+      async load() {
+        calls.load++
+        return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff', 'animated']}}
+      },
+      async measure(call) {
+        if (call === 'routes') calls.routes++
+        return call === 'routes' ? {count: 1, crossing: [], craft: [{id: 'a->b', approach: 2}]} : undefined
+      },
+      sleep: () => Promise.resolve(),
+    }
+    return {calls, driver}
+  }
+  const alone = counting()
+  await runChecks(alone.driver, subject, {checks: ['link-routes']})
+  const both = counting()
+  const [routes, craft] = await runChecks(both.driver, subject, {checks: ['link-routes', 'link-craft']})
+  assert.equal(routes.status, 'pass')
+  assert.equal(craft.status, 'fail')
+  assert.deepEqual(both.calls, alone.calls)
+})
+
 test('read-only presents the subject where nothing can be selected, and reports select controls that take focus', async () => {
   const loads = []
   const readOnlyDriver = controls => ({
@@ -1424,4 +1486,36 @@ test('changes-shown fails a modified item drawn without what changed, and passes
   assert.equal(passing.status, 'pass', passing.details.join('\n'))
   const [skipped] = await runChecks(shownDriver([]), subject, {checks: ['changes-shown']})
   assert.equal(skipped.status, 'skip')
+})
+
+test('drawn-reported fails a renderer that painted without saying what it draws, whatever it says it draws', async () => {
+  const one = {protocolVersion: 0, schema: 'graph/v0', entities: [{id: 'a', kind: 'item', label: 'a'}], relationships: []}
+  const comparison = {
+    protocolVersion: 0,
+    changes: [{id: 'a', collection: 'entities', before: [], after: ['a'], status: 'added', correspondence: 'none'}],
+    steps: [{changes: ['a']}],
+  }
+  const changed = {mode: 'comparison', before: {...one, entities: []}, after: one, comparison}
+  const run = async (presented, drawn, comparisonModes = ['diff', 'animated']) => {
+    const driver = {
+      load: async () => ({status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes}, ...(drawn ? {drawn} : {})}),
+      seek: async () => ({}),
+      measure: async () => [],
+      sleep: async () => undefined,
+      state: async () => ({}),
+    }
+    const [result] = await runChecks(driver, presented, {checks: ['drawn-reported']})
+    return result
+  }
+  assert.equal((await run(changed, {items: 3, changes: 1})).status, 'pass')
+  const silent = await run(changed, undefined)
+  assert.equal(silent.status, 'fail')
+  assert.match(silent.details[0], /acknowledged painting without saying what it draws/u)
+  assert.equal((await run(changed, undefined, ['animated'])).status, 'fail')
+  // A view that aggregates can rightly draw no change for a comparison that has some.
+  assert.equal((await run(changed, {items: 3, changes: 0})).status, 'pass')
+  // One revision may draw changes it holds, such as a gallery's sample pictures.
+  assert.equal((await run({mode: 'extraction', extraction: one}, {items: 1, changes: 1})).status, 'pass')
+  assert.equal((await run({mode: 'extraction', extraction: one}, {items: 0, changes: 0})).status, 'pass')
+  assert.equal((await run({mode: 'extraction', extraction: one}, undefined)).status, 'fail')
 })

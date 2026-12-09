@@ -84,7 +84,7 @@ Swagger 2.0 and OpenAPI 3.x read alike: `definitions` are schemas as
   Responses are listed by status code, ranges (`5XX`) then `default` after
   numbers, each with its content's type. `deprecated` precedes a deprecated
   operation or parameter. Data: `signature`, `method`, `path`, `operationId`,
-  `tags` and `attributes` (see below).
+  `tags` and `attributes` (see below), each left out when it would be empty.
 
 - `webhook`: an OpenAPI 3.1 webhook, as an operation, identified by its name and
   method, `webhook:newPet POST`, with `webhook` in place of `path`.
@@ -135,7 +135,7 @@ parameter by its location and name, `header X-Request-ID format`, a body member,
 `body.file format`, a media type when there are several,
 `body.text/plain pattern`, a composition member, `oneOf[1] pattern`, or
 `not pattern`), which the api renderer draws muted so a changed pattern doesn't
-outweigh its row.
+outweigh its row. A declaration without attributes has no `data.attributes`.
 
 Types are written as type expressions: a reference is the schema's name;
 validation keywords follow the type, `string(maxLength: 36)` (`format` and
@@ -146,7 +146,13 @@ intersection (`&`) and `anyOf` `anyOf(Cat, Dog)`; `nullable`, `x-nullable` and a
 `{ id: integer, tag?: string }` (`{…}` beyond three levels), and a map
 `{[key: string]: Pet}`.
 
-Every item's evidence names the document. Metadata records the document, the
+Every item's evidence names the document, at the line of the key that declares
+it: an operation's method under its path or webhook, or a schema's, property's,
+shared component's or security scheme's name (a property an inline `allOf`
+member declares, at its name there). An operation of a path item a `$ref` names
+is at the path's key. So a structural rule's violation lands on that line of a
+pull request's diff, and since the default comparator ignores evidence, an item
+that moves within the document is no change. Metadata records the document, the
 specification and its version, the API's title and version, and the extraction's
 limitations.
 

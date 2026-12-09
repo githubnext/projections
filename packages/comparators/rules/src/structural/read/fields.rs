@@ -138,7 +138,7 @@ impl Reader<'_> {
             location: self.source.location(path),
             reads_entities: {
                 let references = program.references();
-                references.has_function("entity") || references.has_variable("from") || references.has_variable("to")
+                ["from", "to", "path"].iter().any(|name| references.has_variable(name)) || references.has_function("entity")
             },
             program: Arc::new(program),
         })

@@ -23,6 +23,7 @@ import {sideLabel} from '../app/revisions.js'
 import type {ComparisonReview} from '@githubnext/projections-schemas'
 import type {SnapshotDocument} from './document.js'
 import {SnapshotFrame} from './frames.js'
+import {snapshotDrawn} from './drawn.js'
 import {frames, markSnapshot, markWaiting, quiet} from './marker.js'
 import {sizeWaiting, snapshotReadiness} from './readiness.js'
 import {snapshotScope, type SnapshotSettings} from './settings.js'
@@ -112,6 +113,8 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
     projection.mode,
     projection.availableModes,
     panes.map(pane => [pane.status, pane.rendered, Boolean(pane.capabilities), pane.rendererErrors.at(-1) ?? '', pane.message ?? '']),
+    // What the renderer says it draws, which the page marks once ready.
+    panes.map(pane => pane.drawn ?? null),
     // A hugging card takes the height the renderer asks for, so a new one lays the page out again.
     settings.hug ? panes.map(pane => pane.height ?? null) : null,
     // So does the shape its content reports, which sets the page width the card asks for.
@@ -163,7 +166,7 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
                 direction,
                 turnFrameMs,
               )
-        markSnapshot('ready', undefined, turn, viewport)
+        markSnapshot('ready', undefined, turn, viewport, snapshotDrawn(panes))
       })
     return () => {
       abort.abort()

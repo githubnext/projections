@@ -236,6 +236,13 @@ Press **Run checks** (⌘E / Ctrl+E) to run the same suite of invariants that
 every built-in renderer must pass. Each check reports as passed, failed (with
 what broke and where), or skipped:
 
+- **Says what it draws with every paint** — Before acknowledging a document's
+  first paint, the renderer sends `drawn`: what it lays out after its folds and
+  the Changes scope, and how much of that is a change. Every renderer must; kit
+  renderers do it for the kit's components, and report anything they lay out
+  otherwise with `useDrawnItem` or `useDrawnPart`. A renderer on the SDK alone
+  calls `client.drawn({items, changes})` (see the
+  [minimal template](../../examples/renderers/minimal/README.md)).
 - **Every change shown in diff mode**, **unchanged items neutral in diff mode**,
   and **nothing clipped in diff mode** — Every changed entity must look
   distinctly different from an unchanged comparison, unchanged items must look

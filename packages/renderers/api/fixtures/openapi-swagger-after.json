@@ -21,6 +21,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 32
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -49,6 +52,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 68
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -77,6 +83,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 56
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -105,6 +114,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 16
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -133,6 +145,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 95
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -161,6 +176,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 131
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -189,6 +207,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 119
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -217,6 +238,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 79
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -245,6 +269,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 222
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -273,6 +300,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 258
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -301,6 +331,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 246
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -329,6 +362,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 206
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -357,6 +393,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 158
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -385,6 +424,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 195
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -413,6 +455,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 183
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -441,6 +486,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 142
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -469,6 +517,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 269
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -491,6 +542,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 282
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -513,6 +567,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 288
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -528,6 +585,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 296
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -543,6 +603,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 304
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -558,6 +621,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 300
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -573,6 +639,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 309
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -588,6 +657,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 314
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -603,6 +675,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 317
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -618,6 +693,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 320
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -640,6 +718,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 322
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -655,6 +736,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 325
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -670,6 +754,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 330
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -685,6 +772,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 333
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -700,6 +790,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 336
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -722,6 +815,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 338
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -737,6 +833,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 381
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -752,6 +851,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 384
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -767,6 +869,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 386
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -782,6 +887,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 388
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -797,6 +905,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 396
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -812,6 +923,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 394
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -834,6 +948,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 391
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -849,6 +966,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 357
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -864,6 +984,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 362
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -879,6 +1002,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 365
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -894,6 +1020,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 368
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -916,6 +1045,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 370
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -931,6 +1063,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 373
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -946,6 +1081,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 373
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -961,6 +1099,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 373
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -976,6 +1117,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 373
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -991,6 +1135,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 373
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -1006,6 +1153,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 373
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -1021,6 +1171,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 341
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -1036,6 +1189,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 346
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -1051,6 +1207,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 349
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -1066,6 +1225,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 352
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -1088,6 +1250,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 354
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -1103,6 +1268,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 398
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -1118,6 +1286,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 403
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -1133,6 +1304,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 405
+          },
           "source": "swagger.yaml"
         }
       ],
@@ -1148,6 +1322,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 411
+          },
           "source": "swagger.yaml"
         }
       ],

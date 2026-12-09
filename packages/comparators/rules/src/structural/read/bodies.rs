@@ -23,10 +23,11 @@ impl Reader<'_> {
         };
         let relational = matches!(name, "never" | "only")
             || matches!(&fields.get("select"), Some(Value::Object(select)) if name == "must" && SELECTION_KEYS.iter().any(|key| select.contains_key(*key)));
-        let message_variables: &[&str] = if relational {
-            &["violation", "from", "to"]
-        } else {
-            &["violation", "item"]
+        // A `never` rule's message also reads `path`: the entities from `from` to `to`, in order.
+        let message_variables: &[&str] = match (name, relational) {
+            ("never", _) => &["violation", "from", "to", "path"],
+            (_, true) => &["violation", "from", "to"],
+            (_, false) => &["violation", "item"],
         };
         let message = match (name, fields.get("message")) {
             ("must", Some(message)) => self.expression(message, &at("message"), if relational { RELATIONSHIP } else { ITEM }),

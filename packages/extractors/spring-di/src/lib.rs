@@ -55,10 +55,12 @@ const WITHOUT_SERVICES: [(&str, &str); 11] = [
 ];
 
 /// The helper's sources, relative to the helper directory.
-const SOURCES: [&str; 14] = [
+const SOURCES: [&str; 16] = [
     "projections/spring/Extractor.java",
     "projections/spring/Constants.java",
     "projections/spring/MissingService.java",
+    "projections/spring/MissingSchema.java",
+    "projections/spring/DataSourceUrls.java",
     "projections/spring/MainClass.java",
     "projections/spring/Composition.java",
     "projections/spring/BootReports.java",

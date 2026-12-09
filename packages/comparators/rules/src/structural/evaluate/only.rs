@@ -44,7 +44,12 @@ impl Subject<'_> {
                 _ => format!("no `{}`", table.key.text),
             };
             let keys = json!({"from": id});
-            let message = format!("{} ({key}) has no `{}` row ({}).", code(&id), table.name, rule.id);
+            let message = format!(
+                "{} ({key}) has no `{}` row ({}).",
+                code(self.entity_name(index)),
+                table.name,
+                rule.id
+            );
             let message = self.custom_message(rule, &keys, &[("from", &self.entity_values[index])], message)?;
             evaluation.violations.push(Violation {
                 keys,
@@ -90,14 +95,14 @@ impl Subject<'_> {
         for ((source, target), indexes) in self.pairs(&disallowed) {
             let message = format!(
                 "{} {} {}, a form no `allow` entry of {} permits.",
-                code(self.entity_id(source)),
+                code(self.entity_name(source)),
                 self.kinds_of(&indexes),
-                code(self.entity_id(target)),
+                code(self.entity_name(target)),
                 rule.id
             );
             evaluation
                 .violations
-                .push(self.pair_violation(rule, source, target, indexes, message)?);
+                .push(self.pair_violation(rule, source, target, indexes, None, message)?);
         }
         Ok(())
     }

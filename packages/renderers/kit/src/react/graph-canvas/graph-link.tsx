@@ -1,6 +1,6 @@
 // A relationship as drawn: its hit target and emphasised line, and its arrowhead and origin dot over the cards.
 import type {KeyboardEvent} from 'react'
-import {relationshipLabel} from '@githubnext/projections-renderer-sdk/presentation'
+import {relationshipName} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Relationship} from '@githubnext/projections-schemas'
 import {arrowHeadStyle} from '../../arrowhead.js'
 import {cardBorderOutset, type BorderWidths} from '../../border.js'
@@ -20,6 +20,7 @@ export interface DrawnLink {
   edge: TransitionEdge
   arrow: ReturnType<typeof drawnEdge>
   relationship: Relationship
+  /** Its accessible name and tooltip (`relationshipName`): its ends and kind, then its own label. */
   name: string
   emphasis: number
   change: ChangeClassification
@@ -58,7 +59,7 @@ export function drawnLinks(
       blocks: {from: blockOf.get(edge.fromId)?.key, to: blockOf.get(edge.toId)?.key},
       crosses: crossedCards(edge.points, cards, [edge.fromId, edge.toId]),
       relationship,
-      name: relationshipLabel(relationship, relationship === edge.after ? labelsIn.after : labelsIn.before),
+      name: relationshipName(relationship, relationship === edge.after ? labelsIn.after : labelsIn.before),
       emphasis,
       change,
       paint: edgePaint(

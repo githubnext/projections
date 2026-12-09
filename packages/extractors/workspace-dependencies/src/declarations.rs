@@ -26,6 +26,8 @@ pub(crate) struct Declaration {
     kind: &'static str,
     range: String,
     data: Value,
+    /// Where the manifest declares it: the line of its key.
+    evidence: Value,
 }
 
 /// Every declared dependency, in package, kind and key order; dependencies the
@@ -108,6 +110,7 @@ impl Declared<'_> {
             kind,
             range: range.to_owned(),
             data,
+            evidence: package.evidence(&[kind, key]),
         })
     }
 }
@@ -188,7 +191,7 @@ pub(crate) fn relate(declarations: Vec<Declaration>, workspace: &Workspace, inst
         let from = declaration.from;
         graph.relationships.push(json!({
             "id":declaration.id,"from":workspace.package_ids[from],"to":to,"kind":declaration.kind,"label":declaration.range,"data":declaration.data,
-            "confidence":"authoritative","evidence":[{"kind":"manifest","source":workspace.packages[from].manifest_path}]
+            "confidence":"authoritative","evidence":declaration.evidence
         }));
     }
 }

@@ -16,7 +16,13 @@ fn git(root: &Path, args: &[&str]) {
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "git {args:?} exited with {}: {}{}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr),
+        String::from_utf8_lossy(&output.stdout)
+    );
 }
 
 fn repository(manifest: Option<&str>) -> tempfile::TempDir {
@@ -2517,8 +2523,10 @@ fn a_sweep_keeps_extracting_a_projection_whose_timeouts_are_not_consecutive() {
     assert!(!stderr.contains("timed out on 3 consecutive"), "{stderr}");
 }
 
+/// Without a browser to draw a change, adopt can't ask what its picture draws, so it judges the change by the items it
+/// changes (`snapshot.rs` has the case where the picture says).
 #[test]
-fn adopting_passes_over_a_change_too_large_to_read_for_the_next() {
+fn adopting_without_a_browser_passes_over_a_change_with_too_many_changed_items() {
     let repo = repository(None);
     let root = repo.path();
     fs::create_dir_all(root.join("prisma")).unwrap();
@@ -2526,21 +2534,23 @@ fn adopting_passes_over_a_change_too_large_to_read_for_the_next() {
     fs::write(root.join("prisma/schema.prisma"), schema).unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
+    let posts = format!("{schema}model Post {{\n  id Int @id\n}}\n");
     merge(root, "posts", 7, "Add posts", || {
-        fs::write(
-            root.join("prisma/schema.prisma"),
-            format!("{schema}model Post {{\n  id Int @id\n}}\n"),
-        )
-        .unwrap();
+        fs::write(root.join("prisma/schema.prisma"), &posts).unwrap();
     });
     // A generated schema: far more models than a picture can show readably.
     merge(root, "generated", 8, "Generate tables", || {
         let generated: String = (0..250).map(|index| format!("model Table{index} {{\n  id Int @id\n}}\n")).collect();
-        let current = fs::read_to_string(root.join("prisma/schema.prisma")).unwrap();
-        fs::write(root.join("prisma/schema.prisma"), format!("{current}{generated}")).unwrap();
+        fs::write(root.join("prisma/schema.prisma"), format!("{posts}{generated}")).unwrap();
     });
 
-    let output = cli(root, &["adopt", "prisma-schema", "--bookmarks", "1", "--json"]);
+    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args(["adopt", "prisma-schema", "--bookmarks", "1", "--json"])
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("PROJECTIONS_BROWSER", root.join("no-browser"))
+        .output()
+        .unwrap();
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
     // The most-changed readable change is bookmarked instead.
@@ -3525,6 +3535,44 @@ fn a_gem_bump_that_tightens_a_lockfile_requirement_is_only_a_version() {
     assert_eq!(swept["projections"][0]["changed"], 0, "{swept}");
     let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "bundler-dependencies", "--dry-run", "--json"]))).unwrap();
     assert_eq!(adopted["bookmarked"], json!([]), "{adopted}");
+}
+
+/// A CI workflow whose build job uses actions/cache at `first`, then actions/checkout at `checkout`, then actions/cache
+/// again at `second`.
+fn cache_workflow(first: &str, second: &str, checkout: &str) -> String {
+    format!(
+        "on: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/cache@{first}\n      - uses: actions/checkout@{checkout}\n      - run: make\n      - uses: actions/cache@{second}\n"
+    )
+}
+
+/// An action bump that unifies a job's mixed refs to one action (`v5` and `v6` to `v6`) only moves versions, though the
+/// job's steps tally one entry per ref: the sweep doesn't count it. A step added in the same job still counts.
+#[test]
+fn an_action_bump_that_unifies_mixed_refs_is_only_a_version() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    let workflow = root.join(".github/workflows/ci.yml");
+    fs::write(&workflow, cache_workflow("v5", "v6", "v4")).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(&workflow, cache_workflow("v6", "v6", "v4")).unwrap();
+    git(root, &["commit", "--quiet", "-am", "Bump actions/cache from 5 to 6 (#2)"]);
+    fs::write(&workflow, cache_workflow("v6", "v6", "v5") + "      - run: make test\n").unwrap();
+    git(root, &["commit", "--quiet", "-am", "Test too"]);
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json"]))).unwrap();
+    let projection = swept["projections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|projection| {
+            projection["projection"]
+                .as_str()
+                .is_some_and(|id| id.starts_with("github-actions-jobs"))
+        })
+        .unwrap_or_else(|| panic!("{swept}"));
+    assert_eq!(projection["versionOnly"], 1, "{swept}");
+    assert_eq!(projection["changed"], 1, "{swept}");
 }
 
 /// Runs `args` in `root`, sends `signal` once its stderr says it swept its first change, and returns its output.

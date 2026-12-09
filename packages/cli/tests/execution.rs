@@ -1887,6 +1887,86 @@ fn build_outputs_are_read_in_place_though_git_ignores_them() {
     );
 }
 
+#[test]
+fn build_outputs_written_before_the_checkout_moved_are_not_read_as_its_own() {
+    let (repository, _) = with_build_outputs();
+    let root = repository.path();
+    let report = root.join("ignored/report.txt");
+    // Written `seconds` ago, so a later write is told apart at the reflog's whole seconds.
+    let written_ago = |path: &Path, seconds: u64| {
+        let earlier = std::time::SystemTime::now() - std::time::Duration::from_secs(seconds);
+        fs::File::open(path).unwrap().set_modified(earlier).unwrap();
+    };
+    // Every tracked file and the directories holding them, whose times change when an entry is added or removed.
+    let tracked_written_ago = |seconds: u64| {
+        for file in git(root, &["ls-files"]).lines() {
+            for path in Path::new(file).ancestors().filter(|path| !path.as_os_str().is_empty()) {
+                written_ago(&root.join(path), seconds);
+            }
+        }
+        written_ago(root, seconds);
+    };
+    let current = || repository.runner().show("outputs", "working-tree", None).unwrap();
+    let stale = |revision: &str| {
+        let message = format!("{:#}", repository.runner().show("outputs", revision, None).unwrap_err());
+        assert!(
+            message.contains("may be another revision's: the newest, ignored/report.txt, was written before HEAD moved to other files"),
+            "{message}"
+        );
+        assert!(message.contains("Run the step that produces them again"), "{message}");
+        message
+    };
+    written_ago(&report, 60);
+    // Edited and committed since, which records the working tree: still current.
+    fs::write(root.join("file.txt"), "second").unwrap();
+    commit(root);
+    tracked_written_ago(30);
+    current();
+    // Moves that write no file leave them current: a new branch where HEAD is, and soft resets, even when a
+    // file the build left at the root (which changes the root directory's time) was just created.
+    fs::write(root.join("build.log"), "log").unwrap();
+    git(root, &["checkout", "--quiet", "-b", "feature"]);
+    current();
+    fs::remove_file(root.join("build.log")).unwrap();
+    git(root, &["reset", "--quiet", "--soft", "HEAD~1"]);
+    current();
+    git(root, &["reset", "--quiet", "--soft", "HEAD@{1}"]);
+    current();
+    // A hard reset that discards a change rewrites the file, though HEAD stays on its commit.
+    fs::write(root.join("file.txt"), "edited").unwrap();
+    tracked_written_ago(30);
+    git(root, &["reset", "--quiet", "--hard"]);
+    assert!(stale("working-tree").contains("(reset: moving to HEAD)"));
+    // Produced again, they're the checkout's own.
+    fs::write(&report, "rebuilt").unwrap();
+    current();
+    // Checking out a commit without a file its successor added only removes that file, though the module's own
+    // ignored build output keeps its directory.
+    git(root, &["checkout", "--quiet", "-b", "addition"]);
+    fs::create_dir_all(root.join("probe/ignored")).unwrap();
+    fs::write(root.join("probe/Probe.java"), "class Probe {}").unwrap();
+    fs::write(root.join("probe/ignored/report.txt"), "module output").unwrap();
+    commit(root);
+    tracked_written_ago(30);
+    written_ago(&report, 20);
+    current();
+    git(root, &["checkout", "--quiet", "feature"]);
+    assert!(stale("working-tree").contains("(checkout: moving from addition to feature)"));
+    // Checking out another commit replaces the tracked files but leaves the ignored output.
+    fs::write(&report, "rebuilt").unwrap();
+    written_ago(&report, 60);
+    git(root, &["checkout", "--quiet", "--detach", "HEAD~1"]);
+    for revision in ["working-tree", "HEAD"] {
+        assert!(stale(revision).contains("(checkout: moving from feature to "));
+    }
+    // Within one second: built, then checked out, they're another revision's; checked out, then built, its own.
+    fs::write(&report, "built at the detached commit").unwrap();
+    git(root, &["checkout", "--quiet", "feature"]);
+    stale("working-tree");
+    fs::write(&report, "built at feature").unwrap();
+    current();
+}
+
 fn sha256(text: &str) -> String {
     use sha2::Digest;
     format!("{:x}", sha2::Sha256::digest(text.as_bytes()))

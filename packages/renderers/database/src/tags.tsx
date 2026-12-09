@@ -84,6 +84,15 @@ function allTags(transition: Pick<DatabaseTransition, 'tagStages'>, changes: Rea
     .map(([id, labels]) => ({id, labels}))
 }
 
+/**
+ * The IDs of the tags the list draws (`allTags`): at most `tagLimit` of every revision's, chosen once for the whole
+ * comparison, so a tag past the cap has no slot at any point however many of those before it leave.
+ */
+export function admittedTagIds(transition: Pick<DatabaseTransition, 'tags' | 'tagStages'>): ReadonlySet<string> {
+  const changes = new Map(transition.tags.map(change => [change.id, change]))
+  return new Set(allTags(transition, changes).map(tag => tag.id))
+}
+
 type Tag = ReturnType<typeof allTags>[number]
 interface Sizes {
   widths: number[]

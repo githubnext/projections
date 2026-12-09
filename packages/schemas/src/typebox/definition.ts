@@ -232,6 +232,12 @@ export const DefinitionSchema = define(
   undefined,
   Closed(
     {
+      $schema: Type.Optional(
+        Type.String({
+          description:
+            "This schema's URL, `https://schemas.projections.githubnext.com/definition/v0.json`, so editors validate the definition. Projections ignores it: extractions, comparisons and the definition digest don't record it.",
+        }),
+      ),
       id: Identifier,
       title: Type.Optional(NonEmpty),
       description: Type.Optional(NonEmpty),

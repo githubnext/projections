@@ -1,16 +1,33 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {mkdtempSync, readFileSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {fileURLToPath, pathToFileURL} from 'node:url'
 import {comparisonModel, extractionModel, scheduleSteps} from '@githubnext/projections-renderer-kit'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
 // `npm test` compiles src/ (without the browser entry) to this cache directory first.
-import {layoutPlan, stackGutter} from '../node_modules/.cache/test/layout-plan.js'
+import {layoutPlan, stackGutter, wrappedRoom} from '../node_modules/.cache/test/layout-plan.js'
+import {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
 import {createDatabaseDiff} from '../node_modules/.cache/test/diff.js'
 import {createDatabaseTransition} from '../node_modules/.cache/test/transition.js'
 import {schemaMetrics} from '../node_modules/.cache/test/schema.js'
-import {wrappedAspect} from '../node_modules/.cache/test/wrapped-ranks.js'
+import {analyse} from '../node_modules/.cache/test/diff-states.js'
+import {createTextSizer, defaultChrome} from '../node_modules/.cache/test/text.js'
+import {wrapRanks} from '../node_modules/.cache/test/wrapped-ranks.js'
+import {raisedLinks} from '../node_modules/.cache/test/links-view.js'
+import {selfLoopRoom} from '../node_modules/.cache/test/links.js'
 
-const demand = (ranks, lanes) => ({ranks, need: 0, lanes: () => lanes})
+const floor = openingFloorPx / defaultChrome.smallestText
+// Lanes a link each, and lanes a target row each (fewer, or as many).
+const demand = (ranks, lanes, targets = lanes) => ({
+  ranks,
+  need: 0,
+  lanes: sharing => (sharing === 'link' ? lanes : targets),
+  floor,
+  selfLoops: false,
+})
 
 test('the layout plan: ranked columns where the ranks fit, a stack while its lanes are no wider than its cards, else wrapped ranks', () => {
   assert.equal(layoutPlan(1280, demand(4, 30)).mode, 'columns')
@@ -18,17 +35,36 @@ test('the layout plan: ranked columns where the ranks fit, a stack while its lan
   const stacked = layoutPlan(1280, demand(7, 10))
   assert.equal(stacked.mode, 'stack')
   assert.equal(stacked.gutter, stackGutter(10))
+  assert.equal(stacked.sharing, 'link')
+  // Too many lanes for a stack a link each, but its links reference a few rows: a lane for each of those serves.
+  const shared = layoutPlan(588, demand(9, 42, 16))
+  assert.deepEqual([shared.mode, shared.sharing, shared.gutter], ['stack', 'target', stackGutter(16)])
   // A gutter a little wider than a phone still leaves a stack about its cards.
   assert.equal(layoutPlan(260, demand(3, 8)).mode, 'stack')
   // A hundred lanes would leave the cards a sliver beside a drawing of lines.
-  const wrapped = layoutPlan(1280, demand(7, 100))
+  const wrapped = layoutPlan(1280, demand(7, 100, 60))
   assert.equal(wrapped.mode, 'wrapped')
   assert.ok(wrapped.cardWidth >= schemaMetrics.maxCard)
+  // Opened at the floor, a wrapped grid that wide fills the frame across, and no more.
+  assert.equal(wrapped.room, wrappedRoom(1280, floor))
+  assert.ok(wrapped.room * floor <= 1280 && (wrapped.room + 1) * floor > 1280)
+  // A frame where text needs no floor: its own width.
+  assert.equal(wrappedRoom(588, 0), 588)
+  // A self-loop's room, which the frame adds right of the cards, is kept out of the grid's.
+  assert.equal(layoutPlan(1280, {...demand(7, 100, 60), selfLoops: true}).room, wrappedRoom(1280, floor) - selfLoopRoom)
   // Without links, a stack has no gutter.
   assert.equal(layoutPlan(1280, demand(7, 0)).mode, 'stack')
 })
 
 const read = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
+/** A schema from make-large-schema.mjs (deterministic), too large to check in: a hundred-odd tables that wrap. */
+const generated = (...args) => {
+  const out = join(mkdtempSync(join(tmpdir(), 'large-schema-')), 'schema.json')
+  const script = fileURLToPath(new URL('../fixtures/make-large-schema.mjs', import.meta.url))
+  execFileSync(process.execPath, [script, ...args, '--out', pathToFileURL(out).href])
+  return JSON.parse(readFileSync(out, 'utf8'))
+}
+const hundred = generated('--tables', '100')
 const overlapping = boxes => {
   for (const [index, a] of boxes.entries()) {
     for (const b of boxes.slice(index + 1)) {
@@ -51,14 +87,121 @@ const crosses = (a, b, box) => {
   return false
 }
 
-test('a large schema wraps into a grid of a stage’s proportions, every link still running between columns', () => {
-  const schema = JSON.parse(readFileSync(new URL('../fixtures/large-schema.json', import.meta.url), 'utf8'))
-  for (const available of [1280, 390]) {
+test('a large schema stacks with a lane for each target row, every trunk in the gutter and every key its own arrowhead', () => {
+  const schema = read('large-schema')
+  for (const available of [1280, 748, 588, 390]) {
     const {frame, layout} = createDatabaseDiff(extractionModel(schema), {available})
+    assert.equal(layout.mode, 'stack', `${available}`)
+    // No wider than the frame: it opens across it and scrolls only down.
+    assert.ok(layout.width <= available, `${available}: ${layout.width} wide`)
+    const left = Math.min(...[...layout.tables.values()].map(box => box.x))
+    // Trunks run in the gutter, left of every card: no point of a route is right of the cards' left edge.
+    for (const link of frame.links) for (const point of link.points) assert.ok(point.x <= left, `${link.key} at ${point.x}`)
+    // Keys to one row share a trunk, and each enters the row at its own port, its own arrowhead.
+    const ends = new Map()
+    for (const link of frame.links) {
+      const target = `${link.principal}\u0000${link.principalColumn ?? ''}`
+      ends.set(target, [...(ends.get(target) ?? []), link.points.at(-1).y])
+    }
+    const shared = [...ends.values()].filter(list => list.length > 1)
+    assert.ok(shared.length > 0)
+    for (const list of shared) assert.equal(new Set(list).size, list.length)
+  }
+})
+
+test('a bundled stack keeps every route inside its frame through a comparison, its gutter sized as its stages are placed', async () => {
+  const engine = createNativeEngine()
+  const later = generated('--tables', '33', '--drop', 'billing_entry')
+  for (const [a, b] of [
+    [read('large-schema'), later],
+    [later, read('large-schema')],
+  ]) {
+    const model = comparisonModel(a, b, await engine.compare(a, b))
+    for (const available of [588, 390]) {
+      const transition = createDatabaseTransition(model, scheduleSteps(model), {available})
+      assert.ok(transition.layouts.every(layout => layout.mode === 'stack'))
+      for (let index = 0; index <= 20; index++) {
+        const frame = transition(index / 20)
+        for (const link of frame.links) {
+          for (const point of link.points) {
+            assert.ok(point.x >= 0 && point.x <= frame.width, `${link.key} at ${point.x} of ${frame.width}, ${available} px, ${index / 20}`)
+          }
+        }
+      }
+    }
+  }
+})
+
+test('a hovered key on a shared trunk is drawn again over the keys it shares it with', () => {
+  const {frame} = createDatabaseDiff(extractionModel(read('large-schema')), {available: 588})
+  const hovered = 'relation:channels_user_id_fkey'
+  const raised = raisedLinks(frame.links, {hoveredId: hovered, selectedId: null})
+  assert.equal(raised.at(-1).relationship, hovered)
+  // The others to its row are not: only the hovered key reads whole along the trunk.
+  const target = frame.links.find(link => link.relationship === hovered).principal
+  assert.equal(raised.filter(link => link.principal === target).length, 1)
+  // A hovered table's keys are raised too, under its own.
+  assert.ok(
+    raisedLinks(frame.links, {hoveredId: 'table:users', selectedId: null}).every(link =>
+      [link.dependent, link.principal].includes('table:users'),
+    ),
+  )
+  assert.deepEqual(raisedLinks(frame.links, {hoveredId: null, selectedId: null}), [])
+  // A selected column's links are raised, as its selection paints them, under a hovered link.
+  const column = frame.links.find(link => link.relationship === hovered).dependentColumn
+  const selected = raisedLinks(frame.links, {hoveredId: 'relation:users_organization_id_fkey', selectedId: column})
+  assert.ok(selected.some(link => link.dependentColumn === column))
+  assert.equal(selected.at(-1).relationship, 'relation:users_organization_id_fkey')
+})
+
+test('a wrapped grid with a self-loop leaves the loop its room: the frame is no wider than the stage at the floor', () => {
+  // A hundred and fifty tables in twelve ranks wrap; a large smallest text (a low floor) gives the grid room to wrap
+  // into more columns than its ranks, and a frame whose room is a few pixels wider than the widest grid that fits.
+  const schema = generated('--tables', '150')
+  schema.relationships.push({
+    id: 'relation:users_mentor_id_fkey',
+    kind: 'relation',
+    from: 'table:users',
+    to: 'table:users',
+    data: {columns: ['organization_id'], principalColumns: ['id'], name: 'users_mentor_id_fkey'},
+  })
+  const chrome = {...defaultChrome, smallestText: 40}
+  const low = openingFloorPx / chrome.smallestText
+  const model = extractionModel(schema)
+  const unbounded = createDatabaseDiff(model, {available: 1, chrome}).layout
+  const columns = new Set([...unbounded.tables.values()].map(box => box.x)).size
+  const width = count => count * (unbounded.cardWidth + schemaMetrics.rankGap) - schemaMetrics.rankGap
+  // Room for the grid one column short of what the frame's own room gives, and half a self-loop's room to spare.
+  const available = Math.ceil((width(columns + 2) + selfLoopRoom / 2) * low)
+  const {frame, layout} = createDatabaseDiff(model, {available, chrome})
+  assert.equal(layout.mode, 'columns')
+  assert.ok(new Set([...layout.tables.values()].map(box => box.x)).size > columns, 'the grid wraps into more columns than its ranks')
+  assert.ok(frame.width * low <= available, `${frame.width} × ${low} in ${available}`)
+})
+
+test('a wrapped grid is no wider than its room, wrapping up to it, and its ranks side by side where they are wider', () => {
+  const {union} = analyse(extractionModel(hundred))
+  const sizer = createTextSizer(
+    () => [],
+    () => [],
+  )
+  const ranks = Math.max(...union.rank.values()) + 1
+  const columns = room => Math.max(...wrapRanks([union], union.rank, schemaMetrics.maxCard, room, sizer).values()) + 1
+  const width = count => count * (schemaMetrics.maxCard + schemaMetrics.rankGap) - schemaMetrics.rankGap
+  // Unbounded, a desktop stage's proportions take more columns than its ranks.
+  const aim = columns(Infinity)
+  assert.ok(aim > ranks + 2)
+  // Room for two columns more than its ranks: exactly those, and a pixel less, one fewer.
+  assert.equal(columns(width(ranks + 2)), ranks + 2)
+  assert.equal(columns(width(ranks + 2) - 1), ranks + 1)
+  // Too little room for its ranks: they stand side by side, unwrapped, and the view opens at the floor and pans.
+  assert.equal(columns(wrappedRoom(588, floor)), ranks)
+})
+
+test('a hundred-table schema wraps where its stack would be mostly lines, every link still running between columns', () => {
+  for (const available of [588, 390]) {
+    const {frame, layout} = createDatabaseDiff(extractionModel(hundred), {available})
     assert.equal(layout.mode, 'columns', `${available}`)
-    const aspect = layout.width / layout.height
-    // Within a factor of the aim either way: crossing links' slots make the columns a little taller than wrapped.
-    assert.ok(aspect > wrappedAspect / 2 && aspect < wrappedAspect * 2, `${available}: ${layout.width} × ${layout.height}`)
     // Ranks keep their order: a principal is never in a column right of its dependents, unless the link runs back.
     const x = new Map([...layout.tables].map(([id, box]) => [id, box.x]))
     const forward = frame.links.filter(link => x.get(link.principal) < x.get(link.dependent))
@@ -79,11 +222,11 @@ test('a wrapped schema animates in one frame: every stage wraps, cards keep thei
   // Three tables arrive and one leaves with the foreign keys to it, while the schema stays too large to stack.
   const engine = createNativeEngine()
   for (const [a, b] of [
-    [read('large-schema'), read('large-schema-after')],
-    [read('large-schema-after'), read('large-schema')],
+    [hundred, generated('--tables', '103', '--drop', 'billing_entry')],
+    [generated('--tables', '103', '--drop', 'billing_entry'), hundred],
   ]) {
     const model = comparisonModel(a, b, await engine.compare(a, b))
-    for (const available of [1280, 390]) {
+    for (const available of [588, 390]) {
       const transition = createDatabaseTransition(model, scheduleSteps(model), {available})
       assert.ok(transition.layouts.length > 1)
       for (const layout of transition.layouts) assert.equal(layout.mode, 'columns')

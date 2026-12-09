@@ -167,6 +167,7 @@ projections enforce [OPTIONS] [REVISION]
 | `--strict` | Fail on an inconclusive rule, rather than warn. |
 | `--record` | Rewrite the working tree's rules files from this evaluation: remove stale exceptions, move renamed ones with their reasons, lower loose budgets and record the extractor's identity version. |
 | `--add` | With --record, also add an exact exception, with an empty reason to write, for each violation no entry matches. |
+| `--sarif <FILE>` | Also write the result to a new FILE as SARIF 2.1.0, for GitHub code scanning and other SARIF viewers: each unexcepted violation at the code its evidence cites. |
 | `--json` | Print the JSON document instead of text. |
 | `--output <FILE>` | Write the JSON document to a new FILE instead of printing it. |
 | `--trust` | Run repository code: the projection's extractor, on every selected revision, and its custom renderer. Review it first. |
@@ -290,6 +291,7 @@ projections show [OPTIONS] [REVISION]
 | `-p, --projection <ID>` | The projection. Default: the only one defined. |
 | `--all` | Show every projection the revision defines, keeping each one's failure. |
 | `--definition-revision <REVISION>` | Apply the definition and component code from this revision, so extractions of several revisions compare. |
+| `--sarif <FILE>` | With --all, also write the structural verification of every projection with rules to a new FILE as SARIF 2.1.0, as projections enforce --sarif does. |
 | `--from <FILE>` | Present a saved extraction or comparison document instead of running extractors; with -p, an extractor's raw output, which the working tree's definition of that projection normalizes, digests and validates. |
 | `--projections <DIR>` | With --from and --png, --frames or --html, a folder laid out as .github/projections that holds the saved document's custom renderer as a built bundle (index.html and renderer.json). Default: the repository's renderer at the document's revision, else in the working tree, else a projections folder beside the document's documents/ folder. |
 | `--json` | Print the JSON document instead of text. |

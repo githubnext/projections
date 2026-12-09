@@ -21,7 +21,7 @@ import {revision, type Side} from './model.js'
 import type {Frame} from './values.js'
 import {TriggerCard} from './trigger.js'
 import {JobCard} from './job.js'
-import {Arrows} from './arrows.js'
+import {Arrows, changedLinkEnds} from './arrows.js'
 import {useCardSizes, useStagePadding, useStageWidth, type Style} from './stage.js'
 import {direction} from './direction.js'
 import {useGraph} from './graph.js'
@@ -46,7 +46,8 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   const diffGraph = useGraph(model, comparing && side !== 'diff' ? 'diff' : side, comparing)
   const strength = (row: EntityChange<Entity> | EntityChange<Relationship>) =>
     !comparing || !isChanged(row) ? 0 : props.emphasis(row, row.id)
-  const frame: Frame = {props, side, comparing, strength}
+  const joined = useMemo(() => changedLinkEnds(graph.links, comparing), [graph, comparing])
+  const frame: Frame = {props, side, comparing, strength, joined}
   const canvas = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const sizes = useCardSizes(canvas, graph)

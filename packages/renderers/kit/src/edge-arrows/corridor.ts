@@ -5,7 +5,7 @@ import type {ArrowBox, Point} from '../edge-arrows.js'
 import {routeRadius, routeTail} from '../routes/s-bend.js'
 import {smoothRoute} from '../routes/smooth.js'
 import {trackSpacing} from '../routes/tracks.js'
-import {lineSpline, sampleSpline, splinePath} from '../splines.js'
+import {lineSpline, sampleSpline, splinePath, type Spline} from '../splines.js'
 import {anyInside, clearance} from './boxes.js'
 
 /**
@@ -67,7 +67,8 @@ export const fitTrack = (band: readonly [number, number], track: number) => {
  * the one nearest its source), straight down it on its lane (`lane`, kept
  * inside the corridor), and one S in the gap above its target, ending at the
  * arrowhead's base; each S's run on its track (`tracks`). Undefined when no
- * corridor is clear.
+ * corridor is clear; `accepts` may refuse a route for another reason (a boundary it
+ * doesn't keep to).
  */
 export function corridorRoute(
   start: Point,
@@ -78,6 +79,7 @@ export function corridorRoute(
   tracks: readonly [number, number],
   outset: number,
   lane = 0,
+  accepts: (route: Spline) => boolean = () => true,
 ) {
   const axis = {x: 0, y: 1}
   const span = end.y - arrowHeadReach - start.y
@@ -103,11 +105,12 @@ export function corridorRoute(
     // The lane, kept between the corridor's sides.
     const low = Math.max(...edges.filter(edge => edge <= middle)),
       high = Math.min(...edges.filter(edge => edge >= middle))
-    const x = Math.max(low, Math.min(high, middle + lane))
+    const x = corridorLaneX({x: middle, low, high}, lane)
     const course = [start, {x: start.x, y: first}, {x, y: first}, {x, y: last}, {x: end.x, y: last}, end]
     const route = smoothRoute(course, axis)
     if (!route) continue
     if (anyInside(sampleSpline(route, 4), obstacles, 1)) continue
+    if (!accepts(route)) continue
     const base = {x: end.x, y: end.y - headLength}
     const turns: EdgeTurn[] = [
       {start, end: {x, y: start.y + upperBand[1]}, axis, lead: false, band: upperBand},
@@ -144,6 +147,11 @@ export interface CorridorRun {
   top: number
   /** Where the run leaves the corridor: the middle of the S out of it. */
   bottom: number
+}
+
+/** Where a corridor run lies across in its lane: `lane` off the corridor's middle, kept between its sides. */
+export function corridorLaneX(run: Pick<CorridorRun, 'x' | 'low' | 'high'>, lane: number): number {
+  return Math.max(run.low, Math.min(run.high, run.x + lane))
 }
 
 /**

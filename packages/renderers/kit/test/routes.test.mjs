@@ -866,3 +866,11 @@ test('routes from different cards of one boundary run a track apart, beside a bo
   }
   assert.deepEqual(issues, [])
 })
+
+test('an S whose last turn stops within half a unit of its lead-in keeps its radius: the lead-in runs on from the turn', () => {
+  // Turns of radius 20.5 in a 49-unit band, shallow enough that the last stops half a unit short of the lead-in.
+  const route = sBend({x: 367, y: 86}, {x: 301, y: 54}, {x: -1, y: 0}, {radius: 28})
+  assert.ok(minimumRadius(route) >= 20.5 - 0.5, `radius ${minimumRadius(route).toFixed(1)}`)
+  assert.deepEqual(diagonalStraights(route), [])
+  assert.ok(largestKink(route) < 0.5)
+})

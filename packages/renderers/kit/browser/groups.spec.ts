@@ -48,6 +48,8 @@ const compositions: Composition[] = [
   'nested',
   'direct-nested',
   'padded-nested',
+  'table-then-groups',
+  'table-then-direct-groups',
 ]
 
 for (const composition of compositions) {
@@ -73,4 +75,15 @@ for (const composition of compositions) {
       expect(missed).toEqual([])
     })
   }
+}
+
+for (const composition of ['table-then-groups', 'table-then-direct-groups'] as const) {
+  test(`${composition}: what a table's group holds after the table ends the stage at its inset`, async ({page: target}) => {
+    await target.setContent(await groupPage())
+    await target.evaluate(shown => globalThis.showGroups(shown, 720), composition)
+    const {insets} = await target.evaluate(() => globalThis.groupInsets())
+    // The stage's own padding (12px), below as above: the last group's inset doesn't add to it. (Its right inset is
+    // measured to the page's edge, past the stage.)
+    expect({top: insets?.top, bottom: insets?.bottom, left: insets?.left}).toEqual({top: 12, bottom: 12, left: 12})
+  })
 }

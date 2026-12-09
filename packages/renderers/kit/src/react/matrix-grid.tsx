@@ -5,6 +5,7 @@ import {identifier as identifierAttributes} from '@githubnext/projections-render
 import {paneChange, statusLabels, type ChangeClassification} from '../emphasis.js'
 import {memberMark} from './changed-value.js'
 import {useHeldPane} from './shell/frame.js'
+import {useDrawnPart} from './drawn-report.js'
 import type {TextFont} from './type.js'
 
 /** Whether an axis sets its values as code: its `font`, or the older `code`. */
@@ -76,6 +77,21 @@ function Heading({value, code}: {value: MatrixValue; code: boolean}) {
 }
 
 /**
+ * What a grid draws (`DrawnSize`): each value along its axes once, a row read with its cells, so a row is a change when
+ * its value or any of its cells is, and a column when its value is.
+ */
+export function matrixDrawn(
+  rows: MatrixAxis,
+  columns: MatrixAxis | undefined,
+  changeOf: (row: string, column: string | undefined) => ChangeClassification | undefined,
+): {items: number; changes: number} {
+  const cells = columns?.values ?? [undefined]
+  const rowChanges = rows.values.filter(row => said(row.change) || cells.some(column => said(changeOf(row.key, column?.key)))).length
+  const columnChanges = (columns?.values ?? []).filter(column => said(column.change)).length
+  return {items: rows.values.length + (columns?.values.length ?? 0), changes: rowChanges + columnChanges}
+}
+
+/**
  * A grid over two axes, as a table: the axes' names in its corner (`os × compiler`), each axis's values once along its
  * edge, and each cell what `cell(row, column)` returns: by default a small mark that something is there, with its whole
  * name (or `present`) as a tooltip and for assistive technology, so a cell never repeats its headings. A cell with nothing (`null`)
@@ -116,6 +132,7 @@ export function MatrixGrid({
 }) {
   const style = emphasis === undefined ? undefined : ({'--emphasis': emphasis} as Record<string, number>)
   const pane = useHeldPane()
+  useDrawnPart(matrixDrawn(rows, columns, (row, column) => cell(row, column)?.change))
   const body = (row: MatrixValue, column: MatrixValue | undefined) => {
     const given = cell(row.key, column?.key)
     const found = given && {...given, change: paneChange(given.change ?? 'unchanged', pane)}

@@ -1,7 +1,7 @@
 // The parts of `ValueChange`: a value cut to its limit, and a list's change as the members it gained and lost.
 import type {ReactNode} from 'react'
 import {changedValue, identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
-import type {ListMembers} from '../diff/lines.js'
+import {listSigns, type ListMembers} from '../diff/lines.js'
 import {cutAtBreak, cutChange} from '../cut.js'
 
 /**
@@ -94,7 +94,7 @@ export function MemberChange({
         <span className="sr-only">{change === 'removed' ? 'removed ' : 'added '}</span>
         {!pill && (
           <span className="pk-value-sign" aria-hidden="true">
-            {change === 'removed' ? '−' : '+'}
+            {listSigns[change]}
           </span>
         )}
         <span className={pill ? 'pk-label' : undefined} {...label}>
@@ -108,5 +108,27 @@ export function MemberChange({
       {members.removed.map((text, index) => member(text, 'removed', `removed-${index}`))}
       {members.added.map((text, index) => member(text, 'added', `added-${index}`))}
     </span>
+  )
+}
+
+/**
+ * An item a list gained or lost, marked where it stands in its list (`listChange`): in its change's hue, struck through
+ * when removed, with its sign (`+`, `−`) so the change never rests on hue alone. `sign` false continues an item a line
+ * break split, whose sign its first part showed.
+ */
+export function ListChangeMark({change, sign = true, children}: {change: 'added' | 'removed'; sign?: boolean; children: ReactNode}) {
+  const Tag = change === 'removed' ? 'del' : 'ins'
+  return (
+    <Tag className="pk-value-mark" data-change={change} {...changedValue}>
+      {sign && (
+        <>
+          <span className="sr-only">{change === 'removed' ? 'removed ' : 'added '}</span>
+          <span className="pk-value-sign" aria-hidden="true">
+            {listSigns[change]}
+          </span>
+        </>
+      )}
+      {children}
+    </Tag>
   )
 }

@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {classifyChange, describeChange, isChanged, statusGlyphs, statusParts} from '@githubnext/projections-renderer-kit'
-import {Icon, ValueChange, useSelectControl} from '@githubnext/projections-renderer-kit/react'
+import {Icon, ValueChange, useDrawnItem, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import {interpretationIcons, interpretationText, type Item} from './model.js'
 import {warnings} from './prose.js'
 import {emphasisStyle, markOf, runAttributes, type Frame, type Run} from './frame.js'
@@ -136,6 +136,7 @@ export function Row({
   main,
   cells,
   as = 'li',
+  presentsChanges = false,
 }: {
   item: Item
   frame: Frame
@@ -150,8 +151,12 @@ export function Row({
   main: ReactNode
   cells?: ReactNode
   as?: 'div' | 'li'
+  /** Its chips draw a change (`chipsChange`), which the row is read with. */
+  presentsChanges?: boolean
 }) {
   const selectControl = useSelectControl()
+  // Each row is one thing drawn, a change when its item changed or it presents one.
+  useDrawnItem(isChanged(item.row) || presentsChanges)
   const strength = frame.strength(item)
   const selected = frame.props.selectedId === item.row.id
   const mark = regionFill ? undefined : markOf(item, frame, inherited)

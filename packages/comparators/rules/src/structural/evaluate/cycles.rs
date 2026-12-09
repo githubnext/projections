@@ -13,14 +13,11 @@ impl Subject<'_> {
         for (members, indexes) in self.components(&selected) {
             let ids: Vec<String> = members.iter().map(|&member| self.entity_id(member).to_owned()).collect();
             let keys = json!({"members": ids});
-            let message = if ids.len() == 1 {
-                format!("{} relates to itself ({}).", code(&ids[0]), rule.id)
+            let names: Vec<String> = members.iter().map(|&member| code(self.entity_name(member))).collect();
+            let message = if names.len() == 1 {
+                format!("{} relates to itself ({}).", names[0], rule.id)
             } else {
-                format!(
-                    "{} form a cycle ({}).",
-                    and_list(&ids.iter().map(|id| code(id)).collect::<Vec<_>>()),
-                    rule.id
-                )
+                format!("{} form a cycle ({}).", and_list(&names), rule.id)
             };
             let message = self.custom_message(rule, &keys, &[], message)?;
             evaluation.violations.push(Violation {

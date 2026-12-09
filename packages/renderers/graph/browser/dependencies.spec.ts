@@ -20,6 +20,10 @@ test('dependency graphs lay out left to right, roots first, with transitive pack
   await expect(frame.locator('[data-entity-id="workspace:@shop/api"]')).toBeVisible()
   await expect(frame.locator('[data-entity-id="package:express"]')).toBeVisible()
   await expect(frame.locator('[data-entity-id="package:body-parser"]')).toHaveCount(0)
+  // A relationship is named by its ends and kind, then its own label (a version range), never by the range alone.
+  await expect(
+    frame.getByRole('button', {name: 'Inspect relationship @shop/api → express (dependencies), 5.1.0', exact: true}),
+  ).toHaveCount(1)
   const summary = frame.locator('[data-graph-synthetic="transitive:package:express"]')
   await expect(summary).toContainText(/\d+ more packages/u)
   await expect(summary).toHaveAttribute('aria-label', /^Show \d+ transitive packages of express$/u)
@@ -270,6 +274,57 @@ test('a NuGet library with one target framework and long package names opens fit
       expect(box.x + box.width).toBeLessThanOrEqual(surface.x + surface.width)
       expect(box.y + box.height).toBeLessThanOrEqual(surface.y + surface.height)
     }
+  }
+})
+
+test('a NuGet diff of long dotted package names fits a 588px stage across, its text at the floor or larger', async ({page}) => {
+  // The gallery's package-dependencies example in its stage at a 1280px window: three columns of cards (the project,
+  // its packages, their folded transitive changes). The diff's cards share the width a long name's two wrapped lines
+  // need (`labelLines`), as the other modes' do, not the widest card's, so the drawing fits across at the text floor.
+  const workbench = {
+    before: fixture('nuget-workbench-before'),
+    after: fixture('nuget-workbench-after'),
+  }
+  await page.setViewportSize({width: 800, height: 700})
+  const presentations = [
+    {comparisonMode: 'diff', progress: 1},
+    {comparisonMode: 'animated', progress: 0},
+    {comparisonMode: 'animated', progress: 1},
+  ] as const
+  for (const {comparisonMode, progress} of presentations) {
+    const where = `${comparisonMode} at ${progress}`
+    const renderer = await openRenderer(page, {
+      renderer: 'dependencies',
+      ...workbench,
+      comparisonMode,
+      progress,
+      width: 588,
+      height: 640,
+    })
+    await renderer.measure('settle')
+    const {canvases} = await renderer.measure<{
+      canvases: {
+        zoom: number
+        scrolls: boolean
+        outside: string[]
+        smallestText: number | null
+      }[]
+    }>('opening')
+    expect(
+      canvases.map(({zoom, scrolls, outside}) => ({
+        zoom,
+        scrolls,
+        outside,
+      })),
+      where,
+    ).toEqual([{zoom: 1, scrolls: false, outside: []}])
+    expect(canvases[0]?.smallestText, where).toBeGreaterThanOrEqual(7.95)
+    // The long name still shows whole, wrapped after its dots.
+    const label = renderer.frame.locator(
+      '[data-entity-id="nuget-library:Workbench.Storage:net9.0:microsoft.extensions.logging.abstractions"] .node-label',
+    )
+    await expect(label.first()).toBeVisible()
+    expect((await label.allTextContents()).join(''), where).toBe('Microsoft.Extensions.Logging.Abstractions')
   }
 })
 

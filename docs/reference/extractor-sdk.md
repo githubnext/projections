@@ -170,6 +170,14 @@ pub fn globs(value: Option<&Value>, label: &str) -> Result<Vec<Regex>>
 pub fn input<'a>(definition: &'a Value, name: &str, fallback: Option<&'a str>) -> Result<&'a str>
 ```
 
+### `json_pointer`
+
+```rust
+pub fn json_pointer(keys: &[&str]) -> String
+```
+
+The JSON pointer of the value `keys` lead to from a document's top: `["dependencies", "a/b"]` is `/dependencies/a~1b`.
+
 ### `key`
 
 ```rust
@@ -795,6 +803,25 @@ One tool run: what `Context::run` hands to the tool runner.
 | `environment` | `pub environment: &'a BTreeMap<String, String>` |  |
 | `max_stdout` | `pub max_stdout: usize` | The most the tool may write to stdout: `Context::max_tool_output`. |
 | `stdin` | `pub stdin: Option<&'a str>` |  |
+
+### `KeyLines`
+
+```rust
+pub struct KeyLines(_)
+```
+
+The 1-based line each mapping key of a document is written on, by the JSON
+pointer of the value it names (`/dependencies/react`, `/paths/~1pets/get`).
+Of keys that read as the same JSON key (YAML's `1` and `'1'`, or a key JSON
+repeats), the last is kept, as the parsers keep its value. Keys an alias
+replays have no line of their own, and neither do array items.
+
+| Member | Signature | Description |
+|---|---|---|
+| `json` | `pub fn json(source: &str) -> Self` | The keys of a JSON document. |
+| `line` | `pub fn line(&self, pointer: &str) -> Option<usize>` | The line of the key naming the value at `pointer`, if the document writes one. |
+| `nearest` | `pub fn nearest(&self, pointer: &str) -> Option<usize>` | The line of the nearest key on `pointer`: its own, else its closest enclosing key's. For a value the document doesn't write where the pointer says (one a `$ref` or a merge brings in), the line of what holds it. |
+| `yaml` | `pub fn yaml(source: &str) -> Self` | The keys of a YAML document (the first, of a stream with several). |
 
 ### `Output`
 

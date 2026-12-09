@@ -281,9 +281,13 @@ transparent outside its corners; `frame=none` the stage alone, edge to edge;
 the summary bar as bands below it, for sweep thumbnails. It validates the
 document with the shared engine first, and presents the CLI's comparison rather
 than computing one. When every pane has acknowledged painting what was asked and
-fonts are loaded it sets `<html data-projections-snapshot="ready">`; a renderer
-that is missing, stops, reports an error or lacks the requested mode sets
-`"failed"` and `data-projections-snapshot-error` instead.
+fonts are loaded it sets `<html data-projections-snapshot="ready">`, with
+`data-projections-snapshot-drawn` holding `{"items", "changes"}`, how much the
+picture draws (the largest pane's `drawn` report), when its renderer says; a
+renderer that is missing, stops, reports an error or lacks the requested mode
+sets `"failed"` and `data-projections-snapshot-error` instead.
+`projections adopt` reads the drawn size this way to judge whether a change is
+legible enough to bookmark.
 
 ## Offline artifacts
 

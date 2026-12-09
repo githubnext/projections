@@ -1,6 +1,7 @@
 // Pure helpers for the Projections GitHub Action. No dependencies; Node 20 or later.
 import {createHash} from 'node:crypto'
 import {extractionPresence, extractionSize} from './presence.mjs'
+import {proseSpans} from './prose.mjs'
 import {verificationMarkdown, withVerification} from './verification.mjs'
 
 export const artifactManifest = 'projections.artifact.json'
@@ -51,10 +52,31 @@ export function eventSubject(eventName, event, ref, {sha} = {}) {
 
 /**
  * The CLI arguments for a subject, as argv (never a shell string): every projection of the commit the job checked
- * out, extracted in place (`--in-place`), so extractors read what the job installed and built.
+ * out, extracted in place (`--in-place`), so extractors read what the job installed and built, and, with `sarif`, its
+ * structural verification written there as SARIF.
  */
-export function cliArguments(subject, {trust, output}) {
-  return ['show', '--all', subject.revision, '--json', '--output', output, ...(trust ? ['--trust'] : []), '--in-place']
+export function cliArguments(subject, {trust, output, sarif}) {
+  return [
+    'show',
+    '--all',
+    subject.revision,
+    '--json',
+    '--output',
+    output,
+    ...(trust ? ['--trust'] : []),
+    '--in-place',
+    ...(sarif ? ['--sarif', sarif] : []),
+  ]
+}
+
+/**
+ * Whether this run uploads its structural verification to code scanning: when the `sarif` input asks, except from a
+ * pull request from a fork, whose token can't upload. (The Action runs on push and pull_request only: `eventSubject`
+ * refuses the rest, merge groups included.) `repository` is the workflow's (`GITHUB_REPOSITORY`).
+ */
+export function uploadsSarif(requested, eventName, event, repository) {
+  if (!requested) return false
+  return eventName !== 'pull_request' || event?.pull_request?.head?.repo?.full_name === repository
 }
 
 const truncate = (value, length) => (value.length <= length ? value : `${value.slice(0, length - 1)}…`)
@@ -159,12 +181,32 @@ export const commentLimit = 60000
 // Repository text (titles, labels, summaries, diagnostics) is untrusted: it is escaped so it can't add markup,
 // links or images, and a word joiner after each @ keeps it from mentioning anyone.
 const unmention = value => String(value ?? '').replaceAll('@', '@\u2060')
-const oneLine = value => unmention(value).replaceAll(/\s+/gu, ' ').trim()
+const collapsed = value =>
+  String(value ?? '')
+    .replaceAll(/\s+/gu, ' ')
+    .trim()
+const oneLine = value => collapsed(unmention(value))
+/** Text, already on one line, as inline Markdown that adds no markup. */
+const escaped = text => text.replaceAll(/[\\\x60*_{}[\]<>()#+!|~]/gu, '\\$&').replaceAll('&', '&amp;')
 /** Inline Markdown text. */
-const plain = value =>
-  oneLine(value)
-    .replaceAll(/[\\\x60*_{}[\]<>()#+!|~]/gu, '\\$&')
-    .replaceAll('&', '&amp;')
+const plain = value => escaped(oneLine(value))
+/** Prose spans with each run of adjacent code spans joined into one. */
+const joinedCode = spans =>
+  spans.reduce((joined, span) => {
+    const last = joined.at(-1)
+    if (last?.code && span.code) last.text += span.text
+    else joined.push({...span})
+    return joined
+  }, [])
+/**
+ * Prose (text the CLI writes, which marks inline code with backticks) as inline Markdown: its code as code spans, the
+ * rest escaped as `plain` escapes it, so the backticks format code rather than show. Adjacent code runs become one
+ * span: two spans side by side would run their fences together, and a backtick inside one could close the other.
+ */
+const prose = value =>
+  joinedCode(proseSpans(collapsed(value)))
+    .map(span => (span.code ? code(span.text) : escaped(unmention(span.text))))
+    .join('')
 /** HTML text, for <summary>. */
 const html = value =>
   oneLine(value).replaceAll(/[&<>"']/gu, character => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[character])
@@ -181,10 +223,10 @@ const short = sha => code(String(sha ?? '').slice(0, 7))
 /** A projection's one-line result and its details: an extraction's size, or why it failed or wasn't produced. */
 function projectionDetails(entry, document) {
   if (entry.status === 'error' || entry.status === 'not-produced') {
-    const lines = (entry.diagnostics ?? []).map(item => `- ${code(item.code)}: ${plain(item.message)}`)
+    const lines = (entry.diagnostics ?? []).map(item => `- ${code(item.code)}: ${prose(item.message)}`)
     return {result: entry.status === 'error' ? 'failed' : 'not produced', lines}
   }
-  const noticeLines = (entry.notices ?? []).map(notice => `> ${plain(notice)}`)
+  const noticeLines = (entry.notices ?? []).map(notice => `> ${prose(notice)}`)
   const extraction = document?.extraction
   const size = !extraction ? 'extracted' : extractionPresence(extraction) === 'absent' ? 'not at this revision' : extractionSize(extraction)
   return {result: size, lines: noticeLines}
@@ -248,7 +290,7 @@ export function summaryMarkdown(manifest, documents, options = {}) {
           '',
           `Find the built-in projections that apply to this repository with ${code('projections explore')}, or make one with ${code('projections init <id>')}.`,
         ]),
-    ...verificationMarkdown(manifest, verifications, {text: plain, code}),
+    ...verificationMarkdown(manifest, verifications, {text: plain, prose, code}),
   ]
   const revision = subject.revision.slice(0, 12)
   const compare =

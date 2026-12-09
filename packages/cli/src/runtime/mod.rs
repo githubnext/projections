@@ -12,6 +12,7 @@ mod diagnostics;
 mod document;
 mod entries;
 mod environment;
+mod evidence_files;
 mod extract;
 mod files_access;
 mod freshness;
@@ -28,12 +29,13 @@ mod portable;
 pub(crate) mod process;
 mod revision;
 pub mod sizes;
+mod stale_outputs;
 mod temporary;
 mod unprepared;
 mod upstream;
 mod verify;
 
-pub use batch::{DefinitionChoice, batch_document};
+pub use batch::{DefinitionChoice, FoundRules, batch_document};
 pub use build_outputs::matching as build_output_files;
 pub use capture::UnmaterializablePaths;
 pub use compare::{Compared, DefinitionSource, Sides, changed, parse_range, short};
@@ -46,7 +48,7 @@ pub(crate) use install_report::unavailable_for;
 pub use install_report::{InstallFailure, install_notices};
 pub use process::{ProcessFailure, which, which_in};
 pub use revision::read_regular;
-pub use verify::{RulesSource, Verify, canonical_inputs, record, rules_paths, test as test_rules, verify};
+pub use verify::{RulesSource, UnreadableRules, Verify, canonical_inputs, record, rules_paths, test as test_rules, verify};
 
 use std::{
     collections::BTreeMap,

@@ -224,6 +224,9 @@ impl Runner {
                 missing.join(", ")
             )));
         }
+        if placement.mode == "in-place" {
+            self.current_build_outputs(&root, &revision, &files)?;
+        }
         if let Some(scope) = effective_scope(definition)
             && let Some(outside) = files.iter().find(|file| !projections_extractor_sdk::within(&scope, file))
         {

@@ -2,7 +2,7 @@ import {useCallback, useEffect, useMemo, useState, type CSSProperties, type Reac
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererControl, RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
-import {changeMark, foldList, listCap, statusParts, type ChangesScope, type Folded} from '@githubnext/projections-renderer-kit'
+import {changeMark, foldList, isChanged, listCap, statusParts, type ChangesScope, type Folded} from '@githubnext/projections-renderer-kit'
 import {
   BreakableText,
   ChangeFooter,
@@ -13,6 +13,7 @@ import {
   Notice,
   Prose,
   type RendererProps,
+  useDrawnItem,
   useSelectControl,
 } from '@githubnext/projections-renderer-kit/react'
 import {comparisonNames, comparisonRows, compactRows, declarationLimit, declarationNoun, limitEntries, revisionRows} from './model.js'
@@ -94,6 +95,8 @@ function Declaration({
   children: ReactNode
 }) {
   const selectControl = useSelectControl()
+  // A declaration is one thing the list draws, a change when it changed.
+  useDrawnItem(isChanged(row))
   const classified = compatibility?.changes.get(row.id)
   const relabelled = previous && previous.label !== entity.label
   const shown = previous ? [previous, entity] : [entity]

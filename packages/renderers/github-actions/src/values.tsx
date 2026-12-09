@@ -16,6 +16,8 @@ export interface Frame {
   comparing: boolean
   /** A change's emphasis in this frame: 0 at the endpoints, with highlighting off, and for unchanged items. */
   strength: (row: EntityChange<Entity>) => number
+  /** The cards a changed link the side draws starts or ends at (`changedLinkEnds`). */
+  joined?: ReadonlySet<string>
 }
 
 /** A mark as this frame shows it: the diff marks everything; a side-by-side pane only its side's (`paneChange`). */

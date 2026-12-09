@@ -4,6 +4,7 @@ import type {ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {changeMark} from '../diff/model.js'
 import {isChanged} from '../emphasis.js'
+import {useDrawnItem} from './drawn-report.js'
 import {sortedVersion, type TableRow, type TableValue} from '../table.js'
 import {toneAttributes, type Tone} from '../tone.js'
 import {ChangeStatus} from './components.js'
@@ -63,6 +64,8 @@ export function Row<T>({
   const item = diff ? sortedVersion(row) : (row[side] ?? sortedVersion(row))
   // An entering or leaving row keeps its slot, fading in or out with its step.
   const presence = diff || (row.before !== undefined && row.after !== undefined) ? 1 : row.after !== undefined ? progress : 1 - progress
+  // A row absent from the revision shown (wholly faded out) isn't drawn.
+  useDrawnItem(changed, presence > 0)
   const struck = marked && row.status === 'removed'
   const style = {'--emphasis': emphasis, ...(presence < 1 ? {opacity: Math.max(0, presence)} : {})}
   // A row absent from the revision shown keeps its slot but is out of the tab order and the accessibility tree.

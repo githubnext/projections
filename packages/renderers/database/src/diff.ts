@@ -8,6 +8,7 @@ import type {MeasureText, TextChrome, TextRole, TextArea} from './text.js'
 import type {FrameColumn, FrameTable, FrameTag, SchemaFrame} from './frame.js'
 import {baseType} from './types.js'
 import {rowShows} from './change-lines.js'
+import {listChangeText} from './list-change.js'
 import {analyse, type Analysis} from './diff-states.js'
 import {diffLinks} from './diff-links.js'
 import {roleSource} from './role-lines.js'
@@ -59,6 +60,7 @@ function addChangeSlots({rows, union, lines}: Analysis) {
             word: line.word,
             before: line.before,
             after: rowShows(line, value => shown.includes(value)) ? undefined : line.after,
+            ...(line.list ? {list: listChangeText(line.list).text} : {}),
           })
         })
         return [id, ...found.map((_, index) => lineSlot(id, index))]

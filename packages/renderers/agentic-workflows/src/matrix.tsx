@@ -9,6 +9,7 @@ import {
   useSelectControl,
   ValueChange,
   ValueList,
+  useDrawnItem,
   type ValueItem,
 } from '@githubnext/projections-renderer-kit/react'
 import {changeMark, classifyChange, isChanged, plainProse} from '@githubnext/projections-renderer-kit'
@@ -94,6 +95,8 @@ function Row({item, view, frame, group}: {item: WorkflowItem; view: AgenticModel
   const cellChanges = view.categories.some(category =>
     category.columns.some(column => ['added', 'removed'].includes(cell(item, category, column, frame))),
   )
+  // A workflow's row is one thing the matrix draws, a change when the workflow or its capabilities changed.
+  useDrawnItem(isChanged(item.row) || cellChanges)
   return (
     <tr
       className={`aw-matrix-workflow${selected ? ' selected' : ''}`}
@@ -140,6 +143,9 @@ function GroupRow({group, span, frame}: {group: GroupView; span: number; frame: 
   const selectControl = useSelectControl()
   const row = group.row
   const selected = frame.props.selectedId === row?.id
+  // A heading that presents a group entity is one thing the matrix draws, a change when the group changed; one that only
+  // titles the workflows no group holds isn't.
+  useDrawnItem(row !== undefined && isChanged(row), row !== undefined)
   return (
     <tr className="aw-matrix-group" {...(row ? {'data-entity-id': row.id} : {})}>
       <th scope="rowgroup" colSpan={span} className="aw-matrix-group-title">

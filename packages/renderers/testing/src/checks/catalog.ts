@@ -73,6 +73,7 @@ export const checkTitles: Record<CheckId, string> = {
   rings: "Rings on the item's own edge",
   legend: 'Legend drawn by the host',
   summary: 'Summary counts and facts match the documents',
+  'drawn-reported': 'Says what it draws with every paint',
   'phone-overflow': 'No horizontal overflow at phone width',
   'stage-overflow': 'No horizontal overflow at desktop and gallery widths',
   selection: 'Selection round trip',
@@ -100,6 +101,7 @@ export const checkTitles: Record<CheckId, string> = {
   'subject-icons': 'Subject icons beside their words, never in rows',
   'label-lines': "Names on their value's first line",
   'link-routes': 'Links routed around cards',
+  'link-craft': 'Links clear of boundaries, with room for their arrowheads',
   touching: 'Nothing touches',
   'repeated-headers': "Cells don't repeat their headings",
   'status-bands': 'Card status in a footer band',
@@ -131,6 +133,8 @@ export const checkDescriptions: Record<CheckId, string> = {
     "Hover, selection and keyboard focus ring each unit as styling on its own element (an outline inside an HTML unit, the stroke of an SVG unit's data-projections-edge shape), and the unit owns the item's visible edge: no wrapper around it, no edge outside its box, no positioned descendant over its ring, no second edge, no ring of the renderer's own. Each failure names the fix. Checked in the default mode and the diff.",
   legend:
     'The renderer draws no legend in its frame; the legend it sends the host describes the whole document, so it is the same at every progress.',
+  'drawn-reported':
+    "Before it acknowledges painting a document, the renderer says what it draws (the renderer message `drawn`): the cards, rows, groups and bands it lays out after its folds and the Changes scope, and how many of them it draws as changes. Hosts and tools judge whether a picture can be read by it, never by counting what is on the page. Whether what it reports matches its picture is the renderer's to test: a view that aggregates (a chart of line kinds over languages) can rightly draw no change for a comparison that has some. Kit renderers report the kit's cards, tables, groups and folds; a renderer reports what it lays out otherwise with the kit's `useDrawnPart`, or the SDK's `client.drawn`.",
   summary:
     "When the renderer sends a summary for the host's summary bar, each count figure's count (and, in a comparison, its added, removed and modified counts) is the documents' own for its kind: the extraction's items, or the after revision's and the comparison's changes. A fact figure's count is the renderer's, but every item ID it filters to exists, one extraction's facts have no changes, and what a fact counts as added or modified is part of its count. The summary describes the whole document, so it is the same at every progress.",
   'phone-overflow': 'At phone width the renderer document never scrolls sideways.',
@@ -194,6 +198,16 @@ export const checkDescriptions: Record<CheckId, string> = {
     "A name in a description list (a `dt`, as the kit's `Field` and `Fact` draw theirs) drawn beside its value (the `dd` after it) is on the value's first line: where the value wraps, its name lines up with where it starts, never with a later line, which would read as the value of the row above. Compared by the middle of their first characters, within half a character's height; a value drawn under its name is passed by. Checked where `text-breaks` is.",
   'link-routes':
     'Every link a renderer routes between cards (marked data-projections-route, as the kit\'s graph canvas marks every relationship it draws) goes around the cards in its way. When no route around them exists, the renderer draws the one that overlaps them least and marks it data-projections-route="crossing", naming the cards in data-projections-route-crosses, and this check reports it. Checked at full width in the diff and at the end of the animation; skipped for a renderer that routes no links.',
+  'link-craft':
+    'Every link a renderer routes between cards (data-projections-route) runs straight for at least 8px into its ' +
+    'arrowhead, so it never bends right behind the head, and keeps clear of the boundaries round cards ' +
+    '(data-projections-surface="group", as the kit\'s graph canvas marks its modules and composed renderers mark the ' +
+    'boundaries they draw): it crosses an outline only to enter or leave the boundary, at least 8px behind its ' +
+    'arrowhead (so the head has room inside) and at least 12px from a corner; never runs along an outline (more than ' +
+    '12px within 8px of it); never crosses text the boundary draws of its own, such as its heading; and never passes ' +
+    "through a boundary that holds neither of its ends. The kit's routes keep these by construction (`arrowHeadLeadIn`, " +
+    "`boundaryGutter`, `boundaryPadding` and `routeBoxEdge`'s `boundaries`). Measured in the route's drawing units, at " +
+    'full width in the diff and at the end of the animation; skipped for a renderer that routes no links.',
   touching:
     "No two boxed values in a unit (chips, pills, tags: a box about a line tall around text, edged on all four sides or a rounded fill) face each other with less than 1.5px between them, or overlap, and none sits less than 1.5px inside the frame of the unit holding it (a card edged on all four sides, or filled and rounded): inset chips from a card's border. Keep the kit's spacing between chips. A pair of value-change pills and word highlights in a change's hue may abut. Checked at full width and at phone width in the diff (or the extraction).",
   'repeated-headers':

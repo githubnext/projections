@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import {
   comparisonModel,
   createGraphTransition,
+  changedEnds,
+  drawnSize,
+  drawsChange,
   extractionModel,
   foldMassChanges,
   foldMassSteps,
@@ -10,6 +13,7 @@ import {
   kindNoun,
   massFoldMinimum,
   scheduleSteps,
+  totalDrawn,
 } from '../dist/index.js'
 import {compare} from './engine.mjs'
 
@@ -296,4 +300,57 @@ test("each fold lays out as a card of its own, as the graph canvas draws two par
     assert.equal(folding.folds.size, count)
     for (const id of folding.folds.keys()) assert.equal(drawn.filter(each => each === id).length, 1, id)
   }
+})
+
+test("a picture's drawn size counts the fold that stands for many items once, not what it folds", () => {
+  // Unfolded, every removed table and column is a change of its own.
+  assert.deepEqual(drawnSize(model.entities), {items: 31, changes: 28})
+  // Folded, the fourteen tables and their columns are one card in the removed style.
+  const {model: folded} = foldMassChanges(model)
+  assert.deepEqual(drawnSize(folded.entities), {items: 4, changes: 1})
+  // An unchanged card holding changes folded into it is drawn as one; each row counts once.
+  const rows = [
+    {id: 'web', status: 'unchanged'},
+    {id: 'web', status: 'unchanged'},
+    {id: 'react', status: 'modified'},
+    {id: 'lodash', status: 'unchanged', renamed: true},
+  ]
+  assert.deepEqual(
+    drawnSize(rows, id => id === 'web'),
+    {items: 3, changes: 3},
+  )
+  assert.deepEqual(drawnSize(rows), {items: 3, changes: 2})
+  assert.deepEqual(
+    totalDrawn([
+      {items: 3, changes: 2},
+      {items: 4, changes: 1},
+    ]),
+    {items: 7, changes: 3},
+  )
+  assert.deepEqual(totalDrawn([]), {items: 0, changes: 0})
+})
+
+test('a kit primitive is drawn as a change when its change or its diff mark is one, or it holds changes', () => {
+  assert.equal(drawsChange(undefined), false)
+  assert.equal(drawsChange({status: 'unchanged'}), false)
+  assert.equal(drawsChange({status: 'unchanged', renamed: true}), true)
+  assert.equal(drawsChange({status: 'added'}), true)
+  assert.equal(drawsChange(undefined, 'removed'), true)
+  assert.equal(drawsChange(undefined, 'unchanged'), false)
+  assert.equal(drawsChange({status: 'unchanged'}, undefined, true), true)
+})
+
+test('the items a changed relationship joins carry its change, so a picture that only rewires its items draws changes', () => {
+  const links = [
+    {id: 'a>b', status: 'added', fromId: 'a', toId: 'b'},
+    {id: 'b>c', status: 'unchanged', fromId: 'b', toId: 'c'},
+    {id: 'c>d', status: 'unchanged', renamed: true, fromId: 'c', toId: 'd'},
+  ]
+  assert.deepEqual([...changedEnds(links)].toSorted(), ['a', 'b', 'c', 'd'])
+  const ends = changedEnds(links.slice(0, 2))
+  const cards = ['a', 'b', 'c'].map(id => ({id, status: 'unchanged'}))
+  assert.deepEqual(
+    drawnSize(cards, id => ends.has(id)),
+    {items: 3, changes: 2},
+  )
 })

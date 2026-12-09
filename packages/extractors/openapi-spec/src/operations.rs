@@ -6,7 +6,8 @@
 
 use crate::document::Document;
 use crate::messages::{body, located_text, parameters, responses};
-use crate::{attributes, evidence, headers, id_part, security};
+use crate::{attributes, headers, id_part, security};
+use projections_extractor_sdk::json_pointer;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -15,6 +16,8 @@ const METHODS: [&str; 8] = ["get", "put", "post", "delete", "options", "head", "
 
 /// One operation: its path item's key and the method under it.
 pub struct Operation<'a> {
+    /// `paths`, or `webhooks` for a webhook.
+    pub container: &'a str,
     /// A path (`/pets/{petId}`) or, for a webhook, its name.
     pub key: &'a str,
     pub webhook: bool,
@@ -63,6 +66,7 @@ pub fn operations(document: &Document, source: &str) -> Vec<Value> {
             for method in METHODS {
                 if let Some(operation) = item.get(method).filter(|operation| operation.is_object()) {
                     found.push(Operation {
+                        container,
                         key,
                         webhook,
                         method,
@@ -132,7 +136,7 @@ fn entity(document: &Document, operation: &Operation, id: String, source: &str) 
         "label": operation.label(),
         "confidence": "authoritative",
         "data": data,
-        "evidence": evidence(source),
+        "evidence": document.evidence(source, &json_pointer(&[operation.container, operation.key, operation.method])),
     })
 }
 

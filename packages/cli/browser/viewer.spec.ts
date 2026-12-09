@@ -410,6 +410,42 @@ test('at a canvas width, the header text is whole and centred', async ({page}) =
   }
 })
 
+test('no band of chrome shows without content, and the frame stands on the surface it paints', async ({page}) => {
+  await openCanvas(page)
+  expect((await control('control/show', {mode: 'diff'})).status).toBe(200)
+  await expect(page.locator('.ph-frame-host')).toHaveAttribute('data-renderer-status', 'ready')
+  /** A background as sRGB channels and alpha, resolved by painting it, so any CSS color syntax compares equal. */
+  const painted = (element: Element) => {
+    const context = document.createElement('canvas').getContext('2d', {willReadFrequently: true})
+    if (!context) throw new Error('No 2D canvas to resolve colors with')
+    context.clearRect(0, 0, 1, 1)
+    context.fillStyle = getComputedStyle(element).backgroundColor
+    context.fillRect(0, 0, 1, 1)
+    return Array.from(context.getImageData(0, 0, 1, 1).data).join(',')
+  }
+  const bands = await page.locator('.ph').evaluate(view => {
+    const shows = (element: Element) => element.getBoundingClientRect().height > 0 && getComputedStyle(element).display !== 'none'
+    const stacked = [...view.children].filter(shows)
+    const workspace = stacked.find(band => band.classList.contains('ph-workspace'))
+    const above = stacked.slice(0, workspace ? stacked.indexOf(workspace) : stacked.length)
+    return {
+      // A band the view stacks (toolbar, banner, notices) that takes room but holds nothing that shows.
+      empty: stacked.filter(band => !band.textContent.trim() && ![...band.querySelectorAll('*')].some(shows)).map(band => band.className),
+      bottom: Math.max(...above.map(band => band.getBoundingClientRect().bottom)),
+    }
+  })
+  expect(bands.empty).toEqual([])
+  // The stage starts where the last band above it (the toolbar, or a notice under it) ends: no strip between them.
+  const host = page.locator('.ph-frame-host')
+  expect(await host.evaluate(element => element.getBoundingClientRect().top)).toBeCloseTo(bands.bottom, 0)
+  // The frame's host and the renderer's document are one surface (the frame between them paints it or lets it show), so
+  // no strip of another shows at the frame's edges.
+  const frame = page.locator('.ph-frame')
+  const field = await frame.contentFrame().locator('body').evaluate(painted)
+  expect(await host.evaluate(painted)).toBe(field)
+  expect([field, '0,0,0,0']).toContain(await frame.evaluate(painted))
+})
+
 test('the toolbar and stage lie flat, edge to edge, under the header, and the summary floats at the foot', async ({page}) => {
   await openCanvas(page)
   expect((await control('control/show', {mode: 'diff'})).status).toBe(200)

@@ -8,18 +8,29 @@ import {createRoot} from 'react-dom/client'
 import {connectRings} from '@githubnext/projections-renderer-sdk/rings'
 import {ringFailures, ringNeutral} from '../../testing/src/measure/rings.js'
 import {coveredFrames} from '../../testing/src/measure/frames.js'
+import {stageInsets} from '../../testing/src/measure/stage-insets.js'
 import type {TableRow} from '../src/table.js'
 import {DataTable, type DataTableColumn} from '../src/react/data-table.js'
 import {CardGrid, ContentView, EntityCard, Group, Stack} from '../src/react/layout-components.js'
 import {Fold} from '../src/react/fold.js'
 import '../react.css'
 
-export type Composition = 'cards' | 'direct-cards' | 'selectable-cards' | 'folded-cards' | 'nested' | 'direct-nested' | 'padded-nested'
+export type Composition =
+  | 'cards'
+  | 'direct-cards'
+  | 'selectable-cards'
+  | 'folded-cards'
+  | 'nested'
+  | 'direct-nested'
+  | 'padded-nested'
+  | 'table-then-groups'
+  | 'table-then-direct-groups'
 
 declare global {
   var showGroups: (composition: Composition, width: number) => void
   var groupRing: (id: string, state: 'hover' | 'selected') => Promise<string[]>
   var groupFrames: () => ReturnType<typeof coveredFrames>
+  var groupInsets: () => ReturnType<typeof stageInsets>
   var groupUnits: () => string[]
   var groupUnreachable: () => {controls: number; missed: string[]}
 }
@@ -92,6 +103,13 @@ const methods = () => [
   method('rpc:ListOrders', 'ListOrders', h(CardGrid, {label: 'Calls', children: [card('service:ledger', 'Ledger.API', 'removed')]})),
 ]
 
+/** A table of bindings, unselectable, as the body of a group that more follows. */
+const bindingTable = () =>
+  h(DataTable<Binding>, {key: 'bindings', label: 'HTTP bindings', columns, rows: bindings, comparing: true, progress: 1, emphasis: () => 1})
+
+/** A padded group stacked or straight in another's body, after its table. */
+const trailing = (id: string) => h(Group, {key: id, title: id, level: 3, padded: true, children: 'GET /v1/orders'})
+
 const composed: Record<Composition, () => ReactElement> = {
   cards: () => h(Group, {title: 'Services', children: h(Stack, {children: cards()})}),
   // Cards straight in the group's body, no `Stack` between them.
@@ -122,6 +140,21 @@ const composed: Record<Composition, () => ReactElement> = {
   // Groups straight in the group's body, no `Stack` between them.
   'direct-nested': () => h(Group, {id: 'service:Orders', title: 'Orders', titleFont: 'code', onSelect: select, children: methods()}),
   'padded-nested': () => h(Group, {title: 'Orders', titleFont: 'code', padded: true, children: h(Stack, {gap: 2, children: methods()})}),
+  // A table as a selectable group's body, its edge the group's, then groups stacked after it, or straight in the body.
+  'table-then-groups': () =>
+    h(Group, {
+      id: 'service:Orders',
+      title: 'Orders',
+      onSelect: select,
+      children: [bindingTable(), h(Stack, {key: 'more', gap: 3, children: [trailing('Ledger'), trailing('Refunds')]})],
+    }),
+  'table-then-direct-groups': () =>
+    h(Group, {
+      id: 'service:Orders',
+      title: 'Orders',
+      onSelect: select,
+      children: [bindingTable(), trailing('Ledger'), trailing('Refunds')],
+    }),
 }
 
 globalThis.showGroups = (composition, width) => {
@@ -150,6 +183,8 @@ globalThis.groupRing = async (id, state) => {
 }
 
 globalThis.groupFrames = () => coveredFrames()
+
+globalThis.groupInsets = () => stageInsets()
 
 // Each item's control (a card's button, a selectable title, a table row's cell) that a click at its centre doesn't reach:
 // something drawn over it takes the click. Each is scrolled into view first: a point outside the viewport hits nothing.

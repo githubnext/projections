@@ -18,6 +18,7 @@ import {
   useCoveredPadding,
   useScrolledPadding,
   useFitScale,
+  useDrawnPart,
   useLegend,
   useOpeningFloor,
   useStageZoom,
@@ -56,6 +57,7 @@ import {
 import {DiffView, unitStatusParts} from './diff.js'
 import {LifetimePill, useTextAdvances} from './lifetime-pill.js'
 import {unitFacets} from './facets.js'
+import {transitionDrawn} from './drawn.js'
 import type {accepts} from './accepts.js'
 
 export {diLegend} from './card.js'
@@ -429,6 +431,7 @@ function TransitionView({
   const units = frame.units
   const shown = new Set(units.map(unit => unit.id))
   const links = frame.links.filter(link => shown.has(link.fromId) && shown.has(link.toId))
+  useDrawnPart(transitionDrawn(units, links))
   // Ringed: the hovered and selected IDs, and the card a ringed part (a registration, an implementation) belongs to.
   const ringed = [hoveredId, selectedId]
   ringed.push(...units.filter(unit => ringed.some(id => id !== null && unitParts(unit.unit).includes(id))).map(unit => unit.id))

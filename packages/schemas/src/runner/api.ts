@@ -148,14 +148,21 @@ export const PairSchema = Type.Object({
   error: Type.Optional(Type.String({description: "Why it can't be compared here, for example a ref that doesn't exist."})),
 })
 
+/** What a change's picture draws, as its renderer reported it when Adopt drew the change to measure it. */
+export const BookmarkDrawnSchema = Type.Object(
+  {items: Count, changes: Count},
+  {description: "What the change's picture draws (the renderer message `drawn`), when Adopt drew it to measure it."},
+)
+
 /** A change Adopt passed over for a bookmark because its picture would be too large to read. */
 export const BookmarkSkipSchema = Type.Object({
   projection: Type.String(),
   change: SweepChangeSchema,
   changes: Count,
+  drawn: Type.Optional(BookmarkDrawnSchema),
   reason: Type.Enum(['changes', 'steps', 'items'], {
     description:
-      'Which bound it exceeds: more changed items than Adopt bookmarks, more steps than `rendererLimits.steps`, or more drawn items than `rendererLimits.filterIds`.',
+      'Which bound it exceeds: more changes than a readable picture draws (those its picture draws, `drawn`, else the items its comparison changed), more steps than `rendererLimits.steps`, or more items than `rendererLimits.filterIds`.',
   }),
   message: Type.String(),
 })
@@ -166,7 +173,11 @@ export const AdoptResponseSchema = Type.Object({
   digest: Type.String({description: "The files' current contents, which writing must still find."}),
   written: Type.Boolean(),
   adopted: Type.Optional(Type.Array(Type.String())),
-  bookmarked: Type.Optional(Type.Array(Type.Object({id: Type.String(), projection: Type.String(), change: SweepChangeSchema}))),
+  bookmarked: Type.Optional(
+    Type.Array(
+      Type.Object({id: Type.String(), projection: Type.String(), change: SweepChangeSchema, drawn: Type.Optional(BookmarkDrawnSchema)}),
+    ),
+  ),
   skipped: Type.Optional(Type.Array(BookmarkSkipSchema)),
 })
 

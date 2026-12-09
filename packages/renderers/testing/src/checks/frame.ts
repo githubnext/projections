@@ -1,6 +1,7 @@
 // The checks of what a renderer draws in its frame: legend, summary, layout, insets, opening and identifiers.
 import type {Checks} from './support.js'
 import {contentChecks} from './frame/content.js'
+import {drawnChecks} from './frame/drawn.js'
 import {insetChecks} from './frame/insets.js'
 import {openingChecks} from './frame/opening.js'
 import {routeChecks} from './frame/routes.js'
@@ -18,4 +19,6 @@ export const frameChecks: Pick<
   | 'opens-fitted'
   | 'identifiers'
   | 'link-routes'
-> = {...contentChecks, ...insetChecks, ...summaryChecks, ...openingChecks, ...routeChecks}
+  | 'drawn-reported'
+  | 'link-craft'
+> = {...contentChecks, ...drawnChecks, ...insetChecks, ...summaryChecks, ...openingChecks, ...routeChecks}

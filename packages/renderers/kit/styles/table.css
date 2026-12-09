@@ -426,6 +426,22 @@
   border-bottom: 0;
   border-radius: var(--projections-radius) var(--projections-radius) 0 0;
 }
+/*
+ * Such a group has no edge of its own below the table, so a card or group it holds after the table (straight in its
+ * body or stacked there) has nothing to be set in from at the bottom: its bottom inset would only push the end of the
+ * group's content past its last edge, doubling the stage's own inset there (the `stage-insets` check).
+ */
+.pk .pk-group:has(> .pk-table-frame) > :is(.pk-entity-card, .pk-group):last-child,
+.pk .pk-group:has(> .pk-table-frame) > .pk-stack:last-child > :is(.pk-entity-card, .pk-group):last-child {
+  margin-bottom: 0;
+}
+/*
+ * There, it reaches the group's bottom edge, so a group stacked there sits under the outer group's paint, as one
+ * straight in its body does (layout.css): its frame would otherwise cover the outer group's ring along that edge.
+ */
+.pk .pk-group:has(> .pk-table-frame) > .pk-stack > .pk-group {
+  z-index: -1;
+}
 .pk .pk-group > .pk-table-frame,
 .pk .pk-group > .pk-table-frame > .pk-table-scroll {
   border-radius: 0 0 var(--projections-radius) var(--projections-radius);

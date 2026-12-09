@@ -106,8 +106,11 @@ tables as [build output](../../runner/execution.md#build-outputs):
 
 For Gradle, declare `build/reports/rewrite/datatables/**/*.csv`. Leave `tables`
 unset: the extractor finds the timestamped directory the run wrote. Each run
-adds another until the build directory is cleaned, so when there are several the
-extractor reads the newest. Set `tables` to read a different one.
+adds another until the build directory is cleaned, so when there are several
+timestamped runs in the same directory the extractor reads the newest; tables in
+directories under different parents fail, naming them. Set `tables` to read a
+different one. A build with several modules needs one run that covers them all
+(see [Multi-module builds](#multi-module-builds)).
 
 Projections reads declared build output wherever it extracts a commit in place:
 the commit a CI job checked out and built, or your working tree. Each file and
@@ -133,6 +136,24 @@ commit, and says when CI hasn't produced one yet (see
 git fetch origin <merge-commit-sha>
 projections compare --ci <merge-commit-sha>^1..<merge-commit-sha> -p test-api-usage
 ```
+
+### Multi-module builds
+
+Run the recipe once, from the directory the build starts in (the Maven reactor's
+root or the Gradle root project). That one run parses every module and writes
+one directory of tables covering them all, with each source file's path relative
+to the Git repository's root, so a definition anywhere in the repository reads
+them without setting [`root`](#options).
+
+Don't turn on rewrite-maven-plugin's `runPerSubmodule`. It runs the recipe once
+per module, and every run writes its own timestamped directory under the
+directory Maven started in, so only the newest would be read and it holds only
+the last module's tables. When the extractor finds sibling runs that cover
+different build modules (the modules their source files are in, or the build
+projects their dependencies are reported for), it fails with that explanation
+rather than reading part of the build. Separate runs of the whole build fail the
+same way when the newest no longer finds anything in a module an older one did;
+clean the build directory, or delete the older runs, and run the recipe again.
 
 ### Commit them
 
@@ -190,17 +211,20 @@ Unresolved types with no package are skipped and listed in
 | `detail` | Granularity: package (default, packages used per source file) or type (types drawn inside each package). |
 | `packages` | Array of package prefixes to include; default every package in the tables. |
 | `projects` | Map of build project names (DependenciesInUse's projectName) to module directories when a name differs from its directory. |
-| `root` | Project-relative directory where OpenRewrite ran (the tables' sourceFile paths are relative to it); default the project's own directory. |
-| `tables` | Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables, or the newest of several timestamped runs. |
+| `root` | Project-relative directory the tables' sourceFile paths are relative to; default the repository's root, which OpenRewrite's plugins and Moderne write them relative to. |
+| `tables` | Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables, or the newest of several timestamped runs in the same directory; directories elsewhere fail. |
 
 <!-- end generated: inputs -->
 
 - **`tables`:** reads CSV files directly inside each directory without recursing
-  into subdirectories. If you omit `tables`, the extractor looks for the single
-  directory containing files named after the tables, and fails if more than one
-  matches. When a revision doesn't have the paths named in `tables` (for
-  example, because it predates them), the extraction is empty and lists them as
-  missing inputs.
+  into subdirectories. If you omit `tables`, the extractor looks for the
+  directories containing files named after the tables. When there are several,
+  it reads the newest only if they are timestamped runs in the same directory
+  (`<timestamp>/`, as each recipe run writes them), and fails if they are under
+  different directories or the runs cover different build modules (see
+  [Multi-module builds](#multi-module-builds)). When a revision doesn't have the
+  paths named in `tables` (for example, because it predates them), the
+  extraction is empty and lists them as missing inputs.
 - **`detail`:** setting `type` draws each package as a boundary around the types
   used from it.
 - **`packages`:** prefixes match on package boundaries, so `["org.junit"]` keeps
@@ -211,11 +235,13 @@ Unresolved types with no package are skipped and listed in
   only one. If two modules share that directory name, or nothing matches, the
   project renders outside the modules and appears in
   `metadata.unplacedProjects`.
-- **`root`:** tells the extractor which directory OpenRewrite ran in, since the
-  tables' `sourceFile` paths are relative to it. The value is relative to the
-  project and defaults to the project's own directory. When a nested project
-  uses tables from a run at the repository root, set `"root": ".."` (one `..`
-  per level of nesting) so the paths are read relative to the project.
+- **`root`:** tells the extractor which directory the tables' `sourceFile` paths
+  are relative to. OpenRewrite's Maven and Gradle plugins, and Moderne's
+  exports, write them relative to the Git repository's root wherever the build
+  started, which is the default, so a definition in a subdirectory needs no
+  `root`. The value is relative to the project; set it only for tables whose
+  paths start elsewhere, such as `"root": "."` for paths relative to the
+  project.
 
 ## What a comparison shows
 

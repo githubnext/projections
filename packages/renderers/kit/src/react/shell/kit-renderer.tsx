@@ -6,6 +6,7 @@ import {AbsentDomain} from '../absent.js'
 import {NoChanges} from '../no-changes.js'
 import {RendererBoundary} from '../components.js'
 import {LegendContext} from '../legend-context.js'
+import {DrawnContext, useDrawnReport} from '../drawn-report.js'
 import {KindNouns, TouchedRows} from '../kind-nouns.js'
 import {isChanged} from '../../emphasis.js'
 import {kindNoun} from '../../summary.js'
@@ -37,7 +38,7 @@ import {
   usePaintAcknowledgement,
   useStepsReport,
 } from './reports.js'
-import {focusedIds, focusRequest} from '../../focus.js'
+import {focusContainers, focusedIds, focusRequest} from '../../focus.js'
 import {showsNoChanges} from '../../scope.js'
 import type {ComparisonModel} from '../../model.js'
 import {partOwners} from '../../scope-filter.js'
@@ -105,6 +106,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   )
   const reportLegend = useLegendReport(client)
   const reportSteps = useStepsReport(client)
+  const reportDrawn = useDrawnReport(client, init)
   // The renderer's words for its kinds: computed from the whole document when it gives `nounsOf`, so the summary bar's
   // words don't depend on whether the picture is drawn (`NoChanges`) or what the Changes scope shows.
   const documentNouns = useMemo((): SummaryNouns | undefined => {
@@ -175,7 +177,11 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   }, [model, onError])
   const focus = useMemo(() => focusRequest(init, filter), [init, filter])
   const focused = useMemo(() => focusedIds(resolved, focus, diff), [resolved, focus, diff])
-  useOpeningReveal(root, focused, resolved)
+  const containers = useMemo(
+    () => (focus?.id !== undefined && resolved ? focusContainers(resolved, focus.id) : undefined),
+    [resolved, focus],
+  )
+  useOpeningReveal(root, focused, resolved, containers)
 
   const presence = useMemo(
     () =>
@@ -306,7 +312,9 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
         <StageInsetBottom value={stageInsetBottom}>
           <Selectable value={selectable}>
             <HeldPane value={held}>
-              <DiffEmphasis value={diff || held ? highlighting : undefined}>{content()}</DiffEmphasis>
+              <DiffEmphasis value={diff || held ? highlighting : undefined}>
+                <DrawnContext value={reportDrawn}>{content()}</DrawnContext>
+              </DiffEmphasis>
             </HeldPane>
           </Selectable>
         </StageInsetBottom>

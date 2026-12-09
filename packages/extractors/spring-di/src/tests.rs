@@ -51,8 +51,11 @@ fn the_helper_is_first_party_java_source_using_only_the_jdk_and_the_applications
         let text = fs::read_to_string(helper.join(source)).unwrap();
         for line in text.lines().filter(|line| line.starts_with("import ")) {
             let name = line.trim_start_matches("import ").trim_start_matches("static ");
+            // The JDK's own packages (javax.sql is its java.sql module's) and the application's Spring.
             assert!(
-                name.starts_with("java.") || name.starts_with("org.springframework."),
+                ["java.", "javax.sql.", "org.springframework."]
+                    .iter()
+                    .any(|package| name.starts_with(package)),
                 "{source} imports {name}"
             );
         }
@@ -239,6 +242,64 @@ fn a_context_that_needs_a_missing_service_fails_with_the_limitation() {
         lines[2]
     );
     assert_eq!(lines[3], "null");
+}
+
+/// The helper's MissingSchema, compiled and run with the user's JDK: a context that reads a table its in-memory
+/// database doesn't have, where Hibernate's schema generation would create it, fails leading with the
+/// `inputs.properties` that turns schema generation on, which spring-di's own defaults turn off; any other failure is
+/// Spring's own.
+#[test]
+fn a_context_that_reads_a_table_its_in_memory_database_lacks_fails_naming_hibernates_schema_generation() {
+    use std::process::Command;
+    let java_home = std::env::var("JAVA_HOME").ok().filter(|home| !home.is_empty());
+    let jdk = |tool: &str| jdk_tool(java_home.as_deref(), tool, std::env::consts::EXE_SUFFIX);
+    let run = |command: &mut Command| {
+        let output = command
+            .output()
+            .unwrap_or_else(|error| panic!("A JDK (17 or newer) is required to check the Spring helper: {error}"));
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let output = std::env::temp_dir().join(format!("projections-spring-di-schema-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&output);
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    run(Command::new(jdk("javac"))
+        .args(["--release", RELEASE, "-d"])
+        .arg(&output)
+        .arg(manifest.join("helper/projections/spring/Constants.java"))
+        .arg(manifest.join("helper/projections/spring/MissingSchema.java"))
+        .arg(manifest.join("helper/projections/spring/DataSourceUrls.java"))
+        .arg(manifest.join("tests/MissingSchemaCheck.java")));
+    let printed = run(Command::new(jdk("java"))
+        .arg("-cp")
+        .arg(&output)
+        .arg("projections.spring.MissingSchemaCheck"));
+    let _ = fs::remove_dir_all(&output);
+    let action = "spring.jpa.properties.jakarta.persistence.schema-generation.database.action";
+    assert!(WITHOUT_SERVICES.contains(&(action, "none")), "spring-di turns {action} off");
+    let diagnosis = format!(
+        "com.example.App's application context reads a table its in-memory database doesn't have: spring-di starts the application without migrations, SQL scripts or Hibernate's schema generation, so the database starts empty. To let Hibernate create the tables of the application's entities, set inputs.properties {action} to create."
+    );
+    let lines: Vec<&str> = printed.lines().collect();
+    assert_eq!(lines.len(), 27, "{printed}");
+    // H2, Spring Boot's embedded database and Derby.
+    assert_eq!(lines[..3], [diagnosis.as_str(); 3]);
+    // The application's own DataSource, a pool connecting to a file-backed database, an unknown URL, a second data
+    // source that isn't in memory, none, JPA that isn't Spring Boot's, schema generation already on, an unknown
+    // database, HSQLDB and a failure that misses no table.
+    assert_eq!(lines[3..13], ["null"; 10]);
+    // A class the application lacks (NoClassDefFoundError), or an unresolvable placeholder, while reading the database.
+    assert_eq!(lines[13..15], ["null"; 2]);
+    // Data sources' URLs, by the getter each has; unknown when it throws or has none.
+    assert_eq!(
+        lines[15..19],
+        ["jdbc:h2:file:./trading", "jdbc:derby:memory:trading", "null", "null"]
+    );
+    // A pool connecting through a data source class of its own is unknown, whatever its URL; a known wrapper (Spring's
+    // embedded database, without a pool) is read through what it wraps, an unknown one isn't.
+    assert_eq!(lines[19..22], ["null", "jdbc:h2:mem:embedded", "null"]);
+    // Only Spring Boot's own JPA, started before the failure and not customized, generates the schema.
+    assert_eq!(lines[22..], ["true", "false", "false", "false", "false"]);
 }
 
 /// The helper's ClasspathNames, compiled and run with the user's JDK (no Spring and no build): the class loader's

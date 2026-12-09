@@ -1,13 +1,33 @@
 import {compareIds} from '@githubnext/projections-renderer-kit'
 import type {TextSizer} from './text.js'
 import {anchor, cardHeight, orderRanks, rowGeometry} from './geometry.js'
-import {schemaMetrics, type SchemaBox, type SchemaLayout, type SchemaModel, type SchemaPoint} from './schema.js'
+import {schemaMetrics, type SchemaBox, type SchemaLayout, type SchemaLink, type SchemaModel, type SchemaPoint} from './schema.js'
 
+/**
+ * What shares a lane in a stack's gutter (`laneAssignments`). `link`: each foreign key has a lane of its own. `target`:
+ * the foreign keys to one row (a principal's column, or its header) share one, a trunk from the topmost to the
+ * bottommost of them that each leaves on a branch of its own, into its own row, its own port and arrowhead at the
+ * target (`linkPortOffsets`). A large schema's keys mostly reference a few hub tables' keys, so its lanes are its
+ * targets, not its keys: a stack whose gutter one lane per key would make wider than its cards serves with target lanes
+ * (`layoutPlan`). Lanes are in the gutter, left of every card, so no trunk ever crosses one.
+ */
+export type LaneSharing = 'link' | 'target'
+
+/** The lane each link's group takes under `sharing`: its key for `link`, its target row for `target`. */
+function laneGroup(link: SchemaLink, sharing: LaneSharing): string {
+  return sharing === 'link' ? link.key : `${link.principal}\u0000${link.principalColumn ?? ''}`
+}
+
+/**
+ * Each link's lane in a stack's gutter, 0 nearest the cards: the links that share one (`LaneSharing`) span from the
+ * topmost of their rows to the bottommost, and spans that overlap take different lanes, the shortest nearest the cards.
+ */
 export function laneAssignments(
   model: SchemaModel,
   cardWidth: number,
   sizer: TextSizer,
   later?: ReadonlyMap<string, number>,
+  sharing: LaneSharing = 'link',
 ): Map<string, number> {
   let y = 0
   const boxes = new Map<string, SchemaBox>()
@@ -17,13 +37,15 @@ export function laneAssignments(
     boxes.set(table, {x: 0, y, width: 0, height})
     y += height + schemaMetrics.tableGap
   }
-  const spans = model.links
-    .map(link => {
-      const a = anchor(geometry, boxes.get(link.dependent)!, link.dependent, link.dependentColumn)
-      const b = anchor(geometry, boxes.get(link.principal)!, link.principal, link.principalColumn)
-      return {key: link.key, top: Math.min(a, b), bottom: Math.max(a, b)}
-    })
-    .toSorted((a, b) => a.bottom - a.top - (b.bottom - b.top) || compareIds(a.key, b.key))
+  const groups = new Map<string, {key: string; top: number; bottom: number}>()
+  for (const link of model.links) {
+    const a = anchor(geometry, boxes.get(link.dependent)!, link.dependent, link.dependentColumn)
+    const b = anchor(geometry, boxes.get(link.principal)!, link.principal, link.principalColumn)
+    const key = laneGroup(link, sharing)
+    const group = groups.get(key)
+    groups.set(key, {key, top: Math.min(a, b, group?.top ?? Infinity), bottom: Math.max(a, b, group?.bottom ?? -Infinity)})
+  }
+  const spans = [...groups.values()].toSorted((a, b) => a.bottom - a.top - (b.bottom - b.top) || compareIds(a.key, b.key))
   const lanes: {top: number; bottom: number}[][] = []
   const result = new Map<string, number>()
   for (const span of spans) {
@@ -35,7 +57,7 @@ export function laneAssignments(
     lanes[lane]!.push(span)
     result.set(span.key, lane)
   }
-  return result
+  return new Map(model.links.map(link => [link.key, result.get(laneGroup(link, sharing)) ?? 0]))
 }
 
 export function stackLayout(
@@ -44,6 +66,7 @@ export function stackLayout(
   gutter: number,
   sizer: TextSizer,
   later?: ReadonlyMap<string, number>,
+  sharing: LaneSharing = 'link',
 ): SchemaLayout {
   const tables = new Map<string, SchemaBox>()
   const rows = new Map<string, number>()
@@ -57,7 +80,7 @@ export function stackLayout(
     })
     y += height + schemaMetrics.tableGap
   }
-  const lanes = laneAssignments(model, cardWidth, sizer, later)
+  const lanes = laneAssignments(model, cardWidth, sizer, later, sharing)
   const routes = new Map<string, SchemaPoint[]>()
   for (const link of model.links) {
     const laneX = gutter - schemaMetrics.gutterPad - lanes.get(link.key)! * schemaMetrics.lane

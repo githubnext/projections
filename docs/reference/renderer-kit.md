@@ -10,6 +10,23 @@ framework-free (the comparison model, step timeline, staged motion, graph layout
 
 ## Framework-free (`@githubnext/projections-sdk/kit`)
 
+### `ArrowBoundary`
+
+```ts
+interface ArrowBoundary extends ArrowBox
+```
+
+A boundary round cards that routes respect (see `routeBoxEdge`'s `boundaries`): its outline's box, in drawing
+units, and the box of its heading, the text it draws of its own, which no route crosses.
+
+| Member | Signature | Description |
+|---|---|---|
+| `heading` | `heading?: ArrowBox \| undefined` | Its heading's box, in the same units: no route crosses it. |
+| `height` | `height: number` | The box's height; not negative. |
+| `width` | `width: number` | The box's width; not negative. |
+| `x` | `x: number` | The box's left side. |
+| `y` | `y: number` | The box's top side. |
+
 ### `ArrowBox`
 
 ```ts
@@ -77,10 +94,11 @@ Radius of the head's rounded corners.
 ### `arrowHeadLeadIn`
 
 ```ts
-arrowHeadLeadIn: 6
+arrowHeadLeadIn: 8.5
 ```
 
-The straight run of shaft before the base, collinear with the head, that a route curves into.
+The straight run of shaft before the base, collinear with the head, that a route curves into: as long as the head,
+so no route bends right behind it.
 
 ### `arrowHeadLength`
 
@@ -210,6 +228,61 @@ The theme's border widths in CSS px: `--stroke` and `--stroke-strong` (the host'
 | `normal` | `normal: number` | A plain card's border, `--stroke`; it decides how far an arrowhead stops short of a card (`cardBorderOutset`). |
 | `strong` | `strong: number` | A change border, `--stroke-strong`, drawn inset so its outer edge matches the plain border's (`emphasisInset`). |
 
+### `boundaryAround`
+
+```ts
+boundaryAround(members: Array<ArrowBox>, { padding, heading }?: { heading?: { height: number; inset?: number; width: number }; padding?: number }): ArrowBoundary | undefined
+```
+
+The boundary round `members` (see `ArrowBoundary`): `padding` (`boundaryPadding` by default) round their boxes,
+and room above them for a heading `heading.height` tall, set in by `heading.inset` (`boundaryHeadingInset` by
+default) from the boundary's left and top, `heading.width` wide, the outline wide enough to hold it; its box is the
+heading's. Undefined for no members.
+
+### `boundaryCornerClearance`
+
+```ts
+boundaryCornerClearance: number
+```
+
+How near a corner of a boundary's outline no route crosses it: its rounded corner and a gutter.
+
+### `BoundaryGap`
+
+```ts
+interface BoundaryGap
+```
+
+The gap between two boundaries' facing sides, where nothing else lies between them: one boundary's right side and
+another's left (`across` is `x`: a run through it is vertical), or one's bottom and another's top (`across` is `y`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `across` | `across: "x" \| "y"` | The axis across the gap: the one a run through it keeps constant. |
+| `from` | `from: number` | Where along the gap both boundaries face each other: from here… |
+| `high` | `high: number` | The farther side, across: the second boundary's near side. |
+| `id` | `id: string` | Which gap this is: the axis across it and the indices of the two boundaries, in the order they come along it. |
+| `low` | `low: number` | The nearer side, across: the first boundary's far side. |
+| `to` | `to: number` | …to here. |
+
+### `boundaryGaps`
+
+```ts
+boundaryGaps(boundaries: Array<ArrowBoundary>): Array<BoundaryGap>
+```
+
+Every gap between two boundaries (see `BoundaryGap`) with room for a route outside both gutters: facing sides more
+than two `boundaryGutter`s apart, that face each other along some length, with no third boundary in between (a
+boundary enclosing both is round the gap, not in it). Nested boundaries make no gap.
+
+### `boundaryGutter`
+
+```ts
+boundaryGutter: 12
+```
+
+How far routes keep off a boundary's outline, except where they cross it, and off its heading.
+
 ### `boundaryKinds`
 
 ```ts
@@ -232,6 +305,15 @@ a kind some of whose entities are drawn as cards anywhere (a module others depen
 the revisions) is counted whole, as the protocol counts kinds. Spread it into a renderer's nouns:
 `{contains: false, ...boundaryNouns(model, true)}`.
 
+### `boundaryPadding`
+
+```ts
+boundaryPadding: number
+```
+
+The padding a boundary keeps round its cards, on the sides routes enter by: room for an arrowhead, its straight
+lead-in (`arrowHeadReach`) and `boundaryGutter` between the outline a route crosses and the head.
+
 ### `boundedLegend`
 
 ```ts
@@ -244,7 +326,7 @@ Fits a legend to the protocol's bounds: labels are clipped, and past
 ### `boxEdge`
 
 ```ts
-boxEdge(from: ArrowBox, target: ArrowBox, obstacles?: Array<ArrowBox>, style?: "curved" | "orthogonal", ports?: { end?: Point; start?: Point }, outset?: number, tracks?: Array<number>, lane?: number): BoxEdge
+boxEdge(from: ArrowBox, target: ArrowBox, obstacles?: Array<ArrowBox>, style?: "curved" | "orthogonal" | BoxEdgeOptions, ports?: { end?: Point; start?: Point }, outset?: number, tracks?: Array<number>, lane?: number): BoxEdge
 ```
 
 An arrow from one card to another, around `obstacles`, ending at the base
@@ -254,6 +336,12 @@ card is drafted down the nearest clear corridor between cards instead, and
 failing that the arrow is routed around the cards on a grid. The head's
 painted tip stops `outset` outside the target's box, on the outer edge of
 its border (see `cardBorderOutset`, the default for kit cards).
+
+With `boundaries` (pass `BoxEdgeOptions` in place of `style`), the arrow keeps to the boundaries round cards: it
+crosses an outline only to leave its source's boundaries or enter its target's, square to it and away from its
+corners, never runs along one within `boundaryGutter`, never crosses a heading and passes through no other
+boundary, going round them through the gaps between them, down each gap's middle (see `boundaryGaps`; `gapLanes`
+spreads routes sharing a gap); where no such route exists, it is routed as without them.
 
 ### `BoxEdge`
 
@@ -269,8 +357,27 @@ A `boxEdge` arrow: its path `d`, endpoints, and the S turns a downward route tak
 | `corridor` | `corridor?: CorridorRun` | A drafted route's run down a corridor between cards, for `corridorLanes`. |
 | `d` | `d: string` | The SVG path, from `start` to the head's `base`. |
 | `end` | `end: Point` | The head's tip, `outset` outside the target card. |
+| `gaps` | `gaps?: Array<GapRun>` | Its runs through the gaps between its `boundaries`, for `gapLanes`. |
 | `start` | `start: Point` | Where the arrow leaves its source card. |
 | `turns` | `turns?: Array<EdgeTurn>` | The S turns a downward route takes, for `routeTracks`. |
+
+### `BoxEdgeOptions`
+
+```ts
+interface BoxEdgeOptions
+```
+
+Every option of `boxEdge` and `routeBoxEdge`, as one object in place of `style`; each has the same default.
+
+| Member | Signature | Description |
+|---|---|---|
+| `boundaries` | `boundaries?: Array<ArrowBoundary> \| undefined` | The boundaries round cards the arrow keeps to (see `ArrowBoundary` and `boundaryAround`): drawn outlines it crosses only to leave its source's or enter its target's, and headings it never crosses. |
+| `gapLanes` | `gapLanes?: ReadonlyMap<string, number> \| undefined` | Where the arrow's runs through gaps between `boundaries` sit off each gap's centre line, by gap id, when routes share a gap (see `gapLanes`); each gap's centre line by default. |
+| `lane` | `lane?: number \| undefined` | Where a drafted arrow's run down a corridor sits off its middle (see `routeBoxEdge`). |
+| `outset` | `outset?: number \| undefined` | How far outside the target's box the head's tip stops; `cardBorderOutset()` by default. |
+| `ports` | `ports?: undefined \| { end?: Point; start?: Point }` | Where on the source and target boxes the arrow leaves and arrives, instead of the nearest sides. |
+| `style` | `style?: "curved" \| "orthogonal" \| undefined` | `curved` (the default) for flowing routes, `orthogonal` for straight runs with rounded corners. |
+| `tracks` | `tracks?: Array<number> \| undefined` | Where a downward arrow's S runs sit off their bands' middles (see `routeBoxEdge`). |
 
 ### `boxEdgeTurn`
 
@@ -424,6 +531,32 @@ other separators, or before a capital inside a camelCase name or an opening brac
 ending in an ellipsis when that isn't enough or a word is longer than a line. With `max` 1 (the default) a longer
 label is cut to one line.
 
+### `cardLabelWidth`
+
+```ts
+cardLabelWidth(label: string, style: "label" | "mono", room: number, lines?: number, textScale?: number): number
+```
+
+The card label width rule: the width a card's label needs, in card units, drawn in `style`. A label longer than
+`room` characters (a line of the widest card) that wraps onto at most `lines` lines needs only the widest line of the
+balanced block it wraps onto (see `wrappedLabelRoom`); otherwise, including a label cut short at the widest card, its
+whole length. Every graph card sizes its label by it, a revision's (`graphCardWidth`) and a diff's
+(`diffCardText`), so a graph of long dotted names (`GraphCanvasProps.labelLines`) is as narrow in diff mode as in
+the others.
+
+### `cardLabelWrapRoom`
+
+```ts
+cardLabelWrapRoom(label: string, room: number, fits: number, lines?: number): number
+```
+
+The card label wrap rule: the characters a line of a label holds on a card whose label lines hold `fits` (both
+counted in the label's own style), when it may wrap onto `lines` lines on lines of `room` characters (a line of the
+widest card). Where it wraps onto a narrower balanced block (`wrappedLabelRoom`, the block `cardLabelWidth` sizes
+the card for), it breaks at that block's width, so where an unchanged card's label breaks depends on the label
+alone, never on the width its graph's cards share. Otherwise (one line, a label that fits, or a word longer than a
+line, which no narrower block holds) it uses all the card holds, `fits`.
+
 ### `cardTextMetrics`
 
 ```ts
@@ -574,6 +707,16 @@ type ChangeClassification = "added" | "modified" | "removed" | "renamed" | "unch
 ```
 
 Identity change and content change are orthogonal; presentation folds them into one label.
+
+### `changedEnds`
+
+```ts
+changedEnds(links: Iterable<DrawnLink, any, any>): ReadonlySet<string>
+```
+
+The items a changed relationship starts or ends at. Relationships aren't counted among what a picture draws (they are
+read with what they join), so the items they join carry their change: a reader reads a rewired dependency, or a
+requirement that moved, at the cards it joins. A picture that only rewires its items still draws changes.
 
 ### `changeMark`
 
@@ -1146,6 +1289,7 @@ What `diffCardText` lays out: an entity row's two versions and the renderer's ca
 | `fields` | `fields?: Array<FieldLine> \| undefined` | Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit` of each item's. |
 | `icon` | `icon?: boolean \| undefined` | Whether the card shows an icon before its kind line (see `GraphCanvasProps.icon`), which its kind line makes room for. |
 | `kind` | `kind?: undefined \| { context?: boolean; identifier?: boolean; note?: string; text: string }` | The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. |
+| `labelLines` | `labelLines?: number \| undefined` | Most lines the label's width is measured on (see `GraphCanvasProps.labelLines`), by the card label width rule (`cardLabelWidth`): a label longer than the widest card holds on one line needs only the widest line of the block it wraps onto, so long dotted names don't widen the card to the widest. It still wraps whole, however many lines it takes. |
 | `prose` | `prose?: boolean` | The label is human language, drawn in sans. |
 | `reserve` | `reserve?: number \| undefined` | Room kept free at the right of the kind line, for an expander (see `EntityCard`). |
 | `status` | `status?: Array<StatusPart> \| undefined` | The parts of the card's status footer (see `SvgChangeStatus`), which the card is wide enough to hold. |
@@ -1391,6 +1535,65 @@ A relationship as drawn: its route with each end on its card's face at the
 card's current scale, and the kit's arrowhead (see `arrowHead`) with its tip
 on the target card's face, the shaft running straight into the middle of
 its base.
+
+### `drawnItem`
+
+```ts
+drawnItem(changed: boolean, drawn?: boolean): DrawnSize
+```
+
+What one thing a person reads on its own (a card, a row, a fold) draws: one item, a change when `changed`; while it
+isn't `drawn` (a card a closed fold hides, one wholly faded out), nothing (`nothingDrawn`), rather than no size at all,
+so a picture whose every item is hidden still says what it draws.
+
+### `DrawnLink`
+
+```ts
+interface DrawnLink extends DrawnRow
+```
+
+A drawn relationship between two drawn items, by their IDs, with its change.
+
+| Member | Signature | Description |
+|---|---|---|
+| `fromId` | `fromId: string` | The ID of the drawn item the relationship starts at. |
+| `id` | `id: string` | What the row draws, as its card's or row's ID: a row drawn twice counts once. |
+| `renamed` | `renamed?: boolean \| undefined` | Whether it was renamed, which draws it as a change too. |
+| `status` | `status: ChangeStatus` | Its change: anything but `unchanged` draws it as a change. |
+| `toId` | `toId: string` | The ID of the drawn item the relationship ends at. |
+
+### `DrawnRow`
+
+```ts
+interface DrawnRow
+```
+
+One thing a picture lays out to be read on its own: a card, row, group or band, with its change.
+
+| Member | Signature | Description |
+|---|---|---|
+| `id` | `id: string` | What the row draws, as its card's or row's ID: a row drawn twice counts once. |
+| `renamed` | `renamed?: boolean \| undefined` | Whether it was renamed, which draws it as a change too. |
+| `status` | `status: ChangeStatus` | Its change: anything but `unchanged` draws it as a change. |
+
+### `drawnSize`
+
+```ts
+drawnSize(rows: Iterable<DrawnRow, any, any>, holdsChanges?: (id: string) => boolean): DrawnSize
+```
+
+The size of a picture that lays out `rows`: each row once (by ID), a fold or summary card counting as one however
+many items it stands for. A row is drawn as a change when it is changed or renamed (`isChanged`), or when
+`holdsChanges` says it presents changes folded into it (an unchanged card that says `3 changes below`).
+
+### `drawsChange`
+
+```ts
+drawsChange(change: "added" | "modified" | "removed" | "renamed" | "unchanged" | undefined | { renamed?: boolean | undefined; status: ChangeStatus }, mark?: "added" | "modified" | "removed" | "renamed" | "unchanged" | { renamed?: boolean | undefined; status: ChangeStatus }, holdsChanges?: boolean): boolean
+```
+
+Whether a kit primitive (a card, row, group or fold) is drawn as a change, for what the picture draws (`drawnSize`):
+when its change or its diff mark is anything but unchanged, or it presents changes drawn inside it (`holdsChanges`).
 
 ### `ease`
 
@@ -1835,6 +2038,16 @@ opening that can't hold every card holds as many of as it can first.
 | `cards` | `cards: Array<ContentBox>` | Every card the view opens on. |
 | `changed` | `changed?: Array<ContentBox>` | The changed cards among `cards`, held first (default none). |
 
+### `focusContainers`
+
+```ts
+focusContainers(model: Pick<ComparisonModel<Extraction>, "entityRow" | "relationships">, id: string): Array<string>
+```
+
+The rows that contain `id` in a model (its `contains` parents in either revision, then theirs), nearest first, each
+once. A focus request can name an item the picture doesn't draw on its own, such as a step counted in its test's row:
+the opening view then looks for these in turn, so it opens on the nearest drawn item that holds it (`useOpeningReveal`).
+
 ### `focusedIds`
 
 ```ts
@@ -1962,6 +2175,42 @@ formatValue(value: unknown): string
 
 An extracted value as it is written: strings as they are, everything else as JSON, and an absent value as `null`.
 
+### `gapAlignedPort`
+
+```ts
+gapAlignedPort(runs: Array<GapRun> | undefined, target: ArrowBox): Point | undefined
+```
+
+Port alignment, the gap centring rule at an arrow's end: where on `target` the arrow should end so its last run
+through a gap (the last of `runs`, its `BoxEdge.gaps`) carries on straight into it, without a jog after the gap. That
+is the point on the target's side facing the run, on the run's line, when the target lies wholly ahead of the run in
+the direction it travels (from its first end to its second) and the line meets that side at least `portInset` from
+its corners; undefined otherwise (a target beside or behind it), or for no runs. Ports are the renderer's to choose:
+route once, then again with this as `ports.end` where there is one.
+
+### `gapCentre`
+
+```ts
+gapCentre(gap: BoundaryGap): number
+```
+
+The gap's centre line, across: halfway between its sides.
+
+### `gapLanes`
+
+```ts
+gapLanes(routes: Array<Array<GapRun> | undefined>, gaps: Array<BoundaryGap>, spacing?: number): Array<Map<string, number>>
+```
+
+Lanes (`BoxEdgeOptions.gapLanes`) for routes drawn together, so no two runs through one gap lie on one another:
+routes whose runs overlap along a gap (chained, and each route once however many runs it has there, since it takes
+one lane per gap) are spread evenly about its centre line, `spacing` apart, or closer where the gap
+between its gutters is narrower than that, in the order across in which their legs in and out cross each other's
+runs least (each placed where it adds fewest crossings; earlier routes first where it's even). One map per route
+(`BoxEdge.gaps` of each), from gap id to the lane's offset from the centre line; a run that shares its gap with
+none keeps the centre line. A port-fixed straight shaft (`GapRun.fixed`) keeps its own line and gets no lane; the
+others are placed clear of it (`laneOffsets`).
+
 ### `gappedBend`
 
 ```ts
@@ -1971,6 +2220,37 @@ gappedBend(start: Point, end: Point, axis: Point, from: number, to: number, opti
 The S confined to `[from, to]` along the axis (distances from `start`):
 straight stubs outside it. Used to fit an S through the gap between two
 rows of cards when a full-height one would cross a card.
+
+### `GapRun`
+
+```ts
+interface GapRun
+```
+
+Where a route runs in a gap: its position across, its extent along inside the gap, and its two ends.
+
+| Member | Signature | Description |
+|---|---|---|
+| `across` | `across: "x" \| "y"` | The axis across the gap (`BoundaryGap.across`): the one the run keeps constant. |
+| `at` | `at: number` | Where the run lies across the gap. |
+| `ends` | `ends: [GapRunEnd, GapRunEnd]` | Its ends and the legs it joins there, so runs sharing the gap take lanes that cross each other's legs least. |
+| `fixed` | `fixed?: boolean` | A straight shaft between aligned ports, which keeps its line: `gapLanes` places other runs clear of it. |
+| `from` | `from: number` | Where it starts along the gap, clipped to where the gap is… |
+| `gap` | `gap: string` | The gap's `BoundaryGap.id`. |
+| `to` | `to: number` | …and where it ends. |
+
+### `GapRunEnd`
+
+```ts
+interface GapRunEnd
+```
+
+One end of a run through a gap: where along the gap it is, and which side across the route goes on from there.
+
+| Member | Signature | Description |
+|---|---|---|
+| `along` | `along: number` | Where along the gap the run ends (its whole run, not clipped to the gap). |
+| `side` | `side: -1 \| 0 \| 1` | Which way across the route's leg from there goes: -1 toward the gap's low side, 1 its high side, 0 none. |
 
 ### `GraphAlignment`
 
@@ -2536,6 +2816,44 @@ What a list draws of the rows it presents, and what it leaves out (see `listCap`
 | `kept` | `kept: ReadonlySet<string>` | The changes and the rows that contain them, which are drawn however many they are. |
 | `leftOut` | `leftOut: number` | How many presented rows are left out, none of them changes. |
 
+### `listChange`
+
+```ts
+listChange(before: unknown, after: unknown): ListChange | undefined
+```
+
+A list's change read as the list: both revisions whole, in their own order, the items both keep unmarked and only
+those one side has more of marked, `removed` in Before and `added` in After, counting repeats. So `[sort_path]` to
+`[sort_path, id]` reads `(sort_path) → (sort_path, +id)`: the list gained `id`, and nothing it kept reads as changed,
+where its members alone (`listMembers`) would leave `id` without the list it joined. A list whose items only moved has
+none marked; the two orders say how. Undefined unless both are lists of strings, numbers or booleans.
+
+### `ListChange`
+
+```ts
+interface ListChange
+```
+
+Two revisions of a list, each whole and in its own order, with the items only one of them has marked (`listChange`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `after` | `after: Array<ListItem>` | The After list, in its order, an item the Before one has fewer of marked `added`. |
+| `before` | `before: Array<ListItem>` | The Before list, in its order, an item the After one has fewer of marked `removed`. |
+
+### `ListItem`
+
+```ts
+interface ListItem
+```
+
+One item of a list as `listChange` reads it: unmarked when both lists have it, else the side that alone does.
+
+| Member | Signature | Description |
+|---|---|---|
+| `change` | `change?: "added" \| "removed"` | `added` in the After list when the Before one has fewer of it, `removed` in the Before list the other way round. |
+| `text` | `text: string` | The item as written (`formatValue`), or as JSON, with every other item, when two items of the lists would read the same. |
+
 ### `listMembers`
 
 ```ts
@@ -2558,6 +2876,14 @@ The members a list gained and lost (see `listMembers`), each as written (`format
 |---|---|---|
 | `added` | `added: Array<string>` | Members the After list has more of than the Before one. |
 | `removed` | `removed: Array<string>` | Members the Before list has more of than the After one. |
+
+### `listSigns`
+
+```ts
+listSigns: { added: "+"; removed: "−" }
+```
+
+The sign that marks an item a list gained or lost (`ListChangeMark`, a text `MemberChange`), one character each.
 
 ### `LucideCardIconName`
 
@@ -2753,6 +3079,14 @@ noteParts(shown: string, context: number): Array<{ context: boolean; text: strin
 
 A kind line's note as shown, in parts: its first `context` characters, the renderer's note that describes the view
 around the card (see `contextLength`), then the rest, `Inferred` say, which describes the card.
+
+### `nothingDrawn`
+
+```ts
+nothingDrawn: DrawnSize
+```
+
+A picture that draws nothing.
 
 ### `numericValue`
 
@@ -3229,7 +3563,7 @@ than a stair-step.
 ### `routeBoxEdge`
 
 ```ts
-routeBoxEdge(from: ArrowBox, target: ArrowBox, obstacles?: Array<ArrowBox>, style?: "curved" | "orthogonal", ports?: { end?: Point; start?: Point }, outset?: number, tracks?: Array<number>, lane?: number): BlockedBoxEdge | BoxEdge
+routeBoxEdge(from: ArrowBox, target: ArrowBox, obstacles?: Array<ArrowBox>, style?: "curved" | "orthogonal" | BoxEdgeOptions, ports?: { end?: Point; start?: Point }, outset?: number, tracks?: Array<number>, lane?: number): BlockedBoxEdge | BoxEdge
 ```
 
 `boxEdge`, with no route around the cards as a result rather than an error: a `BlockedBoxEdge` with the
@@ -3384,8 +3718,9 @@ sBend(start: Point, end: Point, axis: Point, options?: RouteOptions): Spline | u
 ```
 
 The S from `start` to `end`, leaving and arriving along `axis` (a unit
-vector: down for a top-to-bottom graph, right for left to right). Undefined
-when `end` is not far enough ahead of `start` along the axis for one.
+vector: down for a top-to-bottom graph, right for left to right). Straight
+when `end` is on the axis line ahead of `start`, however close; undefined
+when it is off that line and not far enough ahead for an S.
 
 ### `scaleAttributes`
 
@@ -3577,6 +3912,15 @@ A scale over both revisions (`sharedScale`).
 |---|---|---|
 | `max` | `max: number` | The largest value either revision has; 0 when none is positive. |
 | `scale` | `scale: (value: number) => number` | A value as a fraction of `max`, 0 to 1 (0 when `max` is 0): a bar's length, a circle's area. |
+
+### `shortestStretch`
+
+```ts
+shortestStretch: 0.5
+```
+
+Shortest stretch a route draws, in drawing units: a shorter stub, run or span (the slivers floating-point joins
+leave) has no direction to read, so it is absorbed into its neighbour.
 
 ### `showsNoChanges`
 
@@ -3959,7 +4303,9 @@ How one scheduled step uses its window.
 sTurn(start: Point, end: Point, axis: Point, options?: RouteOptions): Turn | null | undefined
 ```
 
-The geometry `sBend` draws, without drawing it.
+The geometry `sBend` draws, without drawing it: null for a straight route, which is any `end` on the axis line ahead
+of `start`, however close (it needs no turn, so no room for one); undefined when `end` is off the line and not far
+enough ahead for an S.
 
 ### `subtitleMetrics`
 
@@ -4335,6 +4681,14 @@ tones: Array<Tone>
 
 The tones, in order of attention.
 
+### `totalDrawn`
+
+```ts
+totalDrawn(parts: Iterable<DrawnSize, any, any>): DrawnSize
+```
+
+One picture's size from the sizes of its parts, such as canvases drawn one after another in a pane.
+
 ### `TrackRun`
 
 ```ts
@@ -4358,6 +4712,14 @@ trackSpacing: 10
 ```
 
 Space between the crossing runs of S routes that share a gap and would otherwise lie on one another.
+
+### `transitionArrow`
+
+```ts
+transitionArrow: " → "
+```
+
+What separates a transition's old value from its new one.
 
 ### `TransitionBlock`
 
@@ -4435,6 +4797,26 @@ how present it is. A row too faint to see at this progress is left out of the fr
 | `width` | `width: number` | The card's width, interpolated between the layouts the frame moves between. |
 | `x` | `x: number` | Distance rightward. |
 | `y` | `y: number` | Distance downward. |
+
+### `transitionOnOneLine`
+
+```ts
+transitionOnOneLine(before: string, after: string, room: number): boolean
+```
+
+The value transition rule: a changed value, `old → new`, is one unit. A diff card sizes itself for the whole
+transition beside its kind (see `diffCardText`), and sets it on one line wherever it fits `room` characters: beside
+the kind, else on a line of its own, never broken at the arrow. Only a transition longer than a whole line of the
+card wraps, its old value's lines and then its new value's after the arrow. A field's change is measured the same way
+(`fieldValueLength`).
+
+### `transitionText`
+
+```ts
+transitionText(before: string, after: string): string
+```
+
+A value's transition as one line of text: `8.0.2 → 9.0.0`.
 
 ### `Turn`
 
@@ -4970,6 +5352,14 @@ Props of `DataTable`.
 | `sort` | `sort?: TableSort` | The sort; the rows' own order when `null` or absent. |
 | `tone` | `tone?: (item: T) => Tone` | A row's tone (`Tone`), from the version it shows: `quiet` mutes a lesser row's text, `flag` sets a flagged row's text semibold. A changed cell's value change keeps its own colors. |
 
+### `DrawnContext`
+
+```ts
+DrawnContext(props: ProviderProps<((part: string, size: DrawnSize | undefined) => void) | undefined>): ReactNode
+```
+
+The shell's reporter of what the picture draws; absent outside a kit renderer.
+
 ### `EdgeArrowMarker`
 
 ```ts
@@ -5030,7 +5420,7 @@ and `children` explaining why, for example that a search matched nothing.
 ### `EntityCard`
 
 ```ts
-EntityCard({ id, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change, emphasis, mark, presence, holdsChanges, children }: EntityCardProps): Element
+EntityCard({ id, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change, emphasis, mark, presence, holdsChanges, joinsChanges, children }: EntityCardProps): Element
 ```
 
 One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
@@ -5058,6 +5448,7 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 | `icon` | `icon?: "application" \| "bytecode" \| "command" \| "credential" \| "event" \| "file" \| "host" \| "job" \| "module" \| "namespace" \| "network" \| "other" \| "package" \| "page" \| "plugin" \| "policy" \| "process" \| "route" \| "schema" \| "setting" \| "symbol" \| "table" \| "workload" \| undefined` | The subject icon for that kind (`job`, `package`, `route`), small and muted before the kind word, in its color, so the eye lands on what kind of thing changed before reading. Decorative: drawn only beside a `kind`, never instead of it, and hidden from assistive technology, which reads the word. A name outside `subjectIconNames` draws nothing. |
 | `id` | `id: string` | The selection ID: the card's `data-entity-id`. |
 | `identifier` | `identifier?: string` | A code name shown under the label in the monospace font, usually the entity's ID. |
+| `joinsChanges` | `joinsChanges?: boolean \| undefined` | A changed relationship the picture draws starts or ends at it (the kit's `changedEnds`): the card is read with that change, so it counts among what the picture draws as changes, though its own look doesn't change. |
 | `kind` | `kind?: ReactNode` | What kind of thing it is, a muted word above the name ("Job", "Matrix job", "Service"): the `kind` role. |
 | `label` | `label: ReactNode` | The entity's name, as text or as a `ValueChange` in the diff: the card's `title`, which leads it. Text wraps only between its words (`BreakableText`), a word too long for the card cut with an ellipsis. |
 | `mark` | `mark?: "added" \| "modified" \| "removed" \| "renamed" \| "unchanged" \| { renamed?: boolean \| undefined; status: ChangeStatus }` | In diff mode: the change this card marks, filled and edged in its hue (`changeMark`). |
@@ -5243,7 +5634,7 @@ Everything but the renderer props is optional; the defaults draw every entity as
 | `icon` | `icon?: ((entity: Entity) => string \| undefined) \| undefined` | A small icon before a card's kind line, and before a boundary's heading, that says at a glance what the entity is: a name in `cardIconNames` (a subject of the SDK's icon vocabulary, such as `package`, `job` or `schema`, which draws the host's icon for it, or a Lucide name such as `terminal`), drawn 14 units square in the muted text color, always beside the kind line's word. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line keeps room for the icon wherever either revision has one. A changed icon crossfades with the card's own step; the diff shows the After revision's. Pass a stable function: a new one lays out again. |
 | `init` | `init: InitPayload<Extraction>` | The host's `init` message as received: the extraction, or both revisions and their comparison. |
 | `kindLine` | `kindLine?: ((entity: Entity) => KindLineText \| undefined) \| undefined` | A card's kind line (and a boundary's heading) instead of the entity's kind, for example a resource type. `identifier` draws it in the monospace font. `note` follows it in the text font (`aws_db_instance · Replace`). The kind is the more important label: where the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end. |
-| `labelLines` | `labelLines?: number \| undefined` | Most lines a card's label takes (default 1). A label longer than the widest card holds on one line wraps after its dots, slashes and other separators onto up to this many lines (see `cardLabelLines`), the last ending in an ellipsis if that isn't enough, instead of being cut on one; the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either revision needs, and the graph's shared card width holds only its labels' widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows them whole. A file card's path stays on one line; diff cards wrap their text whole anyway. |
+| `labelLines` | `labelLines?: number \| undefined` | Most lines a card's label takes (default 1). A label longer than the widest card holds on one line wraps after its dots, slashes and other separators onto up to this many lines (see `cardLabelLines`), the last ending in an ellipsis if that isn't enough, instead of being cut on one; the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either revision needs, and the graph's shared card width holds only its labels' widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows them whole. A file card's path stays on one line; a diff card's label wraps whole, however many lines it takes, but its width likewise holds only the widest line of the block it wraps onto in this many lines. |
 | `locale` | `locale: string` | BCP 47 locale for formatting numbers and dates, for example `en-US`. |
 | `model` | `model: ComparisonModel<Extraction>` | `init` resolved for presentation (see `createModel`): rows keyed by identity, built once per document. |
 | `onAction` | `onAction: (listener: (id: string) => void) => () => void` | Subscribes to the host's `action` messages for declared action controls; returns an unsubscribe function. |
@@ -5392,6 +5783,16 @@ KitRenderer({ component: Renderer, options }: { component: ComponentType<Rendere
 
 Connects a kit renderer component to its host through the renderer frame protocol.
 
+### `ListChangeMark`
+
+```ts
+ListChangeMark({ change, sign, children }: { change: "added" | "removed"; children: ReactNode; sign?: boolean }): Element
+```
+
+An item a list gained or lost, marked where it stands in its list (`listChange`): in its change's hue, struck through
+when removed, with its sign (`+`, `−`) so the change never rests on hue alone. `sign` false continues an item a line
+break split, whose sign its first part showed.
+
 ### `MassFolding`
 
 ```ts
@@ -5437,6 +5838,15 @@ What one cell holds: whether something is there, its change, and anything its he
 | `change` | `change?: "added" \| "modified" \| "removed" \| "renamed" \| "unchanged" \| undefined` | The cell's own change: it arrives or leaves while its row and column stay. |
 | `content` | `content?: ReactNode` | What tells the cell apart beyond its headings; a mark is drawn when there is nothing to show. |
 | `title` | `title?: string` | The cell's whole name, for a pointer and assistive technology (its headings needn't repeat it on screen). |
+
+### `matrixDrawn`
+
+```ts
+matrixDrawn(rows: MatrixAxis, columns: MatrixAxis | undefined, changeOf: (row: string, column: string | undefined) => "added" | "modified" | "removed" | "renamed" | "unchanged" | undefined): { changes: number; items: number }
+```
+
+What a grid draws (`DrawnSize`): each value along its axes once, a row read with its cells, so a row is a change when
+its value or any of its cells is, and a column when its value is.
 
 ### `MatrixGrid`
 
@@ -5938,6 +6348,37 @@ Domain renderers group entities by their relationships rather than by
 position; they all need rows keyed by identity and relationships resolved to
 those rows. `presence` defaults to linear fades; staged renderers pass their
 timeline's presence instead.
+
+### `useDrawnItem`
+
+```ts
+useDrawnItem(changed: boolean, drawn?: boolean): void
+```
+
+Reports one thing this component draws for a person to read on its own (a card, a row, a fold), drawn as a change
+when `changed` (`drawsChange`), while `drawn`: a card a closed fold hides, say, isn't drawn, and reports that it draws
+nothing (`drawnItem`). The kit's cards, table rows, groups and folds report themselves so; a renderer's own primitives
+call it too.
+
+### `useDrawnPart`
+
+```ts
+useDrawnPart(size: DrawnSize | undefined): void
+```
+
+Reports `size` (see `drawnSize`) as what this component draws of the pane's picture, until it unmounts or reports
+`undefined`. A component that lays out what the renderer draws calls it, as the graph canvas does; the shell sends
+the total of every part. Reported as the layout commits, so the host has it before the paint is acknowledged.
+
+### `useDrawnWithin`
+
+```ts
+useDrawnWithin(drawn: boolean): ((part: string, size: DrawnSize | undefined) => void) | undefined
+```
+
+The reporter for what a part holds (`DrawnContext`): its own while it is `drawn`, and none while it is hidden (a
+card a closed fold takes, or one wholly faded out), so the tables, grids and parts mounted inside a hidden card
+aren't counted among what the picture draws.
 
 ### `useFitScale`
 

@@ -62,8 +62,8 @@ pub struct Expression {
     pub source: String,
     pub location: Location,
     pub program: Arc<Program>,
-    /// Whether it reads entities beyond its item: `entity(id)`, or a
-    /// relationship's `from` and `to`.
+    /// Whether it reads entities beyond its item: `entity(id)`, a
+    /// relationship's `from` and `to`, or a `never` violation's `path`.
     pub reads_entities: bool,
 }
 

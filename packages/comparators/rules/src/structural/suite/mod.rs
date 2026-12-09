@@ -1,17 +1,20 @@
 //! Rule tests (`<id>.rules.test.yaml`, format `projections.rule-tests`): each
 //! case gives one extraction and what each rule must find in it. Cases
 //! evaluate rules without their exceptions. Across its cases, every rule must
-//! report a violation and have a conforming witness.
+//! report a violation and have a conforming witness. A case whose items hold
+//! empty `data` lists or objects must also find the same with those fields
+//! absent, as many extractors write them ([`omitted`]).
 
+mod omitted;
 mod read;
 
 use super::evaluate::{Evaluation, Outcome, Subject};
-use super::model::{Body, MustSelect, RulesFile};
+use super::model::{Body, MustSelect, Rule, RulesFile};
 use crate::yaml::Document;
 use projections_engine::{Extraction, Failure};
 use read::read;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const FORMAT: &str = "projections.rule-tests";
 
@@ -35,6 +38,37 @@ fn witnesses(body: &Body, evaluation: &Evaluation) -> bool {
     }
 }
 
+/// Why a rule finds something else once the case's empty `data` fields are
+/// left out, as extractors write them: its other outcome, and the violations
+/// it no longer or newly reports; `None` when it finds the same outcome and
+/// violations either way.
+fn differs_when_omitted(rule: &Rule, written: &Evaluation, omitted: &Evaluation, fields: &[String]) -> Option<String> {
+    let keys = |evaluation: &Evaluation| -> BTreeSet<String> {
+        evaluation.violations.iter().map(|violation| canonical(&violation.keys)).collect()
+    };
+    let (was, now) = (keys(written), keys(omitted));
+    if written.outcome == omitted.outcome && was == now {
+        return None;
+    }
+    let mut differences = Vec::new();
+    if written.outcome != omitted.outcome {
+        let why = omitted.error.as_ref().map(|error| format!(": {error}")).unwrap_or_default();
+        differences.push(format!(
+            "the outcome is {}{why} rather than {}",
+            omitted.outcome.name(),
+            written.outcome.name()
+        ));
+    }
+    differences.extend(was.difference(&now).map(|key| format!("it doesn't report {key}")));
+    differences.extend(now.difference(&was).map(|key| format!("it also reports {key}")));
+    Some(format!(
+        "{}: with {} left out, as extractors that omit empty lists and objects write them, {}; read a field that may be absent with `has()` or an optional (`item.data.?tags.orValue([])`)",
+        rule.id,
+        omitted::describe(fields),
+        differences.join("; "),
+    ))
+}
+
 /// Runs a rules file's tests: a `projections.rule-test-report`.
 pub fn run(file: &RulesFile, document: &Document) -> Result<Value, Failure> {
     let cases = read(document, file)?;
@@ -49,6 +83,10 @@ pub fn run(file: &RulesFile, document: &Document) -> Result<Value, Failure> {
             continue;
         }
         let subject = Subject::new(file, &case.extraction, case.completeness.clone());
+        let omitted = omitted::omitting_empty(&case.extraction);
+        let omitted_subject = omitted
+            .as_ref()
+            .map(|(extraction, _)| Subject::new(file, extraction, case.completeness.clone()));
         for rule in &file.rules {
             if case.rules.as_ref().is_some_and(|rules| !rules.contains(&rule.id)) {
                 continue;
@@ -59,6 +97,9 @@ pub fn run(file: &RulesFile, document: &Document) -> Result<Value, Failure> {
             }
             if witnesses(&rule.body, &evaluation) {
                 witnessed.insert(&rule.id, true);
+            }
+            if let (Some(omitted_subject), Some((_, fields))) = (&omitted_subject, &omitted) {
+                failures.extend(differs_when_omitted(rule, &evaluation, &omitted_subject.evaluate(rule), fields));
             }
             let Some(expected) = case.expect.get(&rule.id) else { continue };
             let outcome = evaluation.outcome.name();

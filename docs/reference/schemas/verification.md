@@ -83,6 +83,9 @@ No other properties are allowed.
 | `evidence` | object | Yes |  |
 | `evidence.entities` | array of string | Yes |  |
 | `evidence.relationships` | array of string | Yes |  |
+| `location` | object |  | Where the violation is in the code: the first file of the revision that its evidence's items cite (its relationships, then its entities), repository-relative with `/` and its symlinks followed, and the line when the extraction records one. Absent when they cite none; the violation is then at its rule in the rules file. |
+| `location.path` | string | Yes | Pattern `\S`. At least 1 character. |
+| `location.line` | integer |  | At least 1. |
 | `exception` | string |  | The entry that accepted the violation. |
 | `reason` | string |  | The accepting entry's reason. |
 | `rejectedBy` | object |  | The entry that matched the violation but did not accept it, and why. |

@@ -78,6 +78,13 @@ export interface DiffCardInput {
   detail?: ((entity: Entity) => string | undefined) | undefined
   /** The label is human language, drawn in sans. */
   prose?: boolean
+  /**
+   * Most lines the label's width is measured on (see `GraphCanvasProps.labelLines`), by the card label width rule
+   * (`cardLabelWidth`): a label longer than the widest card holds on one line needs only the widest line of the block
+   * it wraps onto, so long dotted names don't widen the card to the widest. It still wraps whole, however many lines
+   * it takes.
+   */
+  labelLines?: number | undefined
   /** Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit` of each item's. */
   fields?: readonly FieldLine[] | undefined
   /** The parts of the card's status footer (see `SvgChangeStatus`), which the card is wide enough to hold. */

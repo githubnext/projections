@@ -57,6 +57,7 @@ export type {ControlValue} from './protocol/controls/values.js'
 export {annotationTones, legendShapes} from './protocol/messages.js'
 export {parsePace} from './protocol/capabilities.js'
 export {parseRendererMessage} from './protocol/renderer-messages.js'
+export {fittingDrawnSize, isDrawnSize} from './protocol/drawn-message.js'
 export {parseHostMessage} from './protocol/host-messages.js'
 export {isComparisonReview} from './protocol/init-fields.js'
 export type {
@@ -77,6 +78,7 @@ export type {
   FrameSize,
   ScrollPosition,
   RendererMessage,
+  DrawnSize,
   RendererDocument,
   HostEnvelope,
   RendererEnvelope,

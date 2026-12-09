@@ -790,6 +790,33 @@ test('a scope report names the context a renderer draws beyond the host scope, a
   assert.ok(JSON.stringify(fake.posted[2].data).length <= rendererLimits.messageBytes)
 })
 
+test('a drawn report says how much a picture draws, never more changes than items, and the client makes it one', () => {
+  assert.deepEqual(parseRendererMessage(envelope({type: 'drawn', items: 12, changes: 3}), channel), {type: 'drawn', items: 12, changes: 3})
+  assert.deepEqual(parseRendererMessage(envelope({type: 'drawn', items: 0, changes: 0}), channel), {type: 'drawn', items: 0, changes: 0})
+  for (const size of [
+    {items: 2, changes: 3},
+    {items: -1, changes: 0},
+    {items: 1.5, changes: 1},
+    {items: '4', changes: 1},
+    {items: 4},
+    {changes: 1},
+    {items: Number.MAX_SAFE_INTEGER + 1, changes: 0},
+  ]) {
+    assert.equal(parseRendererMessage(envelope({type: 'drawn', ...size}), channel), undefined, JSON.stringify(size))
+  }
+  assert.equal(parseRendererMessage(envelope({type: 'drawn', items: 4, changes: 1, ids: []}), channel), undefined)
+
+  const fake = fakeWindow()
+  const client = connectRenderer({}, {capabilities: {changeHighlighting: 'none'}, window: fake.view})
+  client.drawn({items: 40.4, changes: 7})
+  client.drawn({items: 3, changes: 9})
+  client.drawn({items: -2, changes: Number.NaN})
+  const [, rounded, capped, floored] = fake.posted.map(({data}) => parseRendererMessage(data, channel))
+  assert.deepEqual(rounded, {type: 'drawn', items: 40, changes: 7})
+  assert.deepEqual(capped, {type: 'drawn', items: 3, changes: 3})
+  assert.deepEqual(floored, {type: 'drawn', items: 0, changes: 0})
+})
+
 test('connectRenderer targets any origin only when the host origin is opaque', () => {
   const fake = fakeWindow(rendererFragment(channel, 'null'))
   const received = []

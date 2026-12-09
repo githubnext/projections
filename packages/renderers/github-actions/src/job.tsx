@@ -205,6 +205,7 @@ export function JobCard({row, frame}: {row: EntityChange<Entity>; frame: Frame})
       {...(mark ? {mark} : {})}
       // A modified job says what changed inside it; while it shows, the card stays neutral so change colors never nest.
       holdsChanges={changed && row.status === 'modified' && (frame.side === 'diff' || strength > 0.01)}
+      joinsChanges={frame.joined?.has(row.id)}
     >
       <Facts before={before} after={after} view={view} frame={frame} strength={marked} />
       {view?.kind === 'grid' && <Runs view={view} frame={frame} job={key} />}

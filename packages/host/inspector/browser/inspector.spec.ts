@@ -1535,11 +1535,15 @@ test('the docked Details panel: toggled and resized like the Explorer, remembere
   await expect(dock).toHaveCount(0)
   await page.keyboard.press(`${mod}+Alt+b`)
   await expect(dock).toBeVisible()
+  // Typed straight after the shortcut, the query and Escape reach the palette, not the page behind it.
   await page.keyboard.press(`${mod}+k`)
   await page.keyboard.type('details panel')
-  const option = page.getByRole('dialog', {name: 'Command palette'}).getByRole('option', {name: /^Hide details panel/u})
+  const palette = page.getByRole('dialog', {name: 'Command palette'})
+  await expect(palette.getByRole('combobox', {name: 'Command'})).toHaveValue('details panel')
+  const option = palette.getByRole('option', {name: /^Hide details panel/u})
   await expect(option).toContainText(process.platform === 'darwin' ? '⌥⌘B' : 'Ctrl+Alt+B')
   await page.keyboard.press('Escape')
+  await expect(palette).toHaveCount(0)
   // Its handle resizes it from the keyboard too; its width and visibility are remembered.
   const width = (await dock.boundingBox())!.width
   await page.getByRole('separator', {name: 'Resize details panel'}).focus()

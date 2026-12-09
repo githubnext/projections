@@ -2239,7 +2239,17 @@ fn a_sweep_where_every_extraction_failed_says_so_and_fails() {
     assert!(!output.status.success());
     let swept: Value = serde_json::from_slice(&output.stdout).unwrap();
     let row = &swept["projections"][0];
-    assert_eq!((row["status"].as_str(), row["failed"].as_u64()), (Some("ready"), Some(2)), "{row}");
+    // Every extraction failed, so it can't run here: blocked, with its first error, never a signal.
+    assert_eq!(
+        (row["status"].as_str(), row["failed"].as_u64()),
+        (Some("blocked"), Some(2)),
+        "{row}"
+    );
+    assert_eq!(
+        (row["error"].as_str(), row.get("signal")),
+        (Some("cannot read the schema"), None),
+        "{row}"
+    );
     // A failed cell says why in the extractor's own words, not only how it exited.
     assert_eq!(swept["cells"][0]["error"], "cannot read the schema", "{swept}");
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -4075,7 +4085,7 @@ fn a_failure_after_a_warning_is_reported_by_its_error() {
     assert!(cell["stderr"].as_str().unwrap().contains("UserWarning: SECRET_KEY"), "{cell}");
     let output = cli(root, &["explore", "--sweep", "--trust", "--last", "1", "-p", "dj"]);
     let text = String::from_utf8_lossy(&output.stdout);
-    assert!(text.contains(&format!("  dj: failed 1/1: {error}")), "{text}");
+    assert!(text.contains(&format!("  dj: blocked: {error}")), "{text}");
 }
 
 /// A repository whose `.gitignore` ignores dotfiles (`.*`) would ignore the bookmarks adopt writes: adopt and doctor

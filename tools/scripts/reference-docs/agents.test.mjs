@@ -39,7 +39,11 @@ test('the setup page lists every signal the sweep gives, best first, and the swe
   const source = await read('packages/cli/src/sweep/signal.rs')
   const names = Object.fromEntries([...source.matchAll(/Self::(\w+) => "(\w+)"/gu)].map(match => [match[1], match[2]]))
   const variants = [...(/pub enum Signal \{([^}]*)\}/u.exec(source)?.[1].matchAll(/^\s*(\w+),/gmu) ?? [])].map(match => match[1])
-  const signals = variants.map(variant => names[variant])
+  // A classification the sweep reports as a row's status instead of a signal (`blocked`) is no signal.
+  const sweep = JSON.parse(await read('packages/schemas/schemas/cli/sweep/v0.json'))
+  const statuses = new Set(sweep.$defs.projectionStatus.enum)
+  const sweepSignals = new Set(signalEnum(sweep))
+  const signals = variants.map(variant => names[variant]).filter(name => sweepSignals.has(name) || !statuses.has(name))
   assert.ok(signals.length > 0 && signals.every(Boolean), `signal.rs: ${variants.join(', ')}`)
   const page = await read('docs/setup/quick-start.md')
   const list = page.slice(page.indexOf('Each projection gets one of these signals')).split('\n\n')[1] ?? ''

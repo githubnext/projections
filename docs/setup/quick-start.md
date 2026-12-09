@@ -94,7 +94,8 @@ rest of the application. A projection without hints, such as one of a custom
 extractor that may read any file, sweeps every change. The sweep says how many
 changes it sampled of those touching each one (`sampled 5 of 49 touching`), and
 judges it by both: a projection that changes whenever its rarely touched files
-do is still rare. A projection that no change touched is quiet.
+do is still rare. A projection that no change touched is quiet, unless every
+extraction the sweep made of it failed: then it is `blocked` (below).
 
 Relevance hints are only hints: they never limit what an extractor reads. So a
 projection sampled by them is also tried on a few changes that touch none of
@@ -120,6 +121,11 @@ Each projection gets one of these signals, listed best first:
 - `quiet`: never changed apart from versions, changed only on bot changes (once
   4 changes people made were judged), or no change touched its files.
 - `failed`: failed on every change it was swept on, or before the first.
+
+A projection whose every extraction failed, counting the changes outside its
+relevance hints, gets no signal: its status is `blocked`, with its first error.
+It can't run here as defined, whether or not explore predicted what it needs, so
+it is never `ready` and `quiet`, and `adopt` skips it.
 
 In a busy repository, the last 20 changes might cover only a few hours, so every
 projection looks quiet. Pass `--since` to widen the window:

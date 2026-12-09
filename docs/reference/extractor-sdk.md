@@ -69,6 +69,14 @@ pub const MAX_UPSTREAM_BYTES: usize = _
 Room for upstream extractions: up to eight, together twice the 128 MiB the
 largest extractor output may be.
 
+### `MAX_WARNINGS`
+
+```rust
+pub const MAX_WARNINGS: usize = 20
+```
+
+The most warnings one extraction reports; the rest are dropped.
+
 ## Functions
 
 ### `array`
@@ -151,6 +159,30 @@ the repository (`project_path` or `repository_path`).
 ```rust
 pub fn extraction(schema: &str, entities: Vec<Value>, relationships: Vec<Value>, metadata: Option<Value>) -> Value
 ```
+
+### `fail`
+
+```rust
+pub fn fail(summary: impl Into<String>, first: Option<Diagnostic>) -> Error
+```
+
+The error for an extractor that failed for `summary`, the first error being `first`: written as its failure report
+when it ends the extractor, so the runner names that error rather than a line of stderr.
+
+```rust
+use projections_extractor_sdk::{Diagnostic, fail};
+
+let error = fail("The build failed with 2 errors.", Some(Diagnostic::new("The name 'Strings' does not exist").at("src/App.cs", Some(12)).code("CS0103")));
+assert_eq!(error.to_string(), "The build failed with 2 errors. First: src/App.cs:12 CS0103: The name 'Strings' does not exist");
+```
+
+### `failure_report`
+
+```rust
+pub fn failure_report(failure: &Failed, warnings: &[Diagnostic]) -> Value
+```
+
+A failure report: `failure`, and the `warnings` reported before it.
 
 ### `glob`
 
@@ -289,6 +321,14 @@ the repository's root), as a repository-relative `/`-separated path, joined
 lexically: `.` and empty segments drop, and each `..` climbs one directory,
 out of the project if it must, but never out of the repository. The project
 itself is `project`; the repository's root is empty.
+
+### `read_failure_report`
+
+```rust
+pub fn read_failure_report(stdout: &[u8]) -> Option<(Failed, Vec<Diagnostic>)>
+```
+
+The failure a failed process reported on `stdout`, and its warnings: `None` when `stdout` isn't a failure report.
 
 ### `read_file`
 
@@ -501,6 +541,14 @@ pub fn stable(value: &Value) -> String
 pub fn strings(value: &Value, label: &str) -> Result<Vec<String>>
 ```
 
+### `take_warnings`
+
+```rust
+pub fn take_warnings(document: &mut Map<String, Value>) -> Vec<Diagnostic>
+```
+
+Takes `warnings` off an extraction (or failure report) `document`, returning those it can read.
+
 ### `text`
 
 ```rust
@@ -690,6 +738,8 @@ same whoever starts it.
 | `subject_matches_any` | `pub fn subject_matches_any(&self, patterns: &[&str], files: &[String]) -> Result<bool>` | `Context::subject_matches` for alternative globs an extractor discovers its subject with when its inputs don't name it, such as `**/*.csproj` and `**/*.fsproj`: whether any matches one of `files`. Those that match are the anchors, so an alternative the revision doesn't use isn't recorded as missing; when none matches, every one is. |
 | `trusted` | `pub fn trusted(&self) -> bool` | Whether the invocation explicitly trusts repository code and ecosystem tools. |
 | `upstream` | `pub fn upstream(&self, name: &str) -> Option<&Value>` | The extraction of the upstream built-in the definition's `extractor.upstream` names `name`, normalized, of the same revision. |
+| `warn` | `pub fn warn(&self, warning: Diagnostic)` | Reports `warning` about the examined revision without failing: written with the extraction (or its failure report) as one of its `warnings`, which the runner records among the saved extraction's limitations, and on stderr. At most `crate::MAX_WARNINGS` are kept. |
+| `warnings` | `pub fn warnings(&self) -> Vec<Diagnostic>` | The warnings reported so far, in order. |
 | `with_comparisons` | `pub fn with_comparisons(self, comparisons: impl Fn(&ComparisonRequest<'_>) -> Result<Value> + Send + Sync + 'static) -> Self` | Compares extractions with `comparisons`, the runner's comparator sandbox, for `Context::compare`. Without it, `compare` fails. |
 | `with_environment` | `pub fn with_environment(self, environment: BTreeMap<String, String>) -> Self` | Replaces the environment variables this extractor reads. |
 | `with_files` | `pub fn with_files(self, files: Vec<String>) -> Self` | Uses `files` (repository-relative) as the revision's files instead of walking the root. |
@@ -735,6 +785,46 @@ descriptive, never enforced. `projections check` measures it by rerunning.
 | `Observed` | `Observed` | Live or varying data, such as timings or coverage: each run is an observation, never reused silently. |
 | `parse` | `pub fn parse(value: &str) -> Option<Self>` | The class named `value`. |
 | `Pure` | `Pure` | A function of the revision's files alone: the same tree always gives the same extraction, so it is cached by tree and a rerun must match. |
+
+### `Diagnostic`
+
+```rust
+pub struct Diagnostic { .. }
+```
+
+A message about the examined revision, located where the extractor knows where: the file (relative to the
+project, `/`-separated), and line and column (from 1) in it, and the tool's code for it (`TS2353`, `CS0246`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `at` | `pub fn at(self, path: impl Into<String>, line: Option<u64>) -> Self` | It, located at `line` of `path`. |
+| `code` | `pub fn code(self, code: impl Into<String>) -> Self` | It, with the tool's `code` for it. |
+| `code` | `pub code: Option<String>` |  |
+| `column` | `pub fn column(self, column: u64) -> Self` | It, located at `column` of its line. |
+| `column` | `pub column: Option<u64>` |  |
+| `from_json` | `pub fn from_json(value: &Value) -> Option<Self>` | One read from a report's JSON: `None` unless it has a nonempty `message`. A field of the wrong type, a line or column below 1, and text past `MAX_TEXT_CHARS` are left out or cut rather than failing. |
+| `json` | `pub fn json(&self) -> Value` | Its JSON, as reports carry it. |
+| `line` | `pub line: Option<u64>` |  |
+| `location` | `pub fn location(&self) -> Option<String>` | Where it is, as `path:line:column` (as much of it as is known), when it names a file. |
+| `message` | `pub message: String` |  |
+| `new` | `pub fn new(message: impl Into<String>) -> Self` | A message without a location. |
+| `path` | `pub path: Option<String>` |  |
+
+### `Failed`
+
+```rust
+pub struct Failed { .. }
+```
+
+An extractor's failure, as it reports it: a summary of what went wrong and the first error it found, located when
+it knows where. Return it with `fail`; `crate::serve` writes it as the failure report.
+
+| Member | Signature | Description |
+|---|---|---|
+| `first` | `pub first: Option<Diagnostic>` |  |
+| `from_json` | `pub fn from_json(value: &Value) -> Option<Self>` | One read from a failure report's `failure`: `None` unless it has a nonempty `summary`. |
+| `json` | `pub fn json(&self) -> Value` | Its JSON, the failure report's `failure`. |
+| `summary` | `pub summary: String` |  |
 
 ### `Failure`
 

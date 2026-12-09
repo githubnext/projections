@@ -66,6 +66,14 @@ const MaxBasisParts = 16
 
 MaxBasisParts is the most named parts one basis may have.
 
+### `MaxWarnings`
+
+```go
+const MaxWarnings = 20
+```
+
+MaxWarnings is the most warnings one extraction reports; the rest are dropped.
+
 ### `Present`
 
 ```go
@@ -112,6 +120,24 @@ func CompareUTF16(a string, b string) int
 CompareUTF16 orders a and b by their UTF-16 code units, JavaScript's string order and the Engine's order of IDs.
 It differs from Go's byte order only between characters above U+FFFF and those from U+E000 to U+FFFF.
 
+### `Fail`
+
+```go
+func Fail(summary string, first *Diagnostic) error
+```
+
+Fail is the error for an extractor that failed for summary, the first error being first (nil when it found none
+to name). Return it from the extract function: `Main` writes it as the failure report, so the runner names that
+error rather than a line of stderr.
+
+### `FailureReport`
+
+```go
+func FailureReport(failed *Failed, request *Request) []byte
+```
+
+FailureReport is the failure report for failed, with the warnings request reported (request may be nil).
+
 ### `Generate`
 
 ```go
@@ -137,9 +163,10 @@ unreadable snapshot is empty, and a damaged line is skipped, so its value is gen
 func Main(extract func(*Request) (Extraction, error))
 ```
 
-Main runs an extractor: it reads the request on stdin, calls extract, adds what the subject checks found
-(`Request.Finish`) and writes the extraction to stdout. When any of it fails it writes "error: " and the
-message to stderr, with nothing on stdout, and exits with status 1. Call it from your main function:
+Main runs an extractor: it reads the request on stdin, calls extract, adds what the subject checks found and the
+warnings it reported (`Request.Finish`) and writes the extraction to stdout. When any of it fails it writes "error: "
+and the message to stderr and exits with status 1; when the error is a `Failed` (`Fail`), it first writes the
+failure report to stdout, so the runner names its first error. Call it from your main function:
 
 ```go
 func main() { extractor.Main(extract) }
@@ -252,6 +279,24 @@ type Confidence string
 
 Confidence is how an item is known.
 
+### `Diagnostic`
+
+```go
+type Diagnostic struct
+```
+
+Diagnostic is a message about the examined revision, located where the extractor knows where: the file (relative
+to the project, /-separated), the line and column (from 1) in it, and the tool's code for it (TS2353, CS0246).
+
+| Member | Signature | Description |
+|---|---|---|
+| `Code` | `Code string` | Code is the tool's code for the message, if it has one. |
+| `Column` | `Column int` | Column is the column in Line, from 1; 0 when unknown. |
+| `Line` | `Line int` | Line is the line in Path, from 1; 0 when unknown. |
+| `Message` | `Message string` | Message says what is wrong; it may not be empty. |
+| `Path` | `Path string` | Path is the file, relative to the project, if the message names one. |
+| `String` | `func (Diagnostic) String() string` | String is the diagnostic as one line: "src/app.go:12 E1: message", as much of its location and code as it has. |
+
 ### `Entity`
 
 ```go
@@ -306,6 +351,22 @@ write it with `Result` or `Write`, which check it and sort its items in the Engi
 | `UnmarshalJSON` | `func (*Extraction) UnmarshalJSON(text []byte) error` | UnmarshalJSON reads an extraction, such as an upstream one in a request, ignoring its protocolVersion. Numbers in its data and metadata are json.Number, so an integer beyond float64's precision is kept as written. |
 | `Vocabularies` | `Vocabularies []string` | Vocabularies are typed conventions the extraction follows over its schema, such as dependency-injection/v0. |
 | `Volatile` | `Volatile []Volatile` | Volatile declares data that may vary between runs at the same revision, and how much. |
+| `Warnings` | `Warnings []Diagnostic` | Warnings are what the extractor reported about the revision without failing (`Request.Warn`), written beside the extraction; the runner takes them off before it reads it. `Request.Finish` fills them in. |
+
+### `Failed`
+
+```go
+type Failed struct
+```
+
+Failed is an extractor's failure as it reports it: a summary of what went wrong and the first error it found,
+located when it knows where. Return one with `Fail`; `Main` writes it as the failure report.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Error` | `func (*Failed) Error() string` | Error is the summary, then its first error. |
+| `First` | `First *Diagnostic` |  |
+| `Summary` | `Summary string` |  |
 
 ### `FileList`
 
@@ -462,6 +523,7 @@ extractors usually read. Its fields are the protocol's; the accessors answer for
 | `SubjectMatches` | `func (*Request) SubjectMatches(pattern string) (bool, error)` | SubjectMatches is `Request.SubjectExists` for a glob anchor: whether pattern (* within a folder, ** across folders, ? one character) matches one of the project's `Request.Files`. One that matches none is recorded as a missing input. |
 | `Trusted` | `func (*Request) Trusted() bool` | Trusted is whether the run is trusted (--trust): call it before running repository code or ecosystem tools. |
 | `Upstream` | `Upstream map[string]Extraction` | Upstream holds the upstream built-in extractions the definition names, by name; nil, which reads as empty, when it names none. |
+| `Warn` | `func (*Request) Warn(warning Diagnostic) error` | Warn reports warning about the examined revision without failing: `Request.Finish` puts it beside the extraction, among its warnings, which the runner records with the saved extraction's limitations, and it is written to stderr. At most `MaxWarnings` are kept. |
 
 ### `Revision`
 

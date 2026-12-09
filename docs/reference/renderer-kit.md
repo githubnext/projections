@@ -4629,11 +4629,11 @@ textBreaks(text: string): Array<number>
 
 Where `text` may break across lines, as indices a new line may start at, in order: after a space or line break,
 whatever follows it; after one of `, . _ / - :` (after a run of them, so `::` and `__` stay whole, and never right
-before a closing `)` or `]`); before
-a capital that starts a word inside a camelCase or PascalCase identifier (`order|Service`, `HTTP|Server`, but
-`IClock` whole), and before a `(`, `[` or `<` that opens an argument list, index or generic after a name
-(`categorize|(transactions)`, `List|<Order>`, `items|[0]`). Nowhere else: a line never breaks inside a word, and a
-bracket stays with what it holds. The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
+before a closing `)` or `]`); before a capital that starts a word inside a camelCase or PascalCase identifier
+(`order|Service`, `HTTP|Server`, `Base64|Encoder`, but `IClock` and a code such as `4C8P` whole), and before a
+`(`, `[` or `<` that opens an argument list, index or generic after a name (`categorize|(transactions)`,
+`List|<Order>`, `items|[0]`). Nowhere else: a line never breaks inside a word, and a bracket stays with what it
+holds. The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
 
 ### `textPill`
 

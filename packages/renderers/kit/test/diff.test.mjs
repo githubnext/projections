@@ -458,7 +458,11 @@ test('text breaks after separators and before camelCase capitals, never inside a
   assert.deepEqual(textSegments('a::b'), ['a::', 'b'])
   assert.deepEqual(textSegments('lowercase'), ['lowercase'])
   assert.deepEqual(textBreaks('v2Beta'), [2])
+  assert.deepEqual(textSegments('Base64Encoder'), ['Base64', 'Encoder'])
   assert.deepEqual(textSegments('IClock'), ['IClock'])
+  // A capital between digits is part of one code, not a word of its own: a union member stays whole.
+  assert.deepEqual(textSegments('"4C8P trunk" | "1C4P:4C1P breakout"'), ['"4C8P ', 'trunk" ', '| ', '"1C4P:', '4C1P ', 'breakout"'])
+  assert.deepEqual(textSegments('UTF8 X509'), ['UTF8 ', 'X509'])
   assert.deepEqual(textSegments(''), [])
 })
 

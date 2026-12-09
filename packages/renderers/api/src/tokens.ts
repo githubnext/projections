@@ -4,8 +4,17 @@ import {membersOf} from './members.js'
 import {tokenBudget} from './constants.js'
 export {tokenBudget} from './constants.js'
 
-const tokenPattern = /[\p{L}\p{N}_$]+|\s+|[^\p{L}\p{N}_$\s]/gu
+/**
+ * The units a signature's diff aligns on and marks whole, in the order they are tried: a double-quoted string literal,
+ * escapes and all; a name or number; a run of white space; or any other one character (a bracket, a `|`, a `:`). A
+ * literal is one token because it is one value: a union's members (`"trunk-3c8p" | "trunk-4c1p"`) share their quotes
+ * and prefixes, and aligned on those, the members inserted before one would borrow its `"trunk-`, marking part of the
+ * unchanged member and leaving part of the new one unmarked. Whole, an added member is marked whole and the member
+ * after it not at all. A `"` that no `"` closes on its line is a character of its own.
+ */
+const tokenPattern = /"(?:[^"\\\n]|\\.)*"|[\p{L}\p{N}_$]+|\s+|[^\p{L}\p{N}_$\s]/gu
 
+/** Signature text cut into the tokens a diff aligns on (`tokenPattern`): joined, they are the text. */
 export function tokenize(text: string): string[] {
   return text.match(tokenPattern) ?? []
 }

@@ -436,7 +436,12 @@ mod tests {
             if descriptor.access == projections_extractor_sdk::Access::Files && descriptor.trust == Trust::None {
                 assert_eq!(extractor.timeout_ms, STATIC_TIMEOUT_MS, "{id}");
             } else if descriptor.trust != Trust::None {
-                assert!((180_000..=300_000).contains(&extractor.timeout_ms), "{id}");
+                // Minutes: three to five, or what a cold run on a small machine was seen to need.
+                assert!(
+                    (180_000..=300_000).contains(&extractor.timeout_ms)
+                        || [GO_PUBLIC_API_TIMEOUT_MS, NUGET_DEPENDENCIES_TIMEOUT_MS].contains(&extractor.timeout_ms),
+                    "{id}"
+                );
             }
             // A proposal relies on the default rather than writing a shorter timeout of its own.
             if let Some(timeout) = descriptor

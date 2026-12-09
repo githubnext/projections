@@ -192,3 +192,73 @@ fn a_revision_without_the_lockfile_is_absent() {
     assert_eq!(extraction["missingInputs"], json!(["Gemfile.lock"]));
     assert_eq!(extraction["entities"], json!([]));
 }
+
+#[test]
+fn a_gem_without_a_lockfile_is_what_its_gemspec_declares() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    fs::write(
+        root.join("ledger.gemspec"),
+        "require_relative \"lib/ledger/version\"\n\nGem::Specification.new do |s|\n  s.name = \"ledger\"\n  s.version = Ledger::VERSION\n  s.required_ruby_version = \">= 3.2.0\"\n  s.add_dependency \"bigdecimal\", \"~> 3.1\"\n  s.add_dependency \"logger\"\n  s.add_development_dependency \"minitest\", \">= 5.0\", \"< 6\"\n  s.add_dependency \"json\", JSON_REQUIREMENT\nend\n",
+    )
+    .unwrap();
+    fs::write(root.join("Gemfile"), "source \"https://rubygems.org\"\ngemspec\n").unwrap();
+    let extraction = testing::extract(&context(root, json!({})), collect).unwrap();
+    assert_eq!(extraction["presence"], "present");
+    assert!(extraction.get("missingInputs").is_none(), "{extraction}");
+    let project = entity(&extraction, "project-root");
+    assert_eq!(project["label"], "ledger.gemspec");
+    assert_eq!(
+        project["data"],
+        json!({"path": ".", "gemspec": "ledger.gemspec", "name": "ledger", "ruby": ">= 3.2.0"})
+    );
+    // Each declared gem, with its requirement and no version.
+    let bigdecimal = edge(&extraction, "project-root", "package:bigdecimal").unwrap();
+    assert_eq!(
+        (&bigdecimal["kind"], &bigdecimal["label"]),
+        (&json!("depends-on"), &json!("~> 3.1"))
+    );
+    assert_eq!(entity(&extraction, "package:bigdecimal")["data"], json!({}));
+    assert_eq!(edge(&extraction, "project-root", "package:logger").unwrap()["data"], json!({}));
+    let minitest = edge(&extraction, "project-root", "package:minitest").unwrap();
+    assert_eq!(
+        (&minitest["kind"], &minitest["data"]["version"]),
+        (&json!("devDependencies"), &json!(">= 5.0, < 6"))
+    );
+    // A computed requirement is listed, not guessed.
+    assert!(edge(&extraction, "project-root", "package:json").is_none());
+    assert_eq!(
+        extraction["metadata"]["unresolved"],
+        json!(["ledger.gemspec:10: s.add_dependency \"json\", JSON_REQUIREMENT"])
+    );
+
+    // Once the gem tracks its lockfile, the lockfile is read, as before.
+    fs::write(
+        root.join("Gemfile.lock"),
+        "PATH\n  remote: .\n  specs:\n    ledger (2.0.0)\n      bigdecimal (~> 3.1)\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n    bigdecimal (3.1.8)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  ledger!\n\nBUNDLED WITH\n   2.5.18\n",
+    )
+    .unwrap();
+    let locked = testing::extract(&context(root, json!({})), collect).unwrap();
+    assert_eq!(entity(&locked, "project-root")["label"], "Gemfile");
+    assert_eq!(entity(&locked, "package:bigdecimal")["data"]["version"], "3.1.8");
+}
+
+#[test]
+fn a_named_gemspec_reads_its_own_directory_and_several_need_a_name() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    fs::create_dir_all(root.join("examples/ext")).unwrap();
+    fs::write(
+        root.join("examples/ext/ext.gemspec"),
+        "Gem::Specification.new do |s|\n  s.add_dependency %q<rack>, [\">= 3\"]\nend\n",
+    )
+    .unwrap();
+    fs::write(root.join("a.gemspec"), "Gem::Specification.new do |s|\nend\n").unwrap();
+    fs::write(root.join("b.gemspec"), "Gem::Specification.new do |s|\nend\n").unwrap();
+    let named = testing::extract(&context(root, json!({"gemspec": "examples/ext/ext.gemspec"})), collect).unwrap();
+    assert_eq!(entity(&named, "project-root")["data"]["path"], "examples/ext");
+    assert_eq!(edge(&named, "project-root", "package:rack").unwrap()["label"], ">= 3");
+    let error = format!("{:#}", testing::extract(&context(root, json!({})), collect).unwrap_err());
+    assert!(error.contains("a.gemspec, b.gemspec"), "{error}");
+    assert!(error.contains("inputs.gemspec"), "{error}");
+}

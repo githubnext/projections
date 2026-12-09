@@ -1,6 +1,7 @@
 //! The gems a Bundler project locks: `Gemfile.lock` (or `gems.locked`) read
 //! from the revision's files, with no Ruby, no Bundler and no network.
 
+mod gemspec;
 mod lockfile;
 
 use anyhow::{Context as _, Result};
@@ -11,24 +12,32 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 pub const ID: &str = "bundler-dependencies";
 
-const ROOT: &str = "project-root";
+pub(crate) const ROOT: &str = "project-root";
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
         id: ID,
         title: "Bundler dependencies",
-        description: "The gems a Gemfile.lock locks, what each depends on and which the Gemfile declares",
+        description: "The gems a Gemfile.lock locks, what each depends on and which the Gemfile declares; for a gem that tracks no lockfile, what its gemspec declares",
         schema: "graph/v0",
         renderer: "dependencies",
         trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
-            "lockfile": "Repository-relative Gemfile.lock or gems.locked; default Gemfile.lock, or gems.locked when only it exists"
+            "lockfile": "Repository-relative Gemfile.lock or gems.locked; default Gemfile.lock, or gems.locked when only it exists, beside the gemspec when one is named",
+            "gemspec": "Repository-relative .gemspec file, read when the lockfile isn't tracked; default the one .gemspec file beside the lockfile"
         }),
         template_inputs: None,
         template_execution: None,
-        detects: &["Gemfile.lock", "gems.locked", "**/Gemfile.lock", "**/gems.locked"],
+        detects: &[
+            "Gemfile.lock",
+            "gems.locked",
+            "**/Gemfile.lock",
+            "**/gems.locked",
+            "*.gemspec",
+            "**/*.gemspec",
+        ],
     }
 }
 
@@ -41,22 +50,69 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
-    named_or(inputs, &["lockfile"], under(".", &["Gemfile.lock", "gems.locked"]))
+    named_or(
+        inputs,
+        &["lockfile", "gemspec"],
+        under(".", &["Gemfile.lock", "gems.locked", "*.gemspec"]),
+    )
 }
 
 pub fn collect(cx: &Context) -> Result<Value> {
     let definition = cx.definition();
+    let gemspec = match definition["inputs"].get("gemspec") {
+        Some(_) => Some(repository_path(input(definition, "gemspec", None)?)?),
+        None => None,
+    };
+    // A named gemspec's lockfile is the one beside it.
+    let directory = gemspec.as_deref().map_or("", |path| match parent(path) {
+        "." => "",
+        directory => directory,
+    });
+    let beside = |name: &str| {
+        if directory.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{directory}/{name}")
+        }
+    };
     let path = match definition["inputs"].get("lockfile") {
         Some(_) => repository_path(input(definition, "lockfile", None)?)?,
-        None if !cx.exists("Gemfile.lock")? && cx.exists("gems.locked")? => "gems.locked".to_owned(),
-        None => "Gemfile.lock".to_owned(),
+        None if !cx.exists(&beside("Gemfile.lock"))? && cx.exists(&beside("gems.locked"))? => beside("gems.locked"),
+        None => beside("Gemfile.lock"),
     };
-    // The subject is the lockfile: a revision without it (before the project was added, or before it was locked) has no gems.
+    // The subject is the lockfile; a gem that tracks none is its gemspec, whose declarations stand in for it.
+    if !cx.exists(&path)?
+        && let Some(gemspec) = gemspec.map_or_else(|| default_gemspec(cx, &path), |path| Ok(Some(path)))?
+        && cx.subject_exists(&gemspec)?
+    {
+        return Ok(gemspec::graph(&gemspec::parse(&cx.read_source(&gemspec)?), &gemspec));
+    }
+    // A revision without either (before the project was added, or before it was locked) has no gems.
     if !cx.subject_exists(&path)? {
         return Ok(extraction("graph/v0", vec![], vec![], None));
     }
     let lockfile = lockfile::parse(&cx.read_source(&path)?).with_context(|| format!("Cannot read {path}"))?;
     Ok(graph(&lockfile, &path))
+}
+
+/// The one `*.gemspec` beside the lockfile `path`: none when there is none, and an error naming them when there are
+/// several, for `inputs.gemspec` to choose.
+fn default_gemspec(cx: &Context, path: &str) -> Result<Option<String>> {
+    let directory = parent(path);
+    let found: Vec<&String> = cx
+        .files()?
+        .iter()
+        .filter(|file| parent(file) == directory && file.ends_with(".gemspec"))
+        .collect();
+    match found.as_slice() {
+        [] => Ok(None),
+        [only] => Ok(Some((*only).clone())),
+        several => anyhow::bail!(
+            "{path} isn't tracked and {} gemspecs are beside it ({}); name one with inputs.gemspec",
+            several.len(),
+            several.iter().map(|file| file.as_str()).collect::<Vec<_>>().join(", ")
+        ),
+    }
 }
 
 /// The Gemfile a lockfile locks: `Gemfile` for `Gemfile.lock`, `gems.rb` for

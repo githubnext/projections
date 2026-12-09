@@ -29,6 +29,7 @@ pub mod counts;
 pub mod footprint;
 mod lines;
 mod log;
+pub mod needs;
 pub mod presence;
 mod range;
 mod ranges;
@@ -198,6 +199,7 @@ pub fn text(changes: &[Change], rows: &[Value], cells: &[Value], window: Option<
             let outcome = match row["status"].as_str() {
                 Some("failed") => "failed",
                 Some("timedOut") => "timed out",
+                Some(blocked::STATUS) => blocked::STATUS,
                 _ => "skipped",
             };
             text.push_str(&format!("  {id}: {outcome}. {}\n", row["error"].as_str().unwrap_or_default()));

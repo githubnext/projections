@@ -143,7 +143,8 @@ export const SweepChangeSchema = define(
  * Whether a projection could be swept: `ready`, skipped because it needs `--trust`, failed to prepare, `timedOut`: its
  * extraction timed out on 3 consecutive revisions, so the sweep skipped the rest, or `blocked`: every extraction the
  * sweep made of it failed, those of changes outside its relevance hints included, so it can't run here as defined; its
- * `error` is the first, and it has no `signal`.
+ * `error` is the first, and it has no `signal`. A candidate with a need explore reports as unmet (an install, or one it
+ * marks `blocking`) is `blocked` without being swept, with those `needs`, unless named with `-p`.
  */
 export const SweepProjectionStatusSchema = define(
   'cli/sweep',
@@ -164,7 +165,16 @@ export const SweepProjectionSchema = define(
       status: SweepProjectionStatusSchema,
       requiresTrust: Type.Optional(Type.Boolean()),
       error: Type.Optional(
-        Type.String({description: 'Why it was skipped or failed; for a `blocked` projection, the first error of its extractions.'}),
+        Type.String({
+          description:
+            'Why it was skipped or failed; for a `blocked` projection, the first error of its extractions, or, when it has `needs`, what it needs before it can run.',
+        }),
+      ),
+      needs: Type.Optional(
+        Type.Array(CandidateNeedSchema, {
+          description:
+            'For a `blocked` projection not swept: the needs explore reports as unmet, each message saying what meets it. Name it with `-p` to sweep it anyway.',
+        }),
       ),
       prepares: Type.Optional(
         Type.Array(Type.String(), {

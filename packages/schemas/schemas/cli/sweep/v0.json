@@ -70,8 +70,13 @@
         "status": {"$ref": "#/$defs/projectionStatus"},
         "requiresTrust": {"type": "boolean"},
         "error": {
-          "description": "Why it was skipped or failed; for a `blocked` projection, the first error of its extractions.",
+          "description": "Why it was skipped or failed; for a `blocked` projection, the first error of its extractions, or, when it has `needs`, what it needs before it can run.",
           "type": "string"
+        },
+        "needs": {
+          "description": "For a `blocked` projection not swept: the needs explore reports as unmet, each message saying what meets it. Name it with `-p` to sweep it anyway.",
+          "type": "array",
+          "items": {"$ref": "https://schemas.projections.githubnext.com/cli/explore/v0.json#/$defs/need"}
         },
         "prepares": {
           "description": "For a projection an untrusted sweep skipped (`status` `trust`) because it runs the environment's prepare steps, which run repository code: those steps.",

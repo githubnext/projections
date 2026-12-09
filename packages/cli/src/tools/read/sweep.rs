@@ -93,9 +93,15 @@ pub(in crate::tools) fn summarize_sweep(sweep: &Value) -> Outcome {
     for (row, tally) in &ranked {
         let id = text(&row["projection"]);
         let Some(tally) = tally else {
-            let outcome = if row["status"] == "failed" { "failed" } else { "skipped" };
+            let outcome = match row["status"].as_str() {
+                Some(status @ ("failed" | sweep::blocked::STATUS)) => status,
+                _ => "skipped",
+            };
             let _ = writeln!(out, "- {id}: {outcome}. {}", text(&row["error"]));
             let mut projection = json!({"projection": id, "status": row["status"], "error": row["error"]});
+            if sweep::needs::left_out(row) {
+                projection["needs"] = row["needs"].clone();
+            }
             if let Some(signal) = signal::of_row(row, None) {
                 projection["signal"] = json!(signal.name());
             }

@@ -177,6 +177,17 @@ pub fn advice(ranked: &[(&Value, Option<Tally>)]) -> String {
             blocked.join(", ")
         ));
     }
+    let unmet: Vec<&str> = ranked
+        .iter()
+        .filter(|(row, _)| super::needs::left_out(row))
+        .filter_map(|(row, _)| row["projection"].as_str())
+        .collect();
+    if !unmet.is_empty() {
+        lines.push(format!(
+            "Not swept, as explore found they can't run yet (do what each needs, or name one with -p to sweep it anyway): {}.",
+            unmet.join(", ")
+        ));
+    }
     let unswept: Vec<&str> = ranked
         .iter()
         .filter(|(row, tally)| tally.is_none() && of_row(row, None) == Some(Signal::Failed))

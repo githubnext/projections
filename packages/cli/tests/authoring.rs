@@ -4206,3 +4206,67 @@ fn adopt_and_doctor_warn_when_git_ignores_the_bookmarks() {
     let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json"]).stdout).unwrap();
     assert!(!flagged(&doctor), "{doctor}");
 }
+
+/// A candidate explore reports an unmet need for (here, a TypeScript package whose own TypeScript isn't installed)
+/// isn't extracted by a sweep: its row is `blocked` with that need. Named with `-p`, it's swept anyway.
+#[test]
+fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
+    let repo = repository(None);
+    let root = repo.path();
+    let write = |version: &str| {
+        fs::write(
+            root.join("package.json"),
+            format!(r#"{{"name": "lib", "version": "{version}", "types": "src/index.ts", "devDependencies": {{"typescript": "^5.6.0"}}}}"#),
+        )
+        .unwrap();
+    };
+    write("1.0.0");
+    fs::write(
+        root.join("tsconfig.json"),
+        r#"{"compilerOptions": {"strict": true}, "include": ["src"]}"#,
+    )
+    .unwrap();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/index.ts"), "export const one = 1;\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(root.join("src/index.ts"), "export const one = 1;\nexport const two = 2;\n").unwrap();
+    git(root, &["commit", "--quiet", "-am", "Add two (#2)"]);
+
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let api = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|candidate| candidate["extractor"] == "typescript-public-api")
+        .unwrap_or_else(|| panic!("{listed}"));
+    let id = api["id"].as_str().unwrap();
+    assert!(
+        api["needs"].as_array().unwrap().iter().any(|need| need["kind"] == "install"),
+        "{api}"
+    );
+
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json"]))).unwrap();
+    let row = swept["projections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["projection"] == id)
+        .unwrap_or_else(|| panic!("{swept}"));
+    assert_eq!(row["status"], "blocked", "{row}");
+    assert!(row["error"].as_str().unwrap().contains("isn't installed"), "{row}");
+    assert!(row["error"].as_str().unwrap().contains(&format!("-p {id}")), "{row}");
+    assert_eq!(row["needs"][0]["kind"], "install", "{row}");
+    assert!(
+        !swept["cells"].as_array().unwrap().iter().any(|cell| cell["projection"] == id),
+        "{swept}"
+    );
+
+    // Its extraction fails without TypeScript, so the sweep reports it as one that failed.
+    let named = cli(root, &["explore", "--sweep", "--json", "-p", id]);
+    let named: Value = serde_json::from_slice(&named.stdout).unwrap();
+    assert!(
+        named["cells"].as_array().unwrap().iter().any(|cell| cell["projection"] == id),
+        "{named}"
+    );
+}

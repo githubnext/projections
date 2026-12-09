@@ -117,8 +117,14 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     let mut highlights = Vec::new();
     let mut skipped = Vec::new();
     let mut notes = Vec::new();
-    // The candidates adopt's sweep found blocked, with their first errors.
-    let mut blocked: Vec<(String, String)> = Vec::new();
+    // The candidates found blocked, with their first errors: by the latest sweep, whatever adopt sweeps itself, then by
+    // adopt's own sweep of those it sweeps.
+    let mut blocked: Vec<(String, String)> = sweep::results::latest(&runner)
+        .map(|results| results.blocked)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(id, _)| args.projections.contains(id))
+        .collect();
     if args.bookmarks > 0 {
         // Unset, the range is the latest sweep's: the very changes it swept, while HEAD hasn't moved.
         let (definitions, _) = runner.discover_all("working-tree")?;
@@ -208,8 +214,9 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             let drawing = onboard::drawing::Drawing::new(&root, args.trust, trial.cancel.clone());
             let rows = rows.into_inner().unwrap();
             // A candidate whose every extraction failed can't run here as proposed: writing it would only fail later.
-            blocked = sweep::blocked::among(&rows, &cells);
-            notes.extend(blocked.iter().map(|(id, error)| sweep::blocked::not_adopted(id, error)));
+            let swept: Vec<&str> = cells.iter().filter_map(|cell| cell["projection"].as_str()).collect();
+            blocked.retain(|(id, _)| !swept.contains(&id.as_str()));
+            blocked.extend(sweep::blocked::among(&rows, &cells));
             for row in rows {
                 let id = row["projection"].as_str().unwrap_or_default();
                 if untouched(id) || blocked.iter().any(|(blocked, _)| blocked == id) {
@@ -239,6 +246,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     if crate::signals::received_code().is_some() {
         return Err(crate::signals::Interrupted::new("Interrupted, so nothing was adopted or bookmarked").into());
     }
+    notes.extend(blocked.iter().map(|(id, error)| sweep::blocked::not_adopted(id, error)));
     let adopted: Vec<String> = args
         .projections
         .iter()

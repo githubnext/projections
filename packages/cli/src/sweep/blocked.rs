@@ -61,7 +61,9 @@ pub fn of(ids: &[String], cells: &[Value]) -> Vec<(String, String)> {
 
 /// What adopting says of a blocked candidate it skips.
 pub fn not_adopted(id: &str, error: &str) -> String {
-    format!("{id} isn't adopted: every extraction of it failed, so it can't run here as proposed. The first error: {error}")
+    format!(
+        "{id} isn't adopted: every extraction of it the latest sweep made failed, so it can't run here as proposed. The first error: {error}. Once that's fixed, sweep it again with `projections explore --sweep -p {id}`"
+    )
 }
 
 /// A blocked candidate's lines in a sweep's text: its first error, what that means, and what it said around it.

@@ -34,6 +34,11 @@ pub(super) enum SweepStatus {
 }
 
 impl SweepStatus {
+    /// Whether the sweep finished every cell.
+    pub(super) fn is_completed(&self) -> bool {
+        matches!(self, Self::Completed)
+    }
+
     fn name(&self) -> &'static str {
         match self {
             Self::Running => "running",

@@ -2292,3 +2292,20 @@ fn what_the_run_borrowed_is_said_once_after_the_reason() {
     assert_eq!(plain["reason"], plain["error"]);
     assert_eq!(plain["reason"].as_str().unwrap().matches(borrowed).count(), 1, "{plain}");
 }
+
+#[test]
+fn kept_results_remember_blocked_candidates_until_a_sweep_tries_them_again() {
+    let failed = |id: &str| json!({"projection": id, "before": "b", "after": "a", "status": "failed", "error": "No `typescript` package"});
+    let ran = |id: &str| json!({"projection": id, "before": "b", "after": "a", "status": "unchanged"});
+    // Environmental projections have no digests, so no cells are kept; whether they were blocked is.
+    let first = super::Results::new(&[], &[failed("nuxt"), failed("kafka")]);
+    assert_eq!(first.blocked.keys().collect::<Vec<_>>(), ["kafka", "nuxt"]);
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("results.json");
+    super::results::keep_at(&path, &first).unwrap();
+    let kept = super::results::latest_at(&path).unwrap();
+    assert_eq!(kept.blocked["nuxt"], "No `typescript` package");
+    // A later sweep that tried one replaces what it says of that one only.
+    let merged = kept.with(super::Results::new(&[], &[ran("nuxt")]));
+    assert_eq!(merged.blocked.keys().collect::<Vec<_>>(), ["kafka"]);
+}

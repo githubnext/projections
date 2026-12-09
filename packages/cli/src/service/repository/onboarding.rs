@@ -76,8 +76,10 @@ fn adopt(
     // A candidate the latest sweep found blocked (every extraction failed) can't run here as proposed: it isn't adopted.
     let (blocked, ids) = {
         let sweep = state.sweep.lock().unwrap_or_else(|error| error.into_inner());
+        // Only a finished sweep's: a running or stopped one's cells are partial, its later ones perhaps successes.
         let blocked = sweep
             .as_ref()
+            .filter(|sweep| sweep.status.is_completed())
             .map(|sweep| crate::sweep::blocked::of(&ids, &sweep.cells))
             .unwrap_or_default();
         let adopted: Vec<String> = ids

@@ -224,6 +224,22 @@ pub fn text(result: &Value, contents: bool) -> String {
 }
 
 /// The changes a result passed over for bookmarks (its `skipped`), one line each.
+/// The candidates an adopt left out because the latest sweep found them blocked, each with its first error, as text.
+pub fn blocked_text(result: &Value) -> String {
+    result["blocked"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|blocked| {
+            format!(
+                "  not adopted {}: every extraction the latest sweep made failed: {}\n",
+                blocked["projection"].as_str().unwrap_or_default(),
+                blocked["error"].as_str().unwrap_or_default()
+            )
+        })
+        .collect()
+}
+
 pub fn skipped_text(result: &Value) -> String {
     result["skipped"]
         .as_array()

@@ -4,7 +4,15 @@ import {entryLifetime} from './facets.js'
 import {lifetimePattern, morphPattern, type LifetimePattern} from './lifetime-mark.js'
 import type {DiRegistration, DiUnit} from './model.js'
 import {listingNote, registrationsText, type RegistrationRowText, type RegistrationsText} from './registration-text.js'
-import {listsRegistrations, registrationRows, rowStatusParts, type RegistrationRow} from './registrations.js'
+import {
+  implementationChange,
+  listsRegistrations,
+  nameBefore,
+  registrationRows,
+  rowChangeParts,
+  type RegistrationRow,
+  type RowChange,
+} from './registrations.js'
 import type {Window} from './union.js'
 
 /*
@@ -14,7 +22,8 @@ import type {Window} from './union.js'
 
 /** A transition card's rows, each with its place, and its layout. */
 export interface DiTransitionListing {
-  rows: {row: RegistrationRow; text: RegistrationRowText}[]
+  /** Each row, its place, and its implementation's own change (see `implementationChange`). */
+  rows: {row: RegistrationRow; text: RegistrationRowText; implementation?: RowChange | undefined}[]
   layout: RegistrationsText
 }
 
@@ -28,6 +37,8 @@ export interface DiRowFrame {
   /** The registration shown: After's once the row's step is half done, else Before's. */
   entry: DiRegistration
   text: RegistrationRowText
+  /** The implementation's own change on a row whose registration is unchanged (a rename), marked as the row's is. */
+  implementation?: RowChange | undefined
   /** The row's change, marked only on a card in both revisions. */
   status: ChangeStatus
   /** The row whose step its registration follows, for step-scoped emphasis. */
@@ -49,7 +60,12 @@ function widestLifetime(row: RegistrationRow): string {
 }
 
 /** A unit's listing in the transition, when either revision registers it more than once; `footer` is the status band's height. */
-export function transitionListing(before: DiUnit | undefined, after: DiUnit | undefined, footer: number): DiTransitionListing | undefined {
+export function transitionListing(
+  before: DiUnit | undefined,
+  after: DiUnit | undefined,
+  footer: number,
+  changeOf: (id: string) => RowChange | undefined = () => undefined,
+): DiTransitionListing | undefined {
   const unit = after ?? before
   if (!unit || !listsRegistrations(before, after)) return undefined
   const rows = registrationRows(before, after)
@@ -57,21 +73,23 @@ export function transitionListing(before: DiUnit | undefined, after: DiUnit | un
     service: unit.service ?? unit.implementation,
     serviceBefore: before?.service,
     note: listingNote(unit),
+    noteBefore: before ? listingNote(before) : undefined,
+    revisions: 'alternate',
     rows: rows.map(row => ({
       key: row.key,
       name: row.entry.implementation,
-      nameBefore: row.before?.implementation,
+      nameBefore: nameBefore(row),
       lifetime: [{text: widestLifetime(row), code: !!row.entry.scope}],
       resolved: row.before?.resolved === true || row.after?.resolved === true,
       // A card one revision alone has marks no row: it is added or removed whole.
-      status: before && after ? rowStatusParts(row.status) : [],
+      status: before && after ? rowChangeParts(row, implementationChange(row, changeOf)) : [],
     })),
     footer,
   })
   return {
     rows: rows.flatMap((row, index) => {
       const text = layout.rows[index]
-      return text ? [{row, text}] : []
+      return text ? [{row, text, implementation: implementationChange(row, changeOf)}] : []
     }),
     layout,
   }
@@ -100,7 +118,7 @@ export function rowFrames(
   stepOf: (id: string) => ScheduledStep | undefined,
   unit: {window: Window; row: string; local: number},
 ): DiRowFrame[] {
-  return listing.rows.map(({row, text}) => {
+  return listing.rows.map(({row, text, implementation}) => {
     // A removed row follows the step that takes its registration, any other the one that brings or changes it.
     const side = row.status === 'removed' && row.before ? row.before : row.entry
     const step = stepOf(side.id)
@@ -115,6 +133,7 @@ export function rowFrames(
       row,
       entry,
       text,
+      implementation,
       status: both ? row.status : 'unchanged',
       stepRow: step ? side.id : unit.row,
       implementationStepRow: implementationStep(side, stepOf) ?? (step ? side.id : unit.row),

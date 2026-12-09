@@ -10,11 +10,12 @@ import type {DiDiff, DiDiffUnit, DiListing} from './diff-model.js'
 import {diMetrics, halfWidth, rightX, textX} from './geometry.js'
 import {lifetimePattern} from './lifetime-mark.js'
 import type {DiUnit} from './model.js'
-import type {RegistrationsText, TextLine} from './registration-text.js'
+import type {RegistrationsText} from './registration-text.js'
 import {entryLifetime} from './facets.js'
 import type {DiRowFrame} from './listing-transition.js'
 import type {DiUnitFrame} from './transition.js'
-import {emphasisStyle, RegistrationRows, type DrawnRow} from './registrations-card.js'
+import {emphasisStyle, RegistrationRows, shownRevisions, toneAttributes, type DrawnRow} from './registrations-card.js'
+import {rowChangeParts, type RowChange} from './registrations.js'
 
 /*
  * A card that lists its registrations (`listsRegistrations`): the kit graph card's look, its service's type on the
@@ -30,20 +31,39 @@ import {emphasisStyle, RegistrationRows, type DrawnRow} from './registrations-ca
 function rowEmphasis(
   status: ChangeStatus,
   rows: {id: string; implementationId?: string | undefined},
-  emphasis: (change: {status: ChangeStatus}, id?: string) => number,
+  emphasis: (change: RowChange, id?: string) => number,
+  /** The implementation's own change on a row whose registration is unchanged (see `implementationChange`). */
+  implementation?: RowChange,
 ): DrawnRow['emphasis'] {
-  if (status === 'unchanged') return {implementation: 0, registration: 0}
-  return {implementation: emphasis({status}, rows.implementationId ?? rows.id), registration: emphasis({status}, rows.id)}
+  const implementationId = rows.implementationId ?? rows.id
+  if (status === 'unchanged') return {implementation: implementation ? emphasis(implementation, implementationId) : 0, registration: 0}
+  return {implementation: emphasis({status}, implementationId), registration: emphasis({status}, rows.id)}
 }
+
+/** Which revision a transition card shows now: Before's until its unit's step is half done (`DiUnitFrame.unit`). */
+const shownSide = (frame: Pick<DiUnitFrame, 'unit' | 'before'>): 'before' | 'after' => (frame.unit === frame.before ? 'before' : 'after')
 
 /** Whether a listing's rows draw a change of their own: only when the card is in both revisions. */
 const rowsMarked = (card: {before?: DiUnit | undefined; after?: DiUnit | undefined}) => !!card.before && !!card.after
 
-/** The service's part: its type on the kind lines, its key or note, and its hit area from the card's top to the rows. */
+/**
+ * The service's part's accessible name: its type, its key or container name (which tell listings of one type apart),
+ * how many registrations its revision has, and its change.
+ */
+export function serviceLabel(unit: DiUnit, speech: string): string {
+  const key = unit.key ? `, keyed ${unit.key}` : ''
+  const note = !unit.key && unit.note ? `, ${unit.note}` : ''
+  return `Inspect service ${unit.service ?? unit.implementation}${key}${note}, ${unit.entries.length} registrations, ${speech}`
+}
+
+/**
+ * The service's part: its type on the kind lines, its key or note, and its hit area from the card's top to the rows,
+ * in the revision `show` names, or both (see `shownRevisions`).
+ */
 function ServicePart({
   unit,
   layout,
-  kind,
+  show,
   top,
   clipId,
   tintInset,
@@ -54,8 +74,7 @@ function ServicePart({
 }: {
   unit: DiUnit
   layout: RegistrationsText
-  /** The kind lines drawn: the service's type in the revision shown. */
-  kind: readonly TextLine[]
+  show: 'both' | 'before' | 'after'
   top: number
   clipId: string
   tintInset: number
@@ -73,26 +92,31 @@ function ServicePart({
       <rect className="di-tint di-tint-contract" clipPath={`url(#${clipId})`} {...box} />
       {selected && <rect className="di-zone-highlight" clipPath={`url(#${clipId})`} {...box} />}
       <g className="di-card-text" aria-hidden="true">
-        {kind.map(line => (
-          <text key={line.y} className="node-kind di-contract" x={textX} y={top + line.y} {...identifier}>
-            {line.text}
-          </text>
-        ))}
-        {note?.lines.map(line => (
-          <text
-            key={line.y}
-            className="node-detail di-key"
-            x={note.beside ? rightX : textX}
-            y={top + line.y}
-            {...(note.beside ? {textAnchor: 'end'} : {})}
-          >
-            {line.spans.map(span => (
-              <tspan key={`${span.code}:${span.text}`} {...(span.code ? identifier : {})}>
-                {span.text}
-              </tspan>
-            ))}
-          </text>
-        ))}
+        {shownRevisions(layout.kind, show).flatMap(({lines, tone}) =>
+          lines.map(line => (
+            <text key={`${tone ?? ''}:${line.y}`} className="node-kind di-contract" x={textX} y={top + line.y} {...identifier}>
+              <tspan {...toneAttributes(tone, [id])}>{line.text}</tspan>
+            </text>
+          )),
+        )}
+        {note &&
+          shownRevisions(note.lines, show).flatMap(({lines, tone}) =>
+            lines.map(line => (
+              <text
+                key={`${tone ?? ''}:${line.y}`}
+                className="node-detail di-key"
+                x={note.beside ? rightX : textX}
+                y={top + line.y}
+                {...(note.beside ? {textAnchor: 'end'} : {})}
+              >
+                {line.spans.map(span => (
+                  <tspan key={`${span.code}:${span.text}`} {...(span.code ? identifier : {})} {...toneAttributes(tone, [id])}>
+                    {span.text}
+                  </tspan>
+                ))}
+              </text>
+            )),
+          )}
       </g>
       <rect
         className="di-zone di-zone-contract"
@@ -181,16 +205,19 @@ export function ListingDiffCard({
   const tone = classification === 'unchanged' && card.dependencies.length ? 'modified' : classification
   const rows = useMemo(
     () =>
-      listing.rows.map(({row, lifetime, text}): DrawnRow => {
+      listing.rows.map(({row, implementation, lifetime, text}): DrawnRow => {
         const {entry} = row
         const rowStatus = marked ? row.status : 'unchanged'
+        const named = marked ? implementation : undefined
         return {
           text,
-          names: text.names,
+          names: shownRevisions(text.names, 'both'),
           struck: rowStatus === 'removed',
           entry,
           status: rowStatus,
-          emphasis: rowEmphasis(rowStatus, entry, emphasis),
+          statusParts: marked ? rowChangeParts(row, implementation) : [],
+          statusChange: named ?? {status: rowStatus},
+          emphasis: rowEmphasis(rowStatus, entry, emphasis, named),
           opacity: 1,
           lifetime,
           resolved: (card.after ? row.after : row.before)?.resolved ? 1 : 0,
@@ -215,11 +242,11 @@ export function ListingDiffCard({
       <ServicePart
         unit={unit}
         layout={listing.layout}
-        kind={listing.layout.kind}
+        show="both"
         top={top}
         clipId={clipId}
         tintInset={fillInset}
-        label={`Inspect service ${unit.service ?? unit.implementation}, ${listing.rows.length} registrations, ${speech}`}
+        label={serviceLabel(unit, speech)}
         change={serviceRow ? changeMark(serviceRow) : {}}
         selected={selectedId === unit.serviceId}
         onSelect={onSelect}
@@ -269,11 +296,14 @@ function drawnRow(row: DiRowFrame, emphasize: (change: {status: ChangeStatus}, i
   const before = row.row.before ? entryLifetime(row.row.before) : undefined
   const after = row.row.after ? entryLifetime(row.row.after) : undefined
   const crossfading = before !== undefined && after !== undefined && before !== after && row.local > 0 && row.local < 1
-  const emphasis = rowEmphasis(row.status, {id: row.stepRow, implementationId: row.implementationStepRow}, emphasize)
+  const implementation = row.status === 'unchanged' ? row.implementation : undefined
+  const emphasis = rowEmphasis(row.status, {id: row.stepRow, implementationId: row.implementationStepRow}, emphasize, implementation)
   return {
     text: row.text,
-    names: row.entry === row.row.before ? (row.text.namesBefore ?? row.text.names) : row.text.names,
+    names: shownRevisions(row.text.names, row.entry === row.row.before ? 'before' : 'after'),
     struck: row.status === 'removed' && emphasis.implementation > markVisible,
+    statusParts: rowChangeParts(row.row, implementation),
+    statusChange: implementation ?? {status: row.status},
     entry: row.entry,
     status: row.status,
     emphasis,
@@ -345,11 +375,11 @@ export function ListingCard({
       <ServicePart
         unit={unit}
         layout={listing.layout}
-        kind={frame.unit === frame.before ? (listing.layout.kindBefore ?? listing.layout.kind) : listing.layout.kind}
+        show={shownSide(frame)}
         top={top}
         clipId={clipId}
         tintInset={tintInset}
-        label={`Inspect service ${unit.service ?? unit.implementation}, ${rows.length} registrations, ${describeChange(frame)}`}
+        label={serviceLabel(unit, describeChange(frame))}
         change={{}}
         selected={selectedId === unit.serviceId}
         onSelect={onSelect}

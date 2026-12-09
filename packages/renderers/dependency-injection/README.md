@@ -125,9 +125,16 @@ implementation), so a part that changed tints its own slice with its own change
   its right. The card holds those changes, so it stays neutral, and its band
   says what changed in them (`Registration added`). A registration appended to
   `IConfigureOptions<T>` therefore reads as one added row, not a swap, a
-  lifetime change and a count change. The transition draws the same rows, room
-  kept for every row either revision has: a row fades in or out over its
-  registration's step and the resolved note moves to the new last row.
+  lifetime change and a count change. A service type, key or note, or a matched
+  implementation's name, that differs between the revisions shows Before's
+  struck through above After's, and a row whose registration is unchanged states
+  its implementation's own change (`Renamed`). Each row is announced by its
+  place in its own revision. The transition draws the same rows, room kept for
+  every row either revision has and for the longer of each value that differs: a
+  row fades in or out over its registration's step (hidden from focus and hit
+  testing until it arrives), each revision's text shows in its half of the step,
+  a removal is struck only while it is emphasized, and the resolved note moves
+  to the new last row.
 - A card in both revisions that gained or lost links stays neutral, its status
   in the modified hue, lists them under its name by the cards they point at
   (`− IPricing + IPriceCalculator`) and says so in its band

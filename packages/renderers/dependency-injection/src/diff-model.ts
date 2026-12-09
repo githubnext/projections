@@ -7,7 +7,15 @@ import {entryLifetime, facetNouns, lifetimeLabel, linkKind, unitFacets, type DiF
 import type {DiUnit} from './model.js'
 import type {DiLinkFrame} from './transition.js'
 import {diUnion} from './union.js'
-import {listsRegistrations, registrationRows, rowStatusParts, type RegistrationRow} from './registrations.js'
+import {
+  implementationChange,
+  listsRegistrations,
+  nameBefore,
+  registrationRows,
+  rowChangeParts,
+  type RegistrationRow,
+  type RowChange,
+} from './registrations.js'
 import {listingNote, registrationsText, type RegistrationRowText, type RegistrationsText} from './registration-text.js'
 
 /** `text` with its first letter capitalized, unless it starts with a name written in lowercase (see `sentenceCase`). */
@@ -50,8 +58,11 @@ export interface DiDiffUnit {
 
 /** The registrations a diff card lists, one row each (see `registrationRows`), laid out (`registrationsText`). */
 export interface DiListing {
-  /** Each row: its registrations and change, its pill's text (its lifetime, or old → new when it changed) and its place. */
-  rows: {row: RegistrationRow; lifetime: DiSpan[]; text: RegistrationRowText}[]
+  /**
+   * Each row: its registrations and change, its implementation's own change (a rename, on a row whose registration is
+   * unchanged), its pill's text (its lifetime, or old → new when it changed) and its place.
+   */
+  rows: {row: RegistrationRow; implementation?: RowChange | undefined; lifetime: DiSpan[]; text: RegistrationRowText}[]
   layout: RegistrationsText
 }
 
@@ -71,18 +82,27 @@ export function diListing(
   after: DiUnit | undefined,
   unit: DiUnit,
   dependencies: readonly {name: string}[] = [],
+  changeOf: (id: string) => RowChange | undefined = () => undefined,
 ): DiListing {
-  const rows = registrationRows(before, after).map(row => ({row, lifetime: rowLifetime(row)}))
+  const rows = registrationRows(before, after).map(row => ({
+    row,
+    implementation: implementationChange(row, changeOf),
+    lifetime: rowLifetime(row),
+  }))
   const drawnSide = (row: RegistrationRow) => (after ? row.after : row.before)
   const layout = registrationsText({
     service: unit.service ?? unit.implementation,
+    serviceBefore: before?.service,
     note: listingNote(unit),
-    rows: rows.map(({row, lifetime}) => ({
+    noteBefore: before ? listingNote(before) : undefined,
+    revisions: 'stacked',
+    rows: rows.map(({row, implementation, lifetime}) => ({
       key: row.key,
       name: row.entry.implementation,
+      nameBefore: nameBefore(row),
       lifetime,
       resolved: drawnSide(row)?.resolved === true,
-      status: rowStatusParts(row.status),
+      status: rowChangeParts(row, implementation),
     })),
     dependencies,
     footer: diMetrics.footer,
@@ -166,7 +186,7 @@ export function createDiDiff(model: ComparisonModel<DependencyInjectionExtractio
         .map(facet => ({...facet, key: capitalize(facetNouns[facet.facet][0])})),
       dependencies,
     })
-    const listing = listsRegistrations(a, b) ? diListing(a, b, unit, dependencies) : undefined
+    const listing = listsRegistrations(a, b) ? diListing(a, b, unit, dependencies, part => entityRows.get(part)) : undefined
     return {
       id,
       before: a,

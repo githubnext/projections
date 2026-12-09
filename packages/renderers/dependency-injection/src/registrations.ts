@@ -1,7 +1,7 @@
 // A service's registrations as its card lists them: when a card lists them, and how one revision's registrations are
 // matched to the other's.
 import type {ChangeStatus} from '@githubnext/projections-schemas'
-import {statusParts, type StatusPart} from '@githubnext/projections-renderer-kit'
+import {isChanged, statusParts, type StatusPart} from '@githubnext/projections-renderer-kit'
 import type {DiRegistration, DiUnit} from './model.js'
 
 /**
@@ -126,3 +126,31 @@ export function listingWords(
 export function rowStatusParts(status: ChangeStatus): StatusPart[] {
   return statusParts({status}).map(part => (part.status === 'modified' ? {...part, label: 'Lifetime changed'} : part))
 }
+
+/** A change as status words describe it: its status, and whether it was renamed. */
+export interface RowChange {
+  status: ChangeStatus
+  renamed?: boolean | undefined
+}
+
+/**
+ * The implementation's own change on a row whose registration is unchanged: what its comparison row (`changeOf`, by
+ * the implementation's row ID) says, such as a rename a comparator declared. None when the registration changed (the
+ * row says that) or the implementation didn't.
+ */
+export function implementationChange(row: RegistrationRow, changeOf: (id: string) => RowChange | undefined): RowChange | undefined {
+  if (row.status !== 'unchanged' || !row.before || !row.after) return undefined
+  const id = row.after.implementationId
+  const change = id === undefined ? undefined : changeOf(id)
+  return change && isChanged(change) ? {status: change.status, renamed: change.renamed === true} : undefined
+}
+
+/** What a row's status line says: its registration's change (`rowStatusParts`), or else its implementation's own. */
+export function rowChangeParts(row: RegistrationRow, implementation: RowChange | undefined): StatusPart[] {
+  if (row.status !== 'unchanged') return rowStatusParts(row.status)
+  return implementation ? statusParts(implementation) : []
+}
+
+/** The name a matched row shows in Before, when it differs from After's (a renamed implementation). */
+export const nameBefore = (row: RegistrationRow): string | undefined =>
+  row.before && row.after && row.before.implementation !== row.after.implementation ? row.before.implementation : undefined

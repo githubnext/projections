@@ -91,7 +91,17 @@ export function createDiTransition(
   /** Every card's height: a comparison's reserves the status footer (see `diCardHeight`). */
   height: number = diMetrics.height,
 ): DiTransition {
-  const {before: beforeUnits, after: afterUnits, ids, total, changesLeftOut, positions, statuses, links: union} = diUnion(model, height)
+  const {
+    before: beforeUnits,
+    after: afterUnits,
+    ids,
+    total,
+    changesLeftOut,
+    positions,
+    statuses,
+    links: union,
+    entityRows,
+  } = diUnion(model, height)
   const stepOf = new Map<string, ScheduledStep>()
   for (const step of schedule) for (const id of [...step.entities, ...step.relationships]) stepOf.set(id, step)
   // The part whose step brings, takes or changes each unit (its emphasis follows the same step).
@@ -122,7 +132,7 @@ export function createDiTransition(
   const footer = height - diCardHeight(false)
   const listings = new Map(
     ids.flatMap(id => {
-      const listing = transitionListing(beforeUnits.get(id), afterUnits.get(id), footer)
+      const listing = transitionListing(beforeUnits.get(id), afterUnits.get(id), footer, row => entityRows.get(row))
       return listing ? [[id, listing] as const] : []
     }),
   )

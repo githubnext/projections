@@ -4,7 +4,7 @@ import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {stepEmphasis} from '@githubnext/projections-renderer-kit'
 // `npm test` compiles src/ (without the browser entry) to this cache directory first.
-import {matchRegistrations} from '../node_modules/.cache/test/registrations.js'
+import {implementationChange, matchRegistrations, nameBefore, rowChangeParts} from '../node_modules/.cache/test/registrations.js'
 import {registrationsText} from '../node_modules/.cache/test/registration-text.js'
 import {createDiDiff} from '../node_modules/.cache/test/diff-model.js'
 import {unitFacets} from '../node_modules/.cache/test/facets.js'
@@ -12,6 +12,7 @@ import {unitStatusParts} from '../node_modules/.cache/test/diff.js'
 import {createDiTransition} from '../node_modules/.cache/test/transition.js'
 import {buildDiModel} from '../node_modules/.cache/test/model.js'
 import {DependencyInjectionRenderer} from '../node_modules/.cache/test/renderer.js'
+import {serviceLabel} from '../node_modules/.cache/test/listing-card.js'
 import {compared, scheduleSteps} from './engine.mjs'
 import {loadPair} from './fixtures.mjs'
 
@@ -166,7 +167,7 @@ const transitionProps = (model, progress, highlighting) => ({
   reducedMotion: false,
   locale: 'en-US',
 })
-const rowOf = (html, name) => html.match(new RegExp(`<g class="di-row"[^>]*>(?:(?!<g class="di-row").)*?>${name}</text>`, 'su'))?.[0]
+const rowOf = (html, name) => html.match(new RegExp(`<g class="di-row"[^>]*>(?:(?!<g class="di-row").)*?>${name}</`, 'su'))?.[0]
 
 test('a row not yet arrived is hidden from sight, focus and hit testing, and a removal is struck only while emphasized', async () => {
   const {before, after} = loadPair('forwarded-headers')
@@ -188,10 +189,13 @@ test('a row not yet arrived is hidden from sight, focus and hit testing, and a r
   assert.match(diff, /data-row-change="removed" data-struck=""/u)
 })
 
-test('a row whose name differs between revisions keeps room for the longer, and draws each in its revision', () => {
-  const layout = registrationsText({
+test('a value that differs between revisions keeps room for the longer in the transition, and diff mode stacks Before above After', () => {
+  const input = revisions => ({
     service: 'IStartupFilter',
     serviceBefore: 'IStartupFilterWithAMuchLongerNameThanItHadBefore',
+    note: {prefix: 'key ', text: 'edge', code: true},
+    noteBefore: {prefix: 'key ', text: 'origin', code: true},
+    revisions,
     rows: [
       {
         key: 'a',
@@ -204,13 +208,60 @@ test('a row whose name differs between revisions keeps room for the longer, and 
     ],
     footer: 0,
   })
-  const [row] = layout.rows
+  const alternate = registrationsText(input('alternate'))
+  const [row] = alternate.rows
   assert.deepEqual(
-    row.names.map(line => line.text),
+    row.names.after.map(line => line.text),
     ['Short'],
   )
-  assert.ok(row.namesBefore.length > 1)
-  // The pill sits under the longer name, so neither revision's name runs into it.
-  assert.ok(row.pill > row.namesBefore.at(-1).y)
-  assert.ok(layout.kindBefore.length > layout.kind.length)
+  assert.ok(row.names.before.length > 1)
+  // Both revisions start in one place; the pill sits under the longer, so neither runs into it.
+  assert.equal(row.names.before[0].y, row.names.after[0].y)
+  assert.ok(row.pill > row.names.before.at(-1).y)
+  assert.ok(alternate.kind.before.length > alternate.kind.after.length)
+  // A note that differs takes lines of its own, each revision's in one place.
+  assert.equal(alternate.note.beside, false)
+  assert.equal(alternate.note.lines.before[0].y, alternate.note.lines.after[0].y)
+  // Stacked, After's lines follow Before's.
+  const stacked = registrationsText(input('stacked'))
+  assert.ok(stacked.rows[0].names.after[0].y > stacked.rows[0].names.before.at(-1).y)
+  assert.ok(stacked.kind.after[0].y > stacked.kind.before.at(-1).y)
+  assert.ok(stacked.note.lines.after[0].y > stacked.note.lines.before.at(-1).y)
+})
+
+test('a row is announced by its place in its own revision, and a service by its key', async () => {
+  const {before, after} = loadPair('forwarded-headers')
+  // Removing the middle startup filter: the last one is the second of two, not the third of three rows drawn.
+  const {model} = await compared(after, before)
+  const html = renderToStaticMarkup(
+    createElement(DependencyInjectionRenderer, {...transitionProps(model, 1, 1), diff: true, comparisonMode: 'diff'}),
+  )
+  assert.match(html, /aria-label="Inspect implementation ForwardedHeadersStartupFilter, registration 2 of 2 of IStartupFilter/u)
+  assert.match(html, /aria-label="Inspect implementation ProxyHeadersStartupFilter, registration 2 of 3 of IStartupFilter[^"]*Removed"/u)
+  const keyed = buildDiModel({
+    entities: [
+      {id: 's', kind: 'service', label: 'IClock', data: {key: 'utc'}},
+      ...['0', '1'].map(n => ({id: `s:${n}`, kind: 'registration', label: n, data: {lifetime: 'Singleton', ordinal: Number(n)}})),
+    ],
+    relationships: ['0', '1'].map(n => ({id: `r${n}`, kind: 'registration', from: 's', to: `s:${n}`})),
+  }).units[0]
+  assert.match(serviceLabel(keyed, 'Unchanged'), /^Inspect service IClock, keyed utc, 2 registrations, Unchanged$/u)
+})
+
+test("a row whose registration is unchanged shows its implementation's own change, such as a rename", () => {
+  const [row] = matchRegistrations([entry('r0', 'A')], [{...entry('r0', 'A'), implementation: 'ARenamed'}])
+  assert.equal(row.status, 'unchanged')
+  assert.equal(nameBefore(row), 'A')
+  const renamed = implementationChange(row, id => (id === 'implementation:A' ? {status: 'unchanged', renamed: true} : undefined))
+  assert.deepEqual(
+    rowChangeParts(row, renamed).map(part => part.label),
+    ['Renamed'],
+  )
+  assert.deepEqual(
+    rowChangeParts(
+      row,
+      implementationChange(row, () => undefined),
+    ),
+    [],
+  )
 })

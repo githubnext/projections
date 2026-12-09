@@ -1,16 +1,16 @@
 import {useRef} from 'react'
 import {changedValueOf, identifier, wrapAttribute} from '@githubnext/projections-renderer-sdk/presentation'
-import {describeChange, surfaceMark, textPill} from '@githubnext/projections-renderer-kit'
+import {describeChange, surfaceMark, textPill, type StatusPart} from '@githubnext/projections-renderer-kit'
 import {SvgChangeStatus, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import type {ChangeStatus} from '@githubnext/projections-schemas'
 import {activate, LifetimeMark} from './card.js'
 import {registrationRowMetrics, resolvedNote} from './constants.js'
-import {rowStatusParts} from './registrations.js'
+import type {RowChange} from './registrations.js'
 import {halfWidth, monoAdvance, rightX, sansAdvance, textX, type DiSpan} from './geometry.js'
 import type {LifetimePattern} from './lifetime-mark.js'
 import {LifetimePill, useTextAdvances} from './lifetime-pill.js'
 import type {DiRegistration, Lifetime} from './model.js'
-import type {RegistrationRowText, TextLine} from './registration-text.js'
+import type {RegistrationRowText, RevisionText, TextLine} from './registration-text.js'
 
 /*
  * The rows of a card that lists its registrations (`listsRegistrations`), drawn the same in diff mode and the
@@ -24,8 +24,11 @@ import type {RegistrationRowText, TextLine} from './registration-text.js'
 /** A row as drawn at one moment: its registration, layout and change, and how far it has faded in. */
 export interface DrawnRow {
   text: RegistrationRowText
-  /** The implementation's name as drawn now: its revision's lines (see `RegistrationRowText.namesBefore`). */
-  names: readonly TextLine[]
+  /** The implementation's name as drawn: one revision's lines, or diff mode's old (struck) then new (see `shownRevisions`). */
+  names: readonly Toned<TextLine>[]
+  /** What the row's status line says (`rowChangeParts`), and the change it describes; none for an unchanged row. */
+  statusParts: readonly StatusPart[]
+  statusChange: RowChange
   /**
    * Whether the name is struck through as removed: always in diff mode, and in the transition only while the removal
    * is emphasized, so an endpoint, or a moment before its step, never looks changed.
@@ -64,6 +67,33 @@ export function emphasisStyle(emphasis: number) {
   return {'--emphasis': emphasis} as Record<string, number>
 }
 
+/** Lines of one revision's value, drawn in a tone when both revisions are shown: Before's struck, After's new. */
+export interface Toned<L> {
+  lines: readonly L[]
+  tone?: 'was' | 'now' | undefined
+}
+
+/**
+ * The lines of a value to draw (see `RevisionText`): diff mode's (`both`) Before's struck through above After's when they
+ * differ, or one revision's in the transition, Before's falling back to After's when it is the same.
+ */
+export function shownRevisions<L>(text: RevisionText<L>, show: 'both' | 'before' | 'after'): Toned<L>[] {
+  if (!text.before) return [{lines: text.after}]
+  if (show === 'both') {
+    return [
+      {lines: text.before, tone: 'was'},
+      {lines: text.after, tone: 'now'},
+    ]
+  }
+  return [{lines: show === 'before' ? text.before : text.after}]
+}
+
+/** The attributes of a line of a value drawn in a tone (`Toned`): its class and its change's hue, for the parts it shows. */
+export function toneAttributes(tone: Toned<unknown>['tone'], owners: readonly string[]) {
+  if (!tone) return {}
+  return {className: toneClass[tone], 'data-change-hue': toneHue[tone], ...changedValueOf(owners)}
+}
+
 /** Every row of a card, under its service's part; `top` is the card's top, from its centre. */
 export function RegistrationRows({
   rows,
@@ -91,12 +121,10 @@ export function RegistrationRows({
   )
   return (
     <g className="di-rows" ref={labels}>
-      {rows.map((row, index) => (
+      {rows.map(row => (
         <Row
           key={row.text.key}
           row={row}
-          index={index}
-          count={rows.length}
           service={service}
           top={top}
           clipId={clipId}
@@ -119,8 +147,6 @@ function pillAdvance(row: DrawnRow, advanceOf: (text: string) => number): number
 
 function Row({
   row,
-  index,
-  count,
   service,
   top,
   clipId,
@@ -130,8 +156,6 @@ function Row({
   onSelect,
 }: {
   row: DrawnRow
-  index: number
-  count: number
   service: string
   top: number
   clipId: string
@@ -146,9 +170,10 @@ function Row({
   const band = {x: -halfWidth + tintInset, y: top + text.top, width: 2 * (halfWidth - tintInset), height: text.bottom - text.top}
   const pill = textPill(textX, top + text.pill, pillAdvance(row, advanceOf), 'start')
   const implementationId = entry.implementationId ?? entry.id
-  const position = `registration ${index + 1} of ${count} of ${service}`
+  // Its place in its own revision (After's, or Before's for a removed row), not among the rows either revision has.
+  const position = `registration ${entry.position + 1} of ${entry.count} of ${service}`
   const resolved = entry.resolved ? ', resolved: a single injection gets this one, the last' : ''
-  const change = row.status === 'unchanged' ? '' : `, ${describeChange({status: row.status})}`
+  const change = row.statusParts.length ? `, ${describeChange(row.statusChange)}` : ''
   const lifetime = labelText(row.lifetime)
   const select = (id: string, selected: boolean, label: string) => ({
     role: 'button',
@@ -189,7 +214,6 @@ function Row({
   // Two entities, each its own element with its own change: the implementation (the mark, the name and the row's
   // status line) and the registration (its pill, filled with its change when it was added or removed, or showing its
   // lifetime old → new). The row is never filled: change colors never nest.
-  const status = rowStatusParts(row.status)
   const filled = row.status === 'added' || row.status === 'removed'
   return (
     <g
@@ -225,24 +249,26 @@ function Row({
         {selectedId === implementationId && <rect className="di-zone-highlight" clipPath={`url(#${clipId})`} {...band} />}
         <LifetimeMark lifetime={row.lifetimeKind} top={top + text.mark.top} bottom={top + text.mark.bottom} pattern={row.pattern} />
         <g className="di-card-text" aria-hidden="true">
-          {row.names.map(line => (
-            <text
-              key={line.y}
-              className="node-label di-implementation"
-              x={textX}
-              y={top + line.y}
-              {...identifier}
-              {...(text.wrap ? {[wrapAttribute]: `name-${text.key}`} : {})}
-            >
-              {line.text}
-            </text>
-          ))}
+          {row.names.flatMap(({lines, tone}) =>
+            lines.map(line => (
+              <text
+                key={`${tone ?? ''}:${line.y}`}
+                className="node-label di-implementation"
+                x={textX}
+                y={top + line.y}
+                {...identifier}
+                {...(text.wrap ? {[wrapAttribute]: `name-${tone ?? ''}-${text.key}`} : {})}
+              >
+                <tspan {...toneAttributes(tone, [implementationId])}>{line.text}</tspan>
+              </text>
+            )),
+          )}
         </g>
-        {status.length > 0 && (
+        {row.statusParts.length > 0 && (
           <g className="di-row-status" {...surfaceMark('status')}>
             <SvgChangeStatus
-              change={{status: row.status}}
-              parts={status}
+              change={row.statusChange}
+              parts={row.statusParts}
               emphasis={row.emphasis.implementation}
               x={rightX}
               y={top + text.status.y}

@@ -31,6 +31,9 @@ export interface DiRegistration {
   aliasOf?: string | undefined
   /** The last registration, which a single injection resolves. */
   resolved: boolean
+  /** Its place among its service's registrations in its own revision, from 0, and how many that revision has. */
+  position: number
+  count: number
 }
 
 /**
@@ -139,7 +142,7 @@ export function buildDiModel(state: Pick<DependencyInjectionExtraction, 'entitie
     }
     const lifetime = lifetimeOf(registration?.data.lifetime)
     const declaredLifetime = registration?.data.declaredLifetime === undefined ? undefined : lifetimeOf(registration.data.declaredLifetime)
-    const entries = registrationIds.flatMap((id, index): DiRegistration[] => {
+    const listed = registrationIds.flatMap((id, index): Omit<DiRegistration, 'position' | 'count'>[] => {
       const entry = registrationOf(id)
       if (!entry) return []
       const entryImplementationId = implementations.get(id)
@@ -162,6 +165,7 @@ export function buildDiModel(state: Pick<DependencyInjectionExtraction, 'entitie
         },
       ]
     })
+    const entries = listed.map((entry, position): DiRegistration => ({...entry, position, count: listed.length}))
     const name = text(service.data.name)
     const shownContract = selfRegistered ? undefined : shortName(contractType ?? service.label)
     const shownImplementation = aliasOf ?? shortName(implementationType ?? contractType ?? service.label)

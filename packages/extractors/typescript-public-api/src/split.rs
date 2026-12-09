@@ -9,10 +9,10 @@
 //! results merged. The helper reads each with the group's request, so entry points belong to the tsconfigs they do in
 //! the group and the compiler is the group's.
 
-use anyhow::{Result, anyhow};
+use anyhow::{Result, anyhow, bail};
 use projections_extractor_typescript_support::is_out_of_memory;
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 /// What a merged extraction says about how it was read.
 const READ_APART: &str = "Its packages ran out of memory read together at this revision, so each was read alone and the results merged; declarations are the same either way.";
@@ -48,7 +48,7 @@ pub fn collect_grouped(request: &Value, mut run: impl FnMut(Option<&str>) -> Res
         })?;
         extractions.push(extraction);
     }
-    Ok(merge(extractions))
+    merge(extractions)
 }
 
 /// A grouped request's tsconfigs (`inputs.tsconfigs`), each of which the helper can read alone.
@@ -61,18 +61,29 @@ fn grouped(request: &Value) -> Vec<&str> {
 
 /// The packages' extractions as one: every entity and relationship once (packages read alone may each report one
 /// they share, such as a declaration two re-export), in ID order, and the first's metadata with every package's
-/// limitations, saying how it was read.
-fn merge(extractions: Vec<Value>) -> Value {
+/// limitations, saying how it was read. Two that report the same ID differently fail, as their conflicting exports
+/// would read together: the group's checks span its packages, so one read alone can't make them.
+fn merge(extractions: Vec<Value>) -> Result<Value> {
     let mut merged = extractions.first().cloned().unwrap_or_else(|| json!({}));
     for collection in ["entities", "relationships"] {
-        let mut seen = BTreeSet::new();
-        let mut items: Vec<Value> = extractions
+        let mut items: BTreeMap<String, Value> = BTreeMap::new();
+        for item in extractions
             .iter()
             .flat_map(|extraction| extraction[collection].as_array().cloned().unwrap_or_default())
-            .filter(|item| seen.insert(item["id"].as_str().unwrap_or_default().to_owned()))
-            .collect();
-        items.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
-        merged[collection] = json!(items);
+        {
+            let id = item["id"].as_str().unwrap_or_default().to_owned();
+            match items.get(&id) {
+                Some(known) if *known != item => bail!(
+                    "The TypeScript program ran out of memory read together, and its packages read alone disagree about {id}: \
+                     read together, their exports would conflict. Give each package its own definition"
+                ),
+                Some(_) => {}
+                None => {
+                    items.insert(id, item);
+                }
+            }
+        }
+        merged[collection] = json!(items.into_values().collect::<Vec<_>>());
     }
     let mut limitations: Vec<Value> = Vec::new();
     for limitation in extractions
@@ -85,7 +96,7 @@ fn merge(extractions: Vec<Value>) -> Value {
         }
     }
     merged["metadata"]["limitations"] = json!(limitations);
-    merged
+    Ok(merged)
 }
 
 #[cfg(test)]
@@ -158,6 +169,25 @@ mod tests {
         assert_eq!(ids, ["ts-api:a:.:x", "ts-api:b:.:y", "ts-api:shared:.:s"]);
         assert_eq!(result["metadata"]["limitations"], json!(["checker", "tolerated", READ_APART]));
         assert_eq!(result["metadata"]["ecosystem"], "typescript");
+    }
+
+    #[test]
+    fn packages_read_alone_that_disagree_about_an_id_fail() {
+        let grouped = request(json!({"tsconfigs": ["packages/a/tsconfig.json", "packages/b/tsconfig.json"]}));
+        let client = |signature: &str| {
+            json!({"protocolVersion": 0, "schema": "api/v0", "relationships": [],
+                "entities": [{"id": "ts-api:@acme/sdk:.:Client", "kind": "export", "data": {"signature": signature}}]})
+        };
+        let error = collect_grouped(&grouped, |only| match only {
+            None => Err(anyhow::Error::new(OutOfMemory)),
+            Some("packages/a/tsconfig.json") => Ok(client("class Client")),
+            Some(_) => Ok(client("class Client<T>")),
+        })
+        .unwrap_err();
+        assert!(
+            format!("{error:#}").contains("disagree about ts-api:@acme/sdk:.:Client"),
+            "{error:#}"
+        );
     }
 
     #[test]

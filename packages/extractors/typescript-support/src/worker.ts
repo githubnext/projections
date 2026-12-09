@@ -6,6 +6,7 @@ import {validateDefinition} from './json/definition.js'
 import type {ExtractorRequest} from './types.js'
 import {collectBuiltin} from './catalog.js'
 import {HELPER_OPTIONS_START} from './constants.js'
+import {onlyOption} from './options.js'
 import {workerIds} from './ids.js'
 import {record} from './shared.js'
 import {ExtractorFailure} from './report.js'
@@ -58,16 +59,6 @@ async function listed(root: string): Promise<string[]> {
 
 /** The oldest Node.js release the helper supports: the oldest Node.js release still maintained upstream. */
 export const MINIMUM_NODE = 20
-
-/** The tsconfig `--only <tsconfig>` names after the helper's arguments, if any (see `ExtractorContext.only`). */
-function onlyOption(options: readonly string[]): string | undefined {
-  if (!options.length) return undefined
-  const [flag, value, ...rest] = options
-  if (flag !== '--only' || typeof value !== 'string' || !value.trim() || rest.length) {
-    throw new Error('Usage: extractor.mjs <extractor> <absolute repository checkout> [--only <tsconfig>]')
-  }
-  return value
-}
 
 async function main(): Promise<void> {
   const major = Number.parseInt(process.versions.node, 10)

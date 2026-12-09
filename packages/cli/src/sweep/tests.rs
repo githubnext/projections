@@ -1060,6 +1060,56 @@ fn a_direct_dependencys_major_upgrade_is_a_real_change() {
     let pinned = |commit: &str| nuget(commit, "13.0.1", true);
     let declared = compared(&[("entities", "package:tmdblib", "modified")]);
     assert!(versions(&declared, &pinned(&"1".repeat(40)), &pinned(&"2".repeat(40))));
+
+    // Go's `// indirect` requirement, though drawn from the module that lists it, is transitive.
+    let go = |version: &str| {
+        json!({"extraction": {"entities": [
+            {"id": "module:app", "kind": "module", "label": "app", "data": {"workspaceMember": true}},
+            {"id": "module:golang.org/x/sys", "kind": "module", "label": "golang.org/x/sys", "data": {"version": version}},
+        ], "relationships": [
+            {"id": "require:app:sys", "kind": "requires", "from": "module:app", "to": "module:golang.org/x/sys",
+             "data": {"version": version, "indirect": true}},
+        ]}})
+    };
+    let sys = compared(&[
+        ("entities", "module:golang.org/x/sys", "modified"),
+        ("relationships", "require:app:sys", "modified"),
+    ]);
+    assert!(versions(&sys, &go("v0.31.0"), &go("v0.32.0")));
+    // A package a Swift manifest declares that no target uses is direct, unless marked transitive.
+    let swift = |requirement: &str, version: &str, transitive: bool| {
+        json!({"extraction": {"entities": [
+            {"id": "target:App", "kind": "target", "label": "App", "data": {}},
+            {"id": "unused", "kind": "external-package", "label": "unused",
+             "data": {"requirement": requirement, "version": version, "transitive": transitive}},
+        ], "relationships": []}})
+    };
+    let unused = compared(&[("entities", "unused", "modified")]);
+    let swift_versions =
+        |before: &serde_json::Value, after: &serde_json::Value| version_only(&["version", "requirement"], &unused, before, after);
+    assert!(!swift_versions(
+        &swift("1.0.0..<2.0.0", "1.4.0", false),
+        &swift("2.0.0..<3.0.0", "2.0.0", false)
+    ));
+    assert!(swift_versions(
+        &swift("1.0.0..<2.0.0", "1.4.0", true),
+        &swift("2.0.0..<3.0.0", "2.0.0", true)
+    ));
+    // Xcode's per-project pins: one project's direct pin moving to another major counts.
+    let xcode = |app: &str| {
+        json!({"extraction": {"entities": [
+            {"id": "project:App", "kind": "project", "label": "App", "data": {}},
+            {"id": "package:kit", "kind": "external-package", "label": "kit",
+             "data": {"requirement": "1.0.0..<3.0.0", "resolved": {"App": app, "Widget": "1.0.0"}}},
+        ], "relationships": [
+            {"id": "uses:App:kit", "kind": "uses", "from": "project:App", "to": "package:kit", "data": {}},
+        ]}})
+    };
+    let kit = compared(&[("entities", "package:kit", "modified")]);
+    let pins =
+        |before: &serde_json::Value, after: &serde_json::Value| version_only(&["version", "requirement", "resolved"], &kit, before, after);
+    assert!(!pins(&xcode("1.2.0"), &xcode("2.0.0")));
+    assert!(pins(&xcode("1.2.0"), &xcode("1.3.0")));
 }
 
 #[test]
@@ -1085,6 +1135,16 @@ fn a_public_api_constant_that_only_moves_a_version_is_version_only() {
     // Any other value is a real change, and so is anything else about the constant.
     assert!(!versions(&exact("3"), &exact("5")));
     assert!(!versions(&exact("\"stable\""), &exact("\"beta\"")));
+    // As typescript-public-api extracts one: its literal type restates its value too.
+    let typescript = |value: &str| {
+        json!({"extraction": {"entities": [
+            {"id": "go:dagger.io/dagger/engineconn.CLIVersion", "kind": "variable", "label": "VERSION",
+             "data": {"signature": format!("VERSION: {value}"),
+                      "contract": {"term": "variable", "type": {"text": value}, "value": value}}},
+        ], "relationships": []}})
+    };
+    assert!(versions(&typescript("\"1.2.3\""), &typescript("\"1.2.4\"")));
+    assert!(!versions(&typescript("\"fast\""), &typescript("\"slow\"")));
     let mut retyped = exact("\"v0.19.4\"");
     retyped["extraction"]["entities"][0]["data"]["contract"]["facts"]["type"] = json!("string");
     assert!(!versions(&exact("\"v0.19.3\""), &retyped));

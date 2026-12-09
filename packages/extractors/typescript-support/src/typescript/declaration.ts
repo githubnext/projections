@@ -1,6 +1,6 @@
 import ts from 'typescript'
 import type {Json} from '../types.js'
-import {apiKind, facts, type Renderer} from './contracts.js'
+import {apiKind, facts, literalValue, type Renderer} from './contracts.js'
 import {declares, privateMember} from './symbols.js'
 import {enumDeclaration} from './enums.js'
 
@@ -133,6 +133,9 @@ export function describeExport(
       }
     : {}
   const supers = supertypes(checker, render, genericDeclaration)
+  // A variable whose type is a literal is a constant with that value.
+  const value = symbol.flags & ts.SymbolFlags.Variable ? literalValue(declared) : undefined
+  const constantValue = value === undefined ? {} : {value}
   const contract: Json = structured
     ? isClass
       ? facts({...apiKind('class'), abstract: Boolean(abstract), supertypes: supers, native: facts(branding)})
@@ -144,6 +147,7 @@ export function describeExport(
         : {
             ...apiKind(symbol.flags & ts.SymbolFlags.Enum ? 'enum' : symbol.flags & ts.SymbolFlags.Module ? 'namespace' : 'variable'),
             type: render.fact(declared, symbol),
+            ...constantValue,
           }
   const surface = structured
     ? `${signature}\n${JSON.stringify(branding)}\n${render.type(declared, new Set(), symbol)}\n${isClass ? render.type(checker.getTypeOfSymbolAtLocation(symbol, declaration), new Set(), symbol) : ''}`

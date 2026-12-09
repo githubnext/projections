@@ -263,11 +263,6 @@ A definition to start from:
 {
   "extractor": "swift-public-api",
   "id": "swift-public-api",
-  "presentation": {
-    "versionAttributes": [
-      "value"
-    ]
-  },
   "renderer": "api",
   "title": "Swift public API"
 }

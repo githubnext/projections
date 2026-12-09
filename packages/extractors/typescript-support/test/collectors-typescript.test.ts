@@ -238,6 +238,26 @@ test('signatures write members as their declarations do: `boolean`, function typ
     assert.equal(signature('Mixed'), 'type Mixed = [boolean, ...(number | string)[]]')
   }
 })
+test("a constant whose type is a literal states its value; any other variable doesn't", async t => {
+  const context = await fixture(
+    t,
+    {
+      'index.ts': [
+        "export const VERSION = '1.2.3';",
+        'export const RETRIES = 3;',
+        'export let mutable = 1;',
+        "export const options = {mode: 'fast'};",
+      ].join('\n'),
+    },
+    'typescript-public-api',
+  )
+  const state = await collectTypeScript(context)
+  const value = (label: string) => (state.entities.find(node => node.label === label)?.data?.contract as {value?: string})?.value
+  assert.equal(value('VERSION'), '"1.2.3"')
+  assert.equal(value('RETRIES'), '3')
+  assert.equal(value('mutable'), undefined)
+  assert.equal(value('options'), undefined)
+})
 test('an enum is written by its name wherever it is used, and by its values where it is declared', async t => {
   const source = (members: string) => `export enum AssetOrder { ${members} }
     export enum Level { Low, High }

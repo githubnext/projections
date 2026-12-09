@@ -3,40 +3,73 @@
 use super::{Versions, from, membership, root};
 use serde_json::Value;
 
-/// Whether a dependency graph's item is a direct dependency: a package a root declares, or a root's declaration of
-/// one. A membership (NuGet's `resolved`) declares nothing.
+/// Whether a dependency graph's item is a direct dependency: a root's declaration of a package (see [`declares`]), or a
+/// package a root declares, or one nothing reaches that isn't marked transitive (`data.transitive`), as a package a
+/// Swift manifest declares but no target uses.
 fn direct(document: &Value, collection: Option<&str>, item: &Value) -> bool {
     let entities = document["extraction"]["entities"].as_array().map(Vec::as_slice).unwrap_or_default();
-    let declares = |relationship: &Value| !membership(relationship) && from(entities, relationship).is_some_and(root);
     match collection {
         Some("entities") => {
+            let mut incoming = document["extraction"]["relationships"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|relationship| relationship["to"] == item["id"])
+                .peekable();
+            let unreached = incoming.peek().is_none();
             !root(item)
-                && document["extraction"]["relationships"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .any(|relationship| relationship["to"] == item["id"] && declares(relationship))
+                && (incoming.any(|relationship| declares(entities, relationship)) || (unreached && item["data"]["transitive"] != true))
         }
-        Some("relationships") => declares(item),
+        Some("relationships") => declares(entities, item),
         _ => false,
     }
 }
 
+/// Whether a relationship is a root's declaration of a dependency: from a root, and neither a membership (NuGet's
+/// `resolved`) nor one its extractor marks indirect (`data.indirect`, as Go's `// indirect` requirements are, which
+/// go-dependencies draws from the module that lists them).
+fn declares(entities: &[Value], relationship: &Value) -> bool {
+    !membership(relationship) && relationship["data"]["indirect"] != true && from(entities, relationship).is_some_and(root)
+}
+
 /// Whether a modified direct dependency (see [`direct`]) moved to another major version, as TMDbLib 3.0.0 to 4.0.0
 /// does: a real change, whatever happened to its edges, since a major upgrade may break its callers and drop what it
-/// pulled in, while the patch and minor bumps Dependabot sends stay version-only. Any of its version attributes, on
-/// its data's top level, whose [`major`] versions both sides name and differ, moved it; one only a side names didn't.
+/// pulled in, while the patch and minor bumps Dependabot sends stay version-only. Any version in its version attributes
+/// (on its data's top level, and at any depth within them, as Xcode's per-project pins are), whose [`major`] versions
+/// both sides name at the same place and differ, moved it; one only a side names didn't.
 pub(super) fn major_upgrade(versions: &Versions, collection: Option<&str>, before: (&Value, &Value), after: (&Value, &Value)) -> bool {
     let ((before, old), (after, new)) = (before, after);
     versions.requirements
         && (direct(before, collection, old) || direct(after, collection, new))
         && versions.attributes.iter().any(|key| {
-            let majors = (
-                old["data"][*key].as_str().and_then(major),
-                new["data"][*key].as_str().and_then(major),
-            );
-            matches!(majors, (Some(old), Some(new)) if old != new)
+            let (mut olds, mut news) = (Vec::new(), Vec::new());
+            leaves(&old["data"][*key], String::new(), &mut olds);
+            leaves(&new["data"][*key], String::new(), &mut news);
+            olds.iter().any(|(place, old)| {
+                news.iter()
+                    .find(|(other, _)| other == place)
+                    .is_some_and(|(_, new)| matches!((major(old), major(new)), (Some(old), Some(new)) if old != new))
+            })
         })
+}
+
+/// The text values in a version attribute's value, at any depth, each with its place in it (keys and indexes joined
+/// by `/`): the value itself at `""` when it is text.
+fn leaves<'a>(value: &'a Value, place: String, found: &mut Vec<(String, &'a str)>) {
+    match value {
+        Value::String(text) => found.push((place, text)),
+        Value::Object(fields) => {
+            for (key, value) in fields {
+                leaves(value, format!("{place}/{key}"), found);
+            }
+        }
+        Value::Array(items) => {
+            for (index, value) in items.iter().enumerate() {
+                leaves(value, format!("{place}/{index}"), found);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// A version's major version by SemVer: its first number, with its second below 1.0, where `0.3` to `0.4` may break

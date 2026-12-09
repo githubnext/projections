@@ -225,14 +225,14 @@ still override in the UI:
   counts. Text that restates one of these values, as a constant's signature
   restates its `value`, masks with it. Without it, no change is version-only.
   `projections explore` and `projections init` fill it in for the built-in
-  dependency and GitHub Actions extractors, and as `["value"]` for the public
-  API ones, so a constant that only holds a release version or image reference
-  (`v0.19.3`, `engine:v0.19.3@sha256:…`) moving is version-only, though a
-  decimal constant (`1.5` to `2.5`) reads as one too, and when
-  `projections init` replaces a projection's extractor it replaces this list
-  with the new extractor's, removing it for a command or starter. Leave it out
-  of a projection whose versions are what it shows, such as one of releases. It
-  never changes an extraction, a comparison or a picture.
+  dependency and GitHub Actions extractors, and as `["value"]` for the Go, Rust,
+  .NET and TypeScript public API ones, so a constant that only holds a release
+  version or image reference (`v0.19.3`, `engine:v0.19.3@sha256:…`) moving is
+  version-only, though a decimal constant (`1.5` to `2.5`) reads as one too, and
+  when `projections init` replaces a projection's extractor it replaces this
+  list with the new extractor's, removing it for a command or starter. Leave it
+  out of a projection whose versions are what it shows, such as one of releases.
+  It never changes an extraction, a comparison or a picture.
 
 ```json
 "presentation": {

@@ -18,6 +18,7 @@ import {compareVersions, shownVersionOf, versionStatus} from '../node_modules/.c
 import {dependencyFacts} from '../node_modules/.cache/test/dependencies/facts.js'
 import {dependencyView} from '../node_modules/.cache/test/dependencies/model.js'
 import {dependencyContext} from '../node_modules/.cache/test/dependencies/scope.js'
+import {reachNote} from '../node_modules/.cache/test/dependencies/view.js'
 
 const engine = createNativeEngine()
 const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
@@ -915,4 +916,50 @@ test('the Changes scope of a shared package bump draws the path to the fold that
   const reach = view.reach.get('transitive:gem:gem-00')
   assert.deepEqual([reach.labels, reach.dependents.size], [['stringio'], 15])
   assert.equal(dependencyView(model, scheduleSteps(model), new Set(), 'primary').reach.size, 0)
+})
+
+test("a changed package's path keeps its NuGet framework's project, and one no root reaches keeps its dependents", () => {
+  const entity = (id, kind, label = id) => ({id, kind, label, data: {version: '1.0.0'}})
+  const relate = (kind, from, to) => ({id: `${kind}:${from}>${to}`, kind, from, to})
+  const graph = version => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [
+      {id: 'project:App', kind: 'project', label: 'App'},
+      {id: 'target:net9.0', kind: 'target-framework', label: 'net9.0'},
+      entity('pkg:Json', 'package'),
+      {...entity('pkg:Native', 'package'), data: {version}},
+      // Project references the lock file lists but no root declares: no root reaches them.
+      entity('ref:Host', 'project-reference'),
+      entity('ref:Core', 'project-reference'),
+      {...entity('ref:Native', 'package'), data: {version}},
+    ],
+    relationships: [
+      relate('targets', 'project:App', 'target:net9.0'),
+      relate('direct-dependency', 'target:net9.0', 'pkg:Json'),
+      relate('depends-on', 'pkg:Json', 'pkg:Native'),
+      relate('depends-on', 'ref:Host', 'ref:Core'),
+      relate('depends-on', 'ref:Core', 'ref:Native'),
+    ],
+  })
+  const model = comparisonModel(graph('1.0.0'), graph('1.0.1'), {protocolVersion: 0, changes: [], steps: []})
+  // The framework is drawn on its project's card, so the path keeps the project and what joins them.
+  assert.deepEqual([...dependencyContext(model, new Set(['pkg:Native']))].toSorted(), [
+    'depends-on:pkg:Json>pkg:Native',
+    'direct-dependency:target:net9.0>pkg:Json',
+    'pkg:Json',
+    'project:App',
+    'target:net9.0',
+    'targets:project:App>target:net9.0',
+  ])
+  // No root reaches it, so it never folds: it keeps everything that depends on it.
+  const unreached = [...dependencyContext(model, new Set(['ref:Native']))].filter(id => !id.includes('>')).toSorted()
+  assert.deepEqual(unreached, ['ref:Core', 'ref:Host'])
+})
+
+test("a fold's note names its changed package when the name fits, and counts alone when it doesn't", () => {
+  const dependents = new Set(['a', 'b'])
+  assert.equal(reachNote({labels: ['stringio'], dependents}, 'en'), 'stringio: +2 dependents')
+  assert.equal(reachNote({labels: ['@opentelemetry/instrumentation-http'], dependents}, 'en'), '+2 dependents')
+  assert.equal(reachNote({labels: ['stringio', 'msgpack'], dependents}, 'en'), '+2 dependents')
 })

@@ -1,5 +1,7 @@
 import {followContext, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 import {dependencyGraph, type DependencyGraph} from './graph.js'
+import {targetsKind} from './fold.js'
+import {sideOf} from './kinds.js'
 
 /**
  * What the Changes scope keeps beside a dependency graph's changes: the path that pulls each one in, from the
@@ -7,7 +9,8 @@ import {dependencyGraph, type DependencyGraph} from './graph.js'
  *
  * - A changed package keeps one path: the one its card or the fold that counts it hangs from (`primaryPath`). Its
  *   other dependents stay out of the picture, counted on that fold instead (`hiddenReach`), so a bot's bump of a
- *   package many direct dependencies share draws a few cards rather than every one of them.
+ *   package many direct dependencies share draws a few cards rather than every one of them. A package no root reaches
+ *   has no such path, and never folds: it keeps everything that depends on it.
  * - A changed dependency keeps what depends on the package that declares it. The package it points at is drawn as its
  *   end, without its other dependents, which have nothing to do with the change.
  *
@@ -17,8 +20,13 @@ export function dependencyContext(all: ComparisonModel, changes: ReadonlySet<str
   const graph = dependencyGraph(all)
   const between = edgesBetween(graph)
   const kept = new Set<string>()
-  for (const row of all.entities) if (changes.has(row.id)) for (const id of primaryPath(graph, between, row.id)) kept.add(id)
   const dependents = new Set<string>()
+  for (const row of all.entities) {
+    if (!changes.has(row.id)) continue
+    const path = primaryPath(graph, between, row.id)
+    if (path === undefined) dependents.add(row.id)
+    else for (const id of path) kept.add(id)
+  }
   for (const row of all.relationships) {
     if (!changes.has(row.id)) continue
     for (const side of ['before', 'after'] as const) {
@@ -34,16 +42,32 @@ export function dependencyContext(all: ComparisonModel, changes: ReadonlySet<str
 /**
  * The rows on a package's primary path, without the package: the packages that first pull it in, nearest the roots and
  * then by ID (the graph's breadth-first `parent`), up to a root, and the dependency relationships between them. This is
- * the path whose last shown card counts the package when it folds (`collapse`).
+ * the path whose last shown card counts the package when it folds (`collapse`). The root it ends at keeps the roots
+ * that own it (`rootOwners`). Undefined for a package no root reaches.
  */
-function primaryPath(graph: DependencyGraph, between: ReadonlyMap<string, readonly string[]>, id: string): string[] {
+function primaryPath(graph: DependencyGraph, between: ReadonlyMap<string, readonly string[]>, id: string): string[] | undefined {
+  if (!graph.depth.has(id)) return undefined
   const path: string[] = []
-  const seen = new Set([id])
-  for (let child = id, up = graph.parent.get(id); up !== undefined && !seen.has(up); child = up, up = graph.parent.get(up)) {
-    seen.add(up)
+  let top = id
+  for (let child = id, up = graph.parent.get(id); up !== undefined && up !== id; child = up, up = graph.parent.get(up)) {
     path.push(up, ...(between.get(`${up}\n${child}`) ?? []))
+    top = up
   }
-  return path
+  return [...path, ...rootOwners(graph, top)]
+}
+
+/**
+ * The roots that own a root, and the relationships from them: a NuGet project, which targets its framework (`targets`),
+ * whose card the framework is drawn on (`foldTargetFrameworks`) and named by. Without it, a framework would read as a
+ * bare `net9.0`.
+ */
+function rootOwners(graph: DependencyGraph, root: string): string[] {
+  return graph.edges.flatMap(row =>
+    graph
+      .endpoints(row)
+      .filter(({to}) => to === root && sideOf(row).kind === targetsKind)
+      .flatMap(({from}) => [from, row.id]),
+  )
 }
 
 /** The dependency relationships between each two rows, in either revision, by `from` and `to` joined by a line break. */

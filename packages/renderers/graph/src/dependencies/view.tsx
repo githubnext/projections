@@ -17,7 +17,7 @@ import {isCollapseCard, isRootEntity, isTransitiveSummary, kindIcon, summaryOwne
 import {declaredRangeKey, shownVersionOf, versionStatus} from './versions.js'
 import {foldedFramework} from './fold.js'
 import {rootChanges} from './project-data.js'
-import {packageLabelLines} from '../constants.js'
+import {packageLabelLines, reachNoteNameLimit} from '../constants.js'
 export {packageLabelLines} from '../constants.js'
 
 /** The host draws these for the dependency graph: the canvas zoom and whether every transitive package is shown. */
@@ -199,11 +199,13 @@ function shows(view: DependencyView, id: string) {
 
 /**
  * What a summary card says of the direct dependencies the view leaves out that also reach its changed packages, in the
- * words the renderer counts other dependents with: `stringio: +15 dependents`, or `+15 dependents` for several.
+ * words the renderer counts other dependents with: `stringio: +15 dependents`, or the count alone for several, or for
+ * one whose name is longer than the note has room for (`reachNoteNameLimit`).
  */
 export function reachNote({labels, dependents}: FoldReach, locale: string | undefined): string {
   const count = `+${countText(dependents.size, 'dependent', 'dependents', locale)}`
-  return labels.length === 1 ? `${labels[0]}: ${count}` : count
+  const [label] = labels
+  return labels.length === 1 && label !== undefined && label.length <= reachNoteNameLimit ? `${label}: ${count}` : count
 }
 
 /** What an unchanged card holding changed packages folded into it says: `1 change below`, in the modified hue. */

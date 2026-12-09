@@ -222,11 +222,14 @@ the structure that explains a change and summarizes the rest:
   card or the fold that counts it, and a changed dependency with what depends on
   the package that declares it. A changed package's other dependents stay out:
   the fold that counts it says how many direct dependencies left out also reach
-  it ("Transitive · stringio: +15 dependents"), so a bot's bump of a package
-  that many direct dependencies share draws a few cards. The package a changed
-  dependency points at is drawn as its end, without its other dependents, so a
-  one-edge change in a large monorepo stays small. All, or opening a fold, still
-  shows everything.
+  it ("Transitive · stringio: +15 dependents", the count alone for a long name
+  or several packages), so a bot's bump of a package that many direct
+  dependencies share draws a few cards. The package a changed dependency points
+  at is drawn as its end, without its other dependents, so a one-edge change in
+  a large monorepo stays small. A path ending at a NuGet target framework keeps
+  its project, whose card it is drawn on; a package no root reaches has no path
+  and keeps everything that depends on it. All, or opening a fold, still shows
+  everything.
 - **Cards** name the kind (`workspace`, `package`, or the extractor's own such
   as `project`) and show the package name and version as identifiers in the
   theme's monospace font; a version change crossfades with the card's step. A

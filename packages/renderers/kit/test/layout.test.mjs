@@ -1641,7 +1641,11 @@ test('type roles carry their class; code is an identifier; plain Text keeps the 
     /pk-type-meta" style="font-size:var\(--projections-font-size-sm\)"/u,
   )
   assert.equal(typeRoleClass('kind'), 'pk-type-kind')
-  assert.equal(html(createElement(Code, null, 'a.b')), '<code data-projections-identifier="" class="pk-code-inline">a.b</code>')
+  // Its text breaks only between its words and separators (`BreakableText`).
+  assert.equal(
+    html(createElement(Code, null, 'a.b')),
+    '<code data-projections-identifier="" class="pk-code-inline"><span class="pk-breakable">a.<span class="pk-wbr"></span>b</span></code>',
+  )
   assert.equal(
     html(createElement(Slot, {title: 'matrix.os'}, 'os')),
     '<code data-projections-identifier="" class="pk-slot" title="matrix.os">os</code>',

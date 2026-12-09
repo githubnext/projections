@@ -4,6 +4,7 @@ import {identifier as identifierAttributes} from '@githubnext/projections-render
 import {token, type FontSizeStep, type FontWeightStep} from '@githubnext/projections-renderer-sdk/protocol'
 import {toneAttributes, type Tone} from '../tone.js'
 import {typeRoleClass, type TypeRole} from '../type-roles.js'
+import {inFont} from './breakable.js'
 
 const join = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
@@ -59,12 +60,14 @@ export function Text({
 
 /**
  * Code inside running text or a value: an expression, a path, a version. Set in the monospace font in the color of the
- * text around it, with no fill or edge, so it adds one treatment, not three. `Identifier` is the same for names.
+ * text around it, with no fill or edge, so it adds one treatment, not three. `Identifier` is the same for names. Its
+ * text, at its top level or in a fragment there, wraps only between its words and separators (`BreakableText`), never
+ * inside a word, as an identifier's does.
  */
 export function Code({children, className}: {children: ReactNode; className?: string}) {
   return (
     <code {...identifierAttributes} className={join('pk-code-inline', className)}>
-      {children}
+      {inFont(children, 'code')}
     </code>
   )
 }

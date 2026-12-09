@@ -1,5 +1,6 @@
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {Children, cloneElement, Fragment, isValidElement, type ReactElement, type ReactNode} from 'react'
+import {joinedRuns} from '../separator-runs.js'
 import {textBreaks, textSegments} from '../wrap.js'
 
 /** Segments at least this long are set whole, cut with an ellipsis where a line is narrower (see `BreakableText`). */
@@ -11,6 +12,24 @@ const longSegment = 12
  */
 function Break() {
   return <span className="pk-wbr" />
+}
+
+/**
+ * A segment as it is, with each run of separators in it (`--`, `::`) set whole (`pk-joined`, `joinedRuns`): the
+ * browser's own line breaking would otherwise break inside some, between the hyphens of `--body-file`.
+ */
+function Segment({segment}: {segment: string}) {
+  const parts = joinedRuns(segment)
+  if (!parts.some(part => part.joined)) return segment
+  return keyed(parts, part => part.text).map(([key, part]) =>
+    part.joined ? (
+      <span key={key} className="pk-joined">
+        {part.text}
+      </span>
+    ) : (
+      <Fragment key={key}>{part.text}</Fragment>
+    ),
+  )
 }
 
 /**
@@ -83,7 +102,7 @@ export function BreakableText({text, next, suffix}: {text: string; next?: string
     // Still in its element: the text around it may allow breaking anywhere (`overflow-wrap: anywhere`).
     return (
       <span className="pk-breakable">
-        {text}
+        <Segment segment={text} />
         {suffix}
         {trailing}
       </span>
@@ -97,7 +116,7 @@ export function BreakableText({text, next, suffix}: {text: string; next?: string
           {whole(segment, index) ? (
             <Unbreakable segment={segment} title={text} {...(inside && index === segments.length - 1 ? {suffix} : {})} />
           ) : (
-            segment
+            <Segment segment={segment} />
           )}
         </Fragment>
       ))}

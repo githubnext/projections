@@ -5,13 +5,18 @@ import {createElement as h} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
 import {Fact, Facts, ValueList, type ValueItem} from '../src/react/facts.js'
-import {CardGrid, ContentView, EntityCard} from '../src/react/layout-components.js'
+import {CardGrid, ContentView, EntityCard, Stack} from '../src/react/layout-components.js'
+import {Prose} from '../src/react/components.js'
+import {ValueMark} from '../src/react/value-mark.js'
+import {Code, Text} from '../src/react/type.js'
 import {wordBreaks} from '../../testing/src/measure/text-breaks.js'
 import '../react.css'
 
 declare global {
   var showValueLists: (emphasis: number, subtitles?: boolean, facts?: boolean) => void
   var textBreaks: () => ReturnType<typeof wordBreaks>
+  var showProse: (width: number) => void
+  var showCode: (width: number) => void
 }
 
 // A camelCase name that wraps, and one word too long for the card, set whole and cut with an ellipsis.
@@ -68,3 +73,45 @@ globalThis.showValueLists = (emphasis, subtitles = false, facts = false) => {
 }
 
 globalThis.textBreaks = () => wordBreaks()
+
+// Prose whose inline code holds a run of separators (`--body-file`), plain and as a removed and an added run.
+const passage = 'editing the description any other way, such as `gh pr edit`, `gh api`, `--body-file`, or a heredoc'
+globalThis.showProse = width => {
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk', 'data-mode': 'comparison', style: {width: `${width}px`}},
+        h(Stack, {
+          gap: 2,
+          children: [
+            h(Text, {key: 'plain', children: h(Prose, {children: passage})}),
+            h(Text, {key: 'removed', children: h(ValueMark, {change: 'removed', sign: false, children: h(Prose, {children: passage})})}),
+            h(Text, {key: 'added', children: h(ValueMark, {change: 'added', sign: false, children: h(Prose, {children: passage})})}),
+          ],
+        }),
+      ),
+    )
+  })
+}
+
+// Code in running text, each name longer than the narrowest line.
+globalThis.showCode = width => {
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk', style: {width: `${width}px`}},
+        h(Text, {
+          children: [
+            'Call ',
+            h(Code, {key: 'navigate', children: 'navigate_to_github_item'}),
+            ' or ',
+            h(Code, {key: 'reply', children: 'reply_to_review_thread'}),
+            '.',
+          ],
+        }),
+      ),
+    )
+  })
+}

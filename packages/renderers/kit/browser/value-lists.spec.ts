@@ -171,3 +171,22 @@ test("a list's separator is prose punctuation, in the UI font at the size of the
       .evaluate(style => style.remove())
   }
 })
+
+test("inline code in prose never breaks inside a run of separators, such as a flag's `--`", async ({page: target}) => {
+  await target.setContent(await valueListPage())
+  await target.evaluate(() => document.fonts.ready)
+  // Chromium broke `--body-file` between its hyphens at 163–166px.
+  for (let width = 150; width <= 420; width += 1) {
+    await target.evaluate(shown => globalThis.showProse(shown), width)
+    expect(await target.evaluate(() => globalThis.textBreaks()), `${width}px`).toEqual([])
+  }
+})
+
+test('code in running text (`Code`) breaks only between its words, never inside one', async ({page: target}) => {
+  await target.setContent(await valueListPage())
+  await target.evaluate(() => document.fonts.ready)
+  for (let width = 60; width <= 300; width += 4) {
+    await target.evaluate(shown => globalThis.showCode(shown), width)
+    expect(await target.evaluate(() => globalThis.textBreaks()), `${width}px`).toEqual([])
+  }
+})

@@ -5828,10 +5828,11 @@ Fields({ children, valueFont }: { children: ReactNode; valueFont?: TextFont }): 
 ```
 
 Name and value rows whose names are data keys, such as an entity's raw `data`: `Facts` with code labels and, by
-default, code values, since a raw value is what a person would search for. The names take a column at most half the
-list's width, so a long one (`client_secret_expires_at`) wraps between its words beside its value. For human labels
-("Runs on"), use `Facts` and `Fact`; for values in words (a description), `valueFont="text"`, or `font="text"` on
-one `Field`.
+default, code values, since a raw value is what a person would search for. While every name fits on one line in a
+column half the list's width, names and values sit side by side; once one doesn't (`posting:default:language`,
+`InstanceModerationNote#destroy?` in a narrow card), the whole list stacks, each name on its own line and its value
+indented under it, rather than wrapping both into two narrow columns. For human labels ("Runs on"),
+use `Facts` and `Fact`; for values in words (a description), `valueFont="text"`, or `font="text"` on one `Field`.
 
 ### `Fold`
 

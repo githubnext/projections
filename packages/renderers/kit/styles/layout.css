@@ -467,9 +467,8 @@
   text-box: none;
 }
 /*
- * Fields (`Fields`): names in a column of their own, at most half the list's width, so a name as long as an API's key
- * (`client_secret_expires_at`) wraps between its words (`Identifier`) instead of pushing its value past the card's edge;
- * the values take the rest and wrap within it.
+ * Fields (`Fields`): names in a column of their own, at most half the list's width, the values taking the rest and
+ * wrapping within it. A list with a name too long for that column stacks instead (below).
  */
 .pk .pk-fields {
   display: grid;
@@ -490,6 +489,20 @@
 }
 .pk .pk-field > dd .pk-value-change {
   vertical-align: baseline;
+}
+/*
+ * Fields whose longest name doesn't fit on one line in its column (`stacksFields` in `fields.tsx`) stack, the whole list
+ * at once: each name on its own line, its value under it, indented by the list's inset, so a value reads as its name's
+ * and neither wraps into half the card. While measuring, a name is set at its widest, on one line.
+ */
+.pk .pk-fields[data-stacked] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pk .pk-fields[data-stacked] > .pk-field > dd {
+  padding-inline-start: var(--projections-space-3);
+}
+.pk .pk-fields[data-pk-measuring] > .pk-field > dt {
+  width: max-content;
 }
 .pk .pk-stack {
   display: flex;

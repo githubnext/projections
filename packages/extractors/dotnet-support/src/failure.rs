@@ -46,6 +46,15 @@ pub(crate) fn build(cx: &Context, project: &str, error: anyhow::Error) -> anyhow
         project: cx.root(),
         repository: cx.repository_root(),
     };
+    // A path a compiler reported relative (`GenerateFullPaths=false`) is relative to the project that built it: the
+    // one the line names, else the one requested.
+    let requested = cx.root().join(project);
+    let base = first
+        .project
+        .as_deref()
+        .map_or(requested.as_path(), Path::new)
+        .parent()
+        .unwrap_or(cx.root());
     let failed = first
         .project
         .as_deref()
@@ -60,7 +69,7 @@ pub(crate) fn build(cx: &Context, project: &str, error: anyhow::Error) -> anyhow
     }
     let mut located = Diagnostic::new(&first.message);
     if let Some(path) = &first.path {
-        located = located.at(roots.relative(path), first.line);
+        located = located.at(roots.relative(&base.join(path).to_string_lossy()), first.line);
         if let Some(column) = first.column {
             located = located.column(column);
         }
@@ -90,7 +99,7 @@ fn parse(line: &str) -> Option<Error> {
     if crate::output::kind(line) != crate::output::Kind::Error {
         return None;
     }
-    let (line, project) = match line.strip_suffix(']').and_then(|rest| rest.rsplit_once(" [")) {
+    let (line, project) = match project_suffix(line) {
         Some((rest, project)) => (rest.trim_end(), Some(project.to_owned())),
         None => (line, None),
     };
@@ -103,7 +112,10 @@ fn parse(line: &str) -> Option<Error> {
         return None;
     }
     let location = line[..at].trim_end().trim_end_matches(':').trim_end();
-    let (path, line_number, column) = location_parts(location);
+    let (path, line_number, column) = match location_parts(location) {
+        (Some(path), ..) if tool_origin(&path) => (None, None, None),
+        parts => parts,
+    };
     Some(Error {
         path,
         line: line_number,
@@ -112,6 +124,37 @@ fn parse(line: &str) -> Option<Error> {
         message: crate::without_credentials(message),
         project,
     })
+}
+
+/// The project MSBuild names at the end of a line (`… [/w/src/App [test]/App.csproj]`), and the line before it: the
+/// first ` [` opening an absolute path to a project or solution file that runs to the line's closing `]`, so brackets
+/// in the message or in the project's own path are neither taken for it nor cut it short.
+fn project_suffix(line: &str) -> Option<(&str, &str)> {
+    let inner_end = line.strip_suffix(']')?.len();
+    line.match_indices(" [").find_map(|(at, _)| {
+        let project = line.get(at + 2..inner_end)?;
+        (absolute(project) && project_file(project)).then(|| (&line[..at], project))
+    })
+}
+
+/// Whether `path` is absolute on any platform MSBuild runs on: `/…`, `\\server\…` or `C:\…`.
+fn absolute(path: &str) -> bool {
+    let bytes = path.as_bytes();
+    path.starts_with('/')
+        || path.starts_with(r"\\")
+        || (bytes.len() > 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && matches!(bytes[2], b'\\' | b'/'))
+}
+
+/// Whether `path` names a project (`.csproj`, `.vbproj`, `.fsproj`, `.proj`) or solution (`.sln`, `.slnx`, `.slnf`).
+fn project_file(path: &str) -> bool {
+    let path = path.to_ascii_lowercase();
+    path.ends_with("proj") || [".sln", ".slnx", ".slnf"].iter().any(|extension| path.ends_with(extension))
+}
+
+/// Whether a diagnostic's origin is a tool rather than a file (`MSBUILD : error MSB1009`, `CSC : error CS0006`): it
+/// has neither a directory nor an extension.
+fn tool_origin(location: &str) -> bool {
+    !location.contains(['/', '\\']) && Path::new(location).extension().is_none()
 }
 
 /// A location's path and, when it says them, line and column: `src/App.cs(12,7)`, `src/App.cs(12,7,12,20)`, `src/App.cs(12)`
@@ -195,6 +238,19 @@ error MSB1009: Project file does not exist.
             parse("App.csproj(8,5): warning : error: optional generator unavailable [App.csproj]"),
             None
         );
+        // Brackets in the project's path or the message don't move the project suffix.
+        let bracketed =
+            parse("/w/src/App [test]/X.cs(1,2): error CS0103: The name 'a[0]' does not exist [/w/src/App [test]/App.csproj]").unwrap();
+        assert_eq!(bracketed.project.as_deref(), Some("/w/src/App [test]/App.csproj"));
+        assert_eq!(bracketed.message, "The name 'a[0]' does not exist");
+        // A tool, not a file, is no location.
+        for line in [
+            "MSBUILD : error MSB1009: Project file does not exist.",
+            "CSC : error CS0006: Metadata file 'x.dll' could not be found",
+        ] {
+            let parsed = parse(line).unwrap();
+            assert_eq!((parsed.path, parsed.line), (None, None), "{line}");
+        }
     }
 
     #[test]

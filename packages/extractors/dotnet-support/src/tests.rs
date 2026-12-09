@@ -597,3 +597,21 @@ fn an_application_that_targets_windows_keeps_the_sdks_error() {
     assert!(error.contains("NETSDK1100: To build a project targeting Windows"), "{error}");
     assert_eq!(fake.runs().iter().filter(|argv| argv[1] == "build").count(), 1);
 }
+
+#[test]
+fn a_source_path_the_compiler_reported_relative_is_resolved_against_the_project_that_built_it() {
+    let fixture = installed("relative");
+    let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    let root = projections_extractor_sdk::canonical(&fixture.0.join("repository")).unwrap();
+    // With `GenerateFullPaths=false`, the file is relative to the project's directory.
+    fake.failed_build = Some(format!(
+        "Program.cs(12,9): error CS0103: The name 'value' does not exist in the current context [{}/src/Api/Api.csproj]\n",
+        root.display()
+    ));
+    let definition = json!({"id":"api","extractor":"dotnet-public-api","inputs":{"project":"App.csproj","dotnet":FAKE_DOTNET}});
+    let failure = collect(&fake.context(&fixture.0.join("repository"), definition), &CONTRACT).unwrap_err();
+    let failed = failure
+        .downcast_ref::<projections_extractor_sdk::Failed>()
+        .expect("a failure report");
+    assert_eq!(failed.first.as_ref().unwrap().path.as_deref(), Some("src/Api/Program.cs"));
+}

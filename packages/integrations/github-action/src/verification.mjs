@@ -43,7 +43,7 @@ export function verificationEntry(id, item) {
   return {}
 }
 
-// Reading a verification document: `exceptionFindings`, `exceptionAdvice`, `unexceptedViolations` and
+// Reading a verification document: `exceptionFindings`, `exceptionAdvice`, `unexceptedViolations`, `ruleOutcome` and
 // `rejectionAdvice` are `@githubnext/projections-schemas`' (src/verification.ts). These scripts have no dependencies,
 // so they keep this copy, which the tests hold to that one on documents the rules evaluator made.
 
@@ -78,6 +78,37 @@ export function exceptionAdvice(finding, code = plain) {
 /** A rule's violations no exception accepts. */
 export function unexceptedViolations(result) {
   return (result.violations ?? []).filter(violation => violation.exception === undefined)
+}
+
+/** How each kind of exception finding is counted in a rule's outcome, in order: `1 stale exception`, `2 loose budgets`. */
+const findingNouns = [
+  ['stale', 'stale exception', 'stale exceptions'],
+  ['moved', 'moved exception', 'moved exceptions'],
+  ['loose', 'loose budget', 'loose budgets'],
+]
+
+/**
+ * What a rule found, in words that agree with its enforcement (the mark beside them): its outcome, then each kind of
+ * exception finding that fails it, counted. A rule nothing violates whose exception is stale reads `1 stale exception`,
+ * never `pass`; one whose violations exceptions all accept reads `excepted`, never `violation`.
+ */
+export function ruleOutcome(result) {
+  const findings = exceptionFindings(result)
+  const counted = findingNouns.flatMap(([problem, one, many]) => {
+    const count = findings.filter(finding => finding.problem === problem).length
+    return count ? [`${count} ${count === 1 ? one : many}`] : []
+  })
+  return [outcomeWord(result, counted.length > 0), ...counted].filter(Boolean).join(', ')
+}
+
+/**
+ * A rule's outcome as a word: none for a pass that exception findings fail, `excepted` for violations exceptions all
+ * accept, else the outcome itself.
+ */
+function outcomeWord(result, failedByFindings) {
+  if (result.outcome === 'pass' && failedByFindings) return ''
+  if (result.outcome === 'violation' && unexceptedViolations(result).length === 0) return 'excepted'
+  return result.outcome
 }
 
 /** Why the exception that matched a violation didn't accept it, as a sentence; none when no exception matched it. */
@@ -166,7 +197,7 @@ export function verificationMarkdown(manifest, verifications, {text, code}) {
     )
     if (document.exceptions?.message) lines.push(`  - ${text(document.exceptions.message)}`)
     for (const result of failing) {
-      lines.push(`  - ${mark[result.enforcement]} ${code(result.rule)} (${result.level}): ${result.outcome}`)
+      lines.push(`  - ${mark[result.enforcement]} ${code(result.rule)} (${result.level}): ${ruleOutcome(result)}`)
       const unexcepted = unexceptedViolations(result)
       for (const violation of unexcepted.slice(0, 10)) lines.push(`    - ${described(violation, code, text)}`)
       if (unexcepted.length > 10) lines.push(`    - … and ${unexcepted.length - 10} more`)

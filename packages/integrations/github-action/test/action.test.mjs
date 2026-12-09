@@ -1199,6 +1199,8 @@ test('the projection step writes each verification beside its extraction, annota
   const summary = summaryMarkdown(manifest, new Map(), {verifications})
   assert.match(summary, /#### Structural rules/u)
   assert.match(summary, /❌ \x60services\x60: fail, 3 rules/u)
+  // A rule nothing violates fails on its stale exception, and says so rather than `pass`.
+  assert.match(summary, /\n {2}- ❌ \x60tidy\x60 \(required\): 1 stale exception\n/u)
   assert.match(
     summary,
     /The exception at \x60\/rules\/2\/exceptions\/0\x60 matches no violation: the debt it recorded is gone, so remove it/u,
@@ -1290,6 +1292,7 @@ test('the Action reads a verification as @githubnext/projections-schemas does, o
       assert.equal(action.exceptionAdvice(finding, code), shared.exceptionAdvice(finding, code))
     }
     assert.deepEqual(action.unexceptedViolations(result), shared.unexceptedViolations(result))
+    assert.equal(action.ruleOutcome(result), shared.ruleOutcome(result), result.rule)
     for (const violation of result.violations) {
       assert.equal(action.rejectionAdvice(violation, code, String), shared.rejectionAdvice(violation, code, String))
     }

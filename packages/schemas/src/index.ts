@@ -598,5 +598,5 @@ export type {
 
 /** What enforcing a projection's structural rules found (`projections.verification`), with its results and violations. */
 export type {Verification, VerificationResult, VerificationViolation} from './typebox/verification.js'
-export {exceptionAdvice, exceptionFindings, rejectionAdvice, unexceptedViolations} from './verification.js'
+export {exceptionAdvice, exceptionFindings, rejectionAdvice, ruleOutcome, unexceptedViolations} from './verification.js'
 export type {Code, ExceptionFinding} from './verification.js'

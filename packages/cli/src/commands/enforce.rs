@@ -3,7 +3,7 @@
 //! from the same revision) are enforced against the extraction.
 
 use super::{Execution, Format, install_cancellation, present, reported, write_sarif};
-use crate::{help_text, runtime, verification, verification::sarif};
+use crate::{colour::Paint, help_text, runtime, verification, verification::sarif};
 use anyhow::{Context, Result, ensure};
 use clap::Args;
 use serde_json::{Value, json};
@@ -142,7 +142,7 @@ pub async fn enforce(directory: &Path, args: Enforce) -> Result<()> {
     let enforcement = overall(documents.iter().map(|document| document["enforcement"].as_str().unwrap_or("fail")));
     let report = json!({"format": "projections.enforce", "version": 0, "enforcement": enforcement, "projections": documents});
     let text = || {
-        let mut text = verification::enforce(&report);
+        let mut text = verification::painted_enforce(&report, Paint::stdout());
         if projections.is_empty() {
             text = format!("No projection at {reference} has a rules file (.github/projections/<id>.rules.yaml).\n");
         }

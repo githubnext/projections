@@ -1,4 +1,5 @@
-use super::{batch_item, enforce, verification};
+use super::{batch_item, enforce, painted_enforce, rule_outcome, verification};
+use crate::colour::Paint;
 use serde_json::{Value, json};
 
 /// A failing verification with one result of each outcome, and every note a verification can carry.
@@ -38,7 +39,7 @@ const FAILING: &str = "✗ layers (.github/projections/layers.rules.yaml): fail
   ! The exceptions were recorded with workspace-dependencies 1.
   Note: the extraction wasn't made with the definition's own inputs, so no exception is found stale or loose.
   ! Selector `apps`: `data.path` apps/** matched nothing.
-  ✗ layering [required] violation: 1 unexcepted, 1 excepted of 3 selected
+  ✗ layering [required] violation, 1 stale exception, 1 moved exception, 1 loose budget: 1 unexcepted, 1 excepted of 3 selected
       ✗ ui depends on db.
         at ui/src/reports.ts:12
         The entry at /rules/0/exceptions/1 matches but doesn't accept it: its via differs.
@@ -116,4 +117,38 @@ fn an_enforcement_lists_each_projection_or_why_it_failed_and_counts_them() {
         enforce(&json!({"enforcement": "pass", "projections": []})),
         "\nStructural verification: pass (0 projections)\n"
     );
+}
+
+#[test]
+fn a_rule_outcome_agrees_with_its_mark_and_names_the_exceptions_that_fail_it() {
+    let result = |outcome: &str, unexcepted: u64, stale: Value| json!({"outcome": outcome, "unexcepted": unexcepted, "staleExceptions": stale, "movedExceptions": [], "looseExceptions": []});
+    // Nothing violates the rule, but its exception is stale: it fails, so it doesn't read `pass`.
+    assert_eq!(
+        rule_outcome(&result("pass", 0, json!(["/rules/0/exceptions/0"]))),
+        "1 stale exception"
+    );
+    assert_eq!(rule_outcome(&result("pass", 0, json!(["/a", "/b"]))), "2 stale exceptions");
+    assert_eq!(rule_outcome(&result("pass", 0, json!([]))), "pass");
+    // Every violation excepted: it passes, so it doesn't read `violation`.
+    assert_eq!(rule_outcome(&result("violation", 0, json!([]))), "excepted");
+    assert_eq!(rule_outcome(&result("violation", 2, json!([]))), "violation");
+    let stale = json!({"projection": "layers", "rules": {"path": "r.yaml"}, "enforcement": "fail", "results": [{
+        "rule": "layering", "level": "required", "enforcement": "fail", "outcome": "pass", "selected": 11, "violations": [],
+        "unexcepted": 0, "staleExceptions": ["/rules/0/exceptions/0"], "movedExceptions": [], "looseExceptions": [],
+    }]});
+    assert!(verification(&stale).contains(
+        "\n  ✗ layering [required] 1 stale exception (11 selected)\n      ✗ The exception at /rules/0/exceptions/0 matches no violation"
+    ));
+}
+
+#[test]
+fn an_enforcement_is_coloured_only_when_asked() {
+    let document = json!({"enforcement": "fail", "projections": [failing()]});
+    let painted = painted_enforce(&document, Paint::COLOUR);
+    assert!(painted.starts_with("\x1b[31m✗\x1b[0m layers (.github/projections/layers.rules.yaml): \x1b[31mfail\x1b[0m\n"));
+    assert!(painted.contains("      \x1b[2m· api depends on db. (excepted at /rules/0/exceptions/0)\x1b[0m\n"));
+    assert!(painted.contains("  \x1b[33m!\x1b[0m size [advisory]"));
+    assert!(painted.ends_with("Structural verification: \x1b[31mfail\x1b[0m (1 projection)\n"));
+    assert_eq!(painted_enforce(&document, Paint::PLAIN), enforce(&document));
+    assert!(!enforce(&document).contains('\x1b'));
 }

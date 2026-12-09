@@ -25,10 +25,19 @@ fn git(root: &Path, args: &[&str]) {
 }
 
 fn cli(root: &Path, args: &[&str]) -> Output {
+    cli_with(root, args, &[])
+}
+
+/// The CLI's output, its colour left to the test: none unless `vars` force it.
+fn cli_with(root: &Path, args: &[&str], vars: &[(&str, &str)]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_projections"))
         .args(args)
         .current_dir(root)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env_remove("FORCE_COLOR")
+        .env_remove("CLICOLOR_FORCE")
+        .env_remove("NO_COLOR")
+        .envs(vars.iter().copied())
         .output()
         .unwrap()
 }
@@ -139,6 +148,17 @@ fn a_required_rule_fails_until_its_violation_is_fixed_or_excepted() {
         "{text}"
     );
     assert!(text.ends_with("Structural verification: fail (1 projection)\n"), "{text}");
+    // Piped output is plain; FORCE_COLOR colours it, as it would on a terminal, and NO_COLOR doesn't override that.
+    assert!(!text.contains('\x1b'), "{text}");
+    for vars in [&[("FORCE_COLOR", "1")][..], &[("CLICOLOR_FORCE", "1"), ("NO_COLOR", "1")]] {
+        let coloured = String::from_utf8(cli_with(root, &["enforce", "--trust"], vars).stdout).unwrap();
+        assert!(
+            coloured.ends_with("Structural verification: \x1b[31mfail\x1b[0m (1 projection)\n"),
+            "{vars:?}: {coloured}"
+        );
+    }
+    let refused = String::from_utf8(cli_with(root, &["enforce", "--trust"], &[("NO_COLOR", "1")]).stdout).unwrap();
+    assert!(!refused.contains('\x1b'), "{refused}");
 
     // An exception with a reason accepts it.
     let excepted =

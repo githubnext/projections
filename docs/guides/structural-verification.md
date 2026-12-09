@@ -139,6 +139,12 @@ The verification document records it as each violation's `location`
 (`{path, line}`, the path repository-relative with `/` and its symlinks
 followed).
 
+Each rule's words agree with its mark: a rule that nothing violates but whose
+exception is stale reads `✗ … 1 stale exception`, with what to do on the next
+line, and one whose violations exceptions all accept reads `✓ … excepted`. On a
+terminal the marks and results are coloured. `NO_COLOR` turns colour off, and
+`FORCE_COLOR` or `CLICOLOR_FORCE` turn it on for a pipe or a recording.
+
 The exit status is 0 when every projection passes or only warns, and 1 when any
 fails. `--strict` fails on an inconclusive rule too.
 

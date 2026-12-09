@@ -2,6 +2,7 @@
 //! verification document as one projection's part of it, unexcepted violations
 //! first, as a person reading a failed step needs them.
 
+use crate::colour::{Paint, Tone};
 use serde_json::Value;
 
 fn mark(enforcement: &str) -> &'static str {
@@ -12,21 +13,35 @@ fn mark(enforcement: &str) -> &'static str {
     }
 }
 
+/// An enforcement's mark, in its colour.
+fn marked(paint: Paint, enforcement: &str) -> String {
+    paint.paint(Tone::of_enforcement(enforcement), mark(enforcement))
+}
+
 fn count(value: &Value) -> usize {
     value.as_array().map_or(0, Vec::len)
 }
 
-/// One projection's verification, as text.
+/// One projection's verification, as plain text.
 pub fn verification(document: &Value) -> String {
+    painted_verification(document, Paint::PLAIN)
+}
+
+/// One projection's verification, as text, its marks and enforcement coloured by `paint`.
+pub fn painted_verification(document: &Value, paint: Paint) -> String {
+    let enforcement = document["enforcement"].as_str().unwrap_or("fail");
     let mut text = format!(
         "{} {} ({}): {}\n",
-        mark(document["enforcement"].as_str().unwrap_or("fail")),
+        marked(paint, enforcement),
         document["projection"].as_str().unwrap_or_default(),
         document["rules"]["path"].as_str().unwrap_or_default(),
-        document["enforcement"].as_str().unwrap_or_default()
+        paint.paint(
+            Tone::of_enforcement(enforcement),
+            document["enforcement"].as_str().unwrap_or_default()
+        )
     );
     if let Some(message) = document["exceptions"]["message"].as_str() {
-        text.push_str(&format!("  ! {message}\n"));
+        text.push_str(&format!("  {} {message}\n", paint.paint(Tone::Warn, "!")));
     }
     if document["extraction"]["canonicalInputs"] == false {
         text.push_str("  Note: the extraction wasn't made with the definition's own inputs, so no exception is found stale or loose.\n");
@@ -34,26 +49,66 @@ pub fn verification(document: &Value) -> String {
     for (name, selector) in document["selectors"].as_object().into_iter().flatten() {
         for glob in selector["unmatchedGlobs"].as_array().into_iter().flatten() {
             text.push_str(&format!(
-                "  ! Selector `{name}`: `{}` {} matched nothing.\n",
+                "  {} Selector `{name}`: `{}` {} matched nothing.\n",
+                paint.paint(Tone::Warn, "!"),
                 glob["field"].as_str().unwrap_or_default(),
                 glob["glob"].as_str().unwrap_or_default()
             ));
         }
     }
     for result in document["results"].as_array().into_iter().flatten() {
-        text.push_str(&rule(result));
+        text.push_str(&rule(result, paint));
     }
     text
 }
 
-fn rule(result: &Value) -> String {
+/// How an exception finding is counted in a rule's outcome: `1 stale exception`, `2 loose budgets`.
+fn counted(count: usize, one: &str, many: &str) -> Option<String> {
+    match count {
+        0 => None,
+        1 => Some(format!("1 {one}")),
+        _ => Some(format!("{count} {many}")),
+    }
+}
+
+/// What a rule found, in words that agree with its enforcement (the mark
+/// beside them): its outcome, then each kind of exception finding that fails
+/// it, counted. A rule nothing violates whose exception is stale reads
+/// `1 stale exception`, never `pass`; one whose violations exceptions all
+/// accept reads `excepted`, never `violation`. As `ruleOutcome` in
+/// `@githubnext/projections-schemas` (src/verification.ts) words it.
+pub fn rule_outcome(result: &Value) -> String {
+    let moved = count(&result["movedExceptions"]);
+    let findings: Vec<String> = [
+        counted(
+            count(&result["staleExceptions"]).saturating_sub(moved),
+            "stale exception",
+            "stale exceptions",
+        ),
+        counted(moved, "moved exception", "moved exceptions"),
+        counted(count(&result["looseExceptions"]), "loose budget", "loose budgets"),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    let outcome = result["outcome"].as_str().unwrap_or_default();
+    let word = match outcome {
+        "pass" if !findings.is_empty() => None,
+        "violation" if result["unexcepted"].as_u64() == Some(0) => Some("excepted"),
+        _ => Some(outcome),
+    };
+    word.map(str::to_owned).into_iter().chain(findings).collect::<Vec<_>>().join(", ")
+}
+
+fn rule(result: &Value, paint: Paint) -> String {
     let violations = result["violations"].as_array().map(Vec::as_slice).unwrap_or_default();
+    let enforcement = result["enforcement"].as_str().unwrap_or("fail");
     let mut summary = format!(
         "  {} {} [{}] {}",
-        mark(result["enforcement"].as_str().unwrap_or("fail")),
+        marked(paint, enforcement),
         result["rule"].as_str().unwrap_or_default(),
         result["level"].as_str().unwrap_or_default(),
-        result["outcome"].as_str().unwrap_or_default()
+        rule_outcome(result)
     );
     match result["outcome"].as_str() {
         Some("violation") => summary.push_str(&format!(
@@ -71,7 +126,7 @@ fn rule(result: &Value) -> String {
         _ => summary.push_str(&format!(" ({} selected)", result["selected"])),
     }
     let mut text = format!("{summary}\n");
-    let unexcepted = if result["enforcement"] == "fail" { "✗" } else { "!" };
+    let unexcepted = marked(paint, if result["enforcement"] == "fail" { "fail" } else { "warn" });
     for violation in violations.iter().filter(|violation| violation.get("exception").is_none()) {
         text.push_str(&format!(
             "      {unexcepted} {}\n",
@@ -84,18 +139,20 @@ fn rule(result: &Value) -> String {
             text.push_str(&format!("        {rejection}\n"));
         }
     }
+    let failed = marked(paint, "fail");
     for pointer in result["staleExceptions"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-        text.push_str(&format!("      ✗ {}\n", stale_advice(result, pointer)));
+        text.push_str(&format!("      {failed} {}\n", stale_advice(result, pointer)));
     }
     for pointer in result["looseExceptions"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-        text.push_str(&format!("      ✗ {}\n", loose_advice(pointer)));
+        text.push_str(&format!("      {failed} {}\n", loose_advice(pointer)));
     }
     for violation in violations.iter().filter(|violation| violation.get("exception").is_some()) {
-        text.push_str(&format!(
-            "      · {} (excepted at {})\n",
+        let line = format!(
+            "· {} (excepted at {})",
             violation["message"].as_str().unwrap_or_default(),
             violation["exception"].as_str().unwrap_or_default()
-        ));
+        );
+        text.push_str(&format!("      {}\n", paint.paint(Tone::Muted, &line)));
     }
     text
 }
@@ -161,24 +218,31 @@ pub fn batch_item(result: &Value) -> String {
     text
 }
 
-/// A `projections.enforce` document, as text.
+/// A `projections.enforce` document, as plain text.
 pub fn enforce(document: &Value) -> String {
+    painted_enforce(document, Paint::PLAIN)
+}
+
+/// A `projections.enforce` document, as text, its marks and enforcements coloured by `paint`.
+pub fn painted_enforce(document: &Value, paint: Paint) -> String {
     let mut text = String::new();
     for projection in document["projections"].as_array().into_iter().flatten() {
         if let Some(error) = projection.get("error") {
             text.push_str(&format!(
-                "✗ {}: {}\n",
+                "{} {}: {}\n",
+                marked(paint, "fail"),
                 projection["projection"].as_str().unwrap_or_default(),
                 error["message"].as_str().unwrap_or_default()
             ));
         } else {
-            text.push_str(&verification(projection));
+            text.push_str(&painted_verification(projection, paint));
         }
     }
     let projections = count(&document["projections"]);
+    let enforcement = document["enforcement"].as_str().unwrap_or_default();
     text.push_str(&format!(
         "\nStructural verification: {} ({projections} projection{})\n",
-        document["enforcement"].as_str().unwrap_or_default(),
+        paint.paint(Tone::of_enforcement(enforcement), enforcement),
         if projections == 1 { "" } else { "s" }
     ));
     text

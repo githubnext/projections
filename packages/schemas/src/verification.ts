@@ -62,3 +62,36 @@ export function rejectionAdvice(
   const rejected = violation.rejectedBy
   return rejected && `The entry at ${code(rejected.exception)} matches but doesn't accept it: ${text(rejected.why)}.`
 }
+
+/** How each kind of exception finding is counted in a rule's outcome, in order: `1 stale exception`, `2 loose budgets`. */
+const findingNouns: readonly (readonly [problem: ExceptionFinding['problem'], one: string, many: string])[] = [
+  ['stale', 'stale exception', 'stale exceptions'],
+  ['moved', 'moved exception', 'moved exceptions'],
+  ['loose', 'loose budget', 'loose budgets'],
+]
+
+/**
+ * What a rule found, in words that agree with its enforcement (the mark beside them): its outcome, then each kind of
+ * exception finding that fails it, counted. A rule nothing violates whose exception is stale reads `1 stale exception`,
+ * never `pass`; one whose violations exceptions all accept reads `excepted`, never `violation`.
+ */
+export function ruleOutcome(
+  result: Pick<VerificationResult, 'outcome' | 'violations' | 'staleExceptions' | 'looseExceptions' | 'movedExceptions'>,
+): string {
+  const findings = exceptionFindings(result)
+  const counted = findingNouns.flatMap(([problem, one, many]) => {
+    const count = findings.filter(finding => finding.problem === problem).length
+    return count ? [`${count} ${count === 1 ? one : many}`] : []
+  })
+  return [outcomeWord(result, counted.length > 0), ...counted].filter(Boolean).join(', ')
+}
+
+/**
+ * A rule's outcome as a word: none for a pass that exception findings fail, `excepted` for violations exceptions all
+ * accept, else the outcome itself.
+ */
+function outcomeWord(result: Pick<VerificationResult, 'outcome' | 'violations'>, failedByFindings: boolean): string {
+  if (result.outcome === 'pass' && failedByFindings) return ''
+  if (result.outcome === 'violation' && unexceptedViolations(result).length === 0) return 'excepted'
+  return result.outcome
+}

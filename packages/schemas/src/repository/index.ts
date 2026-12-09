@@ -68,6 +68,18 @@ export const repositorySchemas: RepositorySchema[] = [
     schema: fixtures.ExtractorHelpersSchema,
   },
   {
+    name: 'token-weights',
+    title: 'Token estimator weight tables',
+    files: 'packages/tokens/weights/*.json',
+    schema: fixtures.TokenWeightsSchema,
+  },
+  {
+    name: 'token-corpus',
+    title: 'Token calibration synthetic text',
+    files: 'tools/scripts/tokens/synthetic.json',
+    schema: fixtures.TokenCorpusSchema,
+  },
+  {
     name: 'token-estimates',
     title: 'Token estimate cases',
     files: 'packages/schemas/fixtures/token-estimates.json',

@@ -298,5 +298,17 @@ file = "packages/schemas/fixtures/extractor-helpers.json"
 schema = "./packages/schemas/internal/extractor-helpers.json"
 
 [[schemas.associations]]
+file = "packages/schemas/fixtures/token-estimates.json"
+schema = "./packages/schemas/internal/token-estimates.json"
+
+[[schemas.associations]]
+file = "packages/tokens/weights/*.json"
+schema = "./packages/schemas/internal/token-weights.json"
+
+[[schemas.associations]]
+file = "tools/scripts/tokens/synthetic.json"
+schema = "./packages/schemas/internal/token-corpus.json"
+
+[[schemas.associations]]
 file = "packages/schemas/fixtures/missing-input-notices.json"
 schema = "./packages/schemas/internal/missing-input-notices.json"

@@ -117,6 +117,47 @@ export const MissingInputNoticesSchema = Closed({
 
 const EstimatorVersion = Type.String({pattern: '^[0-9]+$'})
 
+const Milli = Type.Integer({minimum: 0})
+const TokenCosts = Closed({lengths: Type.Array(Milli, {minItems: 1}), beyond: Milli})
+const CodePoint = Type.String({pattern: '^[0-9A-F]{4,6}$'})
+
+/**
+ * `packages/tokens/weights/<version>.json`: a token estimator version's weight table, which
+ * tools/scripts/tokens/calibrate.py writes and the crate checks as it reads (packages/tokens/src/weights.rs).
+ */
+export const TokenWeightsSchema = Closed({
+  estimator: EstimatorVersion,
+  pretokenizer: Type.Integer({minimum: 1}),
+  default: Text,
+  scripts: Type.Array(Type.String({pattern: '^[a-z][a-z-]*$'}), {minItems: 1, uniqueItems: true}),
+  classes: Type.Array(
+    Type.Unsafe<[string, string, string]>({
+      type: 'array',
+      prefixItems: [CodePoint, CodePoint, {type: 'string', pattern: '^[a-z][a-z-]*$'}],
+      items: false,
+      minItems: 3,
+    }),
+  ),
+  common: Type.String({pattern: '^([A-Za-z]+( [A-Za-z]+)*)?$'}),
+  families: Dictionary(
+    Closed({
+      description: Text,
+      range: Type.Optional(Closed({low: Milli, high: Milli})),
+      spans: Type.Optional(Type.Array(Text, {minItems: 1})),
+      tables: Dictionary(TokenCosts),
+    }),
+    {minProperties: 1},
+  ),
+})
+
+/** `tools/scripts/tokens/synthetic.json`: the token calibration's synthetic paragraphs, by class. */
+export const TokenCorpusSchema = Closed({
+  description: Text,
+  cjk: Type.Array(Text, {minItems: 1}),
+  multilingual: Type.Array(Text, {minItems: 1}),
+  emoji: Type.Array(Text, {minItems: 1}),
+})
+
 /**
  * `packages/schemas/fixtures/token-estimates.json`: the token estimator's shared cases. The Rust crate
  * (packages/tokens) writes each case's answer, which every port must give: `expected` (and the pre-tokenizer's

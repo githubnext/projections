@@ -463,6 +463,10 @@ test('text breaks after separators and before camelCase capitals, never inside a
   // A capital between digits is part of one code, not a word of its own: a union member stays whole.
   assert.deepEqual(textSegments('"4C8P trunk" | "1C4P:4C1P breakout"'), ['"4C8P ', 'trunk" ', '| ', '"1C4P:', '4C1P ', 'breakout"'])
   assert.deepEqual(textSegments('UTF8 X509'), ['UTF8 ', 'X509'])
+  // A version's dots are part of it: `>= '3.11'` stays whole, though a dot between words still breaks.
+  assert.deepEqual(textSegments("python_full_version >= '3.11'"), ['python_', 'full_', 'version ', '>= ', "'3.11'"])
+  assert.deepEqual(textSegments('v1.2.3 rows[0].total'), ['v1.2.3 ', 'rows', '[0].', 'total'])
+  assert.deepEqual(wrapText("python_full_version >= '3.11'", 24), ['python_full_version >= ', "'3.11'"])
   assert.deepEqual(textSegments(''), [])
 })
 

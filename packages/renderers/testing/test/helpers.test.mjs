@@ -954,6 +954,9 @@ test('text-breaks allows a break before an opening bracket, never inside one or 
   assert.equal(breaksWord('4', 'E', 'n', '6'), false)
   assert.equal(breaksWord('8', 'P', ' ', 'C'), true)
   assert.equal(breaksWord('4', 'C', '8', '"'), true)
+  // '3.|11': after the dot inside a version; Foo.|Bar, after a dot between words, is fine.
+  assert.equal(breaksWord('.', '1', '1', '3'), true)
+  assert.equal(breaksWord('.', 'B', 'a', 'o'), false)
 })
 
 test('text-breaks, kind-lines and label-lines read every view, counting like findings once', async () => {

@@ -19,12 +19,18 @@ const lowerLetter = /\p{Ll}/u
 const space = /\s/u
 const opening = /[([<]/u
 const closing = /[)\]]/u
+/**
+ * The end of text a line never breaks inside, read on the two characters either side of a break and the one before:
+ * a run of separators (`:|:`) or the dot inside a number or version (`3.|11`).
+ */
+const unbroken = /(?:[_./\-,:]{2}|\p{N}\.\p{N})$/u
 
 /**
  * Whether a line break between `previous` and `current` (`next` after it) falls inside a word: between two letters or
  * digits, except before a capital that starts a word inside a camelCase name (`order|Service`, `HTTP|Server`,
  * `Base64|Encoder`, not `I|Clock` or `4C8|P`: after a digit, only a capital a lowercase letter follows starts a word);
- * before a separator rather than after it (`Foo|.Bar`); between two separators (`:|:`); or inside a bracket, right
+ * before a separator rather than after it (`Foo|.Bar`); between two separators (`:|:`); after the `.` inside a
+ * number or version (`3.|11`); or inside a bracket, right
  * after an opening `(`, `[` or `<` or right before a closing `)` or `]` (`categorize(|transactions)`). A break after a
  * space or one of `, . _ / - :`, before a bracket that opens an argument list, index or generic
  * (`categorize|(transactions)`), before or after other punctuation, or after an ellipsis is fine.
@@ -32,7 +38,7 @@ const closing = /[)\]]/u
 export function breaksWord(previous: string, current: string, next = '', beforePrevious = ''): boolean {
   if (opening.test(previous) && !space.test(current)) return true
   if (closing.test(current) && !space.test(previous)) return true
-  if (separator.test(previous) && separator.test(current)) return true
+  if (unbroken.test(`${beforePrevious}${previous}${current}`)) return true
   if (!word.test(previous)) return false
   if (separator.test(current)) return true
   if (!word.test(current)) return false

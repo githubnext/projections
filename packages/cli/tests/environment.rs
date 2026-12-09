@@ -395,11 +395,29 @@ fn a_trusted_sweep_prepares_the_clean_head_for_a_proposal_as_for_every_other_com
 #[test]
 fn a_clean_head_whose_working_tree_is_prepared_is_read_in_place() {
     let repository = Repository::new(INSTALL, true);
+    let path = repository.path();
+    // An earlier step the probe doesn't select, which never runs: only the steps a definition selects need be current.
+    fs::write(
+        path.join(".projections/environment.json"),
+        serde_json::to_vec(&json!({"format":"projections.environment","version":0,"prepare":[
+            {"id":"other","run":["/bin/sh","-c","exit 1"],"key":["src.txt"]},
+            {"id":"install","run":["/bin/sh","-c",INSTALL],"key":["deps.lock"]}]}))
+        .unwrap(),
+    )
+    .unwrap();
+    let mut probe: Value = serde_json::from_slice(&fs::read(path.join(".projections/probe.json")).unwrap()).unwrap();
+    probe["execution"]["prepare"] = json!(["install"]);
+    fs::write(path.join(".projections/probe.json"), serde_json::to_vec(&probe).unwrap()).unwrap();
+    commit(path);
     let runner = repository.runner(true);
-    runner.prepare_environment(None, &environment::Options::default()).unwrap();
+    let install = environment::Options {
+        force: false,
+        steps: vec!["install".into()],
+    };
+    runner.prepare_environment(None, &install).unwrap();
     let document = runner.show("probe", "HEAD", None).unwrap();
     assert_eq!(document["provenance"]["execution"]["source"], "local-in-place", "{document}");
-    assert_eq!(runs(repository.path()), 1, "prepared once, in the working tree");
+    assert_eq!(runs(path), 1, "prepared once, in the working tree");
 }
 
 #[test]

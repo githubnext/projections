@@ -64,9 +64,9 @@ impl Runner {
 
     /// Whether the clean checkout's `HEAD`, read in place, would lack what a trusted run of `definition` prepares in
     /// any other commit's workspace: the prepare steps its environment (`program`'s) selects aren't all current in the
-    /// working tree, as `projections prepare` records them there. Projections never runs prepare steps in the working
-    /// tree, so such a `HEAD` is extracted in a workspace and prepared like every other commit, rather than read from a
-    /// checkout nobody prepared, whatever the definition's origin (committed, adopted or a proposal). Not when:
+    /// working tree, as `projections prepare` records each of them there. Projections never runs prepare steps in the
+    /// working tree, so such a `HEAD` is extracted in a workspace and prepared like every other commit, rather than read
+    /// from a checkout nobody prepared, whatever the definition's origin (committed, adopted or a proposal). Not when:
     ///
     /// - the run isn't trusted: no workspace would run the steps either;
     /// - the extractor needs nothing prepared (it only reads files, or its environment selects no steps);
@@ -82,13 +82,12 @@ impl Runner {
         if selected.is_empty() {
             return Ok(false);
         }
+        // Each selected step's own record, as preparing judges it: a step it doesn't select never makes it stale.
         let keys = crate::environment::checkout_keys(self, &self.repository_root()?, &environment)?;
-        let states = crate::environment::status(&environment, &keys, &self.working_records()?)?;
-        Ok(selected.iter().any(|step| {
-            states
-                .iter()
-                .any(|state| state["id"] == step.id.as_str() && state["state"] != "current")
-        }))
+        let recorded = self.working_records()?.load();
+        Ok(selected
+            .iter()
+            .any(|step| !crate::environment::current(&recorded["steps"][&step.id], &keys[&step.id])))
     }
 
     /// Whether the checkout's tracked files (and, unless `untracked`, its

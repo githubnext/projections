@@ -17,13 +17,8 @@ import {
 import {cardIconRoom, hasIcon} from '../../card-icons.js'
 import {KindLine} from './cards.js'
 import type {Drawing} from './drawing.js'
+import {relabelRise, minimumKind, minimumNote} from '../../constants.js'
 
-/** How far a renamed card's old name rises out, and its new one rises in from below, as they crossfade. */
-const relabelRise = 8
-
-/** Fewest characters a kind line keeps beside its detail (see `kindText`), and of a note shown: with less room, the note is left to the tooltip. */
-const minimumKind = 6
-const minimumNote = 4
 /** What comes between a kind line and its note (see `KindLine`). */
 const noteSeparator = ' · '
 

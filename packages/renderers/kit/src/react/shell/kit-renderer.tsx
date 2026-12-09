@@ -49,6 +49,7 @@ import {useSelection} from './selection.js'
 import {useSummaryReport} from './summary.js'
 import {useDetailsReport} from './details.js'
 import {uncheckedSurfacesAttribute} from '../../surfaces.js'
+import {stateHeight} from '../../constants.js'
 
 const ignoreSelect = () => undefined
 
@@ -327,12 +328,6 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     </div>
   )
 }
-
-/**
- * The height a state drawn in place of the renderer (an absent revision's, or a comparison's without changes) asks a
- * host that sizes its frame to the content for, CSS px.
- */
-const stateHeight = 320
 
 /** A state drawn in place of the renderer, filling the frame so it sits centred in a pane as tall as the other. */
 function StatePane({children}: {children: ReactNode}) {

@@ -4,9 +4,7 @@ import type {Point} from '../edge-arrows.js'
 import type {GraphFrame, TransitionEdge, TransitionNode} from '../graph-transition.js'
 import {interpolate, morphRoute} from '../graph-transition/morph.js'
 import {smoothstep} from '../motion.js'
-
-/** How long the cards take to move to the new view, ms. */
-export const viewChangeMs = 420
+export {viewChangeMs} from '../constants.js'
 
 /** A frame moved by `offset`, in layout units. */
 export function shiftFrame(frame: GraphFrame, offset: Point): GraphFrame {

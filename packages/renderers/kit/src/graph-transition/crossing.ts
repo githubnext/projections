@@ -6,9 +6,7 @@ import {sampleSpline} from '../splines.js'
 import {hiddenMorphs} from './hidden-morphs.js'
 import {directRoute, interpolate, morphRoute, smoothJoins} from './morph.js'
 import {largestKink, longestDiagonal} from './quality.js'
-
-/** The side of the square cells cards are found in by where they go, in layout units: about a card's width. */
-const cell = 256
+import {crossingCell} from '../constants.js'
 
 /**
  * Routes that would pass through a card if their control points were
@@ -126,8 +124,14 @@ function sweptCards(
       b = after.points.get(id),
       size = after.sizes.get(id)
     if (!a || !b || !size) continue
-    const [c0, c1] = [Math.floor((Math.min(a.x, b.x) - size.width / 2) / cell), Math.floor((Math.max(a.x, b.x) + size.width / 2) / cell)]
-    const [r0, r1] = [Math.floor((Math.min(a.y, b.y) - size.height / 2) / cell), Math.floor((Math.max(a.y, b.y) + size.height / 2) / cell)]
+    const [c0, c1] = [
+      Math.floor((Math.min(a.x, b.x) - size.width / 2) / crossingCell),
+      Math.floor((Math.max(a.x, b.x) + size.width / 2) / crossingCell),
+    ]
+    const [r0, r1] = [
+      Math.floor((Math.min(a.y, b.y) - size.height / 2) / crossingCell),
+      Math.floor((Math.max(a.y, b.y) + size.height / 2) / crossingCell),
+    ]
     for (let column = c0; column <= c1; column++) {
       for (let row = r0; row <= r1; row++) {
         const list = swept.get(cellKey(column, row))
@@ -138,8 +142,8 @@ function sweptCards(
   }
   return (left, right, top, bottom) => {
     const found = new Set<number>()
-    for (let column = Math.floor(left / cell); column <= Math.floor(right / cell); column++) {
-      for (let row = Math.floor(top / cell); row <= Math.floor(bottom / cell); row++) {
+    for (let column = Math.floor(left / crossingCell); column <= Math.floor(right / crossingCell); column++) {
+      for (let row = Math.floor(top / crossingCell); row <= Math.floor(bottom / crossingCell); row++) {
         for (const index of swept.get(cellKey(column, row)) ?? []) found.add(index)
       }
     }

@@ -7,6 +7,7 @@ import {
   type ThemeTokenName,
 } from '@githubnext/projections-renderer-sdk/protocol'
 import {kindHues, type KindColor} from '@githubnext/projections-schemas'
+import {paletteSlots, paletteClearance, paletteAlike, paletteDistinctClearance} from './constants.js'
 
 type KindTone = Exclude<KindColor, KindHue>
 type KindHue = (typeof kindHues)[number]
@@ -99,12 +100,11 @@ const preferredSlots: Record<string, number> = {
   '.wasm': 5,
   none: 13,
 }
-const slots = 16
 
 function hashSlot(key: string): number {
   let hash = 0x811c9dc5
   for (let index = 0; index < key.length; index++) hash = Math.imul(hash ^ key.charCodeAt(index), 0x01000193) >>> 0
-  return (hash % slots) + 1
+  return (hash % paletteSlots) + 1
 }
 
 const toLinear = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
@@ -127,10 +127,6 @@ function distance(a: string, b: string): number {
   const [x, y] = [oklab(a), oklab(b)]
   return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2])
 }
-/** How far (OKLab ΔE) a palette slot keeps from the language colors in use. */
-const clearance = 0.06
-/** How near (OKLab ΔE) two language colors are to read as one: TSX drawn as TypeScript, not Python's blue beside it. */
-const alike = 0.02
 
 /** The hue each meaning takes: danger red, warning amber, success green, info blue. */
 const toneHues: Record<Exclude<KindTone, 'neutral'>, KindHue> = {danger: 'red', warning: 'amber', success: 'green', info: 'blue'}
@@ -225,7 +221,7 @@ export function categoryPalette(
     }
     const color = colors?.[colorMode]
     const lookalike = (other: {light: string; dark: string}) =>
-      colors !== undefined && (distance(colors.light, other.light) < alike || distance(colors.dark, other.dark) < alike)
+      colors !== undefined && (distance(colors.light, other.light) < paletteAlike || distance(colors.dark, other.dark) < paletteAlike)
     if (colors && color && !drawn.some(lookalike)) {
       drawn.push(colors)
       return {category, weight, paint: color, swatch: {color}, slot: 0}
@@ -242,14 +238,14 @@ export function categoryPalette(
     let slot = 0
     // The preferred slot, else the first free one in palette order (the first eight avoid the change hues), each clear
     // of the language colors in use; failing that, any free slot.
-    const slotOrder = [preferred, ...Array.from({length: slots}, (_, index) => index + 1).filter(index => index !== preferred)]
+    const slotOrder = [preferred, ...Array.from({length: paletteSlots}, (_, index) => index + 1).filter(index => index !== preferred)]
     for (const strict of [true, false]) {
       for (const candidate of slotOrder) {
         if (slot) break
         if (taken.has(candidate)) continue
         const near = modes.some(({tokens, languages}) => {
           const value = tokens[`chart-${candidate}` as ThemeTokenName]
-          return languages.some(language => distance(value, language) < clearance)
+          return languages.some(language => distance(value, language) < paletteClearance)
         })
         if (strict && near) continue
         slot = candidate
@@ -268,9 +264,6 @@ export function categoryPalette(
     paintOf: key => byKey.get(key)?.paint ?? `var(--projections-${otherToken})`,
   }
 }
-
-/** How far (OKLab ΔE) a calm slot must stand from the colors in use before the change-hued slots are considered. */
-const distinctClearance = 0.09
 
 /**
  * The free slot farthest from every color in use (the smallest OKLab distance over both themes, largest first). The
@@ -300,8 +293,8 @@ function farthestSlot(
         {slot: 0, score: -1},
       )
   const calm = best([1, 2, 3, 4, 5, 6, 7, 8])
-  if (calm.slot && calm.score >= distinctClearance) return calm.slot
-  const any = best(Array.from({length: slots}, (_, index) => index + 1))
+  if (calm.slot && calm.score >= paletteDistinctClearance) return calm.slot
+  const any = best(Array.from({length: paletteSlots}, (_, index) => index + 1))
   return any.slot
 }
 

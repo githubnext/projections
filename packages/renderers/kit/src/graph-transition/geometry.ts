@@ -2,13 +2,7 @@
 import type {GraphLayout} from '../layout.js'
 import {type StepWindows, moveEasing} from '../stages.js'
 import {interpolate} from './morph.js'
-
-/**
- * Below this an entity is invisible, so it is omitted from the frame. The
- * threshold also keeps presence free of floating-point boundary artefacts,
- * which would otherwise make a transition and its mirror disagree by one frame.
- */
-export const VISIBLE = 1e-6
+export {VISIBLE} from '../constants.js'
 
 /** One move between two layouts, and the routes it redraws rather than morphs (see `crossingMorphs`). */
 export interface LayoutMove {

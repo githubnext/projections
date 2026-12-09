@@ -1,4 +1,5 @@
 // Where content that overflows its opening view starts: its top row, with no card cut at the view's left edge.
+import {cutCardMargin} from './constants.js'
 
 /** A box in content units, by its top-left corner. */
 export interface ContentBox {
@@ -179,9 +180,6 @@ export function focusStart(
   }
 }
 
-/** Room left between a view's edge and a card it no longer cuts, content units. */
-const edgeMargin = 8
-
 /**
  * The top left corner, content units, of a window of `size` that holds the most of the changed cards whole
  * (`focus.changed`), then the most of all its cards (`focus.cards`, the cards at the ends of changed relationships too):
@@ -198,7 +196,7 @@ export function busiestWindow(
   orientation: 'vertical' | 'horizontal',
 ): {x: number; y: number} {
   const {cards, changed = []} = focus
-  const corner = (start: number, extent: number, room: number) => start - Math.min(edgeMargin, Math.max(0, room - extent))
+  const corner = (start: number, extent: number, room: number) => start - Math.min(cutCardMargin, Math.max(0, room - extent))
   const xs = [...new Set(cards.map(card => corner(card.x, card.width, size.width)))],
     ys = [...new Set(cards.map(card => corner(card.y, card.height, size.height)))]
   let best = {x: xs[0] ?? 0, y: ys[0] ?? 0, own: -1, count: -1, starts: -1}

@@ -4,12 +4,8 @@ import {SvgChangeStatus} from '../components.js'
 import type {ChangeClassification, StatusPart} from '../../emphasis.js'
 import {cardFooterHeight} from '../../layout.js'
 import {surfaceMark} from '../../surfaces.js'
-
-/**
- * The corner radius a graph card's shape is drawn with, in card units, where the theme's radius (`rx` in CSS,
- * `--projections-radius`) doesn't reach: a shape's CSS `rx` wins over it.
- */
-export const cardCornerRadius = 6
+import {cardCornerRadius} from '../../constants.js'
+export {cardCornerRadius} from '../../constants.js'
 
 /**
  * A changed card's marks, as every kit card draws them: the card filled with its change's soft hue under a strong

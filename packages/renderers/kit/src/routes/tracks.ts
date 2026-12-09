@@ -2,9 +2,8 @@
 import type {Point} from '../edge-arrows.js'
 import {routeRadius, sTurn} from './s-bend.js'
 import {frame} from './vector.js'
-
-/** Space between the crossing runs of S routes that share a gap and would otherwise lie on one another. */
-export const trackSpacing = 10
+import {trackSpacing} from '../constants.js'
+export {trackSpacing} from '../constants.js'
 
 /** One S for `routeTracks`: the arguments it will be drawn with (see `sBend`). */
 export interface TrackRun {

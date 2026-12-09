@@ -10,11 +10,10 @@ import {Chips} from './chips.js'
 import {useHeldPane} from './shell/frame.js'
 import {changePaint} from './value-mark.js'
 import type {TextFont} from './type.js'
+import {valueChangeLimit} from '../constants.js'
+export {valueChangeLimit} from '../constants.js'
 
 const present = (value: ReactNode) => value !== undefined && value !== null && value !== false
-
-/** Most characters a changed value shows by default (`ValueChange` `limit`); longer ones end in an ellipsis. */
-export const valueChangeLimit = 48
 
 /**
  * A value change as a held pane shows it: only its side's value, in its change's hue (modified when both sides have

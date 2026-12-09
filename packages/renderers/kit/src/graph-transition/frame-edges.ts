@@ -7,10 +7,7 @@ import {followEndpoints, type Spline} from '../splines.js'
 import {VISIBLE, type Geometry} from './geometry.js'
 import {directRoute, faceToFace, morphRoute, redrawPresence, smoothJoins} from './morph.js'
 import type {Ends, Timing} from './timing.js'
-
-const FADE_RADIUS = 0.055
-/** How far, in layout units, a redrawn route may be dragged with its cards before it has faded out. */
-const redrawReach = 4
+import {fadeRadius, redrawReach} from '../constants.js'
 
 export function frameEdges(input: {
   geometry: Geometry
@@ -86,8 +83,8 @@ export function frameEdges(input: {
     }
     if (same && next) add(next, 1, change.id)
     else {
-      add(old, 1 - ramp(t, oldEvent, Math.min(FADE_RADIUS, oldRadius)), `${change.id}:before`)
-      add(next, ramp(t, nextEvent, Math.min(FADE_RADIUS, nextRadius)), `${change.id}:after`)
+      add(old, 1 - ramp(t, oldEvent, Math.min(fadeRadius, oldRadius)), `${change.id}:before`)
+      add(next, ramp(t, nextEvent, Math.min(fadeRadius, nextRadius)), `${change.id}:after`)
     }
   }
   return edges

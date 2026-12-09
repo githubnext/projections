@@ -7,9 +7,8 @@ import {blockPadding} from '../../layout/blocks.js'
 import {displayed} from './cards.js'
 import type {Drawing} from './drawing.js'
 import {surfaceMark} from '../../surfaces.js'
+import {captionBaseline} from '../../constants.js'
 
-/** The caption's baseline below the tray's top edge: centred in the band above the cards. */
-const captionBaseline = 24
 const changeOrder: readonly ChangeClassification[] = ['added', 'removed', 'modified', 'renamed']
 
 /** How many cards of what: `11 tools`, or `6 entities` for cards of several kinds. */

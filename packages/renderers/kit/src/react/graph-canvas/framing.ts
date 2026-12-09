@@ -10,11 +10,7 @@ import {useFrameSizing, useStageCover, useStageInset, useStageInsetBottom, useSt
 import {useOpeningFloor, useStageZoom} from '../zoom.js'
 import type {LaidOutGraphProps} from './drawing.js'
 import type {FocusArea} from '../../graph-canvas/focus.js'
-
-/** Space between the frame and a fitted graph, CSS px, unless the host sets a `stage-inset` across. */
-const graphPadding = 16
-/** Room for strokes, rings and arrowheads past the cards, content units. */
-const strokeRoom = 12
+import {graphPadding, strokeRoom, cutCardMargin} from '../../constants.js'
 
 /**
  * The space around a fitted graph, CSS px: `graphPadding`, or across the host's `stage-inset` (`styles/graph.css`
@@ -250,9 +246,6 @@ function focusOpening({
   return {zoom: scale / fit, start: uncutStart(fits ? centred : reading, area, content, fits, drawn, bands), centred: true}
 }
 
-/** Room left between a view's edge and a card it no longer cuts, content units. */
-const edgeMargin = 8
-
 /**
  * A start moved from `opening` so that no card in `area.drawn` straddles an edge of the view, where it can: on each axis,
  * the offset nearest the given one at which the cards the view reaches on the other axis are cut least, within the
@@ -298,7 +291,12 @@ function uncutStart(
       const slack = fits ? Math.max(0, (width - area.box[axis.size]) / 2) : width / 4
       const candidates = [
         from,
-        ...cards.flatMap(([start, end]) => [start - edgeMargin, end + edgeMargin, end + edgeMargin - width, start - edgeMargin - width]),
+        ...cards.flatMap(([start, end]) => [
+          start - cutCardMargin,
+          end + cutCardMargin,
+          end + cutCardMargin - width,
+          start - cutCardMargin - width,
+        ]),
       ]
         .filter(value => Math.abs(value - from) <= slack + 1e-6)
         .map(value => Math.min(range[1], Math.max(range[0], value)))

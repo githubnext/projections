@@ -7,11 +7,7 @@ import type {RoutingContext, Segment} from './context.js'
 import {build} from './build.js'
 import {assign, byLeaving} from './ports.js'
 import {swapTrunks} from './trunk-swaps.js'
-
-/** Staggers tried per route converging on one card; ordinary cards settle well within it. */
-const staggerBudget = 3
-/** The most staggers one card gets, however many routes converge on it. */
-const staggerLimit = 48
+import {staggerBudget, staggerLimit} from '../../constants.js'
 
 export function untangleConverging(ctx: RoutingContext): void {
   for (const [target, list] of ctx.incoming) {

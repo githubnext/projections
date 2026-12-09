@@ -1,5 +1,6 @@
 import {arrowHead, arrowHeadLength, arrowHeadReach} from './arrowhead.js'
 import type {Point} from './edge-arrows.js'
+import {cutTolerance} from './constants.js'
 
 /**
  * A relationship's route: a chain of cubic Bézier segments, `[start, c1, c2,
@@ -103,9 +104,6 @@ function segmentEnds(points: Spline): number[] {
     return index === lengths.length - 1 ? 1 : total ? running / total : (index + 1) / lengths.length
   })
 }
-
-/** Fractions of a route's length closer than this are the same breakpoint. */
-const cutTolerance = 1e-6
 
 /** Splits a chain at the given fractions of its length (de Casteljau); the drawn curve is unchanged. */
 function splitAt(points: Spline, ends: readonly number[], at: readonly number[]): Spline {

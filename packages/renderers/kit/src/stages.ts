@@ -3,6 +3,7 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import type {ComparisonModel} from './model.js'
 import {type ScheduledStep, motionWindow, stepProgress} from './timeline.js'
 import {fadeIn, fadeOut, smootherstep, unitProgress} from './motion.js'
+import {fadeRadius} from './constants.js'
 
 /** A span of progress, centred on `time` and reaching `radius` either side: `[time - radius, time + radius]`. */
 export interface Window {
@@ -31,7 +32,6 @@ export interface StepWindows {
   rewire: Window
 }
 
-const FADE_RADIUS = 0.055
 /** Window for rows a comparison does not place in any step. */
 export const unscheduledWindow: Window = {time: 0.5, radius: 0.16}
 
@@ -68,7 +68,7 @@ export function stepWindows(step: ScheduledStep, rows: ReadonlyMap<string, Entit
       rewire: {time, radius: radius * 0.6},
     }
   }
-  const center = {time, radius: Math.min(FADE_RADIUS, radius)}
+  const center = {time, radius: Math.min(fadeRadius, radius)}
   return {step, fadeOut: center, fadeIn: center, move: {time, radius}, easing: 'restructure', rewire: center}
 }
 

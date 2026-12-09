@@ -5,9 +5,7 @@ import {cardIconMetrics, cardIconNode, isLucideCardIconName, rowIcons, type Card
 import type {TransitionNode} from '../../graph-transition.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {SvgIcon} from '../icons.js'
-
-/** How far a 12px line's cap height is centred above its baseline (Projector Sans's capitals are 0.729 em): an icon's middle sits there. */
-const capMiddle = 4.4
+import {capMiddle} from '../../constants.js'
 
 /**
  * One icon, drawn in `currentColor` (the muted text color, `.node-icon`), its glyph's left edge at `x` and its middle on

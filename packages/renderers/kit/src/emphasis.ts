@@ -2,6 +2,7 @@ import type {ChangeStatus, Entity, Relationship} from '@githubnext/projections-s
 import {type EntityChange, type ScheduledStep, diffEmphasis, emphasisRise} from '@githubnext/projections-renderer-sdk/presentation'
 import {unitProgress} from './motion.js'
 import type {IconName} from '@githubnext/projections-renderer-sdk/protocol'
+export {graphEdgeWeight} from './constants.js'
 
 /** Identity change and content change are orthogonal; presentation folds them into one label. */
 export type ChangeClassification = ChangeStatus | 'renamed'
@@ -122,9 +123,6 @@ const edgeColors: Record<ChangeClassification, string> = {
   renamed: 'var(--violet)',
   unchanged: 'var(--edge)',
 }
-
-/** How much heavier than a border a graph's relationship line is drawn, at rest: every graph renderer's edges. */
-export const graphEdgeWeight = 1.4
 
 /**
  * Explicit stroke paint for a relationship, blended toward its change color by

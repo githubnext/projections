@@ -1,3 +1,6 @@
+import {contentMinimumCap, coverGap} from './constants.js'
+export {contentMinimumCap, coverGap} from './constants.js'
+
 /** How `useFitScale` fits content to its stage. */
 export interface FitOptions {
   /** Space kept around the content inside the stage, CSS px (default 16), or apart across (`x`) and down (`y`). */
@@ -72,9 +75,6 @@ export function fitScale(
   return {scale: Math.min(maxScale, across, down), widthFirst: Math.min(maxScale, across)}
 }
 
-/** The least a content-sized stage that pans and zooms is capped at, CSS px, however short the window. */
-export const contentMinimumCap = 360
-
 /**
  * The most a content-sized frame whose content pans and zooms asks for, CSS px, from the host's optional
  * `stage-max-height` theme token: a length in `px`, or in `vh` of the host window's height (`viewport`, as the host
@@ -118,9 +118,6 @@ export function parseStageCover(token: string | undefined): CoverRect[] | undefi
   }
   return rects
 }
-
-/** The space kept between a fitted drawing and a cover above it, CSS px. */
-export const coverGap = 8
 
 /**
  * Where a fitted drawing lies before any cover moves it, and the cover's rectangles at the stage's top and at its foot:

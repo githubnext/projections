@@ -25,24 +25,32 @@ export function useHostFilter(message: FilterPayload | undefined): FilterPayload
 /**
  * Opens a list on what it was asked to focus: once a document (or a new focus request) is painted, the first focused
  * element in document order that is out of view is scrolled to, a fifth of the way down its scroll container, so the
- * rows before it give it context. Content in a container that places its own view (`placedAttribute`) is left alone.
+ * rows before it give it context. Where no focused item is drawn, the first of `containers` that is (`focusContainers`:
+ * the items that hold a focused one, nearest first) is scrolled to instead. Content in a container that places its own
+ * view (`placedAttribute`) is left alone.
  */
-export function useOpeningReveal(root: RefObject<HTMLElement | null>, ids: ReadonlySet<string> | undefined, key: unknown): void {
+export function useOpeningReveal(
+  root: RefObject<HTMLElement | null>,
+  ids: ReadonlySet<string> | undefined,
+  key: unknown,
+  containers: readonly string[] = [],
+): void {
   const wanted = useMemo(() => (ids ? [...ids].toSorted().join('\n') : ''), [ids])
+  const fallback = containers.join('\n')
   useEffect(() => {
     const element = root.current
     if (!element || !wanted) return undefined
-    const focused = new Set(wanted.split('\n'))
     return afterPaint(() => {
+      const items = [...element.querySelectorAll('[data-entity-id]')].filter(item => !item.closest(`[${placedAttribute}]`))
       // An item a fold presents (`data-entity-aliases`) is found on the fold.
-      const target = [...element.querySelectorAll('[data-entity-id]')].find(
-        item =>
-          (focused.has(item.getAttribute('data-entity-id') ?? '') || aliasesOf(item).some(alias => focused.has(alias))) &&
-          !item.closest(`[${placedAttribute}]`),
-      )
+      const drawing = (id: string) => (item: Element) => item.getAttribute('data-entity-id') === id || aliasesOf(item).includes(id)
+      const focused = new Set(wanted.split('\n'))
+      const target =
+        items.find(item => [...focused].some(id => drawing(id)(item))) ??
+        (fallback ? fallback.split('\n') : []).reduce<Element | undefined>((found, id) => found ?? items.find(drawing(id)), undefined)
       if (target) scrollOpen(target)
     })
-  }, [root, wanted, key])
+  }, [root, wanted, fallback, key])
 }
 
 /** An element's `data-entity-aliases`: the other items it presents. */

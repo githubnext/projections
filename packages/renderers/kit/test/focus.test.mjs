@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {focusArea} from '../dist/graph-canvas/focus.js'
+import {createModel, focusContainers} from '../dist/index.js'
 
 // A dependency path laid out left to right, root to the added package `new`, which depends on `leaf`: the Changes scope
 // shows the whole path as the context that pulls the change in.
@@ -77,4 +78,28 @@ test("a diff's opening holds a changed card as wide as the view, from the card's
   assert.deepEqual(busiestWindow(area, {width: 280, height: 400}, 'vertical'), {x: 1000, y: 92})
   // With room to spare, the window keeps its margin before the card.
   assert.equal(busiestWindow(area, {width: 400, height: 400}, 'vertical').x, 992)
+})
+
+test('an item the picture may not draw on its own opens on what holds it, nearest first', () => {
+  const entity = id => ({id, kind: id.split(':')[0], label: id})
+  const contains = (from, to) => ({id: `${from}>${to}`, kind: 'contains', from, to})
+  const evals = createModel({
+    mode: 'extraction',
+    projection: {id: 'evals', title: 'Evals', renderer: 'custom'},
+    extraction: {
+      protocolVersion: 0,
+      schema: 'graph/v0',
+      entities: ['area:merge', 'eval:merge', 'stimulus:merge/one', 'expect:merge/one/a', 'tool:other'].map(entity),
+      relationships: [
+        contains('area:merge', 'eval:merge'),
+        contains('eval:merge', 'stimulus:merge/one'),
+        contains('stimulus:merge/one', 'expect:merge/one/a'),
+        {id: 'uses', kind: 'uses', from: 'tool:other', to: 'expect:merge/one/a'},
+        // A cycle ends the walk rather than repeating it.
+        contains('expect:merge/one/a', 'area:merge'),
+      ],
+    },
+  })
+  assert.deepEqual(focusContainers(evals, 'expect:merge/one/a'), ['stimulus:merge/one', 'eval:merge', 'area:merge'])
+  assert.deepEqual(focusContainers(evals, 'tool:other'), [])
 })

@@ -38,7 +38,7 @@ import {
   usePaintAcknowledgement,
   useStepsReport,
 } from './reports.js'
-import {focusedIds, focusRequest} from '../../focus.js'
+import {focusContainers, focusedIds, focusRequest} from '../../focus.js'
 import {showsNoChanges} from '../../scope.js'
 import type {ComparisonModel} from '../../model.js'
 import {partOwners} from '../../scope-filter.js'
@@ -177,7 +177,11 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   }, [model, onError])
   const focus = useMemo(() => focusRequest(init, filter), [init, filter])
   const focused = useMemo(() => focusedIds(resolved, focus, diff), [resolved, focus, diff])
-  useOpeningReveal(root, focused, resolved)
+  const containers = useMemo(
+    () => (focus?.id !== undefined && resolved ? focusContainers(resolved, focus.id) : undefined),
+    [resolved, focus],
+  )
+  useOpeningReveal(root, focused, resolved, containers)
 
   const presence = useMemo(
     () =>

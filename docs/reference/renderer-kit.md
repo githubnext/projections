@@ -1859,6 +1859,16 @@ opening that can't hold every card holds as many of as it can first.
 | `cards` | `cards: Array<ContentBox>` | Every card the view opens on. |
 | `changed` | `changed?: Array<ContentBox>` | The changed cards among `cards`, held first (default none). |
 
+### `focusContainers`
+
+```ts
+focusContainers(model: Pick<ComparisonModel<Extraction>, "entityRow" | "relationships">, id: string): Array<string>
+```
+
+The rows that contain `id` in a model (its `contains` parents in either revision, then theirs), nearest first, each
+once. A focus request can name an item the picture doesn't draw on its own, such as a step counted in its test's row:
+the opening view then looks for these in turn, so it opens on the nearest drawn item that holds it (`useOpeningReveal`).
+
 ### `focusedIds`
 
 ```ts

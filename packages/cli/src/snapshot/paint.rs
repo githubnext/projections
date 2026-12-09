@@ -30,12 +30,13 @@ const SETTLE_FRAMES: usize = 3;
 /// idle by now (it is ready), so a busy machine's longest pause is well inside this.
 const FIRST_FRAME_WAIT: Duration = Duration::from_secs(2);
 
-/// The script that makes a frame commit again and waits until it shows its drawing (see the module), then removes what
-/// it added: a transparent pixel that its compositor draws as a layer of its own, moved to make the frame commit. A
-/// frame that runs no animation frame within `FIRST_FRAME_WAIT` draws nothing visible, and isn't waited for.
+/// The script that starts making a frame commit again and waiting until it shows its drawing (see the module), kept in
+/// the frame's `SETTLING` to be awaited, then removing what it added: a transparent pixel that its compositor draws as a
+/// layer of its own, moved to make the frame commit. A frame that runs no animation frame within `FIRST_FRAME_WAIT`
+/// draws nothing visible, and isn't waited for.
 fn script() -> String {
     format!(
-        "(async () => {{ \
+        "window.{SETTLING} = (async () => {{ \
            const frame = () => new Promise(resolve => requestAnimationFrame(resolve)); \
            const probe = document.createElement('div'); \
            probe.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;will-change:transform'; \
@@ -48,10 +49,13 @@ fn script() -> String {
            }} \
            probe.remove(); \
            return drawn; \
-         }})()",
+         }})(); true",
         wait = FIRST_FRAME_WAIT.as_millis()
     )
 }
+
+/// The property of a frame's window that holds its settling (`script`), started in every frame before any is awaited.
+const SETTLING: &str = "__projectionsSettling";
 
 /// The renderers' frames on the page whose session is `session`, each a DevTools target: the out-of-process frames in
 /// the page's browser context.
@@ -76,35 +80,51 @@ fn frames(browser: &mut Browser, session: &str, deadline: Instant) -> Result<Vec
 /// own, then each renderer's out-of-process frame, attached to for it and detached from after. A frame that goes away
 /// meanwhile (its renderer reloaded) is passed over: what replaces it is waited for by the page's readiness.
 pub(super) fn settle(browser: &mut Browser, session: &str, deadline: Instant) -> Result<()> {
-    let expression = script();
-    let evaluate = |browser: &mut Browser, session: &str| {
-        browser.call(
-            "Runtime.evaluate",
-            json!({"expression": expression, "awaitPromise": true, "returnByValue": true}),
-            Some(session),
-            deadline,
-        )
-    };
-    evaluate(browser, session)?;
+    let mut sessions = vec![(session.to_owned(), false)];
     for target in frames(browser, session, deadline)? {
-        let Ok(attached) = browser.call(
+        let attached = browser.call(
             "Target.attachToTarget",
             json!({"targetId": target, "flatten": true}),
             None,
             deadline,
-        ) else {
-            continue;
-        };
-        let Some(frame) = attached["sessionId"].as_str().map(str::to_owned) else {
-            continue;
-        };
-        let settled = evaluate(browser, &frame);
-        let _ = browser.call("Target.detachFromTarget", json!({"sessionId": frame}), None, deadline);
-        if settled.is_err() && Instant::now() >= deadline {
-            settled?;
+        );
+        if let Some(frame) = attached.ok().and_then(|attached| attached["sessionId"].as_str().map(str::to_owned)) {
+            sessions.push((frame, true));
         }
     }
-    Ok(())
+    // Every frame starts settling before any is awaited, so the frames Chrome doesn't animate wait out their
+    // `FIRST_FRAME_WAIT` together rather than one after another.
+    let call = |browser: &mut Browser, frame: &str, expression: String, wait: bool| {
+        browser.call(
+            "Runtime.evaluate",
+            json!({"expression": expression, "awaitPromise": wait, "returnByValue": true}),
+            Some(frame),
+            deadline,
+        )
+    };
+    let mut result = Ok(());
+    for (frame, renderer) in &sessions {
+        let started = call(browser, frame, script(), false);
+        if !renderer {
+            result = started.map(|_| ());
+        }
+    }
+    for (frame, renderer) in &sessions {
+        let settled = call(browser, frame, format!("window.{SETTLING}"), true);
+        match (renderer, settled) {
+            // A renderer's frame that went away meanwhile (its renderer reloaded) is passed over: what replaces it is
+            // waited for by the page's readiness. The page's own frame must settle.
+            (true, Err(error)) if Instant::now() >= deadline => result = result.and(Err(error)),
+            (false, Err(error)) => result = result.and(Err(error)),
+            _ => {}
+        }
+    }
+    for (frame, renderer) in &sessions {
+        if *renderer {
+            let _ = browser.call("Target.detachFromTarget", json!({"sessionId": frame}), None, deadline);
+        }
+    }
+    result
 }
 
 #[cfg(test)]
@@ -129,8 +149,9 @@ mod tests {
     /// The share of rows a capture that shows the sheet draws in, at least.
     const MOST: f64 = 0.5;
 
-    /// How far below the page's top the frame off its viewport is, CSS px.
+    /// How far below the page's top the frames off its viewport are, CSS px, and how many there are.
     const OFFSCREEN: u32 = 20_000;
+    const OFFSCREEN_FRAMES: usize = 4;
 
     /// How much slower the frame's renderer runs, as on a busy machine.
     const THROTTLING: u32 = 4;
@@ -152,15 +173,16 @@ mod tests {
               return frame().then(frame);\
             }).then(() => parent.postMessage('painted', '*'));\
             </script></body>";
-        // A frame far below the viewport, as a gallery's nested renderers below a clipped image are: Chrome animates none.
-        let below = if offscreen {
-            format!(
-                "<iframe sandbox='allow-scripts' style='position:absolute;left:0;top:{OFFSCREEN}px;width:400px;height:300px;border:0' \
-                 srcdoc='<body>Below</body>'></iframe>"
-            )
-        } else {
-            String::new()
-        };
+        // Frames far below the viewport, as a gallery's nested renderers below a clipped image are: Chrome animates none.
+        let below: String = (0..if offscreen { OFFSCREEN_FRAMES } else { 0 })
+            .map(|index| {
+                format!(
+                    "<iframe sandbox='allow-scripts' style='position:absolute;left:{}px;top:{OFFSCREEN}px;width:400px;height:300px;border:0' \
+                     srcdoc='<body>Below</body>'></iframe>",
+                    index * 400
+                )
+            })
+            .collect();
         let page = format!(
             "<body style='margin:0;background:#efeee9'><iframe sandbox='allow-scripts' \
              style='border:0;display:block;width:100vw;height:100vh' srcdoc=\"{frame}\"></iframe>{below}<script>\
@@ -192,7 +214,7 @@ mod tests {
     }
 
     /// Opens the page (`page`), waits for its frame to say it painted, throttles every frame's renderer, settles the page
-    /// and captures it: the share of the capture's rows that draw a card, and how long settling took. `None` without a
+    /// and captures it: the share of the capture's rows that draw a card, and how long settling it again took. `None` without a
     /// browser, which fails in CI.
     fn settled(offscreen: bool) -> Option<(f64, Duration)> {
         let executable = match browser::find(None) {
@@ -237,7 +259,7 @@ mod tests {
         }
         // The frames are renderers': out of process, where the page's own frames say nothing about their compositors.
         let targets = frames(&mut browser, &session, deadline).unwrap();
-        assert_eq!(targets.len(), if offscreen { 2 } else { 1 }, "{targets:?}");
+        assert_eq!(targets.len(), 1 + if offscreen { OFFSCREEN_FRAMES } else { 0 }, "{targets:?}");
         for target in targets {
             let attached = browser
                 .call(
@@ -257,6 +279,9 @@ mod tests {
                 )
                 .unwrap();
         }
+        settle(&mut browser, &session, deadline).unwrap();
+        // Settled again, once the frame on the viewport shows its sheet: what settling waits for the frames off it, which
+        // a slow machine's rasterizing doesn't add to.
         let started = Instant::now();
         settle(&mut browser, &session, deadline).unwrap();
         let elapsed = started.elapsed();
@@ -283,14 +308,15 @@ mod tests {
         assert!(share > MOST, "only {:.0}% of the capture's rows draw a card", share * 100.0);
     }
 
-    /// A frame off the page's viewport, which Chrome doesn't animate, isn't waited for: settling the page takes about
-    /// `FIRST_FRAME_WAIT`, not the capture's deadline, and still shows what the frame on it painted.
+    /// Frames off the page's viewport, which Chrome doesn't animate, aren't waited for, and are given up on together:
+    /// settling the page takes about one `FIRST_FRAME_WAIT`, not one each nor the capture's deadline, and still shows
+    /// what the frame on it painted.
     #[test]
     fn settling_passes_over_a_frame_off_the_viewport() {
         let Some((share, elapsed)) = settled(true) else {
             return;
         };
         assert!(share > MOST, "only {:.0}% of the capture's rows draw a card", share * 100.0);
-        assert!(elapsed < 3 * FIRST_FRAME_WAIT, "settled in {elapsed:?}");
+        assert!(elapsed < 2 * FIRST_FRAME_WAIT, "settled again in {elapsed:?}");
     }
 }

@@ -52,8 +52,8 @@ function parameterList(facts: Facts, parts: readonly Part[]): string {
 /**
  * The parts each of `ids` needs to be told apart from the others in every revision. `names` gives a declaration's name
  * in each revision with any parts (undefined where it isn't in one). Declarations that share a name in either revision
- * are a group; tried in order, a part is added only to the declarations of a group it tells apart (into smaller
- * groups, which go on with the parts after it), and a part that tells none of them apart is skipped.
+ * are a group; tried in order, a part is added to a group's declarations only when it tells some of them apart in
+ * some revision (fewer share a name), and those still sharing one go on with the parts after it.
  */
 export function partsApart(
   ids: readonly string[],
@@ -61,19 +61,35 @@ export function partsApart(
 ): Map<string, Part[]> {
   const chosen = new Map<string, Part[]>()
   const settle = (group: readonly string[], parts: readonly Part[], from: number): void => {
+    const shared = sharing(group, id => names(id, parts))
     for (const [index, part] of PARTS.entries()) {
       if (index < from) continue
       const tried = [...parts, part]
-      const groups = collisions(group, id => names(id, tried))
-      if (groups.length === 1 && groups[0]?.length === group.length) continue
+      // A part that tells none of them apart in any revision is skipped.
+      if (sharing(group, id => names(id, tried)) >= shared) continue
       for (const id of group) chosen.set(id, tried)
-      for (const shared of groups) settle(shared, tried, index + 1)
+      for (const still of collisions(group, id => names(id, tried))) settle(still, tried, index + 1)
       return
     }
   }
   for (const id of ids) chosen.set(id, [])
   for (const group of collisions(ids, id => names(id, []))) settle(group, [], 0)
   return chosen
+}
+
+/** How many of `ids` share a name with another in some revision: each revision's names less its distinct ones. */
+function sharing(ids: readonly string[], names: (id: string) => readonly (string | undefined)[]): number {
+  const revisions: Set<string>[] = []
+  let named = 0
+  for (const id of ids) {
+    for (const [side, name] of names(id).entries()) {
+      if (name === undefined) continue
+      named++
+      revisions[side] ??= new Set()
+      revisions[side].add(name)
+    }
+  }
+  return named - revisions.reduce((distinct, seen) => distinct + seen.size, 0)
 }
 
 /**
@@ -100,7 +116,12 @@ function collisions(ids: readonly string[], names: (id: string) => readonly (str
     }
   }
   const groups = new Map<string, string[]>()
-  for (const id of ids) groups.set(find(id), [...(groups.get(find(id)) ?? []), id])
+  for (const id of ids) {
+    const key = find(id)
+    const group = groups.get(key)
+    if (group) group.push(id)
+    else groups.set(key, [id])
+  }
   return [...groups.values()].filter(group => group.length > 1)
 }
 

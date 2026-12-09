@@ -604,6 +604,16 @@ test('declarations sharing a name in either revision are told apart in both', ()
   })
   assert.deepEqual([retyped.before.get('a'), retyped.before.get('b')], ['use(One.Handle)', 'use(Two.Handle)'])
   assert.deepEqual([retyped.after.get('a'), retyped.after.get('b')], ['use(One.Handle)', 'use(Two.Token)'])
+  // A part that tells some of them apart is kept, though they are still one group, and the next one finishes it.
+  const pkg = (id, pkgName, type) => ({...overload(id, 'use', type), data: {...overload(id, 'use', type).data, package: pkgName}})
+  const mixed = comparisonNames({
+    before: api([pkg('a', 'p', 'Handle'), pkg('b', 'p', 'Token'), pkg('c', 'q', 'Handle')]),
+    after: api([pkg('a', 'p', 'Handle'), pkg('b', 'q', 'Handle'), pkg('c', 'p', 'Token')]),
+  })
+  assert.deepEqual(
+    ['a', 'b', 'c'].map(id => mixed.before.get(id)),
+    ['p · use(Handle)', 'p · use(Token)', 'q · use(Handle)'],
+  )
 })
 
 test('an unchanged row in the diff is drawn exactly as an unchanged comparison draws it', async () => {

@@ -51,6 +51,7 @@ These apply to every command.
 | [`projections extractor list`](#projections-extractor-list) | The built-in extractors: what each reads and whether it runs repository code. |
 | [`projections extractor view`](#projections-extractor-view) | One built-in extractor: its inputs, schema, renderer and definition template. |
 | [`projections validate`](#projections-validate) | Validate a saved extraction, comparison or scenarios document. |
+| [`projections tokens`](#projections-tokens) | Estimate how many tokens a language model counts in a text. |
 | [`projections help`](#projections-help) | Help for a command, or a topic: `projections help authoring`, `projections help agents [NAME]`. |
 | [`projections licenses`](#projections-licenses) | The license and third-party notices of this executable. |
 
@@ -697,6 +698,22 @@ projections validate [OPTIONS] <FILE>
 | `--comparator <FILE>` | The custom comparator file a comparison names, to reproduce it exactly. |
 | `--json` | Print the result as JSON. |
 | `--quiet` | Print nothing; the exit status says whether it is valid. |
+
+## `projections tokens`
+
+Estimate how many tokens a language model counts in a text.
+
+```sh
+projections tokens [OPTIONS] [FILE]
+```
+
+| Argument | Description |
+|---|---|
+| `<FILE>` | The text's file, or - for standard input. Default: `-`. |
+| `--estimator <VERSION>` | The token estimator version. Default: the newest. |
+| `--family <FAMILY>` | The tokenizer family: typical, o200k, cl100k, claude or gemini. Default: the version's, typical. |
+| `--all` | Estimate for every family. |
+| `--json` | Print the estimates as JSON. |
 
 ## `projections help`
 

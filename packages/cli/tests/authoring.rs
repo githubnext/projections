@@ -4431,3 +4431,27 @@ fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
     );
     assert_eq!(row["needs"][0]["kind"], "install", "{row}");
 }
+
+#[test]
+fn tokens_estimates_a_file_with_the_newest_estimator_and_says_which() {
+    let root = tempfile::tempdir().unwrap();
+    let text = "You are a careful reviewer. Read the change and say what it does.\n".repeat(40);
+    fs::write(root.path().join("prompt.md"), &text).unwrap();
+    let estimate: Value =
+        serde_json::from_str(&succeed(cli(root.path(), &["tokens", "prompt.md", "--family", "claude", "--json"]))).unwrap();
+    let expected = projections_tokens::estimate(&text, projections_tokens::latest(), Some("claude")).unwrap();
+    assert_eq!(estimate["estimate"], expected.estimate);
+    assert_eq!(estimate["estimator"], projections_tokens::latest());
+    assert_eq!(estimate["family"], "claude");
+    let line = succeed(cli(root.path(), &["tokens", "prompt.md"]));
+    assert!(
+        line.contains(&format!("typical, estimator {}", projections_tokens::latest())),
+        "{line}"
+    );
+    let all: Value = serde_json::from_str(&succeed(cli(root.path(), &["tokens", "prompt.md", "--all", "--json"]))).unwrap();
+    assert_eq!(
+        all.as_array().map(Vec::len),
+        Some(projections_tokens::estimator("1").unwrap().order.len())
+    );
+    assert!(fail(cli(root.path(), &["tokens", "prompt.md", "--estimator", "999"])).contains("unknown token estimator"));
+}

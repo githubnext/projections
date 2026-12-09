@@ -12,6 +12,7 @@ mod review;
 mod serve;
 mod show;
 mod sweep_progress;
+mod tokens;
 mod view;
 mod view_page;
 mod view_process;
@@ -25,6 +26,7 @@ pub use image::{FocusOn, ImageMode, Png, Side, Theme};
 pub use review::{Bookmark, PullRequest, bookmark, pull_request};
 pub use serve::{Mcp, Serve, mcp, serve};
 pub use show::{Compare, Format, List, Show, compare, list, show};
+pub use tokens::{Tokens, tokens};
 pub use view::{View, ViewCommand, ViewMode, ViewShow, view};
 
 use std::{

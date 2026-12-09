@@ -1342,6 +1342,17 @@ test("`--only` reads one of a group's tsconfigs with the entry points it owns in
     entrypoints: [{'.': 'packages/a/index.ts', './b': 'packages/b/index.ts'}],
   }
   await assert.rejects(collectTypeScript({...spanning, only: 'packages/b/tsconfig.json'}), /can't be read apart/u)
+  // Nor can a package whose separate items different tsconfigs own (`packages/a/b/tsconfig.json` is in `@acme/a`).
+  const split = structuredClone(context)
+  split.input.projection.definition.inputs = {
+    tsconfigs: ['packages/a/tsconfig.json', 'packages/a/b/tsconfig.json'],
+    entrypoints: [{'.': 'packages/a/index.ts'}, {'./b': 'packages/a/b/index.ts'}],
+  }
+  await mkdir(path.join(context.input.repository.root, 'packages/a/b'), {recursive: true})
+  await writeFile(path.join(context.input.repository.root, 'packages/a/b/index.ts'), 'export const inner = 4')
+  await writeFile(path.join(context.input.repository.root, 'packages/a/b/tsconfig.json'), JSON.stringify({...options, include: ['.']}))
+  split.files = [...split.files, 'packages/a/b/index.ts', 'packages/a/b/tsconfig.json']
+  await assert.rejects(collectTypeScript({...split, only: 'packages/a/tsconfig.json'}), /can't be read apart from them/u)
 })
 test("`--only` keeps the group's packages: a solution read alone adds none the group leaves out", async t => {
   const options = {compilerOptions: {strict: true, module: 'ESNext', moduleResolution: 'Bundler', skipLibCheck: true, types: []}}

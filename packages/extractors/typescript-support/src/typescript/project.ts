@@ -147,11 +147,21 @@ export class AddsNothingAlone extends Error {
   }
 }
 
+/** The directory of the package a source belongs to: the nearest above it with a `package.json`, else the root. */
+function packageDirectory(files: SourceFiles, source: string): string {
+  for (let directory = path.dirname(source); files.within(directory); directory = path.dirname(directory)) {
+    if (files.texts.has(path.join(directory, 'package.json'))) return directory
+    if (directory === files.root) break
+  }
+  return files.root
+}
+
 /**
  * Of a grouped definition, the request reading only its tsconfig `only` reads: the items of
  * `inputs.entrypoints` (a path, or one package's subpath map) whose sources it owns as the group assigns them (the
  * nearest selected tsconfig above each, the first when none is), so each is read with the same options as in the group.
- * An item is one package's API, so one whose sources different tsconfigs own can't be read apart. Throws
+ * An item is one package's API, so one whose sources different tsconfigs own can't be read apart, and nor can a
+ * package whose items different tsconfigs own: which of its subpaths reports a declaration is decided across them all. Throws
  * `AddsNothingAlone` when entry points are named and it owns none.
  */
 function readAlone(context: ExtractorContext, files: SourceFiles, only: string): ExtractorContext {
@@ -167,6 +177,8 @@ function readAlone(context: ExtractorContext, files: SourceFiles, only: string):
   const [first] = selection.configs
   const ownerOf = (file: string): string | undefined => selection.owners?.get(resolve(file)) ?? (first && resolve(first))
   const items = Array.isArray(entrypoints) ? entrypoints : [entrypoints]
+  // Each package's entry points are read together: which subpath reports a declaration is decided across all of them.
+  const packageOwners = new Map<string, Set<string | undefined>>()
   const owned = items.filter(item => {
     const sources = selectedEntryFiles({entrypoints: [item]}, context.files)
     const owners = new Set(sources.map(ownerOf))
@@ -175,8 +187,19 @@ function readAlone(context: ExtractorContext, files: SourceFiles, only: string):
         `An item of \`inputs.entrypoints\` names sources of several of \`inputs.tsconfigs\` (${sources.map(code).join(', ')}), so its packages can't be read apart`,
       )
     }
+    for (const source of sources) {
+      const directory = packageDirectory(files, resolve(source))
+      packageOwners.set(directory, new Set([...(packageOwners.get(directory) ?? []), ...owners]))
+    }
     return owners.has(target)
   })
+  for (const [directory, owners] of packageOwners) {
+    if (owners.size > 1 && owners.has(target)) {
+      throw new Error(
+        `The entry points of the package in ${code(slash(path.relative(files.root, directory)) || '.')} belong to several of \`inputs.tsconfigs\`, so it can't be read apart from them`,
+      )
+    }
+  }
   if (!owned.length) throw new AddsNothingAlone()
   const definition = {...context.input.projection.definition, inputs: {...options, entrypoints: owned}}
   return {...context, input: {...context.input, projection: {...context.input.projection, definition}}}

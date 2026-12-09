@@ -465,12 +465,25 @@ fn a_command_extractor_declares_its_own_code_as_sources() {
         .unwrap()["extractor"]
             .clone()
     };
-    for file in ["tools/flags.rb", "config/flags.yml"] {
+    let status = std::process::Command::new("git")
+        .args(["init", "--quiet", "--template="])
+        .current_dir(repository.path())
+        .status()
+        .unwrap();
+    assert!(status.success());
+    for file in [
+        "extract.mjs",
+        "tools/flags.rb",
+        "config/flags.yml",
+        "node_modules/.bin/tsx",
+        "tools/x.ts",
+    ] {
         fs::create_dir_all(repository.path().join(file).parent().unwrap()).unwrap();
         fs::write(repository.path().join(file), "").unwrap();
     }
+    fs::write(repository.path().join(".gitignore"), "node_modules\n").unwrap();
 
-    // In the projection's own directory, written yet or not: the program and what else it names there.
+    // In the projection's own directory, written yet or not: the program, what else it names there and the directory.
     assert_eq!(
         init_command(
             "flags",
@@ -478,10 +491,9 @@ fn a_command_extractor_declares_its_own_code_as_sources() {
         )["sources"],
         json!([".github/projections/flags/extract.rb", ".github/projections/flags/lib"])
     );
-    // Elsewhere, the program only: what it reads is the examined revision's.
     assert_eq!(
-        init_command("tools", json!(["ruby", "./tools/flags.rb", "config/flags.yml", "--strict"]))["sources"],
-        json!(["tools/flags.rb"])
+        init_command("gen", json!(["go", "run", "./.github/projections/gen/"]))["sources"],
+        json!([".github/projections/gen"])
     );
     // A directory inside another declared one is left out: the other holds its files.
     assert_eq!(
@@ -496,17 +508,31 @@ fn a_command_extractor_declares_its_own_code_as_sources() {
         )["sources"],
         json!([".github/projections/nested/extract.rb", ".github/projections/nested/lib"])
     );
-    // A program that isn't there or isn't a plain path (and then no later argument stands in for it), shell code, an
-    // interpreter or a module name declare nothing.
+    // Elsewhere, the program only, found past an installed launcher the revision lacks: what it reads is the examined
+    // revision's.
+    for (id, command, program) in [
+        (
+            "tools",
+            json!(["ruby", "./tools/flags.rb", "config/flags.yml", "--strict"]),
+            "tools/flags.rb",
+        ),
+        ("root", json!(["node", "extract.mjs", "config/flags.yml"]), "extract.mjs"),
+        ("launcher", json!(["./node_modules/.bin/tsx", "tools/x.ts"]), "tools/x.ts"),
+    ] {
+        assert_eq!(init_command(id, command)["sources"], json!([program]), "{id}");
+    }
+    // A program that isn't there or isn't a plain path, or one a flag hides, declares nothing, and no later argument
+    // stands in for it; nor do shell code and a module name.
     for (id, command) in [
-        ("missing", json!(["ruby", "tools/missing.rb"])),
+        ("missing", json!(["ruby", "tools/missing.rb", "config/flags.yml"])),
+        ("missing-script", json!(["./tools/missing.sh", "config/flags.yml"])),
         ("climbing", json!(["ruby", "tools/../tools/flags.rb", "config/flags.yml"])),
+        ("module", json!(["python3", "-m", "tools.extract", "config/flags.yml"])),
         ("shell", json!(["sh", "-c", "ruby tools/flags.rb > /dev/null"])),
         (
             "own-shell",
             json!(["sh", "-c", ".github/projections/own-shell/extract.sh --strict"]),
         ),
-        ("module", json!(["python3", "-m", "tools.extract"])),
     ] {
         assert_eq!(init_command(id, command.clone()), json!({"command": command}), "{id}");
     }

@@ -55,7 +55,24 @@ impl Draft<'_> {
             }
             Extractor::Command(command) => {
                 let own = self.declared(&self.component);
-                let sources = command_sources(&command, &crate::project::directory(self.root), self.root, &own);
+                let git = crate::runtime::Runner::new(self.root.to_path_buf(), false);
+                // One of the revision's files or folders: what Git lists there, tracked or untracked and not ignored.
+                let listed = |path: &str| {
+                    git.git_text(
+                        self.root,
+                        &[
+                            "--literal-pathspecs",
+                            "ls-files",
+                            "--cached",
+                            "--others",
+                            "--exclude-standard",
+                            "--",
+                            path,
+                        ],
+                    )
+                    .is_ok_and(|listing| !listing.is_empty())
+                };
+                let sources = command_sources(&command, &crate::project::directory(self.root), &own, listed);
                 self.definition["extractor"] = json!({"command": command});
                 if !sources.is_empty() {
                     self.definition["extractor"]["sources"] = json!(sources);

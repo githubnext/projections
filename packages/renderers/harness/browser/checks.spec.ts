@@ -4,11 +4,22 @@ import {checkScenario, type CheckId} from '@githubnext/projections-renderer-test
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
 import {everyScenario, stress} from './scenarios.js'
 
+/** Why the graph canvas's compound scenarios fail `link-craft`, until its router keeps to boundaries. */
+const canvasBoundaries =
+  "The graph canvas routes relationships round cards, not yet round its compound boundaries: some run along a boundary's outline, over its heading or through a boundary that holds neither end. routeBoxEdge keeps to boundaries; the canvas's router doesn't use them yet."
+
 /**
  * Known failures of the built-in checks, each with its cause. A listed check
  * must still fail, so fixing the renderer means removing its entry here.
  */
 const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
+  'graph/bicep-private-endpoint': {'link-craft': canvasBoundaries},
+  'graph/boundary-transports': {'link-craft': canvasBoundaries},
+  'graph/module-architecture-now': {'link-craft': canvasBoundaries},
+  'graph/openrewrite-junit5-migration': {'link-craft': canvasBoundaries},
+  'graph/terraform-database-replacement': {'link-craft': canvasBoundaries},
+  'graph/terraform-modules-nat-per-az': {'link-craft': canvasBoundaries},
+  'graph/terraform-plan-snapshot': {'link-craft': canvasBoundaries},
   'graph/npm-mass-removal': {
     'neutral-endpoints':
       'Cards share one width from both revisions, so at After @rspack/plugin-react-refresh wraps its name at a different dot than After alone draws it.',

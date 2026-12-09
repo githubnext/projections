@@ -45,6 +45,58 @@ export function listMembers(before: unknown, after: unknown): ListMembers | unde
   return now.extra.length || was.extra.length ? {added: now.extra, removed: was.extra} : undefined
 }
 
+/** The sign that marks an item a list gained or lost (`ListChangeMark`, a text `MemberChange`), one character each. */
+export const listSigns = {added: '+', removed: '−'} as const
+
+/** One item of a list as `listChange` reads it: unmarked when both lists have it, else the side that alone does. */
+export interface ListItem {
+  /** The item as written (`formatValue`), or as JSON, with every other item, when two items of the lists would read the same. */
+  text: string
+  /** `added` in the After list when the Before one has fewer of it, `removed` in the Before list the other way round. */
+  change?: 'added' | 'removed'
+}
+
+/** Two revisions of a list, each whole and in its own order, with the items only one of them has marked (`listChange`). */
+export interface ListChange {
+  /** The Before list, in its order, an item the After one has fewer of marked `removed`. */
+  before: ListItem[]
+  /** The After list, in its order, an item the Before one has fewer of marked `added`. */
+  after: ListItem[]
+}
+
+/**
+ * A list's change read as the list: both revisions whole, in their own order, the items both keep unmarked and only
+ * those one side has more of marked, `removed` in Before and `added` in After, counting repeats. So `[sort_path]` to
+ * `[sort_path, id]` reads `(sort_path) → (sort_path, +id)`: the list gained `id`, and nothing it kept reads as changed,
+ * where its members alone (`listMembers`) would leave `id` without the list it joined. A list whose items only moved has
+ * none marked; the two orders say how. Undefined unless both are lists of strings, numbers or booleans.
+ */
+export function listChange(before: unknown, after: unknown): ListChange | undefined {
+  if (!Array.isArray(before) || !Array.isArray(after) || !before.every(isScalar) || !after.every(isScalar)) return undefined
+  const key = (value: Scalar) => JSON.stringify(value)
+  // Items that would read alike though they differ (`1` and `"1"`): then every item of both lists is written as JSON,
+  // as `formatChange` writes a change between such values, so no two differing items read alike, a quoted string's
+  // JSON included, and a reorder or a swap between them still shows.
+  const readings = new Map<string, Set<string>>()
+  for (const value of [...before, ...after]) {
+    const text = formatValue(value)
+    readings.set(text, (readings.get(text) ?? new Set()).add(key(value)))
+  }
+  const collides = [...readings.values()].some(values => values.size > 1)
+  const written = (value: Scalar) => (collides ? key(value) : formatValue(value))
+  const mark = (from: readonly Scalar[], other: readonly Scalar[], change: 'added' | 'removed'): ListItem[] => {
+    const left = new Map<string, number>()
+    for (const value of other) left.set(key(value), (left.get(key(value)) ?? 0) + 1)
+    return from.map(value => {
+      const count = left.get(key(value)) ?? 0
+      if (!count) return {text: written(value), change}
+      left.set(key(value), count - 1)
+      return {text: written(value)}
+    })
+  }
+  return {before: mark(before, after, 'removed'), after: mark(after, before, 'added')}
+}
+
 /**
  * A change's two values as `formatValue` writes them, as JSON both when that would write different values alike
  * (`false` and `"false"`, `1` and `"1"`), so the line still shows the change.

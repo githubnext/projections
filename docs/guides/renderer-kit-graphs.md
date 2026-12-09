@@ -425,13 +425,13 @@ is inset by `emphasisInset` the same way.
 
 Each head points along the inward normal of the face it meets, and the shaft
 stops at the center of the flat base after a collinear straight lead-in
-(`arrowHeadLeadIn`); routes curve into that lead-in via `arrowEnding`, never
-directly into the head. `GraphCanvas` layers shafts beneath cards and arrowheads
-in their own top layer (`.graph-arrowheads` >
-`.graph-link-head[data-edge-key]` > `.graph-arrowhead`, carrying
-`data-direction` and `data-base`) so tightly packed cards never clip an
-arrowhead. Change emphasis is applied directly to the shaft stroke and head
-fill, never as a duplicate line.
+(`arrowHeadLeadIn`, as long as the head itself); routes curve into that lead-in
+via `arrowEnding`, never directly into the head, so no route bends right behind
+its arrowhead. `GraphCanvas` layers shafts beneath cards and arrowheads in their
+own top layer (`.graph-arrowheads` > `.graph-link-head[data-edge-key]` >
+`.graph-arrowhead`, carrying `data-direction` and `data-base`) so tightly packed
+cards never clip an arrowhead. Change emphasis is applied directly to the shaft
+stroke and head fill, never as a duplicate line.
 
 **Card-to-card arrows (`boxEdge`).** For renderers that position cards
 themselves, `boxEdge` and `edgeArrowHeadLength` produce card-to-card arrows that
@@ -443,6 +443,22 @@ corridor between cards, straight down, and an S above the target. The result's
 `turns` (and `boxEdgeTurn`) report the turn positions so a renderer can assign
 tracks with `routeTracks` and re-route with `tracks`, just as dependency
 injection's `routeLinks` does.
+
+**Boundaries round cards.** A renderer that draws regions round its cards (a
+dotted outline with a heading, say) passes them to `boxEdge` and `routeBoxEdge`
+as `boundaries`, in an options object in place of `style`
+(`boxEdge(from, to, obstacles, {style, ports, boundaries})`). Draw each with
+`boundaryAround(members, {heading})`, which pads its cards by `boundaryPadding`
+(room for an arrowhead, its lead-in and `boundaryGutter` inside the outline) and
+reserves the heading's row above them, and returns the outline and heading boxes
+to draw and to route by. Arrows then keep to them: they cross an outline only to
+leave their source's boundaries or enter their target's, square to it and at
+least `boundaryCornerClearance` from its corners; never run along an outline
+within `boundaryGutter`; never cross a heading; and go round a boundary that
+holds neither end, down the middle of the gap between boundaries where there is
+room. The renderer checks' `link-craft` measures the same rules in the drawn
+document, for any renderer that marks its regions
+`data-projections-surface="group"`.
 
 ELK ([elkjs](https://github.com/kieler/elkjs), EPL-2.0) is roughly 1.6 MB of
 JavaScript. Because each renderer bundle is a self-contained single document,

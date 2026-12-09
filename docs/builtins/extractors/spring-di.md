@@ -180,9 +180,12 @@ and zoom controls.
   once, naming the connection and what to set instead: a profile with an
   embedded database, `spring.jpa.database-platform`, or properties that reach a
   running service. So does one that reads its database while starting, since
-  migrations and SQL scripts don't run. That diagnosis is the extraction's
-  error, which `explore --sweep` and other failure summaries show, whatever the
-  application logged before it.
+  migrations and SQL scripts don't run. With Spring Boot's in-memory H2 or Derby
+  database, which starts empty, a missing table fails naming the
+  `inputs.properties` that lets Hibernate create the schema: set
+  `spring.jpa.properties.jakarta.persistence.schema-generation.database.action`
+  to `create`. That diagnosis is the extraction's error, which `explore --sweep`
+  and other failure summaries show, whatever the application logged before it.
 - Turning services off doesn't make extraction read-only: every bean is still
   initialized, so one that reaches a configured database or broker can write to
   it (Quartz with a JDBC job store stores its jobs, for example). Extract

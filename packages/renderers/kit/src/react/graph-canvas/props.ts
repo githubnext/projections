@@ -55,7 +55,8 @@ export interface GraphCanvasProps extends RendererProps {
    * ellipsis if that isn't enough, instead of being cut on one; the card grows a line (`cardTextMetrics.labelLine`) for
    * each line beyond the first either revision needs, and the graph's shared card width holds only its labels' widest
    * wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows
-   * them whole. A file card's path stays on one line; diff cards wrap their text whole anyway.
+   * them whole. A file card's path stays on one line; a diff card's label wraps whole, however many lines it takes, but
+   * its width likewise holds only the widest line of the block it wraps onto in this many lines.
    */
   labelLines?: number | undefined
   /**

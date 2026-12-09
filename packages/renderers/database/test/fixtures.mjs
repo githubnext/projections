@@ -117,3 +117,94 @@ export function indexes(names) {
     [{id: 'contains:Events.Id', kind: 'contains', from: 'table:Events', to: 'column:Events.Id'}],
   )
 }
+
+/**
+ * A table arriving with two single-column indexes whose names are about as long as a desktop card's row, and foreign
+ * keys to two tables, so its card takes a rank's share of the frame: at some frame widths the layout wraps a name the
+ * browser would fit on one line.
+ */
+export function signingKeys({added}) {
+  const entities = [],
+    relationships = []
+  const table = (name, columns, indexed = []) => {
+    const id = `table:${name}`
+    entities.push({id, kind: 'table', label: name})
+    for (const [column, type] of columns) {
+      entities.push({id: `column:${name}.${column}`, kind: 'column', label: column, data: {type, nullable: false}})
+      relationships.push({id: `contains:${name}.${column}`, kind: 'contains', from: id, to: `column:${name}.${column}`})
+    }
+    for (const column of indexed) {
+      const index = `index_${name}_on_${column}`
+      entities.push({id: `index:${index}`, kind: 'index', label: index, data: {columns: [column]}})
+      relationships.push({id: `has-index:${index}`, kind: 'index', from: id, to: `index:${index}`})
+    }
+  }
+  table('accounts', [
+    ['id', 'bigint'],
+    ['name', 'string'],
+  ])
+  table('inboxes', [
+    ['id', 'bigint'],
+    ['account_id', 'bigint'],
+  ])
+  if (added) {
+    table(
+      'member_identity_signing_keys',
+      [
+        ['id', 'bigint'],
+        ['account_id', 'bigint'],
+        ['inbox_id', 'bigint'],
+        ['public_key', 'text'],
+        ['created_at', 'datetime'],
+      ],
+      ['account_id', 'inbox_id'],
+    )
+    for (const [column, principal] of [
+      ['account_id', 'accounts'],
+      ['inbox_id', 'inboxes'],
+    ]) {
+      relationships.push({
+        id: `relation:signing_keys_${column}`,
+        kind: 'relation',
+        from: 'table:member_identity_signing_keys',
+        to: `table:${principal}`,
+        data: {columns: [column], principalColumns: ['id']},
+      })
+    }
+  }
+  return extraction(entities, relationships)
+}
+
+/**
+ * An index on `sort_path` that gains a second column (`widened`), `id` unless `column` names another, as a migration
+ * recreating it does.
+ */
+export function platformIndex({widened, column: added = 'id'}) {
+  const columns = [['id', 'bigint'], ['name', 'varchar(100)'], ['sort_path', 'text'], ...(added === 'id' ? [] : [[added, 'timestamp']])]
+  return extraction(
+    [
+      {id: 'table:platforms', kind: 'table', label: 'platforms'},
+      ...columns.map(([column, type]) => ({
+        id: `column:platforms.${column}`,
+        kind: 'column',
+        label: column,
+        data: {type, nullable: false},
+      })),
+      {
+        id: 'index:platforms_sort_path_idx',
+        kind: 'index',
+        label: 'platforms_sort_path_idx',
+        data: {columns: widened ? ['sort_path', added] : ['sort_path']},
+      },
+    ],
+    [
+      ...columns.map(([column]) => ({
+        id: `contains:platforms.${column}`,
+        kind: 'contains',
+        from: 'table:platforms',
+        to: `column:platforms.${column}`,
+      })),
+      {id: 'has-index:platforms_sort_path_idx', kind: 'index', from: 'table:platforms', to: 'index:platforms_sort_path_idx'},
+    ],
+  )
+}

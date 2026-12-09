@@ -273,6 +273,57 @@ test('a NuGet library with one target framework and long package names opens fit
   }
 })
 
+test('a NuGet diff of long dotted package names fits a 588px stage across, its text at the floor or larger', async ({page}) => {
+  // The gallery's package-dependencies example in its stage at a 1280px window: three columns of cards (the project,
+  // its packages, their folded transitive changes). The diff's cards share the width a long name's two wrapped lines
+  // need (`labelLines`), as the other modes' do, not the widest card's, so the drawing fits across at the text floor.
+  const workbench = {
+    before: fixture('nuget-workbench-before'),
+    after: fixture('nuget-workbench-after'),
+  }
+  await page.setViewportSize({width: 800, height: 700})
+  const presentations = [
+    {comparisonMode: 'diff', progress: 1},
+    {comparisonMode: 'animated', progress: 0},
+    {comparisonMode: 'animated', progress: 1},
+  ] as const
+  for (const {comparisonMode, progress} of presentations) {
+    const where = `${comparisonMode} at ${progress}`
+    const renderer = await openRenderer(page, {
+      renderer: 'dependencies',
+      ...workbench,
+      comparisonMode,
+      progress,
+      width: 588,
+      height: 640,
+    })
+    await renderer.measure('settle')
+    const {canvases} = await renderer.measure<{
+      canvases: {
+        zoom: number
+        scrolls: boolean
+        outside: string[]
+        smallestText: number | null
+      }[]
+    }>('opening')
+    expect(
+      canvases.map(({zoom, scrolls, outside}) => ({
+        zoom,
+        scrolls,
+        outside,
+      })),
+      where,
+    ).toEqual([{zoom: 1, scrolls: false, outside: []}])
+    expect(canvases[0]?.smallestText, where).toBeGreaterThanOrEqual(7.95)
+    // The long name still shows whole, wrapped after its dots.
+    const label = renderer.frame.locator(
+      '[data-entity-id="nuget-library:Workbench.Storage:net9.0:microsoft.extensions.logging.abstractions"] .node-label',
+    )
+    await expect(label.first()).toBeVisible()
+    expect((await label.allTextContents()).join(''), where).toBe('Microsoft.Extensions.Logging.Abstractions')
+  }
+})
+
 test("the host's selection, hover and filter of a project find it on its framework's card", async ({page}) => {
   const renderer = await openRenderer(page, {
     renderer: 'dependencies',

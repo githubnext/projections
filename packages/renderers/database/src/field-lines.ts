@@ -15,10 +15,10 @@ function fieldValue(value: unknown): string {
 /**
  * Whether a line's new value may be left to the row, which shows it already: only for what the row draws (its name,
  * type and nullability), never another field's value that happens to read the same (a default of `plan` in a column
- * named `plan`).
+ * named `plan`), and never a list's change, which says how the row's list changed.
  */
 export const rowShows = (line: ChangeLine, shows: (value: string) => boolean) =>
-  line.after !== undefined && !line.key.startsWith('field-') && shows(line.after)
+  line.after !== undefined && !line.list && !line.key.startsWith('field-') && shows(line.after)
 
 /** A data field's name in words: `primaryKey` is `Primary key`. */
 function fieldWords(key: string): string {

@@ -47,7 +47,16 @@ const readOnly: ReadonlySet<ProbeCall> = new Set<ProbeCall>([
  * Read-only measurements of what a presentation paints once it has settled, which several checks take of the same
  * presentation and none polls: an untouched presentation's answer is kept and given again (see `sharingPresentations`).
  */
-const snapshots: ReadonlySet<ProbeCall> = new Set<ProbeCall>(['samples', 'entities', 'selectable', 'styles', 'statusText', 'identifiers'])
+const snapshots: ReadonlySet<ProbeCall> = new Set<ProbeCall>([
+  'samples',
+  'entities',
+  'selectable',
+  'styles',
+  'statusText',
+  'identifiers',
+  // The link routes and how they meet boundaries, which `link-routes` and `link-craft` both read in the same views.
+  'routes',
+])
 
 type LoadOptions = Parameters<CheckDriver['load']>[1]
 

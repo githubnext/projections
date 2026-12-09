@@ -130,6 +130,7 @@ function Canvas(props: GraphCanvasProps) {
         icon: hasIcon(row, icon),
         detail,
         prose: prose?.(entity) ?? false,
+        labelLines: text.props.labelLines,
         fields: fields?.get(row.id),
         status: describeStatus?.(statusNode(row)) ?? statusParts(row),
         textScale,

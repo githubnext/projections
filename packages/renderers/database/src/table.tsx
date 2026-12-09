@@ -10,7 +10,7 @@ import {
   type RendererProps,
   useSelectControl,
 } from '@githubnext/projections-renderer-kit/react'
-import {Breakable} from './measure.js'
+import {Breakable, RowText} from './measure.js'
 import {textMetrics} from './text.js'
 import type {ChangeLine} from './change-lines.js'
 import {baseType, columnType, declaredType} from './types.js'
@@ -99,11 +99,11 @@ function ValueRow({card, row}: {card: Card; row: FrameColumn}) {
       {...(diff && ['added', 'removed'].includes(classifyChange(column)) ? changedValue : {})}
     >
       <span className="database-key" />
-      <span className="database-rowtext">
+      <RowText fits={fits}>
         <code className={`database-value-name pk-label${text}`} {...identifier}>
           <Breakable lines={wrap('value', version.label, fits)} text={version.label} />
         </code>
-      </span>
+      </RowText>
       <GlyphStatus change={column} emphasis={valueEmphasis} />
     </div>
   )
@@ -139,7 +139,7 @@ function KeyRow({card, row, keyRow}: {card: Card; row: FrameColumn; keyRow: NonN
             <span className="sr-only">{keyRow.title}</span>
           </span>
           {/* Data whole, never truncated: the columns and the name wrap, and the row is laid out tall enough for them. */}
-          <span className="database-rowtext">
+          <RowText fits={fits}>
             <button type="button" className={`entity-link${text}`} {...selectControl(selected)} title={title} {...identifier}>
               <span className="pk-label">
                 <Breakable lines={wrap('key', keyRow.text, fits)} text={keyRow.text} />
@@ -150,7 +150,7 @@ function KeyRow({card, row, keyRow}: {card: Card; row: FrameColumn; keyRow: NonN
                 <Breakable lines={wrap('key', keyRow.name, fits)} text={keyRow.name} />
               </code>
             )}
-          </span>
+          </RowText>
           <GlyphStatus change={column} emphasis={rowBadges ? emphasis : 0} />
           {!rowBadges && emphasis > 0.05 && isChanged(column) && <span className="sr-only">{describeChange(column)}</span>}
         </>,
@@ -317,7 +317,7 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
         <>
           <Marker card={card} marker={marker} tint={markerTint} emphasis={markerEmphasis} part={withColumn} />
           {/* Name and type whole: on one line when the card has room, else each wraps and the type goes under the name. */}
-          <span className="database-rowtext">
+          <RowText fits={fits}>
             <button type="button" className={`entity-link${text}`} {...selectControl(selected)} {...identifier}>
               <span className="pk-label">
                 <Breakable lines={wrap('column', version.label, fits)} text={version.label} />
@@ -330,7 +330,7 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
             >
               <Breakable lines={wrap('type', type, fits)} text={type} />
             </code>
-          </span>
+          </RowText>
           <GlyphStatus change={glyph.change} emphasis={glyph.emphasis} />
           {/* A row of a wholly added or removed table shows its table's status; assistive technology still hears its own. */}
           {!rowBadges && emphasis > 0.05 && isChanged(shown) && <span className="sr-only">{describeColumn(shown)}</span>}

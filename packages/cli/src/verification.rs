@@ -77,40 +77,18 @@ fn rule(result: &Value) -> String {
             "      {unexcepted} {}\n",
             violation["message"].as_str().unwrap_or_default()
         ));
-        if let Some(rejected) = violation.get("rejectedBy") {
-            text.push_str(&format!(
-                "        The entry at {} matches but doesn't accept it: {}.\n",
-                rejected["exception"].as_str().unwrap_or_default(),
-                rejected["why"].as_str().unwrap_or_default()
-            ));
+        if let Some(at) = located(violation) {
+            text.push_str(&format!("        at {at}\n"));
+        }
+        if let Some(rejection) = rejection(violation) {
+            text.push_str(&format!("        {rejection}\n"));
         }
     }
     for pointer in result["staleExceptions"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-        let moved = result["movedExceptions"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|entry| entry["exception"] == pointer);
-        match moved {
-            Some(entry) => text.push_str(&format!(
-                "      ✗ The exception at {pointer} names items the extraction declares renamed ({}); projections enforce --record moves it, keeping its reason.\n",
-                entry["renames"]
-                    .as_object()
-                    .into_iter()
-                    .flatten()
-                    .map(|(old, new)| format!("{old} → {}", new.as_str().unwrap_or_default()))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            )),
-            None => text.push_str(&format!(
-                "      ✗ The exception at {pointer} matches no violation: the debt it recorded is gone, so remove it (projections enforce --record).\n"
-            )),
-        }
+        text.push_str(&format!("      ✗ {}\n", stale_advice(result, pointer)));
     }
     for pointer in result["looseExceptions"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-        text.push_str(&format!(
-            "      ✗ The budget at {pointer} is above the violations it covers: lower it (projections enforce --record).\n"
-        ));
+        text.push_str(&format!("      ✗ {}\n", loose_advice(pointer)));
     }
     for violation in violations.iter().filter(|violation| violation.get("exception").is_some()) {
         text.push_str(&format!(
@@ -120,6 +98,55 @@ fn rule(result: &Value) -> String {
         ));
     }
     text
+}
+
+/// Where a violation is in the code (`path:line`, or `path`), when its evidence cites a file.
+fn located(violation: &Value) -> Option<String> {
+    let path = violation["location"]["path"].as_str()?;
+    Some(match violation["location"]["line"].as_u64() {
+        Some(line) => format!("{path}:{line}"),
+        None => path.to_owned(),
+    })
+}
+
+/// Why the exception that matched a violation didn't accept it, when one did.
+pub fn rejection(violation: &Value) -> Option<String> {
+    let rejected = violation.get("rejectedBy")?;
+    Some(format!(
+        "The entry at {} matches but doesn't accept it: {}.",
+        rejected["exception"].as_str().unwrap_or_default(),
+        rejected["why"].as_str().unwrap_or_default()
+    ))
+}
+
+/// What to do about one of a rule's stale exceptions, at `pointer`: move it,
+/// when it names items the extraction declares renamed, else remove it.
+pub fn stale_advice(result: &Value, pointer: &str) -> String {
+    let moved = result["movedExceptions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|entry| entry["exception"] == pointer);
+    match moved {
+        Some(entry) => format!(
+            "The exception at {pointer} names items the extraction declares renamed ({}); projections enforce --record moves it, keeping its reason.",
+            entry["renames"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|(old, new)| format!("{old} → {}", new.as_str().unwrap_or_default()))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        None => format!(
+            "The exception at {pointer} matches no violation: the debt it recorded is gone, so remove it (projections enforce --record)."
+        ),
+    }
+}
+
+/// What to do about a loose budget, at `pointer`.
+pub fn loose_advice(pointer: &str) -> String {
+    format!("The budget at {pointer} is above the violations it covers: lower it (projections enforce --record).")
 }
 
 /// A batch result's verification (`show --all`), or why its rules couldn't be enforced, as text.
@@ -156,6 +183,9 @@ pub fn enforce(document: &Value) -> String {
     ));
     text
 }
+
+pub mod locations;
+pub mod sarif;
 
 #[cfg(test)]
 mod tests;

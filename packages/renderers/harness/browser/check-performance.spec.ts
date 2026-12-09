@@ -45,7 +45,13 @@ const budgets = [
  * that fails early (a load or measurement that throws fails its check at once) can't pass as a fast one. A listed check
  * must still fail, so fixing the renderer means removing its entry here.
  */
+/** Why the large architectures fail `link-craft`, until the graph canvas's router keeps to boundaries (see checks.spec.ts). */
+const canvasBoundaries =
+  "The graph canvas routes relationships round cards, not yet round its compound boundaries: some cross a module's heading or pass through a module that holds neither end."
+
 const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
+  'large/architecture': {'link-craft': canvasBoundaries},
+  'large/architecture-now': {'link-craft': canvasBoundaries},
   'large/schema': {
     'highlight-scope': 'After step 1 of 8, the foreign key FK_Table004_Table002 is emphasized, though step 4 is the one that changes it.',
   },

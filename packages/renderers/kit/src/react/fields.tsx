@@ -32,11 +32,11 @@ function stacksFields(list: HTMLElement): boolean {
   return longest > content / 2
 }
 
-/** What a list's stacking depends on: its width, and its names and the font each is set in. */
-const measuredBy = (list: HTMLElement) => [list.clientWidth, ...namesOf(list).flatMap(name => [name.textContent, fontOf(name)])].join('\n')
-
 /** The font a name's text is set in (its `Identifier`'s, which may differ from its term's). */
 const fontOf = (name: HTMLElement) => getComputedStyle(name.querySelector('.pk-identifier') ?? name).font
+
+/** What a list's stacking depends on: its width, and its names and the font each is set in. */
+const measuredBy = (list: HTMLElement) => [list.clientWidth, ...namesOf(list).flatMap(name => [name.textContent, fontOf(name)])].join('\n')
 
 /**
  * Whether the list `list` holds stacks (`stacksFields`), measured again when its width, its names or their font change:

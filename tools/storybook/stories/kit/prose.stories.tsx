@@ -1,6 +1,6 @@
 import type {Meta, StoryObj} from '@storybook/react-vite'
 import {listDiff} from '@githubnext/projections-renderer-kit'
-import {EntityCard, Fact, Facts, ProseDiff, ValueList, type ValueItem} from '@githubnext/projections-renderer-kit/react'
+import {EntityCard, Fact, Facts, ProseDiff, Stack, ValueList, type ValueItem} from '@githubnext/projections-renderer-kit/react'
 import {KitPanels, type KitView} from '../../src/kit-panels.js'
 
 /**
@@ -111,7 +111,7 @@ export const Unpainted: Story = {
     <KitPanels
       views={['diff']}
       render={() => (
-        <>
+        <Stack gap={3}>
           {[false, true].map(paint => (
             <EntityCard
               key={String(paint)}
@@ -127,7 +127,7 @@ export const Unpainted: Story = {
               <ValueList label="Graders" font="code" items={graders(paint)} />
             </EntityCard>
           ))}
-        </>
+        </Stack>
       )}
     />
   ),

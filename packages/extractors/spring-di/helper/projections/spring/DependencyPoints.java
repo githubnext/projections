@@ -43,6 +43,16 @@ final class DependencyPoints {
     }
 
     /**
+     * Whether an executable is the bean's factory method: the same name and parameter types, so an overload of it (an
+     * {@code @Autowired} method of the same name) is not, and a proxy class's override of it is.
+     */
+    static boolean same(Executable executable, Method factoryMethod) {
+        return factoryMethod != null && executable instanceof Method
+            && executable.getName().equals(factoryMethod.getName())
+            && Arrays.equals(executable.getParameterTypes(), factoryMethod.getParameterTypes());
+    }
+
+    /**
      * A parameter's name when the class was compiled with it ({@code -parameters}), else none: reflection's own
      * {@code arg0}, {@code arg1} are positions, which an inserted parameter would shift.
      */

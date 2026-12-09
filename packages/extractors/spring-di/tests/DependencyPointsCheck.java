@@ -11,7 +11,7 @@ import java.util.List;
  * parameter is inserted before the others: src/tests.rs checks that the insertion is the only new one, and that a type
  * requested again is its second occurrence; then each overload of an injection method, named with its parameter types
  * so the overloads' points differ, a method no other shares named alone; then a parameter's name, none here since the
- * check is compiled without {@code -parameters}.
+ * check is compiled without {@code -parameters}; then that a factory method is itself, and its overload is not.
  */
 public final class DependencyPointsCheck {
     static final class Repository {}
@@ -44,5 +44,10 @@ public final class DependencyPointsCheck {
             .sorted(Comparator.comparing(Method::toGenericString))
             .forEach(method -> System.out.println(DependencyPoints.method(method).replace("projections.spring.DependencyPointsCheck$", "")));
         System.out.println(DependencyPoints.name(Before.class.getDeclaredConstructors()[0].getParameters()[0]));
+        Method[] configure = Arrays.stream(Configured.class.getDeclaredMethods())
+            .filter(method -> method.getName().equals("configure"))
+            .sorted(Comparator.comparingInt(Method::getParameterCount))
+            .toArray(Method[]::new);
+        System.out.println(DependencyPoints.same(configure[0], configure[0]) + " " + DependencyPoints.same(configure[1], configure[0]));
     }
 }

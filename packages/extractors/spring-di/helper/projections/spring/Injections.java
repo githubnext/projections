@@ -74,7 +74,7 @@ final class Injections {
             if (executable instanceof Constructor<?>) {
                 injection = "constructor";
                 point = "constructor:" + requested;
-            } else if (factoryMethod != null && executable.getName().equals(factoryMethod.getName())) {
+            } else if (DependencyPoints.same(executable, factoryMethod)) {
                 injection = "factory-method";
                 point = "factory-method:" + requested;
             } else {

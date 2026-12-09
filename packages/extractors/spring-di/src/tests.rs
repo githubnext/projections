@@ -404,6 +404,7 @@ fn a_parameter_inserted_before_the_others_shifts_no_dependencys_identity() {
             "configure(Repository)",
             "start",
             "null",
+            "true false",
         ]
     );
 }

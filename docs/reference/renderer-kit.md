@@ -6999,6 +6999,7 @@ One item of a `ValueList`.
 | `key` | `key: string` | React key: unique within the list and stable across renders. |
 | `label` | `label: ReactNode` | What the item says: its value now (or, removed, its last value). |
 | `paint` | `paint?: boolean \| undefined` | Paints the item's change in its hue (the default). Turn it off for an item that arrives or leaves with an item already marked around it (a grader of a new stimulus in its Added card), so change colors never nest and the card keeps its fill: its sign, strike and words still say the change. A modified chip says its old and new values in words then, not in pills. |
+| `sign` | `sign?: number \| undefined` | How far the item's sign has grown in now, 0 to 1, as a `Chip`'s numeric `sign`: pass `props.sign(row)` for the row whose change it is (`stepSigns`). The item is then drawn as unchanged at 0 (both endpoints, and before its change's step), and as its change, sign growing in, from there, whatever the host's highlighting; it keeps the room its sign hasn't taken, so nothing around it moves (facts.css). A stepping item shows one value, its `label`, never `was →` before it (`drawsPrevious`): pass the value the step shows. Left out, the item is marked as its `change` says. |
 | `was` | `was?: ReactNode` | A modified item's previous value: drawn struck through before `label`, with an arrow (`ValueChange variant="text"`); in `layout="lines"`, where both are text, as a word diff of the two (`ProseDiff`). |
 
 ### `ValueList`

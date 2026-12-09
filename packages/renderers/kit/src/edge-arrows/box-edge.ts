@@ -7,7 +7,7 @@ import {sBend} from '../routes/s-bend.js'
 import {lineSpline, sampleSpline, splinePath} from '../splines.js'
 import {holding, respectsBoundaries, type ArrowBoundary} from './boundaries.js'
 import {anyInside, outward} from './boxes.js'
-import {boxEdgeTurn, corridorRoute, fitTrack, type CorridorRun, type EdgeTurn} from './corridor.js'
+import {boxEdgeTurn, corridorLaneX, corridorRoute, fitTrack, type CorridorRun, type EdgeTurn} from './corridor.js'
 import {aroundCards, leastOverlap, overlapSpacing} from './around.js'
 import {centredS} from './gap-alignment.js'
 import {boundaryGaps, inGap, type GapRun} from './gaps.js'
@@ -239,7 +239,7 @@ function routeWithin(
         base: {x: end.x - facing!.x * edgeArrowHeadLength, y: end.y - facing!.y * edgeArrowHeadLength},
         end,
         ...(turn ? {turns: [{start, end, axis: facing!, lead: true, band: turn.band}]} : {}),
-        ...(centred?.run ? {gaps: [centred.run]} : {}),
+        ...(centred && centred.runs.length > 0 ? {gaps: centred.runs} : {}),
       }
     : arrowOf(finishArrow(start, control1, control2, end))
   // The boundaries holding either end: the route may run inside them, and crosses their outlines to leave or enter.
@@ -249,10 +249,12 @@ function routeWithin(
   const drawn = s ?? finishArrow(start, control1, control2, end).spline
   const shaft = sampleSpline(drawn, 4)
   const directKeeps = !boundaries.length || keeps(shaft.concat(direct.base))
-  if (!obstacles.length && style === 'curved' && directKeeps) return direct
+  // An S that can't lie on every gap's line it crosses is left to the grid search (see `centredS`).
+  const sKept = !centred?.deferred
+  if (!obstacles.length && style === 'curved' && directKeeps && sKept) return direct
   // The drawn route is sampled once and checked against every card (`anyInside`).
   const intersects = anyInside(shaft, obstacles, 1)
-  if (!intersects && style === 'curved' && directKeeps) return direct
+  if (!intersects && style === 'curved' && directKeeps && sKept) return direct
   // Down past a card in the way: drafted like a graph route around cards, through the corridor between columns.
   if (s && style === 'curved') {
     const corridor = corridorRoute(
@@ -268,7 +270,11 @@ function routeWithin(
     )
     // A corridor run through a gap between boundaries is left to the centred search below (`gapLegCost`).
     const run = corridor?.corridor
-    const inAGap = run && centring.gaps.some(gap => inGap({x: run.x + lane, y: run.top}, {x: run.x + lane, y: run.bottom}, gap))
+    const laneX = run && corridorLaneX(run, lane)
+    const inAGap =
+      run !== undefined &&
+      laneX !== undefined &&
+      centring.gaps.some(gap => inGap({x: laneX, y: run.top}, {x: laneX, y: run.bottom}, gap) !== undefined)
     if (corridor && !inAGap) return corridor
   }
   const contacts = {

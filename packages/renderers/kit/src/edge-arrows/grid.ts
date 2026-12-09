@@ -4,7 +4,7 @@ import type {ArrowBox, Point} from '../edge-arrows.js'
 import type {ArrowBoundary} from './boundaries.js'
 import {boundaryLegCost, boundaryLines} from './boundary-costs.js'
 import {departureStub, turnCost} from './constants.js'
-import {gapLegCost, gapLine, type BoundaryGap} from './gaps.js'
+import {gapLegCost, gapLine, gapSeamLines, type BoundaryGap} from './gaps.js'
 import {clearance, crossesBox} from './boxes.js'
 
 /** Gap centring on the grid (see `gapLegCost`): the gaps between boundaries, and the lanes routes take through them. */
@@ -13,9 +13,11 @@ export interface GapCentring {
   lanes: ReadonlyMap<string, number>
 }
 
-/** The grid lines gap centring adds across `axis`: each gap's centre line, or its lane. */
+/** The grid lines gap centring adds across `axis`: each gap's centre line (or its lane), and the seams between gaps. */
 const centringLines = (centring: GapCentring | undefined, axis: 'x' | 'y'): number[] =>
-  centring ? centring.gaps.filter(gap => gap.across === axis).map(gap => gapLine(gap, centring.lanes)) : []
+  centring
+    ? [...centring.gaps.filter(gap => gap.across === axis).map(gap => gapLine(gap, centring.lanes)), ...gapSeamLines(centring.gaps, axis)]
+    : []
 
 /**
  * The cheapest orthogonal course from `start` to `end`, leaving and arriving along the given directions, round

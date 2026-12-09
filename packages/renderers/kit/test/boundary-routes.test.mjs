@@ -444,3 +444,58 @@ test('a boundary enclosing two others leaves the gap between them', () => {
     [[100, 200]],
   )
 })
+
+test('a straight shaft between aligned ports stays straight past a gap it crosses only in part', () => {
+  const sides = [
+    {x: -200, y: 150, width: 100, height: 100},
+    {x: 260, y: 150, width: 100, height: 100},
+  ]
+  const routed = routeBoxEdge({x: 0, y: 0, width: 100, height: 60}, {x: 0, y: 400, width: 100, height: 60}, [], {
+    style: 'orthogonal',
+    ports: {start: {x: 60, y: 60}, end: {x: 60, y: 400}},
+    outset: 0,
+    boundaries: sides,
+  })
+  assert.ok(
+    samplePath(routed.d, 0.5).every(point => point.x === 60),
+    routed.d,
+  )
+})
+
+test('a corridor in a gap is judged where its lane draws it, kept between the corridor sides', () => {
+  const from = {x: 0, y: 0, width: 120, height: 60}
+  const to = {x: 0, y: 400, width: 120, height: 60}
+  const block = {x: -20, y: 180, width: 160, height: 80}
+  const walls = [
+    {x: -400, y: -100, width: 300, height: 700},
+    {x: 260, y: -100, width: 200, height: 700},
+  ]
+  const routed = routeBoxEdge(from, to, [block], {style: 'curved', boundaries: walls, lane: 400})
+  assert.equal(routed.corridor, undefined)
+  assert.ok(routed.gaps?.length, routed.d)
+})
+
+test('an S across gaps with different centres is left to the grid, which centres each leg in its own gap', () => {
+  // Two columns of boundaries; the gap between the upper pair is centred at x=150, the lower pair's at x=160.
+  const boxes = [
+    {x: -100, y: -50, width: 200, height: 145},
+    {x: 200, y: -50, width: 200, height: 145},
+    {x: -100, y: 105, width: 220, height: 145},
+    {x: 200, y: 105, width: 200, height: 145},
+  ]
+  const centres = Object.fromEntries(boundaryGaps(boxes).map(gap => [gap.id, (gap.low + gap.high) / 2]))
+  const routed = routeBoxEdge({x: 0, y: 0, width: 60, height: 40}, {x: 260, y: 200, width: 60, height: 40}, [], {
+    style: 'curved',
+    ports: {start: {x: 60, y: 20}, end: {x: 260, y: 220}},
+    outset: 0,
+    boundaries: boxes,
+  })
+  assert.deepEqual(
+    routed.gaps.map(run => run.gap),
+    Object.keys(centres),
+  )
+  for (const run of routed.gaps) assert.equal(run.at, centres[run.gap], `${run.gap} in ${routed.d}`)
+  // Drawn there too, stepping between the lines where the gaps meet, and no wider than the boundaries round them.
+  const xs = samplePath(routed.d, 0.5).map(point => point.x)
+  assert.ok(Math.min(...xs) >= 60 && Math.max(...xs) <= 260, routed.d)
+})

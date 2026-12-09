@@ -5,7 +5,7 @@ import {sampleSpline} from '../splines.js'
 import type {ArrowBoundary} from './boundaries.js'
 import type {BlockedBoxEdge, BoxEdge} from './box-edge.js'
 import {contains} from './boxes.js'
-import {candidateReachMax, candidateReachMin, candidateReachShare, roundCornerRadius, tightCornerRadius} from './constants.js'
+import {gapTolerance, candidateReachMax, candidateReachMin, candidateReachShare, roundCornerRadius, tightCornerRadius} from './constants.js'
 import {flowingRoute} from './flowing.js'
 import {gapRuns} from './gaps.js'
 import {routeAroundCards, type GapCentring} from './grid.js'
@@ -22,6 +22,17 @@ function alongCourse(course: readonly Point[]): Point[] {
       y: point.y + ((next.y - point.y) * step) / steps,
     }))
   })
+}
+
+/** How many times a course of straight legs turns: its corners, not the grid lines it passes straight through. */
+function turnsOf(course: readonly Point[]): number {
+  return course.filter((point, index) => {
+    const before = course[index - 1],
+      after = course[index + 1]
+    if (!before || !after) return false
+    const across = (before.x - point.x) * (after.y - point.y) - (before.y - point.y) * (after.x - point.x)
+    return Math.abs(across) > gapTolerance
+  }).length
 }
 
 /** A finished arrow without the spline it was drawn from. */
@@ -70,10 +81,13 @@ export function aroundCards(
   for (const kept of boundaries.length ? [boundaries, []] : [[]]) {
     for (const target of contacts.target) {
       for (const source of contacts.source) {
-        const route =
-          (kept.length
-            ? routeAroundCards(source.point, target.point, source.direction, target.direction, boxes, kept, own, centring)
-            : undefined) ?? routeAroundCards(source.point, target.point, source.direction, target.direction, boxes, kept, own)
+        const plain = routeAroundCards(source.point, target.point, source.direction, target.direction, boxes, kept, own)
+        const centred = kept.length
+          ? routeAroundCards(source.point, target.point, source.direction, target.direction, boxes, kept, own, centring)
+          : undefined
+        // A straight shaft between aligned ports is kept: centring never bends one, which only the renderer aligning its
+        // ports moves onto a gap's line (`gapAlignedPort`). Any other course is centred where it can be.
+        const route = plain && turnsOf(plain) === 0 ? plain : (centred ?? plain)
         if (!route) continue
         const base = {x: target.point.x + target.direction.x * arrowHeadLength, y: target.point.y + target.direction.y * arrowHeadLength}
         const course = [...route.slice(0, -1), base]

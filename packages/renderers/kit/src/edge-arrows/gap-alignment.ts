@@ -9,8 +9,10 @@ import {gapLine, sideOf, type BoundaryGap, type GapRun} from './gaps.js'
  * Gap centring for an S (see `sBend`) from `start` to `end` along `axis`: the options that put its middle on the
  * centre line (or lane, in `lanes`) of the gap it crosses between its ends' boundaries, and its crossing run there,
  * the straight stretch between its two turns; undefined where no gap lies between its ends, or the S can't turn there.
- * An S whose two shallow arcs meet, with no straight stretch between them, is centred but has no `run`. Of several
- * gaps, the one nearest its middle.
+ * An S whose two shallow arcs meet, with no straight stretch between them, is centred but has no `runs`. Of several
+ * gaps, it is centred on the one nearest its middle, and reports a run in every gap its straight stretch passes
+ * through; where that stretch passes through a gap off the gap's line (gaps along it with different centres), no one
+ * S can honour them all, and it is `deferred` to the grid search, which places each leg on its own gap's line.
  */
 export function centredS(
   start: Point,
@@ -18,7 +20,7 @@ export function centredS(
   axis: Point,
   options: RouteOptions,
   {gaps, lanes}: {gaps: readonly BoundaryGap[]; lanes: ReadonlyMap<string, number>},
-): {options: RouteOptions; run?: GapRun} | undefined {
+): {options: RouteOptions; runs: GapRun[]; deferred?: boolean} | undefined {
   const turn = sTurn(start, end, axis, options)
   if (!turn) return undefined
   const across = axis.x === 0 ? 'y' : 'x'
@@ -45,22 +47,26 @@ export function centredS(
   const travel = Math.sign(end[along] - start[along])
   const entry = start[along] + travel * rise,
     exit = end[along] - travel * rise
-  if (Math.abs(end[along] - start[along]) - 2 * rise <= shortestStretch) return {options: centred}
-  const from = Math.max(nearest.gap.from, Math.min(entry, exit)),
-    to = Math.min(nearest.gap.to, Math.max(entry, exit))
-  if (to <= from) return {options: centred}
-  const run: GapRun = {
-    gap: nearest.gap.id,
-    across,
-    at: nearest.line,
-    from,
-    to,
-    ends: [
-      {along: entry, side: sideOf(start[across] - nearest.line)},
-      {along: exit, side: sideOf(end[across] - nearest.line)},
-    ],
+  if (Math.abs(end[along] - start[along]) - 2 * rise <= shortestStretch) return {options: centred, runs: []}
+  const runs: GapRun[] = []
+  for (const gap of gaps) {
+    const from = Math.max(gap.from, Math.min(entry, exit)),
+      to = Math.min(gap.to, Math.max(entry, exit))
+    if (gap.across !== across || nearest.line <= gap.low || nearest.line >= gap.high || to <= from) continue
+    if (Math.abs(gapLine(gap, lanes) - nearest.line) > gapTolerance) return {options: centred, runs: [], deferred: true}
+    runs.push({
+      gap: gap.id,
+      across,
+      at: nearest.line,
+      from,
+      to,
+      ends: [
+        {along: entry, side: sideOf(start[across] - nearest.line)},
+        {along: exit, side: sideOf(end[across] - nearest.line)},
+      ],
+    })
   }
-  return {options: centred, run}
+  return {options: centred, runs}
 }
 
 /**

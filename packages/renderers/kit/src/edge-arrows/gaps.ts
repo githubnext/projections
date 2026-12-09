@@ -93,6 +93,16 @@ export interface GapRun {
   ends: [GapRunEnd, GapRunEnd]
 }
 
+/**
+ * Grid lines along gaps (across `axis`, for gaps a run through keeps `axis`'s other coordinate): midway between
+ * consecutive ends of gaps, so a course passing from one gap into another with a different centre line has somewhere
+ * between them to step from one line to the next.
+ */
+export function gapSeamLines(gaps: readonly BoundaryGap[], axis: 'x' | 'y'): number[] {
+  const ends = [...new Set(gaps.flatMap(gap => (gap.across === axis ? [] : [gap.from, gap.to])))].toSorted((a, b) => a - b)
+  return ends.slice(1).map((end, index) => ((ends[index] ?? end) + end) / 2)
+}
+
 /** Which side across a difference lies on, within `gapTolerance` of none. */
 export function sideOf(difference: number): -1 | 0 | 1 {
   if (Math.abs(difference) <= gapTolerance) return 0

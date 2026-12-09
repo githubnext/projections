@@ -105,7 +105,7 @@ export function corridorRoute(
     // The lane, kept between the corridor's sides.
     const low = Math.max(...edges.filter(edge => edge <= middle)),
       high = Math.min(...edges.filter(edge => edge >= middle))
-    const x = Math.max(low, Math.min(high, middle + lane))
+    const x = corridorLaneX({x: middle, low, high}, lane)
     const course = [start, {x: start.x, y: first}, {x, y: first}, {x, y: last}, {x: end.x, y: last}, end]
     const route = smoothRoute(course, axis)
     if (!route) continue
@@ -147,6 +147,11 @@ export interface CorridorRun {
   top: number
   /** Where the run leaves the corridor: the middle of the S out of it. */
   bottom: number
+}
+
+/** Where a corridor run lies across in its lane: `lane` off the corridor's middle, kept between its sides. */
+export function corridorLaneX(run: Pick<CorridorRun, 'x' | 'low' | 'high'>, lane: number): number {
+  return Math.max(run.low, Math.min(run.high, run.x + lane))
 }
 
 /**

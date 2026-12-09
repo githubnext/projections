@@ -247,18 +247,7 @@ impl Runner {
             repository["checkout"] = json!(checkout);
         }
         if let Some(scope) = &placement.scope {
-            // The build outputs it's given are in its scope (they must be), though Git, which resolved its globs,
-            // doesn't hold them.
-            let mut scope = scope.clone();
-            let outputs = placement.build_outputs.iter().filter_map(|output| output["path"].as_str());
-            scope.extend(
-                outputs
-                    .filter(|path| !super::scope::within(&scope, path))
-                    .map(str::to_owned)
-                    .collect::<Vec<_>>(),
-            );
-            scope.sort();
-            repository["scope"] = json!(scope);
+            repository["scope"] = json!(super::scope::with_outputs(scope, &placement.build_outputs));
         }
         placement.describe_files(&mut repository);
         json!({"protocolVersion":0,"projection":{"id":definition["id"],"definition":definition},

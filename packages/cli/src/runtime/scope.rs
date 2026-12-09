@@ -103,6 +103,16 @@ pub fn expand(scope: &[String], files: &[String]) -> Vec<String> {
     outermost
 }
 
+/// A resolved `scope` with the build outputs the extractor is given (`{path}`, repository-relative): in its scope (they
+/// must be), though Git, which resolved its globs, doesn't hold them.
+pub fn with_outputs(scope: &[String], outputs: &[serde_json::Value]) -> Vec<String> {
+    let mut paths = scope.to_vec();
+    let given = outputs.iter().filter_map(|output| output["path"].as_str());
+    paths.extend(given.filter(|path| !within(scope, path)).map(str::to_owned));
+    paths.sort();
+    paths
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -179,6 +189,12 @@ mod tests {
         assert!(within(&scope, "packages/features/new/tasker/trigger/run.ts"));
         assert!(!within(&scope, "packages/features/new/index.ts"));
         assert!(within(&strings(&["src"]), "src/a/b.ts"));
+        // Build outputs the extractor is given join the paths its globs matched.
+        let outputs = [
+            serde_json::json!({"path": "ignored/report.txt"}),
+            serde_json::json!({"path": "src/x.ts"}),
+        ];
+        assert_eq!(with_outputs(&strings(&["src"]), &outputs), strings(&["ignored/report.txt", "src"]));
         assert!(!within(&strings(&["src"]), "srcs/a.ts"));
     }
 }

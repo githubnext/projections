@@ -606,7 +606,11 @@ pub(super) fn fit<T>(
         captured = match capture(browser, session, options) {
             Ok(wider) => wider,
             Err(error) => {
-                let Some(kept) = error.downcast_ref::<readiness::Unready>().map(readiness::Unready::kept) else {
+                // Cancelled, nothing is saved, whatever the error says.
+                let unready = error
+                    .downcast_ref::<readiness::Unready>()
+                    .filter(|_| !options.cancel.load(Ordering::SeqCst));
+                let Some(kept) = unready.map(readiness::Unready::kept) else {
                     return Err(error);
                 };
                 // The image kept is the one before, with its own warning, not the one the wider capture would have had.

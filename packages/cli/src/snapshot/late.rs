@@ -31,10 +31,13 @@ pub(super) fn as_it_stands(browser: &mut Browser, session: &str, options: &Captu
 }
 
 /// A card capture that failed with `error`: when it ran out of time (`readiness::Unready`), the page as it stands
-/// (`as_it_stands`) and the warning saying so, rather than nothing; otherwise, or when even that can't be captured, the
-/// error, and nothing is saved.
+/// (`as_it_stands`) and the warning saying so, rather than nothing; otherwise, when it was cancelled, or when even that
+/// can't be captured, the error, and nothing is saved.
 pub(super) fn instead(browser: &mut Browser, session: &str, options: &Capture, error: anyhow::Error) -> Result<(Vec<u8>, String)> {
-    let Some(warning) = error.downcast_ref::<readiness::Unready>().map(readiness::Unready::best_effort) else {
+    let unready = error
+        .downcast_ref::<readiness::Unready>()
+        .filter(|_| !options.cancel.load(Ordering::SeqCst));
+    let Some(warning) = unready.map(readiness::Unready::best_effort) else {
         return Err(error);
     };
     match as_it_stands(browser, session, options) {

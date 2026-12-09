@@ -17,7 +17,7 @@ import {HeldPane} from '../src/react/shell/frame.js'
 import '../react.css'
 
 declare global {
-  var showProse: (pane: 'before' | 'after' | 'diff', width: number) => void
+  var showProseDiff: (pane: 'before' | 'after' | 'diff', width: number) => void
   var proseChecks: () => {breaks: ReturnType<typeof wordBreaks>; clipping: string[]; accents: ReturnType<typeof nestedAccents>}
   var proseMarks: () => ReturnType<typeof paneMarks>
 }
@@ -44,7 +44,7 @@ export const covers = {
 const container = document.getElementById('root')
 if (!container) throw new Error('The page has no #root')
 const root = createRoot(container)
-globalThis.showProse = (pane, width) => {
+globalThis.showProseDiff = (pane, width) => {
   const card = h(EntityCard, {
     id: 'clause:agent-merge/description',
     label: 'Description upkeep',

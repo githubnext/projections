@@ -44,7 +44,7 @@ for (const pane of ['diff', 'before', 'after'] as const) {
   for (const width of [720, 390]) {
     test(`${pane}: a word diff and lines of prose pass the renderer checks' measures (${width}px)`, async ({page: target}) => {
       await target.setContent(await prosePage())
-      await target.evaluate(([shown, size]) => globalThis.showProse(shown, size), [pane, width] as const)
+      await target.evaluate(([shown, size]) => globalThis.showProseDiff(shown, size), [pane, width] as const)
       await target.evaluate(() => document.fonts.ready)
       const {breaks, clipping, accents} = await target.evaluate(() => globalThis.proseChecks())
       expect(breaks).toEqual([])
@@ -56,7 +56,7 @@ for (const pane of ['diff', 'before', 'after'] as const) {
 
 test('in the diff, replaced words are struck and the new ones follow, spaced, with code whole on each side', async ({page: target}) => {
   await target.setContent(await prosePage())
-  await target.evaluate(() => globalThis.showProse('diff', 720))
+  await target.evaluate(() => globalThis.showProseDiff('diff', 720))
   const passage = target.locator('.pk-fact .pk-prose-diff')
   await expect(passage.locator('del.pk-value-mark').first()).toHaveText(/that reviewers read/u)
   await expect(passage.locator('ins.pk-value-mark').first()).toHaveText(/and a correction of a claim its fix made untrue/u)
@@ -70,7 +70,7 @@ test('in the diff, replaced words are struck and the new ones follow, spaced, wi
 test('a held pane draws only its own wording, its changes in their hue and nothing struck through', async ({page: target}) => {
   await target.setContent(await prosePage())
   for (const pane of ['before', 'after'] as const) {
-    await target.evaluate(shown => globalThis.showProse(shown, 720), pane)
+    await target.evaluate(shown => globalThis.showProseDiff(shown, 720), pane)
     const card = target.locator('.pk-entity-card')
     await expect(card.locator('del, ins')).toHaveCount(0)
     const text = (await card.innerText()).replaceAll(/\s+/gu, ' ')
@@ -88,7 +88,7 @@ test('a held pane draws only its own wording, its changes in their hue and nothi
 
 test('each line of prose wraps across the whole list, a reworded one after its sign', async ({page: target}) => {
   await target.setContent(await prosePage())
-  await target.evaluate(() => globalThis.showProse('diff', 720))
+  await target.evaluate(() => globalThis.showProseDiff('diff', 720))
   const widths = await target.locator('.pk-value-list[data-layout="lines"]').evaluate(list => {
     const full = list.getBoundingClientRect().width
     return [...list.querySelectorAll(':scope > .pk-value-item')].map(item => {

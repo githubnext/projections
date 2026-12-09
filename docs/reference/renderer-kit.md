@@ -10,6 +10,16 @@ framework-free (the comparison model, step timeline, staged motion, graph layout
 
 ## Framework-free (`@githubnext/projections-sdk/kit`)
 
+### `alignItems`
+
+```ts
+alignItems(before: Array<string>, after: Array<string>, limit?: number): Array<{ op: "added" | "removed" | "same"; text: string }>
+```
+
+The two lists aligned item by item, in order: a longest common subsequence of equal items kept, each other item
+removed (Before's) or added (After's), a stretch's removed items before its added ones. Lists longer than `limit`
+(`listDiffMaxItems` by default) are aligned only where they start and end alike.
+
 ### `ArrowBoundary`
 
 ```ts
@@ -2255,6 +2265,15 @@ One end of a run through a gap: where along the gap it is, and which side across
 | `along` | `along: number` | Where along the gap the run ends (its whole run, not clipped to the gap). |
 | `side` | `side: -1 \| 0 \| 1` | Which way across the route's leg from there goes: -1 toward the gap's low side, 1 its high side, 0 none. |
 
+### `gatherChanges`
+
+```ts
+gatherChanges(steps: Array<{ op: ProseRun["op"]; part: ProsePart }>): Array<{ op: ProseRun["op"]; parts: Array<ProsePart> }>
+```
+
+The aligned tokens as runs, each stretch of changes gathered into one removed run then one added run: spaces kept
+between two changes join both sides, so `the old way` → `a new path` reads as one change, not three interleaved ones.
+
 ### `GraphAlignment`
 
 ```ts
@@ -2542,6 +2561,17 @@ isMassFold(id: string): boolean
 
 Whether an item is a card or link `foldMassChanges` adds.
 
+### `isRewrite`
+
+```ts
+isRewrite(kept: Array<ProsePart>, before: Array<ProsePart>, after: Array<ProsePart>): boolean
+```
+
+Whether a word diff keeps too little of its passages to read as runs: less than `proseKeptShare` of the shorter
+one's word characters, so both wordings lost most of their words. Then the old passage struck through, followed by
+the new one, reads better than fragments. A passage that only grew or shrank keeps its shorter wording whole, so it
+reads as runs.
+
 ### `isSortable`
 
 ```ts
@@ -2549,6 +2579,15 @@ isSortable<T>(column: SortableColumn<T>): boolean
 ```
 
 Whether a column can be sorted: it has a comparison, or a value to compare, and isn't marked unsortable.
+
+### `itemLikeness`
+
+```ts
+itemLikeness(before: string, after: string): number
+```
+
+How alike two items read, 0 to 1: the share of the shorter one's word characters a word diff of the two keeps, so an
+item reworded and cut short (or extended) still reads as the same item. Items too long to word-diff read as unlike.
 
 ### `joinedRuns`
 
@@ -2854,6 +2893,33 @@ Two revisions of a list, each whole and in its own order, with the items only on
 |---|---|---|
 | `after` | `after: Array<ListItem>` | The After list, in its order, an item the Before one has fewer of marked `added`. |
 | `before` | `before: Array<ListItem>` | The Before list, in its order, an item the After one has fewer of marked `removed`. |
+
+### `listDiff`
+
+```ts
+listDiff(before: Array<string>, after: Array<string>): Array<ListDiffItem>
+```
+
+The items of two lists in order, each `same`, `added`, `removed` or `modified`: aligned item by item (`alignItems`),
+then, in each stretch of changes, a removed item paired with the added item that rewords it (`pairRewords`) as one
+`modified` item with its Before text in `was`. In a stretch, a removed item nothing rewords comes before the added
+items, and before the reworded item that follows it in Before, so a reworded item takes the place of its old wording. Keys are each item's text
+and how many times it came before, so they are stable for the same lists.
+
+### `ListDiffItem`
+
+```ts
+interface ListDiffItem
+```
+
+One item of `listDiff`, in list order.
+
+| Member | Signature | Description |
+|---|---|---|
+| `key` | `key: string` | React key: unique within the diff and the same on every render of the same lists. |
+| `op` | `op: "added" \| "modified" \| "removed" \| "same"` | `same` for an item both lists have, `added` or `removed` for one only After or Before has, `modified` for a Before item reworded as an After one (`was`). |
+| `text` | `text: string` | The item's text: After's, or a removed item's Before text. |
+| `was` | `was?: string` | A modified item's Before text. |
 
 ### `ListItem`
 
@@ -3168,6 +3234,17 @@ otherToken: "color-border-emphasis"
 
 The neutral color of categories past the palette.
 
+### `pairRewords`
+
+```ts
+pairRewords(removed: Array<string>, added: Array<string>, budget?: { left: number }): Array<number>
+```
+
+In one stretch of changes, which removed item each added one rewords, in order: for each added item, the removed
+item after the last one paired that reads most alike it, if at least `listPairedShare` alike (`itemLikeness`). Pairs
+never cross, so the list keeps its order. Each comparison spends one of `budget`'s (`listPairComparisons` by
+default); once it is spent, the items left aren't paired. Returns, per added item, the removed item's index or -1.
+
 ### `Palette`
 
 ```ts
@@ -3410,6 +3487,26 @@ How strongly to emphasize a change, ignoring steps: the host's
 exactly 0 at both endpoints, so nothing looks changed there. Renderers use
 the step-scoped `RendererProps.emphasis` (see `stepEmphasis`) instead.
 
+### `proseDiff`
+
+```ts
+proseDiff(before: string, after: string): ProseDiffResult
+```
+
+A word diff of two prose passages for drawing: their tokens as `Prose` reads them (`proseTokens`) aligned, words and
+code apart, so code that became words (or words that became code) is a change; each stretch of changes gathered into
+one removed run then one added run (`gatherChanges`), spaced from the run it replaces (`ProseRun.spaced`) and keyed by
+where it starts. A rewrite instead where the diff keeps too little (`isRewrite`), or the passages are too long to
+compare (`proseDiffMaxTokens`).
+
+### `ProseDiffResult`
+
+```ts
+type ProseDiffResult = { after: string; before: string; kind: "rewrite" } | { kind: "runs"; runs: Array<ProseRun> }
+```
+
+A word diff of two passages (`proseDiff`): runs, or a rewrite of the whole.
+
 ### `proseLines`
 
 ```ts
@@ -3418,6 +3515,34 @@ proseLines(text: string, room: number, textScale?: number, max?: number): Array<
 
 Human text in sans on lines `room` card units wide: whole words fill each line (a word wider than a line is cut), and
 text needing more than `max` lines ends its last in an ellipsis. Empty text is no lines.
+
+### `ProsePart`
+
+```ts
+interface ProsePart
+```
+
+A piece of a run: words, or inline code, as `Prose` would set it (its backticks gone, its escapes undone).
+
+| Member | Signature | Description |
+|---|---|---|
+| `code` | `code: boolean` | Whether the piece is inline code (set in the code font, wrapping only between its words). |
+| `text` | `text: string` | The piece's characters, as drawn. |
+
+### `ProseRun`
+
+```ts
+interface ProseRun
+```
+
+One run of a prose word diff, ready to draw (`ProseDiff`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `key` | `key: string` | Stable within the diff: the run's change and where it starts, in tokens, in the passage it belongs to. |
+| `op` | `op: "added" \| "removed" \| "same"` | `same` for words both passages have, `removed` for words only Before has, `added` for words only After has. |
+| `parts` | `parts: Array<ProsePart>` | The run's words and inline code, in order: a run whose words are code on one side and not the other is a change. |
+| `spaced` | `spaced: boolean` | Whether a space is drawn before the run: an added run straight after the removed one it replaces, where neither has a space between them (`that` replaced by `and a`), so the two never run together. |
 
 ### `ProseSpan`
 
@@ -3439,6 +3564,15 @@ proseSpans(text: string): Array<ProseSpan>
 ```
 
 Splits prose into its human-language and inline-code runs, unescaping both.
+
+### `proseTokens`
+
+```ts
+proseTokens(passage: string): Array<ProsePart>
+```
+
+A passage's tokens as `Prose` reads it (`proseSpans`: backticks delimit code, an escaped or unclosed one is literal),
+each a word, spaces or punctuation, words and code apart.
 
 ### `RadiusStep`
 
@@ -6012,6 +6146,22 @@ define: each span is drawn as a code identifier (monospace, marked
 `data-projections-identifier`), the rest in the text font. Text is never
 inserted as HTML. For a title, label or assistive text, use `plainProse`.
 
+### `ProseDiff`
+
+```ts
+ProseDiff({ before, after, emphasis }: { after: string; before?: string | undefined; emphasis?: number }): Element
+```
+
+A prose passage that changed, as a word diff: the words both revisions have as they are, words only Before has
+struck through in the removed hue, and words only After has in the added hue, each run fading with `emphasis` (or
+the item's around it) and said in words. Inline code is code on each side as `Prose` reads it (escaped and unclosed
+backticks literal), and code that became words, or words that became code, is a change. A run that replaces another
+is spaced from it, and where most of the passage changed (`proseDiff`) the old passage is struck through whole,
+followed by the new one. A held pane draws its own revision, marking only its side's changes in their hue. Without
+`before`, or when nothing changed, it is the passage as `Prose`. No run is signed: an item that holds it states its
+change (a `ValueList` line's sign), and the passage itself is never boxed or filled, so whatever holds it stays
+neutral.
+
 ### `RelationshipItem`
 
 ```ts
@@ -6765,16 +6915,18 @@ One item of a `ValueList`.
 | `entityId` | `entityId?: string \| undefined` | Makes the item a selectable part (`data-entity-id`), with the list's `onSelect`. |
 | `key` | `key: string` | React key: unique within the list and stable across renders. |
 | `label` | `label: ReactNode` | What the item says: its value now (or, removed, its last value). |
-| `was` | `was?: ReactNode` | A modified item's previous value: drawn struck through before `label`, with an arrow (`ValueChange variant="text"`). |
+| `was` | `was?: ReactNode` | A modified item's previous value: drawn struck through before `label`, with an arrow (`ValueChange variant="text"`); in `layout="lines"`, where both are text, as a word diff of the two (`ProseDiff`). |
 
 ### `ValueList`
 
 ```ts
-ValueList({ items, label, layout, separator, font, code: codeProp, sign, display, emphasis, onSelect, selectedId, className }: { className?: string; code?: boolean; display?: "chips" | "text"; emphasis?: number; font?: TextFont; items: Array<ValueItem>; label: string; layout?: "inline" | "stack"; onSelect?: ((id: string) => void) | undefined; selectedId?: null | string | undefined; separator?: "comma" | "dot" | "none"; sign?: boolean }): Element
+ValueList({ items, label, layout, separator, font, code: codeProp, sign, display, emphasis, onSelect, selectedId, className }: { className?: string; code?: boolean; display?: "chips" | "text"; emphasis?: number; font?: TextFont; items: Array<ValueItem>; label: string; layout?: "inline" | "lines" | "stack"; onSelect?: ((id: string) => void) | undefined; selectedId?: null | string | undefined; separator?: "comma" | "dot" | "none"; sign?: boolean }): Element
 ```
 
-A list of values whose items may arrive, leave or change, as text: comma-separated on a line by default, or one per
-line (`layout="stack"`). An arrived item is in the added hue after a `+`, a removed one struck through in the removed
+A list of values whose items may arrive, leave or change, as text: comma-separated on a line by default, one per
+line (`layout="stack"`), or as lines of prose (`layout="lines"`: each item a passage across the list's whole width,
+its backtick spans set as code as `Prose` sets them, and a reworded item, whose `was` and `label` are both text, a
+word diff of the two after a `~`, `listDiff` pairing it from two lists). An arrived item is in the added hue after a `+`, a removed one struck through in the removed
 hue after a `−`, and a modified one its old value struck through, an arrow, then its new one; each fades with
 `emphasis` (left out, the `--emphasis` of the item around it) and is said in words. A held pane shows each item as
 its side has it (a modified item's old value in Before, its new one in After), marks only its side's changes

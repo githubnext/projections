@@ -136,3 +136,8 @@ test('a run of separators in a segment is a part of its own, set whole', () => {
   assert.deepEqual(joinedRuns('body-'), [{text: 'body-', joined: false}])
   assert.deepEqual(joinedRuns(''), [{text: '', joined: false}])
 })
+
+test('a space or line break lets the next line start, even with a separator', () => {
+  assert.deepEqual(textSegments('run --flag'), ['run ', '--', 'flag'])
+  assert.deepEqual(textSegments('longcommandname\n--flag'), ['longcommandname\n', '--', 'flag'])
+})

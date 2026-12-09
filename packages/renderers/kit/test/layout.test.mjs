@@ -1641,7 +1641,16 @@ test('type roles carry their class; code is an identifier; plain Text keeps the 
     /pk-type-meta" style="font-size:var\(--projections-font-size-sm\)"/u,
   )
   assert.equal(typeRoleClass('kind'), 'pk-type-kind')
-  // Its text breaks only between its words and separators (`BreakableText`).
+  // Its text breaks only between its words and separators (`BreakableText`), its runs of text joined first.
+  assert.equal(
+    html(createElement(Code, null, '-', '-body-', 2)),
+    '<code data-projections-identifier="" class="pk-code-inline"><span class="pk-breakable"><span class="pk-joined">--</span><span class="pk-wbr"></span>body-<span class="pk-wbr"></span>2</span></code>',
+  )
+  // A line break in code a parent keeps (`<pre>`) stays outside a word set whole.
+  assert.match(
+    html(createElement('pre', null, createElement(Code, null, 'longcommandname\n--flag'))),
+    /<\/span>\n<span class="pk-wbr">|<\/span>\n/u,
+  )
   assert.equal(
     html(createElement(Code, null, 'a.b')),
     '<code data-projections-identifier="" class="pk-code-inline"><span class="pk-breakable">a.<span class="pk-wbr"></span>b</span></code>',

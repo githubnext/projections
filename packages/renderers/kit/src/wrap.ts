@@ -131,8 +131,9 @@ const closing = /[)\]]/u
 const whitespace = /\s/u
 
 /**
- * Where `text` may break across lines, as indices a new line may start at, in order: after a space or one of
- * `, . _ / - :` (after a run of them, so `::` and `__` stay whole, and never right before a closing `)` or `]`), before
+ * Where `text` may break across lines, as indices a new line may start at, in order: after a space or line break,
+ * whatever follows it; after one of `, . _ / - :` (after a run of them, so `::` and `__` stay whole, and never right
+ * before a closing `)` or `]`); before
  * a capital that starts a word inside a camelCase or PascalCase identifier (`order|Service`, `HTTP|Server`, but
  * `IClock` whole), and before a `(`, `[` or `<` that opens an argument list, index or generic after a name
  * (`categorize|(transactions)`, `List|<Order>`, `items|[0]`). Nowhere else: a line never breaks inside a word, and a
@@ -146,12 +147,14 @@ export function textBreaks(text: string): number[] {
     // After a separator, but not one right before a closing bracket (`f(a_)` stays whole); after a space or line break,
     // which ends a line anyway, a closing bracket may still start the next.
     const afterSeparator = separators.test(previous) && !separators.test(current) && !(closing.test(current) && !whitespace.test(previous))
+    // After a space or line break, whatever follows (`a --flag`): a line may start with a separator there.
+    const afterSpace = whitespace.test(previous) && !whitespace.test(current)
     const opens = opening.test(current) && opened.test(previous)
     // A capital after a lowercase letter or digit, or the last capital of an acronym of two or more before a word
     // (`HTTP|Server`, but `IClock` whole).
     const acronym = upper.test(previous) && upper.test(text.charAt(index - 2)) && lowerLetter.test(text.charAt(index + 1))
     const camel = upper.test(current) && (lowerOrDigit.test(previous) || acronym)
-    if (afterSeparator || camel || opens) breaks.push(index)
+    if (afterSeparator || afterSpace || camel || opens) breaks.push(index)
   }
   return breaks
 }

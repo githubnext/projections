@@ -34,8 +34,20 @@ const REGISTRATIONS: [(&str, Orm); 4] = [
     ("AutoMigrate", Orm::Gorm),
 ];
 
-/// The calls that set xorm's name mapper for tables and columns.
-const MAPPER_CALLS: [&str; 3] = ["SetMapper", "SetTableMapper", "SetColumnMapper"];
+/// What an xorm mapper call names: tables, columns, or both.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MapperTarget {
+    Tables,
+    Columns,
+    Both,
+}
+
+/// The calls that set xorm's name mappers, and what each names.
+const MAPPER_CALLS: [(&str, MapperTarget); 3] = [
+    ("SetMapper", MapperTarget::Both),
+    ("SetTableMapper", MapperTarget::Tables),
+    ("SetColumnMapper", MapperTarget::Columns),
+];
 
 /// The method that names a model's table.
 const TABLE_NAME_METHOD: &str = "TableName";
@@ -78,8 +90,9 @@ pub struct File {
     /// `TableName()` methods returning a string literal, by receiver type: the table and the method's line.
     pub table_names: BTreeMap<String, (String, usize)>,
     pub registrations: Vec<Registration>,
-    /// The xorm name mappers it configures (`GonicMapper`, `SnakeMapper`, `SameMapper`).
-    pub mappers: Vec<String>,
+    /// The xorm name mappers it configures (`GonicMapper`, `SnakeMapper`, `SameMapper`), in order, with what each
+    /// call names.
+    pub mappers: Vec<(MapperTarget, String)>,
     /// Whether it configures GORM's naming with `SingularTable: true`.
     pub singular_tables: bool,
 }
@@ -107,8 +120,9 @@ pub fn read(path: &str, source: &str) -> File {
             Some(name) if is_call(&tokens, at) => {
                 if let Some((_, orm)) = REGISTRATIONS.iter().find(|(call, _)| *call == name) {
                     file.registrations.extend(registered(&tokens, at + 2, *orm));
-                } else if MAPPER_CALLS.contains(&name) {
-                    file.mappers.extend(mapper(&tokens, at + 2));
+                } else if let Some((_, target)) = MAPPER_CALLS.iter().find(|(call, _)| *call == name) {
+                    file.mappers
+                        .extend(mapper(&tokens, at + 2).into_iter().map(|mapper| (*target, mapper)));
                 }
                 at += 1;
             }
@@ -205,21 +219,24 @@ fn table_name(tokens: &[Token], at: usize) -> Option<(String, String, usize)> {
     }
 }
 
-/// The models a registration call's arguments (from `at`, after its `(`) name: `new(T)`, `&T{}` or `T{}`, each
-/// optionally `pkg.T`.
+/// The models a registration call's arguments (from `at`, after its `(`) name: `new(T)`, `&T{…}` or `T{…}`, each
+/// optionally `pkg.T`. A composite literal's body is skipped, so the literals nested in it aren't models.
 fn registered(tokens: &[Token], at: usize, orm: Orm) -> Vec<Registration> {
-    let end = closing(tokens, at - 1);
+    let end = closing(tokens, at - 1).saturating_sub(1);
     let mut found = Vec::new();
     let mut index = at;
-    while index < end.saturating_sub(1) {
+    while index < end {
         let token = &tokens[index];
-        let named = if token.is_ident("new") && tokens.get(index + 1).is_some_and(|next| next.is('(')) {
-            qualified(tokens, index + 2)
+        let (named, literal) = if token.is_ident("new") && tokens.get(index + 1).is_some_and(|next| next.is('(')) {
+            (qualified(tokens, index + 2), false)
         } else if token.is('&') {
-            qualified(tokens, index + 1).filter(|(_, _, after)| tokens.get(*after).is_some_and(|next| next.is('{')))
+            (qualified(tokens, index + 1), true)
+        } else if token.ident().is_some() && starts_argument(tokens, index, at) {
+            (qualified(tokens, index), true)
         } else {
-            None
+            (None, false)
         };
+        let named = named.filter(|(_, _, after)| !literal || tokens.get(*after).is_some_and(|next| next.is('{')));
         match named {
             Some((qualifier, name, after)) => {
                 found.push(Registration {
@@ -228,12 +245,18 @@ fn registered(tokens: &[Token], at: usize, orm: Orm) -> Vec<Registration> {
                     orm,
                     line: token.line,
                 });
-                index = after;
+                index = if literal { closing(tokens, after) } else { after };
             }
             None => index += 1,
         }
     }
     found
+}
+
+/// Whether the token at `index` starts one of a call's arguments (the first at `first`): right after `(` or `,`.
+fn starts_argument(tokens: &[Token], index: usize, first: usize) -> bool {
+    let previous = tokens[first..index].iter().rev().find(|token| token.kind != Kind::Newline);
+    previous.is_none_or(|token| token.is(','))
 }
 
 /// A type name at `at`, `T` or `pkg.T`: its qualifier, its name and the index after it.
@@ -260,6 +283,27 @@ fn mapper(tokens: &[Token], at: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bare_literals_register_and_nested_ones_do_not() {
+        let file = read(
+            "main.go",
+            "package main\nfunc migrate() {\n\tdb.AutoMigrate(User{}, models.Order{}, &Cart{Cache: &Cache{}})\n\tx.SetTableMapper(names.SameMapper{})\n\tx.SetColumnMapper(names.GonicMapper{})\n}\n",
+        );
+        let names: Vec<(Option<&str>, &str)> = file
+            .registrations
+            .iter()
+            .map(|r| (r.qualifier.as_deref(), r.name.as_str()))
+            .collect();
+        assert_eq!(names, [(None, "User"), (Some("models"), "Order"), (None, "Cart")]);
+        assert_eq!(
+            file.mappers,
+            [
+                (MapperTarget::Tables, "SameMapper".to_owned()),
+                (MapperTarget::Columns, "GonicMapper".to_owned())
+            ]
+        );
+    }
 
     #[test]
     fn structs_tags_table_names_and_registrations() {
@@ -331,6 +375,6 @@ func init() {
                 .collect::<Vec<_>>(),
             [(None, "ActionRunnerGroup"), (Some("repo_model"), "Repository"), (None, "Kind")]
         );
-        assert_eq!(file.mappers, ["GonicMapper"]);
+        assert_eq!(file.mappers, [(MapperTarget::Both, "GonicMapper".to_owned())]);
     }
 }

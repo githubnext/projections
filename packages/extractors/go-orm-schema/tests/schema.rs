@@ -147,7 +147,17 @@ fn gorm_models_have_their_associations_foreign_keys() {
     let shop = extract(&fixtures().join("shop"), json!({}));
     assert_eq!(
         labels(&shop, "table"),
-        ["customers", "order_lines", "orders", "products", "profiles", "tags"]
+        [
+            "accounts",
+            "customers",
+            "order_lines",
+            "orders",
+            "products",
+            "profiles",
+            "sessions",
+            "tags",
+            "tenants"
+        ]
     );
     // gorm.Model's fields are the customer's own; its ID is the key.
     let id = entity(&shop, "column:table%3Acustomers/id");
@@ -175,7 +185,19 @@ fn gorm_models_have_their_associations_foreign_keys() {
             ("order_lines".into(), "product_id".into(), "products".into(), true),
             ("orders".into(), "customer_id".into(), "customers".into(), false),
             ("profiles".into(), "customer_id".into(), "customers".into(), false),
+            ("sessions".into(), "account_tenant_id".into(), "accounts".into(), false),
         ]
+    );
+    // A composite association key pairs its fields with the references by position.
+    let composite = shop["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entity| entity["data"]["type"] == "foreign-key" && entity["data"]["table"] == "table:sessions")
+        .unwrap();
+    assert_eq!(
+        (&composite["data"]["columns"], &composite["data"]["references"]),
+        (&json!(["account_tenant_id", "account_id"]), &json!(["tenant_id", "id"]))
     );
     let many = shop["relationships"]
         .as_array()
@@ -207,4 +229,52 @@ fn a_revision_that_registers_no_models_is_absent() {
     std::fs::remove_dir_all(&directory).unwrap();
     assert_eq!(extraction["presence"], "absent");
     assert_eq!(extraction["entities"], json!([]));
+}
+
+/// Copies a fixture into a scratch directory, under `prefix`, with `changes` applied (path, contents).
+fn scratch(fixture: &str, prefix: &str, changes: &[(&str, &str)]) -> PathBuf {
+    fn copy(from: &Path, to: &Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for entry in std::fs::read_dir(from).unwrap() {
+            let entry = entry.unwrap();
+            if entry.file_type().unwrap().is_dir() {
+                copy(&entry.path(), &to.join(entry.file_name()));
+            } else {
+                std::fs::copy(entry.path(), to.join(entry.file_name())).unwrap();
+            }
+        }
+    }
+    let root = std::env::temp_dir().join(format!("go-orm-schema-{}-{}", std::process::id(), prefix.replace('/', "-")));
+    let _ = std::fs::remove_dir_all(&root);
+    copy(&fixtures().join(fixture), &root.join(prefix));
+    for (path, contents) in changes {
+        std::fs::write(root.join(prefix).join(path), contents).unwrap();
+    }
+    root
+}
+
+#[test]
+fn imports_resolve_through_a_module_below_the_root_and_table_names_through_any_file() {
+    // The forge's module is under server/: example.com/forge/models/db is server/models/db.
+    let root = scratch(
+        "forge/v2",
+        "server",
+        &[
+            (
+                "models/actions/runner_group.go",
+                "package actions\n\nimport \"example.com/forge/models/db\"\n\ntype ActionRunnerAccess struct {\n\tID int64 `xorm:\"pk autoincr\"`\n}\n\nfunc init() { db.RegisterModel(new(ActionRunnerAccess)) }\n",
+            ),
+            (
+                "models/actions/table_names.go",
+                "package actions\n\nfunc (ActionRunnerAccess) TableName() string { return \"runner_access\" }\n",
+            ),
+        ],
+    );
+    let extraction = extract(&root, json!({}));
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(
+        entity(&extraction, "column:table%3Auser/created_unix")["data"]["field"],
+        "CreatedUnix"
+    );
+    assert_eq!(entity(&extraction, "table:runner_access")["data"]["tableName"], "TableName()");
 }

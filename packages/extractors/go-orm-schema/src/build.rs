@@ -231,33 +231,33 @@ fn index(builder: &mut Builder, table: &Table, index: &Index) {
     );
 }
 
-/// A foreign key from `from`'s `column` to `to`'s `reference`.
+/// A foreign key from `from`'s `columns` to `to`'s `references`, position by position: one constraint, and a
+/// `foreign-key` link from each column to the one it references.
 #[allow(clippy::too_many_arguments)]
 fn foreign_key(
     builder: &mut Builder,
     from: &Table,
-    column: &str,
+    columns: &[String],
     to: &Table,
-    reference: &str,
+    references: &[String],
     extra: Map<String, Value>,
     source: &str,
     line: usize,
     confidence: Confidence,
 ) {
-    let columns = [column.to_owned()];
     let discriminator = format!("{}/{}", stable(&json!(columns)), to.id);
     let mut data = Map::new();
     data.insert("target".into(), json!(to.id));
-    data.insert("references".into(), json!([reference]));
+    data.insert("references".into(), json!(references));
     data.extend(extra);
-    let label = format!("foreign-key ({column})");
+    let label = format!("foreign-key ({})", columns.join(", "));
     let Some(identity) = constraint(
         builder,
         from,
         "foreign-key",
         &discriminator,
         &label,
-        &columns,
+        columns,
         data,
         source,
         line,
@@ -266,30 +266,72 @@ fn foreign_key(
         return;
     };
     builder.relationship("references", &identity, &to.id, "", json!({}), source, line, confidence);
-    if from.has(column) && to.has(reference) {
-        builder.relationship(
-            "foreign-key",
-            &from.column_id(column),
-            &to.column_id(reference),
-            &identity,
-            json!({}),
-            source,
-            line,
-            confidence,
-        );
+    for (column, reference) in columns.iter().zip(references) {
+        if from.has(column) && to.has(reference) {
+            builder.relationship(
+                "foreign-key",
+                &from.column_id(column),
+                &to.column_id(reference),
+                &identity,
+                json!({}),
+                source,
+                line,
+                confidence,
+            );
+        }
     }
 }
 
-/// The GORM association's foreign key: on its own table (belongs-to) when it has the key's field, else on the
-/// target's (has-one, has-many), as GORM decides; or a many-to-many link through its join table. The `(table,
-/// column)` it keys, if any.
+/// A tag's comma-separated field names (`TenantID,UserID`).
+fn field_list(value: &str) -> Vec<String> {
+    value
+        .split(',')
+        .map(str::trim)
+        .filter(|field| !field.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The columns of `fields` in `model`, in order; none unless every field is one of its columns.
+fn columns_of(model: &Model, fields: &[String]) -> Option<Vec<String>> {
+    let columns: Option<Vec<String>> = fields
+        .iter()
+        .map(|field| model.column_of_field(field).map(|column| column.name.clone()))
+        .collect();
+    columns.filter(|columns| !columns.is_empty())
+}
+
+/// A model's primary key columns' fields, in order.
+fn key_fields(model: &Model) -> Vec<String> {
+    model
+        .columns
+        .iter()
+        .filter(|column| column.primary_key)
+        .map(|column| column.field.clone())
+        .collect()
+}
+
+/// The columns an association's key references in `model`: the tag's `references` fields, else its primary key.
+fn referenced(model: &Model, references: Option<&str>) -> Option<Vec<String>> {
+    match references {
+        Some(fields) => columns_of(model, &field_list(fields)),
+        None => columns_of(model, &key_fields(model)),
+    }
+}
+
+/// The GORM association's foreign key: on its own table (belongs-to) when it has the key's fields, else on the
+/// target's (has-one, has-many), as GORM decides; or a many-to-many link through its join table. A composite key
+/// (`foreignKey:TenantID,UserID;references:TenantID,ID`, or a composite primary key) pairs its fields by position.
+/// The `(table, column)`s it keys.
 fn association(
     builder: &mut Builder,
     owner: &Table,
     association: &Association,
     tables: &BTreeMap<&crate::model::Key, &Table>,
-) -> Option<(String, String)> {
-    let target = tables.get(&association.target)?;
+) -> Vec<(String, String)> {
+    let Some(target) = tables.get(&association.target) else {
+        return vec![];
+    };
     let spec = &association.spec;
     let extra = |kind: &str| {
         let mut data = Map::new();
@@ -313,56 +355,71 @@ fn association(
             association.line,
             Confidence::Declared,
         );
-        return None;
+        return vec![];
     }
-    let key_field = |model: &Model| model.key_column().map_or_else(|| "ID".to_owned(), |column| column.field.clone());
-    let reference = |model: &Model| {
-        spec.references
-            .as_deref()
-            .and_then(|field| model.column_of_field(field))
-            .or_else(|| model.key_column())
-            .map(|column| column.name.clone())
-    };
-    // belongs-to: this model holds `<Field><TargetKey>` (or the tag's foreignKey).
+    let keyed = |table: &Table, columns: &[String]| columns.iter().map(|column| (table.id.clone(), column.clone())).collect();
+    // belongs-to: this model holds `<Field><TargetKey>` for each of the target's key fields (or the tag's foreignKey).
     if association.shape == Shape::One {
-        let field = spec
-            .foreign_key
-            .clone()
-            .unwrap_or_else(|| format!("{}{}", association.field, key_field(target.model)));
-        if let (Some(column), Some(reference)) = (owner.model.column_of_field(&field), reference(target.model)) {
+        let fields = spec.foreign_key.as_deref().map_or_else(
+            || {
+                key_fields(target.model)
+                    .iter()
+                    .map(|key| format!("{}{key}", association.field))
+                    .collect()
+            },
+            field_list,
+        );
+        if let (Some(columns), Some(references)) = (
+            columns_of(owner.model, &fields),
+            referenced(target.model, spec.references.as_deref()),
+        ) && columns.len() == references.len()
+        {
             foreign_key(
                 builder,
                 owner,
-                &column.name,
+                &columns,
                 target,
-                &reference,
+                &references,
                 extra("belongs-to"),
                 &association.source,
                 association.line,
                 Confidence::Declared,
             );
-            return Some((owner.id.clone(), column.name.clone()));
+            return keyed(owner, &columns);
         }
     }
-    // has-one, has-many: the target holds `<Owner><OwnerKey>`.
-    let field = spec
-        .foreign_key
-        .clone()
-        .unwrap_or_else(|| format!("{}{}", owner.model.key.1, key_field(owner.model)));
-    let (column, reference) = (target.model.column_of_field(&field)?, reference(owner.model)?);
+    // has-one, has-many: the target holds `<Owner><OwnerKey>` for each of this model's key fields.
+    let fields = spec.foreign_key.as_deref().map_or_else(
+        || {
+            key_fields(owner.model)
+                .iter()
+                .map(|key| format!("{}{key}", owner.model.key.1))
+                .collect()
+        },
+        field_list,
+    );
+    let (Some(columns), Some(references)) = (
+        columns_of(target.model, &fields),
+        referenced(owner.model, spec.references.as_deref()),
+    ) else {
+        return vec![];
+    };
+    if columns.len() != references.len() {
+        return vec![];
+    }
     let kind = if association.shape == Shape::One { "has-one" } else { "has-many" };
     foreign_key(
         builder,
         target,
-        &column.name,
+        &columns,
         owner,
-        &reference,
+        &references,
         extra(kind),
         &association.source,
         association.line,
         Confidence::Declared,
     );
-    Some((target.id.clone(), column.name.clone()))
+    keyed(target, &columns)
 }
 
 /// The table a `<name>_id` column names: one called `<name>`, or GORM's plural of it.
@@ -454,9 +511,9 @@ pub fn extraction(models: &[Model], infer: bool) -> (Vec<Value>, Vec<Value>) {
                 foreign_key(
                     &mut builder,
                     table,
-                    &item.name,
+                    std::slice::from_ref(&item.name),
                     target,
-                    &reference.name,
+                    std::slice::from_ref(&reference.name),
                     extra,
                     &item.source,
                     item.line,

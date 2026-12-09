@@ -3,7 +3,7 @@
 //! associations.
 
 use crate::naming::{self, Mapper};
-use crate::read::{Field, File, Orm, Struct};
+use crate::read::{Field, File, MapperTarget, Orm, Struct};
 use crate::tags::{self, Spec};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -121,23 +121,52 @@ const GORM_MODEL: [(&str, &str, bool, Option<&str>, bool); 4] = [
 /// The column a model's key defaults to when no field is tagged as one.
 const DEFAULT_KEY: &str = "id";
 
+/// A Go module: its directory in the repository (`""` at the root) and its module path, from its `go.mod`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Module {
+    pub directory: String,
+    pub path: String,
+}
+
 struct Resolver<'a> {
     structs: BTreeMap<Key, (&'a File, &'a Struct)>,
+    /// Each `TableName()` method's table, by its package's directory and its receiver, whichever file declares it.
+    table_names: BTreeMap<Key, String>,
     directories: BTreeSet<&'a str>,
-    mapper: Mapper,
+    modules: &'a [Module],
+    tables: Mapper,
+    columns: Mapper,
     singular: bool,
     registered: BTreeMap<Key, Orm>,
 }
 
-pub fn models(files: &[File]) -> Models {
+/// xorm's table and column mappers, as the code sets them: `SetMapper` sets both, `SetTableMapper` and
+/// `SetColumnMapper` one each; a later call wins. `SnakeMapper`, xorm's default, for either the code doesn't set.
+fn mappers(files: &[File]) -> (Mapper, Mapper) {
+    let (mut tables, mut columns) = (Mapper::Snake, Mapper::Snake);
+    for (target, name) in files.iter().flat_map(|file| &file.mappers) {
+        let Some(mapper) = Mapper::named(name) else {
+            continue;
+        };
+        if matches!(target, MapperTarget::Tables | MapperTarget::Both) {
+            tables = mapper;
+        }
+        if matches!(target, MapperTarget::Columns | MapperTarget::Both) {
+            columns = mapper;
+        }
+    }
+    (tables, columns)
+}
+
+pub fn models(files: &[File], modules: &[Module]) -> Models {
+    let (tables, columns) = mappers(files);
     let mut resolver = Resolver {
         structs: BTreeMap::new(),
+        table_names: BTreeMap::new(),
         directories: files.iter().map(|file| file.directory.as_str()).collect(),
-        mapper: files
-            .iter()
-            .flat_map(|file| &file.mappers)
-            .find_map(|name| Mapper::named(name))
-            .unwrap_or(Mapper::Snake),
+        modules,
+        tables,
+        columns,
         singular: files.iter().any(|file| file.singular_tables),
         registered: BTreeMap::new(),
     };
@@ -146,6 +175,11 @@ pub fn models(files: &[File]) -> Models {
             resolver
                 .structs
                 .insert((file.directory.clone(), declared.name.clone()), (file, declared));
+        }
+        for (receiver, (table, _)) in &file.table_names {
+            resolver
+                .table_names
+                .insert((file.directory.clone(), receiver.clone()), table.clone());
         }
     }
     let mut unresolved = Vec::new();
@@ -184,13 +218,30 @@ impl Resolver<'_> {
             return Some((file.directory.clone(), name.to_owned()));
         };
         let path = file.imports.get(qualifier)?;
-        // The directory whose path the import path ends with, the longest such.
-        let directory = self
-            .directories
+        Some((self.package_directory(path)?, name.to_owned()))
+    }
+
+    /// The directory of the package an import path names: under the module whose path it starts with (the longest
+    /// such), else the directory the import path ends with, the longest such.
+    fn package_directory(&self, path: &str) -> Option<String> {
+        let module = self
+            .modules
             .iter()
-            .filter(|directory| !directory.is_empty() && (path == *directory || path.ends_with(&format!("/{directory}"))))
-            .max_by_key(|directory| directory.len())?;
-        Some(((*directory).to_owned(), name.to_owned()))
+            .filter(|module| path == module.path || path.starts_with(&format!("{}/", module.path)))
+            .max_by_key(|module| module.path.len());
+        if let Some(module) = module {
+            let inner = path[module.path.len()..].trim_start_matches('/');
+            return Some(match (module.directory.as_str(), inner) {
+                ("", inner) => inner.to_owned(),
+                (directory, "") => directory.to_owned(),
+                (directory, inner) => format!("{directory}/{inner}"),
+            });
+        }
+        self.directories
+            .iter()
+            .filter(|directory| !directory.is_empty() && (path == **directory || path.ends_with(&format!("/{directory}"))))
+            .max_by_key(|directory| directory.len())
+            .map(|directory| (*directory).to_owned())
     }
 
     fn model(&self, key: &Key, unresolved: &mut Vec<(String, usize, String)>) -> Model {
@@ -244,17 +295,12 @@ impl Resolver<'_> {
 
     /// Its table: what its `TableName()` method returns, else the ORM's name for it.
     fn table_name(&self, key: &Key, orm: Orm, named: &mut bool) -> String {
-        let declared = self
-            .structs
-            .values()
-            .filter(|(file, _)| file.directory == key.0)
-            .find_map(|(file, _)| file.table_names.get(&key.1));
-        if let Some((table, _)) = declared {
+        if let Some(table) = self.table_names.get(key) {
             *named = true;
             return table.clone();
         }
         match orm {
-            Orm::Xorm => self.mapper.map(&key.1),
+            Orm::Xorm => self.tables.map(&key.1),
             Orm::Gorm if self.singular => naming::gorm(&key.1),
             Orm::Gorm => naming::plural(&naming::gorm(&key.1)),
         }
@@ -262,7 +308,7 @@ impl Resolver<'_> {
 
     fn column_name(&self, orm: Orm, field: &str) -> String {
         match orm {
-            Orm::Xorm => self.mapper.map(field),
+            Orm::Xorm => self.columns.map(field),
             Orm::Gorm => naming::gorm(field),
         }
     }

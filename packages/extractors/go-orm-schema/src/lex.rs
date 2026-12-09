@@ -37,6 +37,58 @@ impl Token {
     }
 }
 
+/// An interpreted Go string literal's value from the text between its quotes, its escapes decoded as `strconv.Unquote`
+/// decodes them: `\"`, `\\`, `\n` and the other single-letter escapes, `\xNN`, octal `\NNN`, `\uNNNN` and
+/// `\UNNNNNNNN`. An escape it can't read is kept as written.
+pub(crate) fn unquote(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let mut value = String::with_capacity(text.len());
+    let mut at = 0;
+    while at < chars.len() {
+        if chars[at] != '\\' || at + 1 == chars.len() {
+            value.push(chars[at]);
+            at += 1;
+            continue;
+        }
+        let (decoded, length) = escape(&chars[at + 1..]);
+        match decoded {
+            Some(character) => value.push(character),
+            None => value.extend(&chars[at..at + 1 + length]),
+        }
+        at += 1 + length;
+    }
+    value
+}
+
+/// The character an escape (after its backslash) stands for, and how many characters it takes.
+fn escape(rest: &[char]) -> (Option<char>, usize) {
+    let hex = |digits: usize| -> (Option<char>, usize) {
+        let text: String = rest.iter().skip(1).take(digits).collect();
+        let decoded = (text.len() == digits)
+            .then(|| u32::from_str_radix(&text, 16).ok().and_then(char::from_u32))
+            .flatten();
+        (decoded, 1 + text.len())
+    };
+    match rest[0] {
+        'n' => (Some('\n'), 1),
+        't' => (Some('\t'), 1),
+        'r' => (Some('\r'), 1),
+        'a' => (Some('\u{7}'), 1),
+        'b' => (Some('\u{8}'), 1),
+        'f' => (Some('\u{c}'), 1),
+        'v' => (Some('\u{b}'), 1),
+        '\\' | '"' | '\'' => (Some(rest[0]), 1),
+        'x' => hex(2),
+        'u' => hex(4),
+        'U' => hex(8),
+        '0'..='7' => {
+            let text: String = rest.iter().take(3).take_while(|digit| ('0'..='7').contains(digit)).collect();
+            (u32::from_str_radix(&text, 8).ok().and_then(char::from_u32), text.len())
+        }
+        _ => (None, 1),
+    }
+}
+
 /// The tokens of Go `source`.
 pub(crate) fn tokens(source: &str) -> Vec<Token> {
     let chars: Vec<char> = source.chars().collect();
@@ -85,7 +137,11 @@ pub(crate) fn tokens(source: &str) -> Vec<Token> {
                 }
                 let end = end.min(chars.len());
                 let text: String = chars[at + 1..end].iter().collect();
-                let kind = if character == '"' { Kind::Str(text) } else { Kind::Number(text) };
+                let kind = if character == '"' {
+                    Kind::Str(unquote(&text))
+                } else {
+                    Kind::Number(text)
+                };
                 tokens.push(Token { kind, line: start });
                 at = end + 1;
             }
@@ -134,5 +190,12 @@ mod tests {
         let tag = found.iter().find(|token| matches!(token.kind, Kind::Str(_))).unwrap();
         assert_eq!(tag.line, 2);
         assert_eq!(found.iter().filter(|token| token.kind == Kind::Newline).count(), 3);
+    }
+
+    #[test]
+    fn interpreted_strings_are_unquoted() {
+        assert_eq!(unquote(r#"gorm:\"primaryKey\""#), "gorm:\"primaryKey\"");
+        assert_eq!(unquote(r"user\u005fid\x41\101\n"), "user_idAA\n");
+        assert_eq!(unquote(r"keep \q as is"), r"keep \q as is");
     }
 }

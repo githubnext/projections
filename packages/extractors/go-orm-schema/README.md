@@ -32,9 +32,11 @@ does (before the application had any) is
   each field's names, type as written and tag, an embedded field having no
   name), `TableName()` methods returning a string literal (with or without a
   named or pointer receiver), the registrations (`RegisterModel`, `Sync`,
-  `Sync2`, `AutoMigrate` with `new(T)`, `&T{}` or `T{}`, `T` optionally
-  `pkg.T`), the xorm mappers `SetMapper`, `SetTableMapper` and `SetColumnMapper`
-  name, and GORM's `SingularTable: true`.
+  `Sync2`, `AutoMigrate` with `new(T)`, `&T{}` or `T{}`, `T` optionally `pkg.T`,
+  a literal's body skipped), the xorm mappers `SetMapper` (tables and columns),
+  `SetTableMapper` and `SetColumnMapper` name, and GORM's `SingularTable: true`.
+  Interpreted strings are unquoted as Go's `strconv.Unquote` does, and so is a
+  tag's quoted value.
 - `src/tags.rs` reads a struct tag as Go's `reflect.StructTag.Get` does, then
   the ORM's own key: xorm's space-separated words (keywords case-insensitive,
   `NAME(argument)` forms, `'column'`, anything else a SQL type) and GORM's
@@ -46,9 +48,10 @@ does (before the application had any) is
 ## Model
 
 `src/model.rs` resolves each registered type (in the registering file's package,
-or the imported package whose directory the import path ends with) and reads its
-fields, embedded structs' (xorm `extends`, GORM anonymous and `embedded` fields,
-`gorm.Model`) as its own. `src/build.rs` writes the extraction:
+or the imported package: under the module, from its `go.mod`, whose path the
+import path starts with, else the directory the import path ends with) and reads
+its fields, embedded structs' (xorm `extends`, GORM anonymous and `embedded`
+fields, `gorm.Model`) as its own. `src/build.rs` writes the extraction:
 
 <!-- prettier-ignore -->
 | Entity | `id` | `kind` | `data` |

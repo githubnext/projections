@@ -346,6 +346,12 @@ pub fn jpa_discovers(path: &str) -> bool {
     projections_extractor_jpa_schema::discovers(path)
 }
 
+/// Whether Go source registers a model with xorm or GORM, read as `go-orm-schema` reads registrations: explore
+/// proposes that extractor only where a file does.
+pub fn registers_go_orm_models(source: &str) -> bool {
+    projections_extractor_go_orm_schema::registers_models(source)
+}
+
 /// Whether C# source declares an Aspire AppHost (it calls `DistributedApplication.CreateBuilder`), read as
 /// `aspire-app-model` reads it: explore proposes that extractor only for a repository with one.
 pub fn declares_aspire_app_host(source: &str) -> bool {

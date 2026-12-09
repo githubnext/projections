@@ -48,18 +48,22 @@ the code registers:
 - GORM's `AutoMigrate(&T{}, …)`.
 
 Each argument is `new(T)`, `&T{}` or `T{}`, with `T` in the same package or in
-one the file imports (`new(repo_model.Repository)`), resolved to the directory
-whose path the import path ends with. Whether a model is xorm's or GORM's comes
-from its struct tags, else from the call that registers it.
+one the file imports (`new(repo_model.Repository)`); a literal's own fields
+aren't models. An import resolves through the `go.mod` of the module whose path
+it starts with, wherever that module sits in the repository, else to the
+directory whose path the import path ends with. Whether a model is xorm's or
+GORM's comes from its struct tags, else from the call that registers it.
 
 From each model it reads:
 
 - **The table**: what a `TableName()` method returns, when it returns a string
-  literal; otherwise the ORM's naming. For xorm that is the mapper `SetMapper`
-  configures anywhere in the code (`names.GonicMapper{}` gives `owner_id` for
-  `OwnerID`), or xorm's default `SnakeMapper` (`owner_i_d`). For GORM it is
-  snake case with its common initialisms, pluralized (`OrderLine` is
-  `order_lines`), or singular when `SingularTable: true` is set.
+  literal, in whichever of its package's files; otherwise the ORM's naming. For
+  xorm that is the mapper the code configures (`SetMapper` for tables and
+  columns, `SetTableMapper` and `SetColumnMapper` for one each, a later call
+  winning; `names.GonicMapper{}` gives `owner_id` for `OwnerID`), or xorm's
+  default `SnakeMapper` (`owner_i_d`). For GORM it is snake case with its common
+  initialisms, pluralized (`OrderLine` is `order_lines`), or singular when
+  `SingularTable: true` is set.
 - **Columns**: each exported field, named the same way unless its tag names it
   (xorm `'name'`, GORM `column:name`). Its Go type as written is `data.type`; a
   SQL type the tag names (xorm `VARCHAR(255)`, GORM `type:varchar(64)`) is
@@ -78,11 +82,12 @@ From each model it reads:
 - **Foreign keys**: GORM associations declare theirs. A `Customer Customer`
   field is a belongs-to through `CustomerID`, a `[]Order` a has-many through
   `Order.CustomerID`, a `Profile Profile` without a `ProfileID` a has-one, each
-  following `foreignKey:` and `references:`, and `many2many:product_tags` is a
-  many-to-many link between the two tables. xorm declares none, so a column
-  named `<table>_id` (or GORM's plural of it) is linked to that table's key,
-  marked `data.inferred` with `derived` confidence. Set `inferForeignKeys` to
-  `false` to draw only declared ones.
+  following `foreignKey:` and `references:` (a composite key's comma-separated
+  fields pair by position, as a composite primary key's do), and
+  `many2many:product_tags` is a many-to-many link between the two tables. xorm
+  declares none, so a column named `<table>_id` (or GORM's plural of it) is
+  linked to that table's key, marked `data.inferred` with `derived` confidence.
+  Set `inferForeignKeys` to `false` to draw only declared ones.
 
 Each table is a `table` entity (with its `struct`, `package`, `orm` and whether
 `TableName()` named it), each column a `column` entity, and each key, index and

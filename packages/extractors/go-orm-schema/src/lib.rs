@@ -68,6 +68,18 @@ const TEST_SUFFIX: &str = "_test.go";
 /// The sources discovered without `inputs.paths`.
 const DISCOVERED: &str = "**/*.go";
 
+/// A Go module's file, whose `module` directive gives the import path of the packages under its directory.
+const GO_MOD: &str = "go.mod";
+
+/// The module path a `go.mod` declares (`module example.com/forge`, quoted or not).
+fn module_path(text: &str) -> Option<String> {
+    text.lines().find_map(|line| {
+        let rest = line.trim().strip_prefix("module")?;
+        let path = rest.split("//").next()?.trim().trim_matches(|c| c == '"' || c == '`');
+        (!path.is_empty() && rest.starts_with(char::is_whitespace)).then(|| path.to_owned())
+    })
+}
+
 /// Whether `path` is a Go source of the application: not a test, nor under a dependency or test data directory.
 fn application_source(path: &str) -> bool {
     path.ends_with(".go") && !path.ends_with(TEST_SUFFIX) && !path.split('/').any(|segment| IGNORED.contains(&segment))
@@ -115,7 +127,14 @@ pub fn collect(cx: &Context) -> Result<Value> {
             }
         }
     }
-    let found = model::models(&sources);
+    let mut modules = Vec::new();
+    for path in files.iter().filter(|file| *file == GO_MOD || file.ends_with(&format!("/{GO_MOD}"))) {
+        if let Some(module) = module_path(&cx.read_source(path)?) {
+            let directory = path.strip_suffix(GO_MOD).unwrap_or_default().trim_end_matches('/').to_owned();
+            modules.push(model::Module { directory, path: module });
+        }
+    }
+    let found = model::models(&sources, &modules);
     let (entities, relationships) = build::extraction(&found.models, infer);
     if !found.unresolved.is_empty() {
         cx.diagnose(&format!(
@@ -139,6 +158,12 @@ pub fn collect(cx: &Context) -> Result<Value> {
             "limitations": LIMITATIONS,
         },
     }))
+}
+
+/// Whether Go `source` registers a model with xorm or GORM, as this extractor reads registrations: explore proposes it
+/// only where some file does.
+pub fn registers_models(source: &str) -> bool {
+    !read::read("", source).registrations.is_empty()
 }
 
 #[cfg(test)]

@@ -51,3 +51,22 @@ type Tag struct {
 	ID   uint   `gorm:"primaryKey"`
 	Name string `gorm:"unique"`
 }
+
+// Tenant owns accounts.
+type Tenant struct {
+	ID uint `gorm:"primaryKey"`
+}
+
+// Account is keyed within its tenant.
+type Account struct {
+	TenantID uint `gorm:"primaryKey"`
+	ID       uint `gorm:"primaryKey"`
+}
+
+// Session belongs to an account, by the account's composite key.
+type Session struct {
+	ID              uint    `gorm:"primaryKey"`
+	AccountTenantID uint
+	AccountID       uint
+	Account         Account `gorm:"foreignKey:AccountTenantID,AccountID;references:TenantID,ID"`
+}

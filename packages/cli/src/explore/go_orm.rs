@@ -1,22 +1,11 @@
 //! `go-orm-schema` detects every Go source, so a candidate keeps only the files that register models with an ORM:
-//! xorm's `RegisterModel`, `Sync` or `Sync2`, or GORM's `AutoMigrate`, called with a model (`new(T)` or `&T{}`).
+//! xorm's `RegisterModel`, `Sync` or `Sync2`, or GORM's `AutoMigrate`, called with a model (`new(T)`, `&T{}` or
+//! `T{}`), read by the extractor's own reader.
 
 use std::path::Path;
 
 /// The extractor this filters for.
 const EXTRACTOR: &str = "go-orm-schema";
-
-/// The calls that register a model, each as it starts when a model is its first argument.
-const REGISTRATIONS: [&str; 8] = [
-    "RegisterModel(new(",
-    "RegisterModel(&",
-    "Sync(new(",
-    "Sync2(new(",
-    "Sync(&",
-    "Sync2(&",
-    "AutoMigrate(&",
-    "AutoMigrate(new(",
-];
 
 /// The files of `matched` that register a model, when `extractor` is `go-orm-schema`; else `matched` unchanged.
 pub(super) fn sources<'a>(extractor: &str, root: &Path, matched: Vec<(&'a str, &'a String)>) -> Vec<(&'a str, &'a String)> {
@@ -31,10 +20,9 @@ pub(super) fn sources<'a>(extractor: &str, root: &Path, matched: Vec<(&'a str, &
         .collect()
 }
 
-/// Whether Go `text` registers a model.
+/// Whether Go `text` registers a model, as `go-orm-schema` reads its registrations.
 fn registers(text: &str) -> bool {
-    let compact: String = text.chars().filter(|character| !character.is_whitespace()).collect();
-    REGISTRATIONS.iter().any(|call| compact.contains(call))
+    projections_extractor_catalog::registers_go_orm_models(text)
 }
 
 #[cfg(test)]
@@ -46,6 +34,7 @@ mod tests {
         assert!(registers("func init() {\n\tdb.RegisterModel(new(ActionRunnerGroup))\n}"));
         assert!(registers("return db.AutoMigrate(\n\t&models.Customer{},\n)"));
         assert!(registers("x.Sync2(new(User), new(Repo))"));
+        assert!(registers("db.AutoMigrate(User{})"));
         assert!(!registers("func RegisterModel(bean any) { tables = append(tables, bean) }"));
         assert!(!registers("package main\nfunc main() {}"));
         let root = tempfile::tempdir().unwrap();

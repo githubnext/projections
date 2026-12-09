@@ -32,8 +32,8 @@ pub struct Spec {
     pub many_to_many: Option<String>,
 }
 
-/// The value of `key` in a struct tag, as Go's `reflect.StructTag.Get` reads it.
-pub fn value<'a>(tag: &'a str, key: &str) -> Option<&'a str> {
+/// The value of `key` in a struct tag, as Go's `reflect.StructTag.Get` reads it: its quoted text, unquoted.
+pub fn value(tag: &str, key: &str) -> Option<String> {
     let mut rest = tag.trim_start();
     while !rest.is_empty() {
         let colon = rest.find(':')?;
@@ -46,7 +46,7 @@ pub fn value<'a>(tag: &'a str, key: &str) -> Option<&'a str> {
         }
         let found = &quoted[..end.min(quoted.len())];
         if name == key {
-            return Some(found);
+            return Some(crate::lex::unquote(found));
         }
         rest = quoted.get(end + 1..).unwrap_or("").trim_start();
     }
@@ -69,8 +69,8 @@ pub fn spec(tag: Option<&str>, orm: Orm) -> Spec {
         return Spec::default();
     };
     match orm {
-        Orm::Xorm => value(tag, "xorm").map_or_else(Spec::default, xorm),
-        Orm::Gorm => value(tag, "gorm").map_or_else(Spec::default, gorm),
+        Orm::Xorm => value(tag, "xorm").map_or_else(Spec::default, |text| xorm(&text)),
+        Orm::Gorm => value(tag, "gorm").map_or_else(Spec::default, |text| gorm(&text)),
     }
 }
 
@@ -227,5 +227,10 @@ mod tests {
         );
         assert_eq!(orm_of("gorm:\"primaryKey\""), Some(Orm::Gorm));
         assert_eq!(orm_of("json:\"x\""), None);
+        // A quoted value's escapes are decoded, as Go's StructTag.Get does.
+        assert_eq!(
+            super::spec(Some(r#"gorm:"column:user\u005fid""#), Orm::Gorm).name.as_deref(),
+            Some("user_id")
+        );
     }
 }

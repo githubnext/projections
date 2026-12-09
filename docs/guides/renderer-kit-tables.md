@@ -70,6 +70,13 @@ export function View(props: RendererProps) {
 - **Scrolling** — Tables wider than the frame scroll horizontally in their own
   container with the first column frozen (pass `frozen={false}` to let it scroll
   with the rest).
+- **Groups** — When rows belong to groups (the clauses of each grant),
+  `group(row)` returns the row's `{key, label}`. Each group gets one heading row
+  across the table, above its rows, so no column repeats its name. Groups keep
+  the order of their first rows, a sort orders rows within each group, and the
+  Changes scope folds each group's unchanged rows on their own. A heading is no
+  item: it is never ringed or marked, and what changed in its group is marked on
+  its rows. Rows of no group come first, under no heading.
 - **Content that wraps** — A column whose cells hold a list of values
   (`ValueList`) or a passage takes `wrap: true`. It takes the width the table
   has to spare, at least `--pk-table-wrap-min` (12rem), and its cells wrap there

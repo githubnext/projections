@@ -258,7 +258,9 @@ test('an enum is written by its name wherever it is used, and by its values wher
   assert.equal(signature('one'), 'one?: AssetOrder.Asc')
   assert.equal(signature('partial'), 'partial: AssetOrder.Asc | null')
   assert.equal(signature('quoted'), 'quoted?: (typeof Quoted)["a-b"]')
-  assert.equal(signature('AssetOrder'), 'AssetOrder: { Asc: "asc"; Desc: "desc" }')
+  // An exported enum is written as it is declared.
+  assert.equal(signature('AssetOrder'), 'enum AssetOrder { Asc = "asc", Desc = "desc" }')
+  assert.equal(signature('Quoted'), 'enum Quoted { "a-b" = "a", B = "b" }')
   // An unexported enum has no declaration of its own in the API: its values, where it is used, are its record.
   assert.equal(signature('hidden'), 'hidden?: "one" | "two"')
   // A member added to an exported enum changes the enum alone, never the declarations that use it.
@@ -285,6 +287,40 @@ test('an enum is written by its name wherever it is used, and by its values wher
     'either: Only | null',
   )
   assert.deepEqual([...modifiedLabels(await compareExtractions(one, two), two)], ['Only'])
+})
+test('an enum is written as its declaration is: keywords, members in source order and their values', async t => {
+  const state = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': `export enum ServerFeatureLevel { FeatureLevel = 1, Passkeys = 2, SyncPendingReset = 3, AlbumPinning = 4 }
+          export const enum Direction { Up = 'up', Down = 'down' }
+          export declare enum Ambient { Zero, One }
+          export enum Computed { A = 1 << 2, B = A | 1, C = 'x'.length, D = -1 }
+          export enum Merged { First }
+          export enum Merged { Second = 2 }
+          export enum Empty {}`,
+      },
+      'typescript-public-api',
+    ),
+  )
+  const signature = (label: string): string =>
+    stringData(
+      state.entities.find(node => node.label === label),
+      'signature',
+    )
+  // No reverse-map index signature: `enum` says numeric members map back to their names.
+  assert.equal(
+    signature('ServerFeatureLevel'),
+    'enum ServerFeatureLevel { FeatureLevel = 1, Passkeys = 2, SyncPendingReset = 3, AlbumPinning = 4 }',
+  )
+  assert.equal(signature('Direction'), 'const enum Direction { Up = "up", Down = "down" }')
+  // An ambient enum's members without initializers have no constant value: they read as the source writes them.
+  assert.equal(signature('Ambient'), 'declare enum Ambient { Zero, One }')
+  // Values as the compiler evaluates them; one that isn't constant has none, as in a declaration file.
+  assert.equal(signature('Computed'), 'enum Computed { A = 4, B = 5, C, D = -1 }')
+  assert.equal(signature('Merged'), 'enum Merged { First = 0, Second = 2 }')
+  assert.equal(signature('Empty'), 'enum Empty {}')
 })
 test('an indexed access through a named type is written as it is, so a change at another key leaves its users alone', async t => {
   const source = (mqtt: string) => `interface Tcp { host: string }

@@ -126,16 +126,22 @@ than `false | true`, a type that is only one call or construct signature as a
 function type (`() => void`), an optional method as a method
 (`handler?(event: string): void`), an optional member's or parameter's type
 without the `undefined` its optionality adds unless its annotation writes one,
-and keys quoted only when they aren't identifiers. A parameter's, property's,
-return or type parameter's type written as a non-generic indexed access through
-a named type (`ClientOptions['options']`) is written as that access, in its
-signature and contract facts, rather than resolved. Private fields, private
-methods, `#private` members and all implementation bodies are excluded. Class
-export entities retain `data.contract.native.nominalBrand` and
-`staticNominalBrand` markers for private instance/static members, including
-`#private`, so adding nominal branding changes the API without revealing private
-names, types or bodies. Protected members remain because they affect subclass
-consumers. Source evidence can change without semantic equality changing.
+and keys quoted only when they aren't identifiers. An exported enum is written
+as it is declared, `enum Level { Low = 0, High = 1 }`, with `const` or `declare`
+when the source has them and its members in source order with their constant
+values, as a declaration file writes them (a member whose value isn't constant
+has none), and without the index signature of a numeric enum's reverse map,
+which `enum` implies. An enum merged with a namespace is written as its value's
+type, which holds the namespace's members too. A parameter's, property's, return
+or type parameter's type written as a non-generic indexed access through a named
+type (`ClientOptions['options']`) is written as that access, in its signature
+and contract facts, rather than resolved. Private fields, private methods,
+`#private` members and all implementation bodies are excluded. Class export
+entities retain `data.contract.native.nominalBrand` and `staticNominalBrand`
+markers for private instance/static members, including `#private`, so adding
+nominal branding changes the API without revealing private names, types or
+bodies. Protected members remain because they affect subclass consumers. Source
+evidence can change without semantic equality changing.
 
 Limitations: this is a static checker surface, not a declaration emitter or
 complete ABI compatibility checker. Overload order is conservatively preserved

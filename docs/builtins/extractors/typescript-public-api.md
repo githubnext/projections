@@ -192,8 +192,11 @@ symbol appear as that symbol, such as `[ Symbol . iterator ]`. Members read as
 their declarations do: `flag?: boolean`, `run?: () => void` and
 `handler?(event: string): void`, with the `undefined` an optional member or
 parameter adds left out unless the declaration writes it, and only names that
-aren't identifiers quoted (`"kebab-key": number`). A type a declaration writes
-as an indexed access through a named type, such as
+aren't identifiers quoted (`"kebab-key": number`). An exported enum reads as its
+declaration does, `enum Level { Low = 0, High = 1 }` (with `const` or `declare`
+when the source has them), its members in source order with the values
+TypeScript gives them, so an added member shows where it was added. A type a
+declaration writes as an indexed access through a named type, such as
 `Options extends ClientOptions['options']`, is written that way rather than as
 the type at that key, so a change elsewhere in `ClientOptions` doesn't change
 every declaration that names it. Union members and object properties are written

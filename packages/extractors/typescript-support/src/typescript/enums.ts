@@ -2,6 +2,7 @@
 // (`order?: AssetOrder` is `AssetOrder.Asc | AssetOrder.Desc | undefined`), and writes a member by its value.
 import ts from 'typescript'
 import {propertyKey} from './printing.js'
+import {declares} from './symbols.js'
 
 /** An enum: its type, which is its one member's literal type when it has one, its members' types, and its symbol. */
 export interface Enum {
@@ -67,4 +68,31 @@ export function enumsOf(checker: ts.TypeChecker, spelled: (symbol: ts.Symbol) =>
       return {...found, key, indexed: key !== own.name, whole: found.owner === value}
     },
   }
+}
+
+/**
+ * An enum's signature as its declaration writes it: `enum Level { Low = 0, High = 1 }`, with `const` and `declare` when
+ * the source has them, and its members in source order (across merged declarations) with their values as the compiler
+ * evaluates them, as a declaration file writes them. A member whose value isn't constant has none, as in a declaration
+ * file. That numeric members map back to their names is what `enum` says, so no index signature is written for it.
+ */
+export function enumDeclaration(checker: ts.TypeChecker, symbol: ts.Symbol, name: string): string {
+  const declarations = (symbol.declarations ?? []).filter(ts.isEnumDeclaration)
+  const [first] = declarations
+  const keywords = [
+    ...(first && declares(first, ts.SyntaxKind.DeclareKeyword) ? ['declare'] : []),
+    ...(first && declares(first, ts.SyntaxKind.ConstKeyword) ? ['const'] : []),
+  ]
+  const members = declarations.flatMap(declaration => declaration.members.map(member => enumMemberText(checker, member)))
+  const body = members.length ? ` { ${members.join(', ')} }` : ' {}'
+  return `${[...keywords, 'enum', name].join(' ')}${body}`
+}
+
+/** An enum member as a declaration file writes it: its key, and its constant value when it has one. */
+function enumMemberText(checker: ts.TypeChecker, member: ts.EnumMember): string {
+  const symbol = checker.getSymbolAtLocation(member.name)
+  const key = symbol ? propertyKey(symbol) : member.name.getText()
+  const value = checker.getConstantValue(member)
+  if (typeof value === 'string') return `${key} = ${JSON.stringify(value)}`
+  return value === undefined ? key : `${key} = ${String(value)}`
 }

@@ -153,6 +153,7 @@ export function nextSort<T>(sort: TableSort, column: SortableColumn<T>): Exclude
 export interface RowGroup<R> {
   /** What `groupOf` returned for its rows; `undefined` for the rows of no group. */
   key: string | undefined
+  /** The group's rows, in the table's order. */
   rows: R[]
 }
 

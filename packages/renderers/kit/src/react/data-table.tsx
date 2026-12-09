@@ -135,6 +135,19 @@ function tableEntries<T>(
 }
 
 /**
+ * An entry's React key: rows, folds and group headings each in their own namespace, so no row's ID (`group:merge`) can
+ * be another entry's key.
+ */
+const entryKeys: {[Kind in TableEntry<unknown>['type']]: (key: string) => string} = {
+  item: id => `row:${id}`,
+  fold: key => `fold:${key}`,
+  group: key => `group:${key}`,
+}
+
+/** The table's columns as assistive technology counts them: its own, and the Change column while comparing. */
+const columnCount = (columns: readonly unknown[], comparing: boolean) => columns.length + Number(comparing)
+
+/**
  * The widest a fitted column grows before its cells wrap between their words (`--pk-table-fit-max`, table.css): a long
  * cell (a list of a dozen middleware) takes more lines rather than pushing the columns after it, the Change column
  * among them, out of the frame.
@@ -272,10 +285,14 @@ export function DataTable<T>({
             )}
           </div>
           {entries.map(entry => {
-            if (entry.type === 'group') return <GroupHeading key={`group:${entry.key}`} label={entry.label} />
+            if (entry.type === 'group') {
+              return (
+                <GroupHeading key={entryKeys.group(entry.key)} label={entry.label} span={columnCount(columns, comparing)} />
+              )
+            }
             if (entry.type === 'fold') {
               return (
-                <div key={`fold:${entry.key}`} role="row" className="pk-table-row pk-table-fold">
+                <div key={entryKeys.fold(entry.key)} role="row" className="pk-table-row pk-table-fold">
                   <div role="cell" className="pk-table-fold-cell">
                     <Fold
                       count={entry.items.length}
@@ -289,7 +306,7 @@ export function DataTable<T>({
             }
             return (
               <Row
-                key={entry.item.id}
+                key={entryKeys.item(entry.item.id)}
                 row={entry.item}
                 columns={columns}
                 comparing={comparing}
@@ -311,15 +328,15 @@ export function DataTable<T>({
 
 /**
  * A group's heading row (`DataTable`'s `group`): one cell across the table, a quiet band that names the group once, its
- * words in view when the table scrolls sideways. It is no item and holds no change mark of its own, and is drawn once
- * as a band (`drawn`).
+ * words in view when the table scrolls sideways, and across every column (`span`) for assistive technology too. It is
+ * no item and holds no change mark of its own, and is drawn once as a band (`drawn`).
  */
-function GroupHeading({label}: {label: ReactNode}) {
+function GroupHeading({label, span}: {label: ReactNode; span: number}) {
   // A band drawn once, which says no change of its own (`drawn`).
   useDrawnItem(false)
   return (
     <div role="row" className="pk-table-row pk-table-group" {...surfaceMark('band')}>
-      <div role="rowheader" className="pk-table-group-cell">
+      <div role="rowheader" aria-colspan={span} className="pk-table-group-cell">
         <span className="pk-table-group-label pk-label pk-type-label">{label}</span>
       </div>
     </div>

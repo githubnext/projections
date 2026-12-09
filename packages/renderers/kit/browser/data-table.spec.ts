@@ -284,6 +284,10 @@ test("grouped rows: each group's heading once above its rows, sorted within it, 
   ])
   // A heading is no item and holds no change mark; the frame's checks pass with it.
   await expect(target.locator('.pk-table-group[data-entity-id], .pk-table-group [data-change]')).toHaveCount(0)
+  // Each heading spans every column, the Change column among them, for assistive technology as it does on screen.
+  const columns = await target.locator('.pk-table-head > [role="columnheader"]').count()
+  for (const span of await target.locator('.pk-table-group > [role="rowheader"]').evaluateAll(cells => cells.map(cell => cell.getAttribute('aria-colspan'))))
+    expect(span).toBe(String(columns))
   expect(await probeOn(target, 'frames')).toEqual([])
   // No change hue is painted in or around a heading.
   const accents = JSON.stringify(await probeOn(target, 'accents'))

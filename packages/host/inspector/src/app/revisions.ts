@@ -125,12 +125,16 @@ export function resultsOf(
   for (const ref of [marked.a, marked.b]) {
     const row = ref ? rows?.[ref] : undefined
     if (!ref || row?.status !== 'done') continue
-    const provenance = (row.document as {provenance?: {definitionDigest?: unknown; execution?: unknown}} | undefined)?.provenance
+    const provenance = (
+      row.document as {provenance?: {definitionDigest?: unknown; execution?: unknown; configuration?: unknown}} | undefined
+    )?.provenance
     const execution = provenance?.execution as InspectorResultIdentity['execution'] | undefined
+    const configuration = provenance?.configuration as InspectorResultIdentity['configuration'] | undefined
     results[ref] = {
       ...(row.jobId ? {job: row.jobId} : {}),
       ...(typeof provenance?.definitionDigest === 'string' ? {definitionDigest: provenance.definitionDigest} : {}),
       ...(execution && typeof execution === 'object' ? {execution} : {}),
+      ...(configuration && typeof configuration === 'object' ? {configuration} : {}),
     }
   }
   return results

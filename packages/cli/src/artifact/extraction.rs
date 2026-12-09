@@ -165,9 +165,16 @@ const MAX_CONFIGURATION_PATH: usize = 1_024;
 fn validate_configuration(value: &Value) -> Result<Value> {
     fields(value, &["declared", "files"], "provenance.configuration")?;
     let declared = strings(&value["declared"], "provenance.configuration.declared")?;
+    let globs = declared.as_array().map_or(&[][..], Vec::as_slice);
     ensure!(
-        declared.as_array().map_or(0, Vec::len) <= MAX_DECLARED_CONFIGURATION,
+        globs.len() <= MAX_DECLARED_CONFIGURATION,
         "provenance.configuration.declared lists at most {MAX_DECLARED_CONFIGURATION} globs"
+    );
+    ensure!(
+        globs
+            .iter()
+            .all(|glob| glob.as_str().is_some_and(|glob| glob.chars().count() <= MAX_CONFIGURATION_PATH)),
+        "provenance.configuration.declared holds globs of at most {MAX_CONFIGURATION_PATH} characters"
     );
     let files = value["files"]
         .as_array()

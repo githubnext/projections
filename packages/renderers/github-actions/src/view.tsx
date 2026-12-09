@@ -26,6 +26,7 @@ import {useCardSizes, useStagePadding, useStageWidth, type Style} from './stage.
 import {direction} from './direction.js'
 import {useGraph} from './graph.js'
 import {useChooser, useLayouts} from './layouts.js'
+import {hiddenNeeds} from './scope.js'
 
 /** What the projection describes, for a revision without it (`AbsentDomain`). */
 export const subjectNoun = 'workflow'
@@ -47,7 +48,9 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   const strength = (row: EntityChange<Entity> | EntityChange<Relationship>) =>
     !comparing || !isChanged(row) ? 0 : props.emphasis(row, row.id)
   const joined = useMemo(() => changedLinkEnds(graph.links, comparing), [graph, comparing])
-  const frame: Frame = {props, side, comparing, strength, joined}
+  const scope = props.scope
+  const hidden = useMemo(() => hiddenNeeds(scope, new Set(model.entities.map(row => row.id)), side), [scope, model, side])
+  const frame: Frame = {props, side, comparing, strength, joined, hiddenNeeds: hidden}
   const canvas = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const sizes = useCardSizes(canvas, graph)

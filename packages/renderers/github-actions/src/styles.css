@@ -131,6 +131,11 @@
   color: var(--muted);
   font-size: var(--projections-font-size-xs);
 }
+/* A job's needs the Changes scope leaves out, counted under its facts, in line with them. */
+.gha-hidden-needs {
+  margin: var(--projections-space-2) 0 0;
+  padding-inline: var(--projections-space-3);
+}
 .pk-value-list + .gha-note {
   margin-left: var(--projections-space-1);
 }

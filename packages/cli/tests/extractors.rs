@@ -724,6 +724,8 @@ fn every_built_in_extracts_a_missing_declared_input_as_empty_and_names_it() {
             vec!["web/lib/shop_web/router.ex"],
         ),
         ("ecto-schema", json!({"paths":["web/lib"]}), false, vec!["web/lib"]),
+        ("go-orm-schema", json!({"paths":["server/models"]}), false, vec!["server/models"]),
+        ("go-orm-schema", json!({}), false, vec!["**/*.go"]),
         (
             "openapi-spec",
             json!({"document":"api/openapi.yaml"}),

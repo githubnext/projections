@@ -54,7 +54,7 @@ Built-in Projections database renderer: relationship-aware ERD cards with staged
 - Handles: `database`, `schema`
 - Comparison modes: `diff`, `side-by-side`, `animated`, `swipe`
 - Package: `@githubnext/projections-renderer-database`
-- Example scenarios ([`scenarios.json`](../../packages/renderers/database/scenarios.json)): Prisma: addresses and order states; Prisma: an existing column becomes a foreign key; Prisma: two columns' defaults change; Django: publishers and loans; Django migrations: ratings and ingredients; Ecto: order statuses and customer segments; Prisma: tables that reference each other; Prisma: a partner program retired; Postgres extensions beside the tables; Organizations arrive; Users table removed, types tightened; An index turns descending; Invoicing schema; A column name longer than its line; Tables without columns; A schema too large to stack
+- Example scenarios ([`scenarios.json`](../../packages/renderers/database/scenarios.json)): Prisma: addresses and order states; Prisma: an existing column becomes a foreign key; Prisma: two columns' defaults change; Django: publishers and loans; Django migrations: ratings and ingredients; Ecto: order statuses and customer segments; Go ORM: runner groups join a forge's xorm models; Prisma: tables that reference each other; Prisma: a partner program retired; Postgres extensions beside the tables; Organizations arrive; Users table removed, types tightened; An index turns descending; Invoicing schema; A column name longer than its line; Tables without columns; A schema too large to stack
 
 ## `dependency-injection`
 

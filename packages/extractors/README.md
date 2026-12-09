@@ -74,6 +74,7 @@ with an explicit error, never a fallback.
 | `python-dependencies` | Nothing: it reads `pyproject.toml` and the lockfile or requirements files, with no Python and no installs ([Python dependencies](python-dependencies/README.md)) |
 | `bundler-dependencies`, `go-dependencies`, `mix-dependencies` | Nothing: they read `Gemfile.lock`, `go.mod`, or `mix.lock` and `mix.exs`, with no Ruby, Go or Elixir and no network ([Bundler](bundler-dependencies/README.md), [Go](go-dependencies/README.md), [Mix](mix-dependencies/README.md)) |
 | `phoenix-routes`, `ecto-schema` | Nothing: they read the router, schema modules and migrations, with no Elixir, Mix or database ([Phoenix routes](phoenix-routes/README.md), [Ecto schema](ecto-schema/README.md)) |
+| `go-orm-schema` | Nothing: it reads the xorm and GORM models' struct tags from Go source, with no Go toolchain, build or database ([Go ORM schema](go-orm-schema/README.md)) |
 | `xcode-modules` | Nothing: it reads project files and sources without Xcode ([Xcode modules](xcode-modules/README.md)) |
 | `openrewrite-data-tables` | Nothing: it reads the CSV data tables an OpenRewrite or Moderne run exported, with no JVM and no downloads ([OpenRewrite data tables](openrewrite-data-tables/README.md)) |
 | `scip-file-references` | The project's own SCIP indexer (`scip-typescript`, `rust-analyzer`, `scip-go`, `scip-python`, …) when not reading an existing index ([SCIP](scip-file-references/README.md)) |
@@ -96,7 +97,9 @@ compiling the application with its dependencies
 [Ecto schema](ecto-schema/README.md)). `django-migrations` likewise reads a
 Django project's committed migrations itself, replaying their operations without
 Python, so it needs neither the project's environment nor trust
-([Django migrations](django-migrations/README.md)).
+([Django migrations](django-migrations/README.md)). `go-orm-schema` reads the
+struct tags of the models a Go application registers with xorm or GORM, without
+building it or running the ORM ([Go ORM schema](go-orm-schema/README.md)).
 
 The examined project's installed Node packages are resolved from the repository
 checkout, because materialized revisions omit ignored files such as

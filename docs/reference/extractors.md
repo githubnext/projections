@@ -55,6 +55,7 @@ timeout that applies.
 | [`rails-routes`](#rails-routes) | `api/v0` | `api` | No (`none`) |
 | [`ecto-schema`](#ecto-schema) | `database/v0` | `database` | No (`none`) |
 | [`phoenix-routes`](#phoenix-routes) | `api/v0` | `api` | No (`none`) |
+| [`go-orm-schema`](#go-orm-schema) | `database/v0` | `database` | No (`none`) |
 | [`openapi-spec`](#openapi-spec) | `api/v0` | `api` | No (`none`) |
 | [`renderer-scenarios`](#renderer-scenarios) | `graph/v0` | `gallery` | No (`none`) |
 | [`scip-file-references`](#scip-file-references) | `graph/v0` | `graph` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
@@ -1204,6 +1205,31 @@ A definition to start from:
   "id": "phoenix-routes",
   "renderer": "api",
   "title": "Phoenix routes"
+}
+```
+
+## `go-orm-schema`
+
+**Go ORM schema.** Tables, columns, keys and indexes of the xorm and GORM models a Go application registers, read from their struct tags. See [its page](../builtins/extractors/go-orm-schema.md).
+
+- Schema: `database/v0`
+- Default renderer: `database`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `inferForeignKeys` | Set false to draw only the foreign keys GORM associations declare, without those inferred from <table>_id column names; default true. |
+| `paths` | Directories or files of Go source to read models from; otherwise every .go file but tests, vendor and testdata. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "go-orm-schema",
+  "id": "go-orm-schema",
+  "renderer": "database",
+  "title": "Go ORM schema"
 }
 ```
 

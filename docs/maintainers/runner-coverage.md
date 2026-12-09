@@ -284,6 +284,12 @@ but missing tools or broken native tests fail explicitly when enabled.
   keys, `many_to_many`, embeds (inline ones too), timestamps options, schema
   prefixes and conditional fields; migrations' indexes, unique, partial and
   prefixed indexes, checks, drops and renames, applied in order.
+- `go-orm-schema`: Static reading of a forge's xorm models at two revisions and
+  a GORM shop: registrations through imports and wrappers, `GonicMapper` and
+  GORM naming, `TableName()`, embedded structs and `gorm.Model`, tagged columns,
+  SQL types, defaults and roles, single and composite indexes and unique keys,
+  GORM belongs-to, has-one, has-many and many-to-many, foreign keys inferred
+  from `<table>_id` names, and an unresolved model.
 - `openapi-spec`: Golden extractions of an OpenAPI 3.0 YAML document at two
   revisions and a Swagger 2.0 JSON document: operations by `operationId` (or
   method and path), shared parameters, responses and path items read through

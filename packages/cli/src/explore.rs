@@ -22,6 +22,7 @@ mod efcore;
 mod elixir;
 mod evidence;
 mod go;
+mod go_orm;
 mod hints;
 mod ids;
 mod jpa;
@@ -198,6 +199,7 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
         let matched = efcore::contexts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = jpa::entities(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = elixir::sources(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let matched = go_orm::sources(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = spring::applications(descriptor["id"].as_str().unwrap_or_default(), root, detectable, matched);
         let Some((pattern, _)) = matched.first() else {
             continue;

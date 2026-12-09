@@ -337,7 +337,7 @@ fn an_integer_past_64_bits_stays_a_number() {
 }
 
 #[test]
-fn constraints_are_named_for_the_parameter_location_and_media_type_they_constrain() {
+fn constraints_are_named_for_the_media_type_they_constrain_and_a_parameter_has_its_own() {
     let root = json!({
         "openapi": "3.0.3",
         "info": {"title": "Places", "version": "1"},
@@ -355,25 +355,36 @@ fn constraints_are_named_for_the_parameter_location_and_media_type_they_constrai
         }}},
     });
     let (extraction, _) = crate::extract(&root, "openapi.json", &[]).unwrap();
-    let operation = extraction["entities"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|entity| entity["id"] == "operation:create")
-        .unwrap();
-    let names: Vec<(&str, &str)> = operation["data"]["attributes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|attribute| (attribute["name"].as_str().unwrap(), attribute["value"].as_str().unwrap()))
-        .collect();
+    let attributes = |id: &str| -> Vec<(String, String)> {
+        let entity = extraction["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entity| entity["id"] == id)
+            .unwrap();
+        entity["data"]["attributes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|attribute| {
+                (
+                    attribute["name"].as_str().unwrap().to_owned(),
+                    attribute["value"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect()
+    };
+    let named = |pairs: &[(&str, &str)]| -> Vec<(String, String)> {
+        pairs
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect()
+    };
+    // The body's, by media type, on the operation; each of its own parameters' on that parameter, a member of its own.
     assert_eq!(
-        names,
-        [
-            ("body.application/json pattern", "^c"),
-            ("body.text/plain pattern", "^d"),
-            ("header id pattern", "^b"),
-            ("query id pattern", "^a"),
-        ]
+        attributes("operation:create"),
+        named(&[("body.application/json pattern", "^c"), ("body.text/plain pattern", "^d")])
     );
+    assert_eq!(attributes("operation:create header id"), named(&[("pattern", "^b")]));
+    assert_eq!(attributes("operation:create query id"), named(&[("pattern", "^a")]));
 }

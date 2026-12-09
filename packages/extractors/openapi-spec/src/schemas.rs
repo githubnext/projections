@@ -101,7 +101,7 @@ fn values(schema: &Value) -> Vec<&Value> {
 /// schema: `/properties/id`, `/allOf/1/properties/id`), and those it requires: its own `properties` and those of
 /// the inline members of its `allOf`, which extend it, a later one's property replacing an earlier one's of the same
 /// name. Members it references are other schemas, with their own.
-fn own_properties(schema: &Value) -> (BTreeMap<&str, (&Value, String)>, BTreeSet<&str>) {
+pub fn own_properties(schema: &Value) -> (BTreeMap<&str, (&Value, String)>, BTreeSet<&str>) {
     let mut properties = BTreeMap::new();
     let mut required = BTreeSet::new();
     let mut pending = vec![(schema, String::new())];

@@ -2,6 +2,7 @@
 //! are only JSON (`Pet (application/json, application/xml)`).
 
 use crate::document::Document;
+use crate::inline::{SUMMARY, has_members};
 use crate::types::{literal, type_of};
 use serde_json::{Map, Value};
 
@@ -19,13 +20,33 @@ pub fn referenced(document: &Document, operation: &Value, key: &str, name: &str)
 /// A `content` map's types: one type for JSON alone, otherwise each type with
 /// the media types that carry it, `Pet (application/json, application/xml)`.
 pub fn media(document: &Document, content: Option<&Map<String, Value>>) -> String {
+    media_with(document, content, |schema| type_of(document, schema, 1))
+}
+
+/// An operation's own `content` map's types, as `media` writes them, but an object it declares in place reads `{…}`:
+/// its properties are members of their own (`inline`).
+pub fn operation_media(document: &Document, content: Option<&Map<String, Value>>) -> String {
+    media_with(document, content, |schema| inline_type(document, schema))
+}
+
+/// The type an operation's own body or response carries: `{…}` for an object it declares in place, whose properties
+/// are members of their own (`inline`), else its type expression.
+pub fn inline_type(document: &Document, schema: &Value) -> String {
+    if has_members(schema) {
+        SUMMARY.to_owned()
+    } else {
+        type_of(document, schema, 1)
+    }
+}
+
+/// A `content` map's types, each media type's schema written by `read`.
+fn media_with(document: &Document, content: Option<&Map<String, Value>>, read: impl Fn(&Value) -> String) -> String {
     let mut groups: Vec<(String, Vec<String>)> = Vec::new();
     let mut entries: Vec<(&String, &Value)> = content.into_iter().flatten().collect();
     entries.sort_by_key(|(media, _)| *media);
     let several = entries.len() > 1;
     for (media, object) in entries {
         // Each media type's details are its own when there are several (`application/xml pattern`).
-        let read = |schema| type_of(document, schema, 1);
         let schema = object.get("schema").map_or_else(
             || "any".to_owned(),
             |schema| {

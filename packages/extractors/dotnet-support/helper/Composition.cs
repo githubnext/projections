@@ -30,6 +30,7 @@ internal static partial class Composition
         if (!File.Exists(assemblyPath)) throw new FileNotFoundException("Configured application assembly was not built. inputs.assembly is relative to --artifacts-path when inputs.project is set.", assemblyPath);
         var application = Toolchain.LoadApplication(assemblyPath);
         var owned = new List<object>();
+        UseAppConfiguration(options);
         try
         {
             object value;
@@ -70,6 +71,28 @@ internal static partial class Composition
             ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? "Development";
         foreach (var name in new[] { "ASPNETCORE_ENVIRONMENT", "DOTNET_ENVIRONMENT" })
             if (configured is not null || Environment.GetEnvironmentVariable(name) is null) Environment.SetEnvironmentVariable(name, environment);
+    }
+
+    /// <summary>
+    /// `inputs.appConfiguration`: placeholder values for configuration the application requires only to build its host,
+    /// which is never started. Each is the host's lowest-priority configuration (see
+    /// <see cref="Constants.HostConfigurationPrefixes"/>), so appsettings.json, user secrets, the environment and the
+    /// command line all win over it. A value a granted variable of either prefix already holds wins too: it fills the
+    /// other prefix as well, so no host reads the placeholder over it. The extractor has checked each is a string.
+    /// </summary>
+    private static void UseAppConfiguration(JsonElement options)
+    {
+        if (!options.TryGetProperty("appConfiguration", out var configuration) || configuration.ValueKind != JsonValueKind.Object) return;
+        foreach (var item in configuration.EnumerateObject())
+        {
+            var name = item.Name.Replace(":", Constants.EnvironmentSectionSeparator);
+            var granted = Constants.HostConfigurationPrefixes
+                .Select(prefix => Environment.GetEnvironmentVariable(prefix + name))
+                .FirstOrDefault(value => value is not null);
+            var value = granted ?? item.Value.GetString();
+            foreach (var prefix in Constants.HostConfigurationPrefixes)
+                if (Environment.GetEnvironmentVariable(prefix + name) is null) Environment.SetEnvironmentVariable(prefix + name, value);
+        }
     }
 
     private static async Task<object> InvokeFactory(Assembly assembly, JsonElement options, JsonElement input)

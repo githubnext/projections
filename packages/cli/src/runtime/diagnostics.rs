@@ -146,6 +146,7 @@ impl Runner {
             Err(error) => error,
         }
     }
+
     /// What a Git timeout says: the command and, in a partial clone, why it
     /// may be slow (Git fetches each missing object from the remote as it reads it).
     pub(super) fn git_timeout(&self, root: &Path, args: &[&str]) -> String {

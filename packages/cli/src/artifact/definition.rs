@@ -80,10 +80,13 @@ fn component_sources(definition: &Value, components: &[&str]) -> Vec<String> {
     paths
 }
 
+/// Validates a definition and returns its normalized form. `$schema`, which names the definition schema for editors, is
+/// accepted and left out of the normalized form, so it never reaches the definition digest.
 pub fn validate_definition(value: &Value) -> Result<Value> {
     fields(
         value,
         &[
+            "$schema",
             "id",
             "title",
             "description",

@@ -9,6 +9,7 @@ definitions into [`packages/schemas/schemas/definition/v0.json`](../../../packag
 
 | Property | Type | Required | Description |
 |---|---|---|---|
+| `$schema` | string |  | This schema's URL, `https://schemas.projections.githubnext.com/definition/v0.json`, so editors validate the definition. Projections ignores it: extractions, comparisons and the definition digest don't record it. |
 | `id` | [`identifier`](#identifier) | Yes |  |
 | `title` | string |  | At least 1 character. |
 | `description` | string |  | At least 1 character. |

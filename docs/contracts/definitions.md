@@ -107,6 +107,11 @@ extractor without it is swept on every change. Like `presentation`, it never
 changes an extraction or a comparison, and it's left out of the definition
 digest.
 
+`$schema` optionally names the definition schema,
+`"https://schemas.projections.githubnext.com/definition/v0.json"`, so editors
+validate the file as you write it. Projections ignores it: it's left out of the
+normalized definition, so it never changes the definition digest.
+
 A definition directory can also contain `environment.json`, the repository's
 environment file (`format: "projections.environment"`,
 [schema](../../packages/schemas/schemas/environment/v0.json)), which specifies

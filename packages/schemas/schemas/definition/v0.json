@@ -7,6 +7,10 @@
   "additionalProperties": false,
   "required": ["id", "extractor", "renderer"],
   "properties": {
+    "$schema": {
+      "description": "This schema's URL, `https://schemas.projections.githubnext.com/definition/v0.json`, so editors validate the definition. Projections ignores it: extractions, comparisons and the definition digest don't record it.",
+      "type": "string"
+    },
     "id": {"$ref": "#/$defs/identifier"},
     "title": {"type": "string", "minLength": 1},
     "description": {"type": "string", "minLength": 1},

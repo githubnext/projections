@@ -8,13 +8,12 @@
 //!    with the examined commit.
 //! 2. [`of_its_ecosystems`]: a lockfile of an ecosystem whose packages the extractor doesn't read (a `package-lock.json`
 //!    for a .NET build) can't change what it reads. A built-in says whose it reads ([`crate::extractors::packages`]);
-//!    a custom extractor is known by its program (`node`, `python3`, `dotnet`), and any other may read any.
+//!    a custom extractor may read any, whatever its program: a Python script can read `node_modules`.
 //! 3. [`within_reach`]: a lockfile pins the directory it is in and those below it, so it concerns an extraction reading
 //!    a scope only when it is at, above or inside a path of that scope.
 
 use crate::extractors::{Ecosystem, Packages};
 use serde_json::Value;
-use std::path::Path;
 
 /// The lockfiles a revision's installed packages are pinned by, each with its ecosystem.
 pub(super) const LOCKFILES: [(&str, Ecosystem); 14] = [
@@ -34,27 +33,6 @@ pub(super) const LOCKFILES: [(&str, Ecosystem); 14] = [
     ("composer.lock", Ecosystem::Php),
 ];
 
-/// The programs a custom extractor's command starts that read one ecosystem's installed packages, by file stem.
-const PROGRAMS: [(&str, Ecosystem); 17] = [
-    ("node", Ecosystem::JavaScript),
-    ("npx", Ecosystem::JavaScript),
-    ("tsx", Ecosystem::JavaScript),
-    ("ts-node", Ecosystem::JavaScript),
-    ("bun", Ecosystem::JavaScript),
-    ("bunx", Ecosystem::JavaScript),
-    ("python", Ecosystem::Python),
-    ("python3", Ecosystem::Python),
-    ("py", Ecosystem::Python),
-    ("uv", Ecosystem::Python),
-    ("poetry", Ecosystem::Python),
-    ("ruby", Ecosystem::Ruby),
-    ("bundle", Ecosystem::Ruby),
-    ("php", Ecosystem::Php),
-    ("dotnet", Ecosystem::DotNet),
-    ("cargo", Ecosystem::Rust),
-    ("go", Ecosystem::Go),
-];
-
 /// What an extraction may read, as far as lockfiles are concerned: whose installed packages, and where.
 pub(super) struct Reads {
     packages: Packages,
@@ -67,7 +45,7 @@ impl Reads {
     pub(super) fn of(definition: &Value) -> Self {
         let packages = match &definition["extractor"] {
             Value::String(id) => crate::extractors::packages(id),
-            extractor => program_packages(extractor["command"][0].as_str().unwrap_or_default()),
+            _ => Packages::Any,
         };
         Self {
             packages,
@@ -110,16 +88,6 @@ fn within_reach(lockfile: &str, scope: Option<&[String]>) -> bool {
         .any(|path| at_or_below(path, directory) || at_or_below(directory, path))
 }
 
-/// Whose installed packages a custom extractor started as `program` may read: its ecosystem's when [`PROGRAMS`] names
-/// it, else any (a shell script may run anything).
-fn program_packages(program: &str) -> Packages {
-    let stem = Path::new(program).file_stem().and_then(|stem| stem.to_str()).unwrap_or_default();
-    PROGRAMS
-        .iter()
-        .find(|(name, _)| *name == stem)
-        .map_or(Packages::Any, |(_, ecosystem)| Packages::Of(std::slice::from_ref(ecosystem)))
-}
-
 #[cfg(test)]
 mod tests {
     use super::Reads;
@@ -135,11 +103,12 @@ mod tests {
             assert!(!reads.concerns(".github/projections/surface/renderer/package-lock.json"));
             assert!(!reads.concerns("packages/app/.projections/view/yarn.lock"));
         }
-        // 2. Another ecosystem's lockfile can't pin what it reads; a shell command may read any.
+        // 2. Another ecosystem's lockfile can't pin what a built-in reads; a custom command may read any, whatever its
+        // program.
         assert!(!dotnet.concerns("package-lock.json"));
         assert!(dotnet.concerns("src/App/packages.lock.json"));
         assert!(shell.concerns("package-lock.json") && shell.concerns("Cargo.lock"));
-        assert!(node.concerns("package-lock.json") && !node.concerns("poetry.lock"));
+        assert!(node.concerns("package-lock.json") && node.concerns("poetry.lock"));
         // 3. Only one at, above or inside what it reads.
         let scoped = Reads::of(&json!({"extractor": {"command": ["node", "extract.mjs"]}, "execution": {"scope": ["packages/server"]}}));
         assert!(scoped.concerns("package-lock.json"));

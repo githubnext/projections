@@ -861,6 +861,49 @@ fn a_lockfile_that_cant_pin_what_an_extractor_reads_is_never_its_failures_reason
 }
 
 #[test]
+fn a_run_borrowing_a_renderers_packages_is_keyed_by_the_working_trees_lockfiles() {
+    // A Node command reading a custom renderer's directory, whose lockfile the commit has too: placement never installs
+    // Projections' own packages, so the run borrows the working tree's, and its cached result is keyed by them.
+    let repository = Repository::new(INSTALL, false);
+    let path = repository.path();
+    let runs = repository.requests.path().join("runs");
+    fs::create_dir_all(path.join(".projections/surface/renderer")).unwrap();
+    fs::write(path.join(".projections/surface/renderer/package.json"), "{}").unwrap();
+    fs::write(path.join(".projections/surface/renderer/package-lock.json"), r#"{"v":1}"#).unwrap();
+    let script = format!(
+        "require('fs').appendFileSync({}, 'run\\n'); process.stdout.write({})",
+        serde_json::to_string(&runs).unwrap(),
+        serde_json::to_string(EXTRACTION).unwrap()
+    );
+    fs::write(
+        path.join(".projections/surface.json"),
+        serde_json::to_vec(
+            &json!({"id": "surface", "renderer": "graph", "extractor": {"command": ["node", "-e", script]},
+            "inputs": {"package": ".projections/surface/renderer/package.json"}}),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let first = commit(path);
+    fs::write(path.join("src.txt"), "second").unwrap();
+    commit(path);
+    fs::write(path.join(".projections/surface/renderer/package-lock.json"), r#"{"v":2}"#).unwrap();
+    let runner = repository
+        .runner(true)
+        .with_workspace(Some(Strategy::Worktree))
+        .with_cache_in(repository.cache.path())
+        .unwrap();
+    let count = || fs::read_to_string(&runs).map(|text| text.lines().count()).unwrap_or(0);
+    runner.show("surface", &first, None).unwrap();
+    runner.show("surface", &first, None).unwrap();
+    assert_eq!(count(), 1, "reused while what it borrowed is the same");
+    // The working tree's packages it borrowed changed: never the earlier result.
+    fs::write(path.join(".projections/surface/renderer/package-lock.json"), r#"{"v":3}"#).unwrap();
+    runner.show("surface", &first, None).unwrap();
+    assert_eq!(count(), 2, "extracted again");
+}
+
+#[test]
 fn the_strategies_fall_back_and_explain_themselves() {
     let repository = Repository::new(INSTALL, false);
     let first = git(repository.path(), &["rev-parse", "HEAD"]);

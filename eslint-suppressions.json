@@ -4349,11 +4349,6 @@
       "count": 4
     }
   },
-  "packages/renderers/kit/src/layout/routing/converge.ts": {
-    "constants/no-bare-numbers": {
-      "count": 4
-    }
-  },
   "packages/renderers/kit/src/layout/routing/corridor-attempt.ts": {
     "constants/no-bare-numbers": {
       "count": 7

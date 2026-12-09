@@ -468,3 +468,15 @@ export const floorTolerancePx = 0.05
  * out between `fade.from` and `fade.to` CSS px apart, before it is dense enough to be noise.
  */
 export const dotGridSpacing = {units: 16, fade: {from: 10, to: 5}}
+
+/**
+ * How near a shared point two routes converging on one card may pass without crossing there (`routesCross`'s
+ * `radius`), px: two routes from one source part from one port, so they may run close for longer than routes from two.
+ */
+export const convergeSharedSourceRadius = 6
+
+/** How near a shared point two routes from different sources may pass without crossing there, px (see above). */
+export const convergeRadius = 3
+
+/** How far a route's first point may lie from its segment's start and still leave from that port, px (`keepsPort`). */
+export const portTolerance = 0.5

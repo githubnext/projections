@@ -5466,11 +5466,6 @@
       "count": 1
     }
   },
-  "packages/renderers/testing/src/measure/craft/code-text.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
   "packages/renderers/testing/src/measure/craft/fonts.ts": {
     "constants/no-bare-numbers": {
       "count": 2

@@ -15,6 +15,8 @@ import {emphasisStyle, ValueMark} from './value-mark.js'
 import {chipSign, drawsPrevious, growingItem, SignRoom, steppedChange, stepSign} from './step-sign.js'
 import type {TextFont} from './type.js'
 import {CodeValue} from './code-value.js'
+import {declaredFontOf} from './value-font.js'
+import {declaredFont} from '@githubnext/projections-renderer-sdk/presentation'
 
 /** One item of a `ValueList`. */
 export interface ValueItem {
@@ -102,6 +104,7 @@ export function ValueList({
   className?: string
 }) {
   const code = (font ?? (codeProp ? 'code' : 'text')) === 'code'
+  const declared = declaredFont(declaredFontOf(font, codeProp))
   // Where nothing can be selected, the items are text, not buttons (a chip sees to its own).
   const selectable = useSelectable()
   const pane = useHeldPane()
@@ -133,7 +136,7 @@ export function ValueList({
           return (
             <Chip
               key={item.key}
-              label={chipLabel(item)}
+              label={<span {...declared}>{chipLabel(item)}</span>}
               font={code ? 'code' : 'text'}
               change={change}
               sign={chipSign(item, sign)}
@@ -235,6 +238,7 @@ export function ValueList({
   return (
     <ul
       className={className ? `pk-value-list ${className}` : 'pk-value-list'}
+      {...declared}
       data-layout={layout}
       data-separator={layout === 'inline' ? separator : undefined}
       aria-label={label}

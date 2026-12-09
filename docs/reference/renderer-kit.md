@@ -5818,7 +5818,8 @@ Field({ name, font, children }: { children: ReactNode; font?: TextFont; name: st
 ```
 
 One row of `Fields`: the name is a code name, in the monospace font, and the value is in `font`, by default the
-list's `valueFont` (code in `Fields`).
+list's `valueFont` (code in `Fields`). A font given here or as the list's `valueFont` is declared (`declaredFont`): the
+`code-font` check takes it at its word, so a message set in words that quotes a version isn't flagged.
 
 ### `Fields`
 

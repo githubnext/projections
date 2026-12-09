@@ -1662,7 +1662,7 @@ test('type roles carry their class; code is an identifier; plain Text keeps the 
   assert.equal(html(createElement(Tag, null, 'Scoped')), '<span class="pk-tag"><span class="pk-label">Scoped</span></span>')
   assert.equal(
     html(createElement(Tag, {code: true}, 'net/http')),
-    '<span class="pk-tag"><span class="pk-label" data-projections-identifier="">net/http</span></span>',
+    '<span class="pk-tag" data-projections-font="code"><span class="pk-label" data-projections-identifier="">net/http</span></span>',
   )
 })
 

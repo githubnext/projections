@@ -344,9 +344,17 @@ guide, though a renderer may have good reason to break them.
   (`timestamp with time zone`), a command (`bundle exec rails server`) or an
   expression (`name in (api, web)`) is not prose. A document's own text, quoted
   as written (`pre`, or text that keeps its spaces, as a text diff's lines do),
-  is left out. Set code in monospace (`Code`, `Identifier`,
+  is left out, and so is text in an element whose font its renderer declared (a
+  kit component's `font` or `valueFont`, marked `data-projections-font`): the
+  declaration says what the text is, so a message set in words that quotes
+  `v0.32.0` isn't flagged. Set code in monospace (`Code`, `Identifier`,
   `Text variant="code"`, or a component's `font="code"`), and labels, prose,
-  counts and descriptions in the UI font.
+  counts and descriptions in the UI font. What counts as code and as words is
+  the SDK's `codeIn` and `readsAsProse`, which the built-in graph renderer picks
+  a label's font by too. `projections check` of a definition that names a
+  built-in renderer doesn't run `code-font` (`ownCraftChecks`), since nothing in
+  the definition can change the built-in's text; each built-in's harness holds
+  it to the check instead (`harness/browser/fonts.spec.ts`).
 
 The styling checks (`palette`, `type-scale`, `spacing`) measure the diff and,
 with a progress mode, progress 0.5, at full and phone width (`palette` in light

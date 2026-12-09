@@ -3,7 +3,7 @@ import {mkdtempSync, mkdirSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {test} from 'node:test'
-import {allChecks, checkTitles, ProbeUnanswered, runChecks} from '../dist/src/index.js'
+import {allChecks, checkTitles, ProbeUnanswered, runChecks, selectedChecks} from '../dist/src/index.js'
 import {checkFailures, connectInspector, samples, scenarioKeys} from '../dist/playwright/index.js'
 import {StageRecord, bounded} from '../dist/playwright/bounded.js'
 
@@ -1600,4 +1600,13 @@ test('a measurement the renderer document never answers leaves its check inconcl
   const [another] = await runChecks({...driver, measure: () => Promise.reject(copied)}, subject, {checks: ['stage-overflow']})
   assert.equal(another.status, 'inconclusive')
   assert.deepEqual(events, ['loaded number', 'start stage-overflow'])
+})
+
+test("a built-in renderer's own craft isn't checked against a definition, unless the run names it", () => {
+  // `projections check` of a definition that names a built-in renderer: code-font is the built-in harness's to run.
+  assert.ok(!selectedChecks({builtInRenderer: true}).includes('code-font'))
+  assert.equal(selectedChecks({builtInRenderer: true}).length, allChecks.length - 1)
+  assert.deepEqual(selectedChecks({}), allChecks)
+  // The harness names it, and so does `projections check --only code-font`.
+  assert.deepEqual(selectedChecks({builtInRenderer: true, checks: ['code-font']}), ['code-font'])
 })

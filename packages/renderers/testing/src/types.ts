@@ -772,9 +772,9 @@ export interface StageApi {
    * (`SharedLayouts`) with every check run in this stage, so each picture is laid out once; `shareLayouts: false` lays
    * out in every frame, as a host does.
    */
-  runChecks: (scenario: string, options?: {checks?: CheckId[]; shareLayouts?: boolean}) => Promise<CheckResult[]>
+  runChecks: (scenario: string, options?: {checks?: CheckId[]; shareLayouts?: boolean; builtInRenderer?: boolean}) => Promise<CheckResult[]>
   /** Starts `runChecks` on a scenario without waiting for it, replacing any earlier run's progress (`checkProgress`). */
-  startChecks: (scenario: string, options?: {checks?: CheckId[]; shareLayouts?: boolean}) => void
+  startChecks: (scenario: string, options?: {checks?: CheckId[]; shareLayouts?: boolean; builtInRenderer?: boolean}) => void
   /** How the run `startChecks` started is going. */
   checkProgress: () => CheckProgress
   /** How many layouts the stage's check runs kept, and how many times a frame took one instead of laying out. */

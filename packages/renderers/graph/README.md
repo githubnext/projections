@@ -26,6 +26,10 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   (`@githubnext/projections-renderer-dependencies`), which only repeated the
   flat package list GitHub's dependency review already shows. See
   [Dependency graphs](#dependency-graphs).
+- `graph`, `graph-horizontal`, `dag` and `architecture` set a card's label in
+  sans when it reads as words ("Refresh upcoming and missing episodes") and in
+  monospace otherwise (`TmdbRefreshUpcomingEpisodes`), by the rule the
+  `code-font` check holds text to (the SDK's `readsAsProse`).
 - `graph`, `graph-horizontal`, `dag` and `architecture` show facts from `data`
   when asked, through controls a definition presets in
   `presentation.rendererOptions`: **Subtitle** (`subtitle`, a `/data/<field>`

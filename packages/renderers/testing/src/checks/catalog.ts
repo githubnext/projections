@@ -57,6 +57,12 @@ export interface CheckOptions {
    * relationships check expects.
    */
   rendererOptions?: RendererOptions
+  /**
+   * The subject's renderer is a built-in one, not the definition's own: checks of the renderer's own craft
+   * (`ownCraftChecks`) don't run unless `checks` names them, since only the built-in's maintainers can act on what
+   * they find, and its harness holds it to them. `projections check` of a definition that names a built-in sets it.
+   */
+  builtInRenderer?: boolean
   /** Called as each check finishes. */
   onResult?: (result: CheckResult) => void
   /** Called as each check starts, so a caller can say which one is running. */
@@ -252,6 +258,13 @@ export const checkDescriptions: Record<CheckId, string> = {
 
 /** The checks that advise rather than fail: what they find is a craft note to look at (`CheckResult.status` `advice`). */
 export const adviceChecks: readonly CheckId[] = ['chip-density', 'mixed-treatments', 'code-font']
+
+/**
+ * Checks of how a renderer sets its own text, which a definition can't change: run on a built-in renderer only in its
+ * harness, or when named (`CheckOptions.builtInRenderer`). A built-in's labels in the wrong font are the built-in's to
+ * fix, so a note about them in `projections check` of a definition is one nobody running it can act on.
+ */
+export const ownCraftChecks: readonly CheckId[] = ['code-font']
 
 /** Every built-in check's ID, in the order `runChecks` runs them by default. */
 export const allChecks = Object.keys(checkTitles) as CheckId[]

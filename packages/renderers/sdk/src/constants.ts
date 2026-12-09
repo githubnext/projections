@@ -84,6 +84,13 @@ export const pulseMs = 900
  */
 export const openingFloorPx = 8
 
+// presentation/code-text.ts
+
+/** The fewest plain words `readsAsProse` reads as a sentence, with a word such as "the" among them. */
+export const proseMinimumWords = 4
+/** As many plain words as `readsAsProse` reads as prose without a sentence's capital, full stop or function word. */
+export const proseCertainWords = 6
+
 // presentation/progress.ts
 
 /**

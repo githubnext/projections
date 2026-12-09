@@ -3,8 +3,8 @@
 //!
 //! Colour is on for a terminal and off otherwise (a pipe, a file, CI's log
 //! capture), and the environment overrides that as most tools let it:
-//! `FORCE_COLOR` or `CLICOLOR_FORCE` turn it on anywhere (`FORCE_COLOR=0` or
-//! `false` doesn't), then [`NO_COLOR`](https://no-color.org) or `TERM=dumb`
+//! `FORCE_COLOR` (even empty, as Node reads it) or `CLICOLOR_FORCE` turn it on
+//! anywhere (`FORCE_COLOR=0` or `false` doesn't), then [`NO_COLOR`](https://no-color.org) or `TERM=dumb`
 //! turn it off. Forcing wins, as it does for Node and for clap, whose help and
 //! errors the CLI also prints.
 
@@ -88,7 +88,7 @@ impl Paint {
 pub fn enabled(var: &dyn Fn(&str) -> Option<String>, terminal: bool) -> bool {
     let set = |name: &str| var(name).filter(|value| !value.is_empty());
     let forced =
-        set("FORCE_COLOR").is_some_and(|value| value != "0" && value != "false") || set("CLICOLOR_FORCE").is_some_and(|value| value != "0");
+        var("FORCE_COLOR").is_some_and(|value| value != "0" && value != "false") || set("CLICOLOR_FORCE").is_some_and(|value| value != "0");
     if forced {
         return true;
     }
@@ -114,6 +114,10 @@ mod tests {
         assert!(with(&[], true));
         assert!(!with(&[], false));
         assert!(with(&[("FORCE_COLOR", "1")], false));
+        assert!(
+            with(&[("FORCE_COLOR", ""), ("NO_COLOR", "1")], false),
+            "an empty FORCE_COLOR forces colour, as Node reads it"
+        );
         assert!(with(&[("CLICOLOR_FORCE", "1")], false));
         assert!(!with(&[("FORCE_COLOR", "0")], false));
         assert!(!with(&[("FORCE_COLOR", "false")], false));

@@ -227,6 +227,42 @@ test('errors are plain words, and the page names no files', async ({page}) => {
   expect((await control('control/show', {projection: 'packages', choice: 'last-commit'})).status).toBe(200)
 })
 
+test('an item selected in the viewer opens its card, with the rules it breaks and without the files that say so', async ({page}) => {
+  // Rules in the working tree, enforced on the working tree the viewer shows: b may not use a, and does.
+  const rules = '.github/projections/packages.rules.yaml'
+  write(
+    rules,
+    [
+      'format: projections.rules',
+      'version: 0',
+      'selectors:',
+      '  entities:',
+      '    a: {description: Package a., kind: package, name: a}',
+      '    b: {description: Package b., kind: package, name: b}',
+      'rules:',
+      '  - id: b-never-uses-a',
+      '    description: Package b never depends on package a.',
+      '    enforcement: required',
+      '    never:',
+      '      select: {from: b, to: a}',
+      '      reach: direct',
+      '',
+    ].join('\n'),
+  )
+  try {
+    await page.goto(url)
+    expect((await control('control/show', {projection: 'packages', choice: 'now', entity: 'workspace:./packages/b'})).status).toBe(200)
+    const card = page.locator('[data-detail-card]')
+    await expect(card.locator('.ph-details-rules')).toContainText('b-never-uses-a', {timeout: 30_000})
+    // Where in the code is the agent's to read: the page names no files.
+    await expect(card).not.toContainText('Where in the code')
+    await expect(card).not.toContainText('package.json')
+  } finally {
+    rmSync(join(repository, rules))
+    expect((await control('control/show', {projection: 'packages', choice: 'last-commit'})).status).toBe(200)
+  }
+})
+
 test("in the Copilot app's canvas, the page follows the app's theme tokens and color mode", async ({page}) => {
   await page.emulateMedia({colorScheme: 'light'})
   await page.goto(url)

@@ -807,6 +807,27 @@ fn a_bump_that_unifies_or_splits_an_actions_refs_only_moves_versions() {
         &mixed,
         &document(&[("actions/checkout", "v4", 1), ("actions/cache", "v6", 2)])
     ));
+    // Moving an action's entries without moving its refs is a real change, even beside a bump of another action.
+    let reordered = |checkout: &str| {
+        document(&[
+            ("actions/cache", "v5", 1),
+            ("actions/cache", "v6", 1),
+            ("actions/checkout", checkout, 1),
+        ])
+    };
+    assert!(!actions(&mixed, &reordered("v4")));
+    assert!(!actions(&mixed, &reordered("v5")));
+    // Only entries with a version of their own regroup: a matrix's values that count something don't.
+    let matrix = |workers: serde_json::Value| {
+        json!({"extraction": {"entities": [
+            {"id": "job:build", "kind": "job", "label": "build",
+             "data": {"matrix": {"dimensions": {"os": "${{ inputs.os }}", "workers": workers}}}},
+        ], "relationships": []}})
+    };
+    assert!(!actions(
+        &matrix(json!([{"count": 1}, {"count": 2}])),
+        &matrix(json!([{"count": 3}]))
+    ));
 }
 
 /// A Node workspace's dependency graph, as workspace-dependencies extracts it: the workspace `web` (at

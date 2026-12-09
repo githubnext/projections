@@ -27,7 +27,7 @@ const MEMBERSHIP_KINDS: &[&str] = &["resolved"];
 /// What each version in a version attribute's value masks to, and what a whole [`requirement`] does.
 const VERSION_MASK: &str = "<version>";
 /// The attribute an entry of a list tallies with: how many of the same thing the entry stands for, as each of
-/// github-actions-jobs' `steps.actions` counts the steps that use one action at one ref. See [`merge_tallied`].
+/// github-actions-jobs' `steps.actions` counts the steps that use one action at one ref. See [`regrouped`].
 const TALLY_ATTRIBUTE: &str = "count";
 /// What a requirement writes around its versions, besides spaces: comparisons (`>=`, `~>`, `^`, `!=`), wildcards
 /// (`1.2.*`), lists and alternatives (`, `, `||`) and ranges (`1.0 - 2.0`, `1.0..<2.0`, `[1.0,2.0)`).
@@ -40,7 +40,7 @@ const COMPONENT_WILDCARDS: &[char] = &['x', 'X'];
 ///
 /// Every modified item must be the same once the versions in those attributes are masked, a requirement's whole (see
 /// [`requirement`]), and its label too where the label is one of their values, as a dependency's declared range is,
-/// and tallied entries that masking makes the same are merged (see [`merge_tallied`]). In a dependency graph (one with
+/// once the tallied entries whose versions moved are regrouped (see [`regrouped`]). In a dependency graph (one with
 /// roots: workspace members, projects, frameworks or targets), packages installed only transitively and the
 /// dependencies between them may also be added or removed, as a lockfile's churn adds and drops them; but a direct
 /// dependency (one a root declares, even one nothing uses) added or removed, or a root added, removed or changed other
@@ -56,10 +56,10 @@ pub(super) fn version_only(attributes: &[&str], comparison: &Value, before: &Val
         let old = item(before, change, "before");
         let new = item(after, change, "after");
         match change["status"].as_str() {
-            Some("modified") => matches!(
-                (old, new),
-                (Some(old), Some(new)) if masked(attributes, old) == masked(attributes, new)
-            ),
+            Some("modified") => old.zip(new).is_some_and(|(old, new)| {
+                let (old, new) = regrouped(attributes, old, new);
+                masked(attributes, &old) == masked(attributes, &new)
+            }),
             Some("added") => new.is_some_and(|new| transitive(after, change["collection"].as_str(), new)),
             Some("removed") => old.is_some_and(|old| transitive(before, change["collection"].as_str(), old)),
             _ => false,
@@ -119,7 +119,7 @@ fn from<'a>(entities: &'a [Value], relationship: &Value) -> Option<&'a Value> {
 }
 
 /// An item with the versions in its version attributes masked (and its label, where its label is one of their
-/// values), the tallied entries that masking makes the same merged, and its evidence left out.
+/// values), and its evidence left out.
 fn masked(attributes: &[&str], item: &Value) -> Value {
     let mut item = item.clone();
     let Some(fields) = item.as_object_mut() else {
@@ -137,42 +137,104 @@ fn masked(attributes: &[&str], item: &Value) -> Value {
     }
     if let Some(data) = fields.get_mut("data") {
         mask_attributes(attributes, data);
-        merge_tallied(data);
     }
     item
 }
 
-/// Merges, at any depth, the entries of a list that tally with a whole-number [`TALLY_ATTRIBUTE`] and are otherwise
-/// the same, into the first of them with their tallies added up. An extractor that tallies keeps one entry for each
-/// version, so once versions are masked, entries that differed only in their versions are one thing used that many
-/// times: a bump that unifies them (`actions/cache` at `v5` once and `v6` twice, to `v6` three times) or splits them
-/// moves only versions, while one that adds or drops a use changes the tally. Entries without a tally are left as
-/// they are.
-fn merge_tallied(value: &mut Value) {
-    match value {
-        Value::Object(fields) => fields.values_mut().for_each(merge_tallied),
-        Value::Array(items) => {
-            items.iter_mut().for_each(merge_tallied);
-            let mut merged: Vec<Value> = Vec::with_capacity(items.len());
-            for item in items.drain(..) {
-                let same = tally(&item).and_then(|added| {
-                    let index = merged
-                        .iter()
-                        .position(|kept| tally(kept).is_some() && untallied(kept) == untallied(&item))?;
-                    Some((index, added))
-                });
-                match same {
-                    Some((index, added)) => {
-                        let total = tally(&merged[index]).unwrap_or_default() + added;
-                        merged[index][TALLY_ATTRIBUTE] = Value::from(total);
-                    }
-                    None => merged.push(item),
+/// A modified item's two sides with the tallied entries whose versions moved regrouped: in each list, at any depth,
+/// entries of the same [`group`] whose versions moved between the sides are merged on both, into the first of them
+/// with their tallies added up.
+///
+/// An extractor that tallies keeps one entry for each version, as github-actions-jobs keeps one for each action and
+/// ref, so a bump that unifies an action's refs (`actions/cache` at `v5` once and `v6` once, to `v6` twice) or splits
+/// them changes how many entries there are, not only their versions. Regrouped, both sides have one entry for the
+/// action, used twice, and only its versions moved. A group whose entries are the same on both sides isn't
+/// regrouped, so its entries keep their places, and moving them is still a change; so is a use added or dropped,
+/// which changes the group's tally.
+fn regrouped(attributes: &[&str], old: &Value, new: &Value) -> (Value, Value) {
+    let (mut old, mut new) = (old.clone(), new.clone());
+    if let (Some(before), Some(after)) = (old.get_mut("data"), new.get_mut("data")) {
+        regroup(attributes, before, after);
+    }
+    (old, new)
+}
+
+/// [`regrouped`]'s walk over the two sides of an item's data, in step.
+fn regroup(attributes: &[&str], before: &mut Value, after: &mut Value) {
+    match (before, after) {
+        (Value::Object(before), Value::Object(after)) => {
+            for (key, value) in before.iter_mut() {
+                if let Some(other) = after.get_mut(key) {
+                    regroup(attributes, value, other);
                 }
             }
-            *items = merged;
+        }
+        (Value::Array(before), Value::Array(after)) => {
+            for (value, other) in before.iter_mut().zip(after.iter_mut()) {
+                regroup(attributes, value, other);
+            }
+            let moved = moved_groups(attributes, before, after);
+            merge(attributes, before, &moved);
+            merge(attributes, after, &moved);
         }
         _ => {}
     }
+}
+
+/// What a list entry is the same thing as, whatever its versions: the entry without its [`TALLY_ATTRIBUTE`] and with
+/// its versions masked. Only for an entry that tallies, with a whole-number tally, and has a version attribute of its
+/// own (as a step's `ref`), so an entry that only counts something, as a matrix's values might, is never one.
+fn group(attributes: &[&str], entry: &Value) -> Option<Value> {
+    let fields = entry.as_object()?;
+    tally(entry)?;
+    if !fields.keys().any(|key| attributes.contains(&key.as_str())) {
+        return None;
+    }
+    let mut group = untallied(entry);
+    mask_attributes(attributes, &mut group);
+    Some(group)
+}
+
+/// The [`group`]s whose entries differ between two sides of a list, in their versions or tallies.
+fn moved_groups(attributes: &[&str], before: &[Value], after: &[Value]) -> Vec<Value> {
+    let mut groups: Vec<Value> = vec![];
+    for entry in before.iter().chain(after) {
+        if let Some(group) = group(attributes, entry).filter(|group| !groups.contains(group)) {
+            groups.push(group);
+        }
+    }
+    groups.retain(|group| members(attributes, before, group) != members(attributes, after, group));
+    groups
+}
+
+/// A list's entries of one [`group`], in a stable order, so two sides compare as sets.
+fn members(attributes: &[&str], list: &[Value], group: &Value) -> Vec<String> {
+    let mut members: Vec<String> = list
+        .iter()
+        .filter(|entry| self::group(attributes, entry).as_ref() == Some(group))
+        .map(Value::to_string)
+        .collect();
+    members.sort();
+    members
+}
+
+/// Merges a list's entries of each of the `moved` [`group`]s into the first of them, adding up their tallies.
+fn merge(attributes: &[&str], list: &mut Vec<Value>, moved: &[Value]) {
+    let mut merged: Vec<(Option<Value>, Value)> = Vec::with_capacity(list.len());
+    for entry in list.drain(..) {
+        let group = group(attributes, &entry).filter(|group| moved.contains(group));
+        let first = group
+            .as_ref()
+            .and_then(|group| merged.iter_mut().find(|(kept, _)| kept.as_ref() == Some(group)));
+        match first {
+            Some((_, kept)) => {
+                let total = tally(kept).unwrap_or_default() + tally(&entry).unwrap_or_default();
+                kept[TALLY_ATTRIBUTE] = Value::from(total);
+            }
+            None => merged.push((group, entry)),
+        }
+    }
+    list.extend(merged.into_iter().map(|(_, entry)| entry));
 }
 
 /// A list entry's [`TALLY_ATTRIBUTE`], if it has a whole-number one.

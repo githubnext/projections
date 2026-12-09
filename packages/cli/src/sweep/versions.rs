@@ -26,6 +26,9 @@ const ROOT_KINDS: &[&str] = &["project", "target-framework", "target", "product"
 const MEMBERSHIP_KINDS: &[&str] = &["resolved"];
 /// What each version in a version attribute's value masks to, and what a whole [`requirement`] does.
 const VERSION_MASK: &str = "<version>";
+/// The attribute an entry of a list tallies with: how many of the same thing the entry stands for, as each of
+/// github-actions-jobs' `steps.actions` counts the steps that use one action at one ref. See [`merge_tallied`].
+const TALLY_ATTRIBUTE: &str = "count";
 /// What a requirement writes around its versions, besides spaces: comparisons (`>=`, `~>`, `^`, `!=`), wildcards
 /// (`1.2.*`), lists and alternatives (`, `, `||`) and ranges (`1.0 - 2.0`, `1.0..<2.0`, `[1.0,2.0)`).
 const REQUIREMENT_SYNTAX: &[char] = &['<', '>', '=', '!', '~', '^', '*', ',', '|', '-', '.', '(', ')', '[', ']'];
@@ -36,11 +39,12 @@ const COMPONENT_WILDCARDS: &[char] = &['x', 'X'];
 /// `1.2.3` to `1.3.0`, one pinned commit to another), in a projection whose version `attributes` these are.
 ///
 /// Every modified item must be the same once the versions in those attributes are masked, a requirement's whole (see
-/// [`requirement`]), and its label too where the label is one of their values, as a dependency's declared range is. In a dependency graph (one with roots: workspace
-/// members, projects, frameworks or targets), packages installed only transitively and the dependencies between them
-/// may also be added or removed, as a lockfile's churn adds and drops them; but a direct dependency (one a root
-/// declares, even one nothing uses) added or removed, or a root added, removed or changed other than in its versions,
-/// is a real change.
+/// [`requirement`]), and its label too where the label is one of their values, as a dependency's declared range is,
+/// and tallied entries that masking makes the same are merged (see [`merge_tallied`]). In a dependency graph (one with
+/// roots: workspace members, projects, frameworks or targets), packages installed only transitively and the
+/// dependencies between them may also be added or removed, as a lockfile's churn adds and drops them; but a direct
+/// dependency (one a root declares, even one nothing uses) added or removed, or a root added, removed or changed other
+/// than in its versions, is a real change.
 pub(super) fn version_only(attributes: &[&str], comparison: &Value, before: &Value, after: &Value) -> bool {
     let Some(changes) = comparison["comparison"]["changes"]
         .as_array()
@@ -115,7 +119,7 @@ fn from<'a>(entities: &'a [Value], relationship: &Value) -> Option<&'a Value> {
 }
 
 /// An item with the versions in its version attributes masked (and its label, where its label is one of their
-/// values), and its evidence left out.
+/// values), the tallied entries that masking makes the same merged, and its evidence left out.
 fn masked(attributes: &[&str], item: &Value) -> Value {
     let mut item = item.clone();
     let Some(fields) = item.as_object_mut() else {
@@ -133,8 +137,56 @@ fn masked(attributes: &[&str], item: &Value) -> Value {
     }
     if let Some(data) = fields.get_mut("data") {
         mask_attributes(attributes, data);
+        merge_tallied(data);
     }
     item
+}
+
+/// Merges, at any depth, the entries of a list that tally with a whole-number [`TALLY_ATTRIBUTE`] and are otherwise
+/// the same, into the first of them with their tallies added up. An extractor that tallies keeps one entry for each
+/// version, so once versions are masked, entries that differed only in their versions are one thing used that many
+/// times: a bump that unifies them (`actions/cache` at `v5` once and `v6` twice, to `v6` three times) or splits them
+/// moves only versions, while one that adds or drops a use changes the tally. Entries without a tally are left as
+/// they are.
+fn merge_tallied(value: &mut Value) {
+    match value {
+        Value::Object(fields) => fields.values_mut().for_each(merge_tallied),
+        Value::Array(items) => {
+            items.iter_mut().for_each(merge_tallied);
+            let mut merged: Vec<Value> = Vec::with_capacity(items.len());
+            for item in items.drain(..) {
+                let same = tally(&item).and_then(|added| {
+                    let index = merged
+                        .iter()
+                        .position(|kept| tally(kept).is_some() && untallied(kept) == untallied(&item))?;
+                    Some((index, added))
+                });
+                match same {
+                    Some((index, added)) => {
+                        let total = tally(&merged[index]).unwrap_or_default() + added;
+                        merged[index][TALLY_ATTRIBUTE] = Value::from(total);
+                    }
+                    None => merged.push(item),
+                }
+            }
+            *items = merged;
+        }
+        _ => {}
+    }
+}
+
+/// A list entry's [`TALLY_ATTRIBUTE`], if it has a whole-number one.
+fn tally(entry: &Value) -> Option<u64> {
+    entry.get(TALLY_ATTRIBUTE)?.as_u64()
+}
+
+/// A tallied list entry without its [`TALLY_ATTRIBUTE`].
+fn untallied(entry: &Value) -> Value {
+    let mut entry = entry.clone();
+    if let Some(fields) = entry.as_object_mut() {
+        fields.remove(TALLY_ATTRIBUTE);
+    }
+    entry
 }
 
 /// Masks every version attribute's value, at any depth.

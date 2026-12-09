@@ -757,6 +757,58 @@ fn an_action_bump_only_moves_versions() {
     assert!(!versions(json!({"name": "argo1.2"}), json!({"name": "algo1.2"})));
 }
 
+#[test]
+fn a_bump_that_unifies_or_splits_an_actions_refs_only_moves_versions() {
+    use super::versions::version_only;
+    // As github-actions-jobs tallies a job's steps: one entry per action and ref, in order of first use.
+    let document = |actions: &[(&str, &str, u64)]| {
+        let actions: Vec<_> = actions
+            .iter()
+            .map(|(action, reference, count)| json!({"action": action, "count": count, "ref": reference}))
+            .collect();
+        json!({"extraction": {"entities": [
+            {"id": "job:build", "kind": "job", "label": "build", "data": {"steps": {"actions": actions, "run": 2, "total": 5}}},
+        ], "relationships": []}})
+    };
+    let job = compared(&[("entities", "job:build", "modified")]);
+    let actions = |before: &serde_json::Value, after: &serde_json::Value| version_only(ACTIONS, &job, before, after);
+    let mixed = document(&[
+        ("actions/cache", "v5", 1),
+        ("actions/checkout", "v4", 1),
+        ("actions/cache", "v6", 1),
+    ]);
+    let unified = document(&[("actions/cache", "v6", 2), ("actions/checkout", "v4", 1)]);
+    assert!(actions(&mixed, &unified));
+    assert!(actions(&unified, &mixed));
+    let pinned = document(&[
+        ("actions/cache", "0057852bfaa89a56745cba8c7296529d2fc39830", 1),
+        ("actions/checkout", "v5", 1),
+        ("actions/cache", "v6", 1),
+    ]);
+    assert!(actions(&unified, &pinned));
+    // A use added or dropped, another action, or the actions in another order is a real change.
+    assert!(!actions(
+        &mixed,
+        &document(&[("actions/cache", "v6", 3), ("actions/checkout", "v4", 1)])
+    ));
+    assert!(!actions(
+        &mixed,
+        &document(&[("actions/cache", "v6", 1), ("actions/checkout", "v4", 1)])
+    ));
+    assert!(!actions(
+        &mixed,
+        &document(&[
+            ("actions/cache", "v6", 1),
+            ("actions/checkout", "v4", 1),
+            ("actions/upload-artifact", "v4", 1)
+        ])
+    ));
+    assert!(!actions(
+        &mixed,
+        &document(&[("actions/checkout", "v4", 1), ("actions/cache", "v6", 2)])
+    ));
+}
+
 /// A Node workspace's dependency graph, as workspace-dependencies extracts it: the workspace `web` (at
 /// `version`) declares `a`, which pulls in `b` at `transitive`, and `b` pulls in each of `extra`.
 fn graph(version: &str, transitive: &str, extra: &[&str]) -> serde_json::Value {

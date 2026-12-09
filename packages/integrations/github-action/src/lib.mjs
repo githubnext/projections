@@ -1,7 +1,5 @@
 // Pure helpers for the Projections GitHub Action. No dependencies; Node 20 or later.
 import {createHash} from 'node:crypto'
-import {existsSync} from 'node:fs'
-import {dirname, join, resolve} from 'node:path'
 import {extractionPresence, extractionSize} from './presence.mjs'
 import {verificationMarkdown, withVerification} from './verification.mjs'
 
@@ -53,10 +51,31 @@ export function eventSubject(eventName, event, ref, {sha} = {}) {
 
 /**
  * The CLI arguments for a subject, as argv (never a shell string): every projection of the commit the job checked
- * out, extracted in place (`--in-place`), so extractors read what the job installed and built.
+ * out, extracted in place (`--in-place`), so extractors read what the job installed and built, and, with `sarif`, its
+ * structural verification written there as SARIF.
  */
-export function cliArguments(subject, {trust, output}) {
-  return ['show', '--all', subject.revision, '--json', '--output', output, ...(trust ? ['--trust'] : []), '--in-place']
+export function cliArguments(subject, {trust, output, sarif}) {
+  return [
+    'show',
+    '--all',
+    subject.revision,
+    '--json',
+    '--output',
+    output,
+    ...(trust ? ['--trust'] : []),
+    '--in-place',
+    ...(sarif ? ['--sarif', sarif] : []),
+  ]
+}
+
+/**
+ * Whether this run uploads its structural verification to code scanning: when the `sarif` input asks, except from a
+ * pull request from a fork, whose token can't upload. (The Action runs on push and pull_request only: `eventSubject`
+ * refuses the rest, merge groups included.) `repository` is the workflow's (`GITHUB_REPOSITORY`).
+ */
+export function uploadsSarif(requested, eventName, event, repository) {
+  if (!requested) return false
+  return eventName !== 'pull_request' || event?.pull_request?.head?.repo?.full_name === repository
 }
 
 const truncate = (value, length) => (value.length <= length ? value : `${value.slice(0, length - 1)}…`)
@@ -94,18 +113,6 @@ function decodeBatch(value, operation) {
     throw new Error(`The CLI did not produce a ${operation} batch document`)
   }
   return /** @type {CliBatch} */ (batch)
-}
-
-/**
- * The root of the Git repository holding `directory`: the nearest directory at or above it with a `.git` entry (a
- * directory, or the file a worktree or submodule has), else `directory` itself, as an absolute path. It reads the
- * file system, running no Git command.
- */
-export function repositoryRoot(directory) {
-  for (let current = resolve(directory); ; current = dirname(current)) {
-    if (existsSync(join(current, '.git'))) return current
-    if (dirname(current) === current) return resolve(directory)
-  }
 }
 
 /**

@@ -27,8 +27,9 @@ and hosted views.
 - `src/install.mjs`: Downloads `gh-projections-<os>-<arch>[.exe]` and its
   `.sha256` from the release (`gh release download`), checks the SHA-256, then
   the build provenance attestation (`gh attestation verify`). With
-  `build-from-source: true`, builds the CLI from the action's own checkout
-  (`cargo build --release -p projections-cli`) instead.
+  `build-from-source: true`, builds the CLI from the action's own checkout (the
+  default comparator and the rules interpreter, then
+  `cargo build --release -p projections-cli`) instead.
 - `src/collect.mjs`: Reads the `pull_request` or `push` event and runs
   `show --all <commit> --json --in-place` on the checked-out commit
   (`GITHUB_SHA`, or a push's commit). `--trust` is passed only when
@@ -36,7 +37,12 @@ and hosted views.
   `projections.artifact.json`. Failed projections become error annotations and
   manifest entries with diagnostics; a projection whose build outputs the job
   didn't produce (`BUILD_OUTPUTS_UNAVAILABLE`) becomes a warning and a
-  `not-produced` entry, which `fail-on-error` doesn't count.
+  `not-produced` entry, which `fail-on-error` doesn't count. Each structural
+  rule violation becomes an annotation on the code the CLI located it at; with
+  `sarif: true` (and not from a fork's pull request), the CLI also writes the
+  verification as SARIF (`--sarif`), which the next step uploads to code
+  scanning with `github/codeql-action/upload-sarif` (category `projections`),
+  and the violations aren't annotated.
 - `src/snapshot.mjs`: With `snapshots`, renders each listed projection from the
   collected documents with `projections snapshot --from` (no extractor runs
   again; no token in its environment): the projected commit's extractions, light

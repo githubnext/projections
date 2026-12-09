@@ -29,6 +29,8 @@ if (process.env.INPUT_BUILD_FROM_SOURCE === 'true') {
   if (!root) throw new Error('GITHUB_ACTION_PATH is not set')
   console.log('Building the Projections CLI from the action source (build-from-source: true)')
   run(process.execPath, ['packages/comparators/default/scripts/build.mjs'], {cwd: root})
+  // The rules interpreter, which enforces structural rules, is embedded too.
+  run(process.execPath, ['packages/comparators/rules/scripts/build.mjs'], {cwd: root})
   run('cargo', ['build', '--locked', '--release', '-p', 'projections-cli'], {cwd: root})
   copyFileSync(path.join(root, 'target', 'release', windows ? 'projections.exe' : 'projections'), installed)
 } else {

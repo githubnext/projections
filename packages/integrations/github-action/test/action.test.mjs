@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn, spawnSync} from 'node:child_process'
-import {chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs'
+import {chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
 import {createServer} from 'node:http'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
@@ -28,6 +28,7 @@ import {
   snapshotPlan,
   snapshotTarget,
   splitBatch,
+  uploadsSarif,
   summaryMarkdown,
 } from '../src/lib.mjs'
 
@@ -115,6 +116,7 @@ test('events: a pull request projects the checked-out merge commit, a push its c
     '--trust',
     '--in-place',
   ])
+  assert.deepEqual(cliArguments(projected, {trust: false, output: 'o', sarif: 's'}).slice(-3), ['--in-place', '--sarif', 's'])
   assert.deepEqual(eventSubject('push', {after: repeatedSha('d')}, 'refs/heads/main'), {
     kind: 'push',
     ref: 'refs/heads/main',
@@ -386,6 +388,50 @@ test('the collect script shows every projection of a pushed commit', () => {
   assert.equal(extraction.provenance.revision.commit, head)
 })
 
+test('with sarif, the collect script has the CLI write SARIF for code scanning, except for a fork', () => {
+  const {directory, repo, head} = repository()
+  const {outputs} = collect(directory, repo, 'push', {after: head}, 'refs/heads/feature', {INPUT_SARIF: 'true'})
+  assert.equal(outputs.sarif, path.join(directory, 'projections-run', 'projections.sarif'))
+  const log = JSON.parse(readFileSync(outputs.sarif, 'utf8'))
+  assert.equal(log.version, '2.1.0')
+  assert.equal(log.runs[0].tool.driver.name, 'Projections')
+  const fork = {pull_request: {number: 7, base: {sha: head}, head: {sha: head, repo: {full_name: 'fork/delivery'}}}}
+  const forked = collect(directory, repo, 'pull_request', fork, 'refs/pull/7/merge', {INPUT_SARIF: 'true', GITHUB_SHA: head})
+  assert.equal(forked.outputs.sarif, '')
+})
+
+test(
+  'with sarif, a CLI that writes the batch but no SARIF fails the step rather than annotating instead',
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a /bin/sh script'},
+  () => {
+    const {directory, repo, head} = repository()
+    const batch = path.join(directory, 'stand-in-batch.json')
+    writeFileSync(batch, JSON.stringify({format: 'projections.batch', version: 0, operation: 'show', failed: 0, results: []}))
+    const standIn = path.join(directory, 'projections')
+    // Copies the batch to --output and ignores --sarif.
+    writeFileSync(standIn, `#!/bin/sh\nwhile [ $# -gt 0 ]; do if [ "$1" = --output ]; then cp '${batch}' "$2"; fi; shift; done\n`)
+    chmodSync(standIn, 0o755)
+    const eventPath = path.join(directory, 'event.json')
+    writeFileSync(eventPath, JSON.stringify({after: head}))
+    const result = spawnSync(process.execPath, [fileURLToPath(new URL('../src/collect.mjs', import.meta.url))], {
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH,
+        RUNNER_TEMP: directory,
+        PROJECTIONS_CLI: standIn,
+        INPUT_WORKING_DIRECTORY: repo,
+        INPUT_SARIF: 'true',
+        GITHUB_EVENT_NAME: 'push',
+        GITHUB_EVENT_PATH: eventPath,
+        GITHUB_REF: 'refs/heads/feature',
+        GITHUB_REPOSITORY: 'octo-org/delivery',
+      },
+    })
+    assert.notEqual(result.status, 0)
+    assert.match(result.stderr, /sarif: true, but the Projections CLI wrote no SARIF/u)
+  },
+)
+
 // gh stand-ins are /bin/sh scripts; on Windows a process finds only gh.exe, which a script can't stand in for.
 const ghStandIn = {skip: process.platform === 'win32' && 'Stands in for gh with a /bin/sh script'}
 
@@ -629,7 +675,7 @@ test('action.yml passes inputs through the environment, pins its actions and kee
   assert.equal(action.runs.using, 'composite')
   for (const step of action.runs.steps) {
     if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through env, not shell text')
-    if (step.uses) assert.match(step.uses, /^actions\/(?:upload-artifact|attest)@[a-f0-9]{40}$/u)
+    if (step.uses) assert.match(step.uses, /^(?:actions\/(?:upload-artifact|attest)|github\/codeql-action\/upload-sarif)@[a-f0-9]{40}$/u)
   }
   // The workflow dependency lockfile locks them for CI's `uses: ./` of this action through a never-run composite action.
   const uses = file => new Set(parse(readFileSync(path.join(root, file), 'utf8')).runs.steps.flatMap(step => step.uses ?? []))
@@ -639,6 +685,11 @@ test('action.yml passes inputs through the environment, pins its actions and kee
   assert.equal(action.inputs.attest.default, 'false')
   assert.equal(attest.with['subject-path'], '${{ steps.collect.outputs.manifest }}')
   assert.match(attest.if, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/u)
+  // Uploading SARIF is opt-in (it needs security-events: write); collect decides when a run may upload.
+  const uploadSarif = action.runs.steps.find(step => step.id === 'upload-sarif')
+  assert.equal(action.inputs.sarif.default, 'false')
+  assert.equal(uploadSarif.if, "steps.collect.outputs.sarif != ''")
+  assert.equal(uploadSarif.with.category, 'projections')
   // A composite action's run steps see its ref and repository only through these expressions, not GITHUB_ACTION_*.
   const install = action.runs.steps.find(step => step.id === 'install')
   assert.equal(install.env.ACTION_REF, '${{ github.action_ref }}')
@@ -1206,9 +1257,9 @@ test('the projection step writes each verification beside its extraction, annota
   assert.match(summary, /❌ \x60flags\x60: the rules couldn't be enforced/u)
 })
 
-test('a violation is annotated on the code its evidence cites, so it shows in the diff', async () => {
+test('a violation is annotated on the code the CLI located it at, so it shows in the diff', async () => {
   const {verificationAnnotations} = await import('../src/verification.mjs')
-  const violation = (message, evidence) => ({message, evidence: {relationships: [], ...evidence}})
+  const violation = (message, location) => ({message, evidence: {entities: [], relationships: []}, ...(location && {location})})
   const document = {
     rules: {path: 'service/.github/projections/api-usage.rules.yaml'},
     results: [
@@ -1216,63 +1267,22 @@ test('a violation is annotated on the code its evidence cites, so it shows in th
         rule: 'no-okhttp',
         enforcement: 'fail',
         violations: [
-          // The relationship cites nothing, so its source file's entity does, with the line.
-          violation('Probe uses okhttp3', {relationships: ['uses:probe'], entities: ['source:probe', 'package:okhttp3']}),
-          violation('Client uses okhttp3', {entities: ['source:client']}),
-          // Evidence outside the repository, or that names no file, leaves it on the rules file.
-          violation('Escape uses okhttp3', {entities: ['source:escape']}),
-          violation('A model uses okhttp3', {entities: ['model:author']}),
-          violation('okhttp3 is used', {entities: ['package:okhttp3']}),
+          violation('Probe uses okhttp3', {path: 'service/src/main/java/Probe.java', line: 12}),
+          violation('Client uses okhttp3', {path: 'service/src/main/java/Client.java'}),
+          // Evidence that cites no file of the revision: the CLI records no location, so it stays on the rules file.
+          violation('A model uses okhttp3'),
         ],
       },
     ],
   }
-  const extraction = {
-    extraction: {
-      entities: [
-        {id: 'source:probe', evidence: [{kind: 'file', source: 'src/main/java/Probe.java', location: {line: 12}}]},
-        {id: 'source:client', evidence: [{kind: 'file', source: './src/main/java/Client.java'}]},
-        {id: 'source:escape', evidence: [{kind: 'file', source: '../../outside/Escape.java'}]},
-        {id: 'model:author', evidence: [{kind: 'django-meta', source: 'schemaapp.Author'}]},
-        {id: 'package:okhttp3'},
-      ],
-      relationships: [{id: 'uses:probe'}],
-    },
-  }
   const manifest = {projections: [{id: 'api-usage', verification: {enforcement: 'fail'}}]}
   const verifications = new Map([['api-usage', document]])
   const title = 'title=Rule no-okhttp (api-usage)'
-  const rules = 'file=service/.github/projections/api-usage.rules.yaml'
-  const files = new Set(['service/src/main/java/Probe.java', 'service/src/main/java/Client.java'])
-  const extractions = new Map([['api-usage', extraction]])
-  assert.deepEqual(verificationAnnotations(manifest, verifications, {extractions, isFile: file => files.has(file)}), [
+  assert.deepEqual(verificationAnnotations(manifest, verifications), [
     `::error file=service/src/main/java/Probe.java,line=12,${title}::Probe uses okhttp3`,
     `::error file=service/src/main/java/Client.java,${title}::Client uses okhttp3`,
-    `::error ${rules},${title}::Escape uses okhttp3`,
-    `::error ${rules},${title}::A model uses okhttp3`,
-    `::error ${rules},${title}::okhttp3 is used`,
+    `::error file=service/.github/projections/api-usage.rules.yaml,${title}::A model uses okhttp3`,
   ])
-  // Without the extraction, every violation stays on the rules file.
-  assert.ok(verificationAnnotations(manifest, verifications).every(line => line.startsWith(`::error ${rules},`)))
-})
-
-test('evidence is looked up in the repository the working directory is in, wherever it was checked out', async () => {
-  const {repositoryRoot} = await import('../src/lib.mjs')
-  const workspace = mkdtempSync(path.join(tmpdir(), 'projections-root-'))
-  try {
-    const checkout = path.join(workspace, 'checkout')
-    mkdirSync(path.join(checkout, '.git'), {recursive: true})
-    mkdirSync(path.join(checkout, 'service'), {recursive: true})
-    assert.equal(repositoryRoot(path.join(checkout, 'service')), checkout)
-    assert.equal(repositoryRoot(checkout), checkout)
-    // A worktree or submodule has a `.git` file.
-    const linked = path.join(workspace, 'linked')
-    mkdirSync(linked)
-    writeFileSync(path.join(linked, '.git'), 'gitdir: elsewhere\n')
-    assert.equal(repositoryRoot(linked), linked)
-  } finally {
-    rmSync(workspace, {recursive: true, force: true})
-  }
 })
 
 test('the Action reads a verification as @githubnext/projections-schemas does, on documents the rules evaluator made', async () => {
@@ -1294,6 +1304,47 @@ test('the Action reads a verification as @githubnext/projections-schemas does, o
       assert.equal(action.rejectionAdvice(violation, code, String), shared.rejectionAdvice(violation, code, String))
     }
   }
+})
+
+test('SARIF uploads only when asked, never from a fork, and then replaces the annotations', async () => {
+  const {verificationAnnotations} = await import('../src/verification.mjs')
+  const pullRequest = owner => ({pull_request: {head: {repo: {full_name: `${owner}/r`}}}})
+  assert.equal(uploadsSarif(false, 'push', {}, 'o/r'), false)
+  assert.equal(uploadsSarif(true, 'push', {}, 'o/r'), true)
+  assert.equal(uploadsSarif(true, 'pull_request', pullRequest('o'), 'o/r'), true)
+  assert.equal(uploadsSarif(true, 'pull_request', pullRequest('fork'), 'o/r'), false)
+
+  const verification = structuredClone(madeVerifications.exceptions)
+  verification.exceptions.message = 'The exceptions were recorded with another extractor.'
+  const located = verification.results[0].violations.find(violation => !violation.exception)
+  located.location = {path: 'packages/ui, dashboard/db.ts', line: 3}
+  const batch = {
+    format: 'projections.batch',
+    version: 0,
+    operation: 'show',
+    failed: 0,
+    results: [
+      {id: 'services', status: 'extracted', extraction: {format: 'projections.extraction'}, verification},
+      {
+        id: 'flags',
+        status: 'extracted',
+        extraction: {format: 'projections.extraction'},
+        verificationDiagnostics: [{code: 'RUNNER_ERROR', message: 'invalid'}],
+      },
+    ],
+  }
+  const subject = {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('c')}
+  const options = {subject, repository: {id: 1, owner: 'o', name: 'r'}, run: {id: 1, attempt: 1}, cli: 'projections 0.0.0', trust: false}
+  const {manifest} = splitBatch(batch, options)
+  const verifications = new Map([['services', verification]])
+  // A violation is annotated where the CLI located it; the rest stay on the rules file.
+  const annotations = verificationAnnotations(manifest, verifications)
+  assert.ok(annotations.some(line => line.startsWith('::error file=packages/ui%2C dashboard/db.ts,line=3,title=Rule ui-never-uses-db')))
+  assert.ok(annotations.some(line => line.startsWith('::error file=.github/projections/services.rules.yaml,title=Rule ui-never-uses-db')))
+  // Uploaded as SARIF, only what SARIF doesn't carry remains.
+  assert.deepEqual(verificationAnnotations(manifest, verifications, {sarif: true}), [
+    `::warning file=${verification.rules.path},title=Exceptions of services::The exceptions were recorded with another extractor.`,
+  ])
 })
 
 test('annotations and the summary say to record a moved exception, not remove it, and why an exception rejected a violation', async () => {

@@ -5595,7 +5595,7 @@ What `MountOptions.details` is given besides the selected row.
 | `comparing` | `comparing: boolean` | Whether this is a comparison. |
 | `controls` | `controls: Record<string, ControlValue>` | The value of every declared control. |
 | `id` | `id: string` | The selection ID the details are for: the row's, or a part's of it (`data-entity-id`). |
-| `model` | `model: ComparisonModel<Extraction>` | The whole document (`RendererProps.model`). |
+| `model` | `model: ComparisonModel` | The whole document (`RendererProps.model`). |
 | `rendererName` | `rendererName: string` | The definition renderer name the host matched. |
 
 ### `DetailsOf`

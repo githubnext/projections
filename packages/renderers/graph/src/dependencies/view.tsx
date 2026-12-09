@@ -12,7 +12,7 @@ import {GraphCanvas, graphCanvasControls, type RendererProps} from '@githubnext/
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
-import {dependencyView, type DependencyView} from './model.js'
+import {dependencyView, type DependencyView, type FoldReach} from './model.js'
 import {isCollapseCard, isRootEntity, isTransitiveSummary, kindIcon, summaryOwner} from './kinds.js'
 import {declaredRangeKey, shownVersionOf, versionStatus} from './versions.js'
 import {foldedFramework} from './fold.js'
@@ -111,14 +111,18 @@ export function DependencyGraph(props: RendererProps) {
   }
   // A package with dependents beyond the one its path comes from says how many on its kind line. The count is of what
   // this view shows, so it is context, not the package's change (see `KindLineText.context`).
+  // A summary card counting a changed package that direct dependencies left out of the Changes scope also reach says
+  // how many: `stringio: +15 dependents`.
   const kindLine = useMemo(
     () => (entity: Entity) => {
+      const reached = view.reach.get(entity.id)
+      if (reached) return {...entityKindLine(entity.kind), note: reachNote(reached, locale), context: true}
       const others = view.otherDependents.get(entity.id)?.length
       return others !== undefined && others !== 0
         ? {...entityKindLine(entity.kind), note: `+${countText(others, 'dependent', 'dependents', locale)}`, context: true}
         : undefined
     },
-    [view.otherDependents, locale],
+    [view.otherDependents, view.reach, locale],
   )
   // Selecting a package brings forward what depends on it and what it depends on, every edge counted.
   const focus = useMemo(() => {
@@ -191,6 +195,15 @@ function packageFields(row: EntityChange<Entity>) {
 
 function shows(view: DependencyView, id: string) {
   return view.model.entities.some(row => row.id === id) || view.model.relationships.some(row => row.id === id)
+}
+
+/**
+ * What a summary card says of the direct dependencies the view leaves out that also reach its changed packages, in the
+ * words the renderer counts other dependents with: `stringio: +15 dependents`, or `+15 dependents` for several.
+ */
+export function reachNote({labels, dependents}: FoldReach, locale: string | undefined): string {
+  const count = `+${countText(dependents.size, 'dependent', 'dependents', locale)}`
+  return labels.length === 1 ? `${labels[0]}: ${count}` : count
 }
 
 /** What an unchanged card holding changed packages folded into it says: `1 change below`, in the modified hue. */

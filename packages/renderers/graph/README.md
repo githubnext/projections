@@ -217,10 +217,16 @@ the structure that explains a change and summarizes the rest:
   and everything it depends on, drawn edge or not, and recedes the rest; the
   footer says how many ("3 packages depend on debug; it depends on 1 package").
 - **Changes scope:** the host's Changes scope lays out the changes with the path
-  that pulls each one in: a changed package with everything that depends on it,
-  and a changed dependency with what depends on the package that declares it.
-  The package a changed dependency points at is drawn as its end, without its
-  other dependents, so a one-edge change in a large monorepo stays small.
+  that pulls each one in: a changed package with its primary path (the packages
+  that first pull it in, nearest the workspace, up to a root), which ends at the
+  card or the fold that counts it, and a changed dependency with what depends on
+  the package that declares it. A changed package's other dependents stay out:
+  the fold that counts it says how many direct dependencies left out also reach
+  it ("Transitive · stringio: +15 dependents"), so a bot's bump of a package
+  that many direct dependencies share draws a few cards. The package a changed
+  dependency points at is drawn as its end, without its other dependents, so a
+  one-edge change in a large monorepo stays small. All, or opening a fold, still
+  shows everything.
 - **Cards** name the kind (`workspace`, `package`, or the extractor's own such
   as `project`) and show the package name and version as identifiers in the
   theme's monospace font; a version change crossfades with the card's step. A

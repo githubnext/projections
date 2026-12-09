@@ -809,16 +809,17 @@ test("the Changes scope of an added dependency draws the path to the package tha
   // Following every dependent of both ends drew the integration and every fixture besides.
   const both = laidOut((all, changes) => followContext(all, changes, {incoming: () => true}))
   assert.equal(both.length, entities.length)
-  // A changed package still keeps everything that depends on it, up to the workspace.
+  // A changed package keeps only the path that pulls it in first, from the workspace member that declares it, not the
+  // fixtures that use that member.
   const bumped = comparisonModel(graph(relationships), graph(relationships), {
     protocolVersion: 0,
     changes: [],
     steps: [],
   })
-  assert.deepEqual(
-    [...dependencyContext(bumped, new Set(['package:linkedom']))].filter(id => !id.includes('>')).toSorted(),
-    ['workspace:mdx', 'workspace:root', ...fixtures].toSorted(),
-  )
+  assert.deepEqual([...dependencyContext(bumped, new Set(['package:linkedom']))].toSorted(), [
+    'workspace:mdx',
+    'workspace:mdx>package:linkedom',
+  ])
 })
 
 test('the Changes scope of a large Cargo workspace lays out one changed crate with only the crates that use it', () => {
@@ -877,6 +878,41 @@ test('the Changes scope of a large Cargo workspace lays out one changed crate wi
       steps: [{changes: [bumped.id]}],
     },
   )
-  // Only uv-crate-1 uses it, and only uv uses that.
-  assert.deepEqual(laidOut(version, dependencyContext), [bumped.id, members[1].id, root.id].toSorted())
+  // Only uv-crate-1, a workspace member, uses it: its path ends there.
+  assert.deepEqual(laidOut(version, dependencyContext), [bumped.id, members[1].id].toSorted())
+})
+
+test('the Changes scope of a shared package bump draws the path to the fold that counts it, and counts the other direct dependencies', () => {
+  // A Gemfile whose 16 direct gems all use stringio, as in a Dependabot bump of a shared transitive gem.
+  const gem = (name, version) => ({id: `gem:${name}`, kind: 'external-package', label: name, data: {version}})
+  const project = {id: 'project:Gemfile', kind: 'project', label: 'Gemfile'}
+  const direct = Array.from({length: 16}, (_, index) => gem(`gem-${String(index).padStart(2, '0')}`, '1.0.0'))
+  const uses = (from, to) => ({id: `${from.id}>${to.id}`, kind: 'depends-on', from: from.id, to: to.id})
+  const relationships = [...direct.flatMap(item => [uses(project, item), uses(item, gem('stringio', ''))])]
+  const graph = stringio => ({protocolVersion: 0, schema: 'graph/v0', entities: [project, ...direct, stringio], relationships})
+  const model = comparisonModel(graph(gem('stringio', '3.1.1')), graph(gem('stringio', '3.1.2')), {
+    protocolVersion: 0,
+    changes: [
+      {
+        id: 'gem:stringio',
+        collection: 'entities',
+        before: ['gem:stringio'],
+        after: ['gem:stringio'],
+        status: 'modified',
+        correspondence: 'exact',
+      },
+    ],
+    steps: [{changes: ['gem:stringio']}],
+  })
+  const scope = changesScope(model, {query: '', changesOnly: true, ids: null})
+  const shown = new Set([...scope.shown, ...dependencyContext(model, scope.changes)])
+  const scoped = scopedModel(model, shown).model
+  // One direct gem, the first that pulls stringio in, instead of all sixteen.
+  assert.deepEqual(scoped.entities.map(row => row.id).toSorted(), ['gem:gem-00', 'gem:stringio', 'project:Gemfile'])
+  // Its fold holds the change and says the other fifteen reach it too; a view of everything draws them, so says nothing.
+  const view = dependencyView(scoped, scheduleSteps(scoped), new Set(), 'primary', model)
+  assert.deepEqual(view.held.get('gem:gem-00'), 1)
+  const reach = view.reach.get('transitive:gem:gem-00')
+  assert.deepEqual([reach.labels, reach.dependents.size], [['stringio'], 15])
+  assert.equal(dependencyView(model, scheduleSteps(model), new Set(), 'primary').reach.size, 0)
 })

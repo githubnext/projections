@@ -175,12 +175,11 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
             let (projections, unmet) = match requested {
                 Some(ids) => (ids, Vec::new()),
                 None => {
-                    let candidates = match &candidates {
-                        Some(candidates) => candidates.clone(),
-                        None => crate::explore::candidates(&runner, &root)?,
-                    };
-                    let (mut projections, unmet) =
-                        crate::sweep::needs::split(&candidates, crate::sweep::projections(&runner, &candidates)?);
+                    // Needs and adoption as they are now, not as an explore session's snapshot found them: a need met
+                    // since (an install run) no longer blocks.
+                    let current = crate::explore::candidates(&runner, &root)?;
+                    let candidates = candidates.as_ref().unwrap_or(&current);
+                    let (mut projections, unmet) = crate::sweep::needs::split(&current, crate::sweep::projections(&runner, candidates)?);
                     // Of each extractor's per-project candidates that can run, those the recent changes touched most,
                     // as `explore --sweep` tries them: a workspace's many crates are proposed, not all swept.
                     if last > 0 {

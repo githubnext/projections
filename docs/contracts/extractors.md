@@ -289,6 +289,10 @@ and Go's exported names are capitalized. Messages use the same words. The
 TypeScript, Python and Go SDKs all run the same cases,
 [`extractor-helpers.json`](../../packages/schemas/fixtures/extractor-helpers.json).
 
+Swift has no extractor SDK yet. Its `projections init` starter speaks the
+protocol directly: it decodes the request and encodes the extraction with
+Foundation, and lists the revision's files as `Request.files()` does.
+
 Each shared concept has a name in every SDK. A `—` cell is a deliberate gap and
 says why. This table is also the checklist for a new SDK, and
 `packages/cli/test/extractor-sdks.test.mjs` fails when an SDK doesn't declare a

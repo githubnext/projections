@@ -136,6 +136,37 @@ fn the_go_starter_runs_as_scaffolded() {
     assert_eq!(saved["extraction"]["entities"][0]["id"], "directory:services", "{saved}");
 }
 
+#[test]
+fn the_swift_starter_runs_as_scaffolded() {
+    let repo = repository(Some("Package.swift"));
+    let root = repo.path();
+    fs::write(
+        root.join("Package.swift"),
+        "// swift-tools-version:5.9\nimport PackageDescription\n\nlet package = Package(name: \"Fixture\")\n",
+    )
+    .unwrap();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    // Package.swift selects Swift, which has no extractor SDK: the starter speaks the protocol itself.
+    succeed(cli(root, &["init", "layout", "--no-skill"]));
+    let definition = read(root, ".github/projections/layout.json");
+    assert_eq!(
+        definition["extractor"]["command"],
+        json!(["swift", ".github/projections/layout/extract.swift"])
+    );
+    // The compiler finds its toolchain, SDK and module cache from these.
+    let granted = definition["execution"]["environment"].as_array().unwrap();
+    for name in ["HOME", "LOCALAPPDATA", "DEVELOPER_DIR", "SDKROOT"] {
+        assert!(granted.contains(&json!(name)), "{name}: {definition}");
+    }
+    if Command::new("swift").arg("--version").output().is_err() {
+        eprintln!("skipping the Swift starter's run: swift is not on PATH");
+        return;
+    }
+    let saved: Value = serde_json::from_str(&succeed(cli(root, &["show", "-p", "layout", "--trust", "--json"]))).unwrap();
+    assert_eq!(saved["extraction"]["entities"][0]["id"], "directory:services", "{saved}");
+    assert_eq!(saved["extraction"]["entities"][0]["data"]["files"], json!(1), "{saved}");
+}
+
 fn read(root: &Path, path: &str) -> Value {
     serde_json::from_slice(&fs::read(root.join(path)).unwrap()).unwrap()
 }

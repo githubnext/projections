@@ -21,6 +21,8 @@ pub enum Language {
     Python,
     /// A Go program (extract.go, run with go run)
     Go,
+    /// A Swift script (extract.swift, run with swift; it speaks the extractor protocol itself)
+    Swift,
 }
 
 /// How `init --claude` puts the skill in `.claude/skills`.
@@ -182,6 +184,7 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
             Language::Node => scaffold::Language::Node,
             Language::Python => scaffold::Language::Python,
             Language::Go => scaffold::Language::Go,
+            Language::Swift => scaffold::Language::Swift,
         }))),
         (None, None, None) => None,
     };

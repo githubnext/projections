@@ -105,7 +105,7 @@ projections init [OPTIONS] [ID]
 |---|---|
 | `<ID>` | Projection ID: letters, digits, '.', '_' or '-' (for example service-map). |
 | `--title <TITLE>` | Title viewers show. Default: from the ID. |
-| `--language <LANGUAGE>` | Scaffold a starter extractor in this language. Default: the repository's toolchain. One of: `node` — A Node.js ES module (extract.mjs); `python` — A Python 3 script (extract.py); `go` — A Go program (extract.go, run with go run). |
+| `--language <LANGUAGE>` | Scaffold a starter extractor in this language. Default: the repository's toolchain. One of: `node` — A Node.js ES module (extract.mjs); `python` — A Python 3 script (extract.py); `go` — A Go program (extract.go, run with go run); `swift` — A Swift script (extract.swift, run with swift; it speaks the extractor protocol itself). |
 | `--extractor <ID>` | Use this built-in extractor (projections extractor list shows them). |
 | `--input <NAME=VALUE>` | With --extractor, set one of its inputs: NAME=VALUE, VALUE being JSON or else a string (for example workflowPath=.github/workflows/release.yml). Repeatable. |
 | `--command <ARGV_JSON>` | Use this existing program as the extractor: a JSON argv array, for example '["ruby","tools/flags.rb"]'. |

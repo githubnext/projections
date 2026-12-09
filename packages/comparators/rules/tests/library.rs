@@ -259,6 +259,10 @@ fn prose_numbers_group_their_whole_digits_in_threes() {
         call("prose.number", &[Cel::String(Arc::new("1".into()))]).unwrap_err(),
         "prose.number takes a finite number"
     );
+    assert_eq!(
+        call("prose.number", &[Cel::Float(f64::INFINITY)]).unwrap_err(),
+        "prose.number takes a finite number"
+    );
 }
 
 #[test]

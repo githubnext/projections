@@ -135,9 +135,22 @@ const planFields = [
 const identityFields = ['address']
 
 /**
+ * The top-level fields that repeat an attribute of the same name, in either revision: `terraform-modules` copies a
+ * module call's `source` and `version` out of `values`, unquoted. The attribute's own line says their change.
+ */
+function attributeAliases(row: EntityChange<Entity>): string[] {
+  const keys = [row.before, row.after].flatMap(entity => {
+    const values = entity?.data?.values
+    return typeof values === 'object' && values !== null && !Array.isArray(values) ? Object.keys(values) : []
+  })
+  return [...new Set(keys)]
+}
+
+/**
  * A changed resource's changes, verbatim, for its diff card: its attributes (`data.values`), then each other data field
- * of its own that changed (a `count` or `destination` an extractor keeps at the top of `data`, a module's `version`), by
- * name; never the plan's own fields (`planFields`) or its identity (`identityFields`). When only the planned action changed between two plans, that.
+ * of its own that changed (a `count` or `destination` an extractor keeps at the top of `data`), by
+ * name; never the plan's own fields (`planFields`), its identity (`identityFields`) or a copy of an attribute
+ * (`attributeAliases`). When only the planned action changed between two plans, that.
  */
 export function attributeChanges(row: EntityChange<Entity>): FieldLine[] {
   // What forces a replacement comes first, then values the plan knows, then ones known only after apply.
@@ -146,7 +159,7 @@ export function attributeChanges(row: EntityChange<Entity>): FieldLine[] {
   const rank = (line: FieldLine) => (first.has(line.key) ? 0 : line.after === unknownValue ? 2 : 1)
   const lines = [
     ...fieldLines(row, {object: 'values'}).toSorted((a, b) => rank(a) - rank(b)),
-    ...fieldLines(row, {exclude: [...planFields, ...identityFields]}),
+    ...fieldLines(row, {exclude: [...planFields, ...identityFields, ...attributeAliases(row)]}),
   ]
   // Between two plans, the action planned for it can change alone (`update` → `replace`): then it is what changed.
   const actions = [plannedAction(row.before), plannedAction(row.after)]

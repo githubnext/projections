@@ -211,6 +211,16 @@ test("a resource's own top-level data fields show when they change, never the pl
     {key: 'size', before: '1', after: '2'},
     {key: 'version', before: '1.0', after: '1.1'},
   ])
+  // A module version bump: terraform-modules copies values.version to data.version, unquoted; its change shows once.
+  const module = version => ({
+    id: 'm',
+    kind: 'module',
+    label: 'm',
+    data: {source: 'org/vpc/aws', version, values: {source: '"org/vpc/aws"', version: `"${version}"`}},
+  })
+  assert.deepEqual(attributeChanges({id: 'm', status: 'modified', before: module('5.0'), after: module('5.1')}), [
+    {key: 'version', before: '"5.0"', after: '"5.1"'},
+  ])
 })
 
 test('every planned action is a badge and a word, as the change kinds are', () => {

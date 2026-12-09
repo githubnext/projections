@@ -366,8 +366,8 @@ struct Capture {
     width: u32,
     height: u32,
     scale: f64,
-    /// The share of its size the page is drawn at, so a page wider than the image may be fits it (see `width`): its
-    /// device pixels per CSS pixel are `scale` times this.
+    /// The share of its size the page is captured at, so a page wider than the image may be fits it (see `width`): the
+    /// image's pixels per CSS pixel are `scale` times this. The page itself is drawn at `scale` (`hugging::metrics`).
     zoom: f64,
     /// The projection, as warnings name it.
     projection: String,

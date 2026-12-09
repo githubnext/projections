@@ -8,7 +8,7 @@ mod fields;
 mod selectors;
 mod tables;
 
-use super::cel::{check, environment};
+use super::cel::{NO_ESTIMATOR, check, environment};
 use super::glob::Glob;
 use super::model::*;
 use crate::rules::Source;
@@ -43,11 +43,8 @@ struct Reader<'a> {
 
 /// A number that is a positive whole number, however YAML wrote it (`1`, `1.0`, `1e0`).
 fn whole(number: &serde_json::Number) -> Option<u64> {
-    number.as_u64().filter(|n| *n > 0).or_else(|| {
-        let float = number.as_f64()?;
-        // Whole numbers up to 2^53 convert exactly; a version is far smaller.
-        (float >= 1.0 && float.fract() == 0.0 && float <= u32::MAX as f64).then_some(float as u64)
-    })
+    let float = number.as_f64()?;
+    (float >= 1.0 && float.fract() == 0.0).then_some(float as u64)
 }
 
 /// Reads and checks a rules file.
@@ -204,7 +201,13 @@ impl Reader<'_> {
         let fields = self.mapping(value, &["estimator", "family"], "/tokens")?.clone();
         // YAML reads `estimator: 1` (or `1.0`) as a number; a version is its whole number's digits either way.
         let estimator = match fields.get("estimator") {
-            Some(Value::Number(number)) if whole(number).is_some() => whole(number)?.to_string(),
+            Some(Value::Number(number)) => match whole(number) {
+                Some(version) => version.to_string(),
+                None => {
+                    self.error("/tokens/estimator", "Expected a token estimator version, a whole number such as 1");
+                    return None;
+                }
+            },
             other => self.text(other, "/tokens/estimator", "a token estimator version")?,
         };
         let Ok(weights) = projections_tokens::estimator(&estimator) else {

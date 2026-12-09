@@ -40,17 +40,14 @@ fn qualified(expr: &IdedExpr) -> Option<String> {
 const PROSE: [&str; 3] = ["prose.code", "prose.escape", "prose.number"];
 
 /// What `tokens()` says when its file names no estimator: the version is never implicit.
-const NO_ESTIMATOR: &str = "`tokens()` needs the rules file to name a token estimator, such as `tokens: {estimator: '1'}`; a version never changes, so its estimates don't either";
+pub const NO_ESTIMATOR: &str = "`tokens()` needs the rules file to name a token estimator, such as `tokens: {estimator: '1'}`; a version never changes, so its estimates don't either";
 
-/// Checks what an expression names: every variable is one it can see, every
-/// qualified function exists, and `tokens()` has an estimator (`tokens`).
-pub fn check(expr: &IdedExpr, variables: &[&str], tables: &[Table], tokens: bool) -> Vec<String> {
+/// Checks what an expression names: every variable is one it can see, and
+/// every qualified function exists.
+pub fn check(expr: &IdedExpr, variables: &[&str], tables: &[Table]) -> Vec<String> {
     let mut problems = Vec::new();
     let mut bound = Vec::new();
     walk(expr, variables, tables, &mut bound, &mut problems);
-    if !tokens && calls_tokens(expr) {
-        problems.push(NO_ESTIMATOR.into());
-    }
     problems.sort();
     problems.dedup();
     problems
@@ -120,27 +117,6 @@ fn walk(expr: &IdedExpr, variables: &[&str], tables: &[Table], bound: &mut Vec<S
         }
         Expr::Struct(_) => problems.push("Message construction is not supported".into()),
         _ => {}
-    }
-}
-
-/// Whether an expression calls `tokens()` anywhere.
-fn calls_tokens(expr: &IdedExpr) -> bool {
-    match &expr.expr {
-        Expr::Call(call) => {
-            (call.target.is_none() && call.func_name == "tokens")
-                || call.target.as_deref().is_some_and(calls_tokens)
-                || call.args.iter().any(calls_tokens)
-        }
-        Expr::Select(select) => calls_tokens(&select.operand),
-        Expr::Comprehension(c) => [&c.iter_range, &c.accu_init, &c.loop_cond, &c.loop_step, &c.result]
-            .into_iter()
-            .any(calls_tokens),
-        Expr::List(items) => items.elements.iter().any(calls_tokens),
-        Expr::Map(map) => map.entries.iter().any(|entry| match &entry.expr {
-            EntryExpr::MapEntry(entry) => calls_tokens(&entry.key) || calls_tokens(&entry.value),
-            _ => false,
-        }),
-        _ => false,
     }
 }
 

@@ -130,8 +130,11 @@ impl Reader<'_> {
                 return None;
             }
         };
-        for problem in check(program.expression(), variables, &self.tables, self.tokens) {
+        for problem in check(program.expression(), variables, &self.tables) {
             self.error(path, &problem);
+        }
+        if !self.tokens && program.references().has_function("tokens") {
+            self.error(path, NO_ESTIMATOR);
         }
         Some(Expression {
             source: source.to_owned(),

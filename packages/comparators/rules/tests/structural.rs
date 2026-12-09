@@ -861,6 +861,24 @@ rules:
     )
     .unwrap();
     let message = violations[0]["message"].as_str().unwrap();
+    // A family named in the call overrides the file's.
+    let per_family = rules.replace(
+        "tokens(item.data.description) <= 6",
+        "tokens(item.data.description, 'claude') == tokens(item.data.description) + 0 || item.id == 'short'",
+    );
+    let claude = projections_tokens::estimate(
+        "Reads every file in the repository, recursively, and summarizes each one.",
+        "1",
+        Some("claude"),
+    )
+    .unwrap();
+    let judged = verify(&per_family, &tools, canonical());
+    let differ = claude.estimate != long.estimate;
+    assert_eq!(
+        result(&judged, "small-tools")["violations"].as_array().map(Vec::len),
+        Some(usize::from(differ)),
+        "{judged}"
+    );
     let thousands = long.estimate * 1000;
     assert!(message.contains(&format!("{},000", thousands / 1000)), "{message}");
 }
@@ -878,6 +896,24 @@ fn tokens_needs_the_file_to_name_a_version_it_ships() {
     for spelling in ["1", "1.0", "1e0", "'1'"] {
         let named = without.replace("version: 0\n", &format!("version: 0\ntokens: {{estimator: {spelling}}}\n"));
         assert!(Rules::from_yaml(&named).is_ok(), "estimator: {spelling}");
+    }
+    for (spelling, error) in [
+        ("0", "a whole number"),
+        ("1.5", "a whole number"),
+        ("-1", "a whole number"),
+        ("2.0", "newer than this Projections"),
+    ] {
+        let named = without.replace("version: 0\n", &format!("version: 0\ntokens: {{estimator: {spelling}}}\n"));
+        assert!(load_errors(&named).iter().any(|e| e.contains(error)), "estimator: {spelling}");
+    }
+    // A call anywhere in an expression needs the estimator.
+    for expression in [
+        "[tokens(item.id)].size() > 0",
+        "{\"n\": tokens(item.id)}.n > 0",
+        "[item.id].all(i, tokens(i) > 0)",
+    ] {
+        let nested = without.replace("tokens(item.id) < 5", expression);
+        assert!(load_errors(&nested).iter().any(|e| e.contains("`tokens()` needs")), "{expression}");
     }
     let family = without.replace("version: 0\n", "version: 0\ntokens: {estimator: '1', family: gpt2}\n");
     assert!(load_errors(&family).iter().any(|e| e.contains("unknown token family")));

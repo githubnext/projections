@@ -445,6 +445,30 @@ fn a_clean_head_whose_working_tree_is_prepared_is_read_in_place() {
 }
 
 #[test]
+fn a_symbolic_link_keys_a_step_alike_in_the_checkout_and_its_commit() {
+    let repository = Repository::new(INSTALL, false);
+    let path = repository.path();
+    // Key files reached through links, to a file and to a directory, which a commit stores as their target paths.
+    fs::create_dir_all(path.join("locks")).unwrap();
+    fs::write(path.join("locks/deps.lock"), "one").unwrap();
+    std::os::unix::fs::symlink("locks/deps.lock", path.join("linked.lock")).unwrap();
+    std::os::unix::fs::symlink("locks", path.join("linked")).unwrap();
+    fs::write(
+        path.join(".projections/environment.json"),
+        serde_json::to_vec(&json!({"format":"projections.environment","version":0,"prepare":[
+            {"id":"install","run":["/bin/sh","-c",INSTALL],"key":["deps.lock","linked.lock","linked"]}]}))
+        .unwrap(),
+    )
+    .unwrap();
+    commit(path);
+    let runner = repository.runner(true);
+    runner.prepare_environment(None, &environment::Options::default()).unwrap();
+    // Prepared in the working tree with the commit's keys, its clean HEAD is read in place.
+    let document = runner.show("probe", "HEAD", None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["source"], "local-in-place", "{document}");
+}
+
+#[test]
 fn a_proposal_runs_the_working_trees_prepare_steps_on_commits_that_predate_them() {
     let root = tempfile::tempdir().unwrap();
     let cache = tempfile::tempdir().unwrap();

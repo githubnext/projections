@@ -115,19 +115,32 @@ pub struct Options {
 }
 
 /// The files of a checkout at `root` as Git lists them, with their blob IDs:
-/// tracked and untracked, not ignored.
+/// tracked and untracked, not ignored. A symbolic link's is that of its target path, as a commit stores it, not of
+/// what it points to, so a clean checkout's keys are its commit's.
 pub fn blobs(runner: &Runner, root: &Path, files: &[&String]) -> Result<Vec<(String, String)>> {
-    if files.is_empty() {
-        return Ok(Vec::new());
+    let (links, regular): (Vec<&String>, Vec<&String>) = files
+        .iter()
+        .copied()
+        .partition(|file| fs::symlink_metadata(root.join(file)).is_ok_and(|metadata| metadata.is_symlink()));
+    let mut ids: BTreeMap<&String, String> = BTreeMap::new();
+    if !regular.is_empty() {
+        let input = regular.iter().map(|file| file.as_str()).collect::<Vec<_>>().join("\n") + "\n";
+        let output = runner.git(root, &["hash-object", "--stdin-paths"], Some(input.as_bytes()), 1024 * 1024)?;
+        let hashed: Vec<&str> = std::str::from_utf8(&output)?.lines().collect();
+        ensure!(hashed.len() == regular.len(), "Incomplete Git blob IDs");
+        ids.extend(regular.into_iter().zip(hashed.into_iter().map(str::to_owned)));
     }
-    let input = files.iter().map(|file| file.as_str()).collect::<Vec<_>>().join("\n") + "\n";
-    let output = runner.git(root, &["hash-object", "--stdin-paths"], Some(input.as_bytes()), 1024 * 1024)?;
-    let ids: Vec<&str> = std::str::from_utf8(&output)?.lines().collect();
-    ensure!(ids.len() == files.len(), "Incomplete Git blob IDs");
-    Ok(files.iter().zip(ids).map(|(file, id)| ((*file).clone(), id.to_owned())).collect())
+    for link in links {
+        let target = fs::read_link(root.join(link))?;
+        let target = target.to_str().context("Non-UTF8 symlink")?;
+        let output = runner.git(root, &["hash-object", "--stdin"], Some(target.as_bytes()), 1024)?;
+        ids.insert(link, std::str::from_utf8(&output)?.trim().to_owned());
+    }
+    Ok(files.iter().map(|file| ((*file).clone(), ids[file].clone())).collect())
 }
 
-/// The files Git lists in the checkout at `root`.
+/// The files Git lists in the checkout at `root`: regular files and symbolic links, wherever a link points, as a
+/// commit lists them.
 pub fn files(runner: &Runner, root: &Path) -> Result<Vec<String>> {
     let listed = runner.git(
         root,
@@ -137,7 +150,11 @@ pub fn files(runner: &Runner, root: &Path) -> Result<Vec<String>> {
     )?;
     let mut files: Vec<String> = std::str::from_utf8(&listed)?
         .split('\0')
-        .filter(|name| !name.is_empty() && !name.ends_with('/') && root.join(name).is_file())
+        .filter(|name| {
+            !name.is_empty()
+                && !name.ends_with('/')
+                && fs::symlink_metadata(root.join(name)).is_ok_and(|metadata| metadata.is_file() || metadata.is_symlink())
+        })
         .map(str::to_owned)
         .collect();
     files.sort();

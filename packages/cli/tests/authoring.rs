@@ -2185,7 +2185,7 @@ fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it
     let note = swept["notes"][0].as_str().unwrap();
     assert!(
         note.starts_with("Each projection sampled up to 1 of the 2 changes since 20")
-            && note.ends_with("Z (--since 1d), spread across those that touched its files"),
+            && note.ends_with("Z (--since 1d), people's changes before bots', spread across those that touched its files"),
         "{swept}"
     );
     // Adopt looks across the same window.

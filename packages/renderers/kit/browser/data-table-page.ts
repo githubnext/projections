@@ -41,6 +41,8 @@ export interface TableMode {
    * column of its plain value (no `render`) that wraps too.
    */
   listed?: boolean
+  /** The first column is each package's summary, wrapping within it (`wrap`), and one row's long summary changed. */
+  headed?: boolean
 }
 
 declare global {
@@ -209,14 +211,15 @@ const settingRows: TableRow<Setting>[] = [
 }))
 
 /** The columns a mode shows: with the exports list, with the summary, or the plain ones. */
-function columnsOf({long = false, listed = false}: TableMode): DataTableColumn<Package>[] {
+function columnsOf({long = false, listed = false, headed = false}: TableMode): DataTableColumn<Package>[] {
   if (listed) return listedColumns
+  if (headed) return [{id: 'summary', label: 'Summary', value: item => item.summary, wrap: true}, ...columns]
   return long ? longColumns : columns
 }
 
 /** The rows a mode shows: with long summaries, with a run the Changes scope folds, or the plain ones. */
-function rowsOf({long = false, folded = false}: TableMode): TableRow<Package>[] {
-  if (long) return longRows
+function rowsOf({long = false, folded = false, headed = false}: TableMode): TableRow<Package>[] {
+  if (long || headed) return longRows
   return folded ? foldedRows : rows
 }
 

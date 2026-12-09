@@ -397,3 +397,25 @@ test('a fitted column narrower than its content wraps its code between words, no
     }
   }
 })
+
+test('a first column that wraps wraps a long change too, each pill inside its cell', async ({page: target}) => {
+  await target.setContent(await tablePage())
+  for (const width of [1280, 390]) {
+    await target.setViewportSize({width, height: 900})
+    await target.evaluate(() => globalThis.showTable({diff: true, progress: 1, emphasis: 1, headed: true}))
+    const change = target.locator('.pk-table-first .pk-value-change').first()
+    await expect(change).toBeVisible()
+    const measured = await change.evaluate(element => {
+      const cell = element.closest('.pk-table-cell')?.getBoundingClientRect()
+      const pills = [...element.querySelectorAll('.pk-change-pill')].map(pill => pill.getBoundingClientRect())
+      return {
+        wraps: getComputedStyle(element).flexWrap,
+        outside: pills.filter(pill => cell !== undefined && pill.right > cell.right + 0.5).length,
+        lines: new Set(pills.map(pill => Math.round(pill.top))).size,
+      }
+    })
+    expect(measured, `${width}px`).toMatchObject({wraps: 'wrap', outside: 0})
+    // Too long for one line beside each other at the column's least width: the new value takes a line of its own.
+    if (width === 390) expect(measured.lines, `${width}px`).toBe(2)
+  }
+})

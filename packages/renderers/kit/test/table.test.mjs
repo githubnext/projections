@@ -330,7 +330,7 @@ test("a wrapping column's changed value is drawn whole in the diff; another colu
     after: {name: 'a', options: long},
     status: 'modified',
   }
-  // The text a cell shows: its tooltips (which hold a cut value whole) and markup left out.
+  // What a cell shows, its tooltips (which hold a cut value whole) left out; a word drawn breaks between its parts.
   const draw = wrap =>
     renderToStaticMarkup(
       createElement(DataTable, {
@@ -344,8 +344,8 @@ test("a wrapping column's changed value is drawn whole in the diff; another colu
         diff: true,
         emphasis: () => 1,
       }),
-    ).replaceAll(/<[^>]*>/gu, '')
-  assert.match(draw(true), /HealthCheckRetryOnTransientFailure/u)
-  assert.doesNotMatch(draw(false), /HealthCheckRetryOnTransientFailure/u)
+    ).replaceAll(/ title="[^"]*"/gu, '')
+  assert.match(draw(true), /Transient/u)
+  assert.doesNotMatch(draw(false), /Transient/u)
   assert.match(draw(false), /…/u)
 })

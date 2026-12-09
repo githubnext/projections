@@ -4,7 +4,7 @@ import type {Extraction, Json} from './types.js'
 import {selectTypeScript} from './compiler.js'
 import {loadTypeScript, startDirectory} from './toolchain.js'
 import {code, inputs} from './typescript/model.js'
-import {AddsNothingAlone, projectFor} from './typescript/project.js'
+import {AddsNothingAlone, foundPackage, projectFor} from './typescript/project.js'
 import {extraction, type ExtractorContext} from './shared.js'
 import {publicApi} from './typescript/api.js'
 
@@ -20,7 +20,12 @@ export async function collectTypeScript(context: ExtractorContext): Promise<Warn
   const start = startDirectory(context.toolchain, typeof configured === 'string' ? path.posix.dirname(configured) : undefined)
   selectTypeScript(loadTypeScript(context.toolchain, start, collector).ts)
   try {
-    return publicApi(await projectFor(context))
+    const project = await projectFor(context)
+    const result = publicApi(project)
+    if (context.only === undefined) return result
+    // Read alone, it says which packages it read, so the native CLI can hold the group to one directory per name.
+    const packages = project.packages.filter(foundPackage).map(({name, directory}) => ({name, directory}))
+    return {...result, metadata: {...result.metadata, packages}}
   } catch (error) {
     // A tsconfig of a group read alone that holds none of its API adds nothing to it.
     if (error instanceof AddsNothingAlone) return extraction('api/v0', [], [], {ecosystem: 'typescript'})

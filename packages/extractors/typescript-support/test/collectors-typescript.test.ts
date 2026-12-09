@@ -1324,6 +1324,17 @@ test("`--only` reads one of a group's tsconfigs with the entry points it owns in
   // A tsconfig the entry points don't reach adds nothing, as in the group.
   assert.deepEqual(await labels('packages/c/tsconfig.json'), [])
   await assert.rejects(collectTypeScript({...context, only: 'packages/d/tsconfig.json'}), /is not one of the definition's/u)
+  // Read alone, it names the packages it read.
+  assert.deepEqual((await collectTypeScript({...context, only: 'packages/a/tsconfig.json'})).metadata?.packages, [
+    {name: '@acme/a', directory: 'packages/a'},
+  ])
+  // Entry points no package manifest holds are the repository root's API, read alone as together.
+  const rootless = structuredClone(context)
+  rootless.files = rootless.files.filter(file => !file.endsWith('package.json'))
+  assert.deepEqual(
+    (await collectTypeScript({...rootless, only: 'packages/a/tsconfig.json'})).entities.map(entity => entity.label),
+    ['alpha'],
+  )
   // One map is one package's API: one naming two tsconfigs' sources can't be read apart.
   const spanning = structuredClone(context)
   spanning.input.projection.definition.inputs = {

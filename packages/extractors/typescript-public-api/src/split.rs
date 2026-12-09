@@ -61,8 +61,9 @@ fn grouped(request: &Value) -> Vec<&str> {
 
 /// The packages' extractions as one: every entity and relationship once (packages read alone may each report one
 /// they share, such as a declaration two re-export), in ID order, and the first's metadata with every package's
-/// limitations, saying how it was read. Two that report the same ID differently fail, as their conflicting exports
-/// would read together: the group's checks span its packages, so one read alone can't make them.
+/// limitations, saying how it was read, and every package's warnings. Two that report the same ID differently, or two
+/// packages of one name in different directories, fail, as they would read together: the group's checks span its
+/// packages, so one read alone can't make them.
 fn merge(extractions: Vec<Value>) -> Result<Value> {
     let mut merged = extractions.first().cloned().unwrap_or_else(|| json!({}));
     for collection in ["entities", "relationships"] {
@@ -84,6 +85,43 @@ fn merge(extractions: Vec<Value>) -> Result<Value> {
             }
         }
         merged[collection] = json!(items.into_values().collect::<Vec<_>>());
+    }
+    // Each package's name names one directory, as it must read together (`metadata.packages`, from the helper's `--only`).
+    let mut directories: BTreeMap<String, Value> = BTreeMap::new();
+    for package in extractions
+        .iter()
+        .flat_map(|extraction| extraction["metadata"]["packages"].as_array().cloned().unwrap_or_default())
+    {
+        let name = package["name"].as_str().unwrap_or_default().to_owned();
+        match directories.get(&name) {
+            Some(directory) if *directory != package["directory"] => bail!(
+                "The TypeScript program ran out of memory read together, and its packages read alone include two named {name}: \
+                 read together, package names must be unique. Give each package its own definition"
+            ),
+            Some(_) => {}
+            None => {
+                directories.insert(name, package["directory"].clone());
+            }
+        }
+    }
+    if let Some(metadata) = merged["metadata"].as_object_mut() {
+        metadata.remove("packages");
+    }
+    // Every package's warnings, each once.
+    let mut warnings: Vec<Value> = Vec::new();
+    for warning in extractions
+        .iter()
+        .flat_map(|extraction| extraction["warnings"].as_array().cloned().unwrap_or_default())
+    {
+        if !warnings.contains(&warning) {
+            warnings.push(warning);
+        }
+    }
+    if let Some(object) = merged.as_object_mut() {
+        object.remove("warnings");
+        if !warnings.is_empty() {
+            object.insert("warnings".to_owned(), json!(warnings));
+        }
     }
     let mut limitations: Vec<Value> = Vec::new();
     for limitation in extractions
@@ -188,6 +226,31 @@ mod tests {
             format!("{error:#}").contains("disagree about ts-api:@acme/sdk:.:Client"),
             "{error:#}"
         );
+    }
+
+    #[test]
+    fn packages_of_one_name_in_two_directories_fail_and_warnings_are_kept() {
+        let grouped = request(json!({"tsconfigs": ["packages/a/tsconfig.json", "packages/b/tsconfig.json"]}));
+        let read = |id: &str, directory: &str, warning: &str| {
+            json!({"protocolVersion": 0, "schema": "api/v0", "relationships": [], "warnings": [{"code": warning}],
+                "entities": [{"id": id, "kind": "export"}],
+                "metadata": {"packages": [{"name": "example", "directory": directory}]}})
+        };
+        let error = collect_grouped(&grouped, |only| match only {
+            None => Err(anyhow::Error::new(OutOfMemory)),
+            Some("packages/a/tsconfig.json") => Ok(read("ts-api:example:.:one", "packages/a", "first")),
+            Some(_) => Ok(read("ts-api:example:.:two", "packages/b", "second")),
+        })
+        .unwrap_err();
+        assert!(format!("{error:#}").contains("two named example"), "{error:#}");
+        let merged = collect_grouped(&grouped, |only| match only {
+            None => Err(anyhow::Error::new(OutOfMemory)),
+            Some("packages/a/tsconfig.json") => Ok(read("ts-api:example:.:one", "packages/a", "first")),
+            Some(_) => Ok(read("ts-api:other:.:two", "packages/a", "second")),
+        })
+        .unwrap();
+        assert_eq!(merged["warnings"], json!([{"code": "first"}, {"code": "second"}]));
+        assert!(merged["metadata"].get("packages").is_none());
     }
 
     #[test]

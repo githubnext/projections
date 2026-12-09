@@ -2,7 +2,7 @@ import path from 'node:path'
 import type ts from 'typescript'
 import {containedPath, sourcePath, type ExtractorContext} from '../shared.js'
 import {compareIds} from '../values.js'
-import {code, entryMappings, inputs, native, slash, sourceExtension, strings, type Project} from './model.js'
+import {code, entryMappings, inputs, native, slash, sourceExtension, strings, type Package, type Project} from './model.js'
 import {SourceFiles} from './files.js'
 import {createHosts, readLibraries} from './hosts.js'
 import {apiPackages} from './packages.js'
@@ -134,6 +134,9 @@ function programSources(files: SourceFiles, programs: Project['programs']): Proj
   return sources.toSorted((a, b) => compareIds(a.source.fileName, b.source.fileName))
 }
 
+/** Whether an API package was found in the repository, rather than being the stand-in for its root (`apiPackages`). */
+export const foundPackage = (pkg: Package): boolean => pkg.directory !== '' || Object.keys(pkg.manifest).length > 0
+
 /**
  * A tsconfig read alone (`--only`) that adds nothing to the group: it owns none of the definition's entry points, or
  * its programs hold none of the group's API packages.
@@ -197,10 +200,9 @@ export async function projectFor(requested: ExtractorContext): Promise<Project> 
   const {programs, errors, roots} = await buildPrograms(files, hosts, configs, entryFiles, owners, adopt, requested.only)
   // The group's packages, chosen from all its roots, of those the programs built own.
   const packages = apiPackages(files, programs, entryFiles, configs, roots)
-  // Only the API packages found, not the stand-in for the repository root `apiPackages` adds when none is its root.
-  if (requested.only !== undefined && !packages.some(pkg => pkg.directory !== '' || Object.keys(pkg.manifest).length > 0)) {
-    throw new AddsNothingAlone()
-  }
+  // Without entry points, the API packages found, not the stand-in for the repository root `apiPackages` adds when none
+  // is its root; with them, the stand-in may hold their API.
+  if (requested.only !== undefined && !entryFiles.length && !packages.some(foundPackage)) throw new AddsNothingAlone()
   return {
     context,
     root,

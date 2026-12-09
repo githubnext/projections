@@ -321,3 +321,31 @@ test("a cell's own text is a label; a column's rendered content keeps its own li
   assert.match(markup, /<span class="pk-table-text"><div class="owner">/u)
   assert.match(markup, /<span class="pk-table-reserve-other" aria-hidden="true"><div class="owner">/u)
 })
+
+test("a wrapping column's changed value is drawn whole in the diff; another column cuts a long one", () => {
+  const long = 'HealthCheckCreateSecretWhenNotFound, HealthCheckCreateQueueWhenNotFound, HealthCheckRetryOnTransientFailure'
+  const row = {
+    id: 'a',
+    before: {name: 'a', options: 'HealthCheckCreateSecretWhenNotFound'},
+    after: {name: 'a', options: long},
+    status: 'modified',
+  }
+  // The text a cell shows: its tooltips (which hold a cut value whole) and markup left out.
+  const draw = wrap =>
+    renderToStaticMarkup(
+      createElement(DataTable, {
+        label: 'Options',
+        columns: [
+          {id: 'name', label: 'Name', value: item => item.name},
+          {id: 'options', label: 'Options', value: item => item.options, ...(wrap ? {wrap: true} : {})},
+        ],
+        rows: [row],
+        comparing: true,
+        diff: true,
+        emphasis: () => 1,
+      }),
+    ).replaceAll(/<[^>]*>/gu, '')
+  assert.match(draw(true), /HealthCheckRetryOnTransientFailure/u)
+  assert.doesNotMatch(draw(false), /HealthCheckRetryOnTransientFailure/u)
+  assert.match(draw(false), /…/u)
+})

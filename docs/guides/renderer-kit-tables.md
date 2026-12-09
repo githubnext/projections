@@ -75,4 +75,6 @@ export function View(props: RendererProps) {
   has to spare, at least `--pk-table-wrap-min` (12rem), and its cells wrap there
   between items and words. The table is as wide as its frame rather than its
   widest line, so the columns after it stay in view. Other `fill` columns fit
-  their content beside it.
+  their content beside it. In the diff, a changed value there is drawn whole,
+  old and new, where other columns cut a long one with an ellipsis (its whole
+  value in the tooltip).

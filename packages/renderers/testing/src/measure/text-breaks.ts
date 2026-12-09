@@ -101,15 +101,20 @@ function characterBox(range: Range, node: Text, offset: number): DOMRect | undef
   return box.width || box.height ? box : undefined
 }
 
-/** HTML text whose lines break only between words: identifiers, and the items of the kit's `ValueList`. */
-const wrapped = `[${identifierAttribute}], .pk-value-item`
-const valueItem = '.pk-value-item'
+/**
+ * The items of a list, each its own value, between which a line may break with no space: a kit `ValueList`'s items,
+ * and a chip's label (a list of chips wraps between its pills, `flex-wrap`, so the last letter of one pill and the
+ * first of the next are never one word).
+ */
+const valueItem = '.pk-value-item, .pk-chip-label'
+/** HTML text whose lines break only between words: identifiers, and list items (`valueItem`). */
+const wrapped = `[${identifierAttribute}], ${valueItem}`
 
 /**
- * Whether an element is read as one value: a `ValueList` item not inside another, or an identifier holding no list
- * items inside no other value read as one. An identifier holding items (a field's value marked as code around its
- * list, whose items each start a line of their own when stacked) isn't, but what it holds is: its items one by one,
- * and an identifier beside them.
+ * Whether an element is read as one value: a list item (`valueItem`) not inside another, or an identifier holding no
+ * list items inside no other value read as one. An identifier holding items (a field's value marked as code around its
+ * list, whose items each start a line of their own when stacked, or wrap between its chips) isn't, but what it holds
+ * is: its items one by one, and an identifier beside them.
  */
 function readAlone(element: Element): boolean {
   if (element.matches(valueItem)) return !element.parentElement?.closest(valueItem)

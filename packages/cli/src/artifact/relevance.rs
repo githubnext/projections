@@ -11,6 +11,8 @@ use super::text;
 const MAX_RELEVANCE: usize = 100;
 /// The most globs a definition's `configuration` lists.
 const MAX_CONFIGURATION: usize = 32;
+/// The longest glob either lists, in characters, as their schemas count them.
+const MAX_GLOB_LENGTH: usize = 1_024;
 
 /// `relevance`: 1–100 distinct globs relative to the project, in their declared order, naming the files whose changes
 /// may change what the projection shows. Leading `../` segments reach beyond a nested project; no other `.` or `..`
@@ -48,7 +50,7 @@ fn project_globs(value: &Value, field: &str, max: usize) -> Result<Value> {
         let glob = text(glob, &format!("{field}[]"))?;
         let mut parts = glob.split('/').skip_while(|part| *part == "..").peekable();
         ensure!(
-            glob.len() <= 1024
+            glob.chars().count() <= MAX_GLOB_LENGTH
                 && !glob.starts_with('/')
                 && !glob.contains(['\\', '\0'])
                 && parts.peek().is_some()
@@ -62,4 +64,18 @@ fn project_globs(value: &Value, field: &str, max: usize) -> Result<Value> {
         ensure!(seen.insert(glob), "{field} lists {glob} twice");
     }
     Ok(value.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::configuration_globs;
+    use serde_json::json;
+
+    #[test]
+    fn a_glob_is_bounded_in_characters_as_its_schema_is() {
+        let unicode = format!("{}*.json", "設定/".repeat(180));
+        assert!(unicode.len() > 1_024 && unicode.chars().count() <= 1_024);
+        assert!(configuration_globs(&json!([unicode])).is_ok());
+        assert!(configuration_globs(&json!(["a".repeat(1_025)])).is_err());
+    }
 }

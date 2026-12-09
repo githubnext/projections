@@ -68,6 +68,12 @@ export const repositorySchemas: RepositorySchema[] = [
     schema: fixtures.ExtractorHelpersSchema,
   },
   {
+    name: 'token-estimates',
+    title: 'Token estimate cases',
+    files: 'packages/schemas/fixtures/token-estimates.json',
+    schema: fixtures.TokenEstimatesSchema,
+  },
+  {
     name: 'missing-input-notices',
     title: 'Missing input notice cases',
     files: 'packages/schemas/fixtures/missing-input-notices.json',

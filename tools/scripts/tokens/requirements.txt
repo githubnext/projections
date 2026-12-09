@@ -1,0 +1,5 @@
+# The calibration environment (calibrate.py makes it under target/tokens-calibration/). Never a dependency of the product.
+tiktoken==0.14.0
+sentencepiece==0.2.2
+numpy>=1.26,<3
+scipy>=1.11,<2

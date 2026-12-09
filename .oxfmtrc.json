@@ -19,6 +19,7 @@
     "packages/comparators/rules/tests/golden/**",
     "**/snapshots/*.json",
     "packages/comparators/rules/language.json",
+    "packages/tokens/weights/**",
     "package-lock.json",
     "eslint-suppressions.json",
     "**/notices/**",

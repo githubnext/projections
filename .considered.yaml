@@ -37,6 +37,8 @@ exclude:
     - 'docs/reference/**'
     - 'docs/agents/**'
     - 'packages/comparators/rules/language.json'
+    # The token estimator's fitted weight tables, written by tools/scripts/tokens/calibrate.py, which is measured.
+    - 'packages/tokens/weights/**'
     - '.github/workflows/release.yml'
     - '.github/ci-rules.schema.json'
     - 'tools/cli/test/ci-plan.cases.schema.json'

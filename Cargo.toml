@@ -9,6 +9,7 @@ members = [
   "packages/comparators/rules/yaml",
   "packages/comparators/rules/editor",
   "packages/comparators/runtime",
+  "packages/tokens",
   "examples/extractors/cargo-features",
 ]
 # The Go extractor SDK is a Go module, not a crate.

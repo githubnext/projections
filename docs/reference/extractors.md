@@ -433,7 +433,7 @@ A definition to start from:
 
 ## `bundler-dependencies`
 
-**Bundler dependencies.** The gems a Gemfile.lock locks, what each depends on and which the Gemfile declares. See [its page](../builtins/extractors/bundler-dependencies.md).
+**Bundler dependencies.** The gems a Gemfile.lock locks, what each depends on and which the Gemfile declares; for a gem that tracks no lockfile, what its gemspec declares. See [its page](../builtins/extractors/bundler-dependencies.md).
 
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
@@ -442,7 +442,8 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
-| `lockfile` | Repository-relative Gemfile.lock or gems.locked; default Gemfile.lock, or gems.locked when only it exists. |
+| `gemspec` | Repository-relative .gemspec file, read when the lockfile isn't tracked; default the one .gemspec file beside the lockfile. |
+| `lockfile` | Repository-relative Gemfile.lock or gems.locked; default Gemfile.lock, or gems.locked when only it exists, beside the gemspec when one is named. |
 
 A definition to start from:
 

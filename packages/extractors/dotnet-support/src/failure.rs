@@ -84,8 +84,12 @@ fn errors(said: &str) -> Vec<Error> {
         .collect()
 }
 
-/// An MSBuild error line, parsed; `None` for any other line.
+/// An MSBuild error line, parsed; `None` for any other line, a warning that quotes an error (`warning : error: …`)
+/// included: a line is what its first marker says it is ([`crate::output::kind`]).
 fn parse(line: &str) -> Option<Error> {
+    if crate::output::kind(line) != crate::output::Kind::Error {
+        return None;
+    }
     let (line, project) = match line.strip_suffix(']').and_then(|rest| rest.rsplit_once(" [")) {
         Some((rest, project)) => (rest.trim_end(), Some(project.to_owned())),
         None => (line, None),
@@ -187,6 +191,10 @@ error MSB1009: Project file does not exist.
         assert!(!found[1].message.contains("secret"), "{}", found[1].message);
         assert_eq!((found[2].path.as_deref(), found[2].code.as_deref()), (None, Some("MSB1009")));
         assert_eq!(parse("Build FAILED."), None);
+        assert_eq!(
+            parse("App.csproj(8,5): warning : error: optional generator unavailable [App.csproj]"),
+            None
+        );
     }
 
     #[test]

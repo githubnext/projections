@@ -174,14 +174,14 @@ pub(crate) fn errors_first(output: &str) -> Option<String> {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Kind {
+pub(crate) enum Kind {
     Error,
     Warning,
     Other,
 }
 
 /// Whether a line reports an error, a warning or neither, by the first marker it has.
-fn kind(line: &str) -> Kind {
+pub(crate) fn kind(line: &str) -> Kind {
     match (marker(line, "error"), marker(line, "warning")) {
         (Some(error), Some(warning)) if warning < error => Kind::Warning,
         (Some(_), _) => Kind::Error,

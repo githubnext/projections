@@ -152,7 +152,12 @@ an `enforcement` level (`required` or `advisory`), exactly one body and optional
 - **`must`** takes `select`, `expression` and `message`, both CEL. Each item is
   `item`; for a relationship, `from` and `to` are its ends. `entity(id)` looks
   up any entity (`null` when there is none), and `prose.code` and `prose.escape`
-  format messages as comparator messages do.
+  format messages as comparator messages do. Many extractors leave out a `data`
+  field whose list or object is empty (`openapi-spec`'s `attributes` and `tags`,
+  say), and reading an absent field is an error ("No such key"), not `false`:
+  read one that may be absent with `has(item.data.tags) && …` or an optional,
+  `item.data.?tags.orValue([])`. Rule tests catch the difference (see
+  [Rule tests](#rule-tests)).
 - **`no-cycles`** reports each strongly connected component of more than one
   entity, and each entity related to itself.
 - **`same-value`** takes `select` and `field`, and reports the distinct values
@@ -324,6 +329,11 @@ cases:
   `{entities: {<kind>: {fields: {data.<field>: partial}}}}`. Anything it doesn't
   name is complete.
 - Cases evaluate rules without their exceptions.
+- A case whose items hold an empty list or object directly in `data` is also
+  evaluated with those fields left out, as extractors that omit empty
+  collections write it, and fails unless each rule finds the same outcome and
+  violations both ways. So a case written with `attributes: []` can't pass a
+  rule that errors on the real extraction.
 
 Across its cases, every rule must report at least one violation, and have a
 **conforming witness**: an item it judges and doesn't report (two or more

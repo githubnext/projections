@@ -107,7 +107,10 @@ Every violation is listed by its keys, so a rule that fires too often fails as
 surely as one that never fires. Across its cases, every rule must report a
 violation and have a **conforming witness**: an item it judges and doesn't
 report, or, for `never` and `no-cycles`, a passing case whose selectors match
-entities. A rule that passes only because it selects nothing is caught.
+entities. A rule that passes only because it selects nothing is caught. A case
+that writes an empty list or object in `data` (`tags: []`) must also find the
+same with that field left out, as many extractors write it, so a `must` that
+reads `item.data.tags` without `has()` is caught too.
 
 `projections check -p <id> --no-render` runs the tests (the "Rule tests" step)
 and enforces the rules on the working tree (the "Structural rules" step).

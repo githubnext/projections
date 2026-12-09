@@ -400,3 +400,60 @@ rules:
         .unwrap();
     assert_eq!(rule(&report, "versioned")["witnessed"], true);
 }
+
+/// Many extractors leave out an empty list (`openapi-spec`'s `data.attributes`), so a case that writes `[]` must find
+/// the same with the field absent: an unguarded `exists` errors there with "No such key".
+#[test]
+fn a_case_must_find_the_same_with_its_empty_lists_left_out() {
+    let rules = |expression: &str| {
+        format!(
+            r#"
+format: projections.rules
+version: 0
+rules:
+  - id: secured
+    description: d
+    enforcement: required
+    must: {{select: {{kind: operation}}, expression: '{expression}', message: item.id}}
+"#
+        )
+    };
+    let operations = extraction(
+        vec![
+            entity("open", "operation", json!({"attributes": []})),
+            entity(
+                "closed",
+                "operation",
+                json!({"attributes": [{"name": "security", "value": "oauth"}]}),
+            ),
+        ],
+        vec![],
+    );
+    let expected = json!({"outcome": "violation", "violations": [{"entity": "open"}]});
+    let report = |expression: &str| {
+        Rules::from_yaml(&rules(expression))
+            .unwrap()
+            .test(&tests(&case("secured", &operations, &expected)))
+            .unwrap()
+    };
+
+    let unguarded = report("item.data.attributes.exists(a, a.name == \"security\")");
+    assert_eq!(unguarded["ok"], false, "{unguarded:#}");
+    let failures = unguarded["cases"][0]["failures"].as_array().unwrap();
+    assert_eq!(failures.len(), 1, "{failures:#?}");
+    let failure = failures[0].as_str().unwrap();
+    assert!(
+        failure.starts_with("secured: with `data.attributes` of `open` left out"),
+        "{failure}"
+    );
+    assert!(failure.contains("the outcome is error"), "{failure}");
+    assert!(failure.contains("No such key"), "{failure}");
+
+    for guarded in [
+        "has(item.data.attributes) && item.data.attributes.exists(a, a.name == \"security\")",
+        "item.data.?attributes.orValue([]).exists(a, a.name == \"security\")",
+    ] {
+        let report = report(guarded);
+        assert_eq!(report["ok"], true, "{guarded}: {report:#}");
+    }
+}

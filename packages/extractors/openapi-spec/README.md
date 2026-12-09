@@ -84,7 +84,7 @@ Swagger 2.0 and OpenAPI 3.x read alike: `definitions` are schemas as
   Responses are listed by status code, ranges (`5XX`) then `default` after
   numbers, each with its content's type. `deprecated` precedes a deprecated
   operation or parameter. Data: `signature`, `method`, `path`, `operationId`,
-  `tags` and `attributes` (see below).
+  `tags` and `attributes` (see below), each left out when it would be empty.
 
 - `webhook`: an OpenAPI 3.1 webhook, as an operation, identified by its name and
   method, `webhook:newPet POST`, with `webhook` in place of `path`.
@@ -135,7 +135,7 @@ parameter by its location and name, `header X-Request-ID format`, a body member,
 `body.file format`, a media type when there are several,
 `body.text/plain pattern`, a composition member, `oneOf[1] pattern`, or
 `not pattern`), which the api renderer draws muted so a changed pattern doesn't
-outweigh its row.
+outweigh its row. A declaration without attributes has no `data.attributes`.
 
 Types are written as type expressions: a reference is the schema's name;
 validation keywords follow the type, `string(maxLength: 36)` (`format` and

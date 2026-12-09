@@ -190,12 +190,21 @@ const oneLine = value => collapsed(unmention(value))
 const escaped = text => text.replaceAll(/[\\\x60*_{}[\]<>()#+!|~]/gu, '\\$&').replaceAll('&', '&amp;')
 /** Inline Markdown text. */
 const plain = value => escaped(oneLine(value))
+/** Prose spans with each run of adjacent code spans joined into one. */
+const joinedCode = spans =>
+  spans.reduce((joined, span) => {
+    const last = joined.at(-1)
+    if (last?.code && span.code) last.text += span.text
+    else joined.push({...span})
+    return joined
+  }, [])
 /**
  * Prose (text the CLI writes, which marks inline code with backticks) as inline Markdown: its code as code spans, the
- * rest escaped as `plain` escapes it, so the backticks format code rather than show.
+ * rest escaped as `plain` escapes it, so the backticks format code rather than show. Adjacent code runs become one
+ * span: two spans side by side would run their fences together, and a backtick inside one could close the other.
  */
 const prose = value =>
-  proseSpans(collapsed(value))
+  joinedCode(proseSpans(collapsed(value)))
     .map(span => (span.code ? code(span.text) : escaped(unmention(span.text))))
     .join('')
 /** HTML text, for <summary>. */

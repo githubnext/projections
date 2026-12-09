@@ -1274,6 +1274,7 @@ test("the summary formats the CLI's prose as Markdown: code spans stay code, and
             rejectedBy: {exception: '/rules/0/exceptions/1', why: 'it names `reports` *only* via `build`'},
           }),
           violation('`a \\` b` is <b>not</b> [a link](https://x.invalid) and `unclosed'),
+          violation('`a``b \\` [click](https://example.invalid)` next'),
           violation('`@acme/api` depends on `@acme/db` (packages-follow-layers).', {
             exception: '/rules/0/exceptions/0',
             reason: 'Uses `db` *for now*',
@@ -1315,6 +1316,8 @@ test("the summary formats the CLI's prose as Markdown: code spans stay code, and
     line('@\u2060acme/db'),
     '  - \x60@\u2060acme/api\x60 depends on \x60@\u2060acme/db\x60 \\(packages-follow-layers\\). (Uses \\\x60db\\\x60 \\*for now\\*)',
   )
+  // Adjacent code runs are one span, so a backtick inside one can't close the other and expose a link.
+  assert.equal(line('click'), '    - \x60\x60ab \x60 [click](https://example.invalid)\x60\x60 next')
   assert.equal(line('re-record'), '  - Recorded with \x60cargo-dependencies\x60 1; re-record them.')
   assert.equal(line("couldn't be enforced"), "- ❌ \x60flags\x60: the rules couldn't be enforced: \x60flags.rules.yaml\x60 is invalid")
   assert.equal(line('RUNNER_ERROR'), '- \x60RUNNER_ERROR\x60: Missing \x60flags.yaml\x60')

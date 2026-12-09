@@ -106,12 +106,14 @@ impl Runner {
         Ok(file(examined)? == file(program)?)
     }
 
-    /// Where the working tree's own prepare runs are recorded.
+    /// Where the working tree's own prepare runs are recorded: by its checkout, not its repository, since what they
+    /// install or build is in that checkout alone, not in the repository's other linked worktrees.
     pub(super) fn working_records(&self) -> Result<crate::environment::Records> {
+        let checkout = projections_extractor_sdk::canonical(&self.repository_root()?)?;
         Ok(crate::environment::Records::new(
             self.cache_base()?
                 .join("prepared")
-                .join(crate::extraction_cache::repository_name(&self.common_directory()?)),
+                .join(crate::extraction_cache::repository_name(&checkout)),
         ))
     }
 

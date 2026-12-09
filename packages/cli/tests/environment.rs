@@ -418,6 +418,30 @@ fn a_clean_head_whose_working_tree_is_prepared_is_read_in_place() {
     let document = runner.show("probe", "HEAD", None).unwrap();
     assert_eq!(document["provenance"]["execution"]["source"], "local-in-place", "{document}");
     assert_eq!(runs(path), 1, "prepared once, in the working tree");
+    // Another worktree of the repository, clean at the same commit, holds nothing the first one prepared.
+    let linked = tempfile::tempdir().unwrap();
+    let worktree = linked.path().join("linked");
+    git(
+        path,
+        &["worktree", "add", "--quiet", "--detach", &worktree.to_string_lossy(), "HEAD"],
+    );
+    let document = Runner::new(worktree.clone(), true)
+        .with_executable(env!("CARGO_BIN_EXE_projections"))
+        .with_cache_base(repository.cache.path())
+        .with_workspace(Some(Strategy::Worktree))
+        .with_variables(BTreeMap::from([(
+            "PROBE".to_owned(),
+            repository.requests.path().join("request.json").to_string_lossy().into_owned(),
+        )]))
+        .show("probe", "HEAD", None)
+        .unwrap();
+    let execution = &document["provenance"]["execution"];
+    assert_eq!(
+        (&execution["source"], &execution["prepared"][0]["id"]),
+        (&json!("local-workspace"), &json!("install")),
+        "{execution}"
+    );
+    assert_eq!(runs(&worktree), 0, "nothing ran in the linked worktree");
 }
 
 #[test]

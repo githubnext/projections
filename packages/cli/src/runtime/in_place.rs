@@ -56,7 +56,7 @@ impl Runner {
         files_only: bool,
     ) -> Result<Option<Check>> {
         let check = self.in_place(examined)?;
-        if matches!(check, Some(Check::Head { .. })) && self.head_lacks_preparation(program, definition, files_only)? {
+        if matches!(check, Some(Check::Head { .. })) && self.head_lacks_preparation(examined, program, definition, files_only)? {
             return Ok(None);
         }
         Ok(check)
@@ -64,14 +64,14 @@ impl Runner {
 
     /// Whether the clean checkout's `HEAD`, read in place, would lack what a trusted run of `definition` prepares in
     /// any other commit's workspace: the prepare steps its environment (`program`'s) selects aren't all current in the
-    /// working tree, as `projections prepare` records each of them there. Projections never runs prepare steps in the
+    /// working tree, as `projections prepare` records each of them for this checkout. Projections never runs prepare steps in the
     /// working tree, so such a `HEAD` is extracted in a workspace and prepared like every other commit, rather than read
     /// from a checkout nobody prepared, whatever the definition's origin (committed, adopted or a proposal). Not when:
     ///
     /// - the run isn't trusted: no workspace would run the steps either;
     /// - the extractor needs nothing prepared (it only reads files, or its environment selects no steps);
     /// - `--in-place` asked to read the checkout as it is, untracked build output and all.
-    fn head_lacks_preparation(&self, program: &Revision, definition: &Value, files_only: bool) -> Result<bool> {
+    fn head_lacks_preparation(&self, head: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<bool> {
         if !self.trust || files_only || self.in_place_allowed {
             return Ok(false);
         }
@@ -82,8 +82,9 @@ impl Runner {
         if selected.is_empty() {
             return Ok(false);
         }
+        // The clean checkout holds `HEAD`'s files, so their keys are the commit's, from the blobs Git already has.
+        let keys = self.prepare_keys(head, &environment)?;
         // Each selected step's own record, as preparing judges it: a step it doesn't select never makes it stale.
-        let keys = crate::environment::checkout_keys(self, &self.repository_root()?, &environment)?;
         let recorded = self.working_records()?.load();
         Ok(selected
             .iter()

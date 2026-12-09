@@ -573,3 +573,22 @@ test('gaps that meet end to end can be stepped between where they meet', () => {
   const xs = samplePath(routed.d, 0.5).map(point => point.x)
   assert.ok(Math.min(...xs) >= 60 && Math.max(...xs) <= 260, routed.d)
 })
+
+test('in a narrow gap, lanes beside a fixed shaft close up to fit rather than land on it', () => {
+  const gap = {id: 'x:0:1', across: 'x', low: 0, high: 2 * boundaryGutter + 10, from: 0, to: 1000}
+  const centre = (gap.low + gap.high) / 2
+  const run = (from, to, fixed) => ({
+    gap: gap.id,
+    across: 'x',
+    at: centre,
+    from,
+    to,
+    ends: [
+      {along: from, side: 0},
+      {along: to, side: 0},
+    ],
+    ...(fixed ? {fixed} : {}),
+  })
+  const lanes = gapLanes([[run(0, 500, true)], [run(100, 400)], [run(100, 400)]], [gap]).map(lane => lane.get(gap.id))
+  assert.deepEqual(lanes, [undefined, -5, 5])
+})

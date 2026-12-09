@@ -42,3 +42,5 @@ export const alongLimit = 8
  * rounding of a route's arithmetic, not a looseness in the rule.
  */
 export const gapTolerance = 0.01
+/** The closest `gapLanes` packs routes that share a gap beside a port-fixed shaft, before it stops keeping clear of it. */
+export const minimumLaneSpacing = 2

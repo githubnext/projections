@@ -1,6 +1,6 @@
 // Gap centring among routes drawn together: lanes spread evenly about a gap's centre line for runs that share it.
 import {trackSpacing} from '../routes/tracks.js'
-import {boundaryGutter} from './constants.js'
+import {boundaryGutter, minimumLaneSpacing} from './constants.js'
 import {gapCentre, type BoundaryGap, type GapRun, type GapRunEnd} from './gaps.js'
 
 /**
@@ -15,16 +15,8 @@ function crossings(low: GapRun, high: GapRun): number {
   )
 }
 
-/**
- * `count` lane offsets from a gap's centre line, in order across, `spacing` apart (or closer where the `room` between
- * its gutters is narrower): spread evenly about the centre where no shaft is `taken`; otherwise on the half-spacing
- * steps nearest the centre that keep `spacing` from every taken line and stay in the room.
- */
-export function laneOffsets(count: number, taken: readonly number[], room: number, spacing: number): number[] {
-  if (!taken.length) {
-    const step = count > 1 ? Math.min(spacing, room / (count - 1)) : 0
-    return Array.from({length: count}, (_, position) => (position - (count - 1) / 2) * step)
-  }
+/** Lane offsets clear of the `taken` lines at one spacing: the half-spacing steps nearest the centre, in the room. */
+function clearOffsets(count: number, taken: readonly number[], room: number, spacing: number): number[] {
   const half = spacing / 2
   const reach = Math.floor(room / 2 / half)
   const candidates = Array.from({length: 2 * reach + 1}, (_, index) => (index - reach) * half).toSorted(
@@ -36,6 +28,25 @@ export function laneOffsets(count: number, taken: readonly number[], room: numbe
     if ([...taken, ...chosen].every(line => Math.abs(line - offset) >= spacing)) chosen.push(offset)
   }
   return chosen.toSorted((a, b) => a - b)
+}
+
+/**
+ * `count` lane offsets from a gap's centre line, in order across, `spacing` apart (or closer where the `room` between
+ * its gutters is narrower): spread evenly about the centre where no shaft is `taken`; otherwise on the half-spacing
+ * steps nearest the centre that keep the spacing from every taken line, the spacing halved until they all fit, down to
+ * `minimumLaneSpacing`. Where even that can't fit them, they are spread evenly over the room, taken lines or not.
+ */
+export function laneOffsets(count: number, taken: readonly number[], room: number, spacing: number): number[] {
+  const even = () => {
+    const step = count > 1 ? Math.min(spacing, room / (count - 1)) : 0
+    return Array.from({length: count}, (_, position) => (position - (count - 1) / 2) * step)
+  }
+  if (!taken.length) return even()
+  for (let gap = spacing; gap >= minimumLaneSpacing; gap /= 2) {
+    const offsets = clearOffsets(count, taken, room, gap)
+    if (offsets.length === count) return offsets
+  }
+  return even()
 }
 
 /**

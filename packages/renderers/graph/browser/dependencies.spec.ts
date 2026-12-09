@@ -20,6 +20,10 @@ test('dependency graphs lay out left to right, roots first, with transitive pack
   await expect(frame.locator('[data-entity-id="workspace:@shop/api"]')).toBeVisible()
   await expect(frame.locator('[data-entity-id="package:express"]')).toBeVisible()
   await expect(frame.locator('[data-entity-id="package:body-parser"]')).toHaveCount(0)
+  // A relationship is named by its ends and kind, then its own label (a version range), never by the range alone.
+  await expect(
+    frame.getByRole('button', {name: 'Inspect relationship @shop/api → express (dependencies), 5.1.0', exact: true}),
+  ).toHaveCount(1)
   const summary = frame.locator('[data-graph-synthetic="transitive:package:express"]')
   await expect(summary).toContainText(/\d+ more packages/u)
   await expect(summary).toHaveAttribute('aria-label', /^Show \d+ transitive packages of express$/u)

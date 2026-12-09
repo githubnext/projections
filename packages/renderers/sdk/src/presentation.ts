@@ -102,6 +102,28 @@ export function relationshipLabel(
   entityLabel?: (id: string) => string | undefined,
 ): string {
   if (relationship.label) return relationship.label
+  return relationshipEnds(relationship, entityLabel)
+}
+
+/**
+ * A relationship's accessible name: always its endpoints and kind, as `relationshipLabel` writes them without a
+ * label, then its own `label` when it has one, for example "api → serde (depends), ^1.0". A relationship's own label
+ * (a version range such as `*`, a port) rarely says what it connects, so a control named by it alone reads
+ * "Inspect relationship *".
+ */
+export function relationshipName(
+  relationship: Pick<Relationship, 'from' | 'to' | 'kind' | 'label'>,
+  entityLabel?: (id: string) => string | undefined,
+): string {
+  const ends = relationshipEnds(relationship, entityLabel)
+  return relationship.label ? `${ends}, ${relationship.label}` : ends
+}
+
+/** A relationship's endpoints' labels joined by an arrow, with its kind when the kind says something. */
+function relationshipEnds(
+  relationship: Pick<Relationship, 'from' | 'to' | 'kind'>,
+  entityLabel?: (id: string) => string | undefined,
+): string {
   const endpoint = (id: string) => entityLabel?.(id) ?? id
   // Callers outside an extraction the engine checked may leave out the kind or a label.
   const kind = (relationship as {kind?: string}).kind?.trim() ?? ''

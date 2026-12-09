@@ -1232,6 +1232,17 @@ something, for example "api → queue (publishes)". `entityLabel` looks up an
 entity's label in the extraction the relationship comes from; endpoints it
 doesn't know show their IDs.
 
+### `relationshipName`
+
+```ts
+relationshipName(relationship: Pick<Relationship, "from" | "kind" | "label" | "to">, entityLabel?: (id: string) => string | undefined): string
+```
+
+A relationship's accessible name: always its endpoints and kind, as `relationshipLabel` writes them without a
+label, then its own `label` when it has one, for example "api → serde (depends), ^1.0". A relationship's own label
+(a version range such as `*`, a port) rarely says what it connects, so a control named by it alone reads
+"Inspect relationship *".
+
 ### `reviewSentence`
 
 ```ts

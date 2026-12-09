@@ -602,7 +602,9 @@ mod tests {
         // A definition may give a cold toolchain longer than any default, up to an hour.
         let go = json!({"id":"go","extractor":"go-public-api","execution":{"timeoutMs": MAX_TIMEOUT_MS}});
         assert_eq!(timeout_ms(&go), 3_600_000);
-        assert_eq!(timeout_ms(&json!({"id":"go","extractor":"go-public-api"})), 240_000);
+        // Sized for a cold cache on a 2-vCPU runner, a first run's.
+        assert_eq!(timeout_ms(&json!({"id":"go","extractor":"go-public-api"})), 600_000);
+        assert_eq!(timeout_ms(&json!({"id":"deps","extractor":"nuget-dependencies"})), 420_000);
         assert_eq!(timeout_text(30_000), "30 s");
         assert_eq!(timeout_text(180_000), "3 min");
         assert_eq!(timeout_text(150_000), "2 min 30 s");

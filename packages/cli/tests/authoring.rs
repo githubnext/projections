@@ -1056,7 +1056,7 @@ fn a_go_public_api_proposal_grants_home_so_go_finds_its_module_cache() {
     // Type-checking with a cold build cache outlasts the static 30 s: the extractor's own default gives it longer, and
     // explore shows it without writing it into the definition.
     assert!(go["definition"]["execution"]["timeoutMs"].is_null(), "{go}");
-    assert_eq!(go["timeoutMs"], 240000);
+    assert_eq!(go["timeoutMs"], 600000);
     succeed(cli(root, &["adopt", "go-public-api", "--bookmarks", "0"]));
     let written: Value = serde_json::from_str(&fs::read_to_string(root.join(".github/projections/go-public-api.json")).unwrap()).unwrap();
     assert_eq!(written["execution"]["environment"], grants);

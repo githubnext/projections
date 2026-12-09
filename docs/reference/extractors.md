@@ -194,7 +194,7 @@ A definition to start from:
 - Schema: `api/v0`
 - Default renderer: `api`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
-- Default timeout: 4 minutes (`execution.timeoutMs` 240000)
+- Default timeout: 10 minutes (`execution.timeoutMs` 600000)
 
 | Input | Meaning |
 |---|---|
@@ -367,7 +367,7 @@ A definition to start from:
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
-- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
+- Default timeout: 7 minutes (`execution.timeoutMs` 420000)
 
 | Input | Meaning |
 |---|---|

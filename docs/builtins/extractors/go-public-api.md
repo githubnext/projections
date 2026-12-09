@@ -13,7 +13,7 @@ importers and whether any change breaks compatibility.
 - Drawn by default with: [`api`](../renderers/api.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
-- Default timeout: 4 minutes (`execution.timeoutMs` 240000)
+- Default timeout: 10 minutes (`execution.timeoutMs` 600000)
 - Suggested when the repository has: `go.mod`, `**/go.mod`
 
 <!-- end generated: facts -->

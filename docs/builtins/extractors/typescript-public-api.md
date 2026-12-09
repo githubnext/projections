@@ -185,13 +185,17 @@ bodies are omitted; classes with private members are marked for nominal
 comparison without exposing those fields.
 
 Exported types, declaration-file types, and types declared in another package
-(such as a sibling workspace package) appear by name in signatures. Unexported
-types declared in your package expand in full up to 320 characters so their
-changes still show; longer ones use their name instead. Recursive types refer
-back to themselves by name. A module's, class's or enum's own type is written
-`typeof` it, such as `typeof globalThis`, never expanded. Members keyed by a
-symbol appear as that symbol, such as `[ Symbol . iterator ]`. Members read as
-their declarations do: `flag?: boolean`, `run?: () => void` and
+(such as a sibling workspace package) appear by name in signatures, at any
+depth: an alias for a union stays named inside another union
+(`JSXElementConstructor<any> | string`). Type arguments the source leaves to
+their defaults are left out too, so `children: React.ReactElement` reads
+`children: ReactElement`, not React's defaults written out. Unexported types
+declared in your package expand in full up to 320 characters so their changes
+still show; longer ones use their name instead. Recursive types refer back to
+themselves by name. A module's, class's or enum's own type is written `typeof`
+it, such as `typeof globalThis`, never expanded. Members keyed by a symbol
+appear as that symbol, such as `[ Symbol . iterator ]`. Members read as their
+declarations do: `flag?: boolean`, `run?: () => void` and
 `handler?(event: string): void`, with the `undefined` an optional member or
 parameter adds left out unless the declaration writes it, and only names that
 aren't identifiers quoted (`"kebab-key": number`). An exported enum reads as its

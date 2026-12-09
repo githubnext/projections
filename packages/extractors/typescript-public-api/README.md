@@ -116,11 +116,18 @@ and structural call/construct signatures. Intersection operands also retain
 checker order because they can compose overloads. Signatures write a type by
 name when it is exported, comes from a declaration file, or is a type alias,
 interface, class or enum declared in another package; an alias names a union or
-intersection too. An unexported type alias, interface, class or enum declared in
-the same package is expanded up to 320 characters so changes to a function's
-internal return interface remain observable; longer expansions are written by
-name. Anonymous object types are expanded. A value's own type is written
-`typeof` it for a module, class or enum (`typeof globalThis`, a class's
+intersection too, at any depth, so a union an alias names stays named inside
+another union (`JSXElementConstructor<any> | string`) rather than spread into
+its constituents. A reference's trailing type arguments equal to their
+parameters' defaults are left out, as the source leaves them out
+(`children: ReactElement`, not
+`ReactElement<unknown, string | JSXElementConstructor<any>>`); one the source
+writes stays, and one a default computes from an earlier parameter other than by
+naming it (`B = Box<A>`) is kept. An unexported type alias, interface, class or
+enum declared in the same package is expanded up to 320 characters so changes to
+a function's internal return interface remain observable; longer expansions are
+written by name. Anonymous object types are expanded. A value's own type is
+written `typeof` it for a module, class or enum (`typeof globalThis`, a class's
 constructor) and expanded for a function or member, never written as the value's
 name. Members keyed by a unique symbol use the symbol (`[ Symbol . iterator ]`)
 rather than the compiler's internal symbol ID, which changes after unrelated

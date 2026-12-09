@@ -683,6 +683,43 @@ test("another package's declared types are named, and unexported ones expand onl
     'log(level: Level): void',
   )
 })
+test('a type is written as the source names it: aliases by name at any depth, default type arguments left out', async t => {
+  const react = `export = React; export as namespace React;
+    declare namespace React {
+      type ReactNode = string | number | boolean | null | undefined | ReactElement;
+      type JSXElementConstructor<P> = ((props: P) => ReactNode | Promise<ReactNode>) | (new (props: P) => Component<any, any>);
+      class Component<P, S> { props: P; state: S }
+      interface ReactElement<P = unknown, T extends string | JSXElementConstructor<any> = string | JSXElementConstructor<any>> { type: T; props: P }
+      interface Pair<A, B = A> { a: A; b: B }
+    }`
+  const state = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'node_modules/@types/react/package.json': JSON.stringify({name: '@types/react', types: 'index.d.ts'}),
+        'node_modules/@types/react/index.d.ts': react,
+        'index.ts': `import type * as React from 'react'
+          export function WithComponentProps({ children }: { children: React.ReactElement }): void {}
+          export function explicit(element: React.ReactElement<{ id: string }>): void {}
+          export function pair(same: React.Pair<string>, other: React.Pair<string, number>): void {}
+          export interface Manifest { errorElement?: React.ReactElement; kind?: React.JSXElementConstructor<any> | string }`,
+      },
+      'typescript-public-api',
+    ),
+  )
+  const signature = (label: string): string =>
+    stringData(
+      state.entities.find(node => node.label === label),
+      'signature',
+    )
+  assert.equal(signature('WithComponentProps'), 'WithComponentProps({ children }: { children: ReactElement }): void')
+  // An argument the source writes stays; one equal to an earlier parameter its default names doesn't.
+  assert.equal(signature('explicit'), 'explicit(element: ReactElement<{ id: string }>): void')
+  assert.equal(signature('pair'), 'pair(same: Pair<string>, other: Pair<string, number>): void')
+  assert.equal(signature('errorElement'), 'errorElement?: ReactElement')
+  // A union an alias names stays named inside another union, rather than being spread into its signatures.
+  assert.equal(signature('kind'), 'kind?: JSXElementConstructor<any> | string')
+})
 test('conditional package exports, wildcard subpaths and types are explicit stable entrypoints', async t => {
   const context = await fixture(
     t,

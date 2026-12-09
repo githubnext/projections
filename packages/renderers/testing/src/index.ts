@@ -3,6 +3,7 @@ export {adviceChecks, allChecks, checkDescriptions, checkTitles, declaredModes, 
 export type {CheckDriver, CheckOptions} from './checks.js'
 export {
   affordanceFailures,
+  cardInsets,
   clickEntity,
   clippedContent,
   contentTop,

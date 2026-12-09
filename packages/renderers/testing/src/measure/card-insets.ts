@@ -83,7 +83,7 @@ function paintedBoxes(card: Element): Extent[] {
   })
 }
 
-/** How much taller than its children a row of cards stretched a card, CSS px: free room no child takes. */
+/** How much taller than its children a row of cards stretched a card, CSS px: free room no child or gap takes. */
 function stretchedBy(card: HTMLElement): number {
   const style = getComputedStyle(card)
   const inner = card.clientHeight - px(style.paddingTop) - px(style.paddingBottom)
@@ -95,7 +95,8 @@ function stretchedBy(card: HTMLElement): number {
     const own = getComputedStyle(child)
     return sum + (child instanceof HTMLElement ? child.offsetHeight : 0) + px(own.marginTop) + px(own.marginBottom)
   }, 0)
-  return Math.max(0, inner - taken)
+  const gaps = Math.max(0, children.length - 1) * px(style.rowGap)
+  return Math.max(0, inner - taken - gaps)
 }
 
 /**

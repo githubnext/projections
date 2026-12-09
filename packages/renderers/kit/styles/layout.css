@@ -318,14 +318,19 @@
   margin-top: var(--projections-space-2);
   padding-inline: var(--projections-space-3);
 }
-.pk .pk-entity-card > :is(.pk-facts:not(.pk-fields), .pk-chips, .pk-value-list):last-child {
+.pk .pk-entity-card > :is(.pk-facts, .pk-chips, .pk-value-list):last-child {
   margin-bottom: var(--pk-card-inset-block);
 }
 /*
- * Relationships that end a card keep its inset below their last line: their rows pad their words by a step inside
- * their tint (`space-1`), so the list keeps the rest.
+ * Relationships that end a card keep its inset below their last line. A row drawn on several lines pads its words by a
+ * step inside its tint (`space-1`, below), so after one the list keeps the rest.
  */
 .pk .pk-entity-card > .pk-relationship-list:last-child {
+  margin-bottom: var(--pk-card-inset-block);
+}
+.pk
+  .pk-entity-card
+  > .pk-relationship-list:last-child:has(> .pk-relationship:last-child > button > .pk-label > :is(div, p, ul, ol, dl, .pk-stack)) {
   margin-bottom: calc(var(--pk-card-inset-block) - var(--projections-space-1));
 }
 /* A card with no body ends at its name: the button keeps the inset below it too. */

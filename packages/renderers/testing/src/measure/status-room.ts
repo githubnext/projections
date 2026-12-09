@@ -1,19 +1,19 @@
 // Room a renderer reserves for change status (probe call `statusRoom`).
-import {describe, visible} from './paint.js'
+import {describe} from './paint.js'
 
 /** What marks reserved room for change status: the kit's footer band, status cell and glyph (`data-change-footer`). */
 const statusRoomSelector = '[data-change-footer]'
 
 /**
- * Every visible element that reserves room for change status and takes space, each described with its size in CSS px.
- * In a single extraction nothing has a status, so any is blank room: at a card's foot, an inset twice its top.
+ * Every element that reserves room for change status and takes layout space, along either axis, each described with its
+ * size in CSS px. Hidden paint (`visibility: hidden`, `opacity: 0`) still holds its space, so it counts; what isn't part
+ * of the view (an `inert` measuring scaffold) doesn't. In a single extraction nothing has a status, so any is blank room.
  */
 export function statusRoom(): string[] {
   return [...document.querySelectorAll(statusRoomSelector)].flatMap(element => {
-    if (!visible(element)) return []
+    if (element.closest('[inert]')) return []
     const {width, height} = element.getBoundingClientRect()
-    return width > 0 && height > 0
-      ? [`${describe(element.closest('[data-entity-id]') ?? element)} (${Math.round(width)}×${Math.round(height)}px)`]
-      : []
+    if (width <= 0 && height <= 0) return []
+    return [`${describe(element.closest('[data-entity-id]') ?? element)} (${Math.round(width)}×${Math.round(height)}px)`]
   })
 }

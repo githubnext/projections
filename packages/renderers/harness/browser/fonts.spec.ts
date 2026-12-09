@@ -34,7 +34,8 @@ test('the craft probe finds code set in sans and words set in monospace, and onl
       <p class="lined" data-projections-unit="" style="white-space:pre-line">See src/app/main.ts</p>
       <p class="spaced" data-projections-unit="">${words}</p>
       <p class="declared" data-projections-unit=""><span data-projections-font="text">The output.You is deprecated since v0.32.0</span></p>
-      <p class="declared-code" data-projections-unit=""><code data-projections-font="code" style="${mono}">Handles the payload for embeds</code></p>`
+      <p class="declared-code" data-projections-unit=""><code data-projections-font="code" style="${mono}">Handles the payload for embeds</code></p>
+      <p class="declared-between" data-projections-unit="">The output.<span data-projections-font="text"> Done. </span>You can continue.</p>`
     fixture.style.cssText = 'position:absolute;top:0;left:0;z-index:10;background:#fff;font:13px var(--projections-font-family)'
     body.append(fixture)
   })

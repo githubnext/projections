@@ -82,6 +82,9 @@ test("each value's font is the caller's to choose: words by default, code with f
   assert.doesNotMatch(html(createElement(Fields, null, createElement(Field, {name: 'runsOn'}, 'ubuntu'))), declared)
   assert.doesNotMatch(list({}), declared)
   assert.match(list({font: 'text'}), /<ul class="pk-value-list" data-projections-font="text"/u)
+  // As chips too: each chip's label is in the font declared.
+  assert.match(list({font: 'text', display: 'chips'}), /<span data-projections-font="text">throttle:60<\/span>/u)
+  assert.doesNotMatch(list({display: 'chips'}), declared)
   assert.match(html(createElement(Tag, {font: 'code'}, 'scoped')), /data-projections-font="code"/u)
   // A relationship's label and a card's subtitle, too.
   const item = props => html(createElement(RelationshipItem, {id: 'r', selected: false, onSelect: () => undefined, ...props}, 'auth:api'))

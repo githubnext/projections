@@ -87,10 +87,14 @@ export function codeFonts(root: Element = document.body): FontFinding[] {
     const parent = node.parentElement
     const text = node.textContent ?? ''
     if (!parent || !text || parent.closest('script, style, title, desc')) continue
-    // A font the renderer declared says what its text is: a message in words that quotes `v0.32.0` is still words.
-    if (parent.closest(`[${declaredFontAttribute}]`)) continue
-    if (!shown(parent)) continue
     const container = containerOf(parent)
+    // A font the renderer declared says what its text is: a message in words that quotes `v0.32.0` is still words.
+    // It ends the run before it, as quoted text does, so the text on either side never joins into a token across it.
+    if (parent.closest(`[${declaredFontAttribute}]`)) {
+      runs.push({container, mono: false, quoted: true, text: ''})
+      continue
+    }
+    if (!shown(parent)) continue
     const last = runs.at(-1)
     // Space between words separates them in whichever font it is set, and starts no run of its own.
     if (!text.trim()) {

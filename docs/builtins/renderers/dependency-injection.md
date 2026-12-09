@@ -105,12 +105,13 @@ Animated, and Swipe. Set `presentation.mode` to open in a different mode.
   old values struck through beside new ones (such as `Scoped → Singleton` next
   to the contract) and state the change in their bottom band
   (`Lifetime changed`). A card that lists registrations marks each row with its
-  own change: an added registration's row green, a removed one's red and struck
-  through, a changed lifetime old → new in the row's pill, each with its status
-  icon, and the card says what changed in them (`Registration added`). Rows are
-  matched across revisions by implementation, in order, never by position, so
-  appending or inserting a registration adds one row and leaves the others
-  unchanged. Cards whose dependencies changed list them directly
+  own change: an added or removed registration's pill takes its change's colour,
+  a removed name is struck through, a changed lifetime shows old → new in the
+  row's pill, and a status line at the row's right says what changed (`Added`);
+  the card says what changed in them (`Registration added`). Rows are matched
+  across revisions by implementation, in order, never by position, so appending
+  or inserting a registration adds one row and leaves the others unchanged.
+  Cards whose dependencies changed list them directly
   (`− IPricing + IPriceCalculator`) with `Dependencies changed` in the band,
   alongside green added arrows and red dashed removed arrows. Long names wrap
   rather than truncating, expanding the card as needed.

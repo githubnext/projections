@@ -120,10 +120,12 @@ implementation), so a part that changed tints its own slice with its own change
   implementation, in order (`matchRegistrations`: the longest common
   subsequence), never by position: extractors number registrations by position,
   so one inserted in the middle shifts every later ID. Each row takes its own
-  change: an added row is filled green, a removed one red with its name struck,
-  a changed lifetime shows old → new in its pill, each with its status icon at
-  its right. The card holds those changes, so it stays neutral, and its band
-  says what changed in them (`Registration added`). A registration appended to
+  change: an added or removed registration's pill takes its change's fill, a
+  removed implementation's name is struck, a changed lifetime shows old → new in
+  its pill, and each changed row states its change in the kit's status line at
+  its right (`Added`). The row itself is never filled, so change colours never
+  nest. The card holds those changes, so it stays neutral, and its band says
+  what changed in them (`Registration added`). A registration appended to
   `IConfigureOptions<T>` therefore reads as one added row, not a swap, a
   lifetime change and a count change. A service type, key or note, or a matched
   implementation's name, that differs between the revisions shows Before's

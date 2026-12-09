@@ -35,6 +35,37 @@ test('--focus all opens a comparison on everything, else on the scope it opens o
   for (const query of ['?focus=all', '?focus=changes', '']) assert.deepEqual(snapshotScope(snapshotSettings(query)), {})
 })
 
+test('--entity naming an item the Changes scope leaves out opens a comparison on everything, so the item is drawn', () => {
+  const graph = version => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [
+      {id: 'changed', kind: 'service', label: 'Changed', data: {version}},
+      {id: 'quiet', kind: 'service', label: 'Quiet', data: {}},
+    ],
+    relationships: [],
+  })
+  const subject = {
+    mode: 'comparison',
+    before: graph('1'),
+    after: graph('2'),
+    comparison: {
+      protocolVersion: 0,
+      changes: [
+        {id: 'changed', collection: 'entities', before: ['changed'], after: ['changed'], status: 'modified', correspondence: 'exact'},
+      ],
+      steps: [{changes: ['changed']}],
+    },
+  }
+  // An unchanged item no change needs as context: the snapshot opens on every item.
+  assert.deepEqual(snapshotScope(snapshotSettings('?entity=quiet'), subject), {changesOnly: false})
+  // A change, an ID no row has (a part a renderer draws), --focus changes or one extraction keep the scope.
+  assert.deepEqual(snapshotScope(snapshotSettings('?entity=changed'), subject), {})
+  assert.deepEqual(snapshotScope(snapshotSettings('?entity=quiet%2Fpart'), subject), {})
+  assert.deepEqual(snapshotScope(snapshotSettings('?entity=quiet&focus=changes'), subject), {})
+  assert.deepEqual(snapshotScope(snapshotSettings('?entity=quiet'), {mode: 'extraction', extraction: graph('1')}), {})
+})
+
 test('snapshot settings reject anything the CLI never sends', () => {
   assert.throws(() => snapshotSettings('?theme=sepia'), /theme/u)
   assert.throws(() => snapshotSettings('?mode=swipe'), /mode/u)

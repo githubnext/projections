@@ -309,7 +309,7 @@ projections show [OPTIONS] [REVISION]
 | `--progress <0..1>` | Comparisons: the transition's progress, 0 (before) to 1 (after, the default). |
 | `--mode <MODE>` | Comparisons: how to present them. Default: the renderer's default, its diff when it has one; animated with --progress. One of: `animated` — One frame at a transition progress (--progress); `side-by-side` — The before and after revisions in two panes; `diff` — One frame with the renderer's own static comparison. |
 | `--focus <WHAT>` | Open the image on a comparison's changes or on everything. Default: the renderer's choice; a diff opens on its changes when they don't all fit. One of: `changes` — A comparison's changed items and the relationships between them; in the Changes scope, with the items next to them, not the rest of the scope's context; `all` — Everything. |
-| `--entity <ID>` | Open the image on one item, by its ID, centred with what it connects to. |
+| `--entity <ID>` | Open the image on one item, by its ID, centred with what it connects to (an unchanged item the Changes scope leaves out opens on every item, as `--focus all`). |
 | `--fit` | Fit what the image opens on whole, even when its text is drawn smaller than the renderer would open at. |
 | `--side <SIDE>` | Comparisons: draw one side alone, with the renderer of the definition that explained the comparison. One of `before`, `after`. |
 | `--browser <PATH>` | Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location. |
@@ -463,7 +463,7 @@ projections view screenshot [OPTIONS] --out <FILE>
 | `--width <WIDTH>` | Viewport width in CSS pixels. Default: the page's, else 1280. |
 | `--height <HEIGHT>` | Viewport height in CSS pixels, the most the image is: it is as tall as its card, which hugs the content. Default: the page's, else 800. |
 | `--focus <WHAT>` | Open the image on a comparison's changes or on everything. Default: the renderer's choice. One of: `changes` — A comparison's changed items and the relationships between them; in the Changes scope, with the items next to them, not the rest of the scope's context; `all` — Everything. |
-| `--entity <ID>` | Open the image on one item, by its ID, centred with what it connects to. |
+| `--entity <ID>` | Open the image on one item, by its ID, centred with what it connects to (an unchanged item the Changes scope leaves out opens on every item, as `--focus all`). |
 | `--fit` | Fit what the image opens on whole, even when its text is drawn smaller than the renderer would open at. |
 | `--scenario <ID>` | A scenario from the projection's renderer scenarios, rendered instead of revisions. Default: the viewer's, when it shows one and no revisions are given. |
 | `--viewer <NAME>` | Render what a named viewer shows. Default: the default viewer. |
@@ -565,7 +565,7 @@ projections compare [OPTIONS] <BASE>[..<HEAD>]
 | `--progress <0..1>` | Comparisons: the transition's progress, 0 (before) to 1 (after, the default). |
 | `--mode <MODE>` | Comparisons: how to present them. Default: the renderer's default, its diff when it has one; animated with --progress. One of: `animated` — One frame at a transition progress (--progress); `side-by-side` — The before and after revisions in two panes; `diff` — One frame with the renderer's own static comparison. |
 | `--focus <WHAT>` | Open the image on a comparison's changes or on everything. Default: the renderer's choice; a diff opens on its changes when they don't all fit. One of: `changes` — A comparison's changed items and the relationships between them; in the Changes scope, with the items next to them, not the rest of the scope's context; `all` — Everything. |
-| `--entity <ID>` | Open the image on one item, by its ID, centred with what it connects to. |
+| `--entity <ID>` | Open the image on one item, by its ID, centred with what it connects to (an unchanged item the Changes scope leaves out opens on every item, as `--focus all`). |
 | `--fit` | Fit what the image opens on whole, even when its text is drawn smaller than the renderer would open at. |
 | `--side <SIDE>` | Comparisons: draw one side alone, with the renderer of the definition that explained the comparison. One of `before`, `after`. |
 | `--browser <PATH>` | Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location. |

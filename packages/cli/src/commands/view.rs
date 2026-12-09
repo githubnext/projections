@@ -115,7 +115,8 @@ pub enum ViewCommand {
         /// Open the image on a comparison's changes or on everything [default: the renderer's choice]
         #[arg(long, value_enum, value_name = "WHAT")]
         focus: Option<FocusOn>,
-        /// Open the image on one item, by its ID, centred with what it connects to
+        /// Open the image on one item, by its ID, centred with what it connects to (an unchanged item the Changes scope
+        /// leaves out opens on every item, as `--focus all`)
         #[arg(long, value_name = "ID")]
         entity: Option<String>,
         /// Fit what the image opens on whole, even when its text is drawn smaller than the renderer would open at

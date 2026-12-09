@@ -7,7 +7,7 @@ import {memberMark} from './changed-value.js'
 import {Chip} from './chip.js'
 import {Chips} from './chips.js'
 import {breakable} from './breakable.js'
-import {holdsSeparator, separatorInside, ValueSeparator, type ValueListLayout} from './value-separator.js'
+import {holdsSeparator, separatorInside, ValueSeparator, type ValueListLayout, type ValueListSeparator} from './value-separator.js'
 import {Prose} from './components.js'
 import {reworded, RewordedLine} from './value-lines.js'
 import {useDiffEmphasis, useHeldPane, useSelectable} from './shell/frame.js'
@@ -83,7 +83,7 @@ export function ValueList({
    */
   layout?: ValueListLayout
   /** Between inline items: `comma` (the default), `dot` (a middle dot, for short tokens) or `none`. */
-  separator?: 'comma' | 'dot' | 'none'
+  separator?: ValueListSeparator
   /** `text` (the default) for items in words; `code` for items that are code (identifiers, versions, paths), in monospace. */
   font?: TextFont
   /** The older spelling of `font="code"`, kept for renderers written before `font`. */

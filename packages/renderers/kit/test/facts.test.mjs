@@ -444,7 +444,9 @@ test("an inline item's parts don't depend on whether a separator follows it: the
   const item = following => {
     const items = [{key: 'b', label: 'accountId', entityId: 'b'}, ...following]
     const list = html(createElement(ValueList, {label: 'x', onSelect: () => undefined, selectedId: null, items}))
-    return /<li class="pk-value-item">.*?<\/li>/u.exec(list)?.[0].replace(/<span class="pk-value-separator"[^>]*>,<\/span>/u, '')
+    const found = /<li class="pk-value-item">[\s\S]*?<\/li>/u.exec(list)?.[0]
+    assert.ok(found, 'the list draws the item')
+    return found.replace(/<span class="pk-value-separator"[^>]*>,<\/span>/u, '')
   }
   const last = item([])
   assert.equal(item([{key: 'c', label: 'sessionToken', change: 'removed'}]), last)

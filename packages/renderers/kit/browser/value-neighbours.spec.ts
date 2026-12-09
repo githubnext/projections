@@ -12,10 +12,10 @@ import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
 const kit = fileURLToPath(new URL('../', import.meta.url))
 const probeScript = fileURLToPath(new URL('../../testing/dist/probe.js', import.meta.url))
 
-let page: Promise<string> | undefined
+let neighbourHtml: Promise<string> | undefined
 /** The value neighbour page: the kit's styles and the default light theme's tokens, and its script bundled. */
 function neighbourPage() {
-  page ??= (async () => {
+  neighbourHtml ??= (async () => {
     const built = await build({
       root: kit,
       configFile: false,
@@ -38,7 +38,7 @@ function neighbourPage() {
       .join('\n')
     return `<!doctype html><html><head><style>:root{${variables}} ${css}</style></head><body><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`
   })()
-  return page
+  return neighbourHtml
 }
 
 interface Sample {

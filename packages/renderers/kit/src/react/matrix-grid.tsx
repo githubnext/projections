@@ -77,16 +77,6 @@ function Heading({value, code}: {value: MatrixValue; code: boolean}) {
 }
 
 /**
- * A grid over two axes, as a table: the axes' names in its corner (`os × compiler`), each axis's values once along its
- * edge, and each cell what `cell(row, column)` returns: by default a small mark that something is there, with its whole
- * name (or `present`) as a tooltip and for assistive technology, so a cell never repeats its headings. A cell with nothing (`null`)
- * is vacant, on the kit's hatch. A value, row, column or cell that arrives or leaves is a kit change region, struck
- * through when it leaves, fading with `emphasis` (or the item's around it); a held pane marks only its side's changes
- * (`paneShows`), struck through nowhere. Leave out `columns` for a single list of
- * cells along `rows`: down the side, or with `across`, in one row under the values. `caption` names the grid when
- * several stand together (one per further dimension).
- */
-/**
  * What a grid draws (`DrawnSize`): each value along its axes once, a row read with its cells, so a row is a change when
  * its value or any of its cells is, and a column when its value is.
  */
@@ -101,6 +91,16 @@ export function matrixDrawn(
   return {items: rows.values.length + (columns?.values.length ?? 0), changes: rowChanges + columnChanges}
 }
 
+/**
+ * A grid over two axes, as a table: the axes' names in its corner (`os × compiler`), each axis's values once along its
+ * edge, and each cell what `cell(row, column)` returns: by default a small mark that something is there, with its whole
+ * name (or `present`) as a tooltip and for assistive technology, so a cell never repeats its headings. A cell with nothing (`null`)
+ * is vacant, on the kit's hatch. A value, row, column or cell that arrives or leaves is a kit change region, struck
+ * through when it leaves, fading with `emphasis` (or the item's around it); a held pane marks only its side's changes
+ * (`paneShows`), struck through nowhere. Leave out `columns` for a single list of
+ * cells along `rows`: down the side, or with `across`, in one row under the values. `caption` names the grid when
+ * several stand together (one per further dimension).
+ */
 export function MatrixGrid({
   label,
   rows,

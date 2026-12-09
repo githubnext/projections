@@ -36,7 +36,9 @@ export function drawnSize(rows: Iterable<DrawnRow>, holdsChanges?: (id: string) 
 
 /** A drawn relationship between two drawn items, by their IDs, with its change. */
 export interface DrawnLink extends DrawnRow {
+  /** The ID of the drawn item the relationship starts at. */
   fromId: string
+  /** The ID of the drawn item the relationship ends at. */
   toId: string
 }
 

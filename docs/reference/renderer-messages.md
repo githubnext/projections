@@ -221,7 +221,7 @@ packages into the cards that pull them in draws those cards, not three hundred.
 
 | Member | Signature | Description |
 |---|---|---|
-| `changes` | `changes: number` | Of `items`, those drawn as a change: in an added, removed or modified style, or presenting changes folded into them (a fold of removed tables, a card that says `3 changes below`). At most `items`. |
+| `changes` | `changes: number` | Of `items`, those drawn as a change: in an added, removed or modified style, presenting changes folded into them (a fold of removed tables, a card that says `3 changes below`), or joined by a changed relationship the picture draws, which is read at the items it joins. At most `items`. |
 | `items` | `items: number` | What the picture lays out to be read on its own: each card, row, group or band once, a fold or summary that stands for many items counting as one, and nothing it leaves out (folded away, outside the Changes scope or past the renderer's own limits). Relationships drawn between them aren't counted: they are read with what they join. |
 
 ### `Envelope`

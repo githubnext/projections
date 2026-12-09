@@ -2518,7 +2518,7 @@ fn a_sweep_keeps_extracting_a_projection_whose_timeouts_are_not_consecutive() {
 }
 
 #[test]
-fn adopting_passes_over_a_change_too_large_to_read_for_the_next() {
+fn adopting_judges_a_change_by_what_its_picture_draws_and_passes_over_one_too_large_to_read() {
     let repo = repository(None);
     let root = repo.path();
     fs::create_dir_all(root.join("prisma")).unwrap();
@@ -2533,19 +2533,30 @@ fn adopting_passes_over_a_change_too_large_to_read_for_the_next() {
         )
         .unwrap();
     });
-    // A generated schema: far more models than a picture can show readably.
+    // A generated schema: far more tables than a picture can show one by one, all added, so the picture folds them.
     merge(root, "generated", 8, "Generate tables", || {
         let generated: String = (0..250).map(|index| format!("model Table{index} {{\n  id Int @id\n}}\n")).collect();
         let current = fs::read_to_string(root.join("prisma/schema.prisma")).unwrap();
         fs::write(root.join("prisma/schema.prisma"), format!("{current}{generated}")).unwrap();
     });
+    // A column added to every table: each table is drawn, changed.
+    merge(root, "stamped", 9, "Stamp every table", || {
+        let current = fs::read_to_string(root.join("prisma/schema.prisma")).unwrap();
+        fs::write(
+            root.join("prisma/schema.prisma"),
+            current.replace("  id Int @id\n", "  id Int @id\n  stamp Int\n"),
+        )
+        .unwrap();
+    });
 
-    let output = cli(root, &["adopt", "prisma-schema", "--bookmarks", "1", "--json"]);
+    let output = cli(root, &["adopt", "prisma-schema", "--bookmarks", "3", "--json"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
-    // The most-changed readable change is bookmarked instead.
-    assert_eq!(adopted["bookmarked"][0]["id"], "prisma-schema-pr-7", "{adopted}");
-    assert_eq!(adopted["bookmarked"].as_array().unwrap().len(), 1);
+    // The generated schema changed over 200 items but draws a few, so it is bookmarked; the stamped one is not.
+    let bookmarked = adopted["bookmarked"].as_array().unwrap();
+    let ids: Vec<&str> = bookmarked.iter().filter_map(|bookmark| bookmark["id"].as_str()).collect();
+    assert_eq!(ids, ["prisma-schema-pr-8", "prisma-schema-pr-7"], "{adopted}");
+    assert!(bookmarked[0]["drawn"]["changes"].as_u64().unwrap() <= 200, "{adopted}");
     let skipped = &adopted["skipped"][0];
     assert_eq!(
         (
@@ -2553,11 +2564,11 @@ fn adopting_passes_over_a_change_too_large_to_read_for_the_next() {
             skipped["change"]["number"].as_u64(),
             skipped["reason"].as_str()
         ),
-        (Some("prisma-schema"), Some(8), Some("changes")),
+        (Some("prisma-schema"), Some(9), Some("changes")),
         "{adopted}"
     );
-    assert!(skipped["changes"].as_u64().unwrap() > 200, "{adopted}");
-    assert!(stderr.contains("skipped #8 for prisma-schema: it changed "), "{stderr}");
+    assert!(skipped["drawn"]["changes"].as_u64().unwrap() > 200, "{adopted}");
+    assert!(stderr.contains("skipped #9 for prisma-schema: its picture draws "), "{stderr}");
 }
 
 #[test]

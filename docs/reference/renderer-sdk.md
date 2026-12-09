@@ -126,7 +126,7 @@ are rounded to hundredths of a pixel.
 | `channel` | `readonly channel: string` | The frame's channel nonce, from the URL fragment. |
 | `declareOptions` | `declareOptions: (controls: Array<RendererControl>) => void` | Replaces the controls the host draws for this renderer (initially those in `capabilities.controls`). Throws if a declaration is invalid. |
 | `dispose` | `dispose: () => void` | Stops listening for host messages. |
-| `drawn` | `drawn: (size: DrawnSize) => void` | Tells the host how much the renderer draws now (`DrawnSize`): what it lays out after its folds and the Changes scope, and how much of that is drawn as a change. Call it whenever that changes, before acknowledging the paint that draws it. Counts are rounded to whole numbers, none negative, with no more `changes` than `items`. |
+| `drawn` | `drawn: (size: DrawnSize) => void` | Tells the host how much the renderer draws now (`DrawnSize`): what it lays out after its folds and the Changes scope, and how much of that is drawn as a change. Required: call it for every document before acknowledging its first paint (`rendered`), and again whenever it changes; a picture that draws nothing says `{items: 0, changes: 0}`. Counts are rounded to whole numbers, none negative, with no more `changes` than `items`. |
 | `error` | `error: (message: string) => void` | Reports a rendering failure. The host shows it and keeps its own views available. |
 | `height` | `height: (px: number) => void` | Requests a frame height in CSS pixels. The host clamps it. |
 | `hover` | `hover: (id: null \| string) => void` | Reports the entity under the pointer (capability `hover`). |
@@ -2059,7 +2059,7 @@ packages into the cards that pull them in draws those cards, not three hundred.
 
 | Member | Signature | Description |
 |---|---|---|
-| `changes` | `changes: number` | Of `items`, those drawn as a change: in an added, removed or modified style, or presenting changes folded into them (a fold of removed tables, a card that says `3 changes below`). At most `items`. |
+| `changes` | `changes: number` | Of `items`, those drawn as a change: in an added, removed or modified style, presenting changes folded into them (a fold of removed tables, a card that says `3 changes below`), or joined by a changed relationship the picture draws, which is read at the items it joins. At most `items`. |
 | `items` | `items: number` | What the picture lays out to be read on its own: each card, row, group or band once, a fold or summary that stands for many items counting as one, and nothing it leaves out (folded away, outside the Changes scope or past the renderer's own limits). Relationships drawn between them aren't counted: they are read with what they join. |
 
 ### `Envelope`

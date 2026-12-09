@@ -575,6 +575,16 @@ type ChangeClassification = "added" | "modified" | "removed" | "renamed" | "unch
 
 Identity change and content change are orthogonal; presentation folds them into one label.
 
+### `changedEnds`
+
+```ts
+changedEnds(links: Iterable<DrawnLink, any, any>): ReadonlySet<string>
+```
+
+The items a changed relationship starts or ends at. Relationships aren't counted among what a picture draws (they are
+read with what they join), so the items they join carry their change: a reader reads a rewired dependency, or a
+requirement that moved, at the cards it joins. A picture that only rewires its items still draws changes.
+
 ### `changeMark`
 
 ```ts
@@ -1392,6 +1402,22 @@ card's current scale, and the kit's arrowhead (see `arrowHead`) with its tip
 on the target card's face, the shaft running straight into the middle of
 its base.
 
+### `DrawnLink`
+
+```ts
+interface DrawnLink extends DrawnRow
+```
+
+A drawn relationship between two drawn items, by their IDs, with its change.
+
+| Member | Signature | Description |
+|---|---|---|
+| `fromId` | `fromId: string` | The ID of the drawn item the relationship starts at. |
+| `id` | `id: string` | What the row draws, as its card's or row's ID: a row drawn twice counts once. |
+| `renamed` | `renamed?: boolean \| undefined` | Whether it was renamed, which draws it as a change too. |
+| `status` | `status: ChangeStatus` | Its change: anything but `unchanged` draws it as a change. |
+| `toId` | `toId: string` | The ID of the drawn item the relationship ends at. |
+
 ### `DrawnRow`
 
 ```ts
@@ -1415,6 +1441,15 @@ drawnSize(rows: Iterable<DrawnRow, any, any>, holdsChanges?: (id: string) => boo
 The size of a picture that lays out `rows`: each row once (by ID), a fold or summary card counting as one however
 many items it stands for. A row is drawn as a change when it is changed or renamed (`isChanged`), or when
 `holdsChanges` says it presents changes folded into it (an unchanged card that says `3 changes below`).
+
+### `drawsChange`
+
+```ts
+drawsChange(change: "added" | "modified" | "removed" | "renamed" | "unchanged" | undefined | { renamed?: boolean | undefined; status: ChangeStatus }, mark?: "added" | "modified" | "removed" | "renamed" | "unchanged" | { renamed?: boolean | undefined; status: ChangeStatus }, holdsChanges?: boolean): boolean
+```
+
+Whether a kit primitive (a card, row, group or fold) is drawn as a change, for what the picture draws (`drawnSize`):
+when its change or its diff mark is anything but unchanged, or it presents changes drawn inside it (`holdsChanges`).
 
 ### `ease`
 
@@ -5478,6 +5513,15 @@ What one cell holds: whether something is there, its change, and anything its he
 | `content` | `content?: ReactNode` | What tells the cell apart beyond its headings; a mark is drawn when there is nothing to show. |
 | `title` | `title?: string` | The cell's whole name, for a pointer and assistive technology (its headings needn't repeat it on screen). |
 
+### `matrixDrawn`
+
+```ts
+matrixDrawn(rows: MatrixAxis, columns: MatrixAxis | undefined, changeOf: (row: string, column: string | undefined) => "added" | "modified" | "removed" | "renamed" | "unchanged" | undefined): { changes: number; items: number }
+```
+
+What a grid draws (`DrawnSize`): each value along its axes once, a row read with its cells, so a row is a change when
+its value or any of its cells is, and a column when its value is.
+
 ### `MatrixGrid`
 
 ```ts
@@ -5978,6 +6022,16 @@ Domain renderers group entities by their relationships rather than by
 position; they all need rows keyed by identity and relationships resolved to
 those rows. `presence` defaults to linear fades; staged renderers pass their
 timeline's presence instead.
+
+### `useDrawnItem`
+
+```ts
+useDrawnItem(changed: boolean, drawn?: boolean): void
+```
+
+Reports one thing this component draws for a person to read on its own (a card, a row, a fold), drawn as a change
+when `changed` (`drawsChange`), while `drawn`: a card a closed fold hides, say, isn't drawn. The kit's cards, table
+rows, groups and folds report themselves so; a renderer's own primitives call it too.
 
 ### `useDrawnPart`
 

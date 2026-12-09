@@ -743,6 +743,11 @@ const DRAWN: u8 = 24;
 /// summary), that draw something other than its background (the colour most of its opaque pixels have).
 fn drawn_rows(png: &[u8]) -> f64 {
     let (width, height, channels, bytes) = pixels(png);
+    drawn_share(width, height, channels, &bytes)
+}
+
+/// `drawn_rows` of a decoded image.
+fn drawn_share(width: u32, height: u32, channels: usize, bytes: &[u8]) -> f64 {
     let at = |x: u32, y: u32| &bytes[(y * width + x) as usize * channels..][..channels];
     let opaque = |pixel: &[u8]| channels < 4 || pixel[3] == 255;
     let mut counts = std::collections::HashMap::<[u8; 3], usize>::new();
@@ -1366,8 +1371,9 @@ const LATE_RESIZE: &str = "(() => { let seen = innerHeight, until = 0, late = fa
      window.ResizeObserver = class extends Observer { constructor(callback) { super((entries, self) => defer(() => callback(entries, self))) } } })();";
 
 /// `compare --png` of a no-change comparison of a 40-step chain, taller than the tallest snapshot, drawn by the
-/// built-in graph renderer with `scripts` run before it: the image's width, height and pixels, and what the CLI noted.
-fn slow_graph_comparison(scripts: &[&str]) -> (u32, u32, usize, Vec<u8>, String) {
+/// built-in graph renderer with `scripts` run before it, and `options` added: the image's width, height and pixels,
+/// and what the CLI noted.
+fn slow_graph_comparison(scripts: &[&str], options: &[&str]) -> (u32, u32, usize, Vec<u8>, String) {
     let browser = prerequisites("snapshot of a slowly redrawn graph").expect("checked by the caller");
     let (repo, _, _) = repository();
     let path = repo.path();
@@ -1408,22 +1414,19 @@ fn slow_graph_comparison(scripts: &[&str]) -> (u32, u32, usize, Vec<u8>, String)
     )
     .unwrap();
     let png = file("compared.png");
-    let drawn = cli(
-        path,
-        &browser,
-        &[
-            "compare",
-            "--before-extraction",
-            &extraction,
-            "--after-extraction",
-            &extraction,
-            "-p",
-            "chain",
-            "--trust",
-            "--png",
-            &png,
-        ],
-    );
+    let arguments = [
+        "compare",
+        "--before-extraction",
+        &extraction,
+        "--after-extraction",
+        &extraction,
+        "-p",
+        "chain",
+        "--trust",
+        "--png",
+        &png,
+    ];
+    let drawn = cli(path, &browser, &[&arguments[..], options].concat());
     succeeded(&drawn);
     let notes = String::from_utf8_lossy(&drawn.stderr).into_owned();
     let summary = String::from_utf8_lossy(&drawn.stdout);
@@ -1456,7 +1459,7 @@ fn a_card_grown_after_its_renderer_painted_shows_the_drawing_at_its_height() {
     if prerequisites("snapshot of a slowly redrawn graph").is_none() {
         return;
     }
-    let (width, height, channels, data, notes) = slow_graph_comparison(&[SLOW_REDRAW]);
+    let (width, height, channels, data, notes) = slow_graph_comparison(&[SLOW_REDRAW], &[]);
     assert_eq!(height, 4096, "{notes}");
     let reach = canvas_reach(width, height, channels, &data);
     assert!(
@@ -1475,12 +1478,36 @@ fn a_card_waits_for_a_paint_at_its_grown_height_after_one_at_the_height_before()
     if prerequisites("snapshot of a slowly redrawn graph").is_none() {
         return;
     }
-    let (width, height, channels, data, notes) = slow_graph_comparison(&[LATE_RESIZE]);
+    let (width, height, channels, data, notes) = slow_graph_comparison(&[LATE_RESIZE], &[]);
     let reach = canvas_reach(width, height, channels, &data);
     assert!(
         reach > height - 80,
         "the drawing ends {reach} px down a {width}x{height} image: {notes}"
     );
+}
+
+/// A script that blocks a renderer's frame for a minute once it grows past 1000 px, as a renderer laying a large graph
+/// out at its new size does for longer than the capture's `--timeout`: it never paints at that size, and its frame
+/// keeps showing what it drew at the height the page opened at.
+const STALLED_ONCE_GROWN: &str = "(() => { addEventListener('resize', () => { \
+     if (innerHeight > 1000) { const end = performance.now() + 60000; while (performance.now() < end); } }) })();";
+
+/// A renderer that hasn't painted at the page's size when `--timeout` runs out: the image shows what it had drawn by
+/// then, and the CLI warns that it does, rather than saving nothing.
+#[test]
+fn a_capture_out_of_time_saves_what_the_renderer_had_drawn() {
+    if prerequisites("snapshot of a slowly redrawn graph").is_none() {
+        return;
+    }
+    let (width, height, channels, data, notes) = slow_graph_comparison(&[STALLED_ONCE_GROWN], &["--timeout", "10"]);
+    assert!(
+        notes.contains("warning: The renderer did not finish painting within 10 s (--timeout)")
+            && notes.contains("so the image shows only what it had drawn by then"),
+        "{notes}"
+    );
+    // The chain's first cards, as the renderer drew them before its frame grew.
+    let drawn = drawn_share(width, height, channels, &data);
+    assert!(drawn > 0.1, "{drawn:.2} of a {width}x{height} image's rows draw something: {notes}");
 }
 
 /// A package added at the end of a long path of workspace members: the Changes scope shows the whole path, wider than

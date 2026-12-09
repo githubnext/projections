@@ -25,7 +25,7 @@ use std::{
 use anyhow::{Context, Result};
 use serde_json::json;
 
-use super::{Browser, Capture, MAX_PIXELS, evaluate_string, hugging, navigate, paint, pause, raster, reuse};
+use super::{Browser, Capture, MAX_PIXELS, evaluate_string, hugging, navigate, paint, pause, raster, readiness, reuse};
 
 /// The narrowest a fitted snapshot is, in CSS pixels: the width `--png` draws at when the content is narrower.
 pub const NARROWEST: u32 = 1280;
@@ -572,7 +572,8 @@ const WIDENINGS: usize = 3;
 /// After a hugging card is captured (`first`) at the width asked for, with at most `height`: `first`, or when its
 /// content was cut off and the request lets it, the card captured again by `capture`, opened afresh at the content's
 /// width (a renderer keeps the view it opened on as its frame resizes), and checked again, until it isn't cut off; and
-/// a warning when the image cuts the content off or draws it too small to read (see `widen`).
+/// a warning when the image cuts the content off or draws it too small to read (see `widen`). A wider capture out of
+/// time (`readiness::Unready`) leaves the image it had, with its warning and one saying so.
 pub(super) fn fit<T>(
     browser: &mut Browser,
     session: &str,
@@ -580,7 +581,7 @@ pub(super) fn fit<T>(
     height: u32,
     first: T,
     mut capture: impl FnMut(&mut Browser, &str, &mut Capture) -> Result<T>,
-) -> Result<(T, Option<String>)> {
+) -> Result<(T, Vec<String>)> {
     let deadline = Instant::now() + options.timeout;
     let (mut captured, mut drawn) = (first, None);
     // The content measured on the largest page, once for every widening.
@@ -599,11 +600,19 @@ pub(super) fn fit<T>(
             ),
         };
         if !again {
-            return Ok((captured, warning.or(drawn)));
+            return Ok((captured, warning.or(drawn).into_iter().collect()));
         }
         drawn = warning;
         hugging::resize(browser, session, options, deadline)?;
-        captured = capture(browser, session, options)?;
+        captured = match capture(browser, session, options) {
+            Ok(wider) => wider,
+            Err(error) => {
+                let Some(kept) = error.downcast_ref::<readiness::Unready>().map(readiness::Unready::kept) else {
+                    return Err(error);
+                };
+                return Ok((captured, drawn.into_iter().chain([kept]).collect()));
+            }
+        };
     }
     unreachable!("the last widening doesn't capture again")
 }

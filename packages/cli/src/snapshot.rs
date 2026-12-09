@@ -35,6 +35,7 @@ use crate::service::InspectorOptions;
 mod drawn;
 mod height;
 mod hugging;
+mod late;
 mod page;
 mod paint;
 mod raster;
@@ -500,9 +501,22 @@ fn shoot(browser: &mut Browser, session: &str, url: &str, options: &Capture) -> 
 #[allow(clippy::type_complexity)]
 fn shoot_card(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<(Vec<u8>, bool, Option<String>, Vec<String>)> {
     let height = options.height;
-    let first = capture_card(browser, session, options)?;
-    let ((png, settled, cropped, cut), warning) = width::fit(browser, session, options, height, first, capture_card)?;
-    Ok((png, settled, cropped, warning.into_iter().chain(cut).collect()))
+    let first = match capture_card(browser, session, options) {
+        Ok(first) => first,
+        Err(error) => {
+            let Some(warning) = error.downcast_ref::<readiness::Unready>().map(readiness::Unready::best_effort) else {
+                return Err(error);
+            };
+            // Out of time: the page as it stands, with a warning saying so, rather than nothing; when even that can't be
+            // captured, nothing is saved.
+            return match late::as_it_stands(browser, session, options) {
+                Ok(png) => Ok((png, true, None, vec![warning])),
+                Err(_) => Err(error),
+            };
+        }
+    };
+    let ((png, settled, cropped, cut), warnings) = width::fit(browser, session, options, height, first, capture_card)?;
+    Ok((png, settled, cropped, warnings.into_iter().chain(cut).collect()))
 }
 
 /// Captures a hugging card (`capture_hugging`), again as tall as its content when that ran into its top or bottom
@@ -538,21 +552,18 @@ fn evaluate_string(browser: &mut Browser, session: &str, expression: &str, deadl
 }
 
 /// Waits until the page reports it painted at the viewport `options` sets (the capture readiness rule,
-/// `readiness::readiness`), failing when it reports a failure or the deadline passes, which saves nothing.
+/// `readiness::readiness`), failing when it reports a failure, or with `readiness::Unready` when the deadline passes.
 fn wait_ready(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<()> {
     let mut last = readiness::Mark::default();
+    let unready = |last: &readiness::Mark| readiness::unready(last, options.width, options.height, options.timeout);
     loop {
-        ensure!(
-            Instant::now() < deadline,
-            "{}",
-            readiness::unready(&last, options.width, options.height, options.timeout)
-        );
+        if Instant::now() >= deadline {
+            return Err(unready(&last).into());
+        }
         last = match page_state(browser, session, deadline) {
             Ok(mark) => mark,
             // Out of time while reading the page: why it wasn't ready says more than the browser's timeout.
-            Err(_) if Instant::now() >= deadline => {
-                bail!("{}", readiness::unready(&last, options.width, options.height, options.timeout))
-            }
+            Err(_) if Instant::now() >= deadline => return Err(unready(&last).into()),
             Err(error) => return Err(error),
         };
         match readiness::readiness(&last, options.width, options.height) {

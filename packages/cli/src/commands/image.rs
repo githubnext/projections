@@ -143,7 +143,8 @@ pub struct Png {
     /// PROJECTIONS_BROWSER_NO_SANDBOX is 1
     #[arg(long, requires = "image")]
     pub browser_no_sandbox: bool,
-    /// Seconds the renderer may take to finish painting [default: 60, and more for large extractions]
+    /// Seconds the renderer may take to finish painting; a PNG out of time shows what it had drawn by then, and warns
+    /// that it does [default: 60, and more for large extractions]
     #[arg(long, value_name = "SECONDS", requires = "image")]
     pub timeout: Option<u64>,
 }

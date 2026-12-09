@@ -3,6 +3,8 @@
 // two packages (`@sveltejs/adapter-bun · AdapterOptions.envPrefix`). Only names that collide get the extra part, and
 // a declaration's readable ID is the last resort.
 import type {Entity, Extraction} from '@githubnext/projections-schemas'
+import type {ComparisonModel} from '@githubnext/projections-renderer-kit'
+import {mostIdDecodings} from './constants.js'
 
 /** What goes between a declaration's package and its name, when its package tells it apart. */
 export const PACKAGE_SEPARATOR = ' · '
@@ -130,4 +132,116 @@ const QUALIFIED = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(?:[\p{L}_$][\p{L}\p{N}
  */
 export function withoutNamespaces(text: string): string {
   return text.replaceAll(QUALIFIED, (_match, quoted: string | undefined) => quoted ?? '')
+}
+
+/** An ID as people read it: extractors percent-encode the IDs nested in it (`ts-api%3A(root)` is `ts-api:(root)`). */
+export function readableId(id: string): string {
+  let text = id
+  for (let depth = 0; depth < mostIdDecodings && /%[0-9A-F]{2}/iu.test(text); depth++) {
+    try {
+      text = decodeURIComponent(text)
+    } catch {
+      break
+    }
+  }
+  return text
+}
+
+/**
+ * Each declaration's name as code would spell it: the labels of the declarations that contain it and its own, joined
+ * with `.` (`Response.headers`), from one extraction's `contains` relationships. A label that already starts with its
+ * container's label and a separator (`specify bundle add` in `specify bundle`) spells the path itself, so it replaces
+ * that label instead of repeating it. Where two declarations would share a name, each gets the part that tells them
+ * apart (see `partsApart`): its package (`@sveltejs/adapter-bun · AdapterOptions.envPrefix`), its parameters' types
+ * (`WithHostPort(IResourceBuilder<RedisCommanderResource>, Int32?)`), or, as a last resort, its readable ID.
+ */
+export function qualifiedNames(extraction: Extraction): Map<string, string> {
+  return comparisonNames({before: extraction, after: extraction}).after
+}
+
+/**
+ * Both revisions' qualified names (see `qualifiedNames`). A declaration whose name is shared in either revision is told
+ * apart by the same parts in both, chosen from its After facts (Before's when removed), so a name that becomes unique
+ * (one of two same-named declarations removed) doesn't read as a rename.
+ */
+export function comparisonNames(model: Pick<ComparisonModel, 'before' | 'after'>): {
+  before: Map<string, string>
+  after: Map<string, string>
+} {
+  const before = spelledNames(model.before),
+    after = spelledNames(model.after)
+  const facts = {before: factsOf(model.before, before.parent), after: factsOf(model.after, after.parent)}
+  const shared = new Set([...sharedNames(before.names), ...sharedNames(after.names)])
+  // Declarations sharing a name, grouped by the name they have in After, or in Before when removed.
+  const nameOf = (id: string): string => after.names.get(id) ?? before.names.get(id) ?? id
+  const groups = new Map<string, string[]>()
+  for (const id of new Set([...after.names.keys(), ...before.names.keys()])) {
+    if (!shared.has(after.names.get(id) ?? '') && !shared.has(before.names.get(id) ?? '')) continue
+    groups.set(nameOf(id), [...(groups.get(nameOf(id)) ?? []), id])
+  }
+  const spelling = (id: string) => ({
+    base: nameOf(id),
+    facts: facts.after.get(id) ?? facts.before.get(id) ?? NO_FACTS,
+    readable: readableId(id),
+  })
+  const parts = new Map<string, Part[]>()
+  for (const ids of groups.values()) {
+    for (const [id, chosen] of partsApart(ids, (item, tried) => spell(spelling(item), tried))) parts.set(id, chosen)
+  }
+  const named = (names: ReadonlyMap<string, string>, sideFacts: ReadonlyMap<string, Facts>) =>
+    new Map(
+      [...names].map(([id, base]) => [
+        id,
+        spell({base, facts: sideFacts.get(id) ?? NO_FACTS, readable: readableId(id)}, parts.get(id) ?? []),
+      ]),
+    )
+  return {before: named(before.names, facts.before), after: named(after.names, facts.after)}
+}
+
+/** The names more than one declaration has. */
+function sharedNames(names: ReadonlyMap<string, string>): Set<string> {
+  const counts = new Map<string, number>()
+  for (const name of names.values()) counts.set(name, (counts.get(name) ?? 0) + 1)
+  return new Set([...counts].filter(([, count]) => count > 1).map(([name]) => name))
+}
+
+/**
+ * Each declaration's name spelled from its containers' labels and its own, before shared names are told apart, and
+ * each declaration's container.
+ */
+function spelledNames(extraction: Extraction): {names: Map<string, string>; parent: Map<string, string>} {
+  const labels = new Map(extraction.entities.map(entity => [entity.id, entity.label]))
+  const parent = new Map<string, string>()
+  for (const relationship of extraction.relationships) {
+    if (relationship.kind === 'contains' && labels.has(relationship.from)) parent.set(relationship.to, relationship.from)
+  }
+  const names = new Map<string, string>()
+  for (const {id, label} of extraction.entities) {
+    const chain = [label]
+    const seen = new Set([id])
+    for (let up = parent.get(id); up !== undefined && !seen.has(up); up = parent.get(up)) {
+      seen.add(up)
+      chain.unshift(labels.get(up) ?? up)
+    }
+    let [name, outer] = ['', '']
+    for (const inner of chain) {
+      if (name === '') name = inner
+      else name = spellsPath(inner, outer) ? name.slice(0, name.length - outer.length) + inner : `${name}.${inner}`
+      outer = inner
+    }
+    names.set(id, name)
+  }
+  return {names, parent}
+}
+
+/**
+ * Whether `label` starts with its container's label and a separator, as a full path does (`specify bundle add`): a
+ * character that can't continue an identifier (not a letter, digit, combining mark, `_`, `$` or joiner).
+ */
+function spellsPath(label: string, container: string): boolean {
+  return (
+    label.length > container.length &&
+    label.startsWith(container) &&
+    /^[^\p{ID_Continue}$\u200C\u200D]/u.test(label.slice(container.length))
+  )
 }

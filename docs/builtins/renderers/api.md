@@ -66,9 +66,15 @@ kind of declaration, such as a library's public API, has one section.
 Within a section, each declaration gets one row, sorted by ID. The left side
 shows the declaration's label in bold, with its qualified name underneath when
 it's nested (for example `Response.headers`, built from its enclosing
-declarations—or its readable ID if two declarations would otherwise share a
-name). Its signature (`data.signature`) sits to the right, or stacks underneath
-in narrow frames; entities without a signature show their kind instead.
+declarations). Declarations that would share a name get the part that tells them
+apart, and only that: overloads get their parameter types without namespaces
+(`WithHostPort(IResourceBuilder<RedisCommanderResource>, Int32?)`, with full
+type names only if the short ones still match), and the same export in several
+packages gets its package first
+(`@sveltejs/adapter-bun · AdapterOptions.envPrefix`, from `data.package` on it
+or its container). If neither tells them apart, each is named by its readable
+ID. Its signature (`data.signature`) sits to the right, or stacks underneath in
+narrow frames; entities without a signature show their kind instead.
 
 After the signature come the declaration's attributes (`data.attributes`), such
 as an HTTP operation's security or a vendor extension, each a muted name and its
@@ -111,12 +117,12 @@ scrubbing between two lists would just pop rows in and out.
   member (its properties, parameters and union members), so a change to one
   property marks only that property. Relabelled declarations strike through the
   old label before the new one, and changed qualified names show `old → new`.
-  When two declarations share a name in either revision, both revisions show the
-  declaration's ID so it doesn't look like a rename. Under its signature, a
-  modified declaration lists other changed `data` fields with the old value
-  struck through before the new one. Fields like `description` always appear;
-  `contract` facts (such as `contract.attributes`) appear when the signature
-  itself didn't change.
+  When two declarations share a name in either revision, both revisions name it
+  with the same added part (its parameters, package or ID), so it doesn't look
+  like a rename. Under its signature, a modified declaration lists other changed
+  `data` fields with the old value struck through before the new one. Fields
+  like `description` always appear; `contract` facts (such as
+  `contract.attributes`) appear when the signature itself didn't change.
 - **Side by side** lists each revision's declarations in its own pane and order.
   When change highlighting is on, each pane marks its own side with the status
   and a `−` (Before) or `+` (After) line for modified signatures, highlighting

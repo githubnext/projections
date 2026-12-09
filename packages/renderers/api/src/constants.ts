@@ -29,3 +29,8 @@ export const dataChangeLimit = 6
 
 /** Above this many token pairs two texts are compared as wholes. */
 export const tokenBudget = 250_000
+
+// names.ts
+
+/** The most times a readable ID is percent-decoded: an ID nests others, each encoded once more than the one around it. */
+export const mostIdDecodings = 8

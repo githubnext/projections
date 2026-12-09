@@ -102,8 +102,12 @@ modules and `framework` otherwise.
   similar tokens are.
 - Factories are never invoked, so a value or factory provider's implementation
   type is known only for values that exist at composition.
-- Class tokens are identified by class name, disambiguated by defining file only
-  when two classes share a name.
+- A package's class (one loaded from `node_modules`, Nest's own included) is
+  always identified with its package, `ApiKeyController@@acme/api-keys`, so it
+  never shares an ID with an application class. An application class is its
+  name, disambiguated by defining file only when another class the extraction
+  keeps has the same name: a library whose module `include: application` drops
+  never renames the application's services.
 
 ## Validation
 

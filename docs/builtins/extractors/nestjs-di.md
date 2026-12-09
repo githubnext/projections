@@ -163,9 +163,14 @@ zoom controls.
   and middleware are not container registrations, whereas providers bound to
   `APP_GUARD` and similar tokens are included.
 - Services are scoped to their owning module, so moving a provider to another
-  module appears as a removal and an addition. Class tokens are identified by
-  class name, falling back to file path only when two classes share the same
-  name.
+  module appears as a removal and an addition. A class token from a package
+  (`node_modules`, NestJS's own included) always carries its package, as in
+  `class:ApiKeyController@@acme/api-keys`, so it never shares an ID with an
+  application class, and its ID doesn't change when the package moves its files.
+  An application class token is its class name, falling back to its file path
+  only when another kept class has the same name. Classes the extraction doesn't
+  keep (a library module's, under `include: application`) never count, so adding
+  a dependency with a same-named class doesn't rename your services.
 - Each source file is compiled on its own, as with `isolatedModules`, so in an
   application that runs as native ES modules, a type (an interface or type
   alias) that a decorated constructor or property names must be imported with

@@ -228,8 +228,10 @@ export class StandaloneModule {}
   assert.equal(state.metadata?.rootModule, 'StandaloneModule')
   assert.equal(state.metadata.entry, undefined)
   assert.ok(state.entities.some(item => item.id === 'module:InternalCoreModule'))
-  assert.ok(state.entities.some(item => item.id === 'service:OrdersModule:class:ModuleRef' && item.kind === 'service'))
-  assert.equal(entity(state, 'service:OrdersModule:class:ModuleRef:registration').data?.origin, 'framework')
+  // A package's class carries its package, Nest's own included.
+  assert.ok(state.entities.some(item => item.id === 'service:OrdersModule:class:ModuleRef@@nestjs/core' && item.kind === 'service'))
+  assert.equal(entity(state, 'service:OrdersModule:class:ModuleRef@@nestjs/core:registration').data?.origin, 'framework')
+  assert.equal(entity(state, 'service:OrdersModule:class:ModuleRef@@nestjs/core').label, 'ModuleRef')
   assert.equal(entity(state, 'service:StandaloneModule:class:Metrics:registration').data?.origin, 'application')
   // The global module's METRICS alias now satisfies the optional dependency.
   const metrics = edges(state, 'dependsOn', 'implementation:OrdersModule:class:OrdersService').find(
@@ -475,4 +477,71 @@ export class RootModule {}
   assert.ok(forward.includes('service:FeatureModule@AModule:string:A_REPOSITORY'), forward.join(', '))
   assert.ok(forward.includes('service:FeatureModule@BModule:string:B_REPOSITORY'), forward.join(', '))
   assert.deepEqual(await ids('BModule, AModule'), forward)
+})
+
+test("a package's class never renames an application class with the same name", async t => {
+  // A library installed in the checkout whose module provides classes named like the application's own.
+  const library = path.join(await checkout(), 'node_modules/@acme/api-keys')
+  await mkdir(library, {recursive: true})
+  await writeFile(path.join(library, 'package.json'), JSON.stringify({name: '@acme/api-keys', version: '1.0.0', main: 'index.js'}))
+  await writeFile(
+    path.join(library, 'index.js'),
+    `const { Injectable, Module } = require('@nestjs/common');
+class OrdersService {}
+Injectable()(OrdersService);
+class OrdersRepository {}
+Injectable()(OrdersRepository);
+class ApiKeysModule {}
+Module({ providers: [OrdersService, OrdersRepository], exports: [OrdersService] })(ApiKeysModule);
+module.exports = { ApiKeysModule, OrdersService, OrdersRepository };
+`,
+  )
+  const root = await revision(t, {
+    files: {
+      'src/app.module.ts': `import { Module } from '@nestjs/common';
+import { ApiKeysModule } from '@acme/api-keys';
+import { ConfigModule } from './config/config.module';
+import { OrdersModule } from './orders/orders.module';
+@Module({ imports: [ConfigModule, OrdersModule, ApiKeysModule] })
+export class AppModule {}
+`,
+    },
+  })
+  const plain = await collect(await revision(t))
+  const ids = (state: Extraction) => state.entities.filter(item => /Orders(?:Service|Repository)/u.test(item.id)).map(item => item.id)
+
+  // The library's module is dropped by default, and its classes don't count as collisions.
+  const application = await collect(root)
+  assert.deepEqual(ids(application), ids(plain))
+  assert.ok(application.entities.some(item => item.id === 'service:OrdersModule:class:OrdersService'))
+
+  // Kept with include: all, the library's classes carry their package and the application's keep their names.
+  const all = await collect(root, {include: 'all'})
+  assert.equal(entity(all, 'service:OrdersModule:class:OrdersService').data?.token, 'class:OrdersService')
+  assert.equal(entity(all, 'service:ApiKeysModule:class:OrdersService@@acme/api-keys').data?.token, 'class:OrdersService@@acme/api-keys')
+  assert.ok(all.entities.some(item => item.id === 'service:ApiKeysModule:class:OrdersRepository@@acme/api-keys:registration'))
+  assert.ok(all.entities.some(item => item.id === 'service:OrdersModule:class:OrdersRepository:registration'))
+})
+
+test('two application classes with the same name carry their files', async t => {
+  const root = await revision(t, {
+    files: {
+      'src/reports/orders.service.ts': `import { Injectable } from '@nestjs/common';\n@Injectable() export class OrdersService {}\n`,
+      'src/reports/reports.module.ts': `import { Module } from '@nestjs/common';
+import { OrdersService } from './orders.service';
+@Module({ providers: [OrdersService] })
+export class ReportsModule {}
+`,
+      'src/app.module.ts': `import { Module } from '@nestjs/common';
+import { ConfigModule } from './config/config.module';
+import { OrdersModule } from './orders/orders.module';
+import { ReportsModule } from './reports/reports.module';
+@Module({ imports: [ConfigModule, OrdersModule, ReportsModule] })
+export class AppModule {}
+`,
+    },
+  })
+  const state = await collect(root)
+  assert.ok(state.entities.some(item => item.id === 'service:OrdersModule:class:OrdersService@src/orders/orders.service.ts'))
+  assert.ok(state.entities.some(item => item.id === 'service:ReportsModule:class:OrdersService@src/reports/orders.service.ts'))
 })

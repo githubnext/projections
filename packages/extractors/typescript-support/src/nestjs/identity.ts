@@ -1,41 +1,19 @@
-import {createRequire} from 'node:module'
-import path from 'node:path'
 import {compareIds} from '../values.js'
+import {classIdentities, type ClassOrigins} from './classes.js'
 import {declaredImportsOf} from './metadata.js'
-import {slash, within, type NestModule, type Token} from './model.js'
-
-/**
- * Classes exported by repository sources (not packages), with the file that defines them: those CommonJS's module
- * cache holds, and the `esModules` (file to exports) loaded as ES modules.
- */
-export function applicationClasses(root: string, esModules: Map<string, unknown>): Map<unknown, string> {
-  const classes = new Map<unknown, string>()
-  const cache = createRequire(import.meta.url).cache
-  // A source CommonJS loaded exports what it assigned, which an import's namespace only wraps.
-  const loaded = new Map<string, unknown>()
-  for (const [file, module] of Object.entries(cache)) if (module) loaded.set(file, module.exports)
-  for (const [file, exports] of esModules) if (!loaded.has(file)) loaded.set(file, exports)
-  for (const [file, exports] of [...loaded].toSorted(([a], [b]) => compareIds(a, b))) {
-    if (!within(root, file) || file.split(path.sep).includes('node_modules')) continue
-    const values = typeof exports === 'function' ? [exports] : typeof exports === 'object' && exports !== null ? Object.values(exports) : []
-    for (const value of values) if (typeof value === 'function' && !classes.has(value)) classes.set(value, slash(path.relative(root, file)))
-  }
-  return classes
-}
+import type {NestModule, Token} from './model.js'
 
 export type TokenIdentities = ReturnType<typeof tokenIdentities>
 
 /**
- * Stable token identities: class tokens by name (disambiguated by defining file),
- * string tokens by value and symbol tokens by description.
+ * Stable token identities: class tokens as {@link classIdentities} names them among the `kept` tokens, string tokens
+ * by value and symbol tokens by description.
  */
-export function tokenIdentities(modules: NestModule[], classes: Map<unknown, string>) {
-  const byName = new Map<string, Set<unknown>>()
+export function tokenIdentities(modules: NestModule[], origins: ClassOrigins, kept: unknown[] = []) {
   const symbols = new Map<string, unknown[]>()
   for (const module of modules) {
     for (const wrapper of [...module.providers.values(), ...module.controllers.values()]) {
       const token = wrapper.token
-      if (typeof token === 'function') byName.set(token.name, (byName.get(token.name) ?? new Set()).add(token))
       if (typeof token === 'symbol') {
         const list = symbols.get(token.description ?? '') ?? []
         if (!list.includes(token)) list.push(token)
@@ -43,13 +21,11 @@ export function tokenIdentities(modules: NestModule[], classes: Map<unknown, str
       }
     }
   }
+  const classId = classIdentities(kept, origins)
   const tokenLabel = (token: Token): string =>
     typeof token === 'function' ? token.name || '<anonymous class>' : typeof token === 'symbol' ? token.toString() : String(token)
   const tokenId = (token: Token): string => {
-    if (typeof token === 'function') {
-      const shared = (byName.get(token.name)?.size ?? 0) > 1
-      return `class:${token.name}${shared ? `@${classes.get(token) ?? [...byName.get(token.name)!].indexOf(token)}` : ''}`
-    }
+    if (typeof token === 'function') return `class:${classId(token)}`
     if (typeof token === 'symbol') {
       const list = symbols.get(token.description ?? '') ?? [token]
       return `symbol:${token.description ?? ''}${list.length > 1 ? `#${list.indexOf(token) + 1}` : ''}`

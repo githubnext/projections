@@ -226,10 +226,10 @@
   },
   "packages/extractors/typescript-support/src/nestjs/identity.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 3
     },
     "no-nested-ternary": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/extractors/typescript-support/src/nestjs/links.ts": {

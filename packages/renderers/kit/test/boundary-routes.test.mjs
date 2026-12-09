@@ -592,3 +592,21 @@ test('in a narrow gap, lanes beside a fixed shaft close up to fit rather than la
   const lanes = gapLanes([[run(0, 500, true)], [run(100, 400)], [run(100, 400)]], [gap]).map(lane => lane.get(gap.id))
   assert.deepEqual(lanes, [undefined, -5, 5])
 })
+
+test('lanes beside a fixed shaft try the minimum spacing itself before giving up on keeping clear of it', () => {
+  const gap = {id: 'x:0:1', across: 'x', low: 0, high: 2 * boundaryGutter + 8, from: 0, to: 1000}
+  const run = (from, to, fixed) => ({
+    gap: gap.id,
+    across: 'x',
+    at: (gap.low + gap.high) / 2,
+    from,
+    to,
+    ends: [
+      {along: from, side: 0},
+      {along: to, side: 0},
+    ],
+    ...(fixed ? {fixed} : {}),
+  })
+  const lanes = gapLanes([[run(0, 500, true)], [run(100, 400)], [run(100, 400)], [run(100, 400)]], [gap]).map(lane => lane.get(gap.id))
+  assert.deepEqual(lanes, [undefined, -4, -2, 2])
+})

@@ -42,11 +42,12 @@ export function laneOffsets(count: number, taken: readonly number[], room: numbe
     return Array.from({length: count}, (_, position) => (position - (count - 1) / 2) * step)
   }
   if (!taken.length) return even()
-  for (let gap = spacing; gap >= minimumLaneSpacing; gap /= 2) {
+  // Halved each time, the last try at exactly `minimumLaneSpacing`.
+  for (let gap = spacing; ; gap = Math.max(minimumLaneSpacing, gap / 2)) {
     const offsets = clearOffsets(count, taken, room, gap)
     if (offsets.length === count) return offsets
+    if (gap <= minimumLaneSpacing) return even()
   }
-  return even()
 }
 
 /**

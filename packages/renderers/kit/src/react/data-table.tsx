@@ -4,7 +4,7 @@ import {groupRows, isSortable, nextSort, sortTableRows, type SortableColumn, typ
 import {foldList, type ChangesScope, type Folded} from '../scope.js'
 import {tableSortOf, tableSortValue} from '../table-controls.js'
 import {Row} from './data-table-row.js'
-import {absentAt, rowPresence} from './data-table-presence.js'
+import {absentAt, groupPresence, rowPresence} from './data-table-presence.js'
 import {Fold, useFoldState} from './fold.js'
 import {useSelectable} from './shell/frame.js'
 import {useDrawnItem, useDrawnPart} from './drawn-report.js'
@@ -287,7 +287,7 @@ export function DataTable<T>({
           </div>
           {entries.map(entry => {
             if (entry.type === 'group') {
-              const presence = Math.max(...entry.rows.map(row => rowPresence(row, rowProgress ? rowProgress(row) : progress, diff)))
+              const presence = groupPresence(entry.rows, row => rowPresence(row, rowProgress ? rowProgress(row) : progress, diff))
               return (
                 <GroupHeading
                   key={entryKeys.group(entry.key)}

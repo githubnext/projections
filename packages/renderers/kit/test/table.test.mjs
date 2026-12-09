@@ -398,3 +398,21 @@ test("a group's heading is as present as its rows: absent with them while all en
     assert.doesNotMatch(heading(grouped({diff: true, progress: 0}), owner), whole)
   }
 })
+
+test("a group's presence is its most present row's, for a group of any size", async () => {
+  const {groupPresence} = await import('../dist/react/data-table-presence.js')
+  // More rows than one call takes arguments: an extraction holds up to 250,000 entities.
+  const presences = Array.from({length: 300_000}, (_, index) => index / 300_000)
+  assert.equal(
+    groupPresence(presences, row => row),
+    299_999 / 300_000,
+  )
+  assert.equal(
+    groupPresence([0, 1, 0.5], row => row),
+    1,
+  )
+  assert.equal(
+    groupPresence([], () => 1),
+    0,
+  )
+})

@@ -15,3 +15,19 @@ export function rowPresence(row: {before?: unknown; after?: unknown}, progress: 
 
 /** Whether a row (or a group's heading) at a presence is absent: faded wholly out of the revision shown. */
 export const absentAt = (presence: number) => presence <= tablePresentFrom
+
+/**
+ * How present a group's heading is: as present as its most present row, read one row at a time, so a group of any size
+ * (an extraction holds up to 250,000 entities) is measured without spreading its rows into one call, and stopping at
+ * the first wholly present row.
+ */
+export function groupPresence<R>(rows: readonly R[], presenceOf: (row: R) => number): number {
+  let most = 0
+  for (const row of rows) {
+    most = Math.max(most, presenceOf(row))
+    if (most >= 1) {
+      break
+    }
+  }
+  return most
+}

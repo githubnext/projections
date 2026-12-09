@@ -5,9 +5,21 @@ import {contextAttribute} from '@githubnext/projections-renderer-sdk/presentatio
 /** How a `ValueList` lays out its items: on a line that wraps (`inline`), one per line (`stack`), or as prose lines (`lines`). */
 export type ValueListLayout = 'inline' | 'stack' | 'lines'
 
+/**
+ * Whether an item holds its separator's place: in an inline list that separates its items, every item, the last too.
+ * The separator belongs to the boundary between two items, not to the item before it, which may be last in another
+ * revision (an unchanged item followed in the diff by a removed one). So an item's text is set as if a separator
+ * follows it, drawn or not (its last word set whole, `BreakableText`'s `suffix`), and the parts an item draws never
+ * depend on its neighbours: an unchanged item draws the same parts in the diff as in each revision on its own, and the
+ * separator itself, marked as context, is left out where checks compare it across revisions.
+ */
+export function holdsSeparator(layout: ValueListLayout, separator: 'comma' | 'dot' | 'none'): boolean {
+  return layout === 'inline' && separator !== 'none'
+}
+
 /** Whether an item has a separator after it: in an inline list that separates its items, every item but the last. */
 export function drawsSeparator(layout: ValueListLayout, separator: 'comma' | 'dot' | 'none', last: boolean): boolean {
-  return layout === 'inline' && separator !== 'none' && !last
+  return holdsSeparator(layout, separator) && !last
 }
 
 /**

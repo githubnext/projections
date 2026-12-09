@@ -187,7 +187,8 @@ test('a selectable value is a part of its unit', () => {
   )
   assert.match(
     markup,
-    /<button type="button" class="pk-value-select pk-part selected" data-entity-id="tool:a" aria-pressed="true"><span class="pk-breakable">a<\/span><\/button>/u,
+    // Last, it holds its separator's place all the same (`holdsSeparator`): its last word set whole, no separator drawn.
+    /<button type="button" class="pk-value-select pk-part selected" data-entity-id="tool:a" aria-pressed="true"><span class="pk-breakable"><span class="pk-unbreakable" title="a"><span class="pk-unbreakable-text">a<\/span><\/span><\/span><\/button>/u,
   )
 })
 
@@ -226,7 +227,7 @@ test("a held pane shows each value as its side has it, in its change's hue, with
   assert.equal(plain(after), 'checkout@v5,Added: setup-node@v5,cache@v3,Modified: upload@v4')
   assert.match(
     after,
-    /<span class="pk-value-mark" data-change="modified"><span class="sr-only">Modified: <\/span><span class="pk-breakable">upload@v4<\/span><\/span>/u,
+    /<span class="pk-value-mark" data-change="modified"><span class="sr-only">Modified: <\/span><span class="pk-breakable"><span class="pk-unbreakable" title="upload@v4"><span class="pk-unbreakable-text">upload@v4<\/span><\/span><\/span><\/span>/u,
   )
   assert.equal(
     inPane('before', createElement(ValueMark, {change: 'removed', sign: true}, 'a')),
@@ -436,4 +437,17 @@ test('an unpainted chip that changed says its old and new values in words, with 
   assert.match(unpainted, /<ins class="pk-value-mark" data-paint="false"[^>]*>.*new.*<\/ins>/u)
   // A painted chip beside it keeps its pills.
   assert.match(painted, /<del class="pk-change-pill" data-change="removed"/u)
+})
+
+test("an inline item's parts don't depend on whether a separator follows it: the last holds its place too", () => {
+  // The markup of `b` with nothing after it and with an item after it, its separator (context, not compared) left out.
+  const item = following => {
+    const items = [{key: 'b', label: 'accountId', entityId: 'b'}, ...following]
+    const list = html(createElement(ValueList, {label: 'x', onSelect: () => undefined, selectedId: null, items}))
+    return /<li class="pk-value-item">.*?<\/li>/u.exec(list)?.[0].replace(/<span class="pk-value-separator"[^>]*>,<\/span>/u, '')
+  }
+  const last = item([])
+  assert.equal(item([{key: 'c', label: 'sessionToken', change: 'removed'}]), last)
+  assert.equal(item([{key: 'c', label: 'createdAt', change: 'added'}]), last)
+  assert.equal(item([{key: 'c', label: 'createdAt'}]), last)
 })

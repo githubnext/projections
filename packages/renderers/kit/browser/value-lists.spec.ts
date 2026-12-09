@@ -190,3 +190,28 @@ test('code in running text (`Code`) breaks only between its words, never inside 
     expect(await target.evaluate(() => globalThis.textBreaks()), `${width}px`).toEqual([])
   }
 })
+
+test('struck code is the size of the code beside it, and its sign the size of an arrived one, in a card or a code fact', async ({
+  page: target,
+}) => {
+  await target.setContent(await valueListPage())
+  for (const facts of [false, true]) {
+    await target.evaluate(shown => globalThis.showValueLists(1, false, shown), facts)
+    await target.evaluate(() => document.fonts.ready)
+    const sizes = await target.evaluate(() => {
+      const size = (selector: string) => {
+        const found = document.querySelector(selector)
+        if (!found) throw new Error(`No ${selector}`)
+        return getComputedStyle(found).fontSize
+      }
+      return {
+        struck: size('del.pk-value-mark > [data-projections-identifier]'),
+        code: size('.pk-value-item > .pk-value-body [data-projections-identifier]'),
+        removedSign: size('del.pk-value-mark > .pk-value-sign'),
+        addedSign: size('ins.pk-value-mark > .pk-value-sign'),
+      }
+    })
+    expect(sizes.struck, `facts ${facts}`).toBe(sizes.code)
+    expect(sizes.removedSign, `facts ${facts}`).toBe(sizes.addedSign)
+  }
+})

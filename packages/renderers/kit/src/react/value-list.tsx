@@ -7,7 +7,7 @@ import {memberMark} from './changed-value.js'
 import {Chip} from './chip.js'
 import {Chips} from './chips.js'
 import {breakable} from './breakable.js'
-import {drawsSeparator, separatorInside, ValueSeparator, type ValueListLayout} from './value-separator.js'
+import {holdsSeparator, separatorInside, ValueSeparator, type ValueListLayout} from './value-separator.js'
 import {Prose} from './components.js'
 import {reworded, RewordedLine} from './value-lines.js'
 import {useDiffEmphasis, useHeldPane, useSelectable} from './shell/frame.js'
@@ -249,7 +249,8 @@ export function ValueList({
         const both = drawsPrevious(item, change, pane, growth)
         // The text it ends with: a modified item's new value, else its own.
         const inline = separatorInside(both ? item.label : own(item))
-        const suffix = inline && drawsSeparator(layout, separator, index === items.length - 1) ? separated : undefined
+        // Every item holds its separator's place, drawn or not (`holdsSeparator`), so its parts don't depend on what follows.
+        const suffix = inline && holdsSeparator(layout, separator) ? separated : undefined
         const value = valueOf(item, change, both, suffix, growth)
         const button = id !== undefined && onSelect !== undefined && selectable
         return (

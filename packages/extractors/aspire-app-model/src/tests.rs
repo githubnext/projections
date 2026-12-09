@@ -361,21 +361,21 @@ fn conditional_compilation_reads_the_branches_symbols_decide() {
     evaluate(&mut app, "AppHost/AppHost.cs", source);
     let conditions: Vec<(&str, Option<&str>)> = app
         .resources
-        .values()
-        .map(|resource| (resource.name.as_str(), resource.condition.as_deref()))
+        .iter()
+        .map(|(key, resource)| (key.as_str(), resource.condition.as_deref()))
         .collect();
     assert_eq!(
         conditions,
         [
             ("both", None),
-            ("cache", Some("(UseRedis || UseValkey)")),
-            ("defined", Some("!(UseRedis || UseValkey)")),
-            ("local-only", Some("(UseRedis || UseValkey)")),
-            ("other", Some("Other")),
+            ("cache [UseRedis || UseValkey]", Some("(UseRedis || UseValkey)")),
+            ("defined [else]", Some("!(UseRedis || UseValkey)")),
+            ("local-only [UseRedis || UseValkey]", Some("(UseRedis || UseValkey)")),
+            ("other [Other]", Some("Other")),
         ]
     );
-    for resource in app.resources.values() {
-        assert_eq!(resource.conditional, resource.condition.is_some(), "{}", resource.name);
+    for (key, resource) in &app.resources {
+        assert_eq!(resource.conditional, resource.condition.is_some(), "{key}");
     }
     // A symbol a branch that may not be read defines or undefines is unknown after it.
     let mut set = AppHost::default();

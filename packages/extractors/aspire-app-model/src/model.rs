@@ -57,7 +57,6 @@ impl AppHost {
 
 #[derive(Debug)]
 pub(crate) struct Resource {
-    pub name: String,
     /// The condition of the conditional compilation branch (`#if`) that adds it, when the known symbols don't decide
     /// it: a resource of the same name in another branch is another resource.
     pub condition: Option<String>,

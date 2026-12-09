@@ -75,7 +75,6 @@ impl Evaluator<'_, '_> {
             self.app.resources.insert(
                 key.clone(),
                 Resource {
-                    name: name.clone(),
                     condition,
                     kind,
                     data,

@@ -300,6 +300,37 @@ fn cargo_proposal() -> Value {
     json!({"id":"cargo","renderer":"dependencies","extractor":"cargo-dependencies","inputs":{"metadataPath":"cargo-metadata.json"}})
 }
 
+/// Sweeps `projections` over the last commits of the repository at `root` (its two changes), with the cargo proposal
+/// as a trial, in worktree workspaces cached in `cache`: the rows and the cells.
+fn sweep_proposal(root: &Path, cache: &Path, trust: bool, projections: &[&str]) -> (Vec<Value>, Vec<Value>) {
+    let runner = Runner::new(root.into(), trust)
+        .with_executable(env!("CARGO_BIN_EXE_projections"))
+        .with_cache_base(cache)
+        .with_workspace(Some(Strategy::Worktree))
+        .with_trials(vec![cargo_proposal()])
+        .unwrap();
+    let changes = projections_cli::sweep::changes(&runner, root, 20, None).unwrap();
+    assert_eq!(changes.len(), 2);
+    let rows = std::sync::Mutex::new(Vec::new());
+    let cells = std::sync::Mutex::new(Vec::new());
+    projections_cli::sweep::run(
+        &runner,
+        projections_cli::sweep::Request {
+            projections: projections.iter().map(|&id| id.to_owned()).collect(),
+            changes,
+            cache: &projections_cli::sweep::Cache::default(),
+            concurrency: 1,
+            stop_on_timeouts: false,
+            reuse: None,
+            sampling: None,
+        },
+        &|row| rows.lock().unwrap().push(row),
+        &|cell| cells.lock().unwrap().push(cell.value),
+    )
+    .unwrap();
+    (rows.into_inner().unwrap(), cells.into_inner().unwrap())
+}
+
 #[test]
 fn an_untrusted_sweep_runs_no_repository_code_and_skips_what_needs_it() {
     let root = tempfile::tempdir().unwrap();
@@ -307,34 +338,7 @@ fn an_untrusted_sweep_runs_no_repository_code_and_skips_what_needs_it() {
     let records = tempfile::tempdir().unwrap();
     let (ran, probed) = (records.path().join("ran"), records.path().join("probed"));
     let [first, second, _] = proposal_repository(root.path(), &ran, &probed);
-    let sweep = |trust: bool| {
-        let runner = Runner::new(root.path().into(), trust)
-            .with_executable(env!("CARGO_BIN_EXE_projections"))
-            .with_cache_base(cache.path())
-            .with_workspace(Some(Strategy::Worktree))
-            .with_trials(vec![cargo_proposal()])
-            .unwrap();
-        let changes = projections_cli::sweep::changes(&runner, root.path(), 20, None).unwrap();
-        assert_eq!(changes.len(), 2);
-        let rows = std::sync::Mutex::new(Vec::new());
-        let cells = std::sync::Mutex::new(Vec::new());
-        projections_cli::sweep::run(
-            &runner,
-            projections_cli::sweep::Request {
-                projections: vec!["cargo".into(), "probe".into()],
-                changes,
-                cache: &projections_cli::sweep::Cache::default(),
-                concurrency: 1,
-                stop_on_timeouts: false,
-                reuse: None,
-                sampling: None,
-            },
-            &|row| rows.lock().unwrap().push(row),
-            &|cell| cells.lock().unwrap().push(cell.value),
-        )
-        .unwrap();
-        (rows.into_inner().unwrap(), cells.into_inner().unwrap())
-    };
+    let sweep = |trust: bool| sweep_proposal(root.path(), cache.path(), trust, &["cargo", "probe"]);
     // Untrusted, neither a prepare step nor an extractor command runs: the proposal whose prepare steps run
     // repository code is skipped, as the projection whose extractor runs it is, each saying to pass --trust.
     let (rows, cells) = sweep(false);
@@ -359,6 +363,43 @@ fn an_untrusted_sweep_runs_no_repository_code_and_skips_what_needs_it() {
         .unwrap();
     assert_eq!(predating["status"], "unchanged", "{predating}");
     assert!(ran.exists() && probed.exists());
+}
+
+#[test]
+fn a_trusted_sweep_prepares_the_clean_head_for_a_proposal_as_for_every_other_commit() {
+    let root = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let records = tempfile::tempdir().unwrap();
+    let ran = records.path().join("ran");
+    let [_, second, third] = proposal_repository(root.path(), &ran, &records.path().join("probed"));
+    // The checkout is clean at its HEAD, and nobody prepared it: its cargo metadata is still the committed placeholder.
+    assert_eq!(git(root.path(), &["status", "--porcelain"]), "");
+    let (rows, cells) = sweep_proposal(root.path(), cache.path(), true, &["cargo"]);
+    assert!(rows.iter().all(|row| row["status"] == "ready"), "{rows:?}");
+    // HEAD isn't read in place from the unprepared checkout, which would fail: its workspace is prepared, as every
+    // other commit's is.
+    let head = cells
+        .iter()
+        .find(|cell| cell["before"] == second.as_str() && cell["after"] == third.as_str())
+        .unwrap();
+    assert_eq!(head["status"], "unchanged", "{head}");
+    assert_eq!(
+        fs::read_to_string(&ran).unwrap().lines().count(),
+        3,
+        "each revision is prepared once"
+    );
+    // The checkout itself is left as it was.
+    assert_eq!(git(root.path(), &["status", "--porcelain"]), "");
+}
+
+#[test]
+fn a_clean_head_whose_working_tree_is_prepared_is_read_in_place() {
+    let repository = Repository::new(INSTALL, true);
+    let runner = repository.runner(true);
+    runner.prepare_environment(None, &environment::Options::default()).unwrap();
+    let document = runner.show("probe", "HEAD", None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["source"], "local-in-place", "{document}");
+    assert_eq!(runs(repository.path()), 1, "prepared once, in the working tree");
 }
 
 #[test]
@@ -952,8 +993,8 @@ fn files_are_the_revisions_own_in_every_workspace_mode_with_or_without_prepare()
         "package-lock.json",
         "src.txt"
     ]);
-    // The clean HEAD, in place: nothing is prepared.
-    repository.runner(true).show("probe", "HEAD", None).unwrap();
+    // The clean HEAD, read in place as it is (--in-place): nothing is prepared.
+    repository.runner(true).with_in_place(true).show("probe", "HEAD", None).unwrap();
     let probe = repository.request();
     assert_eq!((&probe["mode"], &probe["listed"]), (&json!("in-place"), &json!(true)), "{probe}");
     assert_eq!(probe["files"], own);

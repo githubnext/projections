@@ -77,7 +77,11 @@ not yet committed does. The runner records the steps and keys that ran in
 `provenance.execution.prepared`.
 
 **Nothing runs automatically in your working tree**—that environment belongs to
-you, just as it does for tests. You can run prepare steps on demand with
+you, just as it does for tests. So a commit that is your checkout's clean `HEAD`,
+which is otherwise extracted in place, is extracted in a prepared workspace like
+any other commit when a trusted run's prepare steps aren't current in the working
+tree; once `projections prepare --trust` has run them there, it is read in place
+again. `--in-place` reads the checkout as it is. You can run prepare steps on demand with
 `projections prepare --trust` (recorded under `prepared/<repository>/` in the
 per-user cache), or prepare a commit's workspace ahead of time with
 `projections prepare --revision REV --trust`. Run `projections doctor` to see

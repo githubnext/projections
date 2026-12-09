@@ -107,7 +107,7 @@ impl Runner {
     }
 
     /// Where the working tree's own prepare runs are recorded.
-    fn working_records(&self) -> Result<crate::environment::Records> {
+    pub(super) fn working_records(&self) -> Result<crate::environment::Records> {
         Ok(crate::environment::Records::new(
             self.cache_base()?
                 .join("prepared")

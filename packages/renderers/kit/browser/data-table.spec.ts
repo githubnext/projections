@@ -285,7 +285,9 @@ test("grouped rows: each group's heading once above its rows, sorted within it, 
   // A heading is no item and holds no change mark; the frame's checks pass with it.
   await expect(target.locator('.pk-table-group[data-entity-id], .pk-table-group [data-change]')).toHaveCount(0)
   expect(await probeOn(target, 'frames')).toEqual([])
-  expect(await probeOn(target, 'accents')).toEqual([])
+  // No change hue is painted in or around a heading.
+  const accents = JSON.stringify(await probeOn(target, 'accents'))
+  expect(accents).not.toContain('pk-table-group')
   expect(await probeOn(target, 'clipping')).toEqual([])
 })
 

@@ -44,9 +44,14 @@ pub(crate) fn is_glob(url: &str) -> bool {
     url.contains(GLOB_CHARACTERS)
 }
 
+/// Brace expansions read from one path repository's `url` at most: each `{a,b}` group multiplies them, so a URL of many
+/// groups stops here rather than spell out every combination. Composer's own globs hold a handful.
+const MOST_EXPANSIONS: usize = 256;
+
 /// `pattern`'s brace alternatives expanded (`packages/{billing,support}` is two patterns), as PHP's `glob` with
-/// `GLOB_BRACE`, which Composer's path repositories use, expands them. Nested braces expand from the first.
-fn expand(pattern: &str) -> Vec<String> {
+/// `GLOB_BRACE`, which Composer's path repositories use, expands them, the first group first; at most `most` of them
+/// ([`MOST_EXPANSIONS`]), so the work is bounded however many groups it writes.
+fn expand(pattern: &str, most: usize) -> Vec<String> {
     let Some(open) = pattern.find('{') else {
         return vec![pattern.to_owned()];
     };
@@ -77,10 +82,15 @@ fn expand(pattern: &str) -> Vec<String> {
         }
     }
     alternatives.push(&body[start..]);
-    alternatives
-        .into_iter()
-        .flat_map(|alternative| expand(&format!("{head}{alternative}{tail}")))
-        .collect()
+    let mut expanded = vec![];
+    for alternative in alternatives {
+        let remaining = most - expanded.len();
+        if remaining == 0 {
+            break;
+        }
+        expanded.extend(expand(&format!("{head}{alternative}{tail}"), remaining));
+    }
+    expanded
 }
 
 /// Whether one path segment matches one glob segment as PHP's `glob` (`fnmatch`) reads it: `*` any characters, `?`
@@ -120,9 +130,10 @@ fn segment(pattern: &[char], name: &[char]) -> bool {
 }
 
 /// Whether `directory` matches a path repository's resolved `url` glob, segment by segment, as Composer's path
-/// repository finds its directories (PHP's `glob` with braces): a `*` never crosses a `/`.
+/// repository finds its directories (PHP's `glob` with braces): a `*` never crosses a `/`. Only the first
+/// [`MOST_EXPANSIONS`] brace expansions are tried.
 pub(crate) fn glob_matches(pattern: &str, directory: &str) -> bool {
-    expand(pattern).iter().any(|pattern| {
+    expand(pattern, MOST_EXPANSIONS).iter().any(|pattern| {
         let patterns: Vec<&str> = pattern.split('/').collect();
         let names: Vec<&str> = directory.split('/').collect();
         patterns.len() == names.len()
@@ -174,5 +185,12 @@ mod tests {
         assert!(glob_matches("packages/{billing,support}", "packages/support"));
         assert!(glob_matches("src/*/{Http,Queue}", "src/Foundation/Queue"));
         assert!(glob_matches("packages/bil?ing", "packages/billing"));
+    }
+
+    #[test]
+    fn brace_expansion_stops_at_its_bound() {
+        let many = "{a,b}".repeat(30);
+        assert_eq!(expand(&many, MOST_EXPANSIONS).len(), MOST_EXPANSIONS);
+        assert!(glob_matches(&format!("packages/{many}"), &format!("packages/{}", "a".repeat(30))));
     }
 }

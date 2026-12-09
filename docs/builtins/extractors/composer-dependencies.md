@@ -76,9 +76,10 @@ point at their cards. A name a project replaces with no project of that name
 nothing, so it isn't drawn; the project's card lists it under `replace`.
 
 Composer locks one version of a package per lockfile, so a package's name is its
-identity and an upgrade, even a major one, is one modified package. When two
-lockfiles lock a package differently, each is its own card, named by its
-project's directory.
+identity and an upgrade, even a major one, is one modified package. In a
+repository with several lockfiles, each lockfile's packages are its own cards,
+named by its project's directory, so updating one lockfile never moves
+another's.
 
 ## Options
 

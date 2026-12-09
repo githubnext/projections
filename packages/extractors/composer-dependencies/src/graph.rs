@@ -4,7 +4,7 @@
 //! with what they require in turn.
 
 use crate::data::{locked_data, project_data};
-use crate::identity::{self, Packages, Pin};
+use crate::identity::{self, Packages};
 use crate::manifest::{Manifest, REQUIRE, REQUIRE_DEV, Requirement, is_platform};
 use crate::paths::shown;
 use crate::resolve::{Lock, Locking, Resolution, Resolver, Target, governing};
@@ -127,37 +127,13 @@ impl<'a> Drawing<'a> {
     }
 }
 
-/// Every package's variants (see [`Packages`]): what each lockfile locks and what requirements leave unlocked, so
-/// each is named once whatever else is locked or required.
-fn variants<'a>(resolver: &Resolver<'a>, projects: &'a [Manifest], governing: &[Option<usize>]) -> Packages {
-    let mut packages = Packages::default();
-    let unlocked = |lock: Option<usize>, requirement: &'a Requirement, packages: &mut Packages| {
-        if let Resolution::To(targets) = resolver.resolve(lock, requirement) {
-            for (target, _) in targets {
-                if let Target::Unlocked(name) = target {
-                    packages.unlock(name);
-                }
-            }
-        }
-    };
-    for (lock_index, lock) in resolver.locks.iter().enumerate() {
+/// The repository's package IDs (see [`Packages`]), knowing what its lockfiles lock.
+fn packages(resolver: &Resolver) -> Packages {
+    let mut packages = Packages::new(resolver.locks.len());
+    for lock in resolver.locks {
         for (index, package) in lock.lockfile.packages.iter().enumerate() {
             if lock.local[index].is_none() {
-                let pin = Pin {
-                    version: package.version.clone(),
-                    reference: package.reference.clone(),
-                };
-                packages.lock(&package.name, &lock.directory, pin);
-            }
-            for requirement in package.require.iter().filter(|requirement| !is_platform(&requirement.name)) {
-                unlocked(Some(lock_index), requirement, &mut packages);
-            }
-        }
-    }
-    for (project, manifest) in projects.iter().enumerate() {
-        for requirement in manifest.require.iter().chain(&manifest.require_dev) {
-            if !is_platform(&requirement.name) {
-                unlocked(governing[project], requirement, &mut packages);
+                packages.lock(&package.name);
             }
         }
     }
@@ -209,8 +185,7 @@ impl<'a> Drawing<'a> {
         reached
     }
 
-    /// Every package each lockfile locks, and what it requires in turn. One locked alike by several lockfiles is needed
-    /// only for development if every one says so.
+    /// Every package each lockfile locks, and what it requires in turn.
     fn locked(&mut self) {
         let resolver = self.resolver;
         for (lock_index, lock) in resolver.locks.iter().enumerate() {
@@ -220,18 +195,8 @@ impl<'a> Drawing<'a> {
                 }
                 let id = self.id(Target::Locked(lock_index, index));
                 let evidence = lock.lockfile.evidence(package.line);
-                match self.entities.get_mut(&id) {
-                    Some(entity) if !package.dev => {
-                        if let Some(data) = entity["data"].as_object_mut() {
-                            data.remove("dev");
-                        }
-                    }
-                    Some(_) => {}
-                    None => {
-                        let entity = json!({"id": id, "kind": "package", "label": package.name, "data": locked_data(package), "confidence": "authoritative", "evidence": [evidence.clone()]});
-                        self.entities.insert(id.clone(), entity);
-                    }
-                }
+                let entity = json!({"id": id, "kind": "package", "label": package.name, "data": locked_data(package), "confidence": "authoritative", "evidence": [evidence.clone()]});
+                self.entities.insert(id.clone(), entity);
                 for requirement in package.require.iter().filter(|requirement| !is_platform(&requirement.name)) {
                     let from = (id.as_str(), Target::Locked(lock_index, index));
                     self.require(RUNTIME, from, (Some(lock_index), Locking::Resolved), requirement, &evidence);
@@ -292,7 +257,7 @@ pub(crate) fn graph<'a>(projects: &'a [Manifest], locks: &'a [Lock]) -> Graph {
     let mut drawing = Drawing {
         resolver: &resolver,
         projects,
-        packages: variants(&resolver, projects, &governing),
+        packages: packages(&resolver),
         project_ids: projects.iter().map(|project| identity::project(&project.directory)).collect(),
         entities: BTreeMap::new(),
         relationships: BTreeMap::new(),

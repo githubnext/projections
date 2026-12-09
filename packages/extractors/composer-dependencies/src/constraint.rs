@@ -1,7 +1,8 @@
 //! Whether a version satisfies a Composer constraint, as Composer's semver rules read one: alternatives (`||`, `|`),
 //! all of a conjunction (`,` or a space), comparisons (`>=`, `>`, `<=`, `<`, `!=`, `=`), caret (`^1.2`) and tilde
 //! (`~1.2`) ranges, wildcards (`1.2.*`), hyphen ranges (`1.0 - 2.0`), and stability flags (`@dev`), which don't narrow
-//! the versions. Used where a requirement names a package by what another replaces or provides.
+//! the versions. Used where a requirement names a package by what another replaces or provides. Pre-releases aren't
+//! ordered: a comparison that involves one can't be read, and counts as satisfied.
 
 /// The release components a version is compared by (`1.2.3.4`); missing ones are zero.
 const PARTS: usize = 4;
@@ -12,11 +13,11 @@ const OPERATORS: [&str; 9] = [">=", "<=", "!=", "==", ">", "<", "=", "^", "~"];
 /// What a constraint writes for a package's own version, in `replace` and `provide`.
 pub(crate) const SELF_VERSION: &str = "self.version";
 
-/// A version's release components, without a leading `v` or a stability suffix (`-beta1`, `-dev`); `None` for a
-/// branch (`dev-main`) or anything else that isn't a release.
+/// A version's release components, without a leading `v`; `None` for a branch (`dev-main`), a pre-release or build
+/// (`1.0.0-beta1`, `2.x-dev`), whose ordering this doesn't model, or anything else that isn't a release, so a
+/// comparison with one falls back to counting as satisfied.
 fn release(version: &str) -> Option<[u64; PARTS]> {
-    let version = version.trim().trim_start_matches(['v', 'V']);
-    let core = version.split(['-', '+']).next()?;
+    let core = version.trim().trim_start_matches(['v', 'V']);
     let mut parts = [0; PARTS];
     let mut written = 0;
     for (index, part) in core.split('.').enumerate() {
@@ -28,8 +29,7 @@ fn release(version: &str) -> Option<[u64; PARTS]> {
 
 /// A bound's version and how many components it writes (`1.2` writes 2), for the ranges that depend on it.
 fn bound(text: &str) -> Option<([u64; PARTS], usize)> {
-    let core = text.trim_start_matches(['v', 'V']).split(['-', '+']).next()?;
-    Some((release(text)?, core.split('.').count()))
+    Some((release(text)?, text.trim_start_matches(['v', 'V']).split('.').count()))
 }
 
 /// The version after `parts` with its component at `index` raised by one and those after it zeroed: the exclusive end
@@ -171,6 +171,9 @@ mod tests {
             assert_eq!(satisfies(version, constraint), Some(expected), "{version} {constraint}");
         }
         assert_eq!(satisfies("dev-main", "^1.0"), None);
+        // Pre-releases aren't ordered, so a comparison with one can't be read.
+        assert_eq!(satisfies("1.0.0-beta1", "!=1.0.0-beta2"), None);
+        assert_eq!(satisfies("1.0.0", ">1.0.0-beta1"), None);
     }
 
     #[test]
@@ -182,5 +185,6 @@ mod tests {
         assert!(offers("1.1|2.0", "1.0.0", "^2.0"));
         assert!(offers("*", "1.0.0", "^9.0"));
         assert!(offers("self.version", "dev-main", "^2.0"));
+        assert!(offers("1.0.0-beta1", "1.0.0", "!=1.0.0-beta2"));
     }
 }

@@ -330,6 +330,30 @@ fn lockfiles_that_pin_a_branch_at_different_commits_keep_both() {
 }
 
 #[test]
+fn a_package_s_id_holds_when_another_lockfile_pins_it_differently() {
+    let fixture = fixture("storefront/v2");
+    let tool = |version: &str| {
+        let root = fixture.path().join("tools/lint");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(
+            root.join("composer.json"),
+            r#"{"name": "acme/lint", "require": {"psr/log": "^3.0"}}"#,
+        )
+        .unwrap();
+        let lockfile = json!({"packages": [{"name": "psr/log", "version": version, "source": {"type": "git", "url": "https://github.com/php-fig/log.git", "reference": version}}], "packages-dev": []});
+        fs::write(root.join("composer.lock"), lockfile.to_string()).unwrap();
+        extract_at(fixture.path(), json!({}))
+    };
+    // The tool pins psr/log as the root does, then moves it: only the tool's package changes, and neither ID moves.
+    let (agreeing, diverging) = (tool("3.0.2"), tool("3.0.3"));
+    for extraction in [&agreeing, &diverging] {
+        assert_eq!(entity(extraction, "package:psr%2Flog@.")["data"]["version"], "3.0.2");
+    }
+    assert_eq!(entity(&agreeing, "package:psr%2Flog@tools%2Flint")["data"]["version"], "3.0.2");
+    assert_eq!(entity(&diverging, "package:psr%2Flog@tools%2Flint")["data"]["version"], "3.0.3");
+}
+
+#[test]
 fn path_repositories_match_character_classes_without_a_lockfile() {
     let fixture = fixture("storefront/v2");
     fs::remove_file(fixture.path().join("composer.lock")).unwrap();

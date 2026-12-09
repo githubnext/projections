@@ -51,7 +51,7 @@ applies (`Resolver::resolve` in `src/graph.rs`):
 2. A project of that name, when any project's path repository installs from its
    directory, or any project replaces the name. A path repository's `url` is
    matched as PHP's `glob` reads it, segment by segment: `*`, `?`, `[a-z]`,
-   `[!c]` and braces (`packages/{billing,support}`).
+   `[!c]` and braces (`packages/{billing,support}`, the first 256 expansions).
 3. The packages the lockfile locks that replace or provide it at a version the
    requirement accepts (`src/constraint.rs`, Composer's carets, tildes,
    wildcards, hyphen ranges and comparisons; `self.version` is the package's own
@@ -71,17 +71,22 @@ no `resolved` version, isn't unresolved, and doesn't reach locked packages.
 | Entity | `id` | `kind` | `data` |
 |---|---|---|---|
 | A project | `project:<directory>` (`project:.` for the root) | `project` | `path`, `name`, `type`, `version`, `lockfile` (the one it is resolved with), `php`; and lists of requirements as Composer prints them (`ext-intl *`): `platform` and `platformDev` (its other platform requirements), `replace` (names replaced that aren't projects) and `provide` |
-| A locked package | `package:<name>` | `package` | `version`, `source`, `reference`, `dev` (locked only in `packages-dev`, by every lockfile that locks it), `path` (a `path` dist outside the projects) |
+| A locked package | `package:<name>` (see below) | `package` | `version`, `source`, `reference`, `dev` (locked only in `packages-dev`), `path` (a `path` dist outside the projects) |
 | A package no lockfile locks | `package:<name>` | `package` | none |
 
-A project's label is its `name`, else its manifest's path. Composer locks one
-version of a package per lockfile, so a package's name is its identity and an
-upgrade, even a major one, is one modified package. When the repository's
-lockfiles lock a name differently (another version, or the same branch at
-another commit), or a project without a lockfile requires it besides, each
-lockfile's is told apart by the directory of the project whose lockfile it is
-(`package:symfony%2Fconsole@apps%2Fadmin`), which an update in that lockfile
-doesn't move; the unlocked one keeps the bare name.
+A project's label is its `name`, else its manifest's path. A package's ID
+depends only on its own context, never on how other lockfiles pin it, so an
+update in one lockfile is a modified package and never moves another's
+(`identity.rs`):
+
+- With one lockfile, a package's name is its identity: Composer locks one
+  version of a package per lockfile, so an upgrade, even a major one, is one
+  modified package.
+- With several, each lockfile's package is named by the directory of the project
+  whose lockfile it is (`package:symfony%2Fconsole@apps%2Fadmin`), whether or
+  not the others pin it alike.
+- A package no lockfile locks for its requirer keeps the bare name, or
+  `@unlocked` beside the one lockfile's package of that name.
 
 Relationships, each with ID `<kind>:<from>:<to>` unless noted:
 

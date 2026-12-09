@@ -2,7 +2,7 @@
 
 use crate::paths::shown;
 use projections_extractor_sdk::{key, percent};
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
 /// A project's ID: its directory (`project:.`, `project:packages%2Fbilling`), which, unlike its name, every manifest
 /// has and no other shares.
@@ -10,60 +10,47 @@ pub(crate) fn project(directory: &str) -> String {
     key(&["project", shown(directory)])
 }
 
-/// How a lockfile locks a package: its version and the commit (or other reference) it pins.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Pin {
-    pub version: String,
-    pub reference: Option<String>,
-}
+/// What an unlocked package's ID adds when the repository's one lockfile locks a package of the same name.
+const UNLOCKED: &str = "unlocked";
 
-/// One package name's variants across the repository: how each lockfile locks it (by the directory of the project
-/// whose lockfile it is), and whether a requirement leaves it unlocked.
-#[derive(Default)]
-struct Variants {
-    locked: BTreeMap<String, Pin>,
-    unlocked: bool,
-}
-
-impl Variants {
-    /// Whether every lockfile that locks the name locks it alike, and no requirement leaves it unlocked: then the name
-    /// alone is the package.
-    fn agree(&self) -> bool {
-        let mut pins = self.locked.values();
-        let first = pins.next();
-        !self.unlocked && pins.all(|pin| Some(pin) == first)
-    }
-}
-
-/// Package IDs. Composer locks one version of a package per lockfile, so a package's name is its identity
-/// (`package:symfony%2Fconsole`) and an upgrade, even a major one, is one modified package. When the repository's
-/// lockfiles lock a name differently (another version, or the same branch at another commit), or a project without a
-/// lockfile needs it unlocked besides, each lockfile's is told apart by the directory of the project whose lockfile it
-/// is (`package:symfony%2Fconsole@apps%2Fadmin`), which an update in that lockfile doesn't move; the unlocked one keeps
-/// the bare name.
-#[derive(Default)]
+/// Package IDs, each a function of the package's own context, never of how other lockfiles pin it, so an update in
+/// one lockfile is a modified package and never moves another's:
+///
+/// - With one lockfile, a package's name is its identity (`package:symfony%2Fconsole`): Composer locks one version of a
+///   package per lockfile, so an upgrade, even a major one, is one modified package.
+/// - With several, each lockfile's package is named by the directory of the project whose lockfile it is
+///   (`package:symfony%2Fconsole@apps%2Fadmin`), whether or not the others pin it alike.
+/// - A package no lockfile locks for its requirer keeps the bare name, or `@unlocked` beside the one lockfile's
+///   package of that name.
 pub(crate) struct Packages {
-    variants: BTreeMap<String, Variants>,
+    lockfiles: usize,
+    /// The names the repository's one lockfile locks.
+    locked: BTreeSet<String>,
 }
 
 impl Packages {
-    /// Records that the lockfile of the project in `directory` locks `name` at `pin`.
-    pub(crate) fn lock(&mut self, name: &str, directory: &str, pin: Pin) {
-        let variants = self.variants.entry(name.to_owned()).or_default();
-        variants.locked.insert(directory.to_owned(), pin);
+    pub(crate) fn new(lockfiles: usize) -> Self {
+        Self {
+            lockfiles,
+            locked: BTreeSet::new(),
+        }
     }
 
-    /// Records that a requirement leaves `name` unlocked.
-    pub(crate) fn unlock(&mut self, name: &str) {
-        self.variants.entry(name.to_owned()).or_default().unlocked = true;
+    fn several(&self) -> bool {
+        self.lockfiles > 1
+    }
+
+    /// Records that a lockfile locks `name`.
+    pub(crate) fn lock(&mut self, name: &str) {
+        self.locked.insert(name.to_owned());
     }
 
     /// The ID of `name` as locked by the lockfile of the project in `directory`, or unlocked (`None`).
     pub(crate) fn id(&self, name: &str, directory: Option<&str>) -> String {
         let base = key(&["package", name]);
-        let agreed = self.variants.get(name).is_none_or(Variants::agree);
         match directory {
-            Some(directory) if !agreed => format!("{base}@{}", percent(shown(directory))),
+            Some(directory) if self.several() => format!("{base}@{}", percent(shown(directory))),
+            None if !self.several() && self.locked.contains(name) => format!("{base}@{UNLOCKED}"),
             _ => base,
         }
     }
@@ -73,28 +60,17 @@ impl Packages {
 mod tests {
     use super::*;
 
-    fn pin(version: &str, reference: &str) -> Pin {
-        Pin {
-            version: version.to_owned(),
-            reference: Some(reference.to_owned()),
-        }
-    }
-
     #[test]
-    fn a_name_is_the_identity_unless_lockfiles_disagree() {
-        let mut packages = Packages::default();
-        packages.lock("psr/log", "", pin("3.0.2", "f16e"));
-        packages.lock("psr/log", "apps/admin", pin("3.0.2", "f16e"));
-        assert_eq!(packages.id("psr/log", Some("apps/admin")), "package:psr%2Flog");
-        // The same branch at two commits is two packages, each named by its lockfile's project.
-        packages.lock("acme/sdk", "", pin("dev-main", "0a1b"));
-        packages.lock("acme/sdk", "apps/admin", pin("dev-main", "9f8e"));
-        assert_eq!(packages.id("acme/sdk", Some("")), "package:acme%2Fsdk@.");
-        assert_eq!(packages.id("acme/sdk", Some("apps/admin")), "package:acme%2Fsdk@apps%2Fadmin");
-        // Unlocked besides: the locked one is told apart, the unlocked one keeps the name.
-        packages.lock("symfony/console", "", pin("v7.2.0", "e3f9"));
-        packages.unlock("symfony/console");
-        assert_eq!(packages.id("symfony/console", Some("")), "package:symfony%2Fconsole@.");
-        assert_eq!(packages.id("symfony/console", None), "package:symfony%2Fconsole");
+    fn one_lockfile_names_packages_by_name_and_several_by_their_lockfile() {
+        let mut one = Packages::new(1);
+        one.lock("symfony/console");
+        assert_eq!(one.id("symfony/console", Some("")), "package:symfony%2Fconsole");
+        assert_eq!(one.id("symfony/console", None), "package:symfony%2Fconsole@unlocked");
+        assert_eq!(one.id("psr/log", None), "package:psr%2Flog");
+        // With several, a package's ID is its lockfile's, however the others pin it.
+        let several = Packages::new(2);
+        assert_eq!(several.id("psr/log", Some("")), "package:psr%2Flog@.");
+        assert_eq!(several.id("psr/log", Some("apps/admin")), "package:psr%2Flog@apps%2Fadmin");
+        assert_eq!(several.id("psr/log", None), "package:psr%2Flog");
     }
 }

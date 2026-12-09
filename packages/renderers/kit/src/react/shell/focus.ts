@@ -42,15 +42,31 @@ export function useOpeningReveal(
     if (!element || !wanted) return undefined
     return afterPaint(() => {
       const items = [...element.querySelectorAll('[data-entity-id]')].filter(item => !item.closest(`[${placedAttribute}]`))
-      // An item a fold presents (`data-entity-aliases`) is found on the fold.
-      const drawing = (id: string) => (item: Element) => item.getAttribute('data-entity-id') === id || aliasesOf(item).includes(id)
+      // An item a fold presents (`data-entity-aliases`) is found on the fold. Each item is read once, against sets.
       const focused = new Set(wanted.split('\n'))
-      const target =
-        items.find(item => [...focused].some(id => drawing(id)(item))) ??
-        (fallback ? fallback.split('\n') : []).reduce<Element | undefined>((found, id) => found ?? items.find(drawing(id)), undefined)
+      const named = (item: Element) =>
+        focused.has(item.getAttribute('data-entity-id') ?? '') || aliasesOf(item).some(alias => focused.has(alias))
+      const target = items.find(named) ?? nearestContainer(items, fallback)
       if (target) scrollOpen(target)
     })
   }, [root, wanted, fallback, key])
+}
+
+/**
+ * The first drawn item, in `containers`' order (nearest first, newline-separated), that holds what a focus names:
+ * each container's items found in one pass.
+ */
+function nearestContainer(items: readonly Element[], containers: string): Element | undefined {
+  if (!containers) return undefined
+  const order = containers.split('\n')
+  const drawn = new Map<string, Element>()
+  const wanted = new Set(order)
+  for (const item of items) {
+    for (const id of [item.getAttribute('data-entity-id') ?? '', ...aliasesOf(item)]) {
+      if (wanted.has(id) && !drawn.has(id)) drawn.set(id, item)
+    }
+  }
+  return order.map(id => drawn.get(id)).find(item => item !== undefined)
 }
 
 /** An element's `data-entity-aliases`: the other items it presents. */

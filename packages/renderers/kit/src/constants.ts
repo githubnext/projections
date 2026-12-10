@@ -491,6 +491,11 @@ export const portTolerance = 0.5
 export const pixelTolerance = 0.5
 /** Float rounding in layout arithmetic: a sum within this of a bound counts as on it. */
 export const layoutEpsilon = 1e-6
+/**
+ * Float rounding in quantities near one: a segment's parameter, a turn's cross product of unit vectors, a palette score.
+ * A difference within this is rounding, not a real one.
+ */
+export const roundingEpsilon = 1e-9
 
 // layout/back-edge-ports.ts
 

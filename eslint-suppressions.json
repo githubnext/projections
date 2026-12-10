@@ -3322,7 +3322,7 @@
       "count": 5
     },
     "constants/no-bare-numbers": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/renderers/dependency-injection/src/diff.tsx": {
@@ -3360,7 +3360,7 @@
       "count": 7
     },
     "constants/no-bare-numbers": {
-      "count": 4
+      "count": 1
     }
   },
   "packages/renderers/dependency-injection/src/geometry.ts": {
@@ -3404,11 +3404,8 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 11
     },
-    "constants/no-bare-numbers": {
-      "count": 2
-    },
     "no-nested-ternary": {
-      "count": 4
+      "count": 2
     }
   },
   "packages/renderers/dependency-injection/src/type-name.ts": {
@@ -4059,7 +4056,7 @@
   },
   "packages/renderers/kit/src/graph-canvas/view-change.ts": {
     "constants/no-bare-numbers": {
-      "count": 7
+      "count": 4
     }
   },
   "packages/renderers/kit/src/graph-transition/bands.ts": {
@@ -4127,7 +4124,7 @@
       "count": 1
     },
     "constants/no-bare-numbers": {
-      "count": 24
+      "count": 20
     }
   },
   "packages/renderers/kit/src/graph-transition/quality.ts": {
@@ -4373,7 +4370,7 @@
       "count": 7
     },
     "constants/no-bare-numbers": {
-      "count": 55
+      "count": 54
     },
     "no-nested-ternary": {
       "count": 2
@@ -4516,7 +4513,7 @@
       "count": 1
     },
     "constants/no-bare-numbers": {
-      "count": 7
+      "count": 5
     },
     "no-nested-ternary": {
       "count": 2
@@ -4651,11 +4648,6 @@
       "count": 13
     }
   },
-  "packages/renderers/kit/src/routes/segment-crossing.ts": {
-    "constants/no-bare-numbers": {
-      "count": 8
-    }
-  },
   "packages/renderers/kit/src/routes/smooth.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 17
@@ -4674,7 +4666,7 @@
       "count": 6
     },
     "constants/no-bare-numbers": {
-      "count": 5
+      "count": 3
     }
   },
   "packages/renderers/kit/src/scope-parts.ts": {
@@ -4759,7 +4751,7 @@
       "count": 8
     },
     "constants/no-bare-numbers": {
-      "count": 11
+      "count": 2
     }
   },
   "packages/renderers/kit/src/zoom.ts": {

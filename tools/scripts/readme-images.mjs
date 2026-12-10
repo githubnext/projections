@@ -330,10 +330,10 @@ try {
     const before = item.example ? 'HEAD~1' : item.before
     const after = item.example ? 'HEAD' : item.after
     // The definition lives in the clone's working tree, untracked, and applies to every revision drawn.
-    await mkdir(join(directory, '.projections'), {recursive: true})
+    await mkdir(join(directory, '.projections', item.name), {recursive: true})
     const definition = {id: item.name, title: item.name, ...item.definition}
     if (item.comparator) definition.comparator = `${item.name}.comparator.yaml`
-    await writeFile(join(directory, '.projections', `${item.name}.json`), `${JSON.stringify(definition, null, 2)}\n`)
+    await writeFile(join(directory, '.projections', item.name, 'projection.json'), `${JSON.stringify(definition, null, 2)}\n`)
     const document = join(scratch, `${item.name}.json`)
     const common = [
       '-C',

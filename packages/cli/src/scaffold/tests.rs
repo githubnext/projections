@@ -799,5 +799,30 @@ fn init_adds_parts_to_a_flat_definition_where_it_is_and_refuses_one_in_both_layo
     )
     .unwrap();
     let error = init(options()).err().unwrap().to_string();
-    assert!(error.contains("Projection deps is defined in both layouts"), "{error}");
+    assert!(error.contains("Projection deps is defined more than once"), "{error}");
+
+    // Nor in the other definition directory, and the environment file is never a definition.
+    let other = tempfile::tempdir().unwrap();
+    for (path, text) in [
+        (
+            ".github/projections/deps.json",
+            r#"{"id": "deps", "extractor": "workspace-dependencies", "renderer": "graph"}"#,
+        ),
+        (
+            ".projections/deps/projection.json",
+            r#"{"id": "deps", "extractor": "workspace-dependencies", "renderer": "graph"}"#,
+        ),
+        (
+            ".github/projections/environment.json",
+            r#"{"format": "projections.environment", "version": 0}"#,
+        ),
+    ] {
+        fs::create_dir_all(other.path().join(path).parent().unwrap()).unwrap();
+        fs::write(other.path().join(path), text).unwrap();
+    }
+    assert!(definition_file(other.path(), ".github/projections", "deps").is_err());
+    assert_eq!(
+        definition_file(other.path(), ".github/projections", "environment").unwrap(),
+        ".github/projections/environment/projection.json"
+    );
 }

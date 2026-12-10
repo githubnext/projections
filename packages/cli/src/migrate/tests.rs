@@ -183,3 +183,116 @@ fn paths_are_rewritten_relative_to_where_files_go() {
     assert_eq!(moved_relative("../y.json", "d/map", "d/map"), None);
     assert_eq!(moved_relative("https://example.com/s.json", "d", "d/map"), None);
 }
+
+#[test]
+fn a_flat_projection_already_in_a_folder_in_the_other_directory_is_refused() {
+    let root = tempfile::tempdir().unwrap();
+    write(
+        root.path(),
+        ".github/projections/map.json",
+        r#"{"id": "map", "extractor": "repository-map", "renderer": "graph"}"#,
+    );
+    write(
+        root.path(),
+        ".projections/map/projection.json",
+        r#"{"id": "map", "extractor": "repository-map", "renderer": "graph"}"#,
+    );
+    let error = plan(root.path()).unwrap_err().to_string();
+    assert!(
+        error.contains("Projection map is defined in both layouts, .projections/map/projection.json"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_folder_definition_naming_a_moved_file_is_rewritten() {
+    let root = tempfile::tempdir().unwrap();
+    write(
+        root.path(),
+        ".github/projections/a.json",
+        r#"{"id": "a", "extractor": "repository-map", "renderer": "graph", "comparator": ".github/projections/a.comparator.yaml"}"#,
+    );
+    write(
+        root.path(),
+        ".github/projections/a.comparator.yaml",
+        "format: projections.comparator\n",
+    );
+    write(
+        root.path(),
+        ".github/projections/b/projection.json",
+        r#"{"id": "b", "extractor": "repository-map", "renderer": "graph", "comparator": ".github/projections/a.comparator.yaml"}"#,
+    );
+    let planned = plan(root.path()).unwrap();
+    assert_eq!(planned.updated, [".github/projections/b/projection.json"]);
+    apply(root.path(), &planned, None).unwrap();
+    let b: Value = serde_json::from_str(&read(root.path(), ".github/projections/b/projection.json")).unwrap();
+    assert_eq!(b["comparator"], ".github/projections/a/comparator.yaml");
+}
+
+#[test]
+fn shorthand_fixture_paths_are_rewritten_and_ones_it_cant_rewrite_stop_the_migration() {
+    let root = tempfile::tempdir().unwrap();
+    let definition =
+        r#"{"id": "map", "extractor": "repository-map", "renderer": "graph", "comparator": ".github/projections/map.comparator.yaml"}"#;
+    write(root.path(), ".github/projections/map.json", definition);
+    write(
+        root.path(),
+        ".github/projections/map.comparator.yaml",
+        "format: projections.comparator\n",
+    );
+    write(
+        root.path(),
+        ".github/projections/map.comparator.test.yaml",
+        "format: projections.comparator-tests\nversion: 0\ncases:\n  - name: one\n    before: map/fixtures/a.json\n    after: \"map/fixtures/b.json\"\n",
+    );
+    apply(root.path(), &plan(root.path()).unwrap(), None).unwrap();
+    let tests = read(root.path(), ".github/projections/map/comparator.test.yaml");
+    assert!(tests.contains("before: fixtures/a.json\n"), "{tests}");
+    assert!(tests.contains("after: \"fixtures/b.json\"\n"), "{tests}");
+
+    let root = tempfile::tempdir().unwrap();
+    write(root.path(), ".github/projections/map.json", definition);
+    write(
+        root.path(),
+        ".github/projections/map.comparator.yaml",
+        "format: projections.comparator\n",
+    );
+    write(
+        root.path(),
+        ".github/projections/map.comparator.test.yaml",
+        "format: projections.comparator-tests\nversion: 0\ncases:\n  - name: one\n    before:\n      file: >-\n        map/fixtures/a.json\n    after: \"map/fixtures/\\u0062.json\"\n",
+    );
+    let error = plan(root.path()).unwrap_err().to_string();
+    assert!(
+        error.contains("/cases/0/before/file (map/fixtures/a.json) is written in a way migrate can't rewrite"),
+        "{error}"
+    );
+    assert!(root.path().join(".github/projections/map.json").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlinked_or_occupied_folder_stops_the_migration_before_anything_moves() {
+    let root = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    write(
+        root.path(),
+        ".github/projections/a.json",
+        r#"{"id": "a", "extractor": "repository-map", "renderer": "graph"}"#,
+    );
+    write(
+        root.path(),
+        ".github/projections/map.json",
+        r#"{"id": "map", "extractor": "repository-map", "renderer": "graph"}"#,
+    );
+    std::os::unix::fs::symlink(outside.path(), root.path().join(".github/projections/map")).unwrap();
+    let error = plan(root.path()).unwrap_err().to_string();
+    assert!(error.contains(".github/projections/map is a symlink"), "{error}");
+
+    fs::remove_file(root.path().join(".github/projections/map")).unwrap();
+    write(root.path(), ".github/projections/map", "a file\n");
+    let error = plan(root.path()).unwrap_err().to_string();
+    assert!(error.contains(".github/projections/map is not a folder"), "{error}");
+    assert!(root.path().join(".github/projections/a.json").exists());
+    assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 0);
+}

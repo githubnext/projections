@@ -274,21 +274,37 @@ fn skill(root: &Path, options: &crate::skill::install::Options, report: &mut Rep
     Ok(())
 }
 
-/// Where projection `id`'s definition is in `directory`: its folder's
-/// `projection.json`, unless only a file in the deprecated flat layout
-/// defines it, which gets the parts added where it is.
+/// Where projection `id`'s definition is: the one file that defines it in
+/// either of the project's definition directories, in either layout (a flat
+/// one, deprecated, gets the parts added where it is), else a new folder's
+/// `projection.json` in `directory`. More than one is an error.
 fn definition_file(root: &Path, directory: &str, id: &str) -> Result<String> {
-    let folder = crate::layout::folder_definition(directory, id);
-    let flat = crate::layout::flat_definition(directory, id);
-    match (exists(root, &folder), exists(root, &flat)) {
-        (true, true) => {
-            bail!("Projection {id} is defined in both layouts, {folder} and the deprecated flat {flat}: keep {folder} and delete {flat}")
+    let mut found = Vec::new();
+    for candidate in crate::project::directories() {
+        let folder = crate::layout::folder_definition(&candidate, id);
+        let flat = crate::layout::flat_definition(&candidate, id);
+        if exists(root, &folder) {
+            found.push((folder.clone(), None));
         }
-        (false, true) => {
-            eprintln!("{}", crate::layout::flat_warning(&flat, &folder));
-            Ok(flat)
+        // The environment file is never a definition, whatever the ID.
+        if exists(root, &flat) && crate::layout::classify(&format!("{id}.json")).is_some() {
+            found.push((flat, Some(folder)));
         }
-        _ => Ok(folder),
+    }
+    match found.as_slice() {
+        [] => Ok(crate::layout::folder_definition(directory, id)),
+        [(path, None)] => Ok(path.clone()),
+        [(flat, Some(folder))] => {
+            eprintln!("{}", crate::layout::flat_warning(flat, folder));
+            Ok(flat.clone())
+        }
+        [..] => {
+            let paths: Vec<&str> = found.iter().map(|(path, _)| path.as_str()).collect();
+            bail!(
+                "Projection {id} is defined more than once, in {}: keep its folder's projection.json and delete the others",
+                paths.join(" and ")
+            )
+        }
     }
 }
 

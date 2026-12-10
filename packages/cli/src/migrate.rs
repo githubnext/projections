@@ -39,6 +39,8 @@ pub struct Projection {
 #[derive(Debug, Default)]
 pub struct Plan {
     pub projections: Vec<Projection>,
+    /// Definitions already in their folders whose paths to moved files were rewritten.
+    pub updated: Vec<String>,
     /// The new contents of rewritten files, by their final path.
     writes: BTreeMap<String, String>,
 }
@@ -55,6 +57,7 @@ impl Plan {
                 "moves": projection.moves.iter().map(|moved| json!({"from": moved.from, "to": moved.to})).collect::<Vec<_>>(),
                 "rewritten": projection.rewritten,
             })).collect::<Vec<_>>(),
+            "updated": self.updated,
         })
     }
 
@@ -77,6 +80,9 @@ impl Plan {
             for path in &projection.rewritten {
                 text.push_str(&format!("  {rewrote} {path}\n"));
             }
+        }
+        for path in &self.updated {
+            text.push_str(&format!("{rewrote} {path}\n"));
         }
         if !written {
             text.push_str("\nNothing was changed (--dry-run).\n");
@@ -156,8 +162,11 @@ fn rewrite_definition(text: &str, moves: &BTreeMap<String, String>, before: &str
 
 /// A moved YAML file's text with its relative paths rewritten for its move from
 /// `before` to `after`: its `yaml-language-server` `$schema` comment, and, in
-/// comparator tests, each case's fixture files and snapshot.
-fn rewrite_yaml(text: &str, before: &str, after: &str, comparator_tests: bool) -> String {
+/// comparator tests, each case's fixture files (`before: path` or
+/// `before: {file: path}`, `after` likewise) and snapshot. A path that needs
+/// rewriting but is written in a way this can't rewrite exactly (a block
+/// scalar, or a quoted one with escapes) is an error, so nothing moves.
+fn rewrite_yaml(text: &str, before: &str, after: &str, comparator_tests: bool) -> Result<String> {
     static SCHEMA: std::sync::LazyLock<Regex> =
         std::sync::LazyLock::new(|| Regex::new(r"(?m)^(#\s*yaml-language-server:\s*\$schema=)(\S+)").expect("a valid pattern"));
     let (from, to) = (parent(before), parent(after));
@@ -172,41 +181,82 @@ fn rewrite_yaml(text: &str, before: &str, after: &str, comparator_tests: bool) -
         })
         .into_owned();
     if !comparator_tests {
-        return text;
+        return Ok(text);
     }
     let Ok(document) = projections_rules_yaml::parse(&text) else {
-        return text;
+        // Not valid YAML: nothing to rewrite in it, and its tests already fail where they are.
+        return Ok(text);
     };
+    let mut lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
     // Each fixture and snapshot path, where it is written: (line, column), its value and its rewrite.
     let mut edits: Vec<(usize, usize, String, String)> = Vec::new();
     for (index, case) in document.value["cases"].as_array().into_iter().flatten().enumerate() {
-        let pointers = [
-            (format!("/cases/{index}/before/file"), &case["before"]["file"]),
-            (format!("/cases/{index}/after/file"), &case["after"]["file"]),
-            (format!("/cases/{index}/snapshot"), &case["snapshot"]),
-        ];
-        for (pointer, value) in pointers {
-            let (Some(value), Some(position)) = (value.as_str(), document.positions.get(&pointer)) else {
-                continue;
-            };
-            let projections_rules_yaml::Style::Inline { quoted } = position.style else {
-                continue;
-            };
-            if let Some(rewritten) = moved_relative(value, from, to) {
-                edits.push((position.line, position.column + usize::from(quoted), value.to_owned(), rewritten));
+        let mut pointers = vec![(format!("/cases/{index}/snapshot"), &case["snapshot"])];
+        for side in ["before", "after"] {
+            match &case[side] {
+                Value::String(_) => pointers.push((format!("/cases/{index}/{side}"), &case[side])),
+                source => pointers.push((format!("/cases/{index}/{side}/file"), &source["file"])),
             }
+        }
+        for (pointer, value) in pointers {
+            let Some(value) = value.as_str() else { continue };
+            let Some(rewritten) = moved_relative(value, from, to) else {
+                continue;
+            };
+            let written = document.positions.get(&pointer).and_then(|position| match position.style {
+                projections_rules_yaml::Style::Inline { quoted } => {
+                    let column = position.column + usize::from(quoted);
+                    let line = lines.get(position.line - 1)?;
+                    let start: usize = line.chars().take(column - 1).map(char::len_utf8).sum();
+                    line.get(start..)?.starts_with(value).then_some((position.line, start))
+                }
+                projections_rules_yaml::Style::Block { .. } => None,
+            });
+            let Some((line, start)) = written else {
+                bail!(
+                    "{before}: {pointer} ({value}) is written in a way migrate can't rewrite: write it as {rewritten}, relative to {after}, by hand, or as a plain or quoted string without escapes, then migrate"
+                );
+            };
+            edits.push((line, start, value.to_owned(), rewritten));
         }
     }
     edits.sort();
-    let mut lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
-    for (line, column, value, rewritten) in edits.into_iter().rev() {
-        let Some(written) = lines.get_mut(line - 1) else { continue };
-        let start: usize = written.chars().take(column - 1).map(char::len_utf8).sum();
-        if written[start..].starts_with(&value) {
-            written.replace_range(start..start + value.len(), &rewritten);
+    for (line, start, value, rewritten) in edits.into_iter().rev() {
+        lines[line - 1].replace_range(start..start + value.len(), &rewritten);
+    }
+    Ok(lines.join("\n"))
+}
+
+/// Why `moving` can't happen in the checkout at `root`, if it can't: its source
+/// isn't a regular file, or a folder on the way to it or to its destination is
+/// a symlink or not a folder, or its destination exists.
+fn blocked(root: &Path, moving: &Move) -> Option<String> {
+    match std::fs::symlink_metadata(root.join(&moving.from)) {
+        Ok(metadata) if metadata.is_file() => {}
+        _ => return Some(format!("{} is not a regular file", moving.from)),
+    }
+    for (path, must_exist) in [(parent(&moving.from), true), (parent(&moving.to), false)] {
+        let mut ancestor = String::new();
+        for component in path.split('/') {
+            if !ancestor.is_empty() {
+                ancestor.push('/');
+            }
+            ancestor.push_str(component);
+            match std::fs::symlink_metadata(root.join(&ancestor)) {
+                Ok(metadata) if metadata.is_symlink() => return Some(format!("{ancestor} is a symlink, so {} can't move", moving.from)),
+                Ok(metadata) if !metadata.is_dir() => {
+                    return Some(format!(
+                        "{ancestor} is not a folder, so {} can't move to {}",
+                        moving.from, moving.to
+                    ));
+                }
+                Ok(_) => {}
+                Err(_) if !must_exist => break,
+                Err(_) => return Some(format!("{ancestor} can't be read, so {} can't move", moving.from)),
+            }
         }
     }
-    lines.join("\n")
+    exists(root, &moving.to).then(|| format!("{} can't move to {}, which already exists", moving.from, moving.to))
 }
 
 fn exists(root: &Path, path: &str) -> bool {
@@ -243,12 +293,24 @@ pub fn plan(root: &Path) -> Result<Plan> {
     let mut definitions: Vec<(String, String, String)> = Vec::new();
     let mut problems = Vec::new();
     let mut ids = BTreeMap::new();
+    let relative = |path: &Path| path.strip_prefix(root).unwrap_or(path).to_string_lossy().replace('\\', "/");
+    // The projections already in folders, in either definition directory: by ID (their folder's name), and every one
+    // of their files, whose paths are rewritten too when they name a moved file.
+    let mut folders: BTreeMap<String, String> = BTreeMap::new();
+    for directory in crate::project::directories() {
+        for (path, found) in layout::definition_files_on_disk(root, &directory) {
+            let file = relative(&path);
+            if let (layout::Layout::Folder, Some(id)) = (found, file.rsplit('/').nth(1)) {
+                folders.entry(id.to_owned()).or_insert_with(|| file.clone());
+            }
+        }
+    }
     for directory in crate::project::directories() {
         for (path, found) in layout::definition_files_on_disk(root, &directory) {
             if found != layout::Layout::Flat {
                 continue;
             }
-            let file = path.strip_prefix(root).unwrap_or(&path).to_string_lossy().replace('\\', "/");
+            let file = relative(&path);
             let name = file
                 .strip_prefix(&format!("{directory}/"))
                 .and_then(|name| name.strip_suffix(".json"))
@@ -267,6 +329,12 @@ pub fn plan(root: &Path) -> Result<Plan> {
             };
             if let Some(other) = ids.insert(id.clone(), file.clone()) {
                 problems.push(format!("{other} and {file} both define projection {id}: keep one, then migrate"));
+                continue;
+            }
+            if let Some(folder) = folders.get(&id) {
+                problems.push(format!(
+                    "Projection {id} is defined in both layouts, {folder} and the deprecated flat {file}: keep {folder}, and delete {file} or move what it holds into the folder"
+                ));
                 continue;
             }
             let definition = artifact::parse(&text)?;
@@ -309,15 +377,7 @@ pub fn plan(root: &Path) -> Result<Plan> {
                 }
             }
             for moving in &projection.moves {
-                if exists(root, &moving.to) && moving.to != moving.from {
-                    problems.push(if moving.to == target {
-                        format!(
-                            "Projection {id} is defined in both layouts, {target} and the deprecated flat {file}: keep {target}, and delete {file} or move what it holds into the folder"
-                        )
-                    } else {
-                        format!("{} can't move to {}, which already exists", moving.from, moving.to)
-                    });
-                }
+                problems.extend(blocked(root, moving));
                 moves.insert(moving.from.clone(), moving.to.clone());
             }
             definitions.push((id, file, target));
@@ -337,6 +397,18 @@ pub fn plan(root: &Path) -> Result<Plan> {
             plan.writes.insert(to.clone(), rewritten);
         }
     }
+    // A projection already in its folder may name a file that moves, such as a comparator it shares.
+    if !moves.is_empty() {
+        for path in folders.values() {
+            let text = read(root, path)?;
+            let rewritten = rewrite_definition(&text, &moves, path, path);
+            if rewritten != text {
+                artifact::parse(&rewritten).with_context(|| format!("Rewriting the paths in {path} would make it invalid"))?;
+                plan.updated.push(path.clone());
+                plan.writes.insert(path.clone(), rewritten);
+            }
+        }
+    }
     for projection in &mut plan.projections {
         for moving in &projection.moves {
             if !(moving.from.ends_with(".yaml") || moving.from.ends_with(".yml")) {
@@ -347,7 +419,7 @@ pub fn plan(root: &Path) -> Result<Plan> {
                 || moving.to.ends_with(".comparator.test.yml")
                 || moving.to.ends_with("/comparator.test.yaml")
                 || moving.to.ends_with("/comparator.test.yml");
-            let rewritten = rewrite_yaml(&text, &moving.from, &moving.to, tests);
+            let rewritten = rewrite_yaml(&text, &moving.from, &moving.to, tests)?;
             if rewritten != text {
                 projection.rewritten.push(moving.to.clone());
                 plan.writes.insert(moving.to.clone(), rewritten);
@@ -366,6 +438,7 @@ pub fn apply(root: &Path, plan: &Plan, git: Option<&crate::runtime::Runner>) -> 
         Some(runner) => {
             let mut arguments = vec!["ls-files", "-z", "--"];
             arguments.extend(moves.iter().map(|moving| moving.from.as_str()));
+            arguments.extend(plan.updated.iter().map(String::as_str));
             let listed = runner.git(root, &arguments, None, 16 * 1024 * 1024)?;
             String::from_utf8_lossy(&listed)
                 .split('\0')
@@ -397,6 +470,7 @@ pub fn apply(root: &Path, plan: &Plan, git: Option<&crate::runtime::Runner>) -> 
         .flat_map(|projection| &projection.moves)
         .filter(|moving| tracked.contains(&moving.from) && plan.writes.contains_key(&moving.to))
         .map(|moving| moving.to.as_str())
+        .chain(plan.updated.iter().filter(|path| tracked.contains(*path)).map(String::as_str))
         .collect();
     if let Some(runner) = git
         && !staged.is_empty()

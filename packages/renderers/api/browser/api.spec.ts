@@ -312,6 +312,14 @@ test('a compact name wraps where its row has room, and is a density cut only whe
   // Wide again, it is one line again.
   await page.setViewportSize({width: 1280, height: 900})
   await expect(name('flat')).toHaveAttribute('data-projections-cut', 'density')
+  // Drawn at a host's scale (a stage zoomed to fit its frame), rows are measured in their own pixels: nothing flips.
+  await renderer.frame.locator('body').evaluate(body => {
+    body.style.transform = 'scale(0.5)'
+    body.style.transformOrigin = '0 0'
+  })
+  await page.setViewportSize({width: 1240, height: 900})
+  await expect(name('tall')).not.toHaveAttribute('data-projections-cut')
+  await expect(name('flat')).toHaveAttribute('data-projections-cut', 'density')
 })
 
 test("a focus on a declaration past the list's limit opens on the declaration that contains it", async ({page}) => {

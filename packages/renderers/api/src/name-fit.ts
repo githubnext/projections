@@ -33,13 +33,15 @@ function lineHeight(element: Element): number {
   return Number.isFinite(height) ? height : Number.parseFloat(style.fontSize)
 }
 
-/** The row's layout, from its name cell and signature cell, measured from their first line's elements. */
+/**
+ * The row's layout, from its name cell and signature cell, in the CSS pixels of its own layout: `offsetTop` and
+ * `offsetHeight`, which a host's scale (a stage zoomed to fit its frame) leaves alone, as it does line heights. The
+ * cells share the row as their offset parent.
+ */
 function layoutOf(name: HTMLElement, signature: HTMLElement): RowLayout {
-  const nameBox = name.getBoundingClientRect()
-  const signatureBox = signature.getBoundingClientRect()
   return {
-    name: {top: nameBox.top, line: lineHeight(name)},
-    signature: {top: signatureBox.top, height: signatureBox.height, line: lineHeight(signature.firstElementChild ?? signature)},
+    name: {top: name.offsetTop, line: lineHeight(name)},
+    signature: {top: signature.offsetTop, height: signature.offsetHeight, line: lineHeight(signature.firstElementChild ?? signature)},
   }
 }
 

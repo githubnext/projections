@@ -21,7 +21,6 @@ import {createDiTransition} from '../node_modules/.cache/test/transition.js'
 import {buildDiModel} from '../node_modules/.cache/test/model.js'
 import {DependencyInjectionRenderer} from '../node_modules/.cache/test/renderer.js'
 import {ListingCard, ListingDiffCard, serviceLabel} from '../node_modules/.cache/test/listing-card.js'
-import {rowFrames, transitionListing} from '../node_modules/.cache/test/listing-transition.js'
 import {compared, scheduleSteps, stepEnds} from './engine.mjs'
 import {loadPair} from './fixtures.mjs'
 
@@ -426,9 +425,9 @@ test('a listing card stays neutral when it holds a change its rows or its servic
 
   // Animated: the rename is emphasized over its implementation's step, and the card holds it then.
   const [before, after] = [listed2([a, entry('r1', 'B')]), listed2([aRenamed, entry('r1', 'B')])]
-  const listing = transitionListing(before, after, 18, changeOf)
+  const listing = transitionListing(before, after, 18, {windowsOf: noop, fallback: {time: 0.5, radius: 0.16}}, changeOf)
   const renameStep = id => (id === 'implementation:A' ? {time: 0.5, radius: 0.1} : undefined)
-  const rows = rowFrames(listing, true, 0.5, renameStep, {window: {time: 0.5, radius: 0.16}, row: 'service:S', local: 0.5})
+  const rows = rowFrames(listing, true, 0.5, renameStep, {window: {time: 0.5, radius: 0.16}, row: 'service:S'})
   const frame = {
     id: 'service:S',
     before,
@@ -473,14 +472,17 @@ test('a listing card stays neutral when it holds a change its rows or its servic
 test("each renamed implementation's name follows its own step, as its emphasis does, not its registration's", () => {
   const [a, aRenamed] = renamed('r0', 'A', 'ARenamed')
   const [b, bRenamed] = renamed('r1', 'B', 'BRenamed')
-  const listing = transitionListing(listed2([a, b]), listed2([aRenamed, bRenamed]), 18)
+  const listing = transitionListing(listed2([a, b]), listed2([aRenamed, bRenamed]), 18, {
+    windowsOf: noop,
+    fallback: {time: 0.5, radius: 0.16},
+  })
   // The renames are two steps; the registrations no step changes.
   const steps = new Map([
     ['implementation:A', {time: 0.3, radius: 0.1}],
     ['implementation:B', {time: 0.7, radius: 0.1}],
   ])
   const shown = progress =>
-    rowFrames(listing, true, progress, id => steps.get(id), {window: {time: 0.5, radius: 0.16}, row: 'service:S', local: 0}).map(row => [
+    rowFrames(listing, true, progress, id => steps.get(id), {window: {time: 0.5, radius: 0.16}, row: 'service:S'}).map(row => [
       row.implementationStepRow,
       row.revision,
     ])
@@ -656,6 +658,8 @@ test('a row paired with a different binding is modified, and says its implementa
   const [row] = matchRegistrations([entry('r0', 'A')], [entry('r0', 'B')])
   assert.equal(row.status, 'modified')
   assert.deepEqual(row.facets, ['implementation'])
+  // Its lifetime didn't change: its pill shows it once, never `Transient → Transient`.
+  assert.deepEqual(rowLifetime(row), [{text: 'Transient', code: false}])
   assert.deepEqual(
     rowChangeParts(row, implementationChange(row, noop)).map(part => part.label),
     ['Implementation changed'],
@@ -666,8 +670,8 @@ test('a row paired with a different binding is modified, and says its implementa
     ['Implementation and lifetime changed'],
   )
   // A renamed implementation is the same row of the comparison: no binding change.
-  const [renamed] = matchRegistrations([entry('r0', 'A')], [{...entry('r0', 'ARenamed'), implementationId: 'implementation:A'}])
-  assert.equal(renamed.status, 'unchanged')
+  const [rename] = matchRegistrations([entry('r0', 'A')], [{...entry('r0', 'ARenamed'), implementationId: 'implementation:A'}])
+  assert.equal(rename.status, 'unchanged')
 })
 
 test("a reversal keeps the row at the same place, and moves the others over their own links' steps", () => {

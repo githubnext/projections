@@ -85,8 +85,11 @@
   padding: var(--projections-space-2) 0;
   border-top: var(--projections-border-width) solid var(--divider);
 }
-/* Sections that end the card leave the space below them to the card's inset (the kit's `--pk-card-inset-block`). */
-.aw-sections:last-child > .aw-section:last-child {
+/*
+ * Sections that end the card's body leave the space below them to the card's inset (the kit's `--pk-card-inset-block`),
+ * or to its status footer, which keeps the same gap.
+ */
+.aw-sections:is(:last-child, :has(+ .pk-entity-card-foot)) > .aw-section:last-child {
   padding-bottom: 0;
 }
 .aw-section-title {

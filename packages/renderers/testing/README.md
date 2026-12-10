@@ -127,17 +127,17 @@ Build the bundle before the tests. The checks:
   `stage-inset`, else 12 px, or its `stage-inset-top` where that is more), at
   full and phone width.
 - `stage-insets`: The cards, panels and tables a renderer stands on its stage
-  (outermost elements with a border on all four sides or a filled surface that
-  isn't the stage) sit evenly in the frame: the space between their union and
-  the frame's top, left and right, and the end of the content, is the same
-  within 1 px, at full and phone width; where the host overlays the frame's top
+  (outermost elements bordered on all four sides, or filled other than the
+  stage) sit evenly in the frame: the space between their union and the frame's
+  top, left and right, and the end of the content, is the same within 1 px at
+  full and phone width; where the host overlays the frame's top
   (`stage-inset-top`), the top is the larger of that and the other sides' inset.
   Pad the content root by the stage padding on all four sides (the kit's
   `ContentView` or class `pk-stage`, else
-  `var(--projections-stage-inset, 12px)`) and give the outer cards no margins.
-  Skipped for a renderer that centres a fitted drawing (a zoomable canvas,
-  `data-zoom`, or a kit renderer that fills its frame) and for one that stands
-  no cards on its stage.
+  `var(--projections-stage-inset, 12px)`) and give the outer cards no margins. A
+  card in a grid reaches its grid's last column track, empty or not. Skipped for
+  a fitted drawing (a zoomable canvas, `data-zoom`, or a kit renderer that fills
+  its frame) and where no cards stand on the stage.
 - `stage-frame`: Nothing frames or scrolls inside the stage.
 - `opens-fitted`: A renderer whose canvas zooms (a scroll container marked
   `data-zoom`) opens fitted in a frame of fixed size (full width by 650 px, and

@@ -1,4 +1,5 @@
 import {diffCardMetrics, wrapText} from '@githubnext/projections-renderer-kit'
+import {fitRounding} from './constants.js'
 import {dependencyLines, facetLines} from './flow.js'
 import {
   diLineHeight,
@@ -22,7 +23,7 @@ import {
  * separators (the kit's `wrapText`), never inside a word.
  */
 
-const charsIn = (width: number, perChar: number) => Math.max(1, Math.floor(width / perChar + 1e-9))
+const charsIn = (width: number, perChar: number) => Math.max(1, Math.floor(width / perChar + fitRounding))
 
 /** The width of spans of text, in card units. */
 const spansWidth = (spans: readonly DiSpan[]) =>

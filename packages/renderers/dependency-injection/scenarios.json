@@ -66,6 +66,12 @@
       "after": "test/fixtures/spring-orders-after.json"
     },
     {
+      "id": "effect-orders",
+      "title": "Effect: an order service with a scoped database",
+      "description": "The Orders Layer depends on the Database tag. Its provision supplies the scoped database without hiding the original requirement.",
+      "extraction": "test/fixtures/effect-orders.json"
+    },
+    {
       "id": "orders-single",
       "title": "Orders: one revision",
       "description": "The composition of a single revision, without a comparison.",

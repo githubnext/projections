@@ -164,3 +164,9 @@ export const frameSlack = 1
 export const stageFrameHeight = 650
 /** ms the host's selection takes to reach a renderer and be revealed: the SDK reveals it on the next frame. */
 export const revealWait = 100
+
+/**
+ * How far, CSS px, a grid's tracks and every gutter between them may run past its content box and still count as
+ * fitting it (`columnEnd` in measure/stage-insets.ts): tracks resolve to fractions of a pixel.
+ */
+export const gridTrackSlack = 0.5

@@ -34,6 +34,7 @@ import {CompatibilityFooter, CompatibilityNotices} from './compatibility-view.js
 import {Attributes} from './attributes-view.js'
 import {DataChanges, DiffSignature, RevisionSignature} from './signature-view.js'
 import type {accepts} from './accepts.js'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 
 /** Offered when the comparison is classified: list only its breaking changes. */
 export const apiControls = [
@@ -222,7 +223,7 @@ export function ApiView(props: RendererProps<typeof accepts>) {
     declareControls,
     scope,
   } = props
-  const side: Side = comparing && progress < 0.5 ? 'before' : 'after'
+  const side: Side = comparing && !showsAfter(progress) ? 'before' : 'after'
   const compatibility = useMemo(() => (init.mode === 'comparison' ? compatibilityOf(init.comparison.metadata) : undefined), [init])
   useEffect(() => declareControls(compatibility ? apiControls : []), [compatibility, declareControls])
   const breakingOnly = Boolean(compatibility && controls.breakingOnly === true)

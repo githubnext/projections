@@ -7,6 +7,7 @@ import type {FrameColumn, FrameTable, FrameTag, SchemaFrame} from './frame.js'
 import type {LinkShape} from './links.js'
 import {columnKey, type fades} from './stages.js'
 import {roleSource} from './role-lines.js'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 
 /** Everything a frame is interpolated from: the stages, their layouts and drawings, and every item's fade. */
 export interface Staged extends ReturnType<typeof fades> {
@@ -55,7 +56,7 @@ function frameColumns(
   const {header} = card
   const {models, layouts, rows, columnFade, timeline, owner} = staged
   const pick = <T>(of: (stage: SchemaModel) => T | undefined) =>
-    mix < 0.5 ? (of(models[from]!) ?? of(models[to]!)) : (of(models[to]!) ?? of(models[from]!))
+    showsAfter(mix) ? (of(models[to]!) ?? of(models[from]!)) : (of(models[from]!) ?? of(models[to]!))
   const before = models[from]!.columns.get(id) ?? [],
     after = models[to]!.columns.get(id) ?? []
   const columnIds = [...new Set([...after, ...before])]
@@ -71,7 +72,7 @@ function frameColumns(
     // Rows aren't all one height (a row grows to show its text whole): place them by their offsets in each stage.
     const a = layouts[from]!.offsets.get(column),
       b = layouts[to]!.offsets.get(column)
-    const top = a !== undefined && b !== undefined ? (jumper ? (mix < 0.5 ? a : b) : lerp(a, b, slide)) : (b ?? a ?? header)
+    const top = a !== undefined && b !== undefined ? (jumper ? (showsAfter(mix) ? b : a) : lerp(a, b, slide)) : (b ?? a ?? header)
     placed.tops.set(column, top)
     const ha = layouts[from]!.heights.get(column),
       hb = layouts[to]!.heights.get(column)
@@ -79,7 +80,9 @@ function frameColumns(
     // A row only one stage has is never more present than its card has room for it, so it never shows clipped.
     const room = a !== undefined && b !== undefined ? 1 : Math.max(0, Math.min(1, (card.height - top) / height))
     const rowOpacity =
-      columnFade.get(columnKey(id, column))!(t) * room * (!jumper ? 1 : mix < 0.5 ? 1 - smooth(mix / 0.25) : smooth((mix - 0.75) / 0.25))
+      columnFade.get(columnKey(id, column))!(t) *
+      room *
+      (!jumper ? 1 : showsAfter(mix) ? smooth((mix - 0.75) / 0.25) : 1 - smooth(mix / 0.25))
     placed.columnOpacity.set(column, rowOpacity)
     if (rowOpacity <= VISIBLE) continue
     const row = rows.get(column)!

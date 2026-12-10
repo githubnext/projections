@@ -7,13 +7,14 @@ import {stepEmphasis} from '@githubnext/projections-renderer-kit'
 import {implementationChange, matchRegistrations, nameBefore, rowChangeParts} from '../node_modules/.cache/test/registrations.js'
 import {registrationsText} from '../node_modules/.cache/test/registration-text.js'
 import {collectionNotes} from '../node_modules/.cache/test/collection.js'
-import {createDiDiff} from '../node_modules/.cache/test/diff-model.js'
+import {createDiDiff, diListing, rowLifetime} from '../node_modules/.cache/test/diff-model.js'
 import {unitFacets} from '../node_modules/.cache/test/facets.js'
 import {unitStatusParts} from '../node_modules/.cache/test/diff.js'
 import {createDiTransition} from '../node_modules/.cache/test/transition.js'
 import {buildDiModel} from '../node_modules/.cache/test/model.js'
 import {DependencyInjectionRenderer} from '../node_modules/.cache/test/renderer.js'
-import {serviceLabel} from '../node_modules/.cache/test/listing-card.js'
+import {ListingCard, ListingDiffCard, serviceLabel} from '../node_modules/.cache/test/listing-card.js'
+import {rowFrames, transitionListing} from '../node_modules/.cache/test/listing-transition.js'
 import {compared, scheduleSteps} from './engine.mjs'
 import {loadPair} from './fixtures.mjs'
 
@@ -338,4 +339,138 @@ test('a card says who injects every registration as a collection, and the last r
   assert.match(html, /class="node-detail di-collection"[^>]*><tspan[^>]*>GenericWebHostService<\/tspan>/u)
   assert.match(html, />For single injection</u)
   assert.doesNotMatch(html, /last wins/u)
+})
+
+/** A service's unit registered `entries` (as `buildDiModel` composes it), its service type `service`. */
+const listed2 = (entries, service = 'IService') => ({
+  id: 'service:S',
+  serviceId: 'service:S',
+  service,
+  implementation: entries.at(-1).implementation,
+  lifetime: 'transient',
+  registrations: entries.length,
+  entries: entries.map((item, position) => ({...item, position, count: entries.length, resolved: position === entries.length - 1})),
+  parts: [],
+})
+const renamed = (id, from, to) => [entry(id, from), {...entry(id, to), implementationId: `implementation:${from}`}]
+
+test("a row modified without its lifetime's label changing shows that label once, not struck through to itself", () => {
+  const [row] = matchRegistrations([{...entry('r0', 'A', 'singleton'), declaredLifetime: 'scoped'}], [entry('r0', 'A', 'singleton')])
+  assert.equal(row.status, 'modified')
+  assert.deepEqual(rowLifetime(row), [{text: 'Singleton', code: false}])
+})
+
+test('a listing card stays neutral when it holds a change its rows or its service part show in their hue', () => {
+  const [a, aRenamed] = renamed('r0', 'A', 'ARenamed')
+  const changeOf = id => (id === 'implementation:A' ? {status: 'unchanged', renamed: true} : undefined)
+  const diffCard = (before, after, changes = noop) => {
+    const listing = diListing(before, after, after, [], changes)
+    const card = {
+      id: 'service:S',
+      unit: after,
+      before,
+      after,
+      status: 'unchanged',
+      renamed: false,
+      facets: [],
+      dependencies: [],
+      x: 0,
+      y: 0,
+      height: listing.layout.height,
+      listing,
+    }
+    return renderToStaticMarkup(
+      createElement(ListingDiffCard, {
+        card,
+        listing,
+        diff: {row: () => undefined},
+        emphasis: () => 1,
+        selectedId: null,
+        onSelect: noop,
+        clipId: 'c',
+        inset: 1,
+        fillInset: 1,
+        status: [],
+        speech: 'Unchanged',
+      }),
+    )
+  }
+  // Only an implementation renamed (its registration unchanged), and only the service type changed.
+  assert.match(diffCard(listed2([a, entry('r1', 'B')]), listed2([aRenamed, entry('r1', 'B')]), changeOf), /pk-holds-changes/u)
+  assert.match(diffCard(listed2([a, entry('r1', 'B')], 'IOld'), listed2([a, entry('r1', 'B')], 'INew')), /pk-holds-changes/u)
+  assert.doesNotMatch(diffCard(listed2([a, entry('r1', 'B')]), listed2([a, entry('r1', 'B')])), /pk-holds-changes/u)
+
+  // Animated: the rename is emphasized over its implementation's step, and the card holds it then.
+  const [before, after] = [listed2([a, entry('r1', 'B')]), listed2([aRenamed, entry('r1', 'B')])]
+  const listing = transitionListing(before, after, 18, changeOf)
+  const renameStep = id => (id === 'implementation:A' ? {time: 0.5, radius: 0.1} : undefined)
+  const rows = rowFrames(listing, true, 0.5, renameStep, {window: {time: 0.5, radius: 0.16}, row: 'service:S', local: 0.5})
+  const frame = {
+    id: 'service:S',
+    before,
+    after,
+    unit: after,
+    status: 'unchanged',
+    renamed: false,
+    x: 0,
+    y: 0,
+    opacity: 1,
+    local: 1,
+    lifetime: 'transient',
+    pattern: {block: 1, period: 2},
+    height: listing.layout.height,
+    listing: {layout: listing.layout, rows},
+  }
+  const animated = emphasize =>
+    renderToStaticMarkup(
+      createElement(ListingCard, {
+        frame,
+        listing: frame.listing,
+        height: 74,
+        emphasis: 0,
+        emphasize,
+        selectedId: null,
+        onSelect: noop,
+        clipId: 'c',
+        inset: 1,
+        tintInset: 1,
+      }),
+    )
+  assert.match(
+    animated((change, id) => (id === 'implementation:A' ? 1 : 0)),
+    /pk-holds-changes/u,
+  )
+  assert.doesNotMatch(
+    animated(() => 0),
+    /pk-holds-changes/u,
+  )
+})
+
+test("each renamed implementation's name follows its own step, as its emphasis does, not its registration's", () => {
+  const [a, aRenamed] = renamed('r0', 'A', 'ARenamed')
+  const [b, bRenamed] = renamed('r1', 'B', 'BRenamed')
+  const listing = transitionListing(listed2([a, b]), listed2([aRenamed, bRenamed]), 18)
+  // The renames are two steps; the registrations no step changes.
+  const steps = new Map([
+    ['implementation:A', {time: 0.3, radius: 0.1}],
+    ['implementation:B', {time: 0.7, radius: 0.1}],
+  ])
+  const shown = progress =>
+    rowFrames(listing, true, progress, id => steps.get(id), {window: {time: 0.5, radius: 0.16}, row: 'service:S', local: 0}).map(row => [
+      row.implementationStepRow,
+      row.revision,
+    ])
+  assert.deepEqual(shown(0.1), [
+    ['implementation:A', 'before'],
+    ['implementation:B', 'before'],
+  ])
+  // Between the steps: the first rename is done, the second not yet.
+  assert.deepEqual(shown(0.5), [
+    ['implementation:A', 'after'],
+    ['implementation:B', 'before'],
+  ])
+  assert.deepEqual(shown(0.9), [
+    ['implementation:A', 'after'],
+    ['implementation:B', 'after'],
+  ])
 })

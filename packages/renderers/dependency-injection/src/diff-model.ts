@@ -67,10 +67,14 @@ export interface DiListing {
   layout: RegistrationsText
 }
 
-/** A diff row's pill: its lifetime, or the old one struck through then the new one when it changed. */
+/**
+ * A diff row's pill: its lifetime, or the old one struck through then the new one when its label changed. A row modified
+ * otherwise (only the lifetime the registration asked for, say) shows its one label, never `Singleton → Singleton`.
+ */
 export function rowLifetime(row: RegistrationRow): DiSpan[] {
   const code = !!row.entry.scope
-  if (row.status === 'modified' && row.before && row.after) return inlineChange(entryLifetime(row.before), entryLifetime(row.after), code)
+  const [was, now] = [row.before, row.after].map(entry => (entry ? entryLifetime(entry) : undefined))
+  if (row.status === 'modified' && was !== undefined && now !== undefined && was !== now) return inlineChange(was, now, code)
   return [{text: entryLifetime(row.entry), code}]
 }
 

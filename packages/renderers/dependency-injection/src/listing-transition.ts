@@ -38,6 +38,11 @@ export interface DiRowFrame {
   /** The registration shown: After's once the row's step is half done, else Before's. */
   entry: DiRegistration
   text: RegistrationRowText
+  /**
+   * The revision whose implementation name shows: After's once the implementation's own step (a rename) is half done,
+   * else once the registration's is.
+   */
+  revision: 'before' | 'after'
   /** The implementation's own change on a row whose registration is unchanged (a rename), marked as the row's is. */
   implementation?: RowChange | undefined
   /** The row's change, marked only on a card in both revisions. */
@@ -126,6 +131,9 @@ export function rowFrames(
     const step = stepOf(side.id)
     const local = smoothstep(stepProgress(step ?? unit.window, progress))
     const entry = (local * 2 < 1 ? row.before : row.after) ?? row.entry
+    // The name follows the implementation's own step, as its emphasis does, else the registration's.
+    const named = implementationStep(side, stepOf)
+    const nameLocal = named ? smoothstep(stepProgress(stepOf(named) ?? unit.window, progress)) : local
     const length = text.mark.bottom - text.mark.top
     const from = lifetimePattern((row.before ?? entry).lifetime, length),
       to = lifetimePattern((row.after ?? entry).lifetime, length)
@@ -134,6 +142,8 @@ export function rowFrames(
     return {
       row,
       entry,
+      // Only a row whose name differs between the revisions shows Before's.
+      revision: text.names.before && nameLocal * 2 < 1 ? 'before' : 'after',
       text,
       implementation,
       status: both ? row.status : 'unchanged',

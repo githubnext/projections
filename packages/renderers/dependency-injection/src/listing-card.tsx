@@ -212,7 +212,10 @@ export function ListingDiffCard({
   const linkEmphasis = (id: string) => emphasis({status: card.dependencies.find(item => item.id === id)?.change ?? 'unchanged'}, id)
   const strength =
     classification !== 'unchanged' ? emphasis(card, card.id) : Math.max(0, ...card.dependencies.map(item => linkEmphasis(item.id)))
-  const holdsChanges = (marked && listing.rows.some(({row}) => row.status !== 'unchanged')) || card.dependencies.length > 0
+  const holdsChanges =
+    (marked && listing.rows.some(({row, implementation}) => rowChangeParts(row, implementation).length > 0)) ||
+    card.dependencies.length > 0 ||
+    serviceTextChanged(listing.layout)
   const tone = classification === 'unchanged' && card.dependencies.length ? 'modified' : classification
   const rows = useMemo(
     () =>
@@ -311,7 +314,7 @@ function drawnRow(row: DiRowFrame, emphasize: (change: {status: ChangeStatus}, i
   const emphasis = rowEmphasis(row.status, {id: row.stepRow, implementationId: row.implementationStepRow}, emphasize, implementation)
   return {
     text: row.text,
-    names: shownRevisions(row.text.names, row.entry === row.row.before ? 'before' : 'after'),
+    names: shownRevisions(row.text.names, row.revision),
     struck: row.status === 'removed' && emphasis.implementation > markVisible,
     statusParts: rowChangeParts(row.row, implementation),
     statusChange: implementation ?? {status: row.status},
@@ -325,6 +328,14 @@ function drawnRow(row: DiRowFrame, emphasize: (change: {status: ChangeStatus}, i
     lifetimeKind: row.entry.lifetime,
     pattern: row.pattern,
   }
+}
+
+/**
+ * Whether a diff card's service part shows a value changed between the revisions in its hue (its type, its key or
+ * note, or who injects its registrations as a collection): the card holds that change, so it stays neutral.
+ */
+function serviceTextChanged(layout: RegistrationsText): boolean {
+  return layout.kind.before !== undefined || layout.note?.lines.before !== undefined || layout.collection?.before !== undefined
 }
 
 /** A transition card that lists its registrations, at one moment: each row as it is now (`DiRowFrame`). */
@@ -358,8 +369,10 @@ export function ListingCard({
 }) {
   const top = -height / 2
   const rows = listing.rows.map(row => drawnRow(row, emphasize))
+  // A row holds a change when it says one (its status line: its registration's, or its implementation's own) while
+  // that change is emphasized, whichever entity's step that follows.
   const holdsChanges = rows.some(
-    row => row.status !== 'unchanged' && Math.max(row.emphasis.implementation, row.emphasis.registration) > markVisible,
+    row => row.statusParts.length > 0 && Math.max(row.emphasis.implementation, row.emphasis.registration) > markVisible,
   )
   const unit = frame.unit
   return (

@@ -4,6 +4,7 @@ import {lerp, redrawPresence, smooth, VISIBLE} from './fading.js'
 import type {FrameLink, FrameTable} from './frame.js'
 import {selfLoop, sideX, turnRoom, type LinkShape} from './links.js'
 import {nearest, type Placed, type Stage, type Staged} from './interpolate.js'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 
 /** A link's drawing at this frame: moving with the cards, or redrawn, with how present the drawing is. */
 function linkShapeAt(staged: Staged, key: string, {from, to, mix}: Stage): {shape: LinkShape | undefined; presence: number} {
@@ -23,7 +24,7 @@ function linkShapeAt(staged: Staged, key: string, {from, to, mix}: Stage): {shap
     }
   }
   // Drawn another way: the old drawing fades out as the cards start to move and the new one fades in as they settle.
-  if (a && b) return {shape: mix < 0.5 ? a : b, presence: redrawPresence(mix)}
+  if (a && b) return {shape: showsAfter(mix) ? b : a, presence: redrawPresence(mix)}
   return {shape: a ?? b ?? nearest(staged, from, index => staged.shapes.get(key)?.[index]), presence: 1}
 }
 

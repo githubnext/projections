@@ -34,6 +34,7 @@ timeout that applies.
 | [`bundler-dependencies`](#bundler-dependencies) | `graph/v0` | `dependencies` | No (`none`) |
 | [`go-dependencies`](#go-dependencies) | `graph/v0` | `dependencies` | No (`none`) |
 | [`mix-dependencies`](#mix-dependencies) | `graph/v0` | `dependencies` | No (`none`) |
+| [`composer-dependencies`](#composer-dependencies) | `graph/v0` | `dependencies` | No (`none`) |
 | [`terraform-infrastructure`](#terraform-infrastructure) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`terraform-modules`](#terraform-modules) | `architecture/v0` | `infrastructure` | No (`none`) |
 | [`azure-what-if`](#azure-what-if) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
@@ -568,6 +569,41 @@ A definition to start from:
   },
   "renderer": "dependencies",
   "title": "Mix dependencies"
+}
+```
+
+## `composer-dependencies`
+
+**Composer dependencies.** The packages each composer.json requires and its composer.lock locks, with a monorepo's own packages linked through path repositories and replace. See [its page](../builtins/extractors/composer-dependencies.md).
+
+- Schema: `graph/v0`
+- Default renderer: `dependencies`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `exclude` | Globs, relative to root, of composer.json files that aren't projects, besides those under vendor, node_modules and test fixture directories. |
+| `root` | Repository-relative directory whose composer.json files (its own and those below it) are the projects; default ".". |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "composer-dependencies",
+  "id": "composer-dependencies",
+  "presentation": {
+    "versionAttributes": [
+      "version",
+      "resolved",
+      "reference",
+      "php",
+      "platform",
+      "platformDev"
+    ]
+  },
+  "renderer": "dependencies",
+  "title": "Composer dependencies"
 }
 ```
 

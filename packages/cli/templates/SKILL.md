@@ -654,6 +654,16 @@ renderer, and `projections show -p <id> --png FILE` shows how one draws your
 extraction. A definition naming an unknown renderer shows the host's table
 view, with a notice.
 
+The `architecture` renderer nests by kind: only an entity of kind `module`,
+`package` or `app-host` that takes part in nothing but `contains` relationships,
+to children no other entity contains, is drawn as a boundary round them. Any
+other container (a `service` holding its endpoints, say) is a card with an arrow
+to each child, which for more than a few children is a tangle. So when your
+system has containers people think of as boundaries (services, projects,
+layers), give them one of those kinds (a service as `module`, with its own word
+in the label or data), keep their other relationships on their children, and
+let `contains` express only the nesting.
+
 ## Custom renderer
 
 A custom renderer is web development: an npm package in `<id>/renderer/`
@@ -911,6 +921,17 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
 People scan a projection in seconds. The checks hold a renderer to the theme's
 tokens, but they can't tell whether it reads well:
 
+- **A modified item shows what changed.** A `Modified` word, edge or tint
+  only says that something changed; the reader needs to see what. In the
+  diff, draw every field a person reads that changed on a modified item: its
+  old value struck through beside the new one (`ValueChange`, `fieldLines`),
+  or the members a list gained and lost (`ValueList`, `ChangePills`). Draw
+  each changed field, not only the ones your renderer usually lists. An
+  extraction can hold a field where you didn't expect it, so list any other
+  changed `data` field by name (`fieldChanges`) rather than leave it out. If
+  nothing a person reads changed, such as only where the item sits in its file,
+  the item shouldn't be modified at all. Move that fact to `evidence` or give
+  it a `volatile` tolerance instead of drawing an empty `Modified` card.
 - **Sans by default, monospace for code.** Use monospace only for what a person
   would type or search for: identifiers, paths, versions, expressions and
   commands. Labels, prose, counts and descriptions ("each run's OS", "8 run
@@ -988,13 +1009,13 @@ width and in dark mode, and check:
 5. Does any cell, row or label repeat what a heading already says?
 6. Does anything touch, overlap or sit alone on a line without a label?
 7. In the diff, is change color only on what changed?
-8. In the diff, does every modified item show its old and new value, not only
-   that it changed?
+8. In the diff, does every modified item show the old and new value of each
+   field that changed, not only that it changed?
 9. Is every icon before a group's title or a card's kind word, never in a row?
 
 Fix what fails, redraw and check again before showing the person.
 `projections check` catches some of these: `touching`, `repeated-headers`,
-`status-bands`, `unchecked-surfaces`, `changes-shown` and `subject-icons` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings. Fix each note, or tell the person why you kept it.
+`status-bands`, `unchecked-surfaces`, `changes-shown` and `subject-icons` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings (`code-font` only for a renderer of the definition's own, and never inside a font it declared with `font` or `valueFont`). Fix each note, or tell the person why you kept it.
 
 ## Comparator
 

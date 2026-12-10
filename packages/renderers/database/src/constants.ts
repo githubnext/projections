@@ -104,3 +104,8 @@ export const textMetrics = {
 
 /** How long cards, rows and links move to a new layout of the schema. */
 export const moveMs = 320
+
+// links-view.tsx
+
+/** The least opacity at which a table is an obstacle links keep clear of: drawn more than half in, as the kit's cards. */
+export const obstacleOpacity = 0.5

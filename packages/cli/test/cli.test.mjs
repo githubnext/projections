@@ -155,6 +155,7 @@ test('extractor list/init work without execution; invalid flags, duplicate outpu
       'bundler-dependencies',
       'go-dependencies',
       'mix-dependencies',
+      'composer-dependencies',
       'terraform-infrastructure',
       'terraform-modules',
       'azure-what-if',

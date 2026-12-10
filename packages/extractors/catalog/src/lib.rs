@@ -10,8 +10,12 @@ pub use projections_extractor_sdk::{Program, Trust};
 /// that propose definitions without running it (`projections explore`). They are the extractor's own rules, exposed by
 /// its crate, so a caller calls them rather than restating them and can't drift from the extractor.
 pub mod candidacy {
+    /// Which interpreter `python-public-api` runs, never one inside the repository, so a caller asks the same one.
+    pub use projections_extractor_python_public_api::interpreter as python_interpreter;
     /// How `python-public-api` finds the packages a project publishes from its `pyproject.toml`.
     pub use projections_extractor_python_public_api::layout as python_public_api;
+    /// The Python a project requires, which `python-public-api`'s interpreter must be at least to parse it.
+    pub use projections_extractor_python_public_api::requires as python_requires;
     /// How `typescript-public-api` reads a package's public API from `package.json`.
     pub use projections_extractor_typescript_public_api::manifest as typescript_public_api;
 }
@@ -109,6 +113,7 @@ registry!(
     projections_extractor_bundler_dependencies => STATIC_TIMEOUT_MS,
     projections_extractor_go_dependencies => STATIC_TIMEOUT_MS,
     projections_extractor_mix_dependencies => STATIC_TIMEOUT_MS,
+    projections_extractor_composer_dependencies => STATIC_TIMEOUT_MS,
     projections_extractor_terraform_infrastructure => 300_000,
     projections_extractor_terraform_modules => STATIC_TIMEOUT_MS,
     projections_extractor_azure_what_if => 180_000,
@@ -158,6 +163,12 @@ pub const VERSION_ATTRIBUTES: &[(&str, &[&str])] = &[
     // A module's version and replacement, and the `go` and `toolchain` directives.
     ("go-dependencies", &["version", "replace", "go", "toolchain"]),
     ("mix-dependencies", &["version", "revision"]),
+    // A package's version and the commit it pins, a requirement and what it resolved to, and the PHP version and other
+    // platform packages a project requires.
+    (
+        "composer-dependencies",
+        &["version", "resolved", "reference", "php", "platform", "platformDev"],
+    ),
     ("python-dependencies", &["version", "resolved"]),
     // A constant's value (the api/v0 `value` fact), where it's a version or an image reference (`"v0.19.3"`,
     // `"node:22@sha256:…"`): a release that only moves the version a library declares is version churn, not an API

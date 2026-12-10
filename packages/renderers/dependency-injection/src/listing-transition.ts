@@ -15,6 +15,7 @@ import {
   type RowChange,
 } from './registrations.js'
 import type {Window} from './union.js'
+import {crossfaded, showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 
 /*
  * The transition's cards that list their registrations (`listsRegistrations`): laid out once, with room for every row
@@ -130,7 +131,7 @@ export function rowFrames(
     const side = row.status === 'removed' && row.before ? row.before : row.entry
     const step = stepOf(side.id)
     const local = smoothstep(stepProgress(step ?? unit.window, progress))
-    const entry = (local * 2 < 1 ? row.before : row.after) ?? row.entry
+    const entry = crossfaded(row, local) ?? row.entry
     // The name follows the implementation's own step, as its emphasis does, else the registration's.
     const named = implementationStep(side, stepOf)
     const nameLocal = named ? smoothstep(stepProgress(stepOf(named) ?? unit.window, progress)) : local
@@ -143,7 +144,7 @@ export function rowFrames(
       row,
       entry,
       // Only a row whose name differs between the revisions shows Before's.
-      revision: text.names.before && nameLocal * 2 < 1 ? 'before' : 'after',
+      revision: text.names.before && !showsAfter(nameLocal) ? 'before' : 'after',
       text,
       implementation,
       status: both ? row.status : 'unchanged',

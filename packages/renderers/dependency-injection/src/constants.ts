@@ -19,6 +19,14 @@ export const diPadding = 16
 /** Space between two dependencies on a change line. */
 export const pillGap = 10
 
+// flow.ts, diff-text.ts
+
+/**
+ * Float rounding when counting the characters a width holds: a width of exactly n advances, give or take rounding,
+ * holds n.
+ */
+export const fitRounding = 1e-9
+
 // lifetime-mark.ts
 
 /** How many blocks a lifetime's mark stacks. */
@@ -50,3 +58,8 @@ export const collectionPrefix = 'All injected by'
 
 /** The emphasis below which a change mark is not drawn: the host's highlighting is off, or has not reached it yet. */
 export const markVisible = 0.01
+
+// transition.ts
+
+/** How near 0 or 1 a crossfade's progress counts as settled at that end, so rounding never leaves a unit a hair short of it. */
+export const endSnap = 1e-9

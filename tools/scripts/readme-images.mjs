@@ -330,6 +330,8 @@ try {
     const before = item.example ? 'HEAD~1' : item.before
     const after = item.example ? 'HEAD' : item.after
     // The definition lives in the clone's working tree, untracked, and applies to every revision drawn.
+    // A clone cached by an earlier run may hold the flat definition: both layouts would define the ID twice.
+    await rm(join(directory, '.projections', `${item.name}.json`), {force: true})
     await mkdir(join(directory, '.projections', item.name), {recursive: true})
     const definition = {id: item.name, title: item.name, ...item.definition}
     if (item.comparator) definition.comparator = `${item.name}.comparator.yaml`

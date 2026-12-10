@@ -31,7 +31,7 @@ type Collect = fn(&Context) -> Result<Value>;
 const IDENTITY_VERSIONS: &[(&str, &str)] = &[
     // 0.3.4 (#440): every non-local package is `cargo:<name>:<source>@<line>`.
     ("cargo-dependencies", "2"),
-    // 0.4.1 (#PRNUM): a token Nest makes up on every boot is named by what doesn't change: a `mixin()` class by its
+    // 0.4.1 (#863): a token Nest makes up on every boot is named by what doesn't change: a `mixin()` class by its
     // declared name (`class:QueueOptionsHolder`), a random part of a string token by its module
     // (`CONFIGURABLE_MODULE_OPTIONS[QueueModule]`). Version 3 (#784): a dependency is its requested token and
     // occurrence (`dependsOn:constructor:class:Repository#2`), not its parameter position. Version 2: a package's

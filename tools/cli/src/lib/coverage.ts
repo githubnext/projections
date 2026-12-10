@@ -14,7 +14,7 @@ import {existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, 
 import type {Profiler} from 'node:inspector'
 import {basename, dirname, extname, join, relative, resolve, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {leastCoveredFiles} from '../constants.ts'
+import {fullCoverage, leastCoveredFiles} from '../constants.ts'
 import {unexecuted} from './coverage-blocks.ts'
 import {posix, readJson} from './repo.ts'
 
@@ -146,8 +146,9 @@ function executableOnly(data: libCoverage.CoverageMapData, lines: (path: string)
   }
 }
 
+/** Istanbul's totals, with nothing to cover counting as covered: it says `"Unknown"` there, not a number. */
 function metric(summary: libCoverage.Totals): Metric {
-  return {covered: summary.covered, total: summary.total, pct: summary.pct}
+  return {covered: summary.covered, total: summary.total, pct: summary.total === 0 ? fullCoverage : summary.pct}
 }
 
 /**

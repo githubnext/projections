@@ -137,3 +137,11 @@ test('coverage: maps what ran back to src/, counts unloaded files as uncovered a
   assert.ok(loaded.lines.total < classy.split('\n').length - 4)
   assert.match(coverageTable([result]), /^\| lib \| [\d.]+% \(\d+\/\d+\) \| [\d.]+% .* \| 11\.8% \(2\/17\) \| 5 \| 3 \|$/mu)
 })
+
+test('coverage: a workspace with nothing to measure reports 100% of nothing rather than failing', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'tools-coverage-empty-'))
+  mkdirSync(join(root, 'lib'))
+  const result = await measure(root, 'lib', join(root, 'recording'))
+  assert.deepEqual(result.lines, {covered: 0, total: 0, pct: 100})
+  assert.match(coverageTable([result]), /^\| lib \| 100\.0% \(0\/0\) \| 100\.0% \(0\/0\) \| 100\.0% \(0\/0\) \| 0 \| 0 \|$/mu)
+})

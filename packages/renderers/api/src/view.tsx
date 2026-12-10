@@ -291,13 +291,16 @@ export function ApiView(props: RendererProps<typeof accepts>) {
     const entities = model.entities
       .filter(row => (diff || row[side]) && sectionOf(row) === id)
       .flatMap(row => (diff ? (row.after ?? row.before) : row[side]) ?? [])
-    const listed = inSection.flatMap(entry => (entry.type === 'item' ? [entry.item] : entry.open ? [] : entry.items))
+    const listed = inSection.flatMap(entry => {
+      if (entry.type === 'item') return [entry.item]
+      return entry.open ? [] : entry.items
+    })
     // The definition's noun for what it lists, when it has one: the section's title already says the rest.
     const count = {
       entries: inSection,
       locale: props.locale,
-      noun: (total: number) => {
-        const named = noun(listed, total)
+      noun: (counted: number) => {
+        const named = noun(listed, counted)
         return /^declarations?$/u.test(named) ? undefined : named
       },
     }

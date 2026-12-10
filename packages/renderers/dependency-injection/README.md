@@ -28,7 +28,9 @@ but one decision, so they fold into one card:
   with what it means (`Singleton: one per app`).
 - A service registered more than once (`listsRegistrations`) lists its
   registrations in order, one row each: its lifetime mark, its implementation
-  and its lifetime pill. The last, which a single injection resolves, says
+  and its lifetime pill, at the name's right when it fits there (as a
+  one-registration card's is), so a row with nothing more to say takes one line,
+  else under the name. The last, which a single injection resolves, says
   `For single injection`; a collection injection gets every row, and the
   consumers the extraction records injecting them as a collection
   (`DiUnit.collectedBy`, from `dependsOn` links with `collection`) are named

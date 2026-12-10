@@ -22,8 +22,8 @@ import type {DiUnit} from './model.js'
  * The text of a card that lists its registrations (`listsRegistrations`), laid out whole, the same in diff mode and the
  * transition: the service's type on the kind line (wrapping), its key or note at the line's right when it fits there,
  * the consumers that inject every registration as a collection (`placeCollection`), then one row per registration, in
- * order: its implementation's name (wrapping), and under it the lifetime pill, the resolved row's note beside it and,
- * for a changed row, its status line at the right. Positions are card units from the card's top.
+ * order: its implementation's name (wrapping) with its lifetime pill at the line's right when it fits there, else under
+ * it, then the resolved row's note and, for a changed row, its status line at the right (`placeRowLines`). Positions are card units from the card's top.
  *
  * A value that differs between the revisions (the service's type, its note, an implementation's name) is laid out for
  * both (`RevisionText`): the transition shows one at a time in the same place, room kept for the longer (`alternate`);
@@ -137,8 +137,10 @@ export interface RegistrationRowText {
   names: RevisionText
   /** Whether a name is drawn on more than one line. */
   wrap: boolean
-  /** The pill line's baseline. */
+  /** The pill's baseline: the name's last line, the pill at its right (`inline`), or a line of its own under the name. */
   pill: number
+  /** Whether the pill shares the name's last line, at the line's right, as a one-registration card's lifetime pill does. */
+  inline: boolean
   /** Where the resolved note goes: beside the pill (on its line), or on a line of its own at this baseline. */
   note: {beside: boolean; y: number}
   /** Where the status line goes, ending at the card's right inset: on the pill line, or on a line of its own. */
@@ -180,9 +182,46 @@ export function rowLine(pill: number, note: number, status: number): {noteBeside
   return {noteBeside: !note || pill + noteGap + note + statusRoom <= lineRoom, statusBeside}
 }
 
+/**
+ * Where a row's pill, resolved note and status line go, under its name (`named`): the pill on the name's last line, at
+ * its right, when every revision's last line there leaves room for it, so a row with nothing more to say takes one line;
+ * the note and the status then share a line of their own under the name when they fit together, the note first. When
+ * the pill doesn't fit there it takes the line under the name, with the note and status beside it as they fit
+ * (`rowLine`).
+ */
+function placeRowLines(
+  named: RevisionText & {end: number},
+  row: RegistrationRowInput,
+): {inline: boolean; pill: number; noteBeside: boolean; noteLine: number; statusLine: number} {
+  const pillWidth = spansWidth(row.lifetime) + 2 * pillMetrics.padding
+  const noteWidth = row.resolved ? resolvedNote.length * sansAdvance : 0
+  const statusWidth = row.status.length ? svgStatusWidth(row.status) : 0
+  const lasts = [...named.after, ...(named.before ?? [])].filter(line => line.y === named.end)
+  const inline =
+    named.after.at(-1)?.y === named.end &&
+    lasts.every(line => spansWidth([{text: line.text, code: true}]) + textGap + pillWidth - pillMetrics.padding <= lineRoom)
+  if (inline) {
+    const noteLine = named.end + diLineHeight
+    const shared = !noteWidth || noteWidth + registrationRowMetrics.statusGap + statusWidth <= lineRoom
+    const statusLine = shared ? noteLine : noteLine + diLineHeight
+    return {inline, pill: named.end, noteBeside: false, noteLine, statusLine}
+  }
+  const pill = named.end + registrationRowMetrics.pillLine
+  const placed = rowLine(pillWidth, noteWidth, statusWidth)
+  const noteLine = placed.noteBeside ? pill : pill + diLineHeight
+  const statusLine = placed.statusBeside ? pill : Math.max(pill, noteLine) + diLineHeight
+  return {inline, pill, noteBeside: placed.noteBeside, noteLine, statusLine}
+}
+
+/** A row's lifetime mark from `top` to `bottom`, grown about its centre to `markMinimum` when it is shorter. */
+function markOf(top: number, bottom: number): {top: number; bottom: number} {
+  const grow = Math.max(0, registrationRowMetrics.markMinimum - (bottom - top)) / 2
+  return {top: top - grow, bottom: bottom + grow}
+}
+
 /** Lays out a card's registration rows under its service type (see the module comment). */
 export function registrationsText(input: RegistrationsTextInput): RegistrationsText {
-  const {pillLine, step, rule, bandPad} = registrationRowMetrics
+  const {step, rule, bandPad} = registrationRowMetrics
   const kinds = bothRevisions(input.service, input.serviceBefore, kindBaseline, input.revisions)
   const kind: RevisionText = kinds.before ? {after: kinds.after, before: kinds.before} : {after: kinds.after}
   let y = kinds.end
@@ -196,12 +235,7 @@ export function registrationsText(input: RegistrationsTextInput): RegistrationsT
   const rows = input.rows.map((row, index): RegistrationRowText => {
     const named = bothRevisions(row.name, row.nameBefore, baseline, input.revisions)
     const first = baseline
-    const pill = named.end + pillLine
-    const pillWidth = spansWidth(row.lifetime) + 2 * pillMetrics.padding
-    const statusWidth = row.status.length ? svgStatusWidth(row.status) : 0
-    const placed = rowLine(pillWidth, row.resolved ? resolvedNote.length * sansAdvance : 0, statusWidth)
-    const noteLine = placed.noteBeside ? pill : pill + diLineHeight
-    const statusLine = placed.statusBeside ? pill : Math.max(pill, noteLine) + diLineHeight
+    const {inline, pill, noteBeside, noteLine, statusLine} = placeRowLines(named, row)
     const last = Math.max(pill, row.resolved ? noteLine : pill, row.status.length ? statusLine : pill)
     // Each row's band meets the one before at the rule between them.
     const top = index === 0 ? split : previous
@@ -212,12 +246,13 @@ export function registrationsText(input: RegistrationsTextInput): RegistrationsT
       names: named.before ? {after: named.after, before: named.before} : {after: named.after},
       wrap: named.after.length > 1 || (named.before?.length ?? 0) > 1,
       pill,
-      note: {beside: placed.noteBeside, y: noteLine},
+      inline,
+      note: {beside: noteBeside, y: noteLine},
       status: {y: statusLine},
       top,
       bottom: previous,
       rule: index === 0 ? undefined : top,
-      mark: {top: first - lifetimeMark.capHeight, bottom: pill},
+      mark: markOf(first - lifetimeMark.capHeight, pill),
     }
   })
   let end = rows.length ? Math.max(...rows.map(row => row.bottom)) - rule : y

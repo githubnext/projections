@@ -168,7 +168,8 @@ function Row({
   const {text, entry} = row
   const {noteGap} = registrationRowMetrics
   const band = {x: -halfWidth + tintInset, y: top + text.top, width: 2 * (halfWidth - tintInset), height: text.bottom - text.top}
-  const pill = textPill(textX, top + text.pill, pillAdvance(row, advanceOf), 'start')
+  // The pill under the name starts where the name does; on the name's line it ends at the line's right.
+  const pill = textPill(text.inline ? rightX : textX, top + text.pill, pillAdvance(row, advanceOf), text.inline ? 'end' : 'start')
   const implementationId = entry.implementationId ?? entry.id
   // Its place in its own revision (After's, or Before's for a removed row), not among the rows either revision has.
   const position = `registration ${entry.position + 1} of ${entry.count} of ${service}`
@@ -191,8 +192,9 @@ function Row({
       key={key}
       className={`node-detail di-lifetime-label pk-diff-text ${row.lifetimeKind}`}
       data-label={labelText(pieces)}
-      x={textX}
+      x={text.inline ? rightX : textX}
       y={top + text.pill}
+      {...(text.inline ? {textAnchor: 'end'} : {})}
       opacity={opacity}
       {...(pieces.every(span => span.code) ? identifier : {})}
     >

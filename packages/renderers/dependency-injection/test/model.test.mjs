@@ -370,7 +370,7 @@ test('endpoints render with no change emphasis, and the midpoint marks what chan
   const surfaces = html =>
     new Set([...html.matchAll(/<rect class="di-card-surface" data-projections-edge="" ([^>]*?)\/?>/gu)].map(match => match[1]))
   assert.deepEqual([...surfaces(mid)].toSorted(), [
-    `x="-132" y="-37" width="264" height="150" rx="6"`,
+    `x="-132" y="-37" width="264" height="126" rx="6"`,
     `x="-132" y="-37" width="264" height="74" rx="6"`,
   ])
   assert.deepEqual(

@@ -585,6 +585,32 @@ test('tokens Nest names at random on every boot keep the same IDs, and each dyna
   )
 })
 
+test("a mixin's ID is never another token's in a module that registers it", async t => {
+  // Two mixins declared as Holder, first registered apart, then together beside an ordinary class named Holder.
+  const root = await revision(t, {
+    files: {
+      'src/holders.module.ts': `import { Injectable, Module, mixin } from '@nestjs/common';
+@Injectable() export class Holder {}
+const holder = () => mixin(class Holder {});
+const first = holder();
+const second = holder();
+@Module({ providers: [first] }) export class AModule {}
+@Module({ providers: [second] }) export class BModule {}
+@Module({ providers: [Holder, first, second] }) export class CModule {}
+@Module({ imports: [AModule, BModule, CModule] }) export class RootModule {}
+`,
+    },
+  })
+  const state = await collect(root, {module: 'src/holders.module.ts#RootModule'})
+  const services = state.entities.filter(item => item.kind === 'service' && item.id.startsWith('service:CModule:class:Holder'))
+  assert.deepEqual(
+    services.map(item => item.id),
+    ['service:CModule:class:Holder', 'service:CModule:class:Holder#1', 'service:CModule:class:Holder#2'],
+  )
+  entity(state, 'service:AModule:class:Holder#1')
+  entity(state, 'service:BModule:class:Holder#2')
+})
+
 /** Libraries installed in the checkout whose modules provide classes named like the fixture application's own. */
 async function installLibraries(): Promise<void> {
   const library = path.join(await checkout(), 'node_modules/@acme/api-keys')

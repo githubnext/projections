@@ -44,41 +44,63 @@ export function withoutRandomParts(token: unknown, replacement: string): string 
   return replaced === token ? undefined : replaced
 }
 
+/** The tokens a module registers, providers then controllers, each once. */
+function registeredTokens(module: NestModule): Set<unknown> {
+  return new Set([...module.providers.values(), ...module.controllers.values()].map(wrapper => wrapper.token))
+}
+
+/** Whether any of the modules already gives a token the ID. */
+function usedIn(modules: NestModule[], taken: Map<NestModule, Set<string>>, id: string): boolean {
+  return modules.some(module => taken.get(module)?.has(id))
+}
+
 /**
  * Labels and IDs for the tokens Nest makes up on every boot, from what doesn't change: a {@link isMixin mixin} by the
  * name it was declared with (and its package, as `classIdentities` names a package's class), a string token with
  * its random part replaced by the name of the first module that registers it
- * (`CONFIGURABLE_MODULE_OPTIONS[QueueModule]`). Several alike in one module are numbered `#1`, `#2` in the order that
- * module registers them, so another configuration of a dynamic module never renumbers this one's.
+ * (`CONFIGURABLE_MODULE_OPTIONS[QueueModule]`). Several alike in the module that first registers them are numbered
+ * `#1`, `#2` in the order it registers them, so another configuration of a dynamic module never renumbers this one's.
+ * An ID is never one that a module registering the token already uses, for an `ordinaryId` token (a class declared
+ * with a mixin's name, say) or another generated one, so no two of a module's tokens share an ID.
  */
-export function generatedTokens(modules: NestModule[], origins: ClassOrigins) {
+export function generatedTokens(modules: NestModule[], origins: ClassOrigins, ordinaryId: (token: unknown) => string) {
   const labels = new Map<unknown, string>()
-  const ids = new Map<unknown, string>()
+  // Each generated token's base ID and the modules that register it, in the order they first appear.
+  const bases = new Map<unknown, string>()
+  const registrars = new Map<unknown, NestModule[]>()
+  const taken = new Map<NestModule, Set<string>>()
+  const twins = new Set<unknown>()
   for (const module of modules) {
-    const tokens = new Set([...module.providers.values(), ...module.controllers.values()].map(wrapper => wrapper.token))
-    const taken = new Set<string>()
+    const used = new Set<string>()
+    taken.set(module, used)
     const fresh = new Map<string, unknown[]>()
-    for (const token of tokens) {
-      const known = ids.get(token)
-      if (known !== undefined) {
-        taken.add(known)
+    for (const token of registeredTokens(module)) {
+      const known = registrars.get(token)
+      if (known) {
+        known.push(module)
         continue
       }
       const label = isMixin(token) ? className(token) : withoutRandomParts(token, moduleName(module))
-      if (label === undefined) continue
-      labels.set(token, label)
+      if (label === undefined) {
+        used.add(ordinaryId(token))
+        continue
+      }
       const base = typeof token === 'function' ? `class:${packaged(label, token, origins)}` : `string:${label}`
+      labels.set(token, label)
+      bases.set(token, base)
+      registrars.set(token, [module])
       fresh.set(base, [...(fresh.get(base) ?? []), token])
     }
-    for (const [base, group] of fresh) {
-      let count = 0
-      for (const token of group) {
-        let id = base
-        while (taken.has(id) || (group.length > 1 && id === base)) id = `${base}#${++count}`
-        taken.add(id)
-        ids.set(token, id)
-      }
-    }
+    for (const group of fresh.values()) if (group.length > 1) for (const token of group) twins.add(token)
+  }
+  const ids = new Map<unknown, string>()
+  for (const [token, base] of bases) {
+    const modulesOf = registrars.get(token) ?? []
+    let count = 0
+    let id = twins.has(token) ? `${base}#${++count}` : base
+    while (usedIn(modulesOf, taken, id)) id = `${base}#${++count}`
+    for (const module of modulesOf) taken.get(module)?.add(id)
+    ids.set(token, id)
   }
   return {labels, ids}
 }

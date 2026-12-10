@@ -100,7 +100,9 @@ its package as for any package class. A random part of a string token (21 hex
 digits, or a UUID) is replaced by the name of the module that registers it: a
 `ConfigurableModuleBuilder` without a `moduleName` gives
 `string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]`. Several alike in one module
-are numbered `#1`, `#2` in the order the module registers them.
+are numbered `#1`, `#2` in the order the module registers them, and one is
+numbered on whenever its ID is already another token's in a module that
+registers it (a class declared with a mixin's name, say).
 
 ## Requirements
 

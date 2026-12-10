@@ -22,12 +22,21 @@ export function tokenIdentities(modules: NestModule[], origins: ClassOrigins, ke
       }
     }
   }
-  const generated = generatedTokens(modules, origins)
   // A mixin is named apart from other classes, so it never renames one that shares its declared name.
   const classId = classIdentities(
     kept.filter(token => !isMixin(token)),
     origins,
   )
+  const symbolId = (token: symbol): string => {
+    const list = symbols.get(token.description ?? '') ?? [token]
+    return `symbol:${token.description ?? ''}${list.length > 1 ? `#${list.indexOf(token) + 1}` : ''}`
+  }
+  const ordinaryId = (token: Token): string => {
+    if (typeof token === 'function') return `class:${classId(token)}`
+    if (typeof token === 'symbol') return symbolId(token)
+    return `string:${String(token)}`
+  }
+  const generated = generatedTokens(modules, origins, ordinaryId)
   const tokenLabel = (token: Token): string => {
     const label = generated.labels.get(token)
     if (label !== undefined) return label
@@ -40,12 +49,9 @@ export function tokenIdentities(modules: NestModule[], origins: ClassOrigins, ke
     const id = generated.ids.get(token)
     if (id !== undefined) return id
     if (isMixin(token)) return `class:${packaged(className(token), token, origins)}`
-    if (typeof token === 'function') return `class:${classId(token)}`
-    if (typeof token === 'symbol') {
-      const list = symbols.get(token.description ?? '') ?? [token]
-      return `symbol:${token.description ?? ''}${list.length > 1 ? `#${list.indexOf(token) + 1}` : ''}`
-    }
-    return `string:${tokenLabel(token)}`
+    // A random part of a string token no module registers.
+    if (typeof token === 'string') return `string:${tokenLabel(token)}`
+    return ordinaryId(token)
   }
   const tokenKind = (token: Token): string => (typeof token === 'function' ? 'class' : typeof token === 'symbol' ? 'symbol' : 'string')
   return {tokenLabel, tokenId, tokenKind}

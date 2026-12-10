@@ -184,7 +184,9 @@ zoom controls.
   token) is replaced by the name of the module that registers it:
   `CONFIGURABLE_MODULE_OPTIONS[QueueModule]`. Several alike in one module are
   numbered `#1`, `#2` in the order the module registers them, so reordering them
-  there renumbers them.
+  there renumbers them, and one whose ID another token in a module that
+  registers it already has (a class declared with a mixin's name) is numbered
+  on.
 - Each source file is compiled on its own, as with `isolatedModules`, so in an
   application that runs as native ES modules, a type (an interface or type
   alias) that a decorated constructor or property names must be imported with

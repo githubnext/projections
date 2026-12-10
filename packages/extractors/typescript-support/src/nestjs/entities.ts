@@ -1,5 +1,6 @@
 import type {Entity, Evidence, Json, Relationship} from '../types.js'
-import {className, moduleName, type TokenIdentities} from './identity.js'
+import {className, moduleName} from './generated.js'
+import type {TokenIdentities} from './identity.js'
 import type {Link} from './links.js'
 import {declaredImportsOf} from './metadata.js'
 import {SCOPES, type Dependency, type NestModule, type Registration, type Wrapper} from './model.js'

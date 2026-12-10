@@ -21,7 +21,7 @@ import {parameterBreaks, partsAt} from '../node_modules/.cache/test/parts.js'
 import {Plain, Segments} from '../node_modules/.cache/test/runs.js'
 import {signatureLayout, signatureSegments, signatureTokens} from '../node_modules/.cache/test/signature.js'
 import {tokenize} from '../node_modules/.cache/test/tokenize.js'
-import {fieldIsCode} from '../node_modules/.cache/test/signature-view.js'
+import {fieldIsCode} from '../node_modules/.cache/test/data-changes-view.js'
 import {ApiView} from '../node_modules/.cache/test/view.js'
 import {declarationSections, rowSection} from '../node_modules/.cache/test/sections.js'
 import {Attributes} from '../node_modules/.cache/test/attributes-view.js'
@@ -894,6 +894,132 @@ test('a modified declaration shows what changed besides its signature', async ()
   const model = await comparison(api([tool('Finds code', [])]), api([tool('Finds code and issues', [])]))
   const unchanged = {...model, entities: model.entities.map(change => ({...change, status: 'unchanged'}))}
   assert.doesNotMatch(rowsOf(render(props(unchanged, {diff: true}))).search, /api-data-changes/u)
+})
+
+test("a contract change under an unchanged signature lists what changed in the renderer's terms, never JSON", async () => {
+  const [a, b] = [fixture('contract-only-before'), fixture('contract-only-after')]
+  const pair = id => [a, b].map(extraction => extraction.entities.find(entity => entity.id === id))
+  const changesOf = id => dataChanges(...pair(id))
+  const id = name => `ts-api:%40acme%2Fedge:.:${name}`
+  // An alias the signature names gains a union member: in a parameter's type, and in what a function returns.
+  assert.deepEqual(changesOf(id('env')), [{path: 'parameter platform · union member', before: undefined, after: '"workerd"'}])
+  assert.deepEqual(changesOf(id('platform')), [{path: 'returns · union member', before: undefined, after: '"workerd"'}])
+  // An unexported options type changes in both of its object members: each property's change is listed once.
+  assert.deepEqual(changesOf(id('guard')), [
+    {path: 'parameter options · hash', before: 'hash?: Function', after: 'hash?: HashFunction'},
+    {path: 'parameter options · realm', before: undefined, after: 'realm?: string'},
+  ])
+  // A property's type, and a list of objects by the items it gained, each as an object literal.
+  assert.deepEqual(changesOf('ts-api%3A%2540acme%252Fedge%3A.%3AServer:instance:port'), [
+    {path: 'union member', before: undefined, after: '8080'},
+  ])
+  assert.deepEqual(changesOf(id('Server')), [
+    {path: 'contract.native.merged', before: undefined, after: '{ kind: "namespace", source: "server-node.ts" }'},
+  ])
+  // A contract value nested deeper than a line is named, never drawn.
+  const nested = (merged, signature = 'interface Server') => ({
+    ...pair(id('Server'))[0],
+    data: {signature, contract: {declaration: 'interface', term: 'interface', visibility: 'public', native: {merged}}},
+  })
+  assert.deepEqual(dataChanges(nested([{at: {line: 1}}]), nested([{at: {line: 2}}])), [
+    {path: 'contract', before: undefined, after: undefined, details: ['native.merged']},
+  ])
+  // Items match whatever their keys' order: only the item gained is listed.
+  const merged = items => ({...nested(items), id: 'm'})
+  assert.deepEqual(
+    dataChanges(
+      merged([{source: 'a.ts', kind: 'namespace'}]),
+      merged([
+        {kind: 'namespace', source: 'a.ts'},
+        {kind: 'namespace', source: 'b.ts'},
+      ]),
+    ),
+    [{path: 'contract.native.merged', before: undefined, after: '{ kind: "namespace", source: "b.ts" }'}],
+  )
+  const named = rowsOf(render(props(await comparison(api([nested([{at: {line: 1}}])]), api([nested([{at: {line: 2}}])])), {diff: true})))
+  assert.match(plain(named[id('Server')]), /contract\s*details changed: native\.merged/u)
+  const code = /<code[^>]*>(.*?)<\/code>/u.exec(named[id('Server')].slice(named[id('Server')].indexOf('details changed')))?.[1]
+  assert.equal(plain(code ?? ''), 'native.merged', 'the path is code')
+  const rows = rowsOf(render(props(await comparison(a, b), {diff: true})))
+  for (const name of ['env', 'platform', 'guard', 'Server']) {
+    const text = plain(rows[id(name)])
+    assert.doesNotMatch(text, /\[\{|\{"/u, `${name} draws no JSON: ${text}`)
+  }
+  assert.match(plain(rows[id('guard')]), /parameter options · hash.*hash\?: Function.*hash\?: HashFunction/u)
+  assert.match(plain(rows[id('Server')]), /contract\.native\.merged.*kind: &quot;namespace&quot;, source: &quot;server-node\.ts&quot;/u)
+})
+
+test("contract facts read as a parameter's optionality, passing, variadic flag and default, and as overloads", () => {
+  const type = text => ({text, union: [{text}]})
+  const parameter = (name, extra = {}) => ({name, type: type('T'), optional: false, variadic: false, passing: 'value', ...extra})
+  const fn = signatures => ({
+    id: 'f',
+    kind: 'function',
+    label: 'f',
+    data: {signature: 'f(…)', contract: {declaration: 'function', term: 'function', visibility: 'public', signatures}},
+  })
+  const was = fn([{parameters: [parameter('a'), parameter('b')], returns: type('void')}])
+  const now = fn([
+    {
+      parameters: [parameter('a', {optional: true, passing: 'ref', default: '1'}), parameter('b', {variadic: true})],
+      returns: type('void'),
+      typeParameters: [{name: 'T', constraints: ['Base']}],
+    },
+  ])
+  assert.deepEqual(
+    dataChanges(was, now).map(change => `${change.path}: ${change.before} → ${change.after}`),
+    [
+      'type parameter T: undefined → T extends Base',
+      'parameter a · optionality: required → optional',
+      'parameter a · passing: value → ref',
+      'parameter a · default: undefined → 1',
+      'parameter b · variadic: single → variadic',
+    ],
+  )
+  const overloads = fn([...now.data.contract.signatures, {parameters: [], returns: type('void')}])
+  assert.deepEqual(dataChanges(now, overloads), [{path: 'overload 2', before: undefined, after: '() → void'}])
+  // Extractors sort union members by text, so changed object members are matched by what they share, not position.
+  const union = (...members) =>
+    fn([{parameters: [{...parameter('event'), type: {text: 'Event', union: members.map(text => ({text}))}}], returns: type('void')}])
+  assert.deepEqual(
+    dataChanges(
+      union('{ id: number; kind: "x" }', '{ kind: "y"; name: string }'),
+      union('{ kind: "y"; name: number }', '{ kind: "x"; zid: number }'),
+    ).map(change => `${change.path}: ${change.before} → ${change.after}`),
+    [
+      'parameter event · zid: undefined → zid: number',
+      'parameter event · id: id: number → undefined',
+      'parameter event · name: name: string → name: number',
+    ],
+  )
+  // A contract only one revision has is compared fact by fact too, never drawn whole.
+  const bare = {...was, data: {signature: was.data.signature}}
+  const added = dataChanges(bare, was)
+  assert.ok(
+    added.every(change => typeof change.after !== 'object'),
+    JSON.stringify(added),
+  )
+  assert.deepEqual(
+    added.find(change => change.path === 'overload 1'),
+    {path: 'overload 1', before: undefined, after: '(a: T, b: T) → void'},
+  )
+  // An overload inserted early reads as added, the ones after it lined up with themselves rather than retyped.
+  const taking = text => ({parameters: [{...parameter('a'), type: type(text)}], returns: type('void')})
+  assert.deepEqual(dataChanges(fn([taking('number'), taking('string')]), fn([taking('boolean'), taking('number'), taking('string')])), [
+    {path: 'overload 1', before: undefined, after: '(a: boolean) → void'},
+  ])
+  // A singleton's primitive is a fact too, beside another change of the same parameter.
+  const primitive = (extra, kind) =>
+    fn([{parameters: [{...parameter('a', extra), type: {text: 'number', union: [{text: 'number', ...kind}]}}], returns: type('void')}])
+  assert.deepEqual(
+    dataChanges(primitive({}, {}), primitive({optional: true}, {primitive: 'number'})).map(change => change.path),
+    ['parameter a · optionality', 'parameter a · number primitive'],
+  )
+  // Past the pairing budget, a union's changed object members are lost and gained whole.
+  const many = kind => union(...Array.from({length: 101}, (_, index) => `{ k: "${index}"; v: ${kind} }`))
+  const whole = dataChanges(many('number'), many('string'))
+  assert.equal(whole.length, 202)
+  assert.ok(whole.every(change => change.path === 'parameter event · union member'))
 })
 
 test("a changed field's value is code in monospace, but for the fields that hold words", async () => {

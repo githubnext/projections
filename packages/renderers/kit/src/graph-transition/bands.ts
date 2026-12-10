@@ -1,5 +1,6 @@
 // Cards in one layer share its depth, so every layer reads as one band.
 import type {GraphLayout} from '../layout.js'
+import {pixelTolerance} from '../constants.js'
 
 /**
  * The cards of `layout` shallower than the deepest card of their layer, with that depth: its height when the layers
@@ -26,7 +27,7 @@ export function layerBands(layout: GraphLayout, orientation: 'vertical' | 'horiz
   }
   for (const layer of layers) {
     const deepest = Math.max(...layer.map(card => card.depth))
-    for (const card of layer) if (card.depth < deepest - 0.5) bands.set(card.id, deepest)
+    for (const card of layer) if (card.depth < deepest - pixelTolerance) bands.set(card.id, deepest)
   }
   return bands
 }

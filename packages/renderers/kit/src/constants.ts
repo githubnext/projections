@@ -500,3 +500,13 @@ export const portSlotStep = 0.5
 
 /** How far apart, in layout units, the places a trunk is tried at step out from where it is. */
 export const trunkMoveStep = 0.5
+
+// splines.ts
+
+/** The parameter halfway along a cubic segment, where `splitSpline` cuts it in two. */
+export const curveMiddle = 0.5
+
+// graph-transition/crossing.ts
+
+/** The sharpest turn, in degrees, a morph may make at a joint between its curves and still read as one smooth line. */
+export const smoothKinkDegrees = 0.5

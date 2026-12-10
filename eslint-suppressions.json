@@ -3917,7 +3917,7 @@
   },
   "packages/renderers/kit/src/content-start.ts": {
     "constants/no-bare-numbers": {
-      "count": 4
+      "count": 1
     }
   },
   "packages/renderers/kit/src/diff-card/kind-note.ts": {
@@ -3990,7 +3990,7 @@
       "count": 5
     },
     "constants/no-bare-numbers": {
-      "count": 7
+      "count": 6
     }
   },
   "packages/renderers/kit/src/edge-arrows/flowing.ts": {
@@ -4035,7 +4035,7 @@
       "count": 1
     },
     "constants/no-bare-numbers": {
-      "count": 8
+      "count": 7
     }
   },
   "packages/renderers/kit/src/graph-canvas/badges.ts": {
@@ -4065,9 +4065,6 @@
   "packages/renderers/kit/src/graph-transition/bands.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/kit/src/graph-transition/collisions.ts": {
@@ -4085,7 +4082,7 @@
       "count": 4
     },
     "constants/no-bare-numbers": {
-      "count": 9
+      "count": 8
     }
   },
   "packages/renderers/kit/src/graph-transition/diff-frame.ts": {
@@ -4110,9 +4107,6 @@
     }
   },
   "packages/renderers/kit/src/graph-transition/hidden-morphs.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    },
     "no-nested-ternary": {
       "count": 1
     }
@@ -4141,7 +4135,7 @@
       "count": 11
     },
     "constants/no-bare-numbers": {
-      "count": 14
+      "count": 10
     }
   },
   "packages/renderers/kit/src/graph-transition/timing.ts": {
@@ -4651,7 +4645,7 @@
       "count": 16
     },
     "constants/no-bare-numbers": {
-      "count": 25
+      "count": 21
     }
   },
   "packages/renderers/kit/src/routes/s-bend.ts": {
@@ -4675,15 +4669,12 @@
       "count": 17
     },
     "constants/no-bare-numbers": {
-      "count": 8
+      "count": 6
     }
   },
   "packages/renderers/kit/src/routes/tracks.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 11
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/kit/src/routes/turns.ts": {
@@ -4717,7 +4708,7 @@
       "count": 5
     },
     "constants/no-bare-numbers": {
-      "count": 58
+      "count": 49
     },
     "no-nested-ternary": {
       "count": 1

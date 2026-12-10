@@ -85,7 +85,9 @@ impl Runner {
         placement.scope = examined.scope(definition);
         // An extractor reading a commit's Git objects reads its blobs itself: in a partial clone, those it reads are
         // fetched first, in one batch, rather than each as it reads it, within its time.
-        if let Some((_, tree)) = &placement.git {
+        if let Some((_, tree)) = &placement.git
+            && self.clone_shape().partial.is_some()
+        {
             let wanted = examined
                 .entries
                 .iter()

@@ -184,14 +184,29 @@ impl Runner {
             }
         }
         let paths = revision.scope(definition).unwrap_or_default();
-        // Every path's object in one Git process, however many a glob matched: `<object> <type> <size>`, or `missing`.
-        let queries: String = paths.iter().map(|path| format!("{tree}:{path}\n")).collect();
+        // A file's blob is the one the commit's tree lists. Asking Git for it would read the blob, which a partial
+        // clone fetches from the remote, one request at a time, before anything has fetched them in one.
+        let listed = |path: &str| {
+            revision.tree.as_ref()?;
+            revision.entries.get(path).and_then(|(_, blob)| blob.as_deref())
+        };
+        // Every other path's object (a directory's tree, or none) in one Git process, however many a glob matched:
+        // `<object> <type> <size>`, or `missing`.
+        let queries: String = paths
+            .iter()
+            .filter(|path| listed(path).is_none())
+            .map(|path| format!("{tree}:{path}\n"))
+            .collect();
         let found = self.git(&root, &["cat-file", "--batch-check"], Some(queries.as_bytes()), super::MAX_BYTES)?;
         let found = String::from_utf8_lossy(&found);
-        for (path, line) in paths.iter().zip(found.lines()) {
-            let object = match line.split_once(' ') {
-                Some((object, kind)) if !kind.ends_with("missing") => object,
-                _ => "absent",
+        let mut found = found.lines();
+        for path in &paths {
+            let object = match listed(path) {
+                Some(blob) => blob,
+                None => match found.next().and_then(|line| line.split_once(' ')) {
+                    Some((object, kind)) if !kind.ends_with("missing") => object,
+                    _ => "absent",
+                },
             };
             hasher.update(path.as_bytes());
             hasher.update(b"=");

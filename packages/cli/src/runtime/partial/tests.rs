@@ -29,7 +29,12 @@ fn origin_of(workflows: &[&str]) -> tempfile::TempDir {
         std::fs::create_dir_all(root.join("workflows")).unwrap();
         std::fs::write(root.join("db/schema.rb"), format!("# {tables}\n")).unwrap();
         for workflow in workflows {
-            std::fs::write(root.join(format!("workflows/{workflow}.yml")), format!("version: {version}\n")).unwrap();
+            // Each its own blob: Git stores files with the same content once.
+            std::fs::write(
+                root.join(format!("workflows/{workflow}.yml")),
+                format!("name: {workflow}\nversion: {version}\n"),
+            )
+            .unwrap();
         }
         git(root, &["add", "--all"]);
         git(

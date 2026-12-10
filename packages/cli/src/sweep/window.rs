@@ -173,7 +173,7 @@ pub fn shallow_note(runner: &Runner, found: usize, last: usize) -> Option<String
 pub fn partial_note(runner: &Runner) -> Option<String> {
     runner.clone_shape().partial.map(|partial| {
         format!(
-            "This is a partial clone ({}): the files the swept commits need that it doesn't have are fetched from the remote first, a batch for each commit, which takes longer than reading a full clone. To have them all, {}",
+            "This is a partial clone ({}): the files the swept commits need that it doesn't have are fetched from the remote first, a batch for each commit, which takes longer than reading a full clone: {}",
             partial.setting,
             partial.remedy()
         )

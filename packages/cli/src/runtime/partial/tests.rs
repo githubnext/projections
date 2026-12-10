@@ -16,6 +16,11 @@ fn git(directory: &Path, args: &[&str]) -> String {
 
 /// A repository of two commits, each writing `db/schema.rb` and `workflows/ci.yml`, that serves partial clones.
 fn origin() -> tempfile::TempDir {
+    origin_of(&["ci"])
+}
+
+/// [`origin`], writing a workflow for each of `workflows`.
+fn origin_of(workflows: &[&str]) -> tempfile::TempDir {
     let origin = tempfile::tempdir().unwrap();
     let root = origin.path();
     git(root, &["init", "--quiet", "--template="]);
@@ -23,7 +28,9 @@ fn origin() -> tempfile::TempDir {
         std::fs::create_dir_all(root.join("db")).unwrap();
         std::fs::create_dir_all(root.join("workflows")).unwrap();
         std::fs::write(root.join("db/schema.rb"), format!("# {tables}\n")).unwrap();
-        std::fs::write(root.join("workflows/ci.yml"), format!("version: {version}\n")).unwrap();
+        for workflow in workflows {
+            std::fs::write(root.join(format!("workflows/{workflow}.yml")), format!("version: {version}\n")).unwrap();
+        }
         git(root, &["add", "--all"]);
         git(
             root,
@@ -143,6 +150,34 @@ fn a_partial_clone_fetches_the_blobs_a_revision_is_read_for_in_one_batch() {
     let complete = Runner::new(origin.path().into(), false);
     complete.prefetch(&tree, &BTreeSet::from([workflow.as_str()]));
     assert_eq!(missing(&root, &tree), vec![workflow]);
+}
+
+/// Copying a commit out of a partial clone (for a fresh workspace, or a container) fetches what it lacks in one request,
+/// where Git alone would fetch each file apart.
+#[test]
+#[cfg(unix)]
+fn a_commit_copied_out_of_a_partial_clone_is_fetched_in_one_request() {
+    use std::os::unix::fs::PermissionsExt;
+    let workflows: Vec<String> = (1..=15).map(|number| format!("w{number}")).collect();
+    let origin = origin_of(&workflows.iter().map(String::as_str).collect::<Vec<_>>());
+    let (parent, root) = clone(origin.path(), &["--filter=blob:none"]);
+    // Each request to the remote runs its upload-pack once: this one counts them.
+    let requests = parent.path().join("requests");
+    let counting = parent.path().join("upload-pack");
+    std::fs::write(
+        &counting,
+        format!("#!/bin/sh\necho request >> '{}'\nexec git upload-pack \"$@\"\n", requests.display()),
+    )
+    .unwrap();
+    std::fs::set_permissions(&counting, std::fs::Permissions::from_mode(0o755)).unwrap();
+    git(&root, &["config", "remote.origin.uploadpack", counting.to_str().unwrap()]);
+    let commit = git(&root, &["rev-parse", "HEAD~1"]);
+    let tree = git(&root, &["rev-parse", "HEAD~1^{tree}"]);
+    assert_eq!(missing(&root, &tree).len(), 16);
+    let copy = Runner::new(root.clone(), false).materialize_paths(&commit, None).unwrap();
+    assert_eq!(std::fs::read_to_string(copy.root().join("db/schema.rb")).unwrap(), "# users\n");
+    assert_eq!(std::fs::read_to_string(&requests).unwrap().lines().count(), 1);
+    assert!(missing(&root, &tree).is_empty());
 }
 
 #[test]

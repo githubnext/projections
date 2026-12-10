@@ -116,7 +116,7 @@ impl CloneShape {
         let mut findings = Vec::new();
         if let Some(partial) = &self.partial {
             findings.push(format!(
-                "This is a partial clone ({}): Git fetches each file it doesn't have from the remote as it is read. Projections fetches the files an extractor reads from a commit in one batch first, but a tool that reads others still fetches them one at a time, which can run it out of time. To have them all, {}",
+                "This is a partial clone ({}): Git fetches each file it doesn't have from the remote as it is read. Projections fetches the files an extractor reads from a commit in one batch first, but a tool that reads others still fetches them one at a time, which can run it out of time: {}",
                 partial.setting,
                 partial.remedy()
             ));
@@ -159,6 +159,16 @@ impl Runner {
     /// fetching the files it read counted against its time.
     pub(super) fn partial_timeout_advice(&self) -> Option<String> {
         self.clone_shape().partial.map(|partial| partial.timeout_advice())
+    }
+
+    /// What the runner knows about an extractor's failure that it doesn't: what the run `borrowed`, and, in a partial
+    /// clone, that Git couldn't fetch a file it read ([`Runner::lazy_fetch_failure`]).
+    pub(super) fn circumstance(&self, borrowed: Option<&str>, error: &anyhow::Error) -> Option<String> {
+        let fetching = self.lazy_fetch_failure(error);
+        match (borrowed, fetching) {
+            (Some(borrowed), Some(fetching)) => Some(format!("{borrowed} {fetching}")),
+            (borrowed, fetching) => borrowed.map(str::to_owned).or(fetching),
+        }
     }
 
     /// What explains an extractor's failure in a partial clone: Git couldn't fetch a file it read from the remote.

@@ -303,7 +303,11 @@ and settled rows after each step), `at(progress) → {from, to, mix}`,
 `presence(id, progress)`, `local(id, progress)`,
 `rowPresence(id, progress) → {size, opacity}` (fading out before collapsing on
 removal, opening before fading in on addition), `version(row, stage)`, and
-`relationships(stage)`.
+`relationships(stage)`. Rows you draw that aren't entities (an enum's values, a
+key that becomes a row of its table) can arrive or leave in a step that adds or
+removes no entity: compare your stages, then pass `parts`, one
+`{adds?, removes?}` per step, so such a step makes room before they fade in and
+closes their gap only after they fade out.
 
 For easing and sub-window timing, the kit exports `stepWindows`, `moveEasing`,
 `ease`, `easeWithin`, `smootherstep`, `smoothstep`, `settle`, `fadeIn`,

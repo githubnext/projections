@@ -19,6 +19,7 @@ import {
 } from './registrations.js'
 import type {Window} from './union.js'
 import {resolvedWindow, slotOpacity, slotWindows, type WindowsOf} from './listing-windows.js'
+import {crossfaded, showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 
 /*
  * The transition's cards that list their registrations (`listsRegistrations`). The rows stand in the merged order of
@@ -220,11 +221,11 @@ export function rowFrames(
     const side = row.status === 'removed' && row.before ? row.before : row.entry
     const step = stepOf(side.id)
     const local = smoothstep(stepProgress(step ?? unit.window, progress))
-    const content = (local * 2 < 1 ? row.before : row.after) ?? row.entry
+    const content = crossfaded(row, local) ?? row.entry
     // Its place and whether it is resolved follow the reordering and the note, not its own step (see `DiRowFrame.entry`).
     const ordered = smoothstep(stepProgress(slot.order ?? listing.resolved, progress))
-    const placed = (ordered * 2 < 1 ? row.before : row.after) ?? content
-    const last = (resolved * 2 < 1 ? row.before : row.after) ?? content
+    const placed = crossfaded(row, ordered) ?? content
+    const last = crossfaded(row, resolved) ?? content
     const entry = {...content, position: placed.position, count: placed.count, resolved: last.resolved}
     // The name follows the implementation's own step, as its emphasis does, else the registration's.
     const named = implementationStep(side, stepOf)
@@ -238,7 +239,7 @@ export function rowFrames(
       resolvedAfter = row.after?.resolved ? 1 : 0
     // A moving row is at its old place, in its layout, until the rooms are half swapped, hidden by then (`reorderWindows`).
     const moving = from.get(row.key)
-    const old = moving && sizeAt(slot, progress) * 2 < 1 ? moving : undefined
+    const old = moving && !showsAfter(sizeAt(slot, progress)) ? moving : undefined
     const y = old ? old.top : (tops[index] ?? text.top)
     const drawnText = old ? old.slot.text : text
     return [
@@ -246,7 +247,7 @@ export function rowFrames(
         row,
         entry,
         // Only a row whose name differs between the revisions shows Before's.
-        revision: drawnText.names.before && nameLocal * 2 < 1 ? 'before' : 'after',
+        revision: drawnText.names.before && !showsAfter(nameLocal) ? 'before' : 'after',
         text: drawnText,
         dy: y - drawnText.top,
         rule: Math.min(1, Math.max(0, (y - listing.layout.split) / registrationRowMetrics.rule)),

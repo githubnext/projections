@@ -17,3 +17,12 @@ export const statisticsRowLimit = 24
  * language's color shows inside its change's edge. Diff mode draws still rings, so no slice jumps to it mid-motion.
  */
 export const sliver = 6
+
+// share.tsx and bars.tsx
+
+/**
+ * The least presence at which a fading language's slot is interactive: below it the slot is hidden from assistive
+ * technology and its control leaves the tab order (`isInteractive`). Higher than the kit's `emphasisThresholds.present`
+ * on purpose: a slot this faint is a sliver nobody can aim at.
+ */
+export const interactivePresence = 0.02

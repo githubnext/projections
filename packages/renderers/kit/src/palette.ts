@@ -7,7 +7,7 @@ import {
   type ThemeTokenName,
 } from '@githubnext/projections-renderer-sdk/protocol'
 import {kindHues, type KindColor} from '@githubnext/projections-schemas'
-import {paletteSlots, paletteClearance, paletteAlike, paletteDistinctClearance} from './constants.js'
+import {paletteSlots, paletteClearance, paletteAlike, paletteDistinctClearance, roundingEpsilon} from './constants.js'
 
 type KindTone = Exclude<KindColor, KindHue>
 type KindHue = (typeof kindHues)[number]
@@ -288,7 +288,7 @@ function farthestSlot(
       .reduce<{slot: number; score: number}>(
         (found, slot) => {
           const value = score(slot)
-          return value > found.score + 1e-9 ? {slot, score: value} : found
+          return value > found.score + roundingEpsilon ? {slot, score: value} : found
         },
         {slot: 0, score: -1},
       )

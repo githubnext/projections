@@ -382,6 +382,9 @@ report.
   manifest. Set `hosted-url` to that service's origin (for example,
   `https://projections.example`), and both the job summary and pull request
   comment will link straight to its view of the pull request or commit.
+  Projections doesn't provide such a service;
+  [viewing saved documents outside the CLI](../guides/embedding.md#viewing-saved-documents-outside-the-cli)
+  covers what is supported today.
 - **Without CI:** [`projections pr <number>`](../runner/pull-requests.md)
   compares a pull request's merge base with its head on your machine, from Git
   objects, without trusting the pull request's code. It's a local tool and

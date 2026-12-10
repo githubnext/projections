@@ -19,6 +19,14 @@ export const diPadding = 16
 /** Space between two dependencies on a change line. */
 export const pillGap = 10
 
+// flow.ts, diff-text.ts
+
+/**
+ * Float rounding when counting the characters a width holds: a width of exactly n advances, give or take rounding,
+ * holds n.
+ */
+export const fitRounding = 1e-9
+
 // lifetime-mark.ts
 
 /** How many blocks a lifetime's mark stacks. */
@@ -126,3 +134,8 @@ export const openingInset = 12
  * anyway (the zoom range may keep it from being drawn exactly).
  */
 export const foldPlace = {tolerance: 1e-6, waits: 3}
+
+// transition.ts
+
+/** How near 0 or 1 a crossfade's progress counts as settled at that end, so rounding never leaves a unit a hair short of it. */
+export const endSnap = 1e-9

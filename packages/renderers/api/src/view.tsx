@@ -10,6 +10,7 @@ import {
   isAnnounced,
   isChanged,
   isDrawn,
+  keptBeyondScope,
   listCap,
   listedMark,
   statusParts,
@@ -25,6 +26,7 @@ import {
   Prose,
   type RendererProps,
   useDrawnItem,
+  useScopeKept,
   useSelectControl,
 } from '@githubnext/projections-renderer-kit/react'
 import {comparisonNames, comparisonRows, compactRows, declarationLimit, declarationNoun, limitEntries, revisionRows} from './model.js'
@@ -263,6 +265,9 @@ export function ApiView(props: RendererProps<typeof accepts>) {
   const {expand, collapse} = folded
   // The limit counts what is drawn: declarations outside a fold, and an opened fold's run.
   const {entries, drawn} = useMemo(() => limitEntries(folded.entries, declarationLimit, row => cap.kept.has(row.id)), [folded.entries, cap])
+  // A lone declaration kept between two the scope shows is drawn, so the host doesn't count it hidden.
+  const kept = useMemo(() => (scope ? keptBeyondScope(entries, row => row.id, scope.shown) : []), [entries, scope])
+  useScopeKept(scope, kept)
   // In scope but past the limit, or opened beyond it: what the notice counts as not drawn.
   const total = shownScope ? folded.entries.filter(entry => entry.type === 'item').length + (scopeTotal - rows.length) : all.length
   const names = useMemo(() => comparisonNames(model), [model])

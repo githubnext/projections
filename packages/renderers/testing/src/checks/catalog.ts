@@ -1,7 +1,7 @@
 // The built-in checks, their titles and descriptions, and the driver they run through.
 import type {Comparison, Extraction} from '@githubnext/projections-schemas'
 import {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
-import type {ComparisonMode, RendererOptions} from '@githubnext/projections-renderer-sdk/protocol'
+import type {ComparisonMode, FilterPayload, RendererOptions} from '@githubnext/projections-renderer-sdk/protocol'
 import type {CheckId, CheckResult, ProbeCall, StageHighlighting, StageSeek, StageState, StageSubject} from '../types.js'
 
 /**
@@ -28,6 +28,8 @@ export interface CheckDriver {
       pane?: 'before' | 'after'
       /** `false` presents it in a view where nothing can be selected (see `StageLoad.selectable`). */
       selectable?: boolean
+      /** The host's scope, summary filter and find, sent with `init` (see `StageLoad.filter`): `changesOnly` for Changes. */
+      filter?: FilterPayload
     },
   ) => Promise<StageState>
   seek: (progress: number, options?: StageSeek) => Promise<StageState>
@@ -98,6 +100,7 @@ export const checkTitles: Record<CheckId, string> = {
   'extraction-status': 'No status room in an extraction',
   'card-insets': "A card's content inset equally top and bottom",
   'header-counts': 'Header counts match the rows listed',
+  'scope-hidden': 'Nothing drawn is counted hidden',
   'content-top': 'Content starts at the top of the frame',
   'stage-insets': 'Cards inset equally on all four sides',
   'stage-frame': 'Nothing frames the stage',
@@ -174,6 +177,10 @@ export const checkDescriptions: Record<CheckId, string> = {
     "A list cut short by a limit (data-projections-count-total, as the kit's `Group` marks one given `source`) names every item it is cut from (data-projections-count-source, a JSON array of row IDs): its total is how many it names, each one an item of the documents, its listed rows are among them, and its label reads `500 of 600`. " +
     "Checked in the extraction; in a comparison, in the diff and each held pane, or without one at each end of the animation, as the renderer's modes go, so a count taken from one revision while both are drawn, or before rows are cut, fails. " +
     "The kit's `Group` counts from the entries its rows are drawn from (`listedCount`), so the two can't disagree. Skipped for a renderer that draws no counted header.",
+  'scope-hidden':
+    'In the Changes scope, nothing the renderer draws is counted hidden: every item it visibly draws (`data-entity-id`) that the scope leaves out, such as a lone unchanged row a list keeps between two changes rather than folding, is in what the renderer reports drawing beyond the scope (its `scope` message), which the host subtracts from its hidden count. ' +
+    "The kit's `DataTable`, `useFolds` and subset canvases report theirs; a list folded with `foldList` reports its `keptBeyondScope` with `useScopeKept`. " +
+    "Checked with the host's Changes scope in the diff, each held pane and each end of the animation, as the renderer's modes go; skipped for a renderer without the Changes scope (`changesScope`) or a comparison without changes.",
   'extraction-status':
     "A single extraction, as a host shows a projection's current state, reserves no room for change status: nothing marked as status room (data-change-footer: the kit's card footer band, status cell or glyph) takes space, at full and phone width. Nothing has a status there, so reserved room is only a blank strip at the foot of each card. The kit's EntityCard and Group reserve it only in a comparison; DataTable takes comparing.",
   'quiet-endpoints':

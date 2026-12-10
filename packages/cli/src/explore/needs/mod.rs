@@ -4,10 +4,12 @@
 //!
 //! - [`toolchains`]: a toolchain or program this machine lacks (`install`).
 //! - [`network`]: a download the extraction makes, which fails offline (`network`).
+//! - [`lockfiles`]: a lockfile newer than its extractor reads, which a newer Projections may read (`install`).
 
 use serde_json::{Value, json};
 use std::path::Path;
 
+mod lockfiles;
 mod network;
 mod toolchains;
 
@@ -53,7 +55,7 @@ impl Need {
 type Detector = fn(&Path, &Value) -> Vec<Need>;
 
 /// The detectors [`find`] runs, as the module documentation lists them.
-const DETECTORS: &[Detector] = &[toolchains::detect, network::detect];
+const DETECTORS: &[Detector] = &[toolchains::detect, network::detect, lockfiles::detect];
 
 /// Adds what each of [`DETECTORS`] finds a candidate needs to its `needs`.
 pub(super) fn find(root: &Path, candidates: &mut [Value]) {

@@ -57,6 +57,7 @@ fn projection(
     items.extend(dotnet::need(root, &project, definition).map(|message| item("fail", ".NET SDK", message)));
     items.extend(dotnet::runtime_need(root, &project, definition).map(|message| item("fail", ".NET runtime", message)));
     items.extend(python::need(root, &project, definition).map(|message| item("fail", "Python", message)));
+    items.extend(unsupported_lockfile(&project, definition).map(|message| item("fail", "Lockfile", message)));
     items.extend(
         programs::missing(&project, definition, variable)
             .into_iter()
@@ -80,6 +81,12 @@ fn projection(
     items.extend(needs::items(definition, candidates, &items));
     let ok = items.iter().all(|item| item["status"] != "fail");
     json!({"id": id, "title": definition["title"].as_str().unwrap_or(id), "ok": ok, "items": items})
+}
+
+/// Why the lockfile `definition`, of the project at `project`, reads can't be read because of its version (a newer
+/// `bun.lock` than its extractor reads, say): extracting fails with the same message.
+pub(crate) fn unsupported_lockfile(project: &Path, definition: &Value) -> Option<String> {
+    extractors::unsupported_lockfile(definition, &|path| std::fs::read_to_string(project.join(path)).ok())
 }
 
 /// How long the extractor may run, and where that comes from.

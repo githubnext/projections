@@ -1623,6 +1623,10 @@ test('header-counts holds a counted header to the rows it lists in the diff and 
     )[0].status,
     'skip',
   )
+  // A renderer that counts nothing in the diff isn't loaded again for its panes.
+  const none = countDriver(() => [])
+  await runChecks(none, subject, {checks: ['header-counts']})
+  assert.deepEqual(none.loaded.slice(1), ['diff'])
   // A list cut short reads "1 of 2", of the items it names, each one the documents have, its rows among them.
   const cut = {...section(1, 1), label: '1 of 2', total: 2, source: ['a', 'b'], listedIds: ['a']}
   assert.equal(

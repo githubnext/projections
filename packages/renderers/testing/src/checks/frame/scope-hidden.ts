@@ -14,10 +14,14 @@ export const scopeHiddenChecks: Pick<Checks, 'scope-hidden'> = {
     if (subject.mode !== 'comparison') throw new Skip('A single extraction has no Changes scope.')
     const presented = presentComparison(subject.before, subject.after, subject.comparison)
     const rows = new Set([...presented.entities, ...presented.relationships].map(row => row.id))
-    const {shown, changes} = changeContext(scopeRows(presented), {before: subject.before, after: subject.after})
+    const {shown: inScope, changes} = changeContext(scopeRows(presented), {before: subject.before, after: subject.after})
     if (!changes.size) throw new Skip('The comparison has no changes, so the Changes scope shows nothing.')
     const failures: string[] = []
-    for (const {where, options} of presentations(subject, modes)) {
+    // The diff draws both revisions' items, each folded alike from the union, so it shows every row a pane keeps: only
+    // a renderer without one is checked in each of its presentations.
+    const shown = presentations(subject, modes)
+    const checked = modes.includes('diff') ? shown.slice(0, 1) : shown
+    for (const {where, options} of checked) {
       const loaded = await driver.load(subject, {...options, filter: changesOnly})
       if (!loaded.capabilities?.changesScope) {
         throw new Skip('The renderer ignores the Changes scope (no `changesScope`), so it hides nothing.')
@@ -25,7 +29,7 @@ export const scopeHiddenChecks: Pick<Checks, 'scope-hidden'> = {
       await driver.measure('settle')
       // The report follows the paint it was made for, in a microtask: read it once the presentation has settled.
       const reported = new Set((await driver.state()).scopeContext ?? [])
-      const drawn = (await driver.measure<string[]>('entities')).filter(id => rows.has(id) && !shown.has(id) && !reported.has(id))
+      const drawn = (await driver.measure<string[]>('entities')).filter(id => rows.has(id) && !inScope.has(id) && !reported.has(id))
       if (!drawn.length) continue
       const them = drawn.length === 1 ? 'it' : 'them'
       const items = `${drawn.slice(0, namedItems).join(', ')}${drawn.length > namedItems ? ', …' : ''}`

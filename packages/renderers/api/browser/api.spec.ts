@@ -305,6 +305,15 @@ test('a compact name wraps where its row has room, and is a density cut only whe
   await expect(name('flat')).toHaveAttribute('data-projections-cut', 'density')
   await expect(name('flat')).toHaveAttribute('title', long('WithDataVolume'))
   expect(await lines('flat')).toBe(1)
+  // The cut is the button's own ellipsis, where its room ends: its text is one run, no long segment clipped on its own.
+  expect(
+    await name('flat').evaluate(
+      button =>
+        button.scrollWidth > button.clientWidth &&
+        button.querySelector('.pk-unbreakable-text') !== null &&
+        [...button.querySelectorAll('.pk-unbreakable-text')].every(segment => getComputedStyle(segment).display === 'inline'),
+    ),
+  ).toBe(true)
   // Stacked under its name in a narrow frame, a row is more than a line anyway: the name wraps.
   await page.setViewportSize({width: 390, height: 900})
   await expect(name('flat')).not.toHaveAttribute('data-projections-cut')

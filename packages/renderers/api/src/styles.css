@@ -101,6 +101,14 @@
   min-width: 0;
   flex: 0 1 auto;
 }
+/*
+ * A compact name cut to one line is the same breakable text it is wrapped (`name-view.tsx`), its long segments set as
+ * one run with the rest, so the button's own ellipsis cuts it where its room ends, as it does plain text.
+ */
+.api-declaration-head .entity-link.pk-truncate :is(.pk-unbreakable, .pk-unbreakable-text) {
+  display: inline;
+  overflow: visible;
+}
 /* A renamed declaration's previous label gives up its room (down to a letter and the arrow) before the current name does. */
 .api-declaration-head .api-previous-label {
   display: flex;

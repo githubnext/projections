@@ -899,7 +899,8 @@ test('unbuilt output entry points map back to source through the tsconfig layout
     }),
     ['. main'],
   )
-  // Nothing maps it: the error says it is build output and how to name the source.
+  // Nothing maps it: the error says it is build output and how to name the source, in its failure report too, so the
+  // runner names it rather than only the helper's exit status.
   await assert.rejects(
     collectTypeScript(
       await fixture(
@@ -912,7 +913,13 @@ test('unbuilt output entry points map back to source through the tsconfig layout
         'typescript-public-api',
       ),
     ),
-    /\x60dist\/index\.d\.mts\x60 for \x60library\x60 \(\x60\.\x60\) is build output.*\{"\.": "src\/index\.ts"\}/u,
+    (error: HelperFailure) => {
+      const buildOutput = /\x60dist\/index\.d\.mts\x60 for \x60library\x60 \(\x60\.\x60\) is build output.*\{"\.": "src\/index\.ts"\}/u
+      assert.match(error.message, buildOutput)
+      assert.ok(error.report, 'a failure report')
+      assert.match(error.report.failure.summary, buildOutput)
+      return true
+    },
   )
 })
 test('a wildcard export skips files that are not modules, such as an ambient global.d.ts', async t => {

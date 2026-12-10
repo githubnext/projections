@@ -274,6 +274,24 @@ fn skill(root: &Path, options: &crate::skill::install::Options, report: &mut Rep
     Ok(())
 }
 
+/// Where projection `id`'s definition is in `directory`: its folder's
+/// `projection.json`, unless only a file in the deprecated flat layout
+/// defines it, which gets the parts added where it is.
+fn definition_file(root: &Path, directory: &str, id: &str) -> Result<String> {
+    let folder = crate::layout::folder_definition(directory, id);
+    let flat = crate::layout::flat_definition(directory, id);
+    match (exists(root, &folder), exists(root, &flat)) {
+        (true, true) => {
+            bail!("Projection {id} is defined in both layouts, {folder} and the deprecated flat {flat}: keep {folder} and delete {flat}")
+        }
+        (false, true) => {
+            eprintln!("{}", crate::layout::flat_warning(&flat, &folder));
+            Ok(flat)
+        }
+        _ => Ok(folder),
+    }
+}
+
 fn read_definition(path: &Path) -> Result<Value> {
     let raw = fs::read_to_string(path).with_context(|| format!("Cannot read {}", path.display()))?;
     let definition = artifact::parse(&raw)?;
@@ -305,14 +323,9 @@ pub fn init(options: Options) -> Result<Report> {
         skill(root, &options.skills, &mut report)?;
         return Ok(report);
     };
-    ensure!(
-        format!("{id}.json") != crate::environment::FILE,
-        "{} is the environment file, not a definition; choose another projection ID",
-        crate::environment::FILE
-    );
     let directory = &options.definition_directory;
     let component = format!("{directory}/{id}");
-    let definition_path = format!("{directory}/{id}.json");
+    let definition_path = definition_file(root, directory, id)?;
     let existing = exists(root, &definition_path);
     let mut definition = if existing {
         ensure!(
@@ -447,7 +460,7 @@ pub fn parts_prompt(id: &str, renderer: Option<&str>, comparator: bool) -> Strin
     }
     if comparator {
         parts.push(
-            format!("write its custom comparator (the new {id}.comparator.yaml) so a change is described as <how changes should be matched or explained>, with cases in {id}.comparator.test.yaml that state that intended output"),
+            format!("write its custom comparator (the new comparator.yaml in its folder) so a change is described as <how changes should be matched or explained>, with cases in comparator.test.yaml beside it that state that intended output"),
         );
     }
     if parts.is_empty() {

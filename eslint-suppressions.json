@@ -1398,9 +1398,6 @@
     }
   },
   "packages/host/inspector/src/app/part-options.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "constants/no-bare-numbers": {
       "count": 1
     }
@@ -2476,9 +2473,6 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    },
     "constants/no-bare-numbers": {
       "count": 1
     },
@@ -2527,9 +2521,6 @@
   },
   "packages/integrations/vscode/src/refs.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
     },
     "constants/no-bare-numbers": {

@@ -118,6 +118,10 @@ Build the bundle before the tests. The checks:
   scenario's After alone), at full and phone width, every kit card holds its
   content as far from its bottom edge as from its top (within 2 px), and nothing
   marked `data-change-footer` (status room) takes space.
+- `header-counts`: A counted header (`data-projections-count`, the kit's `Group`
+  `count`) counts the items it visibly lists (`data-projections-listed`, or the
+  drawn items `data-projections-count-of` names), in the extraction, the diff,
+  each pane and each end of the animation.
 - `quiet-endpoints`: In animated mode, at both endpoints, with the default
   highlighting, no entity shows status text.
 - `content-top`: The renderer draws no header of its own (the host owns title,

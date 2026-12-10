@@ -1581,6 +1581,50 @@ test('card-insets passes equal insets and names a card with more room at its foo
   )
 })
 
+test('header-counts holds a counted header to the rows it lists in the diff and each pane, and skips without one', async () => {
+  const countDriver = headers => {
+    const loaded = []
+    return {
+      loaded,
+      load: async (_, options) => {
+        loaded.push(options.pane ?? options.comparisonMode ?? 'extraction')
+        return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff', 'side-by-side']}}
+      },
+      measure: async call => (call === 'headerCounts' ? headers(loaded.at(-1)) : undefined),
+      sleep: () => Promise.resolve(),
+    }
+  }
+  const section = (count, listed) => ({element: 'section.pk-group', title: 'Declarations', count, label: String(count), listed})
+  const matching = countDriver(() => [section(6, 6)])
+  assert.equal((await runChecks(matching, subject, {checks: ['header-counts']}))[0].status, 'pass')
+  assert.deepEqual(matching.loaded.slice(1), ['diff', 'before', 'after'])
+  // The diff lists both revisions' rows while the header counts After's.
+  const [failing] = await runChecks(
+    countDriver(where => [section(4, where === 'diff' ? 6 : 4)]),
+    subject,
+    {checks: ['header-counts']},
+  )
+  assert.equal(failing.status, 'fail')
+  assert.deepEqual(failing.details.length, 1)
+  assert.match(failing.details[0], /^In the diff, "Declarations" \(section\.pk-group\) counts 4 but visibly lists 6: /u)
+  const [mislabelled] = await runChecks(
+    countDriver(() => [{...section(6, 6), label: '4'}]),
+    subject,
+    {checks: ['header-counts']},
+  )
+  assert.match(mislabelled.details[0], /declares a count of 6 but its label reads "4"/u)
+  assert.equal(
+    (
+      await runChecks(
+        countDriver(() => []),
+        subject,
+        {checks: ['header-counts']},
+      )
+    )[0].status,
+    'skip',
+  )
+})
+
 test('a measurement the renderer document never answers leaves its check inconclusive, not failed', async () => {
   const {driver} = fakeDriver(['diff'])
   const unanswered = {

@@ -730,7 +730,7 @@ test('declarations are drawn in sections by the kind of their outermost containe
   const sections = markup =>
     [
       ...markup.matchAll(
-        /<section class="pk-group[^"]*api-section"[^>]*>.*?data-icon="([a-z]+)".*?<span class="pk-group-label[^"]*"[^>]*>([^<]+)<\/span><span class="pk-group-meta pk-label">([^<]+)<\/span>/gu,
+        /<section class="pk-group[^"]*api-section"[^>]*>.*?data-icon="([a-z]+)".*?<span class="pk-group-label[^"]*"[^>]*>([^<]+)<\/span><span class="pk-group-meta pk-label"[^>]*>([^<]+)<\/span>/gu,
       ),
     ].map(([, icon, title, meta]) => `${icon} ${title} ${meta}`)
   const markup = render(props(model, {diff: true}))
@@ -758,7 +758,7 @@ test('declarations are drawn in sections by the kind of their outermost containe
 test("a section's header counts the declarations it lists: both revisions' in the diff, its own in a pane", async () => {
   // The default comparison removes `legacy` and adds `added`: four declarations a side, five in the diff.
   const model = await comparison()
-  const count = markup => /<span class="pk-group-meta pk-label">([^<]+)<\/span>/u.exec(markup)?.[1]
+  const count = markup => /<span class="pk-group-meta pk-label"[^>]*>([^<]+)<\/span>/u.exec(markup)?.[1]
   const rows = markup => Object.keys(rowsOf(markup)).length
   const diff = render(props(model, {diff: true}))
   assert.equal(count(diff), '5')

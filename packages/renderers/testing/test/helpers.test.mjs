@@ -1609,6 +1609,7 @@ test("a built-in renderer's own craft isn't checked against a definition, unless
   assert.deepEqual(selectedChecks({}), allChecks)
   // The harness names it, and so does `projections check --only code-font`.
   assert.deepEqual(selectedChecks({builtInRenderer: true, checks: ['code-font']}), ['code-font'])
+})
 
 test('stage-frame names an edge around the stage, a nested scroller and a tall item revealed past its start', async () => {
   const frameDriver = ({framing = [], scrollers = [], target = null, tall = true, top = 12, selectedFraming = framing}) => {

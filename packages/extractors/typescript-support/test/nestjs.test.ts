@@ -553,6 +553,38 @@ export class RootModule {}
   assert.deepEqual(await ids('BModule, AModule'), forward)
 })
 
+test('tokens Nest names at random on every boot keep the same IDs, and each dynamic configuration its own', async t => {
+  // Like `BullModule.registerQueue`: each queue's options come through a `mixin()` class, which Nest renames to 21
+  // random hex digits, and a ConfigurableModuleBuilder without a moduleName puts random digits in its options token.
+  const root = await revision(t)
+  await cp(path.join(fixtures, 'random-tokens'), root, {recursive: true})
+  const inputs = {module: 'src/root.module.ts#RootModule', include: 'all'}
+  const first = await collect(root, inputs)
+  const random = /[0-9a-f]{21}/u
+  assert.deepEqual(
+    [...first.entities, ...first.relationships].map(item => item.id).filter(id => random.test(id)),
+    [],
+  )
+  assert.deepEqual(await collect(root, inputs), first)
+
+  // Each configuration keeps its own options token and holders, named by what doesn't change.
+  for (const id of [
+    'service:QueueModule@MailModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]',
+    'service:QueueModule@NotifyModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]',
+    'service:QueueModule@MailModule:class:QueueOptionsHolder',
+    'service:QueueModule@NotifyModule:class:QueueOptionsHolder#1',
+    'service:QueueModule@NotifyModule:class:QueueOptionsHolder#2',
+  ]) {
+    entity(first, id)
+  }
+  assert.equal(entity(first, 'service:QueueModule@MailModule:class:QueueOptionsHolder').label, 'QueueOptionsHolder')
+  assert.equal(entity(first, 'implementation:QueueModule@MailModule:class:QueueOptionsHolder').label, 'QueueOptionsHolder')
+  assert.deepEqual(
+    edges(first, 'dependsOn', 'implementation:QueueModule@NotifyModule:string:Queue_push').map(edge => edge.to),
+    ['service:QueueModule@NotifyModule:class:QueueOptionsHolder#2'],
+  )
+})
+
 /** Libraries installed in the checkout whose modules provide classes named like the fixture application's own. */
 async function installLibraries(): Promise<void> {
   const library = path.join(await checkout(), 'node_modules/@acme/api-keys')

@@ -15,25 +15,18 @@ export const nestedCornerNoiseLevels = 4
 export const cornerBleed = 1
 
 /**
- * The squares in which a rounded corner of each nested frame is anti-aliased, as half-open pixel boxes: from the corner
- * `radius` (rounded up) inward, and `cornerBleed` outward.
+ * The squares in which a rounded corner of each nested frame is anti-aliased, as half-open pixel boxes: every pixel the
+ * corner's `radius` square overlaps, measured from the frame's own (possibly fractional) edges, and `cornerBleed` more
+ * on each side.
  */
 export function cornerZones(rects) {
+  const span = (from, to) => [Math.floor(from) - cornerBleed, Math.ceil(to) + cornerBleed]
   return rects.flatMap(({x, y, width, height, radius}) => {
-    const reach = Math.ceil(radius) + cornerBleed
-    const left = Math.floor(x) - cornerBleed
-    const top = Math.floor(y) - cornerBleed
-    const right = Math.ceil(x + width) + cornerBleed
-    const bottom = Math.ceil(y + height) + cornerBleed
-    const horizontal = [
-      [left, left + reach],
-      [right - reach, right],
-    ]
-    const vertical = [
-      [top, top + reach],
-      [bottom - reach, bottom],
-    ]
-    return horizontal.flatMap(([x0, x1]) => vertical.map(([y0, y1]) => ({left: x0, top: y0, right: x1, bottom: y1})))
+    const right = x + width
+    const bottom = y + height
+    const horizontal = [span(x, x + radius), span(right - radius, right)]
+    const vertical = [span(y, y + radius), span(bottom - radius, bottom)]
+    return horizontal.flatMap(([left, end]) => vertical.map(([top, foot]) => ({left, top, right: end, bottom: foot})))
   })
 }
 

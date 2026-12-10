@@ -120,6 +120,35 @@ test("a nested frame's rounded corners may differ by a few levels between runs; 
     [412, 925, 1],
   ] as const
   assert.ok(onlyNestedCornerNoise({changes: observed, complete: true}, [example], [example]))
+  // Beyond the raster's own allowance, up to the corner's: 3 levels (as observed) and 4.
+  assert.ok(
+    onlyNestedCornerNoise(
+      {
+        changes: [
+          [40, 608, 3],
+          [411, 925, nestedCornerNoiseLevels],
+        ],
+        complete: true,
+      },
+      [example],
+      [example],
+    ),
+  )
+  // The corner square overlaps rows past the frame's fractional edge plus its radius (607.25 + 6), and before its foot
+  // less its radius (927.25 − 6).
+  assert.ok(
+    onlyNestedCornerNoise(
+      {
+        changes: [
+          [38, 613, 3],
+          [38, 921, 3],
+        ],
+        complete: true,
+      },
+      [example],
+      [example],
+    ),
+  )
   // More than the corner's noise, mid-edge, or a list cut short: a change.
   assert.ok(!onlyNestedCornerNoise({changes: [[40, 608, nestedCornerNoiseLevels + 1]], complete: true}, [example], [example]))
   assert.ok(!onlyNestedCornerNoise({changes: [[200, 608, 1]], complete: true}, [example], [example]))
@@ -129,11 +158,13 @@ test("a nested frame's rounded corners may differ by a few levels between runs; 
   assert.ok(!onlyNestedCornerNoise({changes: observed, complete: true}, [], []))
 })
 
-test("a rounded corner's zone reaches its radius inward and a pixel outward, at all four corners", () => {
+test("a rounded corner's zone covers every pixel its radius square touches, and a pixel more, at all four corners", () => {
   assert.deepEqual(cornerZones([{x: 10, y: 20, width: 100, height: 50, radius: 6}]), [
-    {left: 9, top: 19, right: 16, bottom: 26},
-    {left: 9, top: 64, right: 16, bottom: 71},
-    {left: 104, top: 19, right: 111, bottom: 26},
-    {left: 104, top: 64, right: 111, bottom: 71},
+    {left: 9, top: 19, right: 17, bottom: 27},
+    {left: 9, top: 63, right: 17, bottom: 71},
+    {left: 103, top: 19, right: 111, bottom: 27},
+    {left: 103, top: 63, right: 111, bottom: 71},
   ])
+  // Fractional edges: each zone covers every pixel the corner's square touches.
+  assert.deepEqual(cornerZones([{x: 38, y: 607.25, width: 376, height: 320, radius: 6}])[1], {left: 37, top: 920, right: 45, bottom: 929})
 })

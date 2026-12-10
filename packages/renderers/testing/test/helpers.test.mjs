@@ -1623,6 +1623,28 @@ test('header-counts holds a counted header to the rows it lists in the diff and 
     )[0].status,
     'skip',
   )
+  // A list cut short reads "1 of 2", of the items it names, each one the documents have, its rows among them.
+  const cut = {...section(1, 1), label: '1 of 2', total: 2, source: ['a', 'b'], listedIds: ['a']}
+  assert.equal(
+    (
+      await runChecks(
+        countDriver(() => [cut]),
+        subject,
+        {checks: ['header-counts']},
+      )
+    )[0].status,
+    'pass',
+  )
+  const [wrong] = await runChecks(
+    countDriver(() => [{...cut, label: '1', total: 3, source: ['a', 'b', 'ghost'], listedIds: ['a', 'stray']}]),
+    subject,
+    {checks: ['header-counts']},
+  )
+  assert.equal(wrong.status, 'fail')
+  const details = wrong.details.join('\n')
+  assert.match(details, /neither document has: ghost/u)
+  assert.match(details, /not among the items it is cut from: stray/u)
+  assert.match(details, /declares a count of "1 of 3" but its label reads "1"/u)
 })
 
 test('a measurement the renderer document never answers leaves its check inconclusive, not failed', async () => {

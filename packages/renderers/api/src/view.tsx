@@ -29,6 +29,7 @@ import {
 } from '@githubnext/projections-renderer-kit/react'
 import {comparisonNames, comparisonRows, compactRows, declarationLimit, declarationNoun, limitEntries, revisionRows} from './model.js'
 import {apiSection, declarationSections, rowSection, sectionOrder, type SectionId} from './sections.js'
+import {sectionCount} from './section-count.js'
 import {breakingFirst, compatibilityOf, reasonText, type Compatibility} from './compatibility.js'
 import type {Side} from './signature.js'
 import {CompatibilityFooter, CompatibilityNotices} from './compatibility-view.js'
@@ -282,7 +283,8 @@ export function ApiView(props: RendererProps<typeof accepts>) {
     return first ? sectionOf(first) : 'declarations'
   }
   // The drawn entries, section by section. Each header counts the rows its section lists (kit `listedCount`): a pane's
-  // revision's declarations, or in the diff both revisions', a removed declaration too, each folded one counted.
+  // revision's declarations, or in the diff both revisions', a removed declaration too, each folded one counted; and past
+  // the limit, of how many the section holds.
   const groups = sectionOrder.flatMap(id => {
     const inSection = entries.filter(entry => sectionOfEntry(entry) === id)
     if (!inSection.length) return []
@@ -291,19 +293,12 @@ export function ApiView(props: RendererProps<typeof accepts>) {
     const entities = model.entities
       .filter(row => (diff || row[side]) && sectionOf(row) === id)
       .flatMap(row => (diff ? (row.after ?? row.before) : row[side]) ?? [])
-    const listed = inSection.flatMap(entry => {
-      if (entry.type === 'item') return [entry.item]
-      return entry.open ? [] : entry.items
-    })
-    // The definition's noun for what it lists, when it has one: the section's title already says the rest.
-    const count = {
-      entries: inSection,
-      locale: props.locale,
-      noun: (counted: number) => {
-        const named = noun(listed, counted)
-        return /^declarations?$/u.test(named) ? undefined : named
-      },
-    }
+    const count = sectionCount(
+      inSection,
+      all.filter(row => sectionOf(row) === id),
+      props.locale,
+      noun,
+    )
     return [{section: apiSection(id, entities), entries: inSection, count}]
   })
   const notices = (compatibility?.notices.length ?? 0) > 0 || total > drawn

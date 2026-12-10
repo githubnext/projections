@@ -68,7 +68,8 @@ export interface GroupProps {
    * are drawn from (`listedCount`): each item once and each closed fold's items, so the count always matches the rows.
    * `noun` words it (`6 workflows`); without one, or when it gives nothing, the count stands alone. Mark each row drawn
    * from them `listedMark()` (the kit's `EntityCard` and `Fold` mark themselves): the `header-counts` check holds the
-   * count to the rows it visibly lists.
+   * count to the rows it visibly lists. A list cut short by a limit passes the row IDs it is cut from (`source`), and
+   * the header reads `500 of 600`.
    */
   count?: GroupCount | undefined
   /**

@@ -620,6 +620,12 @@ export interface HeaderCount {
   label?: string
   /** How many items it visibly lists: its listed rows, cards and closed folds' items, or the drawn items it names. */
   listed: number
+  /** For a list cut short, how many items it says it is cut from (`data-projections-count-total`). */
+  total?: number
+  /** For a list cut short, the row IDs it names as what it is cut from (`data-projections-count-source`). */
+  source?: string[]
+  /** For a list cut short, the IDs of the rows it visibly lists. */
+  listedIds?: string[]
 }
 
 /** A kit card's insets (probe call `cardInsets`): its content's distance from its top and bottom edges, CSS px. */

@@ -3,6 +3,7 @@ import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol
 import type {HeaderCount, StageSubject} from '../../types.js'
 import type {CheckDriver} from '../catalog.js'
 import {Skip, limit, type Checks} from '../support.js'
+import {knownIds} from './summary-figures.js'
 
 /** One way a host presents the subject, and how a failure names it. */
 interface Presentation {
@@ -35,14 +36,17 @@ export function presentations(subject: StageSubject, modes: readonly ComparisonM
   return shown
 }
 
-/** The number a count's label shows, its digits read whatever the locale groups them with; none without digits. */
-export function labelNumber(label: string): number | undefined {
-  const digits = /\d[\d.,\u00a0\u202f' ]*/u.exec(label)?.[0].replaceAll(/\D/gu, '')
-  return digits ? Number(digits) : undefined
+/** The numbers a count's label shows, in order, each read whatever the locale groups its digits with. */
+export function labelNumbers(label: string): number[] {
+  return [...label.matchAll(/\d+(?:[.,\u00a0\u202f' ]\d{3})*/gu)].map(([digits]) => Number(digits.replaceAll(/\D/gu, '')))
 }
 
-/** What is wrong with one counted element: a count that isn't what it lists, or a label that doesn't show the count. */
-export function headerCountFailures(where: string, header: HeaderCount): string[] {
+/**
+ * What is wrong with one counted element: a count that isn't what it lists; for a list cut short, a total that isn't
+ * the items it names, names items the documents don't have, or rows it lists that aren't among them; and a label that
+ * doesn't read the count (`500`), or `500 of 600` when it is cut.
+ */
+export function headerCountFailures(where: string, header: HeaderCount, known?: ReadonlySet<string>): string[] {
   const name = header.title ? `"${header.title}" (${header.element})` : header.element
   const failures: string[] = []
   if (header.count !== header.listed) {
@@ -50,8 +54,35 @@ export function headerCountFailures(where: string, header: HeaderCount): string[
       `${where}, ${name} counts ${header.count} but visibly lists ${header.listed}: a header counts the rows its group lists, so count it from the entries they are drawn from (the kit's Group count, listedCount), not from a list of its own. Each row it lists is marked listedMark() (EntityCard and Fold mark themselves), a closed fold standing for its items.`,
     )
   }
-  if (header.label !== undefined && labelNumber(header.label) !== header.count) {
-    failures.push(`${where}, ${name} declares a count of ${header.count} but its label reads "${header.label}".`)
+  const {total, source = [], listedIds = []} = header
+  if (total !== undefined) {
+    if (total !== source.length) {
+      failures.push(
+        `${where}, ${name} says its list is cut from ${total} items but names ${source.length} (data-projections-count-source).`,
+      )
+    }
+    if (total < header.count) failures.push(`${where}, ${name} lists ${header.count} of ${total}: more than its list is cut from.`)
+    const unknown = known ? source.filter(id => !known.has(id)) : []
+    if (unknown.length) {
+      failures.push(
+        `${where}, ${name} is cut from ${unknown.length} ${unknown.length === 1 ? 'item' : 'items'} neither document has: ${unknown.slice(0, 3).join(', ')}.`,
+      )
+    }
+    const sourced = new Set(source)
+    const stray = listedIds.filter(id => !sourced.has(id))
+    if (stray.length) {
+      failures.push(
+        `${where}, ${name} lists ${stray.length} ${stray.length === 1 ? 'row' : 'rows'} not among the items it is cut from: ${stray.slice(0, 3).join(', ')}.`,
+      )
+    }
+  }
+  if (header.label !== undefined) {
+    const read = labelNumbers(header.label)
+    const expected = total !== undefined && total > header.count ? [header.count, total] : [header.count]
+    if (read.slice(0, expected.length).join() !== expected.join() || read.length > expected.length) {
+      const says = expected.length > 1 ? `"${expected[0]} of ${expected[1]}"` : `${expected[0]}`
+      failures.push(`${where}, ${name} declares a count of ${says} but its label reads "${header.label}".`)
+    }
   }
   return failures
 }
@@ -59,13 +90,14 @@ export function headerCountFailures(where: string, header: HeaderCount): string[
 export const headerCountChecks: Pick<Checks, 'header-counts'> = {
   async 'header-counts'(driver: CheckDriver, subject: StageSubject, {modes}) {
     const failures: string[] = []
+    const known = knownIds(subject)
     let counted = 0
     for (const {where, options} of presentations(subject, modes)) {
       await driver.load(subject, options)
       await driver.measure('settle')
       const headers = await driver.measure<HeaderCount[]>('headerCounts')
       counted += headers.length
-      for (const header of headers) failures.push(...headerCountFailures(where, header))
+      for (const header of headers) failures.push(...headerCountFailures(where, header, known))
       if (failures.length >= limit) break
     }
     if (!counted && !failures.length) throw new Skip('The renderer draws no counted header (data-projections-count).')

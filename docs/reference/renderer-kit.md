@@ -1127,6 +1127,14 @@ The attribute of a counted element whose items aren't inside it, naming them by 
 cards are drawn over it. The `header-counts` check counts those of them drawn (by `data-entity-id`, or a graph's
 synthetic card's `data-graph-synthetic`).
 
+### `countSourceAttribute`
+
+```ts
+countSourceAttribute: "data-projections-count-source"
+```
+
+The attribute naming, by row ID and space-separated, every item a counted element's list is cut from.
+
 ### `countText`
 
 ```ts
@@ -1134,6 +1142,16 @@ countText(count: number, singular: string, plural?: string, locale?: string): st
 ```
 
 `count` and its noun, in the locale's digits: `1 package`, `3 packages`.
+
+### `countTotalAttribute`
+
+```ts
+countTotalAttribute: "data-projections-count-total"
+```
+
+The attribute of a counted element whose list is cut (a limit draws only some of its items), with how many items it
+is cut from (`GroupCount.source`); its header then reads `500 of 600`. The `header-counts` check holds it to the
+items it names (`countSourceAttribute`), each one the documents have.
 
 ### `coveredBottom`
 
@@ -6086,7 +6104,8 @@ What a group's header counts (`GroupProps.count`): the entries its rows are draw
 |---|---|---|
 | `entries` | `entries: Array<Folded<unknown>>` | The folded list the group draws its rows from (`foldList`, `useFolds`), or the items it draws, one row each. |
 | `locale` | `locale?: string \| undefined` | The locale the count's digits are written in. |
-| `noun` | `noun?: ((count: number) => string \| undefined) \| undefined` | The noun after the count, for that count (`1 workflow`, `6 workflows`); none, or an empty one, for the count alone. |
+| `noun` | `noun?: ((count: number) => string \| undefined) \| undefined` | The noun after the count, for the total (`1 workflow`, `6 workflows`, `500 of 600 workflows`); none for the count alone. |
+| `source` | `source?: Array<string> \| undefined` | For a list cut short (a limit draws only some of it), the row IDs of every item it is cut from: the header then reads `500 of 600`, the rows it lists of how many there are. Leave it out for a list drawn whole. |
 
 ### `GroupProps`
 
@@ -6102,7 +6121,7 @@ Props of `Group`: only `title` and `children` are required.
 | `change` | `change?: { renamed?: boolean \| undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] \| undefined }` | In a comparison, the change of the item the group presents: stated in words at the header's end, in a cell of `--pk-status-width` that every group reserves, so status fading in or out never moves the title. |
 | `children` | `children: ReactNode` | The body: a table, list or rows, which reach the group's sides under its header band; a card grid, and cards or groups straight in it or stacked, keep its inset. |
 | `className` | `className?: string` | The renderer's own class, for styling its body. |
-| `count` | `count?: GroupCount \| undefined` | How many items the group lists, shown muted after the title (before any `meta`), counted from the entries its rows are drawn from (`listedCount`): each item once and each closed fold's items, so the count always matches the rows. `noun` words it (`6 workflows`); without one, or when it gives nothing, the count stands alone. Mark each row drawn from them `listedMark()` (the kit's `EntityCard` and `Fold` mark themselves): the `header-counts` check holds the count to the rows it visibly lists. |
+| `count` | `count?: GroupCount \| undefined` | How many items the group lists, shown muted after the title (before any `meta`), counted from the entries its rows are drawn from (`listedCount`): each item once and each closed fold's items, so the count always matches the rows. `noun` words it (`6 workflows`); without one, or when it gives nothing, the count stands alone. Mark each row drawn from them `listedMark()` (the kit's `EntityCard` and `Fold` mark themselves): the `header-counts` check holds the count to the rows it visibly lists. A list cut short by a limit passes the row IDs it is cut from (`source`), and the header reads `500 of 600`. |
 | `emphasis` | `emphasis?: number` | The host's emphasis for `change` (`props.emphasis(row)`): 0 at both endpoints and before its step. |
 | `holdsChanges` | `holdsChanges?: boolean` | Changes are drawn inside it that no `data-change` marks (a nested renderer's frame): drawn neutral, as `EntityCard`'s. |
 | `icon` | `icon?: "added" \| "additive" \| "agent" \| "application" \| "blocked" \| "breaking" \| "bytecode" \| "changed" \| "collapse" \| "command" \| "comparator" \| "compatible" \| "credential" \| "downgraded" \| "enforced" \| "error" \| "event" \| "exclude" \| "expand" \| "extractor" \| "file" \| "generated" \| "hidden" \| "host" \| "import" \| "include" \| "info" \| "job" \| "modified" \| "module" \| "moved" \| "namespace" \| "network" \| "other" \| "package" \| "page" \| "plugin" \| "policy" \| "process" \| "read" \| "redeploy" \| "removed" \| "renamed" \| "renderer" \| "replace" \| "rescoped" \| "route" \| "schema" \| "setting" \| "settings" \| "symbol" \| "table" \| "unenforced" \| "unknown" \| "upgraded" \| "varied" \| "visible" \| "warning" \| "workload" \| undefined` | The subject the group holds, as an icon before its title (`file` for files, `table` for tables; the SDK's `subjectIconNames`): muted and decorative, since the title names it, so the eye lands on what kind of thing the group holds before reading. Give every group of a view one, or none. |

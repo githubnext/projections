@@ -171,6 +171,7 @@ export const checkDescriptions: Record<CheckId, string> = {
     "A header that counts what its group lists (an element marked data-projections-count, as the kit's `Group` marks one given `count`) counts exactly the items it visibly lists: " +
     "each row or card it draws that is marked data-projections-listed (`listedMark()`; the kit's `EntityCard` marks itself), and each closed fold's items (the kit's `Fold` marks itself with its count, an open one with 0, as its items follow it), " +
     'not counting what a nested counted or listed element holds; or, for an element naming what it counts (data-projections-count-of, as a graph tray names its cards), those of them drawn. Its label (data-projections-count-label) reads that count. ' +
+    "A list cut short by a limit (data-projections-count-total, as the kit's `Group` marks one given `source`) names every item it is cut from (data-projections-count-source): its total is how many it names, each one an item of the documents, its listed rows are among them, and its label reads `500 of 600`. " +
     "Checked in the extraction; in a comparison, in the diff, each held pane and at each end of the animation, as the renderer's modes go, so a count taken from one revision while both are drawn, or before rows are cut, fails. " +
     "The kit's `Group` counts from the entries its rows are drawn from (`listedCount`), so the two can't disagree. Skipped for a renderer that draws no counted header.",
   'extraction-status':

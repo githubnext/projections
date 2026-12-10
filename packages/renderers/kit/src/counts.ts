@@ -25,6 +25,16 @@ export const countedAttribute = 'data-projections-count'
  */
 export const countOfAttribute = 'data-projections-count-of'
 
+/**
+ * The attribute of a counted element whose list is cut (a limit draws only some of its items), with how many items it
+ * is cut from (`GroupCount.source`); its header then reads `500 of 600`. The `header-counts` check holds it to the
+ * items it names (`countSourceAttribute`), each one the documents have.
+ */
+export const countTotalAttribute = 'data-projections-count-total'
+
+/** The attribute naming, by row ID and space-separated, every item a counted element's list is cut from. */
+export const countSourceAttribute = 'data-projections-count-source'
+
 /** The attribute of the element in a counted header that shows the count, whose text the check reads it in. */
 export const countLabelAttribute = 'data-projections-count-label'
 

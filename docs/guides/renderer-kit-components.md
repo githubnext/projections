@@ -314,15 +314,16 @@ accept token scale steps rather than raw lengths or colors—this is how
   rows are drawn from, never a count of your own: the group counts them
   (`listedCount`, each closed fold's items included), so the header always
   matches the rows. Mark each row `listedMark()` (`EntityCard` and `Fold` mark
-  themselves); the `header-counts` renderer check holds every counted header to
-  what it visibly lists, in the diff, each pane and the extraction. In
-  comparisons, `change` and `emphasis` render status text in a reserved
-  `--pk-status-width` cell, and in diff mode `mark` styles the group and strikes
-  through removed titles. Passing `id`, `selected`, and `onSelect` turns the
-  group itself into a selectable ring unit whose title acts as the select
-  button. Set `padded` for a body that isn't a table (prose, chips, a short
-  list): it is inset by the header band's own inset, so it lines up with the
-  title. Tables stay unpadded, so their rows run edge to edge.
+  themselves). A list cut short by a limit also passes `source`, the row IDs it
+  is cut from, and the header reads `500 of 600`. The `header-counts` renderer
+  check holds every counted header to what it visibly lists, in the diff, each
+  pane and the extraction. In comparisons, `change` and `emphasis` render status
+  text in a reserved `--pk-status-width` cell, and in diff mode `mark` styles
+  the group and strikes through removed titles. Passing `id`, `selected`, and
+  `onSelect` turns the group itself into a selectable ring unit whose title acts
+  as the select button. Set `padded` for a body that isn't a table (prose,
+  chips, a short list): it is inset by the header band's own inset, so it lines
+  up with the title. Tables stay unpadded, so their rows run edge to edge.
 - `CardGrid` lays cards out in as many columns as fit, collapsing to one column
   on phones, folding [mass changes](renderer-kit-graphs.md).
 - `EntityCard` renders a single entity as a ring unit with `data-entity-id`, a

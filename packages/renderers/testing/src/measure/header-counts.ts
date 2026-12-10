@@ -7,6 +7,8 @@ const counted = 'data-projections-count'
 const countLabel = 'data-projections-count-label'
 const listed = 'data-projections-listed'
 const countOf = 'data-projections-count-of'
+const countTotal = 'data-projections-count-total'
+const countSource = 'data-projections-count-source'
 
 /** Whether an element is drawn: it takes room, and neither it nor an ancestor is hidden, transparent or out of the view. */
 function shown(element: Element): boolean {
@@ -44,6 +46,7 @@ export function headerCounts(): HeaderCount[] {
     const title = (heading?.replace(label?.textContent ?? '', '') ?? element.getAttribute('aria-label') ?? '').trim()
     const named = element.getAttribute(countOf)
     let items = 0
+    const listedIds: string[] = []
     if (named !== null) {
       for (const id of named.split(/\s+/u).filter(Boolean)) {
         const drawn = [
@@ -55,7 +58,10 @@ export function headerCounts(): HeaderCount[] {
       for (const item of element.querySelectorAll(`[${listed}]`)) {
         // The nearest counted or listed element around it is this one: an item a nested list or card holds is its own.
         if (item.parentElement?.closest(`[${counted}], [${listed}]`) !== element) continue
-        if (shown(item)) items += stands(item)
+        if (!shown(item)) continue
+        items += stands(item)
+        const id = item.getAttribute('data-entity-id')
+        if (id !== null) listedIds.push(id)
       }
     }
     return [
@@ -65,6 +71,13 @@ export function headerCounts(): HeaderCount[] {
         count,
         ...(label ? {label: label.textContent.trim()} : {}),
         listed: items,
+        ...(element.hasAttribute(countTotal)
+          ? {
+              total: Number(element.getAttribute(countTotal)),
+              source: (element.getAttribute(countSource) ?? '').split(' ').filter(Boolean),
+              listedIds,
+            }
+          : {}),
       },
     ]
   })

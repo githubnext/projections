@@ -65,6 +65,14 @@ test("a counted group's header counts the entries its rows are drawn from, a clo
   assert.match(markup, /^<section class="pk-group" aria-labelledby="[^"]+" data-projections-count="6"/u)
   assert.match(markup, /<span class="pk-group-meta pk-label" data-projections-count-label="">6 workflows<\/span>/u)
   assert.match(html({title: 'Declarations', count: {entries: entries.slice(0, 1)}}), /data-projections-count-label="">1<\/span>/u)
+  // Cut short, it reads how many it lists of how many it is cut from, and names them; drawn whole, only the count.
+  const cut = html({title: 'Workflows', count: {entries, source: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], noun: () => 'workflows'}})
+  assert.match(cut, /data-projections-count="6" data-projections-count-total="8" data-projections-count-source="a b c d e f g h"/u)
+  assert.match(cut, /data-projections-count-label="">6 of 8 workflows<\/span>/u)
+  assert.match(
+    html({title: 'Workflows', count: {entries, source: ['a', 'b', 'c', 'd', 'e', 'f']}}),
+    /data-projections-count-label="">6<\/span>/u,
+  )
 })
 
 test('in a comparison the status states the change in proportion to emphasis, and a removed group is marked', () => {

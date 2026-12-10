@@ -1,10 +1,10 @@
 # One model for dependency injection
 
-Status: **adopted**. Three built-in extractors write this model —
+Status: **adopted**. Four built-in extractors write this model —
 [`dotnet-di`](../../packages/extractors/dotnet-di/README.md) (.NET),
-[`nestjs-di`](../../packages/extractors/nestjs-di/README.md) (NestJS), and
-[`spring-di`](../../packages/extractors/spring-di/README.md) (Spring Boot) — and
-the
+[`nestjs-di`](../../packages/extractors/nestjs-di/README.md) (NestJS),
+[`spring-di`](../../packages/extractors/spring-di/README.md) (Spring Boot), and
+[`effect-di`](../../packages/extractors/effect-di/README.md) (Effect) — and the
 [dependency-injection renderer](../../packages/renderers/dependency-injection/README.md)
 presents all of them.
 
@@ -14,18 +14,17 @@ that instance lives. Up close, they disagree on almost everything — what
 identifies a service, whether module boundaries exist, what "transient" means,
 and whether a factory is a black box.
 
-This document lays out the shared model Projections uses across all three, why
-its boundaries sit where they do, and how we handled the parts that don't line
-up neatly. We built the model against real containers (.NET's
+This document lays out the shared model Projections uses across these
+ecosystems, why its boundaries sit where they do, and how we handled the parts
+that don't line up neatly. We built the model against real containers (.NET's
 `Microsoft.Extensions.DependencyInjection`, NestJS's `@nestjs/core`, and
 Spring's `DefaultListableBeanFactory`) and adjusted it only when an ecosystem
 couldn't be expressed honestly.
 
 ## Ground rules
 
-Every extractor asks **the application's own container**, running the
-application's own version, what it will actually do. None of them parse source
-code for decorators or annotations and guess:
+The .NET, NestJS and Spring extractors ask **the application's own container**,
+running the application's own version, what it will actually do:
 
 - `dotnet-di` builds the application host the same way `dotnet ef` does, without
   starting it, and reads the resulting service collection.
@@ -39,6 +38,10 @@ code for decorators or annotations and guess:
 Because the model captures _what the container decided_, differences between
 ecosystems reflect real container semantics rather than extraction quirks. All
 three execute application code and therefore require `--trust`.
+
+The Effect extractor uses the application's TypeScript compiler to read Layer
+outputs, typed requirements and visible provision sites. It reports derived
+relationships from that static model and does not execute application code.
 
 ## The boundaries
 

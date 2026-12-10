@@ -123,6 +123,7 @@ registry!(
     projections_extractor_tetragon_policies => 180_000,
     projections_extractor_dotnet_public_api => 300_000,
     projections_extractor_dotnet_di => 300_000,
+    projections_extractor_effect_di => 180_000,
     projections_extractor_nestjs_di => 180_000,
     projections_extractor_spring_di => projections_extractor_spring_di::DEFAULT_TIMEOUT_MS,
     projections_extractor_openrewrite_data_tables => STATIC_TIMEOUT_MS,
@@ -266,7 +267,7 @@ pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
 /// packages (its own TypeScript compiler and the types it resolves), so a
 /// revision whose JavaScript lockfile differs needs its own install.
 pub fn reads_node_packages(id: &str) -> bool {
-    matches!(id, "typescript-public-api" | "nestjs-di")
+    matches!(id, "typescript-public-api" | "nestjs-di" | "effect-di")
 }
 
 /// A package ecosystem, as the lockfiles pinning the packages a project installs name it.
@@ -301,6 +302,7 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("dotnet-public-api", Packages::Of(&[Ecosystem::DotNet])),
     ("efcore-schema", Packages::Of(&[Ecosystem::DotNet])),
     ("go-public-api", Packages::Of(&[Ecosystem::Go])),
+    ("effect-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nestjs-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nuget-dependencies", Packages::Of(&[Ecosystem::DotNet])),
     ("rust-public-api", Packages::Of(&[Ecosystem::Rust])),
@@ -388,6 +390,7 @@ pub fn programs(definition: &Value) -> Vec<projections_extractor_sdk::Program> {
         Some(projections_extractor_scip_file_references::ID) => projections_extractor_scip_file_references::programs,
         Some(projections_extractor_tetragon_policies::ID) => projections_extractor_tetragon_policies::programs,
         Some(projections_extractor_typescript_public_api::ID) => projections_extractor_typescript_public_api::programs,
+        Some(projections_extractor_effect_di::ID) => projections_extractor_effect_di::programs,
         Some(projections_extractor_nestjs_di::ID) => projections_extractor_nestjs_di::programs,
         Some(projections_extractor_spring_di::ID) => projections_extractor_spring_di::programs,
         Some(projections_extractor_command_output::ID) => projections_extractor_command_output::programs,

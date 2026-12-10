@@ -39,6 +39,7 @@ import {
   advance,
   useDiPadding,
   CapNotice,
+  emptyMessage,
   halfWidth,
   headerHeight,
   kindBaseline,
@@ -378,16 +379,6 @@ function Card({
 }
 
 /**
- * What the view says when it draws no cards: that this end of the transition has none, or, when neither end has any,
- * that nothing is registered at all.
- */
-function emptyMessage(composed: boolean, comparing: boolean): {title: string; text: string} {
-  if (composed) return {title: 'No registrations at this point', text: 'Move the transition to see the container.'}
-  if (comparing) return {title: 'No registrations', text: 'Neither revision registers a service.'}
-  return {title: 'No registrations', text: 'This composition registers no services.'}
-}
-
-/**
  * The composition: a static union of both revisions in diff mode (see
  * `DiffView`), otherwise the transition at the host's progress.
  */
@@ -463,16 +454,14 @@ function TransitionView({
   // Fills the frame and opens with the whole composition fitted, centred and never magnified, unless that would draw
   // its text below the kit's opening floor: then it opens at the floor, on its root, and scrolls. Zoom enlarges it,
   // keeping the middle (the spine) in view. Both endpoints share the framing and the floor.
-  // With nothing registered at either end there is no composition: no canvas to fit, zoom or open at the text floor,
-  // whose measure would find only the empty message's text. The stage stays mounted, so its fit and zoom follow a
-  // populated document shown next in the same frame.
-  const composed = transition.endpoints.units.length > 0
-  const measuredFloor = useOpeningFloor(scroller, transition)
-  const floor = composed ? measuredFloor : 0
+  const floor = useOpeningFloor(scroller, transition)
   const padding = useCoveredPadding(scroller, bounds, useDiPadding())
   // Zoomed in, a content-sized stage grows to the drawn scale (see `FitOptions.drawnScale`).
   const [drawnScale, setDrawnScale] = useState(0)
-  const fit = useFitScale(scroller, bounds, {padding, floor, drawnScale})
+  // With nothing registered at either end there is no composition to fit, zoom or open at the text floor: the stage
+  // holds only its message, at its own height, and stays mounted, so its fit and zoom follow a document shown next.
+  const composed = transition.endpoints.units.length > 0
+  const fit = useFitScale(scroller, composed ? bounds : undefined, {padding, floor, drawnScale})
   // The padding as drawn (more under a cover once it scrolls): the opening view is placed in it.
   const drawnPadding = useScrolledPadding(padding, drawnScale, fit.scale, {content: bounds.height, view: fit.height})
   // The composition hangs from its root, centred at the top: a view that opens at the text floor opens there, on the

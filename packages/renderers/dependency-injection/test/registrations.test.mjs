@@ -121,7 +121,7 @@ test('appending a registration reads as one added row, not a swap, a lifetime ch
   assert.match(html, /<text[^>]*>Added<\/text>/u)
   assert.match(
     html,
-    /aria-label="Inspect implementation ConfigureForwardedHeadersOptions, registration 2 of 2 of [^"]*, used when injected singly[^"]*, Added"/u,
+    /aria-label="Inspect implementation ConfigureForwardedHeadersOptions, registration 2 of 2 of [^"]*, the one a single injection gets[^"]*, Added"/u,
   )
   assert.match(html, /aria-label="Inspect implementation ForwardedHeadersOptionsSetup, registration 1 of 2 of [^"]*, Transient"/u)
 })
@@ -336,6 +336,6 @@ test('a card says who injects every registration as a collection, and the last r
   )
   assert.match(html, /class="node-detail di-collection"[^>]*><tspan[^>]*>All injected by<\/tspan>/u)
   assert.match(html, /class="node-detail di-collection"[^>]*><tspan[^>]*>GenericWebHostService<\/tspan>/u)
-  assert.match(html, />Used when injected singly</u)
+  assert.match(html, />For single injection</u)
   assert.doesNotMatch(html, /last wins/u)
 })

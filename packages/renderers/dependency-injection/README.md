@@ -29,7 +29,7 @@ but one decision, so they fold into one card:
 - A service registered more than once (`listsRegistrations`) lists its
   registrations in order, one row each: its lifetime mark, its implementation
   and its lifetime pill. The last, which a single injection resolves, says
-  `Used when injected singly`; a collection injection gets every row, and the
+  `For single injection`; a collection injection gets every row, and the
   consumers the extraction records injecting them as a collection
   (`DiUnit.collectedBy`, from `dependsOn` links with `collection`) are named
   under the heading (`collectionNote`). The rules between rows are inset to the

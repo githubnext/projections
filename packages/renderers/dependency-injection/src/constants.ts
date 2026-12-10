@@ -41,7 +41,7 @@ export const registrationRowMetrics = {pillLine: 18, step: 26, rule: 10, noteGap
  * the service's type) gets the last registration. Scoped to single injection, as a collection injection
  * (`IEnumerable<T>`) gets every registration (see `collectionPrefix`), so it never claims one wins outright.
  */
-export const resolvedNote = 'Used when injected singly'
+export const resolvedNote = 'For single injection'
 
 /** How a listing card's collection line begins, before its consumers' names (see `collectors`). */
 export const collectionPrefix = 'All injected by'

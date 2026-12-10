@@ -172,7 +172,7 @@ function Row({
   const implementationId = entry.implementationId ?? entry.id
   // Its place in its own revision (After's, or Before's for a removed row), not among the rows either revision has.
   const position = `registration ${entry.position + 1} of ${entry.count} of ${service}`
-  const resolved = entry.resolved ? ', used when injected singly: a single injection gets the last registration' : ''
+  const resolved = entry.resolved ? ', the one a single injection gets: the last registration' : ''
   const change = row.statusParts.length ? `, ${describeChange(row.statusChange)}` : ''
   const lifetime = labelText(row.lifetime)
   const select = (id: string, selected: boolean, label: string) => ({

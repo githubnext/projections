@@ -56,7 +56,7 @@ folds them into one card:
 - **Multiple, keyed, and named registrations.** A service registered more than
   once lists its registrations in order, one row each with its implementation,
   lifetime mark and lifetime. The last one, which a single injection
-  (`GetService<T>`) resolves, says `Used when injected singly`; a collection
+  (`GetService<T>`) resolves, says `For single injection`; a collection
   injection (`IEnumerable<T>`, the options pipeline's `IConfigureOptions<T>`)
   gets every row, and when the extraction records a consumer that injects them
   as a collection (`dependsOn` with `collection`), the card names it under its

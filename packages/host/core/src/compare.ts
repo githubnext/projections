@@ -82,6 +82,7 @@ const definitionParts: Record<keyof Definition, string> = {
   execution: 'execution settings',
   relevance: 'relevance hints',
   configuration: 'configuration files',
+  tokens: 'token estimator',
   presentation: 'presentation defaults',
 }
 

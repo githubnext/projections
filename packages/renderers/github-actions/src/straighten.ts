@@ -3,15 +3,7 @@
 import {lineSpline, sampleSpline, type GraphLayout, type LayoutEdge, type Point} from '@githubnext/projections-renderer-kit'
 import type {Size} from './stage.js'
 import type {Orientation} from './direction.js'
-
-/** The least room kept between a card slid into line and its neighbours in the same column. */
-const slideClearance = 24
-/** The least room kept between a card slid into line and any other arrow. */
-const routeClearance = 8
-/** How close the straightened arrow may come to another arrow, away from where arrows meet at a card. */
-const shaftClearance = 4
-/** How far from an arrow's ends other arrows may meet it: arrows into one card arrive at its edge together. */
-const endReach = 12
+import {slideClearance, routeClearance, shaftClearance, endReach} from './constants.js'
 
 interface Box {
   left: number

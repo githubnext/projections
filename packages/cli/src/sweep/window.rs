@@ -125,7 +125,7 @@ pub(super) fn read(runner: &Runner, root: &Path, commits: &[String]) -> Result<V
 }
 
 /// How each projection sampled the window `since`, for the note that says how sparsely it was swept: up to `last` of
-/// the changes it holds, from those that touched each projection's files.
+/// the changes it holds, from those that touched each projection's files, people's before bots' ([`super::humans`]).
 pub fn window_note(since: &Window, pool: &super::sample::Pool, last: usize) -> String {
     let held = pool.held;
     let changes = if held == 1 { "change" } else { "changes" };
@@ -136,7 +136,7 @@ pub fn window_note(since: &Window, pool: &super::sample::Pool, last: usize) -> S
     };
     if held > last {
         format!(
-            "Each projection sampled up to {last} of the {held} {changes} since {}, spread across those that touched its files{read}",
+            "Each projection sampled up to {last} of the {held} {changes} since {}, people's changes before bots', spread across those that touched its files{read}",
             since.describe()
         )
     } else {

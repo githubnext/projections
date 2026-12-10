@@ -70,11 +70,12 @@ The sweep reports how often each projection changed across those pull requests
 and distinguishes noisy ones (changing on nearly every pull request) from
 structural ones (showing up only when a change reshapes something). Dependency
 bumps count for less: a pull request from Renovate, Dependabot or a release bot
-counts a quarter as much. In the built-in dependency and GitHub Actions
-projections, whose definitions name their version attributes, a change that only
-moves versions, transitive lockfile entries included, doesn't count. Neither
-changes what a projection extracts or draws, only how the sweep ranks it. Pass
-`--json` if you want structured output for scripts or tools.
+is tried only when fewer changes by people touch a projection than the sweep
+samples, and counts a quarter as much. In the built-in dependency and GitHub
+Actions projections, whose definitions name their version attributes, a change
+that only moves versions, transitive lockfile entries included, doesn't count.
+Neither changes what a projection extracts or draws, only how the sweep ranks
+it. Pass `--json` if you want structured output for scripts or tools.
 
 A monorepo can hold dozens of projects. Where a projection can show them all in
 one picture, explore proposes it once: your TypeScript packages' public APIs are
@@ -94,7 +95,8 @@ rest of the application. A projection without hints, such as one of a custom
 extractor that may read any file, sweeps every change. The sweep says how many
 changes it sampled of those touching each one (`sampled 5 of 49 touching`), and
 judges it by both: a projection that changes whenever its rarely touched files
-do is still rare. A projection that no change touched is quiet.
+do is still rare. A projection that no change touched is quiet, unless every
+extraction the sweep made of it failed: then it is `blocked` (below).
 
 Relevance hints are only hints: they never limit what an extractor reads. So a
 projection sampled by them is also tried on a few changes that touch none of
@@ -121,13 +123,19 @@ Each projection gets one of these signals, listed best first:
   4 changes people made were judged), or no change touched its files.
 - `failed`: failed on every change it was swept on, or before the first.
 
+A projection whose every extraction failed, counting the changes outside its
+relevance hints, gets no signal: its status is `blocked`, with its first error.
+It can't run here as defined, whether or not explore predicted what it needs, so
+it is never `ready` and `quiet`, and `adopt` skips it.
+
 In a busy repository, the last 20 changes might cover only a few hours, so every
 projection looks quiet. Pass `--since` to widen the window:
 `projections explore --sweep --since 30d` gives each projection up to 20 of the
-changes from the last 30 days that touch its files, spaced evenly across them
-(or pass a date, like `--since 2026-11-01`). The sweep resolves the window once,
-when it starts, and says where it starts. `projections adopt` then looks for
-each projection's bookmarks across the very changes it sampled.
+changes from the last 30 days that touch its files, people's before bots',
+spaced evenly across them (or pass a date, like `--since 2026-11-01`). The sweep
+resolves the window once, when it starts, and says where it starts.
+`projections adopt` then looks for each projection's bookmarks across the very
+changes it sampled.
 
 Any projection whose extractor executes repository code (including some
 built-ins that invoke your toolchain) is listed in the output but skipped until
@@ -151,8 +159,12 @@ projections adopt prisma-schema workspace-dependencies
 Adopting writes each projection's definition into `.github/projections/` and
 bookmarks the pull requests where it showed the most change, so your team can
 revisit them later with `projections bookmark run`. It skips any change too
-large to read, such as one that changed more than 200 items, bookmarks the next
-one instead, and says which it skipped and why. It never overwrites existing
+large to read, one whose picture draws more than 200 changes, bookmarks the next
+one instead, and says which it skipped and why. It judges what the picture
+draws, after the renderer folds and scopes it, so a lockfile update that moves
+hundreds of packages is still bookmarked when the dependency graph folds them
+into a few cards; for a renderer bundle built before renderers had to say what
+they draw, it judges the items the change changed. It never overwrites existing
 files, and you can commit the definitions whenever you're ready. If your
 `.gitignore` ignores `.projections-bookmarks.json` (a rule such as `.*`), adopt
 and `projections doctor` say which rule does: add `!.projections-bookmarks.json`

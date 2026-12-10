@@ -2,7 +2,7 @@
 import {cardHeight, orderRanks, rowGeometry} from './geometry.js'
 import {schemaMetrics, type SchemaLink, type SchemaModel} from './schema.js'
 import type {TextSizer} from './text.js'
-import {wrappedAspect} from './constants.js'
+import {heightPrecision, wrappedAspect} from './constants.js'
 
 export {wrappedAspect} from './constants.js'
 
@@ -29,6 +29,26 @@ function wrap(ranks: readonly RankCards[], height: number): string[][] {
   return columns
 }
 
+/** The width of ranks wrapped at `height`: its columns side by side. */
+function widthAt(ranks: readonly RankCards[], height: number, cardWidth: number): number {
+  return wrap(ranks, height).length * (cardWidth + schemaMetrics.rankGap) - schemaMetrics.rankGap
+}
+
+/**
+ * The least height from `low` to `high`, to `heightPrecision`, at which `holds`, a test that holds at every greater
+ * height once it holds at one (a grid only narrows as it grows taller); `high` when it holds at no lower height.
+ */
+function leastHeight(low: number, high: number, holds: (height: number) => boolean): number {
+  if (holds(low)) return low
+  let [failing, holding] = [low, high]
+  while (holding - failing > heightPrecision) {
+    const middle = (failing + holding) / 2
+    if (holds(middle)) holding = middle
+    else failing = middle
+  }
+  return holding
+}
+
 /** Width over height of ranks wrapped at `height`: its columns side by side, as tall as its tallest. */
 function aspectAt(ranks: readonly RankCards[], height: number, cardWidth: number): number {
   const {rankGap, tableGap} = schemaMetrics
@@ -42,13 +62,15 @@ function aspectAt(ranks: readonly RankCards[], height: number, cardWidth: number
  * Each table's column in wrapped ranks: ranked columns (`layerDepths`, referenced tables on the left) whose tall ranks
  * wrap. Each rank's cards, in the order ranked columns give them (`orderRanks`), fill columns of one shared height, and
  * a rank taller than that continues in the next column, so ranks keep their order from left to right and every link
- * still runs between columns. The shared height is the one whose grid comes nearest `wrappedAspect`, and never less
- * than the tallest card; ranks already that wide don't wrap. Cards are as tall as the tallest version any stage shows.
+ * still runs between columns. The shared height is the one whose grid comes nearest `wrappedAspect` without being wider
+ * than `room` (`wrappedRoom`), and never less than the tallest card; ranks already that wide don't wrap. Cards are as
+ * tall as the tallest version any stage shows.
  */
 export function wrapRanks(
   models: readonly SchemaModel[],
   depth: ReadonlyMap<string, number>,
   cardWidth: number,
+  room: number,
   sizer: TextSizer,
 ): Map<string, number> {
   const heights = new Map<string, number>()
@@ -64,18 +86,14 @@ export function wrapRanks(
   )
   const stacked = (rank: RankCards) => rank.reduce((sum, card) => sum + card.height + schemaMetrics.tableGap, -schemaMetrics.tableGap)
   // Between the tallest card (the most columns) and the tallest rank (no wrapping), the grid narrows as its height grows.
-  let low = Math.max(0, ...heights.values())
-  let high = Math.max(low, ...ranks.map(stacked))
-  if (aspectAt(ranks, high, cardWidth) < wrappedAspect) {
-    // The bisection's precision, in CSS px: far finer than a card, so the grid it settles on is the nearest one.
-    const precision = 1
-    while (high - low > precision) {
-      const middle = (low + high) / 2
-      if (aspectAt(ranks, middle, cardWidth) > wrappedAspect) low = middle
-      else high = middle
-    }
-    const nearer = Math.abs(aspectAt(ranks, low, cardWidth) - wrappedAspect) < Math.abs(aspectAt(ranks, high, cardWidth) - wrappedAspect)
-    high = nearer ? low : high
-  }
-  return new Map(wrap(ranks, high).flatMap((column, index) => column.map(id => [id, index] as const)))
+  const tallestCard = Math.max(0, ...heights.values())
+  const tallestRank = Math.max(tallestCard, ...ranks.map(stacked))
+  // No wider than `room`: at least the height whose grid is (the tallest rank, unwrapped, when no height's is).
+  const roomy = leastHeight(tallestCard, tallestRank, height => widthAt(ranks, height, cardWidth) <= room)
+  // Then the height nearest the aim: the first whose grid is no wider than `wrappedAspect`, or the one just short of it.
+  const under = leastHeight(roomy, tallestRank, height => aspectAt(ranks, height, cardWidth) <= wrappedAspect)
+  const above = Math.max(roomy, under - heightPrecision)
+  const distance = (height: number) => Math.abs(aspectAt(ranks, height, cardWidth) - wrappedAspect)
+  const chosen = distance(above) < distance(under) ? above : under
+  return new Map(wrap(ranks, chosen).flatMap((column, index) => column.map(id => [id, index] as const)))
 }

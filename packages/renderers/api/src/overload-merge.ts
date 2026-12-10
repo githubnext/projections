@@ -1,12 +1,7 @@
 // Two lists of a signature's overloads merged overload by overload.
 import type {Overload} from './overloads.js'
 import {cell, commonTable, tokenSimilarity, tokenize} from './tokens.js'
-
-/** Two overloads at least this alike (`tokenSimilarity`) are one overload changed, rather than one removed and one added. */
-const overloadSimilarity = 0.5
-/** Above this many pairs of overloads that changed, or token pairs between them, they are matched by equality alone. */
-const overloadBudget = 10_000
-const similarityBudget = 2_000_000
+import {overloadSimilarity, overloadBudget, similarityBudget} from './constants.js'
 
 /** A step of two overload lists merged: an overload in both (the same or changed), or in only one. */
 export type OverloadStep =

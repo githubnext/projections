@@ -19,6 +19,8 @@ import type {TransitionEdge} from '../../graph-transition.js'
 import {provisional, useViewChange, type Drawn} from './moving-view.js'
 import {useAnchoredScroll} from './anchored-scroll.js'
 import {useSelectable} from '../shell/frame.js'
+import {useDrawnPart} from '../drawn-report.js'
+import {changedEnds, drawnSize} from '../../drawn.js'
 
 export function LaidOutGraph(props: LaidOutGraphProps) {
   const {progress, onSelect, comparing, transition, orientation, cap} = props
@@ -45,6 +47,18 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
     target,
     props.reducedMotion,
     scopeKey,
+  )
+  // What the graph draws once settled, after its folds, scope and cap: the target frame's cards and boundaries that
+  // show, each a change when changed, holding changes folded into it, or joined by a changed relationship it draws.
+  const {holdsChanges} = props
+  useDrawnPart(
+    useMemo(() => {
+      const ends = changedEnds(target.edges.filter(edge => edge.opacity > 0 && !edge.containment))
+      return drawnSize(
+        target.nodes.filter(node => node.opacity > 0),
+        id => ends.has(id) || (holdsChanges?.(id) ?? false),
+      )
+    }, [target, holdsChanges]),
   )
   const nodes = frame.nodes
   const nodeById = new Map(nodes.map(node => [node.id, node]))

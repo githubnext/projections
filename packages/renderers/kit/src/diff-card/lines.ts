@@ -1,9 +1,10 @@
 import {fieldLineValues, type FieldLine} from '../diff/lines.js'
-import {fieldValueLength, inlineArrow, presenceLines, presenceTone} from './field-presence.js'
+import {fieldValueLength, presenceLines, presenceTone} from './field-presence.js'
 import {notePlacement, noteSpans} from './kind-note.js'
 import {wrapCut, wrapText} from '../wrap.js'
 import {diffCardMetrics, type DiffCardLine, type DiffCardSpan} from './metrics.js'
 import {markOf, shownFields} from './of.js'
+import {transitionArrow, transitionOnOneLine} from './transition.js'
 
 /** A diff card's text as it is laid out, line by line: each line's baseline follows the one before. */
 export interface CardLines {
@@ -43,7 +44,7 @@ export function nextLine(card: CardLines, gap = 0): number {
 /** A change on one line: the old value struck, an arrow, then the new value. */
 const inlineChange = (before: string, after: string): DiffCardSpan[] => [
   {text: before, tone: 'was'},
-  {text: inlineArrow, tone: 'arrow'},
+  {text: transitionArrow, tone: 'arrow'},
   {text: after, tone: 'now'},
 ]
 
@@ -135,9 +136,11 @@ export function writeDetail(card: CardLines, kind: KindLine, beside: boolean): v
   // A detail only one revision has is struck where it went away and marked new where it appeared.
   const tone = !kind.changed ? undefined : before === undefined ? 'now' : after === undefined ? 'was' : undefined
   const span = (text: string): DiffCardSpan => (tone ? {text, tone} : {text})
-  if (kind.changed && !tone) {
-    if (beside) detailLine(inlineChange(before!, after!), true)
-    else changeGroups(changeLines(card, before!, after!, card.room), 'detail', (spans, wrap) => detailLine(spans, false, wrap))
+  if (kind.changed && before !== undefined && after !== undefined) {
+    // The transition rule: beside the kind, else whole on a line of its own wherever it fits one.
+    if (beside) detailLine(inlineChange(before, after), true)
+    else if (transitionOnOneLine(before, after, card.room)) detailLine(inlineChange(before, after), false)
+    else changeGroups(changeLines(card, before, after, card.room), 'detail', (spans, wrap) => detailLine(spans, false, wrap))
   } else if (beside) detailLine([span(kind.detail!)], true)
   else {
     const parts = wrapIn(card, kind.detail!, card.room)

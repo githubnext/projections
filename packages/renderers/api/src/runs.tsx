@@ -7,16 +7,53 @@ import type {Segment, Token} from './signature.js'
 /** The text of the run after `index`, or nothing after the last (see `BreakableText`'s `next`). */
 const nextText = (runs: readonly {text: string}[], index: number) => runs.at(index + 1)?.text ?? ''
 
-/** Each kind of run of a changed signature's inline diff, as its element: struck where removed, marked where added. */
-const segmentTags = {removed: 'del', added: 'ins', same: 'span'} as const
+/** Each kind of changed run of a signature's inline diff, as its element: struck where removed, marked where added. */
+const segmentTags = {removed: 'del', added: 'ins'} as const
+
+/**
+ * A changed run cut into the white space it starts and ends with and the text between, which its mark covers. White
+ * space carries nothing that changed, and marked, it runs the mark up against the unchanged token beside it (an added
+ * `"trunk-3c12p" | ` against the `"trunk-4c1p"` after it), so it is drawn unmarked. A run of white space alone keeps its
+ * mark, or its change wouldn't show.
+ */
+function markedSpan(text: string): {before: string; marked: string; after: string} {
+  const marked = text.trim()
+  if (!marked) return {before: '', marked: text, after: ''}
+  const start = text.indexOf(marked)
+  return {before: text.slice(0, start), marked, after: text.slice(start + marked.length)}
+}
+
+/** A changed run, its text in its mark and the white space at its edges outside it (`markedSpan`), breaking as one run. */
+function Changed({text, next, mark}: {text: string; next: string; mark: (children: ReactNode) => ReactNode}) {
+  const {before, marked, after} = markedSpan(text)
+  return (
+    <>
+      {before && (
+        <span>
+          <BreakableText text={before} next={`${marked}${after}${next}`} />
+        </span>
+      )}
+      {mark(<BreakableText text={marked} next={`${after}${next}`} />)}
+      {after && (
+        <span>
+          <BreakableText text={after} next={next} />
+        </span>
+      )}
+    </>
+  )
+}
 
 export const segmentElement = (segment: Segment, index: number, segments: readonly Segment[]) => {
+  const next = nextText(segments, index)
+  if (segment.kind === 'same') {
+    return (
+      <span key={index}>
+        <BreakableText text={segment.text} next={next} />
+      </span>
+    )
+  }
   const Tag = segmentTags[segment.kind]
-  return (
-    <Tag key={index} {...(Tag === 'span' ? {} : {'data-change-hue': segment.kind})}>
-      <BreakableText text={segment.text} next={nextText(segments, index)} />
-    </Tag>
-  )
+  return <Changed key={index} text={segment.text} next={next} mark={children => <Tag data-change-hue={segment.kind}>{children}</Tag>} />
 }
 
 /**
@@ -51,11 +88,12 @@ export function Marked({tokens}: {tokens: Token[]}) {
       draw={part =>
         // Each run knows the one after it, so a line breaks between runs only where the whole part may (`BreakableText`).
         keyed(part, token => `${token.changed ? 'changed' : 'same'}:${token.text}`).map(([key, token], index) => {
-          const Tag = token.changed ? 'mark' : 'span'
+          const next = nextText(part, index)
+          if (token.changed) return <Changed key={key} text={token.text} next={next} mark={children => <mark>{children}</mark>} />
           return (
-            <Tag key={key}>
-              <BreakableText text={token.text} next={nextText(part, index)} />
-            </Tag>
+            <span key={key}>
+              <BreakableText text={token.text} next={next} />
+            </span>
           )
         })
       }

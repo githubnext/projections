@@ -34,11 +34,29 @@ tables are the only shared definitions.
 format: projections.rules
 version: 0
 recorded-with: {extractor: cargo-dependencies, version: '2'} # optional: what the exceptions were recorded against
+tokens: {estimator: 1, family: claude} # optional: the token estimator tokens() uses
 selectors: # optional: named sets of entities and relationships
   entities: {}
   relationships: {}
 tables: {} # optional: named data tables
 rules: [] # the rules, each with its exceptions
+```
+
+`tokens` names a token estimator version, which never changes, and optionally a
+family (`typical` when omitted), so a rule such as "tool definitions stay under
+25,000 tokens" judges the same text the same way in every release:
+
+```yaml
+tokens: {estimator: 1, family: claude}
+rules:
+  - id: small-tool-definitions
+    description: The default tool definitions stay under 25,000 tokens.
+    enforcement: required
+    must:
+      select: {kind: tool}
+      expression: tokens(item.data.definition) <= 25000
+      message: >-
+        prose.code(item.id) + ' is ' + prose.number(tokens(item.data.definition)) + ' tokens'
 ```
 
 Every key is known, and every reference to a selector, table or column must
@@ -151,8 +169,19 @@ an `enforcement` level (`required` or `advisory`), exactly one body and optional
   offending value is one violation; an absent field is an empty list.
 - **`must`** takes `select`, `expression` and `message`, both CEL. Each item is
   `item`; for a relationship, `from` and `to` are its ends. `entity(id)` looks
-  up any entity (`null` when there is none), and `prose.code` and `prose.escape`
-  format messages as comparator messages do.
+  up any entity (`null` when there is none), `prose.code` and `prose.escape`
+  format messages as comparator messages do, and `prose.number(n)` writes a
+  number with its digits grouped (`25,000`). `tokens(text)` estimates how many
+  tokens a model counts in a text, as an integer, and `tokens(text, family)`
+  estimates for another family, with the token estimator the file's `tokens`
+  names (see [token estimates](../design/token-estimates.md)). Its version never
+  changes, so neither does a judgement that depends on it; a file without
+  `tokens` can't call `tokens()`. Many extractors leave out a `data` field whose
+  list or object is empty (`openapi-spec`'s `attributes` and `tags`, say), and
+  reading an absent field is an error ("No such key"), not `false`: read one
+  that may be absent with `has(item.data.tags) && …` or an optional,
+  `item.data.?tags.orValue([])`. Rule tests catch the difference (see
+  [Rule tests](#rule-tests)).
 - **`no-cycles`** reports each strongly connected component of more than one
   entity, and each entity related to itself.
 - **`same-value`** takes `select` and `field`, and reports the distinct values
@@ -160,7 +189,17 @@ an `enforcement` level (`required` or `advisory`), exactly one body and optional
 
 Any body but `must` takes an optional `message`, a CEL expression over
 `violation` (its keys), `item`, `from` and `to`, that replaces the generated
-message. A rule that reports more than 10,000 violations is an error.
+message. A `never` rule's message also reads `path`, the entities from `from` to
+`to` in order (the shortest path, for `reach: transitive`), so it can name the
+hops in its own words:
+
+```yaml
+message: >-
+  prose.code(from.label) + ' reaches the database through '
+  + path.map(entity, prose.code(entity.label)).join(' → ') + '.'
+```
+
+A rule that reports more than 10,000 violations is an error.
 
 ### Violations
 
@@ -179,8 +218,12 @@ for the role each plays in the rule's body:
 Several relationships between one pair are one violation, with each as evidence.
 Every violation carries a message naming its rule, such as:
 
-> `workspace:./packages/example` (`data.path` `packages/example`) has no
-> `layers` row (workspaces-depend-downward).
+> `@acme/example` (`data.path` `packages/example`) has no `layers` row
+> (workspaces-depend-downward).
+
+A generated message names each entity by its label, as people know it, and by
+its ID only where another entity of the extraction has the same label (or it has
+none). Keys and exceptions always use IDs.
 
 ## Exceptions
 
@@ -231,9 +274,9 @@ Stale and loose are conclusions from an absence, so they are drawn only when:
 An exception names its violation by IDs, and an ID means the same item only for
 one way of writing IDs. Each built-in extractor has an **identity version**,
 recorded as the extraction's `provenance.extractor.version`, that changes
-whenever a release changes how it writes IDs (`cargo-dependencies` is at 2; the
-others at 1). The rules file records the version its exceptions were recorded
-against:
+whenever a release changes how it writes IDs (`nestjs-di` is at 3,
+`cargo-dependencies` and `spring-di` at 2, the others at 1). The rules file
+records the version its exceptions were recorded against:
 
 ```yaml
 recorded-with: {extractor: cargo-dependencies, version: '2'}
@@ -244,8 +287,11 @@ current: observed violations are enforced as usual (an exception still accepts
 the violation its keys name), but no exception is found stale or loose, the
 document's `exceptions.message` says to re-record them, and its enforcement is
 at least `warn`. Everything still comes from one revision: its rules file and
-its extraction. A file without `recorded-with` is never checked; the recording
-command writes it.
+its extraction. A file without `recorded-with` is never checked. The recording
+command keeps a file's `recorded-with` current, and adds one when it writes IDs
+(adds an entry, or moves one to renamed IDs). Paying debt down, by removing
+entries or lowering budgets, writes no ID, so it doesn't add one, and its diff
+shows only the debt paid.
 
 ### Renames
 
@@ -324,6 +370,11 @@ cases:
   `{entities: {<kind>: {fields: {data.<field>: partial}}}}`. Anything it doesn't
   name is complete.
 - Cases evaluate rules without their exceptions.
+- A case whose items hold an empty list or object directly in `data` is also
+  evaluated with those fields left out, as extractors that omit empty
+  collections write it, and fails unless each rule finds the same outcome and
+  violations both ways. So a case written with `attributes: []` can't pass a
+  rule that errors on the real extraction.
 
 Across its cases, every rule must report at least one violation, and have a
 **conforming witness**: an item it judges and doesn't report (two or more
@@ -342,11 +393,11 @@ witnesses nothing. `projections check -p <id>` runs a projection's rule tests.
 - `projections enforce --record` rewrites the working tree's rules files from a
   canonical, fully covered evaluation, keeping comments and order: it removes
   stale entries, moves renamed ones, lowers loose budgets and writes
-  `recorded-with`. A moved budget is lowered to the violations it then covers.
-  `--add` appends an exact entry, with an empty reason, for each violation no
-  entry matches, moved or not; it adds none for a rule with `reach: transitive`,
-  or for a violation an entry matches but doesn't accept, which it lists for a
-  person to decide.
+  `recorded-with` when it writes IDs or the file already has one. A moved budget
+  is lowered to the violations it then covers. `--add` appends an exact entry,
+  with an empty reason, for each violation no entry matches, moved or not; it
+  adds none for a rule with `reach: transitive`, or for a violation an entry
+  matches but doesn't accept, which it lists for a person to decide.
 - `projections check` runs the rule tests ("Rule tests") and enforces the rules
   on the working tree ("Structural rules"), each a step that passes, warns or
   fails like the projection's enforcement.

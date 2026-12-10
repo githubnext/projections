@@ -139,10 +139,11 @@ edge to edge. Resize handles lie in the gutters and show a line on hover.
 - **Details** (the right card, like an editor's secondary side bar: toggled from
   the title bar and with ⌥⌘B / Ctrl+Alt+B, resizable, its visibility and width
   remembered; closed by default, and a sheet over the view below 1012 px): the
-  raw details of the selection for authors, the host's `RawDetails` block: its
-  identity, kind and change, and each side's item with its confidence, all its
-  `data` and its evidence. It stays open and follows the selection (Escape in it
-  clears the selection).
+  renderer's own details of the selection first, where it gives any (its
+  `details`, `RendererDetailSections`), then the raw details for authors, the
+  host's `RawDetails` block: its identity, kind and change, and each side's item
+  with its confidence, all its `data` and its evidence. It stays open and
+  follows the selection (Escape in it clears the selection).
 - **Panel** (a card under the view: resizable, collapsible): Diagnostics (with a
   count), Raw output, Extraction, Changes and Provenance; Checks in fixtures
   mode. It opens on Diagnostics when an extraction outside the pair fails.
@@ -281,9 +282,13 @@ transparent outside its corners; `frame=none` the stage alone, edge to edge;
 the summary bar as bands below it, for sweep thumbnails. It validates the
 document with the shared engine first, and presents the CLI's comparison rather
 than computing one. When every pane has acknowledged painting what was asked and
-fonts are loaded it sets `<html data-projections-snapshot="ready">`; a renderer
-that is missing, stops, reports an error or lacks the requested mode sets
-`"failed"` and `data-projections-snapshot-error` instead.
+fonts are loaded it sets `<html data-projections-snapshot="ready">`, with
+`data-projections-snapshot-drawn` holding `{"items", "changes"}`, how much the
+picture draws (the largest pane's `drawn` report), when its renderer says; a
+renderer that is missing, stops, reports an error or lacks the requested mode
+sets `"failed"` and `data-projections-snapshot-error` instead.
+`projections adopt` reads the drawn size this way to judge whether a change is
+legible enough to bookmark.
 
 ## Offline artifacts
 

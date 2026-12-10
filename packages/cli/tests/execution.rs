@@ -203,6 +203,23 @@ fn a_host_directory_in_an_extraction_is_refused_whichever_revision_defines_it() 
 }
 
 #[test]
+fn an_extractor_asking_to_read_apart_runs_again_so_with_a_fresh_timeout() {
+    let repository = Repository::new("");
+    // Each run takes most of the timeout: the second finishes only with a budget of its own.
+    let script = r#"cat > /dev/null; sleep 4; if [ "$PROJECTIONS_READ_APART" = 1 ]; then printf '{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"apart","kind":"item","label":"apart"}],"relationships":[]}'; else printf '{"protocolVersion":0,"failure":{"summary":"Too much to read at once","first":{"message":"Read its parts one at a time instead","code":"retry-apart"}}}'; exit 1; fi"#;
+    fs::write(
+        repository.path().join(".projections/apart.json"),
+        serde_json::to_vec(&json!({"id":"apart","renderer":"graph",
+            "extractor":{"command":["/bin/sh","-c",script]},"execution":{"timeoutMs":6000}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let head = commit(repository.path());
+    let document = repository.runner().show("apart", &head, None).unwrap();
+    assert_eq!(document["extraction"]["entities"][0]["id"], "apart", "{document:#}");
+}
+
+#[test]
 fn untracked_files_keep_head_out_of_place_unless_in_place_is_allowed() {
     let repository = Repository::new("");
     let head = git(repository.path(), &["rev-parse", "HEAD"]);
@@ -291,6 +308,48 @@ fn commits_and_read_only_extractions_are_cached_by_their_git_identity() {
         .runner()
         .with_policy(&projections_cli::runtime::ExecutionPolicy::default());
     assert!(runner.extraction_cache().is_none());
+}
+
+#[test]
+fn a_cached_extraction_made_by_another_build_or_identity_version_is_never_served() {
+    let repository = Repository::new("");
+    let cache = tempfile::tempdir().unwrap();
+    let head = git(repository.path(), &["rev-parse", "HEAD"]);
+    let cached = || repository.runner().with_cache_in(cache.path()).unwrap();
+    // The one entry an environmental extraction of a commit leaves.
+    let entry = || {
+        let mut files = Vec::new();
+        for repository in fs::read_dir(cache.path().join("extractions")).unwrap().flatten() {
+            for shard in fs::read_dir(repository.path()).unwrap().flatten() {
+                files.extend(fs::read_dir(shard.path()).unwrap().flatten().map(|file| file.path()));
+            }
+        }
+        assert_eq!(files.len(), 1, "{files:?}");
+        files.remove(0)
+    };
+    let made = cached().show("probe", &head, None).unwrap();
+    assert_eq!(made["provenance"]["toolchain"]["projections"], projections_cli::VERSION);
+    let path = entry();
+    let original = fs::read(&path).unwrap();
+    // Another Projections build (a release and the development builds after it share the crate version), or
+    // another identity version of the extractor: either one's entry is extracted again, not served.
+    for (pointer, other) in [
+        ("/provenance/toolchain/projections", "0.0.0-another-build"),
+        ("/provenance/extractor/version", "another-identity"),
+    ] {
+        let mut document: Value = serde_json::from_slice(&original).unwrap();
+        *document.pointer_mut(pointer).unwrap() = json!(other);
+        fs::write(&path, serde_json::to_vec(&document).unwrap()).unwrap();
+        let runner = cached();
+        let extracted = runner.show("probe", &head, None).unwrap();
+        assert_eq!(runner.cache_hits(), 0, "{pointer}");
+        assert!(repository.probe_ran(), "{pointer}");
+        assert_eq!(extracted["provenance"]["toolchain"]["projections"], projections_cli::VERSION);
+    }
+    // This build's own entry is served.
+    let runner = cached();
+    runner.show("probe", &head, None).unwrap();
+    assert_eq!(runner.cache_hits(), 1);
 }
 
 #[test]
@@ -588,6 +647,77 @@ fn ci_artifacts_are_downloaded_from_the_repository_runs_for_the_commit() {
 }
 
 #[test]
+fn a_run_that_failed_still_publishes_its_extraction() {
+    let (repository, first, _, published) = published();
+    let bin = tempfile::tempdir().unwrap();
+    // The run failed (a structural rule, say) after the Action uploaded its artifact.
+    let mut failed = serde_json::from_str::<Value>(&workflow_run(4242, "push", "acme/demo")).unwrap();
+    failed["status"] = json!("completed");
+    failed["conclusion"] = json!("failure");
+    let gh = fake_gh(
+        bin.path(),
+        &[
+            (
+                &format!("*\"actions/runs?head_sha={first}\"*"),
+                &format!("printf '%s' '{{\"workflow_runs\":[{failed}]}}'"),
+            ),
+            ("*\"contents/.github/workflows/ci.yml\"*", USES_ACTION),
+            (
+                "*\"actions/runs/4242/artifacts\"*",
+                r#"printf '%s' '{"artifacts":[{"name":"projections","expired":false}]}'"#,
+            ),
+            (
+                "\"run download 4242\"*",
+                &format!("shift 8; cp -R '{}/.' \"$1\"", published.path().display()),
+            ),
+            ("*", r#"printf '%s' '{"workflow_runs":[]}'"#),
+        ],
+    );
+    let cache = tempfile::tempdir().unwrap();
+    let runner = with_gh(&repository, &gh)
+        .with_cache_in(cache.path())
+        .unwrap()
+        .with_artifacts(Vec::new(), true);
+    let reused = runner.show("probe", &first, None).unwrap();
+    assert!(!repository.probe_ran());
+    let execution = &reused["provenance"]["execution"];
+    assert_eq!(execution["source"], "ci");
+    assert_eq!(execution["official"], true);
+    assert_eq!(execution["ci"]["run"], 4242);
+}
+
+#[test]
+fn a_commit_no_run_projected_says_ci_skipped_it_without_suggesting_ci_again() {
+    let (repository, head) = with_build_outputs();
+    git(repository.path(), &["remote", "add", "origin", "https://github.com/acme/demo.git"]);
+    fs::write(repository.path().join("file.txt"), "second").unwrap();
+    commit(repository.path());
+    let bin = tempfile::tempdir().unwrap();
+    // A `paths` filter skipped the commit: GitHub lists no run for it.
+    let gh = fake_gh(bin.path(), &[("*", r#"printf '%s' '{"workflow_runs":[]}'"#)]);
+    let cache = tempfile::tempdir().unwrap();
+    let runner = with_gh(&repository, &gh)
+        .with_cache_in(cache.path())
+        .unwrap()
+        .with_artifacts(Vec::new(), true);
+    let error = runner.show("outputs", &head, None).unwrap_err();
+    assert_eq!(projections_cli::runtime::diagnostic_code(&error), "BUILD_OUTPUTS_UNAVAILABLE");
+    let message = format!("{error:#}");
+    assert!(
+        message.starts_with(&format!(
+            "CI hasn't projected `outputs` at `{}`: no run of the Projections workflow ran for it (its triggers, such as a `paths` filter, may have skipped it)",
+            projections_cli::runtime::short(&head)
+        )),
+        "{message}"
+    );
+    assert!(message.contains("Build outputs unavailable at"), "{message}");
+    assert!(!message.contains("--ci"), "{message}");
+    // Without an artifact source, reusing CI's extraction is still suggested.
+    let message = format!("{:#}", repository.runner().show("outputs", &head, None).unwrap_err());
+    assert!(message.contains("reuse its CI extraction (--ci)"), "{message}");
+}
+
+#[test]
 fn ci_artifacts_join_a_pull_requests_merge_commit_and_say_what_ci_has_not_projected() {
     let repository = Repository::new("");
     let root = repository.path();
@@ -833,6 +963,16 @@ fn an_imported_artifact_is_official_only_when_its_attestation_verifies() {
     assert_eq!(execution["official"], true);
     assert_eq!(execution["ci"]["authentication"], "attestation");
     assert_eq!(execution["ci"]["workflow"], ".github/workflows/ci.yml");
+    // A run that failed after publishing it authenticates it too; one still running doesn't yet.
+    let mut run = serde_json::from_str::<Value>(&workflow_run(4242, "push", "acme/demo")).unwrap();
+    run["status"] = json!("completed");
+    run["conclusion"] = json!("failure");
+    let (execution, _bin) = attested(run.to_string());
+    assert_eq!(execution["official"], true);
+    run["status"] = json!("in_progress");
+    run["conclusion"] = Value::Null;
+    let (execution, _bin) = attested(run.to_string());
+    assert_eq!(execution["official"], false);
     // A fork's run can't authenticate an artifact, even with an attestation.
     let (execution, _bin) = attested(workflow_run(4242, "pull_request", "mallory/demo"));
     assert_eq!(execution["official"], false);
@@ -1153,6 +1293,55 @@ fn a_verified_scope_keys_the_cache_so_edits_outside_it_are_hits() {
     let document = edited.show("scoped", &fourth, None).unwrap();
     assert_eq!(edited.cache_hits(), 0);
     assert_eq!(document["extraction"]["entities"][0]["label"], "v2");
+}
+
+/// A scope's globs name what they match in each revision: the extractor's request names those paths, a matching file
+/// added later included, and `check` verifies the scope as declared.
+#[test]
+fn a_scope_with_globs_names_what_each_revision_matches() {
+    let root = tempfile::tempdir().unwrap();
+    git(root.path(), &["init", "--template=", "--quiet"]);
+    for file in [
+        "adapters/a/package.json",
+        "adapters/b/package.json",
+        "adapters/b/src.ts",
+        "file.txt",
+    ] {
+        let path = root.path().join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "{}").unwrap();
+    }
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    let script = "const fs = require('fs'), path = require('path'); const request = JSON.parse(fs.readFileSync(0, 'utf8'));
+         const read = request.repository.scope.filter(file => fs.existsSync(path.join(request.repository.root, file)));
+         process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', entities: [{id: 'scope', kind: 'scope', label: read.join(',')}], relationships: []}))";
+    let node = std::env::var("PROJECTIONS_TEST_NODE").unwrap_or_else(|_| "node".into());
+    fs::write(
+        root.path().join(".projections/globbed.json"),
+        serde_json::to_vec(&json!({"id":"globbed","renderer":"graph",
+            "extractor":{"command":[node,"-e",script]},"execution":{"scope":["adapters/*/package.json"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let first = commit(root.path());
+    let runner = || {
+        Runner::new(root.path().into(), true)
+            .with_executable(env!("CARGO_BIN_EXE_projections"))
+            .with_cache_base(tempfile::tempdir().unwrap().path())
+    };
+    let label = |revision: &str| runner().show("globbed", revision, None).unwrap()["extraction"]["entities"][0]["label"].clone();
+    assert_eq!(label(&first), "adapters/a/package.json,adapters/b/package.json");
+    fs::create_dir_all(root.path().join("adapters/c")).unwrap();
+    fs::write(root.path().join("adapters/c/package.json"), "{}").unwrap();
+    let second = commit(root.path());
+    assert_eq!(
+        label(&second),
+        "adapters/a/package.json,adapters/b/package.json,adapters/c/package.json"
+    );
+    assert_eq!(label(&first), "adapters/a/package.json,adapters/b/package.json");
+    let (scope, variation) = runner().verify_scope("globbed").unwrap().unwrap();
+    assert_eq!(scope, ["adapters/*/package.json"]);
+    assert!(variation.identical());
 }
 
 #[test]
@@ -1804,6 +1993,86 @@ fn build_outputs_are_read_in_place_though_git_ignores_them() {
         "{}",
         document["provenance"]["limitations"]
     );
+}
+
+#[test]
+fn build_outputs_written_before_the_checkout_moved_are_not_read_as_its_own() {
+    let (repository, _) = with_build_outputs();
+    let root = repository.path();
+    let report = root.join("ignored/report.txt");
+    // Written `seconds` ago, so a later write is told apart at the reflog's whole seconds.
+    let written_ago = |path: &Path, seconds: u64| {
+        let earlier = std::time::SystemTime::now() - std::time::Duration::from_secs(seconds);
+        fs::File::open(path).unwrap().set_modified(earlier).unwrap();
+    };
+    // Every tracked file and the directories holding them, whose times change when an entry is added or removed.
+    let tracked_written_ago = |seconds: u64| {
+        for file in git(root, &["ls-files"]).lines() {
+            for path in Path::new(file).ancestors().filter(|path| !path.as_os_str().is_empty()) {
+                written_ago(&root.join(path), seconds);
+            }
+        }
+        written_ago(root, seconds);
+    };
+    let current = || repository.runner().show("outputs", "working-tree", None).unwrap();
+    let stale = |revision: &str| {
+        let message = format!("{:#}", repository.runner().show("outputs", revision, None).unwrap_err());
+        assert!(
+            message.contains("may be another revision's: the newest, ignored/report.txt, was written before HEAD moved to other files"),
+            "{message}"
+        );
+        assert!(message.contains("Run the step that produces them again"), "{message}");
+        message
+    };
+    written_ago(&report, 60);
+    // Edited and committed since, which records the working tree: still current.
+    fs::write(root.join("file.txt"), "second").unwrap();
+    commit(root);
+    tracked_written_ago(30);
+    current();
+    // Moves that write no file leave them current: a new branch where HEAD is, and soft resets, even when a
+    // file the build left at the root (which changes the root directory's time) was just created.
+    fs::write(root.join("build.log"), "log").unwrap();
+    git(root, &["checkout", "--quiet", "-b", "feature"]);
+    current();
+    fs::remove_file(root.join("build.log")).unwrap();
+    git(root, &["reset", "--quiet", "--soft", "HEAD~1"]);
+    current();
+    git(root, &["reset", "--quiet", "--soft", "HEAD@{1}"]);
+    current();
+    // A hard reset that discards a change rewrites the file, though HEAD stays on its commit.
+    fs::write(root.join("file.txt"), "edited").unwrap();
+    tracked_written_ago(30);
+    git(root, &["reset", "--quiet", "--hard"]);
+    assert!(stale("working-tree").contains("(reset: moving to HEAD)"));
+    // Produced again, they're the checkout's own.
+    fs::write(&report, "rebuilt").unwrap();
+    current();
+    // Checking out a commit without a file its successor added only removes that file, though the module's own
+    // ignored build output keeps its directory.
+    git(root, &["checkout", "--quiet", "-b", "addition"]);
+    fs::create_dir_all(root.join("probe/ignored")).unwrap();
+    fs::write(root.join("probe/Probe.java"), "class Probe {}").unwrap();
+    fs::write(root.join("probe/ignored/report.txt"), "module output").unwrap();
+    commit(root);
+    tracked_written_ago(30);
+    written_ago(&report, 20);
+    current();
+    git(root, &["checkout", "--quiet", "feature"]);
+    assert!(stale("working-tree").contains("(checkout: moving from addition to feature)"));
+    // Checking out another commit replaces the tracked files but leaves the ignored output.
+    fs::write(&report, "rebuilt").unwrap();
+    written_ago(&report, 60);
+    git(root, &["checkout", "--quiet", "--detach", "HEAD~1"]);
+    for revision in ["working-tree", "HEAD"] {
+        assert!(stale(revision).contains("(checkout: moving from feature to "));
+    }
+    // Within one second: built, then checked out, they're another revision's; checked out, then built, its own.
+    fs::write(&report, "built at the detached commit").unwrap();
+    git(root, &["checkout", "--quiet", "feature"]);
+    stale("working-tree");
+    fs::write(&report, "built at feature").unwrap();
+    current();
 }
 
 fn sha256(text: &str) -> String {

@@ -367,6 +367,76 @@ rules:
 }
 
 #[test]
+fn generated_messages_name_entities_by_label_and_a_never_message_reads_the_path() {
+    let named = |id: &str, label: &str| json!({"id": id, "kind": "package", "label": label, "data": {}});
+    let workspaces = extraction(
+        vec![
+            named("workspace:./packages/web", "@acme/web"),
+            named("workspace:./packages/ui", "@acme/ui"),
+            named("workspace:./packages/db", "@acme/db"),
+            // Two entities labelled alike are told apart by their IDs.
+            named("workspace:./packages/a/util", "util"),
+            named("workspace:./packages/b/util", "util"),
+        ],
+        vec![
+            relationship("workspace:./packages/web", "workspace:./packages/ui", "dependencies"),
+            relationship("workspace:./packages/ui", "workspace:./packages/db", "dependencies"),
+            relationship("workspace:./packages/a/util", "workspace:./packages/b/util", "dependencies"),
+            relationship("workspace:./packages/b/util", "workspace:./packages/a/util", "dependencies"),
+        ],
+    );
+    let rules = |message: &str| {
+        format!(
+            "format: projections.rules\nversion: 0\nrules:\n  - id: web-never-reaches-db\n    description: D.\n    enforcement: required\n    never:\n      select: {{from: {{id: 'workspace:./packages/web'}}, to: {{id: 'workspace:./packages/db'}}}}\n      reach: transitive\n{message}  - id: no-cycles\n    description: D.\n    enforcement: required\n    no-cycles: {{select: {{}}}}\n"
+        )
+    };
+    let verification = verify(&rules(""), &workspaces, canonical());
+    let found = result(&verification, "web-never-reaches-db");
+    assert_eq!(
+        found["violations"][0]["message"],
+        "`@acme/web` reaches `@acme/db` through `@acme/web` → `@acme/ui` → `@acme/db`: the rule's `from` never reaches the rule's `to` (web-never-reaches-db)."
+    );
+    // Keys stay IDs.
+    assert_eq!(
+        keys(found),
+        vec![json!({"from": "workspace:./packages/web", "to": "workspace:./packages/db"})]
+    );
+    assert_eq!(
+        result(&verification, "no-cycles")["violations"][0]["message"],
+        "`workspace:./packages/a/util` and `workspace:./packages/b/util` form a cycle (no-cycles)."
+    );
+    let reworded = rules(
+        "      message: >-\n        prose.code(from.label) + ' ships the database to the browser, through ' + path.map(entity, prose.code(entity.label)).join(' → ') + '.'\n",
+    );
+    let verification = verify(&reworded, &workspaces, canonical());
+    assert_eq!(
+        result(&verification, "web-never-reaches-db")["violations"][0]["message"],
+        "`@acme/web` ships the database to the browser, through `@acme/web` → `@acme/ui` → `@acme/db`."
+    );
+    // A label that is another entity's ID would be mistaken for it, so both are called by their IDs.
+    let shadowing = extraction(
+        vec![named("a", ""), named("b", "a")],
+        vec![relationship("a", "b", "dependencies"), relationship("b", "a", "dependencies")],
+    );
+    assert_eq!(
+        result(&verify(&rules(""), &shadowing, canonical()), "no-cycles")["violations"][0]["message"],
+        "`a` and `b` form a cycle (no-cycles)."
+    );
+    // A message that reads the path reads its entities' fields, so a partial field makes a rule that found nothing
+    // inconclusive rather than a pass.
+    let unreached = "format: projections.rules\nversion: 0\nrules:\n  - id: r\n    description: D.\n    enforcement: required\n    never:\n      select: {from: {kind: package}, to: {kind: database}}\n      reach: transitive\n      message: \"path.map(entity, entity.data.name).join(' → ')\"\n";
+    let partial = Completeness::parse(&json!({"entities": {"package": {"fields": {"data.name": "partial"}}}})).unwrap();
+    let found = Rules::from_yaml(unreached)
+        .unwrap()
+        .enforce(&shadowing, partial, canonical())
+        .unwrap();
+    assert_eq!(result(&found, "r")["outcome"], "inconclusive");
+    // Only a `never` rule's message reads `path`.
+    let errors = load_errors(&rules("").replace("no-cycles: {select: {}}", "no-cycles: {select: {}, message: 'path.join(\" \")'}"));
+    assert!(errors.iter().any(|error| error.contains("path")), "{errors:?}");
+}
+
+#[test]
 fn no_cycles_reports_components_and_same_value_reports_disagreement() {
     let rules = r#"
 format: projections.rules
@@ -753,4 +823,98 @@ fn review_fixes_hold() {
     // Expected violations are a list of mappings.
     let tests = "format: projections.rule-tests\nversion: 0\ncases:\n  - name: n\n    extraction: {protocolVersion: 0, schema: graph/v0, entities: [], relationships: []}\n    expect:\n      ids: {outcome: violation, violations: null}\n";
     assert!(Rules::from_yaml(rules).unwrap().test(tests).is_err());
+}
+
+#[test]
+fn tokens_estimates_with_the_files_estimator_and_a_rule_message_reads_numbers() {
+    let rules = r#"
+format: projections.rules
+version: 0
+tokens: {estimator: 1, family: o200k}
+rules:
+  - id: small-tools
+    description: A tool's description stays small.
+    enforcement: required
+    must:
+      select: {kind: tool}
+      expression: tokens(item.data.description) <= 6
+      message: "prose.code(item.id) + ' is ' + prose.number(tokens(item.data.description) * 1000) + ' thousandths of a budget'"
+"#;
+    let tools = extraction(
+        vec![
+            entity("short", "tool", json!({"description": "Reads a file."})),
+            entity(
+                "long",
+                "tool",
+                json!({"description": "Reads every file in the repository, recursively, and summarizes each one."}),
+            ),
+        ],
+        vec![],
+    );
+    let found = verify(rules, &tools, canonical());
+    let violations = &result(&found, "small-tools")["violations"];
+    assert_eq!(violations.as_array().map(Vec::len), Some(1), "{found}");
+    let long = projections_tokens::estimate(
+        "Reads every file in the repository, recursively, and summarizes each one.",
+        "1",
+        Some("o200k"),
+    )
+    .unwrap();
+    let message = violations[0]["message"].as_str().unwrap();
+    // A family named in the call overrides the file's.
+    let per_family = rules.replace(
+        "tokens(item.data.description) <= 6",
+        "tokens(item.data.description, 'claude') == tokens(item.data.description) + 0 || item.id == 'short'",
+    );
+    let claude = projections_tokens::estimate(
+        "Reads every file in the repository, recursively, and summarizes each one.",
+        "1",
+        Some("claude"),
+    )
+    .unwrap();
+    let judged = verify(&per_family, &tools, canonical());
+    let differ = claude.estimate != long.estimate;
+    assert_eq!(
+        result(&judged, "small-tools")["violations"].as_array().map(Vec::len),
+        Some(usize::from(differ)),
+        "{judged}"
+    );
+    let thousands = long.estimate * 1000;
+    assert!(message.contains(&format!("{},000", thousands / 1000)), "{message}");
+}
+
+#[test]
+fn tokens_needs_the_file_to_name_a_version_it_ships() {
+    let without = "format: projections.rules\nversion: 0\nrules:\n  - id: t\n    description: d\n    enforcement: required\n    must: {select: {kind: tool}, expression: 'tokens(item.id) < 5', message: \"'x'\"}\n";
+    assert!(
+        load_errors(without)
+            .iter()
+            .any(|e| e.contains("`tokens()` needs the rules file to name a token estimator"))
+    );
+    let newer = without.replace("version: 0\n", "version: 0\ntokens: {estimator: '99'}\n");
+    assert!(load_errors(&newer).iter().any(|e| e.contains("newer than this Projections")));
+    for spelling in ["1", "1.0", "1e0", "'1'"] {
+        let named = without.replace("version: 0\n", &format!("version: 0\ntokens: {{estimator: {spelling}}}\n"));
+        assert!(Rules::from_yaml(&named).is_ok(), "estimator: {spelling}");
+    }
+    for (spelling, error) in [
+        ("0", "a whole number"),
+        ("1.5", "a whole number"),
+        ("-1", "a whole number"),
+        ("2.0", "newer than this Projections"),
+    ] {
+        let named = without.replace("version: 0\n", &format!("version: 0\ntokens: {{estimator: {spelling}}}\n"));
+        assert!(load_errors(&named).iter().any(|e| e.contains(error)), "estimator: {spelling}");
+    }
+    // A call anywhere in an expression needs the estimator.
+    for expression in [
+        "[tokens(item.id)].size() > 0",
+        "{\"n\": tokens(item.id)}.n > 0",
+        "[item.id].all(i, tokens(i) > 0)",
+    ] {
+        let nested = without.replace("tokens(item.id) < 5", expression);
+        assert!(load_errors(&nested).iter().any(|e| e.contains("`tokens()` needs")), "{expression}");
+    }
+    let family = without.replace("version: 0\n", "version: 0\ntokens: {estimator: '1', family: gpt2}\n");
+    assert!(load_errors(&family).iter().any(|e| e.contains("unknown token family")));
 }

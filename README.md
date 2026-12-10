@@ -96,6 +96,15 @@ There are also built-ins provided for dependency injection, database schemas,
 infrastructure plans, dependencies, command output, and a bunch more. Check out
 [the gallery](docs/gallery.md) and [the docs](docs/builtins/README.md) for more.
 
+## Beyond changes
+
+Projections is all about representing the structure of the systems in a
+codebase. That makes it particularly useful for reviewing code changes, but it's
+also useful for understanding a system as it stands, planning changes before you
+make them, verifying that the code keeps the structure you intend, and giving
+coding agents a view of the system. See
+[Beyond change review](docs/guides/beyond-review.md) for more.
+
 ## Status
 
 Projections is an early prototype, pre-1.0. Features are incomplete, breaking

@@ -1,0 +1,120 @@
+{
+  "$schema": "./cases.schema.json#/$defs/alternatives",
+  "$comment": "outputs.ts alternatives, as entries.ts resolve tries a target; Rust manifest::alternatives. The files a target may be, in order (a rewrite that matched nothing repeats the target).",
+  "cases": [
+    {
+      "name": "a script tries its same-stem source, then its declarations",
+      "target": "a/dist/index.js",
+      "alternatives": ["a/dist/index.js", "a/dist/index.ts", "a/dist/index.js", "a/dist/index.d.ts"]
+    },
+    {
+      "name": "an ES module script tries the module flavor of each",
+      "target": "a/index.mjs",
+      "alternatives": ["a/index.mjs", "a/index.mts", "a/index.mjs", "a/index.d.mts"]
+    },
+    {
+      "name": "a CommonJS script tries the CommonJS flavor of each",
+      "target": "a/index.cjs",
+      "alternatives": ["a/index.cjs", "a/index.cts", "a/index.cjs", "a/index.d.cts"]
+    },
+    {
+      "name": "a JSX script tries its TypeScript source and has no declaration of its own",
+      "target": "a/view.jsx",
+      "alternatives": ["a/view.jsx", "a/view.ts", "a/view.jsx", "a/view.jsx"]
+    },
+    {
+      "name": "a declaration file tries its source",
+      "target": "a/types/index.d.mts",
+      "alternatives": ["a/types/index.d.mts", "a/types/index.d.mts", "a/types/index.mts", "a/types/index.d.mts"]
+    },
+    {
+      "name": "a source is only itself",
+      "target": "a/src/index.ts",
+      "alternatives": ["a/src/index.ts", "a/src/index.ts", "a/src/index.ts", "a/src/index.ts"]
+    },
+    {
+      "name": "a path without an extension tries a module's files and a directory's index",
+      "target": "a/src/client",
+      "alternatives": [
+        "a/src/client",
+        "a/src/client",
+        "a/src/client",
+        "a/src/client",
+        "a/src/client.ts",
+        "a/src/client/index.ts",
+        "a/src/client.tsx",
+        "a/src/client/index.tsx",
+        "a/src/client.mts",
+        "a/src/client/index.mts",
+        "a/src/client.cts",
+        "a/src/client/index.cts",
+        "a/src/client.js",
+        "a/src/client/index.js",
+        "a/src/client.jsx",
+        "a/src/client/index.jsx",
+        "a/src/client.mjs",
+        "a/src/client/index.mjs",
+        "a/src/client.cjs",
+        "a/src/client/index.cjs",
+        "a/src/client.d.ts",
+        "a/src/client/index.d.ts"
+      ]
+    },
+    {
+      "name": "a dot-file has no extension, so it tries a module's files",
+      "target": "a/.internal",
+      "alternatives": [
+        "a/.internal",
+        "a/.internal",
+        "a/.internal",
+        "a/.internal",
+        "a/.internal.ts",
+        "a/.internal/index.ts",
+        "a/.internal.tsx",
+        "a/.internal/index.tsx",
+        "a/.internal.mts",
+        "a/.internal/index.mts",
+        "a/.internal.cts",
+        "a/.internal/index.cts",
+        "a/.internal.js",
+        "a/.internal/index.js",
+        "a/.internal.jsx",
+        "a/.internal/index.jsx",
+        "a/.internal.mjs",
+        "a/.internal/index.mjs",
+        "a/.internal.cjs",
+        "a/.internal/index.cjs",
+        "a/.internal.d.ts",
+        "a/.internal/index.d.ts"
+      ]
+    },
+    {
+      "name": "the project's root as a target tries its files and index without a leading slash",
+      "target": "",
+      "alternatives": [
+        "",
+        "",
+        "",
+        "",
+        ".ts",
+        "index.ts",
+        ".tsx",
+        "index.tsx",
+        ".mts",
+        "index.mts",
+        ".cts",
+        "index.cts",
+        ".js",
+        "index.js",
+        ".jsx",
+        "index.jsx",
+        ".mjs",
+        "index.mjs",
+        ".cjs",
+        "index.cjs",
+        ".d.ts",
+        "index.d.ts"
+      ]
+    }
+  ]
+}

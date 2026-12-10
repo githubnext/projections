@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type PointerEvent} from 'react'
-import {paletteLegend} from '@githubnext/projections-renderer-kit'
-import {EmptyDomain, Notice, useLegend, usePaintGate, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {drawnSize, paletteLegend} from '@githubnext/projections-renderer-kit'
+import {EmptyDomain, Notice, useDrawnPart, useLegend, usePaintGate, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
 import {legendTitle, categoryOf, weightOf, type SizeMeasure} from './files.js'
 import {createPackingTransition, diffPacking, type Circle} from './transition.js'
@@ -21,9 +21,7 @@ import {
 import {nameOf, placeLabels} from './labels.js'
 import {useLabelSize, useStageSize} from './stage.js'
 import {Tooltip} from './tooltip.js'
-
-/** Most circles drawn; the smallest beyond it are left out with a notice. */
-const circleLimit = 6000
+import {circleLimit} from './constants.js'
 
 export function FilePackingRenderer(props: RendererProps<typeof accepts>) {
   const {model, schedule, progress, selectedId, onSelect, locale, diff, controls, colorMode} = props
@@ -128,6 +126,9 @@ export function FilePackingRenderer(props: RendererProps<typeof accepts>) {
     [circles, decorations, doc, emphasisOf, palette, onSelect, describeSize, diff],
   )
   const shown = circles === all ? undefined : circles.length
+  // A circle for each file and folder it packs, a change when its own file or folder changed: a folder around changed
+  // files draws them, not a change of its own.
+  useDrawnPart(useMemo(() => drawnSize(drawn.filter(({circle}) => circle.opacity > 0).map(({row}) => row)), [drawn]))
   // Pointer and focus are tracked once on the canvas (by the entity under them), not on every circle.
   const point = useCallback((event: PointerEvent) => setPointed(entityOf(event.target)), [])
   const unpoint = useCallback(() => setPointed(null), [])

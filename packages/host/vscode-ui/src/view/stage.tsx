@@ -1,4 +1,11 @@
-import {ProjectionStage, type PaneEdge, type PaneState, type ProjectionController, type RendererEntry} from '@githubnext/projections-host'
+import {
+  ProjectionStage,
+  paneDiagnostics,
+  type PaneEdge,
+  type PaneState,
+  type ProjectionController,
+  type RendererEntry,
+} from '@githubnext/projections-host'
 import {Notice} from '../notice.js'
 import {LoadingStatus} from '../loading.js'
 import {Playback, handlePlaybackKey, type ViewKind} from '../blocks.js'
@@ -41,10 +48,21 @@ function PaneStatus({pane, renderer, reducedMotion, term, recoverView, setView}:
       </div>
     )
   }
-  return pane.rendererErrors.length ? (
-    <div role="alert" className="phv-pane-status">
-      <Notice severity="warning" title="The renderer reported a problem">
-        {sentence(pane.rendererErrors.at(-1))} The table and text views remain available.
+  if (pane.rendererErrors.length) {
+    return (
+      <div role="alert" className="phv-pane-status">
+        <Notice severity="warning" title="The renderer reported a problem">
+          {sentence(pane.rendererErrors.at(-1))} The table and text views remain available.
+        </Notice>
+      </div>
+    )
+  }
+  // A renderer contract breach, said beside the picture, which it doesn't stop.
+  const [diagnostic] = paneDiagnostics(pane)
+  return diagnostic ? (
+    <div role="note" className="phv-pane-status">
+      <Notice severity="warning" title={`The ${renderer.title} renderer breaks the renderer contract`}>
+        {diagnostic}
       </Notice>
     </div>
   ) : null

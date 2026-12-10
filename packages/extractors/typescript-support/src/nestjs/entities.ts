@@ -2,7 +2,7 @@ import type {Entity, Evidence, Json, Relationship} from '../types.js'
 import type {TokenIdentities} from './identity.js'
 import type {Link} from './links.js'
 import {declaredImportsOf} from './metadata.js'
-import {SCOPES, type NestModule, type Registration, type Wrapper} from './model.js'
+import {SCOPES, type Dependency, type NestModule, type Registration, type Wrapper} from './model.js'
 
 interface Implementation {
   id: string
@@ -179,10 +179,9 @@ export class ArchitectureItems {
     const injection = dependency?.injection ?? 'constructor'
     const data: Record<string, Json> = {injection, optional: dependency?.optional ?? false, collection: false}
     if (dependency?.parameter) data.parameter = dependency.parameter
-    if (dependency && injection !== 'property') data.position = dependency.keyOrIndex
     if (requested) data.token = requested
     this.relationships.push({
-      id: `${link.from.implementation}:dependsOn:${injection}:${String(dependency?.keyOrIndex ?? link.to.service)}`,
+      id: `${link.from.implementation}:dependsOn:${injection}:${dependencyKey(dependency, requested) ?? link.to.service}`,
       kind: 'dependsOn',
       from: link.from.implementation,
       to: link.to.service,
@@ -191,4 +190,17 @@ export class ArchitectureItems {
       confidence: link.confidence,
     })
   }
+}
+
+/**
+ * What identifies a dependency among its implementation's: a property's key, or a parameter's requested token and its
+ * occurrence among the parameters requesting it (`#2` for the second), never its position (see `occurrences`). The
+ * position is no part of the edge either: reordering parameters changes no dependency. A `#` (and `%`) in the token is
+ * escaped, so the second `CACHE` (`string:CACHE#2`) and a token named `CACHE#2` (`string:CACHE%232`) never collide.
+ */
+function dependencyKey(dependency: Dependency | undefined, requested: string | undefined): string | undefined {
+  if (!dependency) return undefined
+  if (dependency.injection === 'property') return String(dependency.keyOrIndex)
+  const token = (requested ?? String(dependency.keyOrIndex)).replaceAll('%', '%25').replaceAll('#', '%23')
+  return dependency.occurrence > 1 ? `${token}#${dependency.occurrence}` : token
 }

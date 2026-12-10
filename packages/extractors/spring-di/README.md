@@ -111,6 +111,25 @@ connection failed and what to set: a profile that uses an embedded database, the
 dialect (`spring.jpa.database-platform`), or properties that reach a running
 service.
 
+An in-memory database (H2 or Derby, through a profile or Spring Boot's own
+embedded database) starts empty, because no migrations, SQL scripts or schema
+generation run. When the context then reads a table that doesn't exist,
+extraction fails leading with the `inputs.properties` that lets Hibernate create
+the tables of the application's entities:
+`spring.jpa.properties.jakarta.persistence.schema-generation.database.action`,
+set to `create` (`helper/projections/spring/MissingSchema.java`). It says so
+only when the entity manager factory is Spring Boot's auto-configured one (which
+reads `spring.jpa.properties`), it had started before the failure, no
+`HibernatePropertiesCustomizer` of the application's could change its settings,
+its schema generation is still off, and every `DataSource` is Spring Boot's own
+and connects to an in-memory database. The URL is the one each data source was
+built with (`DataSourceUrls.java`), whether it came from
+`spring.datasource.url`, a pool's own setting such as
+`spring.datasource.hikari.jdbc-url`, or Spring Boot's embedded database (read
+through Spring's wrapper when no pool is on the classpath). A pool that connects
+through a data source of its own (HikariCP's `dataSourceClassName`) has no known
+URL. Otherwise, or when any of this can't be read, the failure is Spring's own.
+
 The helper writes its diagnosis of any failure last, on the line after
 `Projections.Spring failure:` (`FAILURE_MARKER` in `src/constants.rs`), after
 whatever the application logged, so it survives a long stderr cut to its end.
@@ -141,7 +160,7 @@ application output never reaches stdout.
 | Aliases | `data.aliases` on the service; dependencies resolve to the bean's canonical name |
 | `@Primary`, `@Fallback`, qualifiers, `@Lazy`, `@DependsOn`, role | `primary`, `fallback`, `qualifiers`, `lazy`, `initializedAfter`, `role` on the registration |
 | Conditions that matched | `data.conditions`, from Spring Boot's condition evaluation report; a file in a directory on the application's classpath is named relative to it (`file [messages.properties]`), and a jar on it (a module's, or a dependency's in the Maven or Gradle cache) by its file name (`URL [jar:common.jar!/messages.properties]`) |
-| Constructor, `@Bean` method, field and method injection | `dependsOn` from the implementation to each resolved bean's service, with `injection`, `parameter`, `position`, the `requestedType`, `qualifier`, `optional`, `collection` (one edge per element bean) and `lazy` (`ObjectProvider`, `Provider`, `@Lazy`) |
+| Constructor, `@Bean` method, field and method injection | `dependsOn` from the implementation to each resolved bean's service, with `injection`, `parameter`, the `requestedType`, `qualifier`, `optional`, `collection` (one edge per element bean) and `lazy` (`ObjectProvider`, `Provider`, `@Lazy`). |
 
 A bean's identity is its name, the bean factory's own key: two beans of one type
 are two services, and a dependency points at the bean Spring actually chose
@@ -149,6 +168,15 @@ are two services, and a dependency points at the bean Spring actually chose
 requested. `data.origin` is `application` for beans whose class or `@Bean`
 method is in the application's auto-configuration packages (the main class's
 package by default).
+
+A parameter's dependency is identified by the type it requests and its
+occurrence among its executable's parameters requesting that type
+(`…:dependsOn:constructor:com.example.Repository`, then `…#2`), a field's by its
+name, and never by position (identity version 2): an inserted parameter adds one
+dependency and changes no other. An overloaded injection method is named with
+its parameter types, so two overloads' parameters never share an ID, and a
+parameter name reflection made up (`arg0`, when the class was compiled without
+`-parameters`) is not recorded.
 
 ## Requirements
 

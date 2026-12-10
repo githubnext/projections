@@ -91,10 +91,14 @@ that module), a `registration` (its scope and kind: `class`, `value`, `factory`,
 or `alias` for `useExisting`), and an `implementation` (the class or factory
 function). Dependencies come from Nest's serialized graph—the same data Nest
 Devtools inspects—so every constructor, property, and factory injection points
-to the exact provider Nest resolved across imports and re-exports. Modules are
-also captured as entities with their declared `imports` and provided services.
-By default (`include: application`), the graph keeps your application's modules
-plus the framework providers they inject; set `include: all` to include every
+to the exact provider Nest resolved across imports and re-exports. Each
+dependency is identified by the token it requests (and its occurrence, when a
+constructor requests one token twice) or its property's key, never its position,
+so adding a parameter to a base class many services inherit adds one dependency
+per service rather than changing every later one. Modules are also captured as
+entities with their declared `imports` and provided services. By default
+(`include: application`), the graph keeps your application's modules plus the
+framework providers they inject; set `include: all` to include every
 Nest-internal provider as well.
 
 ## Options
@@ -163,9 +167,14 @@ zoom controls.
   and middleware are not container registrations, whereas providers bound to
   `APP_GUARD` and similar tokens are included.
 - Services are scoped to their owning module, so moving a provider to another
-  module appears as a removal and an addition. Class tokens are identified by
-  class name, falling back to file path only when two classes share the same
-  name.
+  module appears as a removal and an addition. A class token from a package
+  (`node_modules`, NestJS's own included) always carries its package, as in
+  `class:ApiKeyController@@acme/api-keys`, so it never shares an ID with an
+  application class, and its ID doesn't change when the package moves its files.
+  An application class token is its class name, falling back to its file path
+  only when another kept class has the same name. Classes the extraction doesn't
+  keep (a library module's, under `include: application`) never count, so adding
+  a dependency with a same-named class doesn't rename your services.
 - Each source file is compiled on its own, as with `isolatedModules`, so in an
   application that runs as native ES modules, a type (an interface or type
   alias) that a decorated constructor or property names must be imported with

@@ -93,21 +93,46 @@ pub(in crate::tools) fn summarize_sweep(sweep: &Value) -> Outcome {
     for (row, tally) in &ranked {
         let id = text(&row["projection"]);
         let Some(tally) = tally else {
-            let outcome = if row["status"] == "failed" { "failed" } else { "skipped" };
+            let outcome = row["status"]
+                .as_str()
+                .filter(|status| matches!(*status, "failed" | sweep::blocked::STATUS))
+                .unwrap_or("skipped");
             let _ = writeln!(out, "- {id}: {outcome}. {}", text(&row["error"]));
             let mut projection = json!({"projection": id, "status": row["status"], "error": row["error"]});
+            if sweep::needs::left_out(row) {
+                projection["needs"] = row["needs"].clone();
+            }
             if let Some(signal) = signal::of_row(row, None) {
                 projection["signal"] = json!(signal.name());
             }
             projections.push(projection);
             continue;
         };
-        let (line, projection) = summarize_projection(id, tally, &changes, &cells);
+        let (mut line, mut projection) = summarize_projection(id, tally, &changes, &cells);
+        // Its failures, beside what explore reported it needs, which may be why.
+        if let Some(needs) = sweep::needs::failed_text(row).filter(|_| tally.failed > 0) {
+            let _ = write!(line, "; {needs}");
+            projection["needs"] = row["needs"].clone();
+        }
         let _ = writeln!(out, "{line}");
         projections.push(projection);
     }
     let advice = signal::advice(&ranked);
     out.push_str(&advice);
+    // Candidates the sweep left out, as `explore --sweep` lists them: sweep one by naming it.
+    let not_swept: Vec<String> = sweep["notSwept"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|row| format!("{} ({} touched)", text(&row["projection"]), row["touched"]))
+        .collect();
+    if !not_swept.is_empty() {
+        let _ = writeln!(
+            out,
+            "Not swept (of each extractor's per-project candidates, it tried those recent changes touched most; name one to sweep it): {}.",
+            not_swept.join(", ")
+        );
+    }
     let busiest = busiest(&changes, &cells);
     if !busiest.is_empty() {
         let names: Vec<String> = busiest
@@ -122,7 +147,7 @@ pub(in crate::tools) fn summarize_sweep(sweep: &Value) -> Outcome {
         .collect();
     Outcome::new(
         out,
-        json!({"id": sweep["id"], "status": sweep["status"], "changes": total, "botChanges": bots, "projections": projections, "busiest": busiest}),
+        json!({"id": sweep["id"], "status": sweep["status"], "changes": total, "botChanges": bots, "projections": projections, "notSwept": sweep["notSwept"], "busiest": busiest}),
     )
 }
 
@@ -150,16 +175,24 @@ fn summarize_projection(id: &str, tally: &signal::Tally, changes: &[&Value], cel
         })
         .collect();
     let mut line = format!("- {id}: ");
+    // A candidate whose every extraction failed can't run here: blocked, with its first error, never a signal.
+    if tally.signal == signal::Signal::Blocked {
+        let error = sweep::blocked::first_error(id, cells.iter().copied()).unwrap_or_default();
+        let _ = write!(line, "{}: {error}", sweep::blocked::STATUS);
+        if let Some(note) = signal::note(tally) {
+            let _ = write!(line, "; {note}");
+        }
+        let projection = json!({"projection": id, "status": sweep::blocked::STATUS, "changed": 0, "of": total,
+            "failed": failed.len(), "error": error});
+        return (line, projection);
+    }
     // Failures first, with their count, so a projection that failed is never read as one that showed nothing.
     if let Some(first) = failed.first() {
         if tally.signal != signal::Signal::Failed {
             line.push_str("partial, ");
         }
-        let _ = write!(line, "{} (first: {}", tally.failed_text(), text(&first["error"]));
-        if let Some(last) = first["stderr"].as_str().and_then(|stderr| stderr.lines().next_back()) {
-            let _ = write!(line, "; stderr ends: {last}");
-        }
-        line.push(')');
+        // Why, as the sweep words it: the extractor's own report, else the line of stderr that names the error.
+        let _ = write!(line, "{} (first: {})", tally.failed_text(), sweep::failure_reason(first));
         if tally.signal != signal::Signal::Failed {
             let _ = write!(line, "; changed in {} of the {} it ran on", changed.len(), tally.judged);
         }

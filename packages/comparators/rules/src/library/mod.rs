@@ -15,7 +15,7 @@ pub use self::graph::Graph;
 use self::graph::{components, depths};
 use self::json::json;
 use self::lists::{enumerate, from_entries, ids_key, ids_sort, keys, zip, zip_longest};
-use self::prose::{classify, code, escape};
+use self::prose::{classify, code, escape, number};
 use crate::types::{Ty, list as list_of, map as map_of};
 use cel::Value as Cel;
 use std::sync::Arc;
@@ -191,6 +191,14 @@ pub const LIBRARY: &[Function] = &[
         cost: "Linear in the string's length",
         doc: "Plain text as protocol prose: backticks and backslashes escaped.",
         run: Some(escape),
+    },
+    Function {
+        name: "prose.number",
+        params: || vec![Ty::Dyn],
+        returns: || Ty::String,
+        cost: "Linear in the number's digits",
+        doc: "A number as prose, its whole part's digits grouped in threes by commas: `prose.number(25000)` is `25,000`.",
+        run: Some(number),
     },
 ];
 

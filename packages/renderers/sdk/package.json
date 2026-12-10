@@ -1,6 +1,6 @@
 {
   "name": "@githubnext/projections-renderer-sdk",
-  "version": "0.3.6",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -38,6 +38,10 @@
       "types": "./dist/presentation.d.ts",
       "import": "./dist/presentation.js"
     },
+    "./crossover": {
+      "types": "./dist/crossover.d.ts",
+      "import": "./dist/crossover.js"
+    },
     "./languages": {
       "types": "./dist/languages.d.ts",
       "import": "./dist/languages.js"
@@ -60,7 +64,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@githubnext/projections-schemas": "0.3.6",
+    "@githubnext/projections-schemas": "0.4.0",
     "lucide": "^1.64.0"
   },
   "peerDependencies": {

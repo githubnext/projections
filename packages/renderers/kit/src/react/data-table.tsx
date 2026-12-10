@@ -1,11 +1,14 @@
 import {useCallback, useMemo, type ReactNode} from 'react'
 import type {ControlValue} from '@githubnext/projections-renderer-sdk/protocol'
-import {isSortable, nextSort, sortTableRows, type SortableColumn, type TableRow, type TableSort} from '../table.js'
+import {groupRows, isSortable, nextSort, sortTableRows, type SortableColumn, type TableRow, type TableSort} from '../table.js'
+import {foldList, type ChangesScope, type Folded} from '../scope.js'
 import {tableSortOf, tableSortValue} from '../table-controls.js'
 import {Row} from './data-table-row.js'
-import {Fold, useFolds} from './fold.js'
+import {absentAt, groupPresence, rowPresence} from './data-table-presence.js'
+import {Fold, useFoldState} from './fold.js'
 import {useSelectable} from './shell/frame.js'
-import type {ChangesScope} from '../scope.js'
+import {useDrawnItem, useDrawnPart} from './drawn-report.js'
+import {nothingDrawn} from '../drawn.js'
 import {unitProgress} from '../motion.js'
 import {stepProgress, type ScheduledStep} from '../timeline.js'
 import type {Tone} from '../tone.js'
@@ -29,9 +32,19 @@ export interface DataTableColumn<T> extends SortableColumn<T> {
   align?: 'start' | 'end'
   /**
    * `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content,
-   * up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words.
+   * up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. Where the frame has less room, a
+   * `fit` column of words or code narrows further, down to its longest word, so the table stays within its frame; a
+   * numeric one (`align: 'end'`) never wraps, and only what can't narrow scrolls sideways. When every column fits, the
+   * spare width is left blank before the Change column (`tableTracks`), so the table still fills its frame.
    */
   width?: 'fill' | 'fit'
+  /**
+   * Content that wraps within the column rather than widening the table: a list of values (`ValueList`), a passage. The
+   * column takes the width the table has to spare, at least `--pk-table-wrap-min` (12rem), and its cells wrap there;
+   * their content doesn't widen it (table.css), so the columns after it stay in view. Its `width` doesn't apply, and
+   * the other `fill` columns fit their content instead (`wrapsTable`), as `fit` ones do.
+   */
+  wrap?: boolean
 }
 
 /** Props of `DataTable`. */
@@ -78,7 +91,62 @@ export interface DataTableProps<T> {
   scope?: ChangesScope | undefined
   /** The rows' plural noun, for a fold's words ("12 unchanged languages"); `rows` by default. */
   noun?: string
+  /**
+   * The group a row belongs to (the grant a clause is part of): its `key`, and the `label` its heading row says once,
+   * across the table, above its rows, so the rows don't repeat it in a column. Groups keep the order of their first rows
+   * in `rows`; a sort orders the rows within each group, and the Changes scope folds each group's rows it doesn't show
+   * on their own. A group's heading stays neutral: what changed in it is marked on its rows. Rows of no group
+   * (`undefined`) come first, under no heading.
+   */
+  group?: (row: TableRow<T>) => TableRowGroup | undefined
 }
+
+/** A row's group in a `DataTable` (`group`). */
+export interface TableRowGroup {
+  /** Stable within the table: the rows with one key are one group. */
+  key: string
+  /** The group's heading, in words or code. */
+  label: ReactNode
+}
+
+/** One entry of a grouped table: a group's heading, or one of its rows or folds (`Folded`). */
+type TableEntry<T> = Folded<TableRow<T>> | {type: 'group'; key: string; label: ReactNode; rows: readonly TableRow<T>[]}
+
+/**
+ * The table's entries: its rows, each run the Changes scope doesn't show folded (`foldList`); with `group`, each
+ * group's heading then its rows, folded within the group (`groupRows`).
+ */
+function tableEntries<T>(
+  rows: readonly TableRow<T>[],
+  group: DataTableProps<T>['group'],
+  shown: ReadonlySet<string> | undefined,
+  folds: ReadonlySet<string>,
+): TableEntry<T>[] {
+  const fold = (part: readonly TableRow<T>[]) => foldList(part, row => row.id, shown, folds)
+  if (!group) return fold(rows)
+  const labels = new Map<string, ReactNode>()
+  const keyOf = (row: TableRow<T>) => {
+    const found = group(row)
+    if (found && !labels.has(found.key)) labels.set(found.key, found.label)
+    return found?.key
+  }
+  return groupRows(rows, keyOf).flatMap(({key, rows: part}): TableEntry<T>[] =>
+    key === undefined ? fold(part) : [{type: 'group', key, label: labels.get(key), rows: part}, ...fold(part)],
+  )
+}
+
+/**
+ * An entry's React key: rows, folds and group headings each in their own namespace, so no row's ID (`group:merge`) can
+ * be another entry's key.
+ */
+const entryKeys: Record<TableEntry<unknown>['type'], (key: string) => string> = {
+  item: id => `row:${id}`,
+  fold: key => `fold:${key}`,
+  group: key => `group:${key}`,
+}
+
+/** The table's columns as assistive technology counts them: its own, and the Change column while comparing. */
+const columnCount = (columns: readonly unknown[], comparing: boolean) => columns.length + Number(comparing)
 
 /**
  * The widest a fitted column grows before its cells wrap between their words (`--pk-table-fit-max`, table.css): a long
@@ -87,9 +155,40 @@ export interface DataTableProps<T> {
  */
 const longestCell = 'var(--pk-table-fit-max)'
 
-/** The width each column's grid track takes. */
-function track<T>(column: DataTableColumn<T>, index: number): string {
-  return (column.width ?? (index === 0 ? 'fill' : 'fit')) === 'fill' ? 'minmax(max-content, 1fr)' : `fit-content(${longestCell})`
+/** The least width a column whose content wraps keeps (`--pk-table-wrap-min`, table.css), however narrow the frame. */
+const wrapMinimum = 'var(--pk-table-wrap-min)'
+
+/** Whether a table has a column whose content wraps within it (`DataTableColumn.wrap`), which takes the spare width. */
+export const wrapsTable = <T,>(columns: readonly DataTableColumn<T>[]) => columns.some(column => column.wrap === true)
+
+/**
+ * How wide a column is: `wrap` for one whose content wraps; else `fill` for the first column, `fit` for the others,
+ * unless it says, but only `fit` beside a column that wraps, which takes the spare width itself.
+ */
+function widthOf<T>(column: DataTableColumn<T>, index: number, wraps: boolean): 'fill' | 'fit' | 'wrap' {
+  if (column.wrap === true) return 'wrap'
+  if (wraps) return 'fit'
+  return column.width ?? (index === 0 ? 'fill' : 'fit')
+}
+
+/** The grid track of each width: fill the spare width; fit the content, up to `longestCell`; or wrap in the spare width. */
+const tracks: Record<'fill' | 'fit' | 'wrap', string> = {
+  fill: 'minmax(max-content, 1fr)',
+  fit: `fit-content(${longestCell})`,
+  wrap: `minmax(${wrapMinimum}, 1fr)`,
+}
+
+/**
+ * The table's grid tracks: a track per column, then, in a comparison, the Change column's. The table always fills its
+ * frame, so its rows, their lines and the frame's edges end at the frame's right edge: a `fill` or `wrap` column takes
+ * the width to spare, and when every column fits, an empty track takes it, before the Change column,
+ * which stays at the right edge (table.css).
+ */
+export function tableTracks<T>(columns: readonly DataTableColumn<T>[], comparing: boolean): string {
+  const wraps = wrapsTable(columns)
+  const widths = columns.map((column, index) => widthOf(column, index, wraps))
+  const spare = widths.some(width => width !== 'fit') ? [] : ['minmax(0, 1fr)']
+  return [...widths.map(width => tracks[width]), ...spare, ...(comparing ? ['max-content'] : [])].join(' ')
 }
 
 /** The sort mark after a sortable heading: both ways unsorted, else the direction, in a box that never changes size. */
@@ -131,15 +230,20 @@ export function DataTable<T>({
   frozen = true,
   scope,
   noun = 'rows',
+  group,
 }: DataTableProps<T>) {
+  // The table reports a picture of nothing as its baseline, so an empty table says what it draws; its rows and folds
+  // report themselves.
+  useDrawnPart(nothingDrawn)
   // Where nothing can be selected, row headings are text, not buttons; sorting stays.
   const selectable = useSelectable()
   const ordered = useMemo(
     () => sortTableRows(rows, columns, sort, {changesFirst: comparing && changesFirst, locale}),
     [rows, columns, sort, comparing, changesFirst, locale],
   )
-  const {entries, expand, collapse} = useFolds(ordered, row => row.id, scope)
-  const template = [...columns.map(track), ...(comparing ? ['max-content'] : [])].join(' ')
+  const {folds, expand, collapse} = useFoldState(scope)
+  const entries = useMemo(() => tableEntries(ordered, group, scope?.shown, folds), [ordered, group, scope, folds])
+  const template = tableTracks(columns, comparing)
   const sorted = sort && columns.some(column => column.id === sort.column && isSortable(column)) ? sort : null
   return (
     <div className="pk-table-frame">
@@ -181,21 +285,35 @@ export function DataTable<T>({
               </div>
             )}
           </div>
-          {entries.map(entry =>
-            entry.type === 'fold' ? (
-              <div key={`fold:${entry.key}`} role="row" className="pk-table-row pk-table-fold">
-                <div role="cell" className="pk-table-fold-cell">
-                  <Fold
-                    count={entry.items.length}
-                    noun={noun}
-                    open={entry.open}
-                    onToggle={() => (entry.open ? collapse : expand)(entry.key)}
-                  />
+          {entries.map(entry => {
+            if (entry.type === 'group') {
+              const presence = groupPresence(entry.rows, row => rowPresence(row, rowProgress ? rowProgress(row) : progress, diff))
+              return (
+                <GroupHeading
+                  key={entryKeys.group(entry.key)}
+                  label={entry.label}
+                  span={columnCount(columns, comparing)}
+                  presence={presence}
+                />
+              )
+            }
+            if (entry.type === 'fold') {
+              return (
+                <div key={entryKeys.fold(entry.key)} role="row" className="pk-table-row pk-table-fold">
+                  <div role="cell" className="pk-table-fold-cell">
+                    <Fold
+                      count={entry.items.length}
+                      noun={noun}
+                      open={entry.open}
+                      onToggle={() => (entry.open ? collapse : expand)(entry.key)}
+                    />
+                  </div>
                 </div>
-              </div>
-            ) : (
+              )
+            }
+            return (
               <Row
-                key={entry.item.id}
+                key={entryKeys.item(entry.item.id)}
                 row={entry.item}
                 columns={columns}
                 comparing={comparing}
@@ -207,9 +325,35 @@ export function DataTable<T>({
                 onSelect={selectable ? onSelect : undefined}
                 locale={locale}
               />
-            ),
-          )}
+            )
+          })}
         </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * A group's heading row (`DataTable`'s `group`): one cell across the table, a quiet band that names the group once, its
+ * words in view when the table scrolls sideways, and across every column (`span`) for assistive technology too. It is
+ * no item and holds no change mark of its own, and is drawn once as a band (`drawn`). It is as present as its most
+ * present row (`presence`, `rowPresence`): a group whose rows all enter or all leave fades with them, keeping its slot,
+ * and while they are all absent it is too, out of the accessibility tree and not drawn.
+ */
+function GroupHeading({label, span, presence}: {label: ReactNode; span: number; presence: number}) {
+  const absent = absentAt(presence)
+  // A band drawn once, which says no change of its own (`drawn`), while any of its rows is drawn.
+  useDrawnItem(false, !absent)
+  return (
+    <div
+      role="row"
+      className="pk-table-row pk-table-group"
+      {...surfaceMark('band')}
+      {...(absent ? {inert: true, 'aria-hidden': true} : {})}
+      {...(presence < 1 ? {style: {opacity: Math.max(0, presence)}} : {})}
+    >
+      <div role="rowheader" aria-colspan={span} className="pk-table-group-cell">
+        <span className="pk-table-group-label pk-label pk-type-label">{label}</span>
       </div>
     </div>
   )

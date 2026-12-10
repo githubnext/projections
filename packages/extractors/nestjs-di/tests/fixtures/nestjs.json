@@ -439,7 +439,7 @@
   ],
   "relationships": [
     {
-      "id": "implementation:OrdersModule:class:OrdersController:dependsOn:constructor:0",
+      "id": "implementation:OrdersModule:class:OrdersController:dependsOn:constructor:class:OrdersService",
       "kind": "dependsOn",
       "from": "implementation:OrdersModule:class:OrdersController",
       "to": "service:OrdersModule:class:OrdersService",
@@ -449,13 +449,12 @@
         "optional": false,
         "collection": false,
         "parameter": "orders",
-        "position": 0,
         "token": "class:OrdersService"
       },
       "confidence": "authoritative"
     },
     {
-      "id": "implementation:OrdersModule:class:OrdersController:dependsOn:constructor:1",
+      "id": "implementation:OrdersModule:class:OrdersController:dependsOn:constructor:class:RequestContext",
       "kind": "dependsOn",
       "from": "implementation:OrdersModule:class:OrdersController",
       "to": "service:OrdersModule:class:RequestContext",
@@ -465,13 +464,12 @@
         "optional": false,
         "collection": false,
         "parameter": "context",
-        "position": 1,
         "token": "class:RequestContext"
       },
       "confidence": "authoritative"
     },
     {
-      "id": "implementation:OrdersModule:class:OrdersService:dependsOn:constructor:0",
+      "id": "implementation:OrdersModule:class:OrdersService:dependsOn:constructor:class:OrdersRepository",
       "kind": "dependsOn",
       "from": "implementation:OrdersModule:class:OrdersService",
       "to": "service:OrdersModule:class:OrdersRepository",
@@ -481,13 +479,12 @@
         "optional": false,
         "collection": false,
         "parameter": "repository",
-        "position": 0,
         "token": "class:OrdersRepository"
       },
       "confidence": "authoritative"
     },
     {
-      "id": "implementation:OrdersModule:class:OrdersService:dependsOn:constructor:1",
+      "id": "implementation:OrdersModule:class:OrdersService:dependsOn:constructor:class:PaymentGateway",
       "kind": "dependsOn",
       "from": "implementation:OrdersModule:class:OrdersService",
       "to": "service:PaymentsModule:class:PaymentGateway",
@@ -497,13 +494,12 @@
         "optional": false,
         "collection": false,
         "parameter": "payments",
-        "position": 1,
         "token": "class:PaymentGateway"
       },
       "confidence": "authoritative"
     },
     {
-      "id": "implementation:OrdersModule:class:OrdersService:dependsOn:constructor:2",
+      "id": "implementation:OrdersModule:class:OrdersService:dependsOn:constructor:symbol:clock",
       "kind": "dependsOn",
       "from": "implementation:OrdersModule:class:OrdersService",
       "to": "service:OrdersModule:symbol:clock",
@@ -513,7 +509,6 @@
         "optional": false,
         "collection": false,
         "parameter": "clock",
-        "position": 2,
         "token": "symbol:clock"
       },
       "confidence": "authoritative"
@@ -534,7 +529,7 @@
       "confidence": "authoritative"
     },
     {
-      "id": "implementation:PaymentsModule:class:PaymentGateway:dependsOn:constructor:0",
+      "id": "implementation:PaymentsModule:class:PaymentGateway:dependsOn:constructor:string:APP_CONFIG",
       "kind": "dependsOn",
       "from": "implementation:PaymentsModule:class:PaymentGateway",
       "to": "service:ConfigModule:string:APP_CONFIG",
@@ -544,7 +539,6 @@
         "optional": false,
         "collection": false,
         "parameter": "config",
-        "position": 0,
         "token": "string:APP_CONFIG"
       },
       "confidence": "authoritative"

@@ -3,6 +3,7 @@ import {
   codeStatisticsControlsFor,
   codeStatisticsOptions,
   categoryPalette,
+  drawnSize,
   sharedScale,
   humanizeKind,
   languageCategory,
@@ -14,6 +15,7 @@ import {
   StatusNotice,
   useFrameFill,
   useFrameSizing,
+  useDrawnPart,
   useLegend,
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
@@ -28,9 +30,8 @@ import {amount, composition, compositionSeries, languageSeries, type Series} fro
 import {ShareChart} from './share.js'
 import {StatisticsTable, statisticsTableControls} from './table.js'
 import {DiffShareChart} from './share-diff.js'
-
-/** Rows drawn at once; the host's table presents the complete model. */
-export const statisticsRowLimit = 24
+import {statisticsRowLimit} from './constants.js'
+export {statisticsRowLimit} from './constants.js'
 
 /** Diff mode draws one static frame: every language of either revision at its After count, fully present. */
 const settled: StatisticsMotion = {size: 1, opacity: 1, mix: 1, local: 1}
@@ -145,6 +146,10 @@ export function CodeStatisticsRenderer(props: RendererProps<typeof accepts>) {
   const share = chart === 'share' && shown.length > 0
   const fills = useFrameSizing() !== 'content' && share
   const panel = useRef<HTMLDivElement>(null)
+  // A chart draws each series it shows once, as a slice or bar with its row of values, unless the series is wholly faded
+  // out (a language the revision shown doesn't have); a table's rows report themselves.
+  const drawnSeries = shown.filter(item => item.presence > 0)
+  useDrawnPart(chart !== 'table' && shown.length > 0 ? drawnSize(drawnSeries) : undefined)
 
   return (
     <div className="statistics-view pk-stage" style={columns} data-diff-highlighting={comparing} data-fills={fills ? '' : undefined}>

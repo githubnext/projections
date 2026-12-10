@@ -110,13 +110,57 @@ export function resourceType(entity: Entity): {text: string; identifier: boolean
 /** How plans write a value that is known only after apply. */
 const unknownValue = '(known after apply)'
 
-/** A changed resource's attribute changes (`data.values`), verbatim, for its diff card. */
+/**
+ * The infrastructure vocabulary's fields that describe a plan for a resource rather than the resource
+ * (docs/models/infrastructure-model.md): the planned action and what it entails, which the card's status words
+ * (`Replace, create first`, `Import`), the order of its attribute lines (`replacePaths`) or the attributes themselves
+ * (ARM's `changedProperties`) already say. `values` is listed attribute by attribute instead.
+ */
+const planFields = [
+  'action',
+  'replaceOrder',
+  'replaceReason',
+  'replacePaths',
+  'changedProperties',
+  'importing',
+  'unsupportedReason',
+  'values',
+]
+
+/**
+ * The fields that say which resource a card is: its `address` (Terraform's `module.network.aws_subnet.private`, ARM's
+ * resource ID), which its label, kind line and boundary already draw. One that changes is a move, which the card's
+ * `Moved` word and its old and new label say.
+ */
+const identityFields = ['address']
+
+/**
+ * The top-level fields that repeat an attribute of the same name, in either revision: `terraform-modules` copies a
+ * module call's `source` and `version` out of `values`, unquoted. The attribute's own line says their change.
+ */
+function attributeAliases(row: EntityChange<Entity>): string[] {
+  const keys = [row.before, row.after].flatMap(entity => {
+    const values = entity?.data?.values
+    return typeof values === 'object' && values !== null && !Array.isArray(values) ? Object.keys(values) : []
+  })
+  return [...new Set(keys)]
+}
+
+/**
+ * A changed resource's changes, verbatim, for its diff card: its attributes (`data.values`), then each other data field
+ * of its own that changed (a `count` or `destination` an extractor keeps at the top of `data`), by
+ * name; never the plan's own fields (`planFields`), its identity (`identityFields`) or a copy of an attribute
+ * (`attributeAliases`). When only the planned action changed between two plans, that.
+ */
 export function attributeChanges(row: EntityChange<Entity>): FieldLine[] {
   // What forces a replacement comes first, then values the plan knows, then ones known only after apply.
   const forcing = row.after?.data?.replacePaths
   const first = new Set(Array.isArray(forcing) ? forcing.map(String) : [])
   const rank = (line: FieldLine) => (first.has(line.key) ? 0 : line.after === unknownValue ? 2 : 1)
-  const lines = fieldLines(row, {object: 'values'}).toSorted((a, b) => rank(a) - rank(b))
+  const lines = [
+    ...fieldLines(row, {object: 'values'}).toSorted((a, b) => rank(a) - rank(b)),
+    ...fieldLines(row, {exclude: [...planFields, ...identityFields, ...attributeAliases(row)]}),
+  ]
   // Between two plans, the action planned for it can change alone (`update` → `replace`): then it is what changed.
   const actions = [plannedAction(row.before), plannedAction(row.after)]
   if (lines.length || !row.before || !row.after || actions[0] === actions[1]) return lines

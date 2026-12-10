@@ -10,7 +10,7 @@ use super::{
 };
 use crate::artifact;
 
-const WORKING_TREE: &str = "working-tree";
+pub(super) const WORKING_TREE: &str = "working-tree";
 
 /// Comparison notices naming the submodules and special entries neither
 /// extraction saw, and the paths this platform couldn't write, when there are

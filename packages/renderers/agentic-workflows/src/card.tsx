@@ -1,10 +1,11 @@
-import {classifyChange, isChanged} from '@githubnext/projections-renderer-kit'
+import {classifyChange, isChanged, isDrawn} from '@githubnext/projections-renderer-kit'
 import {EntityCard, Icon, Prose, ValueChange, ValueList, type ValueItem} from '@githubnext/projections-renderer-kit/react'
 import type {ReactNode} from 'react'
 import {dataOf} from './sections.js'
 import {asText, facts, lockText, messagesOf} from './facts.js'
 import type {Direction, Entry, Section, Side, WorkflowItem} from './model.js'
 import type {Frame} from './frame.js'
+import {inlineChange} from './constants.js'
 
 /** Sections every card shows, even empty: what a reviewer always asks of an agent. */
 const always = new Set(['triggers', 'network', 'outputs'])
@@ -16,7 +17,7 @@ const directionWords: Record<Direction, string> = {widened: 'Widened', narrowed:
  * the end of the section's title line, out of the flow, so they never move anything.
  */
 function Directions({directions, strength}: {directions: readonly Direction[]; strength: number}) {
-  if (!directions.length || strength <= 0.01) return null
+  if (!directions.length || !isDrawn(strength)) return null
   return (
     <span className="aw-directions">
       {directions.map(direction => (
@@ -36,9 +37,6 @@ function Directions({directions, strength}: {directions: readonly Direction[]; s
 }
 
 /** An entry's text as one run, so its words and code spans wrap together. */
-/** The longest old and new text, together, that reads as one old → new line; longer ones read as two lines. */
-const inlineChange = 48
-
 const Words = ({children}: {children: string}) => (
   <span className="aw-words">
     <Prose>{children}</Prose>

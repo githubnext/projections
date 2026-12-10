@@ -2,7 +2,7 @@ use anyhow::{Context, Result};
 use clap::{CommandFactory, Parser, Subcommand};
 use projections_cli::commands::{
     self, Adopt, Bookmark, Cache, Canvas, Check, Compare, Doctor, Enforce, Explore, Extractor, Init, List, Mcp, Prepare, PullRequest,
-    Reported, Serve, Show, Validate, View, Workspace, output,
+    Reported, Serve, Show, Tokens, Validate, View, Workspace, output,
 };
 use projections_cli::{assets, diagnostics, help_text, scaffold};
 use std::{
@@ -122,6 +122,8 @@ enum Commands {
     Extractor(Extractor),
     /// Validate a saved extraction, comparison or scenarios document
     Validate(Validate),
+    /// Estimate how many tokens a language model counts in a text
+    Tokens(Tokens),
     /// Help for a command, or a topic: `projections help authoring`, `projections help agents [NAME]`
     Help {
         /// A command, `authoring` for the guide to building a projection, or `agents [NAME]` for the prompts a coding
@@ -207,6 +209,7 @@ fn wants_json(command: &Commands) -> bool {
         Commands::Adopt(args) => args.json,
         Commands::Publish(_) => false,
         Commands::Validate(args) => args.json,
+        Commands::Tokens(args) => args.json,
         Commands::Bookmark(Bookmark::List { json, .. }) | Commands::Extractor(Extractor::List { json } | Extractor::View { json, .. }) => {
             *json
         }
@@ -314,6 +317,7 @@ async fn run(directory: &Path, command: Commands) -> Result<()> {
         Commands::Pr(args) => commands::pull_request(directory, args),
         Commands::Extractor(command) => commands::extractor(command),
         Commands::Validate(args) => commands::validate(args),
+        Commands::Tokens(args) => commands::tokens(directory, args),
         Commands::Help { topic, all } => help(&topic, all),
         Commands::Licenses => {
             let licenses = assets::licenses().context(

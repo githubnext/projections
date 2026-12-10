@@ -229,8 +229,9 @@ fn failed_cells_keep_the_end_of_the_extractors_stderr() {
     let cells = vec![json!({"projection": "api", "before": "a0", "after": "a1", "status": "failed",
         "error": "Extractor api exited with exit status: 1", "stderr": "one\ntwo\nthree\nfour\nfive\nsix\nTypeError: x is undefined"})];
     let text = super::text(&[change], &rows, &cells, None);
-    // The reason ends the summary line, the lines before it under it.
-    assert!(text.contains("  api: failed 1/1: TypeError: x is undefined\n"), "{text}");
+    // The reason ends the summary line, the lines before it under it; its only extraction failed, so it is blocked.
+    assert!(text.contains("  api: blocked: TypeError: x is undefined\n"), "{text}");
+    assert!(text.contains("    its only extraction failed, so it can't run here"), "{text}");
     assert!(text.contains("      six\n") && !text.contains("      TypeError"), "{text}");
     assert!(!text.contains("      two\n"), "only the last lines: {text}");
 }
@@ -474,8 +475,9 @@ fn a_projection_that_failed_reads_as_failed_never_quiet_or_unknown() {
         (partial.signal, partial.failed_text()),
         (Signal::Partial, "failed 13/20".to_owned())
     );
+    // Failed on all 20, every extraction it made: blocked, not a signal.
     let failed = super::signal::tally("schema", &cells, None);
-    assert_eq!((failed.signal, failed.failed_text()), (Signal::Failed, "failed 20/20".to_owned()));
+    assert_eq!((failed.signal, failed.failed_text()), (Signal::Blocked, "failed 20/20".to_owned()));
     assert_eq!(super::signal::tally("deps", &cells, None).signal, Signal::Partial);
     let rows = ["routes", "schema", "deps"].map(|id| json!({"projection": id, "status": "ready"}));
     let text = super::text(&changes, &rows, &cells, None);
@@ -484,16 +486,19 @@ fn a_projection_that_failed_reads_as_failed_never_quiet_or_unknown() {
         "{text}"
     );
     assert!(text.contains("    failed on 13 of 20 changes, so it isn't judged"), "{text}");
+    assert!(text.contains("  schema: blocked: Extractor exited with exit status: 1\n"), "{text}");
     assert!(
-        text.contains("  schema: failed 20/20: Extractor exited with exit status: 1\n"),
+        text.contains("    every one of its 20 extractions failed, so it can't run here as defined"),
         "{text}"
     );
-    assert!(text.contains("    failed on every one of these 20 changes"), "{text}");
     assert!(
         text.contains("Failed on some changes, so not judged: deps (failed 1/20), routes (failed 13/20).\n"),
         "{text}"
     );
-    assert!(text.contains("Failed on every change: schema (failed 20/20).\n"), "{text}");
+    assert!(
+        text.contains("Blocked (every extraction failed, so they can't run here as defined; adopt skips them): schema.\n"),
+        "{text}"
+    );
     for wrong in ["quiet", "unknown", "Never changed", "Worth a look", "None of these singles out"] {
         assert!(!text.contains(wrong), "{wrong}: {text}");
     }
@@ -757,6 +762,79 @@ fn an_action_bump_only_moves_versions() {
     assert!(!versions(json!({"name": "argo1.2"}), json!({"name": "algo1.2"})));
 }
 
+#[test]
+fn a_bump_that_unifies_or_splits_an_actions_refs_only_moves_versions() {
+    use super::versions::version_only;
+    // As github-actions-jobs tallies a job's steps: one entry per action and ref, in order of first use.
+    let document = |actions: &[(&str, &str, u64)]| {
+        let actions: Vec<_> = actions
+            .iter()
+            .map(|(action, reference, count)| json!({"action": action, "count": count, "ref": reference}))
+            .collect();
+        json!({"extraction": {"entities": [
+            {"id": "job:build", "kind": "job", "label": "build", "data": {"steps": {"actions": actions, "run": 2, "total": 5}}},
+        ], "relationships": []}})
+    };
+    let job = compared(&[("entities", "job:build", "modified")]);
+    let actions = |before: &serde_json::Value, after: &serde_json::Value| version_only(ACTIONS, &job, before, after);
+    let mixed = document(&[
+        ("actions/cache", "v5", 1),
+        ("actions/checkout", "v4", 1),
+        ("actions/cache", "v6", 1),
+    ]);
+    let unified = document(&[("actions/cache", "v6", 2), ("actions/checkout", "v4", 1)]);
+    assert!(actions(&mixed, &unified));
+    assert!(actions(&unified, &mixed));
+    let pinned = document(&[
+        ("actions/cache", "0057852bfaa89a56745cba8c7296529d2fc39830", 1),
+        ("actions/checkout", "v5", 1),
+        ("actions/cache", "v6", 1),
+    ]);
+    assert!(actions(&unified, &pinned));
+    // A use added or dropped, another action, or the actions in another order is a real change.
+    assert!(!actions(
+        &mixed,
+        &document(&[("actions/cache", "v6", 3), ("actions/checkout", "v4", 1)])
+    ));
+    assert!(!actions(
+        &mixed,
+        &document(&[("actions/cache", "v6", 1), ("actions/checkout", "v4", 1)])
+    ));
+    assert!(!actions(
+        &mixed,
+        &document(&[
+            ("actions/cache", "v6", 1),
+            ("actions/checkout", "v4", 1),
+            ("actions/upload-artifact", "v4", 1)
+        ])
+    ));
+    assert!(!actions(
+        &mixed,
+        &document(&[("actions/checkout", "v4", 1), ("actions/cache", "v6", 2)])
+    ));
+    // Moving an action's entries without moving its refs is a real change, even beside a bump of another action.
+    let reordered = |checkout: &str| {
+        document(&[
+            ("actions/cache", "v5", 1),
+            ("actions/cache", "v6", 1),
+            ("actions/checkout", checkout, 1),
+        ])
+    };
+    assert!(!actions(&mixed, &reordered("v4")));
+    assert!(!actions(&mixed, &reordered("v5")));
+    // Only entries with a version of their own regroup: a matrix's values that count something don't.
+    let matrix = |workers: serde_json::Value| {
+        json!({"extraction": {"entities": [
+            {"id": "job:build", "kind": "job", "label": "build",
+             "data": {"matrix": {"dimensions": {"os": "${{ inputs.os }}", "workers": workers}}}},
+        ], "relationships": []}})
+    };
+    assert!(!actions(
+        &matrix(json!([{"count": 1}, {"count": 2}])),
+        &matrix(json!([{"count": 3}]))
+    ));
+}
+
 /// A Node workspace's dependency graph, as workspace-dependencies extracts it: the workspace `web` (at
 /// `version`) declares `a`, which pulls in `b` at `transitive`, and `b` pulls in each of `extra`.
 fn graph(version: &str, transitive: &str, extra: &[&str]) -> serde_json::Value {
@@ -883,6 +961,193 @@ fn a_requirement_that_gains_or_loses_a_bound_only_moves_versions() {
     assert!(!versions("~> 0.1", "*"));
     assert!(!versions(">= 0.1.14", "workspace:>= 0.1.14"));
     assert!(!versions("~> 0.1", "~> 0.1, path: ../widget"));
+}
+
+#[test]
+fn a_requirement_declared_for_the_first_time_only_gains_a_bound() {
+    use super::versions::version_only;
+    // As bundler-dependencies extracts i18n-tasks 1.1.2 to 1.2.1 (mastodon #41665): its lockfile entry's `prism`
+    // became `prism (>= 0.28)`, so the dependency gained a `version` and a label where it had neither.
+    let requirement = |data: serde_json::Value, label: Option<&str>| {
+        let mut edge = json!({"id": "depends-on:package%3Ai18n-tasks:package%3Aprism", "kind": "depends-on",
+                              "from": "package:i18n-tasks", "to": "package:prism", "data": data});
+        if let Some(label) = label {
+            edge["label"] = json!(label);
+        }
+        json!({"extraction": {"entities": [
+            {"id": "project-root", "kind": "project", "label": "Gemfile", "data": {}},
+        ], "relationships": [edge]}})
+    };
+    let edge = compared(&[("relationships", "depends-on:package%3Ai18n-tasks:package%3Aprism", "modified")]);
+    let versions = |before: &serde_json::Value, after: &serde_json::Value| version_only(DEPENDENCIES, &edge, before, after);
+    let unbounded = requirement(json!({}), None);
+    let bounded = requirement(json!({"version": ">= 0.28"}), Some(">= 0.28"));
+    assert!(versions(&unbounded, &bounded));
+    assert!(versions(&bounded, &unbounded));
+    // A requirement that names something other than versions, or a label of its own, is still a real change.
+    assert!(!versions(&unbounded, &requirement(json!({"version": "path: ../prism"}), None)));
+    assert!(!versions(&unbounded, &requirement(json!({"version": ">= 0.28"}), Some("prism"))));
+    // Outside a dependency graph, a version where there was none is a change.
+    let rootless = |mut document: serde_json::Value| {
+        document["extraction"]["entities"] = json!([]);
+        document
+    };
+    assert!(!versions(&rootless(unbounded), &rootless(bounded)));
+}
+
+#[test]
+fn a_direct_dependencys_major_upgrade_is_a_real_change() {
+    use super::versions::version_only;
+    // As nuget-dependencies extracts TMDbLib 3.0.0 to 4.0.0 (jellyfin #18566): a framework declares TMDbLib, which
+    // needed Newtonsoft.Json until its new major version.
+    let nuget = |tmdblib: &str, newtonsoft: &str, edge: bool| {
+        let mut relationships = vec![
+            json!({"id": "direct:net9.0:tmdblib", "kind": "direct-dependency", "from": "framework:net9.0", "to": "package:tmdblib",
+                   "data": {"version": tmdblib}}),
+            json!({"id": "resolved:net9.0:newtonsoft.json", "kind": "resolved", "from": "framework:net9.0",
+                   "to": "package:newtonsoft.json", "data": {}}),
+        ];
+        if edge {
+            relationships.push(
+                json!({"id": "depends-on:tmdblib:newtonsoft.json", "kind": "depends-on", "from": "package:tmdblib",
+                                      "to": "package:newtonsoft.json", "data": {"version": ">= 12.0.0"}}),
+            );
+        }
+        json!({"extraction": {"entities": [
+            {"id": "framework:net9.0", "kind": "target-framework", "label": "net9.0", "data": {}},
+            {"id": "package:tmdblib", "kind": "package", "label": "TMDbLib", "data": {"version": tmdblib}},
+            {"id": "package:newtonsoft.json", "kind": "package", "label": "Newtonsoft.Json", "data": {"version": newtonsoft}},
+        ], "relationships": relationships}})
+    };
+    let upgrade = compared(&[
+        ("entities", "package:tmdblib", "modified"),
+        ("relationships", "direct:net9.0:tmdblib", "modified"),
+        ("relationships", "depends-on:tmdblib:newtonsoft.json", "removed"),
+    ]);
+    let versions = |changes: &serde_json::Value, before: &serde_json::Value, after: &serde_json::Value| {
+        version_only(DEPENDENCIES, changes, before, after)
+    };
+    assert!(!versions(
+        &upgrade,
+        &nuget("3.0.0", "13.0.1", true),
+        &nuget("4.0.0", "13.0.1", false)
+    ));
+    // A patch or minor bump stays version-only, though its lockfile drops a transitive edge.
+    assert!(versions(
+        &upgrade,
+        &nuget("3.0.0", "13.0.1", true),
+        &nuget("3.1.0", "13.0.1", false)
+    ));
+    // Below 1.0, a minor bump is a major one; a patch isn't.
+    assert!(!versions(
+        &upgrade,
+        &nuget("0.3.1", "13.0.1", true),
+        &nuget("0.4.0", "13.0.1", false)
+    ));
+    assert!(versions(
+        &upgrade,
+        &nuget("0.3.1", "13.0.1", true),
+        &nuget("0.3.2", "13.0.1", false)
+    ));
+    // A transitive package's major upgrade is lockfile churn.
+    let transitive = compared(&[("entities", "package:newtonsoft.json", "modified")]);
+    assert!(versions(
+        &transitive,
+        &nuget("3.0.0", "12.0.3", true),
+        &nuget("3.0.0", "13.0.1", true)
+    ));
+    // A commit has no major version, so moving from one to another is still a bump.
+    let pinned = |commit: &str| nuget(commit, "13.0.1", true);
+    let declared = compared(&[("entities", "package:tmdblib", "modified")]);
+    assert!(versions(&declared, &pinned(&"1".repeat(40)), &pinned(&"2".repeat(40))));
+
+    // Go's `// indirect` requirement, though drawn from the module that lists it, is transitive.
+    let go = |version: &str| {
+        json!({"extraction": {"entities": [
+            {"id": "module:app", "kind": "module", "label": "app", "data": {"workspaceMember": true}},
+            {"id": "module:golang.org/x/sys", "kind": "module", "label": "golang.org/x/sys", "data": {"version": version}},
+        ], "relationships": [
+            {"id": "require:app:sys", "kind": "requires", "from": "module:app", "to": "module:golang.org/x/sys",
+             "data": {"version": version, "indirect": true}},
+        ]}})
+    };
+    let sys = compared(&[
+        ("entities", "module:golang.org/x/sys", "modified"),
+        ("relationships", "require:app:sys", "modified"),
+    ]);
+    assert!(versions(&sys, &go("v0.31.0"), &go("v0.32.0")));
+    // A package a Swift manifest declares that no target uses is direct, unless marked transitive.
+    let swift = |requirement: &str, version: &str, transitive: bool| {
+        json!({"extraction": {"entities": [
+            {"id": "target:App", "kind": "target", "label": "App", "data": {}},
+            {"id": "unused", "kind": "external-package", "label": "unused",
+             "data": {"requirement": requirement, "version": version, "transitive": transitive}},
+        ], "relationships": []}})
+    };
+    let unused = compared(&[("entities", "unused", "modified")]);
+    let swift_versions =
+        |before: &serde_json::Value, after: &serde_json::Value| version_only(&["version", "requirement"], &unused, before, after);
+    assert!(!swift_versions(
+        &swift("1.0.0..<2.0.0", "1.4.0", false),
+        &swift("2.0.0..<3.0.0", "2.0.0", false)
+    ));
+    assert!(swift_versions(
+        &swift("1.0.0..<2.0.0", "1.4.0", true),
+        &swift("2.0.0..<3.0.0", "2.0.0", true)
+    ));
+    // Xcode's per-project pins: one project's direct pin moving to another major counts.
+    let xcode = |app: &str| {
+        json!({"extraction": {"entities": [
+            {"id": "project:App", "kind": "project", "label": "App", "data": {}},
+            {"id": "package:kit", "kind": "external-package", "label": "kit",
+             "data": {"requirement": "1.0.0..<3.0.0", "resolved": {"App": app, "Widget": "1.0.0"}}},
+        ], "relationships": [
+            {"id": "uses:App:kit", "kind": "uses", "from": "project:App", "to": "package:kit", "data": {}},
+        ]}})
+    };
+    let kit = compared(&[("entities", "package:kit", "modified")]);
+    let pins =
+        |before: &serde_json::Value, after: &serde_json::Value| version_only(&["version", "requirement", "resolved"], &kit, before, after);
+    assert!(!pins(&xcode("1.2.0"), &xcode("2.0.0")));
+    assert!(pins(&xcode("1.2.0"), &xcode("1.3.0")));
+}
+
+#[test]
+fn a_public_api_constant_that_only_moves_a_version_is_version_only() {
+    use super::versions::version_only;
+    // As go-public-api extracts a constant: its signature restates its value, which `value` holds exactly.
+    let constant = |value: &str, shown: &str| {
+        json!({"extraction": {"entities": [
+            {"id": "go:dagger.io/dagger/engineconn.CLIVersion", "kind": "constant", "label": "CLIVersion",
+             "data": {"signature": format!("const CLIVersion untyped string = {shown}"),
+                      "contract": {"kind": "constant", "facts": {"type": "untyped string", "value": value}}}},
+        ], "relationships": []}})
+    };
+    let exact = |value: &str| constant(value, value);
+    let change = compared(&[("entities", "go:dagger.io/dagger/engineconn.CLIVersion", "modified")]);
+    let versions = |before: &serde_json::Value, after: &serde_json::Value| version_only(&["value"], &change, before, after);
+    assert!(versions(&exact("\"v0.19.3\""), &exact("\"v0.19.4\"")));
+    // An image reference's tag and digest, which Go shows shortened in the signature once it's long.
+    let image = |tag: &str, digest: char| format!("\"registry.dagger.io/engine:{tag}@sha256:{}\"", digest.to_string().repeat(64));
+    let shortened = |value: &str| format!("{}...", value.chars().take(69).collect::<String>());
+    let (old, new) = (image("v0.19.3", 'a'), image("v0.19.4", 'b'));
+    assert!(versions(&constant(&old, &shortened(&old)), &constant(&new, &shortened(&new))));
+    // Any other value is a real change, and so is anything else about the constant.
+    assert!(!versions(&exact("3"), &exact("5")));
+    assert!(!versions(&exact("\"stable\""), &exact("\"beta\"")));
+    // As typescript-public-api extracts one: its literal type restates its value too.
+    let typescript = |value: &str| {
+        json!({"extraction": {"entities": [
+            {"id": "go:dagger.io/dagger/engineconn.CLIVersion", "kind": "variable", "label": "VERSION",
+             "data": {"signature": format!("VERSION: {value}"),
+                      "contract": {"term": "variable", "type": {"text": value}, "value": value}}},
+        ], "relationships": []}})
+    };
+    assert!(versions(&typescript("\"1.2.3\""), &typescript("\"1.2.4\"")));
+    assert!(!versions(&typescript("\"fast\""), &typescript("\"slow\"")));
+    let mut retyped = exact("\"v0.19.4\"");
+    retyped["extraction"]["entities"][0]["data"]["contract"]["facts"]["type"] = json!("string");
+    assert!(!versions(&exact("\"v0.19.3\""), &retyped));
 }
 
 #[test]
@@ -1472,6 +1737,57 @@ fn results_adopt_adds_come_first_and_never_outgrow_one_sweep() {
 }
 
 #[test]
+fn a_sample_takes_peoples_changes_before_bots_and_bots_fill_the_rest() {
+    use super::sample::{Sampling, Touched, pool};
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let git = repository(root);
+    let release = "--author=github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>";
+    // Oldest first: a person's change, a release bot's version bumps either side of another person's, and a
+    // Dependabot pull request a maintainer merged, which is still the bot's.
+    git(&["commit", "-q", "--allow-empty", "-m", "Reshape the schema (#1)"]);
+    git(&["commit", "-q", "--allow-empty", release, "-m", "chore: release v11.36.0"]);
+    git(&["checkout", "-q", "-b", "dependabot/npm_and_yarn/zod-3.24.0"]);
+    let dependabot = "--author=dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>";
+    git(&["commit", "-q", "--allow-empty", dependabot, "-m", "Bump zod from 3.23.0 to 3.24.0"]);
+    git(&["checkout", "-q", "main"]);
+    let merged = "Merge pull request #3 from acme/dependabot/npm_and_yarn/zod-3.24.0";
+    git(&["merge", "-q", "--no-ff", "dependabot/npm_and_yarn/zod-3.24.0", "-m", merged]);
+    git(&["commit", "-q", "--allow-empty", "-m", "Add the routes (#4)"]);
+    git(&["commit", "-q", "--allow-empty", release, "-m", "chore: release v11.36.1"]);
+    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    let pool = pool(&runner, root, 20, None).unwrap();
+    // Newest first: the release, the routes, the merge, the release, the schema.
+    assert_eq!(pool.bots, [true, false, true, true, false]);
+    let every = |id: &str| {
+        let hits = vec![true; pool.commits.len()];
+        (
+            id.to_owned(),
+            Touched {
+                hits,
+                ..Default::default()
+            },
+        )
+    };
+    let touched = std::collections::HashMap::from([every("api")]);
+    let people = [pool.commits[1].clone(), pool.commits[4].clone()];
+    // Evenly spread, two slots took the newest and the oldest, a release among them; now both people's changes.
+    assert_eq!(Sampling::new(&pool, &touched, 2).samples["api"].commits, people);
+    // Bots' changes fill the slots people's leave, spread across theirs, newest first as the pool is.
+    let filled = Sampling::new(&pool, &touched, 4).samples["api"].commits.clone();
+    let expected: Vec<String> = [0, 1, 3, 4].map(|index| pool.commits[index].clone()).to_vec();
+    assert_eq!(filled, expected);
+    // A projection only bots' changes touch still samples theirs.
+    let bots_only = Touched {
+        hits: pool.bots.clone(),
+        ..Default::default()
+    };
+    let touched = std::collections::HashMap::from([("dependencies".to_owned(), bots_only)]);
+    let sampled = Sampling::new(&pool, &touched, 2).samples["dependencies"].commits.clone();
+    assert_eq!(sampled, [pool.commits[0].clone(), pool.commits[3].clone()]);
+}
+
+#[test]
 fn each_projection_samples_the_changes_that_touch_it_and_is_judged_by_both_rates() {
     use super::sample::{Pool, Sampling, Touch};
     use super::signal::{Signal, tally};
@@ -1480,8 +1796,13 @@ fn each_projection_samples_the_changes_that_touch_it_and_is_judged_by_both_rates
         commits: commits.clone(),
         files: vec![Vec::new(); 10],
         held: 10,
+        bots: Vec::new(),
     };
-    let touched = |hits: Vec<bool>| super::sample::Touched { hits, hinted: false };
+    let touched = |hits: Vec<bool>| super::sample::Touched {
+        hits,
+        hinted: false,
+        reachable: Vec::new(),
+    };
     let touched = std::collections::HashMap::from([
         ("busy".to_owned(), touched(vec![true; 10])),
         ("some".to_owned(), touched((0..10).map(|index| index % 3 == 0).collect())),
@@ -1572,7 +1893,7 @@ fn a_projection_none_of_whose_changes_could_be_judged_is_unknown_never_quiet() {
 }
 
 #[test]
-fn a_projection_reads_its_scope_else_its_relevance_hints_else_anywhere() {
+fn a_projection_reads_its_relevance_hints_else_its_scope_else_its_default_hints_else_anywhere() {
     use super::footprint::{Footprint, footprint};
     let definition = |extractor: serde_json::Value, inputs: serde_json::Value| json!({"id": "x", "extractor": extractor, "inputs": inputs});
     let builtin = |extractor: &str, inputs: serde_json::Value| definition(json!(extractor), inputs);
@@ -1631,6 +1952,18 @@ fn a_projection_reads_its_scope_else_its_relevance_hints_else_anywhere() {
     assert_eq!(
         touching(&builtin("mix-dependencies", json!({})), &elixir),
         ["mix.exs", "mix.lock", "apps/web/mix.exs"]
+    );
+    // PHP: every Composer manifest and lockfile, a monorepo's packages' too, not the application's code.
+    let php = [
+        "composer.json",
+        "composer.lock",
+        "packages/billing/composer.json",
+        "src/Kernel.php",
+        "phpunit.xml",
+    ];
+    assert_eq!(
+        touching(&builtin("composer-dependencies", json!({})), &php),
+        ["composer.json", "composer.lock", "packages/billing/composer.json"]
     );
     assert_eq!(
         touching(&builtin("ecto-schema", json!({})), &elixir),
@@ -1742,13 +2075,47 @@ fn a_projection_reads_its_scope_else_its_relevance_hints_else_anywhere() {
     let mut schema = builtin("rails-schema", json!({"schema": "db/schema.rb"}));
     schema["relevance"] = json!(["db", "app/models/*.rb"]);
     assert_eq!(touching(&schema, &rails), ["db/schema.rb", "app/models/user.rb"]);
-    // Scope still wins over hints.
+    // A definition's own hints steer its sample even with a scope, which bounds what it can read: lobsters'
+    // `user-lifecycle` reads all of `app` and `lib`, but changes with its model and login controller.
+    let mut lifecycle = definition(json!({"command": ["ruby", "extract.rb"]}), json!({}));
+    lifecycle["execution"] = json!({"scope": ["app", "lib"]});
+    lifecycle["relevance"] = json!(["app/models/user.rb", "app/controllers/login_controller.rb"]);
+    let hinted = footprint(&lifecycle);
+    assert!(matches!(hinted, Footprint::Hints(_, Some(ref scope)) if scope == &["app", "lib"]));
+    assert_eq!(
+        touching(&lifecycle, &["app/models/user.rb", "app/models/post.rb", "README.md"]),
+        ["app/models/user.rb"]
+    );
+    // Its sample outside the hints is drawn from the changes its scope can see.
+    assert!(hinted.reachable(&["app/models/post.rb".to_owned()]));
+    assert!(!hinted.reachable(&["README.md".to_owned()]));
+    // A built-in's default hints don't: its scope comes first.
+    schema.as_object_mut().unwrap().remove("relevance");
     schema["execution"] = json!({"scope": ["db/schema.rb"]});
     assert!(matches!(footprint(&schema), Footprint::Scope(_)));
+    // A scope's globs are matched as they name files or directories, a new one included.
+    let mut gradle = definition(json!({"command": ["./extract"]}), json!({}));
+    gradle["execution"] = json!({"scope": ["settings.gradle.kts", "**/build.gradle.kts", "packages/**/tasker/trigger"]});
+    assert_eq!(
+        touching(
+            &gradle,
+            &[
+                "settings.gradle.kts",
+                "feature/new/build.gradle.kts",
+                "feature/new/src/A.kt",
+                "packages/mail/tasker/trigger/run.ts"
+            ]
+        ),
+        [
+            "settings.gradle.kts",
+            "feature/new/build.gradle.kts",
+            "packages/mail/tasker/trigger/run.ts"
+        ]
+    );
     // Hints that all leave the repository still hint, and no change in it touches them.
     let mut beyond = builtin("go-dependencies", json!({}));
     beyond["relevance"] = json!(["../shared/**"]);
-    assert!(matches!(footprint(&beyond), Footprint::Hints(_)));
+    assert!(matches!(footprint(&beyond), Footprint::Hints(..)));
     assert!(touching(&beyond, &["go.mod", "shared/a.go"]).is_empty());
     // What inputs name is matched as they mean it: a literal `[id]` directory, an SDK glob's `[` and `{`.
     let routes = ["src/app/[id]/page.tsx", "src/app/i/page.tsx", "lib/{a}/x.rs"];
@@ -1848,6 +2215,7 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
         commits: commits.clone(),
         files: vec![Vec::new(); 30],
         held: 30,
+        bots: Vec::new(),
     };
     let hits: Vec<bool> = (0..30).map(|index| index % 3 == 0).collect();
     let touched = std::collections::HashMap::from([
@@ -1856,14 +2224,32 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
             Touched {
                 hits: hits.clone(),
                 hinted: true,
+                reachable: Vec::new(),
             },
         ),
-        ("scoped".to_owned(), Touched { hits, hinted: false }),
+        (
+            "scoped".to_owned(),
+            Touched {
+                hits,
+                hinted: false,
+                reachable: Vec::new(),
+            },
+        ),
         (
             "missed".to_owned(),
             Touched {
                 hits: vec![false; 30],
                 hinted: true,
+                reachable: Vec::new(),
+            },
+        ),
+        (
+            // Hinted within a scope only the last change touches besides its hints.
+            "bounded".to_owned(),
+            Touched {
+                hits: vec![false; 30],
+                hinted: true,
+                reachable: (0..30).map(|index| index == 29).collect(),
             },
         ),
     ]);
@@ -1884,6 +2270,8 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
     assert_eq!(sampling.samples["scoped"].commits.len(), 5);
     // Touching no change, a hinted projection still checks its hints on some.
     assert_eq!(sampling.samples["missed"].commits.len(), 1);
+    // Within a scope, only from the changes it can see.
+    assert_eq!(sampling.samples["bounded"].commits, [commits[29].clone()]);
     // The changes outside its hints are one for every ten it sampled, not for every ten it might have: with --last
     // 100, the 10 that touch it take one, and the one that touches none of them still one.
     let wide = Sampling::new(&pool, &touched, 100);
@@ -1959,17 +2347,54 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
         advice.contains("Changed only outside their relevance hints (widen them and sweep again): p.") && !advice.contains("Never changed"),
         "{advice}"
     );
-    // Failing on the change outside them, it checked nothing, and says so rather than that it wasn't extracted.
-    let failed = tally(
+    // Failing on the change outside them, its only extraction, it is blocked (aspire, trials#291): never ready and
+    // quiet, its row giving the first error instead of a signal.
+    let only = json!({"projection": "p", "status": "failed", "outsideHints": true,
+        "error": "Extractor typescript-public-api exited with exit status: 1",
+        "reason": "No `typescript` package is installed there. Run your package manager's install"});
+    let failed = tally("p", std::slice::from_ref(&only), Some(Touch { touching: 0, window: 30 }));
+    assert_eq!((failed.failed, failed.failed_beyond_hints, failed.signal), (0, 1, Signal::Blocked));
+    let row = super::signalled(
+        &json!({"projection": "p", "status": "ready", "sampled": 0, "touching": 0, "outsideHints": 1}),
+        Some(failed),
+        &std::collections::HashMap::new(),
+        std::slice::from_ref(&only),
+    );
+    assert_eq!(row["status"], "blocked");
+    assert_eq!(
+        row["error"],
+        "No `typescript` package is installed there. Run your package manager's install"
+    );
+    assert!(row.get("signal").is_none(), "{row}");
+    assert_eq!((row["sampled"].clone(), row["failedOutsideHints"].clone()), (json!(0), json!(1)));
+    assert_eq!(
+        super::blocked::among(&[json!({"projection": "p", "status": "ready"})], std::slice::from_ref(&only)).len(),
+        1
+    );
+    let advice = super::wording::advice(&[(&row, Some(failed))]);
+    assert!(
+        advice.contains("Blocked (every extraction failed") && !advice.contains("Never changed"),
+        "{advice}"
+    );
+    // One that ran on any change, outside its hints or not, isn't blocked.
+    let ran = tally(
         "p",
-        &[json!({"projection": "p", "status": "failed", "outsideHints": true})],
+        &[
+            only.clone(),
+            json!({"projection": "p", "status": "unchanged", "outsideHints": true}),
+        ],
         Some(Touch { touching: 0, window: 30 }),
     );
-    assert_eq!((failed.failed, failed.failed_beyond_hints, failed.signal), (0, 1, Signal::Quiet));
-    assert_eq!(
-        super::signal::note(&failed).unwrap(),
-        "none of these 30 changes touched its relevance hints, and it failed on 1 sampled outside them, which checked nothing: nothing to show unless older or other changes touch what it reads (--since sweeps more)"
-    );
+    assert_eq!(ran.signal, Signal::Quiet);
+    let partly = tally("p", &[only, json!({"projection": "p", "status": "unchanged"})], None);
+    assert_ne!(partly.signal, Signal::Blocked);
+    // Nor is one whose failures extracted a revision: comparing failed, or only the other revision's extraction did.
+    let compared = json!({"projection": "p", "status": "failed", "extracted": 2, "error": "Comparison failed"});
+    let parent = json!({"projection": "p", "status": "failed", "extracted": 1, "error": "Extractor x exited"});
+    for cell in [compared, parent] {
+        let failed = tally("p", std::slice::from_ref(&cell), None);
+        assert_eq!((failed.signal, failed.failed_but_extracted), (Signal::Failed, 1), "{cell}");
+    }
     // A span of only changes outside its hints says so.
     let missed = &sampling.samples["missed"];
     assert_eq!((missed.sampled(), missed.touching), (0, 0));
@@ -2214,4 +2639,62 @@ fn a_cells_counts_read_entities_then_relationships() {
         "12 added, 1 modified, 1 relationship added, 2 relationships removed"
     );
     assert_eq!(super::counts::text(&json!({"entities": {}, "relationships": {}})), "no changes");
+}
+
+#[test]
+#[cfg(unix)]
+fn comparing_a_change_again_holds_only_its_comparison() {
+    let (repository, persistent) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let runner = api_repository(repository.path(), persistent.path(), 3);
+    let changes = super::changes(&runner, repository.path(), 3, None).unwrap();
+    // As adopt compares the changes it draws again, one after another: each time, none of their extractions stay.
+    let cache = Cache::for_one_sweep();
+    for change in &changes {
+        super::run::comparison_with(&runner, "api", change, &cache).unwrap();
+        assert_eq!(cache.len(), 0);
+    }
+}
+
+#[test]
+fn what_the_run_borrowed_is_said_once_after_the_reason() {
+    let borrowed = "This commit's lockfiles differ from the working tree's (package-lock.json), and it used the working tree's packages.";
+    let failed = |stderr: &str| {
+        anyhow::Error::from(crate::runtime::ProcessFailure::exited(
+            "node",
+            "node exited with exit status: 1",
+            stderr,
+            false,
+        ))
+        .context(crate::runtime::Circumstance(borrowed.to_owned()))
+    };
+    // A line of stderr chosen as the reason: what the run borrowed follows it.
+    let located = super::run::failure(&failed("Loading\nsrc/a.ts:3: TS2304: Cannot find name 'x'.\n"));
+    assert_eq!(located["reason"], format!("src/a.ts:3: TS2304: Cannot find name 'x'. {borrowed}"));
+    // The runner's own reason, which says it already: once.
+    let plain = super::run::failure(&failed("cannot read the schema\n"));
+    assert_eq!(plain["reason"], plain["error"]);
+    assert_eq!(plain["reason"].as_str().unwrap().matches(borrowed).count(), 1, "{plain}");
+}
+
+#[test]
+fn kept_results_remember_blocked_candidates_until_a_sweep_tries_them_again() {
+    let failed = |id: &str| json!({"projection": id, "before": "b", "after": "a", "status": "failed", "error": "No `typescript` package"});
+    let ran = |id: &str| json!({"projection": id, "before": "b", "after": "a", "status": "unchanged"});
+    // Environmental projections have no digests, so no cells are kept; whether they were blocked is.
+    let first = super::Results::new(&[], &[failed("nuxt"), failed("kafka")]);
+    assert_eq!(first.blocked_here().keys().collect::<Vec<_>>(), ["kafka", "nuxt"]);
+    // Kept by project: the file is the repository's, and another project's `nuxt` is another candidate.
+    let mut first = first;
+    first
+        .blocked
+        .insert("apps/other".to_owned(), [("nuxt".to_owned(), "Elsewhere".to_owned())].into());
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("results.json");
+    super::results::keep_at(&path, &first).unwrap();
+    let kept = super::results::latest_at(&path).unwrap();
+    assert_eq!(kept.blocked_here()["nuxt"], "No `typescript` package");
+    // A later sweep that tried one replaces what it says of that one only, in its own project.
+    let merged = kept.with(super::Results::new(&[], &[ran("nuxt")]));
+    assert_eq!(merged.blocked_here().keys().collect::<Vec<_>>(), ["kafka"]);
+    assert_eq!(merged.blocked["apps/other"]["nuxt"], "Elsewhere");
 }

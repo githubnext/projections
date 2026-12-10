@@ -46,13 +46,16 @@
  * the fractions cancel. An engine whose trim can come out a layout unit more than `1cap` (Blink) is padded a layout
  * unit shorter still and has its box rounded up to a whole pixel with `calc-size()`.
  *
- * A fold's count (`.pk-fold-label`) and a graph notice (`.graph-notice`, its room around the line its inset) are labels
- * too, so they centre their capitals whatever the font's ascent and descent.
+ * A fold's count (`.pk-fold-label`), a graph notice (`.graph-notice`, its room around the line its inset) and a matrix
+ * cell's content (`.pk-matrix-content`, `MatrixGrid`) are labels too, so they centre their capitals whatever the font's
+ * ascent and descent. A cell's content that holds labels of its own (a renderer's `pk-label`) isn't: each of those
+ * centres its own text (matrix.css).
  */
 @supports (text-box: trim-both cap alphabetic) {
   .pk .pk-label.pk-label,
   .pk .pk-fold-label.pk-fold-label,
-  .pk .graph-notice.graph-notice {
+  .pk .graph-notice.graph-notice,
+  .pk .pk-matrix-content.pk-matrix-content:not(:has(.pk-label)) {
     --pk-label-line: round(up, 1lh, 1px);
     --pk-label-room: calc(var(--pk-label-line) - round(down, 1cap, 0.015625px) - 1px);
     --pk-label-above: round(down, calc(var(--pk-label-room) / 2), 0.015625px);
@@ -67,7 +70,8 @@
 @supports (text-box: trim-both cap alphabetic) and (min-height: calc-size(min-content, size)) {
   .pk .pk-label.pk-label,
   .pk .pk-fold-label.pk-fold-label,
-  .pk .graph-notice.graph-notice {
+  .pk .graph-notice.graph-notice,
+  .pk .pk-matrix-content.pk-matrix-content:not(:has(.pk-label)) {
     padding-block: calc((var(--pk-label-line) - 1cap - 1px) / 2 - 0.015625px + var(--pk-label-inset, 0px));
     min-height: calc-size(min-content, max(round(up, size, 1px), var(--pk-label-line) + 2 * var(--pk-label-inset, 0px)));
   }
@@ -79,16 +83,44 @@
  * than its line height, so a label that wraps is no longer whole pixels. An inline box with no line height of its own
  * keeps within its line; its glyphs and background are drawn where they were. A truncated one is an inline block, whose
  * own line it keeps. One laid out as a block of its own instead, an item of the kit's `Inline` or `Stack`, sets its own
- * lines: with no line height they would all be drawn over the first, so it keeps the theme's.
+ * lines: with no line height they would all be drawn over the first, so it keeps the theme's. So does a label in a
+ * label, such as a value change's pill in a relationship's label (`ValueChange` in `RelationshipItem`).
  */
-.pk :is(.pk-label, .pk-fold-label, .graph-notice) :where(code, kbd, samp, [data-projections-identifier]):not(.pk-truncate) {
+.pk
+  :is(.pk-label, .pk-fold-label, .graph-notice, .pk-matrix-content:not(:has(.pk-label)))
+  :where(code, kbd, samp, [data-projections-identifier]):not(.pk-truncate, .pk-label) {
   line-height: 0;
 }
 .pk
-  :is(.pk-label, .pk-fold-label, .graph-notice)
+  :is(.pk-label, .pk-fold-label, .graph-notice, .pk-matrix-content:not(:has(.pk-label)))
   :is(.pk-inline, .pk-stack)
   > :where(code, kbd, samp, [data-projections-identifier]):not(.pk-truncate) {
   line-height: var(--projections-line-height);
+}
+/*
+ * A label holding a value change (`ValueChange`) holds its pills, each a label centring its own text: it keeps its
+ * lines' own boxes rather than trimming them, so pills on lines of their own, stacked or wrapped, are inside it and
+ * nothing around it clips them. It applies to the labels that hold their content on lines of their own: a chip's
+ * (`Chip`, `ValueList display="chips"`) and a relationship's (`RelationshipItem`). A relationship's change as text
+ * (`variant="text"`, `ValueText`) takes it too: its marks' inline boxes are taller than a trimmed label in WebKit, which
+ * the relationship's row would clip, and the line box centres its text as well as the trim does. A group's meta sets
+ * its change on the band's one line instead (layout.css).
+ */
+.pk :is(.pk-chip-label, .pk-relationship > button > .pk-label).pk-label:has(> .pk-value-change) {
+  text-box: none;
+  padding-block: 0;
+}
+/*
+ * Centred on whole pixels (`pk-pixel-centred`): a box its container centres down (`align-items: center`), whose
+ * container's height needn't be whole or even, such as a table row as tall as its wrapped lines, moves up to the whole
+ * pixel at or above its centre, as a table cell centres an odd leftover, so the icon in it is drawn on whole pixels (the
+ * centred-pixels check). Its own height is `--pk-pixel-centred-height`, a change status's line by default; its
+ * container has no block padding, and a definite height (a grid or flex item stretched to its row).
+ */
+.pk .pk-pixel-centred {
+  --pk-pixel-centred-offset: calc(50% - var(--pk-pixel-centred-height, var(--pk-footer-height)) / 2);
+  position: relative;
+  top: calc(round(down, var(--pk-pixel-centred-offset), 1px) - var(--pk-pixel-centred-offset));
 }
 .pk-truncate {
   display: inline-block;
@@ -127,6 +159,16 @@
   font-size: var(--projections-font-size-xs);
   line-height: 1;
   white-space: nowrap;
+}
+/*
+ * A status on a line of text sits on the line's middle, not its baseline, so it sits the same whether it shows anything:
+ * an inline box with no text takes its bottom edge as its baseline, so a status emptied as its change fades
+ * (highlighting off, an endpoint) would sit higher on its line than one showing its words, and resize the line around
+ * it. Its own box is centred on its text, so the words sit on the line's middle too. A status laid out as a flex or grid
+ * item (a card's foot, a table's Change column) is placed by its container instead.
+ */
+.pk-change-status {
+  vertical-align: middle;
 }
 .pk-status-text {
   display: inline-flex;

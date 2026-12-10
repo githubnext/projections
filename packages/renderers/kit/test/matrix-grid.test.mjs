@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {MatrixGrid} from '../dist/react.js'
+import {MatrixGrid, matrixDrawn} from '../dist/react.js'
 import {plain} from './markup.mjs'
 
 const grid = props =>
@@ -79,4 +79,49 @@ test('a single axis laid across is one row of cells under its values, its name b
     /<tbody><tr><th scope="row"><span class="sr-only">test runs<\/span><\/th><td><span class="pk-matrix-cell" data-marked="" title="node 22">/u,
   )
   assert.match(text, /Added: node 24/u)
+})
+
+test("a cell holding one of the renderer's labels lays it out alone; content mixing words and labels stays as it is", () => {
+  const label = text => createElement('span', {className: 'pk-label'}, text)
+  const only = grid({cell: () => ({content: label('x64')})})
+  assert.match(only, /<span class="pk-matrix-content pk-diff-text" data-label-only=""><span class="pk-label">x64<\/span>/u)
+  const mixed = grid({cell: () => ({content: createElement('span', null, label('Node'), ' ', label('20'))})})
+  assert.doesNotMatch(mixed, /data-label-only/u)
+  assert.doesNotMatch(grid({cell: () => ({content: 'node 22'})}), /data-label-only/u)
+})
+
+test('a grid draws each value along its axes once, a row a change when it or any of its cells is', () => {
+  const rows = {name: 'os', values: [{key: 'windows'}, {key: 'linux'}, {key: 'macos', change: 'added'}]}
+  const columns = {name: 'compiler', values: [{key: 'gcc'}, {key: 'clang', change: 'removed'}]}
+  const change = (row, column) => (row === 'linux' && column === 'gcc' ? 'modified' : 'unchanged')
+  assert.deepEqual(matrixDrawn(rows, columns, change), {items: 5, changes: 3})
+  // One axis: each value with its one cell.
+  assert.deepEqual(
+    matrixDrawn(rows, undefined, () => undefined),
+    {items: 3, changes: 1},
+  )
+})
+
+test("a cell that draws an item carries its ID; one that doesn't carries none", () => {
+  const markup = grid({cell: (row, column) => ({id: `run:${row}:${column}`, change: row === 'macos' ? 'added' : undefined})})
+  assert.match(markup, /<span class="pk-matrix-cell" data-marked="" data-entity-id="run:windows:Transparent">/u)
+  assert.match(markup, /<span class="pk-matrix-cell pk-region" data-marked="" data-entity-id="run:macos:Transparent" data-change="added"/u)
+  assert.doesNotMatch(grid(), /data-entity-id/u)
+})
+
+test('with onSelect, a cell that draws an item is a unit the host selects, marked when selected', () => {
+  const selected = []
+  const markup = grid({
+    cell: (row, column) => ({id: `run:${row}:${column}`}),
+    onSelect: id => selected.push(id),
+    selectedId: 'run:windows:Background',
+  })
+  assert.match(
+    markup,
+    /<button class="pk-matrix-cell" type="button" data-projections-unit="" data-projections-select="" aria-pressed="false" data-marked="" data-entity-id="run:windows:Transparent">/u,
+  )
+  assert.match(
+    markup,
+    /<button class="pk-matrix-cell selected" type="button" data-projections-unit="" data-projections-select="" aria-pressed="true"/u,
+  )
 })

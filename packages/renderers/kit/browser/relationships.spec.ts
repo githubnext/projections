@@ -1,4 +1,4 @@
-import {expect, test} from '@playwright/test'
+import {expect, test, type Page} from '@playwright/test'
 import {build} from 'vite'
 import {fileURLToPath} from 'node:url'
 import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
@@ -6,7 +6,10 @@ import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
 /**
  * A `RelationshipItem` whose content runs to several lines (a flag's name and type, its usage, its status) keeps room
  * between its lines and its tint's edge, measured by the region-insets check's own probe; one-line items keep their
- * height.
+ * height. One holding a value change (`ValueChange`) shows both values whole, on one line or stacked, and one named by
+ * a long identifier shows all of it, measured by the clipping and label-centring checks' probe. One whose label is
+ * code (`font="code"`) breaks its text only between words, as an `Identifier` does, measured by the text-breaks check's
+ * probe. One holding its status on its line (`ChangeStatus`) keeps its height as the status fades out and back.
  */
 const kit = fileURLToPath(new URL('../', import.meta.url))
 const probeScript = fileURLToPath(new URL('../../testing/dist/probe.js', import.meta.url))
@@ -118,3 +121,84 @@ for (const width of [1280, 390]) {
     for (const height of heights) expect(height).toBeLessThanOrEqual(lineHeight + 2)
   })
 }
+
+/** What the checks' probe answers to `call` on a top-level page, its own parent. */
+const probe = (target: Page, call: string) =>
+  target.evaluate(
+    name =>
+      new Promise<unknown>((resolve, reject) => {
+        const channel = new MessageChannel()
+        channel.port1.addEventListener('message', ({data}: MessageEvent<{id: number; result?: unknown; error?: string}>) => {
+          if (data.id !== 1) return
+          if (data.error) reject(new Error(data.error))
+          else resolve(data.result)
+        })
+        channel.port1.start()
+        window.postMessage({projectionsProbe: 0, type: 'connect'}, '*', [channel.port2])
+        channel.port1.postMessage({id: 1, call: name})
+      }),
+    call,
+  )
+
+for (const width of [1280, 390]) {
+  test(`a relationship holding a value change shows both values whole, on one line or stacked (${width}px)`, async ({page: target}) => {
+    await target.setViewportSize({width, height: 900})
+    await target.setContent(await relationshipPage())
+    await target.addScriptTag({path: probeScript})
+    for (const emphasis of [1, 0]) {
+      await target.evaluate(shown => globalThis.showRelationships(shown, true), emphasis)
+      await target.evaluate(() => document.fonts.ready)
+      // Nothing cut off: neither the new value after the arrow nor the stacked pills' lines.
+      expect(await probe(target, 'clipping'), `emphasis ${emphasis}`).toEqual([])
+      expect(await probe(target, 'labels'), `emphasis ${emphasis}`).toEqual([])
+      // Each pill sets its own lines, none drawn over another: a pill's label is at least a line tall per line.
+      const pills = await target.locator('.pk-relationship .pk-change-pill > .pk-label').evaluateAll(labels =>
+        labels.map(label => ({
+          height: label.getBoundingClientRect().height,
+          lines: label.getClientRects().length,
+          line: Number.parseFloat(getComputedStyle(label).lineHeight),
+        })),
+      )
+      expect(pills).toHaveLength(4)
+      for (const pill of pills) expect(pill.line).toBeGreaterThan(0)
+      for (const pill of pills) expect(pill.height).toBeGreaterThanOrEqual(pill.line - 1)
+    }
+  })
+}
+
+for (const width of [0, 200, 160]) {
+  test(`a relationship labelled as code breaks its text only between words (${width ? `${width}px card` : 'full width'})`, async ({
+    page: target,
+  }) => {
+    await target.setViewportSize({width: 1280, height: 1200})
+    await target.setContent(await relationshipPage())
+    await target.addScriptTag({path: probeScript})
+    await target.evaluate(() => globalThis.showRelationships(1, true))
+    if (width) {
+      await target.locator('.pk-entity-card').evaluate((card, shown) => {
+        if (card instanceof HTMLElement) card.style.width = `${shown}px`
+      }, width)
+    }
+    await target.evaluate(() => document.fonts.ready)
+    await expect(target.locator('[data-entity-id="transition"]')).toBeVisible()
+    expect(await probe(target, 'textBreaks')).toEqual([])
+    expect(await probe(target, 'clipping')).toEqual([])
+  })
+}
+
+test('a relationship holding its status keeps its height whether the status shows or not', async ({page: target}) => {
+  await target.setContent(await relationshipPage())
+  const heights = async (emphasis: number) => {
+    await target.evaluate(shown => globalThis.showRelationships(shown, true), emphasis)
+    await target.evaluate(() => document.fonts.ready)
+    return target
+      .locator('.pk-relationship[data-entity-id^="option-"]')
+      .evaluateAll(items => items.map(item => item.getBoundingClientRect().height))
+  }
+  const shown = await heights(1)
+  expect(shown).toHaveLength(2)
+  // Faded out, as with highlighting off or at an endpoint, the status is empty.
+  await expect(target.locator('[data-entity-id="option-added"] .pk-status-text')).toHaveCount(1)
+  expect(await heights(0)).toEqual(shown)
+  await expect(target.locator('[data-entity-id="option-added"] .pk-status-text')).toHaveCount(0)
+})

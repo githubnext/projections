@@ -5,6 +5,8 @@ import {
   type AnchorRect,
   type ComparisonMode,
 } from '@githubnext/projections-renderer-sdk/protocol'
+import {connectorGutter} from './constants.js'
+export {connectorGutter} from './constants.js'
 
 /**
  * How a comparison is presented in the renderer view: `animated` (one frame
@@ -46,9 +48,6 @@ export interface Connector {
   vertical: boolean
   gutter?: number
 }
-
-/** Distance of the stacked connector's gutter from the panes' left edge. */
-export const connectorGutter = 8
 
 /**
  * Places a frame-viewport rectangle in `origin`'s coordinates through the

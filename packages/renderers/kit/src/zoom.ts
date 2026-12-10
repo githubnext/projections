@@ -1,5 +1,7 @@
 import {defineControls} from '@githubnext/projections-renderer-sdk/protocol'
 import {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
+import {zoomLimits, floorTolerancePx, dotGridSpacing} from './constants.js'
+export {zoomLimits, dotGridSpacing} from './constants.js'
 
 /**
  * Zoom actions the host draws for a scalable stage (see `useStageZoom`); pass
@@ -11,15 +13,6 @@ export const zoomControls = defineControls([
   {id: 'zoom-fit', label: 'Fit to view', type: 'action', icon: 'fit', group: 'zoom'},
   {id: 'zoom-in', label: 'Zoom in', type: 'action', icon: 'zoom-in', group: 'zoom'},
 ])
-
-/**
- * Zoom as a multiple of the fitted scale: 1 fits everything (the minimum, and
- * the opening view unless that draws text below `openingFloorPx`), each Zoom in or out multiplies or divides by `step`, and
- * the most is `max` times the fit or `readable` (CSS px per content unit),
- * whichever is larger, so a fit too small to read can always be zoomed to a
- * legible size.
- */
-export const zoomLimits = {max: 4, step: 1.5, readable: 2}
 
 /** The largest zoom multiple for a stage fitted at `fit`. */
 export function maxZoom(fit: number): number {
@@ -47,8 +40,6 @@ export {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
 export {busiestWindow, contentStart, focusStart} from './content-start.js'
 export type {ContentBox, FocusCards} from './content-start.js'
 
-/** Rounding slack in a measured text size, CSS px: the opening check's tolerance. */
-const floorTolerancePx = 0.05
 /**
  * How far (as a share) a fit may fall below the floor and still open fitted: zooming a hair would only scroll a pixel.
  * Exactly the opening check's tolerance at the floor, so a fit whose smallest text is 0.05px short of it opens fitted
@@ -99,13 +90,6 @@ export interface StageZoomOptions {
    */
   hold?: {key: unknown; scale: number}
 }
-
-/**
- * The dot grid behind zoomable content (the kit's `pk-dot-grid` class on the scroll container): a dot every `units`
- * content units, so it is drawn `units * scale` CSS px apart and moves with the content as it pans and zooms; it fades
- * out between `fade.from` and `fade.to` CSS px apart, before it is dense enough to be noise.
- */
-export const dotGridSpacing = {units: 16, fade: {from: 10, to: 5}}
 
 /**
  * Where and how strongly to draw the dot grid at one zoom (`dotGrid`'s result), as CSS for the scroll container's

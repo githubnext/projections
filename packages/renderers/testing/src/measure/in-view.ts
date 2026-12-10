@@ -1,6 +1,7 @@
 // Whether an entity's status shows where its name does (for the probe's `statusText`): text and boxes as clipped by the
 // boxes around them that scroll or clip their overflow.
 import {paintOf, visible, visuallyHidden} from './paint.js'
+import {wholeInView, noneInView} from '../constants.js'
 
 /** Whether a part, or anything around it up to `element`, is shown only to assistive technology (`sr-only`). */
 export function hiddenWithin(part: Element, element: Element): boolean {
@@ -72,11 +73,6 @@ function nameOf(element: Element, parts: readonly Element[]): Text[] {
   for (let node = within.nextNode(); node; node = within.nextNode()) if (ownText(node, element, parts)) runs.push(node)
   return runs
 }
-
-/** A name this much in view shows whole: a hundredth less allows for edges that fall between pixels. */
-const wholeInView = 0.99
-/** A status this little in view shows none of itself: a hundredth allows for an edge pixel's antialiasing. */
-const noneInView = 0.01
 
 /**
  * An entity's status texts drawn out of view while its name is wholly in view: a row whose status column was pushed past

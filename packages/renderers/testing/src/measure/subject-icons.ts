@@ -2,6 +2,7 @@
 // call `subjectIcons`).
 import type {SubjectIconPlacement} from '../types.js'
 import {describe, visible, visuallyHidden} from './paint.js'
+import {wordReach} from '../constants.js'
 
 /**
  * The SDK's `subjectIconNames`, spelled out: the probe imports nothing from the SDK (a test holds the two lists equal).
@@ -55,9 +56,6 @@ const rows = [
   '[data-projections-surface="chip"]',
   '[data-projections-surface="status"]',
 ].join(', ')
-
-/** How many ancestors up an icon's word may be: past a wrapper that holds only the icon, to the line it leads. */
-const wordReach = 3
 
 /** A text node's boxes, if it is painted: its own lines in HTML, its element's box in SVG. */
 function textBoxes(text: Text): DOMRect[] {

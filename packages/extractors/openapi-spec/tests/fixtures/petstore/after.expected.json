@@ -7,21 +7,11 @@
           {
             "name": "security",
             "value": "petstore_auth(read:pets)"
-          },
-          {
-            "name": "body.file format",
-            "quiet": true,
-            "value": "binary"
-          },
-          {
-            "name": "header X-Request-ID format",
-            "quiet": true,
-            "value": "uuid"
           }
         ],
         "method": "POST",
         "path": "/pets/{petId}/photo",
-        "signature": "(path petId: string, header X-Request-ID?: string, body?: { caption?: string(maxLength: 140), file: string } (multipart/form-data)) → 204",
+        "signature": "(petId, X-Request-ID, body?: {…} (multipart/form-data)) → 204",
         "tags": [
           "photos"
         ]
@@ -29,12 +19,101 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 99
+          },
           "source": "openapi.yaml"
         }
       ],
       "id": "operation:POST /pets/{petId}/photo",
       "kind": "operation",
       "label": "POST /pets/{petId}/photo"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "caption?: string(maxLength: 140)"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 124
+          },
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "operation:POST /pets/{petId}/photo body caption",
+      "kind": "property",
+      "label": "caption"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "format",
+            "quiet": true,
+            "value": "binary"
+          }
+        ],
+        "signature": "file: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 121
+          },
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "operation:POST /pets/{petId}/photo body file",
+      "kind": "property",
+      "label": "file"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "format",
+            "quiet": true,
+            "value": "uuid"
+          }
+        ],
+        "signature": "header X-Request-ID?: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 108
+          },
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "operation:POST /pets/{petId}/photo header X-Request-ID",
+      "kind": "parameter",
+      "label": "X-Request-ID"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "path petId: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 103
+          },
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "operation:POST /pets/{petId}/photo path petId",
+      "kind": "parameter",
+      "label": "petId"
     },
     {
       "confidence": "authoritative",
@@ -56,6 +135,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 40
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -75,7 +157,7 @@
         "method": "DELETE",
         "operationId": "deletePet",
         "path": "/pets/{petId}",
-        "signature": "deletePet(path petId: string) → 204, 404: NotFound",
+        "signature": "deletePet(petId) → 204, 404: NotFound",
         "tags": [
           "pets"
         ]
@@ -83,12 +165,33 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 85
+          },
           "source": "openapi.yaml"
         }
       ],
       "id": "operation:deletePet",
       "kind": "operation",
       "label": "DELETE /pets/{petId}"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "path petId: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 64
+          },
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "operation:deletePet path petId",
+      "kind": "parameter",
+      "label": "petId"
     },
     {
       "confidence": "authoritative",
@@ -106,7 +209,7 @@
         "method": "GET",
         "operationId": "listPets",
         "path": "/pets",
-        "signature": "listPets(limit, query status?: Status) → 200: Pet[], default: Error",
+        "signature": "listPets(limit, status) → 200: Pet[], default: Error",
         "tags": [
           "pets"
         ]
@@ -114,12 +217,33 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 13
+          },
           "source": "openapi.yaml"
         }
       ],
       "id": "operation:listPets",
       "kind": "operation",
       "label": "GET /pets"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "query status?: Status"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 20
+          },
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "operation:listPets query status",
+      "kind": "parameter",
+      "label": "status"
     },
     {
       "confidence": "authoritative",
@@ -133,7 +257,7 @@
         "method": "GET",
         "operationId": "showPetById",
         "path": "/pets/{petId}",
-        "signature": "showPetById(path petId: string) → 200: Pet, 404: NotFound, default: Error",
+        "signature": "showPetById(petId) → 200: Pet, 404: NotFound, default: Error",
         "tags": [
           "pets"
         ]
@@ -141,12 +265,33 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 70
+          },
           "source": "openapi.yaml"
         }
       ],
       "id": "operation:showPetById",
       "kind": "operation",
       "label": "GET /pets/{petId}"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "path petId: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 64
+          },
+          "source": "openapi.yaml"
+        }
+      ],
+      "id": "operation:showPetById path petId",
+      "kind": "parameter",
+      "label": "petId"
     },
     {
       "confidence": "authoritative",
@@ -163,6 +308,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 132
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -178,6 +326,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 143
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -193,6 +344,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 149
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -208,6 +362,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 207
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -223,6 +380,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 186
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -238,6 +398,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 191
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -253,6 +416,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 194
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -268,6 +434,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 201
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -283,6 +452,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 219
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -298,6 +470,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 225
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -313,6 +488,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 227
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -328,6 +506,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 177
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -343,6 +524,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 182
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -358,6 +542,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 184
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -373,6 +560,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 156
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -395,6 +585,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 165
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -410,6 +603,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 169
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -425,6 +621,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 173
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -440,6 +639,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 175
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -455,6 +657,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 171
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -470,6 +675,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 213
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -485,6 +693,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 213
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -500,6 +711,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 213
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -515,6 +729,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 213
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -530,6 +747,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 238
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -545,6 +765,9 @@
       "evidence": [
         {
           "kind": "openapi",
+          "location": {
+            "line": 230
+          },
           "source": "openapi.yaml"
         }
       ],
@@ -559,7 +782,7 @@
       "Only the document itself is read: a $ref to another file reads as the name it points at, and isn't followed.",
       "Documentation (summaries, descriptions, examples) and extensions (x-*) other than those inputs.extensions names are left out, so changes to them don't show.",
       "Callbacks, links, servers and parameter serialization (style, explode) aren't described.",
-      "Schemas, shared parameters, request bodies and responses read as their names where the document references them, and are written out where it declares them inline."
+      "Schemas, shared parameters, request bodies and responses read as their names where the document references them. An operation's own parameters, and the properties of an object its body or a response declares in place, are members it contains; other inline schemas are written out."
     ],
     "specification": "OpenAPI",
     "specificationVersion": "3.0.3",
@@ -569,6 +792,62 @@
   "presence": "present",
   "protocolVersion": 0,
   "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "operation:POST /pets/{petId}/photo",
+      "id": "contains:operation%3APOST%20%2Fpets%2F%7BpetId%7D%2Fphoto:operation%3APOST%20%2Fpets%2F%7BpetId%7D%2Fphoto%20body%20caption",
+      "kind": "contains",
+      "to": "operation:POST /pets/{petId}/photo body caption"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "operation:POST /pets/{petId}/photo",
+      "id": "contains:operation%3APOST%20%2Fpets%2F%7BpetId%7D%2Fphoto:operation%3APOST%20%2Fpets%2F%7BpetId%7D%2Fphoto%20body%20file",
+      "kind": "contains",
+      "to": "operation:POST /pets/{petId}/photo body file"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "operation:POST /pets/{petId}/photo",
+      "id": "contains:operation%3APOST%20%2Fpets%2F%7BpetId%7D%2Fphoto:operation%3APOST%20%2Fpets%2F%7BpetId%7D%2Fphoto%20header%20X-Request-ID",
+      "kind": "contains",
+      "to": "operation:POST /pets/{petId}/photo header X-Request-ID"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "operation:POST /pets/{petId}/photo",
+      "id": "contains:operation%3APOST%20%2Fpets%2F%7BpetId%7D%2Fphoto:operation%3APOST%20%2Fpets%2F%7BpetId%7D%2Fphoto%20path%20petId",
+      "kind": "contains",
+      "to": "operation:POST /pets/{petId}/photo path petId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "operation:deletePet",
+      "id": "contains:operation%3AdeletePet:operation%3AdeletePet%20path%20petId",
+      "kind": "contains",
+      "to": "operation:deletePet path petId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "operation:listPets",
+      "id": "contains:operation%3AlistPets:operation%3AlistPets%20query%20status",
+      "kind": "contains",
+      "to": "operation:listPets query status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "operation:showPetById",
+      "id": "contains:operation%3AshowPetById:operation%3AshowPetById%20path%20petId",
+      "kind": "contains",
+      "to": "operation:showPetById path petId"
+    },
     {
       "confidence": "authoritative",
       "data": {},

@@ -1,4 +1,5 @@
 import {
+  fittingDrawnSize,
   isPropertyPath,
   parseControls,
   parseHostMessage,
@@ -8,6 +9,8 @@ import {
   rendererProtocolVersion,
   type AnchorRect,
   type ControlValue,
+  type DrawnSize,
+  type RendererDetails,
   type HostMessage,
   type InitPayload,
   type RendererControl,
@@ -23,8 +26,10 @@ import {markSelectable, setData} from './client/dataset.js'
 import {optionalThemeTokenNames, resolveThemeTokens} from './tokens.js'
 import {dispatch, echoedGeneration, replayed, resumeSession, type RendererHandlers} from './client/host-messages.js'
 import {documentRequests} from './client/documents.js'
+import {fittingDetails} from './client/details.js'
 import {fittingIds} from './client/scope.js'
 import {afterFrames, paintAcknowledgements, resizesAcknowledged} from './client/painted-size.js'
+import {bundledFontsTimeoutMs} from './constants.js'
 
 export type {RendererHandlers} from './client/host-messages.js'
 export {embedRenderer} from './embed.js'
@@ -100,6 +105,20 @@ export interface RendererClient {
    * are dropped, and the list is cut to what fits one message (`rendererLimits.filterIds` and `messageBytes`).
    */
   scope: (context: readonly string[]) => void
+  /**
+   * Tells the host how much the renderer draws now (`DrawnSize`): what it lays out after its folds and the Changes
+   * scope, and how much of that is drawn as a change. Required: call it for every document before acknowledging its
+   * first paint (`rendered`), and again whenever it changes; a picture that draws nothing says `{items: 0, changes: 0}`.
+   * Counts are rounded to whole numbers, none negative, with no more `changes` than `items`.
+   */
+  drawn: (size: DrawnSize) => void
+  /**
+   * Gives the host the renderer's own presentation of a selected item (`RendererDetails`), which it shows in its details
+   * of the item instead of its raw data. Send it for the selection whenever the selection, the document or the options
+   * change what it says; no sections says the renderer has nothing of its own for the item. Text is cut to its limits
+   * and items past what fits one message dropped (`fittingDetails`). Hosts before it ignore it.
+   */
+  details: (details: RendererDetails) => void
   /** Requests a frame height in CSS pixels. The host clamps it. */
   height: (px: number) => void
   /**
@@ -268,6 +287,8 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
       post({type: 'summary', items: summary.items})
     },
     scope: context => post({type: 'scope', context: fittingIds(context)}),
+    drawn: size => post({type: 'drawn', ...fittingDrawnSize(size)}),
+    details: given => post({type: 'details', ...fittingDetails(given)}),
     height: px => post({type: 'height', px: clamp(px)}),
     aspect: ratio =>
       post({
@@ -366,8 +387,6 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
 
 /** The token set's own families, which the SDK's `fonts.css` declares (the kit's `base.css` imports it). */
 const bundledFamilies = new Set(['Projector Sans', 'Projector Mono'])
-/** The longest a renderer waits for them before it connects anyway, in fallback faces. */
-const bundledFontsTimeoutMs = 3000
 
 /**
  * Loads the faces of the token set's own families the document declares (`fonts.css`), or `undefined` when it

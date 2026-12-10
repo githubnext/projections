@@ -4,11 +4,10 @@ import type {Entry, JobData, MatrixData, Run} from './model.js'
 import {combine, index, unknownOf, valueText} from './runs.js'
 import {gridRuns, type axes, type Pair} from './axes.js'
 import type {Axis, AxisValue, GridCell, MatrixView, Panel} from './grid.js'
+import {cellLimit} from './constants.js'
+import type {Shared} from './shared.js'
 
-/** The most cells a matrix draws as grids; past it, its runs are listed (a matrix has at most 256 runs a revision). */
-const cellLimit = 1024
-
-type CellOf = (key: string, was: Run | undefined, is: Run | undefined, onGrid?: boolean) => GridCell | null
+type CellOf = (key: string, was: Run | undefined, is: Run | undefined, shared?: Shared) => GridCell | null
 
 /** One grid per combination of the small multiples' values, each with a row per row value and a cell per column. */
 export function grids(

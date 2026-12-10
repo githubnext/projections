@@ -6,7 +6,7 @@ This file guides you, a coding agent, to build a Projections projection for this
 
 ## Your task
 
-1. Check the CLI: `projections --version`. If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.3.6/docs/agents/install.md.
+1. Check the CLI: `projections --version`. If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.4.0/docs/agents/install.md.
 2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too. Then run the repository’s own formatter and linter on the files it wrote, and install the renderer through the package registry the repository configures (“Make the files the repository’s own” below).
 3. Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.
 4. Verify: `projections check -p <id> --trust` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
@@ -231,11 +231,13 @@ adopt.
    A cell with `presence` (`added`, `removed` or `absent`) is a change that
    added or removed what the projection describes, or lacked it on both sides:
    it isn't judged, whoever made it, and the row's `presence` counts them. Of
-   the rest, a cell marked `versionOnly` changed only versions (a dependency or
-   action bump, or a lockfile update that only moved transitive packages) and
-   doesn't count as a change. Only a projection whose definition lists its
-   version attributes in `presentation.versionAttributes` can be version-only;
-   explore fills it in for the built-in dependency and GitHub Actions
+   the rest, a cell marked `versionOnly` changed only versions (a dependency's
+   patch or minor bump, an action bump, a lockfile update that only moved
+   transitive packages, or a public API constant that only holds a release
+   version) and doesn't count as a change; a direct dependency's major upgrade
+   always counts. Only a projection whose definition lists its version
+   attributes in `presentation.versionAttributes` can be version-only; explore
+   fills it in for the built-in dependency, GitHub Actions and public API
    projections. A custom projection whose versions are what it shows leaves it
    out and always counts them. A change marked `bot` (Renovate, Dependabot, a
    release bot; `botChanges` counts them) counts a quarter as much. Both affect
@@ -308,8 +310,10 @@ projections init <id> --extractor workspace-dependencies --renderer custom
 ```
 
 The starter extractor uses this repository's toolchain (Node for
-`package.json`, Python, or Go; `--language` chooses; `--command` uses an
-existing program in any language). The starter extractor, which lists the
+`package.json`, Python, Go, or Swift for `Package.swift`; `--language` chooses;
+`--command` uses an existing program in any language). Swift has no extractor
+SDK: its starter decodes the request and encodes the extraction itself, with
+Foundation. The starter extractor, which lists the
 top-level directories, is a placeholder: rewrite it in place into the
 projection's real extractor rather than adding another projection beside it.
 Files go under `.github/projections/`:
@@ -463,8 +467,9 @@ installed dependencies from `repository.checkout`, read-only. **Never read the
 repository relative to the working directory or the extractor's own
 location:** that is the definition's revision on both sides of a comparison,
 which then shows no change. Declare the extractor's own files in
-`extractor.sources`; `projections check` warns when it reads anything else
-there.
+`extractor.sources` (`init --command` declares its program and any path it names
+in `.github/projections/<id>/`; add helpers it imports from elsewhere);
+`projections check` warns when it reads anything else there.
 
 In a Go repository, if you compile a probe against the examined revision's
 packages to query its registry instead of parsing source, keep the probe outside
@@ -574,7 +579,7 @@ missing path in `missingInputs` when the subject doesn't exist.
 - `api/v0`: public API declarations; `export`, `type`, `member`, `function`, `class`, `interface`, `method`, `property` and `enum` entities carry a string `data.signature` and optionally a `data.contract` object of compatibility facts. Built-in extractors present it with `api`.
   - Fields and strictness: the engine checks, on entities, `data.signature` (string on `export`, `type`, `member`, `function`, `class`, `interface`, `method`, `property` and `enum`, required) and `data.contract` (`contract`), a closed object: no fields beyond its schema's, and `declaration`, `term` and `visibility` required; other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/api.md).
 - `database/v0`: tables, columns, keys and constraints; `column` entities carry `data.type` and optionally `data.databaseType` (a string or null), and booleans `data.nullable` and `data.primaryKey`; `constraint` and `primary-key` entities may name `data.table` and `data.columns`, and `foreign-key` and `relation` relationships `data.columns` and `data.principalColumns`. Built-in extractors present it with `database`.
-  - Fields and strictness: the engine checks, on entities, `data.databaseType` (string or null on `column`), `data.nullable` (boolean on `column`), `data.primaryKey` (boolean on `column`), `data.type` (string on `column` and `constraint`, required on `column`), `data.columns` (array of string on `constraint` and `primary-key`) and `data.table` (string on `constraint` and `primary-key`); and on relationships, `data.columns` (array of string on `foreign-key` and `relation`) and `data.principalColumns` (array of string on `foreign-key` and `relation`); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/database.md).
+  - Fields and strictness: the engine checks, on entities, `data.databaseType` (string or null on `column`), `data.list` (boolean on `column`), `data.nullable` (boolean on `column`), `data.primaryKey` (boolean on `column`), `data.type` (string on `column` and `constraint`, required on `column`), `data.columns` (array of string on `constraint` and `primary-key`) and `data.table` (string on `constraint` and `primary-key`); and on relationships, `data.columns` (array of string on `foreign-key` and `relation`) and `data.principalColumns` (array of string on `foreign-key` and `relation`); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/database.md).
 - `architecture/v0`: components and their connections, as `graph/v0`, for architecture and infrastructure. Built-in extractors present it with `agentic-workflows`, `architecture`, `dependency-injection`, `infrastructure`, `runtime-policy`.
   - Fields and strictness: no typed `data`, so every `data` field is open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/architecture.md).
   - With `"vocabularies": ["dependency-injection/v0"]`: `service`, `registration` and `implementation` entities and `dependsOn` relationships of a dependency-injection container, with lifetimes and keys. Fields and strictness: the engine checks, on entities, `data.key` (string on `service`), `data.module` (string on `service` and `registration`), `data.name` (string on `service`), `data.type` (string on `service` and `implementation`), `data.declaredLifetime` (string on `registration`), `data.implementation` (string on `registration`), `data.lifetime` (string on `registration`), `data.ordinal` (number on `registration`) and `data.scope` (string on `registration`); and on relationships, `data.collection` (boolean on `dependsOn`), `data.optional` (boolean on `dependsOn`) and `data.parameter` (string on `dependsOn`); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/vocabularies-dependency-injection.md).
@@ -684,6 +689,16 @@ Each presents the schemas the extractors above pair it with;
 renderer, and `projections show -p <id> --png FILE` shows how one draws your
 extraction. A definition naming an unknown renderer shows the host's table
 view, with a notice.
+
+The `architecture` renderer nests by kind: only an entity of kind `module`,
+`package` or `app-host` that takes part in nothing but `contains` relationships,
+to children no other entity contains, is drawn as a boundary round them. Any
+other container (a `service` holding its endpoints, say) is a card with an arrow
+to each child, which for more than a few children is a tangle. So when your
+system has containers people think of as boundaries (services, projects,
+layers), give them one of those kinds (a service as `module`, with its own word
+in the label or data), keep their other relationships on their children, and
+let `contains` express only the nesting.
 
 ### Custom renderer
 
@@ -877,8 +892,11 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
   between steps. `const timeline = createStagedTimeline(model, schedule)`
   gives, for an entity row's `id`: `presence(id, progress)` (opacity 0-1),
   `local(id, progress)` (progress through its own step; pass it to
-  `current(row, local)` for the version to draw) and `rowPresence(id,
-  progress)` (`{size, opacity}` for list slots). These take entity IDs only.
+  `current(row, local)` for the version to draw, or, for a row drawn without
+  a fade, such as an item of a list in a card, to `present(row, local)`,
+  which gives nothing before an added row arrives or after a removed one
+  leaves) and `rowPresence(id, progress)` (`{size, opacity}` for list
+  slots). These take entity IDs only.
   For relationships, `timeline.at(progress)` gives `{from, to, mix}`: the two
   stages the frame lies between; `timeline.relationships(timeline.stages[k])`
   lists those present in stage `k` as `{row, from, to}` (entity row IDs).
@@ -939,6 +957,17 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
 People scan a projection in seconds. The checks hold a renderer to the theme's
 tokens, but they can't tell whether it reads well:
 
+- **A modified item shows what changed.** A `Modified` word, edge or tint
+  only says that something changed; the reader needs to see what. In the
+  diff, draw every field a person reads that changed on a modified item: its
+  old value struck through beside the new one (`ValueChange`, `fieldLines`),
+  or the members a list gained and lost (`ValueList`, `ChangePills`). Draw
+  each changed field, not only the ones your renderer usually lists. An
+  extraction can hold a field where you didn't expect it, so list any other
+  changed `data` field by name (`fieldChanges`) rather than leave it out. If
+  nothing a person reads changed, such as only where the item sits in its file,
+  the item shouldn't be modified at all. Move that fact to `evidence` or give
+  it a `volatile` tolerance instead of drawing an empty `Modified` card.
 - **Sans by default, monospace for code.** Use monospace only for what a person
   would type or search for: identifiers, paths, versions, expressions and
   commands. Labels, prose, counts and descriptions ("each run's OS", "8 run
@@ -1016,13 +1045,13 @@ width and in dark mode, and check:
 5. Does any cell, row or label repeat what a heading already says?
 6. Does anything touch, overlap or sit alone on a line without a label?
 7. In the diff, is change color only on what changed?
-8. In the diff, does every modified item show its old and new value, not only
-   that it changed?
+8. In the diff, does every modified item show the old and new value of each
+   field that changed, not only that it changed?
 9. Is every icon before a group's title or a card's kind word, never in a row?
 
 Fix what fails, redraw and check again before showing the person.
 `projections check` catches some of these: `touching`, `repeated-headers`,
-`status-bands`, `unchecked-surfaces`, `changes-shown` and `subject-icons` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings. Fix each note, or tell the person why you kept it.
+`status-bands`, `unchecked-surfaces`, `changes-shown` and `subject-icons` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings (`code-font` only for a renderer of the definition's own, and never inside a font it declared with `font` or `valueFont`). Fix each note, or tell the person why you kept it.
 
 ### Comparator
 

@@ -114,6 +114,13 @@ const Suite = Type.Object(
               description: 'Projects that test only these members: a narrowed run leaves one out unless it keeps one of them',
             }),
           ),
+          full: Type.Optional(
+            Type.Array(Name, {
+              minItems: 1,
+              description:
+                "Members whose tests are most of the suite's: a narrowed run that keeps one keeps every project's shards, since its tests alone outgrow one job",
+            }),
+          ),
         },
         {
           ...Strict,

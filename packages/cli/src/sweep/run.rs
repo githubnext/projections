@@ -128,6 +128,38 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
     Ok(swept)
 }
 
+/// `projection`'s comparison on `change`, extracting both revisions as a sweep does, without reusing kept results,
+/// which hold no comparisons: `None` when it changed nothing there or failed. What adopt compares again to draw a
+/// change when its turn comes ([`crate::onboard::drawing::on_demand`]); the persistent extraction cache supplies a pure
+/// projection's revisions, and none of its extractions are held once it returns, only the comparison.
+pub fn comparison(runner: &Runner, projection: &str, change: &Change) -> Result<Option<Arc<Value>>> {
+    comparison_with(runner, projection, change, &Cache::for_one_sweep())
+}
+
+/// [`comparison`], extracting into `cache`.
+pub(super) fn comparison_with(runner: &Runner, projection: &str, change: &Change, cache: &Cache) -> Result<Option<Arc<Value>>> {
+    let found = Mutex::new(None);
+    run(
+        runner,
+        Request {
+            projections: vec![projection.to_owned()],
+            changes: vec![change.clone()],
+            cache,
+            concurrency: super::DEFAULT_CONCURRENCY,
+            stop_on_timeouts: false,
+            reuse: None,
+            sampling: None,
+        },
+        &|_| {},
+        &|cell| {
+            if let Some(comparison) = cell.comparison {
+                *found.lock().unwrap() = Some(comparison);
+            }
+        },
+    )?;
+    Ok(found.into_inner().unwrap())
+}
+
 /// Each projection's working-tree definition, prepared once, reporting each
 /// projection's row.
 fn prepare(runner: &Runner, projections: &[String], on_row: &(dyn Fn(Value) + Sync)) -> Vec<(String, Prepared)> {
@@ -356,10 +388,13 @@ impl Sweep<'_> {
             self.extraction(id, definition, &change.after),
         ) {
             (Ok(before), Ok(after)) => (before, after),
-            (before, after) => return failed(base, either(before.err(), after.err())),
+            (before, after) => {
+                let extracted = usize::from(before.is_ok()) + usize::from(after.is_ok());
+                return failed(base, either(before.err(), after.err()), extracted);
+            }
         };
         if let Some(error) = absent(&self.project, &before, &after) {
-            return failed(base, json!({"error": error}));
+            return failed(base, json!({"error": error}), BOTH);
         }
         match artifact::compare_extractions_with(&before, &after, definition.rules.as_deref()).and_then(|comparison| {
             let counted = super::counts::counted(&comparison)?;
@@ -375,7 +410,7 @@ impl Sweep<'_> {
                 }
                 cell
             }
-            Err(error) => failed(base, json!({"error": format!("{error:#}")})),
+            Err(error) => failed(base, json!({"error": format!("{error:#}")}), BOTH),
         }
     }
 }
@@ -437,11 +472,17 @@ pub(super) fn drawn(comparison: &Value) -> usize {
     ids.len()
 }
 
+/// A cell's two revisions, both extracted: what failed was what came after (comparing them, or their inputs).
+const BOTH: usize = 2;
+
 /// A failed cell: `error`, `reason` and `stderr` when the extractor wrote
-/// some, and `skipped` when its projection stopped on timeouts before
-/// extracting it.
-fn failed(mut value: Value, failure: Value) -> Cell {
+/// some, `skipped` when its projection stopped on timeouts before
+/// extracting it, and how many of its revisions `extracted`, so a projection
+/// whose every extraction failed is told from one whose comparisons did
+/// ([`super::signal::Tally::every_extraction_failed`]).
+fn failed(mut value: Value, failure: Value, extracted: usize) -> Cell {
     value["status"] = json!("failed");
+    value["extracted"] = json!(extracted);
     value["error"] = failure["error"].clone();
     for field in ["reason", "stderr", "skipped"] {
         if !failure[field].is_null() {
@@ -476,13 +517,10 @@ pub(super) fn failure(error: &anyhow::Error) -> Value {
     };
     let mut failure = json!({"error": reason});
     if let Some(stderr) = report["stderr"].as_str().map(str::trim_end).filter(|stderr| !stderr.is_empty()) {
-        // The first error can come before the tail a cell keeps, so the reason is chosen from all of it; a timeout,
-        // cancellation or output limit is the reason itself.
-        failure["reason"] = if exited {
-            json!(super::failure_reason(&json!({"error": failure["error"], "stderr": stderr})))
-        } else {
-            failure["error"].clone()
-        };
+        // The extractor's own report of its failure is the reason. Else the first error can come before the tail a
+        // cell keeps, so the reason is chosen from all of it; a timeout, cancellation or output limit is the reason
+        // itself.
+        failure["reason"] = json!(super::reason::chosen(error, exited, &failure["error"], stderr));
         failure["stderr"] = json!(tail(stderr, STDERR_TAIL));
     }
     failure

@@ -34,7 +34,7 @@ mod tests {
         let authored = [json!({"id": "go-public-api", "extractor": "go-public-api", "execution": {"timeoutMs": 120000}})];
         annotate(&mut candidates, &authored);
         assert_eq!(candidates[0]["timeoutMs"], 120000);
-        assert_eq!(candidates[1]["timeoutMs"], 240000);
+        assert_eq!(candidates[1]["timeoutMs"], 600000);
         assert_eq!(note(&candidates[0]).as_deref(), Some("may run 2 min"));
         assert_eq!(note(&json!({"timeoutMs": 30000})), None);
     }

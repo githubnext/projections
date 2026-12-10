@@ -167,6 +167,20 @@ pub(super) fn copy_into(from: &Path, to: &Path, outputs: &[Value]) -> Result<()>
     Ok(())
 }
 
+/// What gives a revision extracted away from its build its build outputs:
+/// extracting the checkout in place after the step that produces them, prepare
+/// steps that produce them, or, when no CI artifact source is in use
+/// (`using_ci`), CI's extraction of it. With `--ci` or `--artifact` CI had
+/// none, and the error leads with why (a run its `paths` filter skipped, say),
+/// so suggesting it again would send the reader in a circle.
+fn remedies(using_ci: bool) -> &'static str {
+    if using_ci {
+        "Extract the checkout in place after the step that produces them, or declare prepare steps in .github/projections/environment.json that produce them"
+    } else {
+        "Extract the checkout in place after the step that produces them, reuse its CI extraction (--ci), or declare prepare steps in .github/projections/environment.json that produce them"
+    }
+}
+
 impl Runner {
     /// The build outputs a placed extractor is given, `{path, sha256}` each, or
     /// [`BuildOutputsUnavailable`] when a declared glob matches nothing where it
@@ -193,8 +207,9 @@ impl Runner {
                 _ => "extracted in a temporary copy where no prepare step produced them",
             };
             bail!(BuildOutputsUnavailable(format!(
-                "Build outputs unavailable at {revision}: it was {read} ({}). Extract the checkout in place after the step that produces them, reuse its CI extraction (--ci), or declare prepare steps in .github/projections/environment.json that produce them",
-                globs.join(", ")
+                "Build outputs unavailable at {revision}: it was {read} ({}). {}",
+                globs.join(", "),
+                remedies(self.artifacts.enabled())
             )));
         };
         let (files, missing) = find(&root, &globs)?;
@@ -209,8 +224,11 @@ impl Runner {
                 missing.join(", ")
             )));
         }
+        if placement.mode == "in-place" {
+            self.current_build_outputs(&root, &revision, &files)?;
+        }
         if let Some(scope) = effective_scope(definition)
-            && let Some(outside) = files.iter().find(|file| !projections_extractor_sdk::within(&scope, file))
+            && let Some(outside) = files.iter().find(|file| !super::scope::within(&scope, file))
         {
             bail!(
                 "Build output {outside} is outside the definition's scope ({}); add it to execution.scope",

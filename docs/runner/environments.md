@@ -77,13 +77,18 @@ not yet committed does. The runner records the steps and keys that ran in
 `provenance.execution.prepared`.
 
 **Nothing runs automatically in your working tree**—that environment belongs to
-you, just as it does for tests. You can run prepare steps on demand with
-`projections prepare --trust` (recorded under `prepared/<repository>/` in the
-per-user cache), or prepare a commit's workspace ahead of time with
-`projections prepare --revision REV --trust`. Run `projections doctor` to see
-what the environment declares, each step's status in the working tree
-(`current`, `stale`, `failed`, or never run), any missing tools, and which
-workspace strategy is active and why.
+you, just as it does for tests. So a commit that is your checkout's clean
+`HEAD`, which is otherwise extracted in place, is extracted in a prepared
+workspace like any other commit when a trusted run's prepare steps aren't
+current in the working tree; once `projections prepare --trust` has run them
+there, it is read in place again. `--in-place` reads the checkout as it is. You
+can run prepare steps on demand with `projections prepare --trust` (recorded
+under `prepared/<checkout>/` in the per-user cache, for each checkout of a
+repository: what they install is in that checkout alone), or prepare a commit's
+workspace ahead of time with `projections prepare --revision REV --trust`. Run
+`projections doctor` to see what the environment declares, each step's status in
+the working tree (`current`, `stale`, `failed`, or never run), any missing
+tools, and which workspace strategy is active and why.
 
 **Without an environment file** (or without `--trust`), a toolchain extraction
 of another commit borrows your working tree's installed dependencies
@@ -91,9 +96,21 @@ of another commit borrows your working tree's installed dependencies
 lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `Cargo.lock`,
 `go.sum`, `packages.lock.json`, `poetry.lock`, `uv.lock`, `Pipfile.lock`,
 `Gemfile.lock`, `composer.lock`, and similar) differs between that commit and
-your working tree, the extraction is marked `approximate` with a limitation
-listing the differing lockfiles. Extractors that read the project's Node
-packages install a commit's own instead, when you pass `--trust` (see
+your working tree, and may pin what the extractor reads, the extraction is
+marked `approximate` with a limitation listing the differing lockfiles, and a
+failure of it names them. A lockfile may pin what an extractor reads unless:
+
+- it is under a definition directory (`.github/projections`, `.projections`),
+  where it pins Projections' own packages, such as a custom renderer's, which
+  come with the definition rather than the commit;
+- it belongs to an ecosystem whose packages a built-in extractor doesn't read: a
+  `package-lock.json` for `dotnet-public-api` (a custom extractor may read any,
+  whatever its program); or
+- it is outside the extraction's `execution.scope`, neither at, above nor inside
+  one of its paths.
+
+Extractors that read the project's Node packages install a commit's own instead,
+when you pass `--trust` (see
 [Node packages a commit installs itself](#node-packages-a-commit-installs-itself)).
 
 **Workspace strategies** control how Projections checks out another commit:
@@ -105,7 +122,7 @@ packages install a commit's own instead, when you pass `--trust` (see
 | `worktree` | Maintains a persistent linked Git worktree under the per-user cache (`workspaces/<repository>/`). Switching commits rewrites only changed files, preserves ignored files (installed dependencies, build caches), and removes untracked ones |
 | `clone` | Creates a worktree seeded with a copy-on-write clone of your checkout (APFS `clonefile`, or btrfs/XFS reflink) so installed dependencies come along nearly for free; falls back to a regular worktree with a note if the filesystem doesn't support cloning |
 | `sparse` | Creates a worktree containing only the definition's `execution.scope` (using Git's sparse checkout, which sets `extensions.worktreeConfig` in the repository); falls back to a regular worktree with a note if no scope is declared |
-| `none` | Never creates copies; extractions of other commits fail and suggest `--ci`, checking out the commit, or choosing another strategy |
+| `none` | Never creates copies; extractions of other commits fail and suggest `--ci`, checking out the commit, or every other strategy that applies: `sparse` when the definition has a scope, `clone` where the filesystem clones copy-on-write, and `worktree` |
 
 Projections picks the workspace strategy in this precedence order:
 

@@ -2,6 +2,8 @@ import type {RendererDocumentOpener} from './documents.js'
 import type {
   AnchorRect,
   ControlValue,
+  DetailsSection,
+  DrawnSize,
   FrameSize,
   InitPayload,
   ProgressPayload,
@@ -53,6 +55,10 @@ export type RendererFrameEvent =
   | ({type: 'summary'} & RendererSummary)
   /** The unchanged items the renderer draws in the Changes scope beyond the host's: none are hidden. */
   | {type: 'scope'; context: string[]}
+  /** How much the renderer draws now, after its folds and the Changes scope (`DrawnSize`). */
+  | ({type: 'drawn'} & DrawnSize)
+  /** The renderer's own details of a selected item (`id`), for the host's details of it; no sections for none. */
+  | {type: 'details'; id: string; sections: DetailsSection[]}
   /** The renderer reported an error. Its frame keeps running. */
   | {type: 'error'; message: string}
   /** The host stopped the renderer: it timed out, navigated away or flooded the host. */

@@ -9,13 +9,11 @@ import {digits, segments, type Segment} from './folding.js'
 import {outputDiff, type Cell, type LineKind, type OutputDiff, type Word} from './rows.js'
 import {splitLines} from './diff.js'
 import type {accepts} from './accepts.js'
+import {narrowWidth} from './constants.js'
 
 type Style = CSSProperties & Record<`--${string}`, string | number>
 
 const diffCache = new WeakMap<ComparisonModel, Map<string, OutputDiff>>()
-
-/** Below this width two columns read as one: the diff shows as one column. */
-const narrowWidth = 640
 
 const marks: Record<LineKind, string> = {equal: '', delete: '−', insert: '+'}
 const spoken: Record<LineKind, string> = {equal: '', delete: 'Removed: ', insert: 'Added: '}

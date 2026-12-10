@@ -163,7 +163,7 @@ and only its projection is marked as failing verification.
 Locally, the CLI applies the same digest, commit, and definition checks before
 reusing CI extractions, and marks an extraction as official only when it is
 authenticated as the repository's own CI output. Passing `--ci` downloads only
-from a successful run of this repository's Projections workflow for a push or a
+from a completed run of this repository's Projections workflow for a push or a
 same-repository pull request—never from a fork PR, since a fork runs its own
 workflow files and could upload arbitrary artifacts. Similarly, importing a
 local artifact directory with `--artifact DIR` marks it official only if its

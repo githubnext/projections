@@ -52,10 +52,19 @@ that package's sources. With `inputs.entrypoints`, the program's roots are the
 entry points and their covering tsconfig's ambient declarations (`.d.ts` files
 and files with `declare global`), with that tsconfig's options, so only what
 they import is parsed and checked. A tsconfig's tests and scripts, whose
-dependencies may not be installed, are left out. Without entry points, every
-file the tsconfig includes is checked. An error in an entry point or a file
-declaring the public API, or an unresolved type in a signature, fails extraction
-and suggests `inputs.entrypoints`. The failure names each unresolved type and
+dependencies may not be installed, are left out. The ambient type packages the
+tsconfig's whole program loads stay, whatever loaded them (an `@types/node` only
+a test file references, say), as `tsc -p` compiles the sources with them: they
+add globals, never declarations of the API, and no package owns them, so a root
+`package.json` with a workspace package's name doesn't collide with that
+package. Without entry points, every file the tsconfig includes is checked. An
+error in an entry point or a file declaring the public API, or an unresolved
+type in a signature, fails extraction and suggests `inputs.entrypoints`. When
+modules don't resolve, the failure says what they need: an install for a package
+that isn't installed, a generating step for a generated client none of whose
+generated output was loaded (`prisma generate` for `@prisma/client`), a step
+that generates or builds a file the sources import by path, and declarations for
+a JavaScript module that has none. The failure names each unresolved type and
 the file and line that write it, since TypeScript reports no error for one in a
 declaration file it skips under `skipLibCheck`. A type is unresolved when the
 checker can't resolve its name or module; without `noImplicitAny`, a name
@@ -113,11 +122,21 @@ and structural call/construct signatures. Intersection operands also retain
 checker order because they can compose overloads. Signatures write a type by
 name when it is exported, comes from a declaration file, or is a type alias,
 interface, class or enum declared in another package; an alias names a union or
-intersection too. An unexported type alias, interface, class or enum declared in
-the same package is expanded up to 320 characters so changes to a function's
-internal return interface remain observable; longer expansions are written by
-name. Anonymous object types are expanded. A value's own type is written
-`typeof` it for a module, class or enum (`typeof globalThis`, a class's
+intersection too, at any depth, so a union an alias names stays named inside
+another union (`JSXElementConstructor<any> | string`) rather than spread into
+its constituents. A reference's trailing type arguments equal to their
+parameters' defaults are left out, as the source leaves them out
+(`children: ReactElement`, not
+`ReactElement<unknown, string | JSXElementConstructor<any>>`). An argument other
+than its default stays; one written equal to its default is left out too, since
+TypeScript gives `Pair<string, string>` and `Pair<string>` the same type. A
+default naming an earlier parameter (`B = A`) is that parameter's argument, and
+one computed from the parameters (`C = Array<A>`) is kept, as its arguments
+can't be told from it. An unexported type alias, interface, class or enum
+declared in the same package is expanded up to 320 characters so changes to a
+function's internal return interface remain observable; longer expansions are
+written by name. Anonymous object types are expanded. A value's own type is
+written `typeof` it for a module, class or enum (`typeof globalThis`, a class's
 constructor) and expanded for a function or member, never written as the value's
 name. Members keyed by a unique symbol use the symbol (`[ Symbol . iterator ]`)
 rather than the compiler's internal symbol ID, which changes after unrelated
@@ -126,16 +145,22 @@ than `false | true`, a type that is only one call or construct signature as a
 function type (`() => void`), an optional method as a method
 (`handler?(event: string): void`), an optional member's or parameter's type
 without the `undefined` its optionality adds unless its annotation writes one,
-and keys quoted only when they aren't identifiers. A parameter's, property's,
-return or type parameter's type written as a non-generic indexed access through
-a named type (`ClientOptions['options']`) is written as that access, in its
-signature and contract facts, rather than resolved. Private fields, private
-methods, `#private` members and all implementation bodies are excluded. Class
-export entities retain `data.contract.native.nominalBrand` and
-`staticNominalBrand` markers for private instance/static members, including
-`#private`, so adding nominal branding changes the API without revealing private
-names, types or bodies. Protected members remain because they affect subclass
-consumers. Source evidence can change without semantic equality changing.
+and keys quoted only when they aren't identifiers. An exported enum is written
+as it is declared, `enum Level { Low = 0, High = 1 }`, with `const` or `declare`
+when the source has them and its members in source order with their constant
+values, as a declaration file writes them (a member whose value isn't constant
+has none), and without the index signature of a numeric enum's reverse map,
+which `enum` implies. An enum merged with a namespace is written as its value's
+type, which holds the namespace's members too. A parameter's, property's, return
+or type parameter's type written as a non-generic indexed access through a named
+type (`ClientOptions['options']`) is written as that access, in its signature
+and contract facts, rather than resolved. Private fields, private methods,
+`#private` members and all implementation bodies are excluded. Class export
+entities retain `data.contract.native.nominalBrand` and `staticNominalBrand`
+markers for private instance/static members, including `#private`, so adding
+nominal branding changes the API without revealing private names, types or
+bodies. Protected members remain because they affect subclass consumers. Source
+evidence can change without semantic equality changing.
 
 Limitations: this is a static checker surface, not a declaration emitter or
 complete ABI compatibility checker. Overload order is conservatively preserved
@@ -149,6 +174,23 @@ recurring in its own expansion, including generic instantiations
 deep. Separate programs with different compiler options do not reconcile
 divergent interpretations of the same source. Project-reference builds are not
 run.
+
+A grouped definition (`inputs.tsconfigs` with several packages, as
+`projections explore` proposes) that runs out of Node's heap at a revision asks
+the runner to run it again reading apart, with a fresh timeout of the same size
+([reading apart](../../../docs/contracts/extractors.md#reading-apart)), and is
+then read one tsconfig at a time (the Node helper's `--only <tsconfig>`), each
+announced on stderr so a timeout names the one it was reading, from the group's
+own request. Every selected tsconfig is still parsed, so the compiler, the
+owners of entry points (the nearest selected tsconfig above their sources, else
+the first), adoption and the API packages chosen are the group's; only the
+programs that tsconfig is the origin of are built, for the items of
+`inputs.entrypoints` it owns. The extractions are merged, every entity and
+relationship once, with a limitation saying so. A tsconfig that holds none of
+the group's API adds nothing; a package that runs out of heap alone fails with
+an error naming its tsconfig; an item naming several tsconfigs' sources can't be
+read apart; and packages read alone that report one ID differently fail, as
+their exports would conflict read together.
 
 Each declaration also carries `data.contract`, its
 [language-neutral contract facts](../../../docs/reference/schemas/api.md#contract):

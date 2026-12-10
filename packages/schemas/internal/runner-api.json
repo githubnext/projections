@@ -63,6 +63,15 @@
                     "description": "A bot made it (Renovate, Dependabot, a release bot): it counts for less when ranking projections."
                   }
                 }
+              },
+              "drawn": {
+                "type": "object",
+                "required": ["items", "changes"],
+                "properties": {
+                  "items": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+                  "changes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+                },
+                "description": "What the change's picture draws (the renderer message `drawn`), when Adopt drew it to measure it."
               }
             }
           }
@@ -103,13 +112,31 @@
                 }
               },
               "changes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+              "drawn": {
+                "type": "object",
+                "required": ["items", "changes"],
+                "properties": {
+                  "items": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+                  "changes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+                },
+                "description": "What the change's picture draws (the renderer message `drawn`), when Adopt drew it to measure it."
+              },
               "reason": {
                 "enum": ["changes", "steps", "items"],
-                "description": "Which bound it exceeds: more changed items than Adopt bookmarks, more steps than `rendererLimits.steps`, or more drawn items than `rendererLimits.filterIds`."
+                "description": "Which bound it exceeds: more changes than a readable picture draws (those its picture draws, `drawn`, else the items its comparison changed), more steps than `rendererLimits.steps`, or more items than `rendererLimits.filterIds`."
               },
               "message": {"type": "string"}
             }
           }
+        },
+        "blocked": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["projection", "error"],
+            "properties": {"projection": {"type": "string"}, "error": {"type": "string"}}
+          },
+          "description": "Candidates named that it left out: every extraction the latest sweep made of each failed, the first error saying why."
         }
       }
     },
@@ -189,6 +216,20 @@
               }
             }
           }
+        },
+        "notProposed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["projection", "extractor", "project", "reason"],
+            "properties": {
+              "projection": {"type": "string"},
+              "extractor": {"type": "string"},
+              "project": {"type": "string"},
+              "reason": {"type": "string"}
+            }
+          },
+          "description": "Projects explore found but didn’t propose, each with the reason: a Rust workspace’s library crates past the 50 it proposes."
         }
       }
     },
@@ -250,11 +291,36 @@
                     "required": ["projection", "status"],
                     "properties": {
                       "projection": {"type": "string"},
-                      "status": {"enum": ["ready", "trust", "failed"]},
+                      "status": {"enum": ["ready", "trust", "failed", "blocked"]},
                       "requiresTrust": {"type": "boolean"},
-                      "error": {"type": "string"}
+                      "error": {"type": "string"},
+                      "needs": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": ["kind", "message"],
+                          "properties": {
+                            "kind": {"type": "string"},
+                            "message": {"type": "string"},
+                            "blocking": {"type": "boolean"}
+                          }
+                        }
+                      }
                     }
                   }
+                },
+                "notSwept": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["projection", "extractor", "touched"],
+                    "properties": {
+                      "projection": {"type": "string"},
+                      "extractor": {"type": "string"},
+                      "touched": {"type": "integer", "minimum": 0}
+                    }
+                  },
+                  "description": "Candidates left out: of an extractor's per-project candidates, the sweep tries the 5 whose files recent changes touched most. Name one to sweep it."
                 },
                 "cells": {
                   "type": "array",

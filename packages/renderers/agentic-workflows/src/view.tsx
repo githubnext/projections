@@ -7,6 +7,7 @@ import type {accepts} from './accepts.js'
 import type {Frame} from './frame.js'
 import {WorkflowCard} from './card.js'
 import {Matrix} from './matrix.js'
+import {comparisonSide} from '@githubnext/projections-renderer-sdk/crossover'
 
 function WorkflowGroup({group, frame}: {group: GroupView; frame: Frame}) {
   const row = group.row
@@ -54,7 +55,7 @@ function WorkflowGroup({group, frame}: {group: GroupView; frame: Frame}) {
  */
 export function AgenticWorkflowsView(props: RendererProps<typeof accepts>) {
   const {comparing, diff, model} = props
-  const side: Side = !comparing ? 'after' : diff ? 'diff' : props.progress < 0.5 ? 'before' : 'after'
+  const side: Side = comparisonSide({comparing, diff, progress: props.progress})
   const metadata = props.init.mode === 'comparison' ? props.init.comparison.metadata : undefined
   const view = useMemo(() => buildModel(model, side, metadata), [model, side, metadata])
   if (!view.groups.some(group => group.workflows.length)) {

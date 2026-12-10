@@ -46,8 +46,16 @@
 .pk .pk-table {
   /* The widest a fitted column grows before its cells wrap (`DataTable`'s tracks). */
   --pk-table-fit-max: 24rem;
+  /* The least a column whose content wraps keeps (`DataTableColumn.wrap`). */
+  --pk-table-wrap-min: 12rem;
   display: grid;
-  width: max-content;
+  /*
+   * As wide as its content where the frame has room, and no wider than the frame where its fitted columns can wrap
+   * (`fit-content`): a fitted column narrows toward its longest word and its cells wrap between their words, rather
+   * than running under the Change column pinned at the frame's right edge, which a still image can't scroll past. Only
+   * content that can't wrap narrower scrolls sideways.
+   */
+  width: fit-content;
   min-width: 100%;
   font-size: var(--projections-font-size-sm);
   line-height: var(--projections-line-height);
@@ -72,7 +80,7 @@
   margin-top: calc(-1 * var(--stroke));
 }
 /* The frame's left edge, drawn by each row's first cell (see the frozen column), a fold's included. */
-.pk .pk-table > .pk-table-row > :is(.pk-table-cell, .pk-table-fold-cell):first-child {
+.pk .pk-table > .pk-table-row > :is(.pk-table-cell, .pk-table-fold-cell, .pk-table-group-cell):first-child {
   box-shadow: inset var(--stroke) 0 0 var(--pk-table-edge);
 }
 /* The heading row: a quiet band, the frame's top edge and corners, its divider over the first row's line. */
@@ -88,7 +96,7 @@
 .pk .pk-table > .pk-table-row:last-child {
   border-radius: 0 0 var(--projections-radius) var(--projections-radius);
 }
-.pk .pk-table > .pk-table-row:last-child > :is(.pk-table-cell, .pk-table-fold-cell):first-child {
+.pk .pk-table > .pk-table-row:last-child > :is(.pk-table-cell, .pk-table-fold-cell, .pk-table-group-cell):first-child {
   border-bottom-left-radius: var(--projections-radius);
 }
 .pk .pk-table > .pk-table-head:last-child {
@@ -177,6 +185,47 @@
   background: var(--pk-table-edge);
   pointer-events: none;
 }
+/*
+ * A group's heading (`DataTable`'s `group`) is a row like a fold: one cell across the table, a quiet band (the table
+ * heading's, lighter) that names the group once above its rows, its words at the label size and weight and in view when
+ * the table scrolls sideways. It is no item, so it is never ringed or marked: what changed in the group is on its rows.
+ */
+.pk .pk-table > .pk-table-group {
+  background: color-mix(in srgb, var(--band) 30%, var(--raised));
+}
+.pk .pk-table-group-cell {
+  grid-column: 1 / -1;
+  min-width: 0;
+  /* Room for the frame's left edge (its inset shadow), as a fold's cell keeps. */
+  padding-left: var(--stroke);
+}
+.pk .pk-table-group-label {
+  --pk-label-inset: var(--projections-space-1);
+  position: sticky;
+  left: 0;
+  display: block;
+  width: fit-content;
+  padding-inline: var(--projections-space-3);
+  font-weight: var(--projections-font-weight-semibold);
+}
+/* In a table with a frozen column, the frame's left edge stays put with it, as a fold draws it (above). */
+.pk .pk-table[data-frozen] > .pk-table-group > .pk-table-group-cell {
+  display: grid;
+}
+.pk .pk-table[data-frozen] > .pk-table-group > .pk-table-group-cell > * {
+  grid-area: 1 / 1;
+}
+.pk .pk-table[data-frozen] > .pk-table-group > .pk-table-group-cell::before {
+  content: '';
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  grid-area: 1 / 1;
+  width: var(--stroke);
+  margin-left: calc(-1 * var(--stroke));
+  background: var(--pk-table-edge);
+  pointer-events: none;
+}
 .pk .pk-table-fold .pk-fold-button {
   border-block: 0;
   background: none;
@@ -192,10 +241,14 @@
   left: calc(var(--projections-space-3) + 16px + var(--projections-space-2));
 }
 
+/*
+ * A cell is never narrower than its longest word (its automatic minimum, the min-content of what it holds): a table no
+ * wider than its frame (`fit-content`) narrows its fitted columns that far and no further, so nothing in a cell runs
+ * past its edge. A column whose content wraps within it (`DataTableColumn.wrap`) sets its own least width.
+ */
 .pk .pk-table-cell {
   display: flex;
   align-items: center;
-  min-width: 0;
   min-height: var(--projections-control-height-sm);
   padding: 0 var(--projections-space-3);
   white-space: nowrap;
@@ -203,15 +256,58 @@
 /*
  * A cell longer than its column's widest (`--pk-table-fit-max`) wraps between its words. It keeps the cell's padding, so
  * a one-line cell is the row's height whatever it holds, and a row never grows when its change is marked; and a sliver
- * above and below, so the descenders of a wrapped value's last line stay inside its row.
+ * above and below. Its own text (not a column's rendered content, which keeps its own lines) is a label (`pk-label`,
+ * as a changed value's pills are): trimmed to its capitals and padded back to whole line heights, so a wrapped value
+ * keeps its lines' room between its first and last lines and the row's lines, and the row is a whole number of pixels
+ * tall.
  */
 .pk .pk-table-row > .pk-table-cell:not(.pk-table-heading, .pk-table-status, :first-child) {
   padding-block: calc(var(--projections-space-1) / 2);
   white-space: normal;
 }
+/*
+ * A column whose content wraps within it (`DataTableColumn.wrap`): its cells' content doesn't size the column (it is
+ * contained inline), so the column takes its track's least width (`--pk-table-wrap-min`) and the width the table has to
+ * spare, and wraps there rather than pushing the columns after it out of the frame; where the frame is too narrow even
+ * so, the table scrolls sideways as any does, every column keeping its width. Its content keeps its lines' own boxes,
+ * not a label's trimmed to its capitals (`pk-table-text`), with none of the padding a trimmed label is given back, so a
+ * cell as tall as its lines makes its row that tall, whether its value is plain text or a pill.
+ */
+.pk .pk-table-row > .pk-table-cell[data-wrap] {
+  contain: inline-size;
+  white-space: normal;
+}
+.pk .pk-table-cell[data-wrap] .pk-table-text {
+  text-box: none;
+  padding-block: 0;
+  line-height: inherit;
+}
+/*
+ * A changed value's pills there shrink to the cell and wrap inside it, each keeping its lines' own boxes (a list in a
+ * pill is lines of items, not a label trimmed to its capitals), so what they hold stays inside their edges.
+ */
+.pk .pk-table-cell[data-wrap] :is(.pk-change-pill, .pk-table-value-room) {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+.pk .pk-table-cell[data-wrap] :is(.pk-change-pill, .pk-table-value-room) > .pk-label.pk-label {
+  min-width: 0;
+  text-box: none;
+  padding-block: 0;
+}
 .pk .pk-table-cell[data-align='end'] {
   justify-content: flex-end;
   font-variant-numeric: tabular-nums;
+}
+/*
+ * A numeric column (`align: 'end'`) never wraps: a figure, and its change from one figure to another, reads on one line,
+ * so a table no wider than its frame narrows its columns of words and code, never its figures (`16,|890`).
+ */
+.pk .pk-table-row > .pk-table-cell[data-align='end']:not(.pk-table-heading, .pk-table-status, :first-child) {
+  white-space: nowrap;
+}
+.pk .pk-table-row > .pk-table-cell[data-align='end']:not(.pk-table-heading, .pk-table-status, :first-child) .pk-value-change {
+  flex-wrap: nowrap;
 }
 /*
  * The frozen first column: the row's heading stays in view when the table scrolls sideways, on the row's own surface
@@ -350,6 +446,10 @@
   justify-content: flex-start;
   min-width: var(--pk-status-width);
 }
+/* The Change column is the last track, after any spare one (`tableTracks`). */
+.pk .pk-table > .pk-table-row > .pk-table-status {
+  grid-column-end: -1;
+}
 .pk .pk-table-status > .pk-change-status {
   display: flex;
   align-items: center;
@@ -374,14 +474,19 @@
 }
 /*
  * In a cell that wraps (see the cells), a long change wraps too: its old and new values each on lines of their own
- * when they don't fit beside each other, and each between its words.
+ * when they don't fit beside each other, and each between its words. So does a change in a first column whose content
+ * wraps within it (`[data-wrap]`), its row heading's included.
  */
-.pk .pk-table-row > .pk-table-cell:not(.pk-table-heading, .pk-table-status, :first-child) .pk-value-change {
+.pk .pk-table-row > .pk-table-cell:is(:not(.pk-table-heading, .pk-table-status, :first-child), [data-wrap]) .pk-value-change {
   flex-wrap: wrap;
   /* As wide as the cell and the padding its pills reach into. */
   max-width: calc(100% + var(--projections-label-padding-x) + var(--stroke));
 }
-.pk .pk-table-row > .pk-table-cell:not(.pk-table-heading, .pk-table-status, :first-child) .pk-value-change > .pk-change-pill {
+.pk
+  .pk-table-row
+  > .pk-table-cell:is(:not(.pk-table-heading, .pk-table-status, :first-child), [data-wrap])
+  .pk-value-change
+  > .pk-change-pill {
   flex: 0 1 auto;
   max-width: 100%;
 }
@@ -418,6 +523,22 @@
   border: var(--stroke) solid var(--divider);
   border-bottom: 0;
   border-radius: var(--projections-radius) var(--projections-radius) 0 0;
+}
+/*
+ * Such a group has no edge of its own below the table, so a card or group it holds after the table (straight in its
+ * body or stacked there) has nothing to be set in from at the bottom: its bottom inset would only push the end of the
+ * group's content past its last edge, doubling the stage's own inset there (the `stage-insets` check).
+ */
+.pk .pk-group:has(> .pk-table-frame) > :is(.pk-entity-card, .pk-group):last-child,
+.pk .pk-group:has(> .pk-table-frame) > .pk-stack:last-child > :is(.pk-entity-card, .pk-group):last-child {
+  margin-bottom: 0;
+}
+/*
+ * There, it reaches the group's bottom edge, so a group stacked there sits under the outer group's paint, as one
+ * straight in its body does (layout.css): its frame would otherwise cover the outer group's ring along that edge.
+ */
+.pk .pk-group:has(> .pk-table-frame) > .pk-stack > .pk-group {
+  z-index: -1;
 }
 .pk .pk-group > .pk-table-frame,
 .pk .pk-group > .pk-table-frame > .pk-table-scroll {

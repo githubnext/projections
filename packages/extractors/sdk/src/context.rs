@@ -9,6 +9,7 @@ use std::sync::{Mutex, OnceLock};
 use subject::Subject;
 
 mod subject;
+mod tokens;
 
 /// The largest request an extractor reads, apart from its upstream extractions.
 pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;
@@ -89,6 +90,8 @@ pub struct Context {
     helpers: Box<Helpers>,
     comparisons: Option<Box<Comparisons>>,
     diagnostics: Mutex<String>,
+    /// What it reported with [`Context::warn`], or a tool it ran reported, in order.
+    warnings: crate::report::Warnings,
     missing: Mutex<BTreeSet<String>>,
     subject: Mutex<Subject>,
 }
@@ -192,6 +195,7 @@ impl Context {
             helpers: Box::new(|| Ok(None)),
             comparisons: None,
             diagnostics: Mutex::default(),
+            warnings: crate::report::Warnings::default(),
             missing: Mutex::default(),
             subject: Mutex::default(),
         })
@@ -599,9 +603,23 @@ impl Context {
             stdin,
             environment,
             max_stdout: self.max_tool_output(),
-        })?;
+        })
+        .map_err(|error| crate::report::reported_by_tool(self, error))?;
         self.diagnose(&output.stderr);
         Ok(output)
+    }
+
+    /// Reports `warning` about the examined revision without failing: written with the extraction (or its failure
+    /// report) as one of its `warnings`, which the runner records among the saved extraction's limitations, and on
+    /// stderr. At most [`crate::MAX_WARNINGS`] are kept.
+    pub fn warn(&self, warning: crate::Diagnostic) {
+        self.diagnose(&format!("warning: {warning}"));
+        self.warnings.push(warning);
+    }
+
+    /// The warnings reported so far, in order.
+    pub fn warnings(&self) -> Vec<crate::Diagnostic> {
+        self.warnings.list()
     }
 
     /// The extractor's helper directory, or `None` when its helpers are in their
@@ -648,18 +666,6 @@ fn project_directory(root: &Path, project: &str) -> PathBuf {
     } else {
         root.join(project)
     }
-}
-
-/// `text`, cut at `maximum` bytes with a marker.
-pub(crate) fn bounded(text: &str, maximum: usize) -> String {
-    if text.len() <= maximum {
-        return text.to_owned();
-    }
-    let mut end = maximum;
-    while !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    format!("{}\n[truncated]\n", &text[..end])
 }
 
 /// Runs a tool with the base environment, the definition's granted variables and

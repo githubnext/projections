@@ -1,8 +1,11 @@
 //! The runner: finds projection definitions at revisions, extracts them
 //! where it is cheapest and still trustworthy, and compares the results.
 
+mod apart;
 mod batch;
+mod borrowing;
 mod build_outputs;
+mod cache_key;
 mod capture;
 mod compare;
 mod components;
@@ -13,7 +16,9 @@ mod diagnostics;
 mod document;
 mod entries;
 mod environment;
+mod evidence_files;
 mod extract;
+mod extractor_output;
 mod files_access;
 mod freshness;
 mod identity;
@@ -27,27 +32,32 @@ mod own_files;
 mod placement;
 mod portable;
 pub(crate) mod process;
+mod reasons;
+mod remedies;
 mod revision;
+pub mod scope;
 pub mod sizes;
+mod stale_outputs;
 mod temporary;
 mod unprepared;
 mod upstream;
 mod verify;
 
-pub use batch::{DefinitionChoice, batch_document};
+pub use batch::{DefinitionChoice, FoundRules, batch_document};
 pub use build_outputs::matching as build_output_files;
 pub use capture::UnmaterializablePaths;
 pub use compare::{Compared, DefinitionSource, Sides, changed, parse_range, short};
-pub use definitions::invalid_summary;
-pub use diagnostics::{StartFailure, TrustRequired, WorkingTreeChanged, code, diagnostic, diagnostic_code, error_line};
+pub use definitions::{InvalidDefinition, invalid_summary};
+pub use diagnostics::{StartFailure, TrustRequired, WorkingTreeChanged, code, diagnostic, diagnostic_code};
 pub(crate) use extract::MAX_TIMEOUT_MS;
 pub use extract::{definition_scope, determinism, effective_scope, timeout_ms, timeout_text};
 pub(crate) use install::{LOCKFILES as JAVASCRIPT_LOCKFILES, reads_node_packages};
 pub(crate) use install_report::unavailable_for;
 pub use install_report::{InstallFailure, install_notices};
 pub use process::{ProcessFailure, which, which_in};
+pub use reasons::{Circumstance, error_line, located_line, process_reason, reported_failure, with_circumstances};
 pub use revision::read_regular;
-pub use verify::{RulesSource, Verify, canonical_inputs, record, rules_paths, test as test_rules, verify};
+pub use verify::{RulesSource, UnreadableRules, Verify, canonical_inputs, record, rules_paths, test as test_rules, verify};
 
 use std::{
     collections::BTreeMap,

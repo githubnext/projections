@@ -10,6 +10,23 @@ comments. Start with [the guide](../../packages/extractors/sdk/README.md).
 
 ## Constants
 
+### `apart::READ_APART`
+
+```rust
+pub const READ_APART: &str = "PROJECTIONS_READ_APART"
+```
+
+The variable the runner sets, to `1`, when it runs an extractor again reading apart.
+
+### `apart::RETRY_APART`
+
+```rust
+pub const RETRY_APART: &str = "retry-apart"
+```
+
+The code of a failure's first diagnostic (`failure.first.code`) asking the runner to run the extractor again,
+reading apart.
+
 ### `DEFAULT_STDOUT`
 
 ```rust
@@ -69,7 +86,63 @@ pub const MAX_UPSTREAM_BYTES: usize = _
 Room for upstream extractions: up to eight, together twice the 128 MiB the
 largest extractor output may be.
 
+### `MAX_WARNINGS`
+
+```rust
+pub const MAX_WARNINGS: usize = 20
+```
+
+The most warnings one extraction reports; the rest are dropped.
+
 ## Functions
+
+### `apart::announce_part`
+
+```rust
+pub fn announce_part(part: &str, index: usize, count: usize)
+```
+
+Announces on stderr that the extractor begins reading `part` (a tsconfig, say), `index` of `count` from 1.
+
+### `apart::asks_to_read_apart`
+
+```rust
+pub fn asks_to_read_apart(failed: &Failed) -> bool
+```
+
+Whether a reported failure asks to be run again reading apart.
+
+### `apart::last_part`
+
+```rust
+pub fn last_part(stderr: &str) -> Option<&str>
+```
+
+The last part `stderr` announces the extractor began reading (`announce_part`).
+
+### `apart::reading_apart`
+
+```rust
+pub fn reading_apart() -> bool
+```
+
+Whether the runner is running this extractor again reading apart (`READ_APART`).
+
+### `apart::retry_apart`
+
+```rust
+pub fn retry_apart(summary: impl Into<String>) -> Error
+```
+
+The error asking the runner to run the extractor again reading apart, for `summary`: why it can't read at once.
+
+### `apart::without_announcements`
+
+```rust
+pub fn without_announcements(stderr: &str) -> String
+```
+
+`stderr` without the lines announcing parts (`announce_part`): progress, never a reason a run failed.
 
 ### `array`
 
@@ -152,6 +225,30 @@ the repository (`project_path` or `repository_path`).
 pub fn extraction(schema: &str, entities: Vec<Value>, relationships: Vec<Value>, metadata: Option<Value>) -> Value
 ```
 
+### `fail`
+
+```rust
+pub fn fail(summary: impl Into<String>, first: Option<Diagnostic>) -> Error
+```
+
+The error for an extractor that failed for `summary`, the first error being `first`: written as its failure report
+when it ends the extractor, so the runner names that error rather than a line of stderr.
+
+```rust
+use projections_extractor_sdk::{Diagnostic, fail};
+
+let error = fail("The build failed with 2 errors.", Some(Diagnostic::new("The name 'Strings' does not exist").at("src/App.cs", Some(12)).code("CS0103")));
+assert_eq!(error.to_string(), "The build failed with 2 errors. First: src/App.cs:12 CS0103: The name 'Strings' does not exist");
+```
+
+### `failure_report`
+
+```rust
+pub fn failure_report(failure: &Failed, warnings: &[Diagnostic]) -> Value
+```
+
+A failure report: `failure`, and the `warnings` reported before it.
+
 ### `glob`
 
 ```rust
@@ -169,6 +266,14 @@ pub fn globs(value: Option<&Value>, label: &str) -> Result<Vec<Regex>>
 ```rust
 pub fn input<'a>(definition: &'a Value, name: &str, fallback: Option<&'a str>) -> Result<&'a str>
 ```
+
+### `json_pointer`
+
+```rust
+pub fn json_pointer(keys: &[&str]) -> String
+```
+
+The JSON pointer of the value `keys` lead to from a document's top: `["dependencies", "a/b"]` is `/dependencies/a~1b`.
 
 ### `key`
 
@@ -289,6 +394,14 @@ the repository's root), as a repository-relative `/`-separated path, joined
 lexically: `.` and empty segments drop, and each `..` climbs one directory,
 out of the project if it must, but never out of the repository. The project
 itself is `project`; the repository's root is empty.
+
+### `read_failure_report`
+
+```rust
+pub fn read_failure_report(stdout: &[u8]) -> Option<(Failed, Vec<Diagnostic>)>
+```
+
+The failure a failed process reported on `stdout`, and its warnings: `None` when `stdout` isn't a failure report.
 
 ### `read_file`
 
@@ -501,6 +614,14 @@ pub fn stable(value: &Value) -> String
 pub fn strings(value: &Value, label: &str) -> Result<Vec<String>>
 ```
 
+### `take_warnings`
+
+```rust
+pub fn take_warnings(document: &mut Map<String, Value>) -> Vec<Diagnostic>
+```
+
+Takes `warnings` off an extraction (or failure report) `document`, returning those it can read.
+
 ### `text`
 
 ```rust
@@ -557,6 +678,47 @@ a package manifest) read another way.
 
 ## Other items
 
+### `apart`
+
+```rust
+pub mod apart
+```
+
+Reading an extraction apart: an extractor whose input is too large to read at once, such as a grouped
+`typescript-public-api` whose packages run out of memory read together, fails asking to be run again reading its
+parts one at a time, and the runner runs it once more so, with a fresh timeout of the same size
+(docs/contracts/extractors.md#reading-apart). Each part it begins is announced on stderr, so a run that still runs
+out of time says which part it was reading.
+
+| Member | Signature | Description |
+|---|---|---|
+| `announce_part` | `pub fn announce_part(part: &str, index: usize, count: usize)` | Announces on stderr that the extractor begins reading `part` (a tsconfig, say), `index` of `count` from 1. |
+| `asks_to_read_apart` | `pub fn asks_to_read_apart(failed: &Failed) -> bool` | Whether a reported failure asks to be run again reading apart. |
+| `last_part` | `pub fn last_part(stderr: &str) -> Option<&str>` | The last part `stderr` announces the extractor began reading (`announce_part`). |
+| `READ_APART` | `pub const READ_APART: &str = "PROJECTIONS_READ_APART"` | The variable the runner sets, to `1`, when it runs an extractor again reading apart. |
+| `reading_apart` | `pub fn reading_apart() -> bool` | Whether the runner is running this extractor again reading apart (`READ_APART`). |
+| `retry_apart` | `pub fn retry_apart(summary: impl Into<String>) -> Error` | The error asking the runner to run the extractor again reading apart, for `summary`: why it can't read at once. |
+| `RETRY_APART` | `pub const RETRY_APART: &str = "retry-apart"` | The code of a failure's first diagnostic (`failure.first.code`) asking the runner to run the extractor again, reading apart. |
+| `without_announcements` | `pub fn without_announcements(stderr: &str) -> String` | `stderr` without the lines announcing parts (`announce_part`): progress, never a reason a run failed. |
+
+### `estimate_tokens`
+
+```rust
+pub use projections_tokens::estimate;
+```
+
+Token estimates, from the reference estimator: `estimate_tokens(text, version, family)`, the versions it ships and
+the newest of them. `Context::estimate_tokens` takes the version from the definition's `tokens`.
+
+### `latest_token_estimator`
+
+```rust
+pub use projections_tokens::latest;
+```
+
+Token estimates, from the reference estimator: `estimate_tokens(text, version, family)`, the versions it ships and
+the newest of them. `Context::estimate_tokens` takes the version from the definition's `tokens`.
+
 ### `relevance`
 
 ```rust
@@ -585,6 +747,33 @@ A path an input names is a literal, and an input's globs are the SDK's (`crate::
 | `path` | `pub fn path(inputs: &Value, name: &str) -> Option<String>` | The path the input `name` names, as a hint naming exactly it (`literal`). |
 | `under` | `pub fn under(directory: &str, patterns: &[&str]) -> Vec<String>` | `patterns` within `directory`, a path relative to the project already escaped as a hint (`literal`, `path`, `parent` of either): the patterns themselves for the project (`.` or empty). |
 | `under_input` | `pub fn under_input(inputs: &Value, name: &str, patterns: &[&str]) -> Vec<String>` | `patterns` within the directory the input `name` names, the project itself when `inputs` doesn't set it. |
+
+### `token_estimators`
+
+```rust
+pub use projections_tokens::versions;
+```
+
+Token estimates, from the reference estimator: `estimate_tokens(text, version, family)`, the versions it ships and
+the newest of them. `Context::estimate_tokens` takes the version from the definition's `tokens`.
+
+### `TokenEstimate`
+
+```rust
+pub use projections_tokens::Estimate;
+```
+
+Token estimates, from the reference estimator: `estimate_tokens(text, version, family)`, the versions it ships and
+the newest of them. `Context::estimate_tokens` takes the version from the definition's `tokens`.
+
+### `TokensError`
+
+```rust
+pub use projections_tokens::TokensError;
+```
+
+Token estimates, from the reference estimator: `estimate_tokens(text, version, family)`, the versions it ships and
+the newest of them. `Context::estimate_tokens` takes the version from the definition's `tokens`.
 
 ## Types
 
@@ -656,6 +845,7 @@ same whoever starts it.
 | `directory` | `pub fn directory(&self) -> Option<&Path>` | The project's directory, or `None` when the revision is read from Git objects. |
 | `entry` | `pub fn entry(&self, relative: &str) -> Result<FileEntry>` | One of the revision's files: whether it is a symlink, and its size. |
 | `environment` | `pub fn environment(&self, names: &[String]) -> BTreeMap<String, String>` | The base tool environment (a UTF-8 locale, UTC, `PATH`, `SystemRoot`, and the temporary directory the runner gives the extractor in `TMPDIR`, `TMP` and `TEMP`) plus each of `names` this process received. |
+| `estimate_tokens` | `pub fn estimate_tokens(&self, text: &str, family: Option<&str>) -> Result<Estimate>` | Estimates how many tokens a language model counts in `text`, with the estimator version and family the definition's `tokens` names (`family` overrides its family). A definition without `tokens` is an error: the version is never implicit, so an extraction's estimates are the same in every release. |
 | `exists` | `pub fn exists(&self, relative: &str) -> Result<bool>` | Whether `relative` is a file or directory of the examined revision: one of its files, or a directory some file is inside. A path Git ignores in a checkout isn't part of the revision. |
 | `extractor` | `pub fn extractor(&self) -> &str` | The name of the extractor this process runs. |
 | `files` | `pub fn files(&self) -> Result<&[String]>` | The project's files, as project-relative POSIX paths in byte order: the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), with the build outputs the definition declares; only those in the scope when one is declared. The runner lists them before any prepare step runs (`repository.files`), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. Files outside the project aren't listed, but a scope that includes them lets them be read with `..` paths. |
@@ -690,6 +880,8 @@ same whoever starts it.
 | `subject_matches_any` | `pub fn subject_matches_any(&self, patterns: &[&str], files: &[String]) -> Result<bool>` | `Context::subject_matches` for alternative globs an extractor discovers its subject with when its inputs don't name it, such as `**/*.csproj` and `**/*.fsproj`: whether any matches one of `files`. Those that match are the anchors, so an alternative the revision doesn't use isn't recorded as missing; when none matches, every one is. |
 | `trusted` | `pub fn trusted(&self) -> bool` | Whether the invocation explicitly trusts repository code and ecosystem tools. |
 | `upstream` | `pub fn upstream(&self, name: &str) -> Option<&Value>` | The extraction of the upstream built-in the definition's `extractor.upstream` names `name`, normalized, of the same revision. |
+| `warn` | `pub fn warn(&self, warning: Diagnostic)` | Reports `warning` about the examined revision without failing: written with the extraction (or its failure report) as one of its `warnings`, which the runner records among the saved extraction's limitations, and on stderr. At most `crate::MAX_WARNINGS` are kept. |
+| `warnings` | `pub fn warnings(&self) -> Vec<Diagnostic>` | The warnings reported so far, in order. |
 | `with_comparisons` | `pub fn with_comparisons(self, comparisons: impl Fn(&ComparisonRequest<'_>) -> Result<Value> + Send + Sync + 'static) -> Self` | Compares extractions with `comparisons`, the runner's comparator sandbox, for `Context::compare`. Without it, `compare` fails. |
 | `with_environment` | `pub fn with_environment(self, environment: BTreeMap<String, String>) -> Self` | Replaces the environment variables this extractor reads. |
 | `with_files` | `pub fn with_files(self, files: Vec<String>) -> Self` | Uses `files` (repository-relative) as the revision's files instead of walking the root. |
@@ -735,6 +927,46 @@ descriptive, never enforced. `projections check` measures it by rerunning.
 | `Observed` | `Observed` | Live or varying data, such as timings or coverage: each run is an observation, never reused silently. |
 | `parse` | `pub fn parse(value: &str) -> Option<Self>` | The class named `value`. |
 | `Pure` | `Pure` | A function of the revision's files alone: the same tree always gives the same extraction, so it is cached by tree and a rerun must match. |
+
+### `Diagnostic`
+
+```rust
+pub struct Diagnostic { .. }
+```
+
+A message about the examined revision, located where the extractor knows where: the file (relative to the
+project, `/`-separated), and line and column (from 1) in it, and the tool's code for it (`TS2353`, `CS0246`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `at` | `pub fn at(self, path: impl Into<String>, line: Option<u64>) -> Self` | It, located at `line` of `path`. |
+| `code` | `pub fn code(self, code: impl Into<String>) -> Self` | It, with the tool's `code` for it. |
+| `code` | `pub code: Option<String>` |  |
+| `column` | `pub fn column(self, column: u64) -> Self` | It, located at `column` of its line. |
+| `column` | `pub column: Option<u64>` |  |
+| `from_json` | `pub fn from_json(value: &Value) -> Option<Self>` | One read from a report's JSON: `None` unless it has a nonempty `message`. A field of the wrong type, a line or column below 1, and text past `MAX_TEXT_CHARS` are left out or cut rather than failing. |
+| `json` | `pub fn json(&self) -> Value` | Its JSON, as reports carry it. |
+| `line` | `pub line: Option<u64>` |  |
+| `location` | `pub fn location(&self) -> Option<String>` | Where it is, as `path:line:column` (as much of it as is known), when it names a file. |
+| `message` | `pub message: String` |  |
+| `new` | `pub fn new(message: impl Into<String>) -> Self` | A message without a location. |
+| `path` | `pub path: Option<String>` |  |
+
+### `Failed`
+
+```rust
+pub struct Failed { .. }
+```
+
+An extractor's failure, as it reports it: a summary of what went wrong and the first error it found, located when
+it knows where. Return it with `fail`; `crate::serve` writes it as the failure report.
+
+| Member | Signature | Description |
+|---|---|---|
+| `first` | `pub first: Option<Diagnostic>` |  |
+| `from_json` | `pub fn from_json(value: &Value) -> Option<Self>` | One read from a failure report's `failure`: `None` unless it has a nonempty `summary`. |
+| `json` | `pub fn json(&self) -> Value` | Its JSON, the failure report's `failure`. |
+| `summary` | `pub summary: String` |  |
 
 ### `Failure`
 
@@ -796,6 +1028,25 @@ One tool run: what `Context::run` hands to the tool runner.
 | `max_stdout` | `pub max_stdout: usize` | The most the tool may write to stdout: `Context::max_tool_output`. |
 | `stdin` | `pub stdin: Option<&'a str>` |  |
 
+### `KeyLines`
+
+```rust
+pub struct KeyLines(_)
+```
+
+The 1-based line each mapping key of a document is written on, by the JSON
+pointer of the value it names (`/dependencies/react`, `/paths/~1pets/get`).
+Of keys that read as the same JSON key (YAML's `1` and `'1'`, or a key JSON
+repeats), the last is kept, as the parsers keep its value. Keys an alias
+replays have no line of their own, and neither do array items.
+
+| Member | Signature | Description |
+|---|---|---|
+| `json` | `pub fn json(source: &str) -> Self` | The keys of a JSON document. |
+| `line` | `pub fn line(&self, pointer: &str) -> Option<usize>` | The line of the key naming the value at `pointer`, if the document writes one. |
+| `nearest` | `pub fn nearest(&self, pointer: &str) -> Option<usize>` | The line of the nearest key on `pointer`: its own, else its closest enclosing key's. For a value the document doesn't write where the pointer says (one a `$ref` or a merge brings in), the line of what holds it. |
+| `yaml` | `pub fn yaml(source: &str) -> Self` | The keys of a YAML document (the first, of a stream with several). |
+
 ### `Output`
 
 ```rust
@@ -820,6 +1071,7 @@ A program a built-in extractor runs, which Projections never installs: `projecti
 
 | Member | Signature | Description |
 |---|---|---|
+| `alternatives` | `pub alternatives: Vec<String>` | Other names the extractor runs when `program` isn't installed, in order (`python` and `py` for `python3`): it is missing only when none of them is. |
 | `directory` | `pub directory: Option<String>` | Where the extractor runs it, from the project, when not the project's root: a relative `program` (`./bin/indexer`) is found from there. |
 | `fixed` | `pub fn fixed(program: &str, install: &'static str) -> Self` | `program`, which no input names: installed as `install` says. |
 | `from` | `pub fn from(self, directory: Option<&str>) -> Self` | This program, run from `directory` (from the project) when one is given. |
@@ -827,6 +1079,7 @@ A program a built-in extractor runs, which Projections never installs: `projecti
 | `input` | `pub input: Option<&'static str>` | The input that names another program instead, if any (`terraformPath`). |
 | `install` | `pub install: &'static str` | How to install it, in a clause: `install Terraform (https://…)`. |
 | `named` | `pub fn named(inputs: &Value, input: &'static str, program: &str, install: &'static str) -> Self` | `program`, or the one `inputs` names in `input` when it names one: installed as `install` says. |
+| `or` | `pub fn or(self, alternatives: &[&str]) -> Self` | This program, or when it isn't installed the first of `alternatives` that is. |
 | `program` | `pub program: String` | What the extractor runs: a name it finds on `PATH`, or a path from the project. |
 
 ### `Scratch`

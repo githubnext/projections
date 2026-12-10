@@ -10,6 +10,33 @@ framework-free (the comparison model, step timeline, staged motion, graph layout
 
 ## Framework-free (`@githubnext/projections-sdk/kit`)
 
+### `alignItems`
+
+```ts
+alignItems(before: Array<string>, after: Array<string>, limit?: number): Array<{ op: "added" | "removed" | "same"; text: string }>
+```
+
+The two lists aligned item by item, in order: a longest common subsequence of equal items kept, each other item
+removed (Before's) or added (After's), a stretch's removed items before its added ones. Lists longer than `limit`
+(`listDiffMaxItems` by default) are aligned only where they start and end alike.
+
+### `ArrowBoundary`
+
+```ts
+interface ArrowBoundary extends ArrowBox
+```
+
+A boundary round cards that routes respect (see `routeBoxEdge`'s `boundaries`): its outline's box, in drawing
+units, and the box of its heading, the text it draws of its own, which no route crosses.
+
+| Member | Signature | Description |
+|---|---|---|
+| `heading` | `heading?: ArrowBox \| undefined` | Its heading's box, in the same units: no route crosses it. |
+| `height` | `height: number` | The box's height; not negative. |
+| `width` | `width: number` | The box's width; not negative. |
+| `x` | `x: number` | The box's left side. |
+| `y` | `y: number` | The box's top side. |
+
 ### `ArrowBox`
 
 ```ts
@@ -77,10 +104,11 @@ Radius of the head's rounded corners.
 ### `arrowHeadLeadIn`
 
 ```ts
-arrowHeadLeadIn: 6
+arrowHeadLeadIn: 8.5
 ```
 
-The straight run of shaft before the base, collinear with the head, that a route curves into.
+The straight run of shaft before the base, collinear with the head, that a route curves into: as long as the head,
+so no route bends right behind it.
 
 ### `arrowHeadLength`
 
@@ -210,6 +238,61 @@ The theme's border widths in CSS px: `--stroke` and `--stroke-strong` (the host'
 | `normal` | `normal: number` | A plain card's border, `--stroke`; it decides how far an arrowhead stops short of a card (`cardBorderOutset`). |
 | `strong` | `strong: number` | A change border, `--stroke-strong`, drawn inset so its outer edge matches the plain border's (`emphasisInset`). |
 
+### `boundaryAround`
+
+```ts
+boundaryAround(members: Array<ArrowBox>, { padding, heading }?: { heading?: { height: number; inset?: number; width: number }; padding?: number }): ArrowBoundary | undefined
+```
+
+The boundary round `members` (see `ArrowBoundary`): `padding` (`boundaryPadding` by default) round their boxes,
+and room above them for a heading `heading.height` tall, set in by `heading.inset` (`boundaryHeadingInset` by
+default) from the boundary's left and top, `heading.width` wide, the outline wide enough to hold it; its box is the
+heading's. Undefined for no members.
+
+### `boundaryCornerClearance`
+
+```ts
+boundaryCornerClearance: number
+```
+
+How near a corner of a boundary's outline no route crosses it: its rounded corner and a gutter.
+
+### `BoundaryGap`
+
+```ts
+interface BoundaryGap
+```
+
+The gap between two boundaries' facing sides, where nothing else lies between them: one boundary's right side and
+another's left (`across` is `x`: a run through it is vertical), or one's bottom and another's top (`across` is `y`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `across` | `across: "x" \| "y"` | The axis across the gap: the one a run through it keeps constant. |
+| `from` | `from: number` | Where along the gap both boundaries face each other: from here… |
+| `high` | `high: number` | The farther side, across: the second boundary's near side. |
+| `id` | `id: string` | Which gap this is: the axis across it and the indices of the two boundaries, in the order they come along it. |
+| `low` | `low: number` | The nearer side, across: the first boundary's far side. |
+| `to` | `to: number` | …to here. |
+
+### `boundaryGaps`
+
+```ts
+boundaryGaps(boundaries: Array<ArrowBoundary>): Array<BoundaryGap>
+```
+
+Every gap between two boundaries (see `BoundaryGap`) with room for a route outside both gutters: facing sides more
+than two `boundaryGutter`s apart, that face each other along some length, with no third boundary in between (a
+boundary enclosing both is round the gap, not in it). Nested boundaries make no gap.
+
+### `boundaryGutter`
+
+```ts
+boundaryGutter: 12
+```
+
+How far routes keep off a boundary's outline, except where they cross it, and off its heading.
+
 ### `boundaryKinds`
 
 ```ts
@@ -221,7 +304,7 @@ The entity kinds a `compound` option lets become boundaries.
 ### `boundaryNouns`
 
 ```ts
-boundaryNouns(model: ComparisonModel<Extraction>, compound: Array<string> | boolean): Readonly<Record<string, false>>
+boundaryNouns(model: ComparisonModel, compound: Array<string> | boolean): Readonly<Record<string, false>>
 ```
 
 Nouns that leave grouping boundaries out of the summary: each of the boundary kinds `compound` names (see
@@ -231,6 +314,15 @@ maps to `false`. Such a box only groups the cards it holds, which the summary co
 a kind some of whose entities are drawn as cards anywhere (a module others depend on, or one two parents hold across
 the revisions) is counted whole, as the protocol counts kinds. Spread it into a renderer's nouns:
 `{contains: false, ...boundaryNouns(model, true)}`.
+
+### `boundaryPadding`
+
+```ts
+boundaryPadding: number
+```
+
+The padding a boundary keeps round its cards, on the sides routes enter by: room for an arrowhead, its straight
+lead-in (`arrowHeadReach`) and `boundaryGutter` between the outline a route crosses and the head.
 
 ### `boundedLegend`
 
@@ -244,7 +336,7 @@ Fits a legend to the protocol's bounds: labels are clipped, and past
 ### `boxEdge`
 
 ```ts
-boxEdge(from: ArrowBox, target: ArrowBox, obstacles?: Array<ArrowBox>, style?: "curved" | "orthogonal", ports?: { end?: Point; start?: Point }, outset?: number, tracks?: Array<number>, lane?: number): BoxEdge
+boxEdge(from: ArrowBox, target: ArrowBox, obstacles?: Array<ArrowBox>, style?: "curved" | "orthogonal" | BoxEdgeOptions, ports?: { end?: Point; start?: Point }, outset?: number, tracks?: Array<number>, lane?: number): BoxEdge
 ```
 
 An arrow from one card to another, around `obstacles`, ending at the base
@@ -254,6 +346,12 @@ card is drafted down the nearest clear corridor between cards instead, and
 failing that the arrow is routed around the cards on a grid. The head's
 painted tip stops `outset` outside the target's box, on the outer edge of
 its border (see `cardBorderOutset`, the default for kit cards).
+
+With `boundaries` (pass `BoxEdgeOptions` in place of `style`), the arrow keeps to the boundaries round cards: it
+crosses an outline only to leave its source's boundaries or enter its target's, square to it and away from its
+corners, never runs along one within `boundaryGutter`, never crosses a heading and passes through no other
+boundary, going round them through the gaps between them, down each gap's middle (see `boundaryGaps`; `gapLanes`
+spreads routes sharing a gap); where no such route exists, it is routed as without them.
 
 ### `BoxEdge`
 
@@ -269,8 +367,27 @@ A `boxEdge` arrow: its path `d`, endpoints, and the S turns a downward route tak
 | `corridor` | `corridor?: CorridorRun` | A drafted route's run down a corridor between cards, for `corridorLanes`. |
 | `d` | `d: string` | The SVG path, from `start` to the head's `base`. |
 | `end` | `end: Point` | The head's tip, `outset` outside the target card. |
+| `gaps` | `gaps?: Array<GapRun>` | Its runs through the gaps between its `boundaries`, for `gapLanes`. |
 | `start` | `start: Point` | Where the arrow leaves its source card. |
 | `turns` | `turns?: Array<EdgeTurn>` | The S turns a downward route takes, for `routeTracks`. |
+
+### `BoxEdgeOptions`
+
+```ts
+interface BoxEdgeOptions
+```
+
+Every option of `boxEdge` and `routeBoxEdge`, as one object in place of `style`; each has the same default.
+
+| Member | Signature | Description |
+|---|---|---|
+| `boundaries` | `boundaries?: Array<ArrowBoundary> \| undefined` | The boundaries round cards the arrow keeps to (see `ArrowBoundary` and `boundaryAround`): drawn outlines it crosses only to leave its source's or enter its target's, and headings it never crosses. |
+| `gapLanes` | `gapLanes?: ReadonlyMap<string, number> \| undefined` | Where the arrow's runs through gaps between `boundaries` sit off each gap's centre line, by gap id, when routes share a gap (see `gapLanes`); each gap's centre line by default. |
+| `lane` | `lane?: number \| undefined` | Where a drafted arrow's run down a corridor sits off its middle (see `routeBoxEdge`). |
+| `outset` | `outset?: number \| undefined` | How far outside the target's box the head's tip stops; `cardBorderOutset()` by default. |
+| `ports` | `ports?: undefined \| { end?: Point; start?: Point }` | Where on the source and target boxes the arrow leaves and arrives, instead of the nearest sides. |
+| `style` | `style?: "curved" \| "orthogonal" \| undefined` | `curved` (the default) for flowing routes, `orthogonal` for straight runs with rounded corners. |
+| `tracks` | `tracks?: Array<number> \| undefined` | Where a downward arrow's S runs sit off their bands' middles (see `routeBoxEdge`). |
 
 ### `boxEdgeTurn`
 
@@ -424,6 +541,32 @@ other separators, or before a capital inside a camelCase name or an opening brac
 ending in an ellipsis when that isn't enough or a word is longer than a line. With `max` 1 (the default) a longer
 label is cut to one line.
 
+### `cardLabelWidth`
+
+```ts
+cardLabelWidth(label: string, style: "label" | "mono", room: number, lines?: number, textScale?: number): number
+```
+
+The card label width rule: the width a card's label needs, in card units, drawn in `style`. A label longer than
+`room` characters (a line of the widest card) that wraps onto at most `lines` lines needs only the widest line of the
+balanced block it wraps onto (see `wrappedLabelRoom`); otherwise, including a label cut short at the widest card, its
+whole length. Every graph card sizes its label by it, a revision's (`graphCardWidth`) and a diff's
+(`diffCardText`), so a graph of long dotted names (`GraphCanvasProps.labelLines`) is as narrow in diff mode as in
+the others.
+
+### `cardLabelWrapRoom`
+
+```ts
+cardLabelWrapRoom(label: string, room: number, fits: number, lines?: number): number
+```
+
+The card label wrap rule: the characters a line of a label holds on a card whose label lines hold `fits` (both
+counted in the label's own style), when it may wrap onto `lines` lines on lines of `room` characters (a line of the
+widest card). Where it wraps onto a narrower balanced block (`wrappedLabelRoom`, the block `cardLabelWidth` sizes
+the card for), it breaks at that block's width, so where an unchanged card's label breaks depends on the label
+alone, never on the width its graph's cards share. Otherwise (one line, a label that fits, or a word longer than a
+line, which no narrower block holds) it uses all the card holds, `fits`.
+
 ### `cardTextMetrics`
 
 ```ts
@@ -486,7 +629,7 @@ What `categoriesOf` returns.
 ### `categoriesOf`
 
 ```ts
-categoriesOf<T>(rows: Iterable<CategorizedRow<T>, any, any>, key: (item: T) => Category | string | undefined, options: CategoriesOptions<T>): Categories
+categoriesOf<T>(rows: Iterable<CategorizedRow<T>>, key: (item: T) => Category | string | undefined, options: CategoriesOptions<T>): Categories
 ```
 
 The categories of a set of comparison rows, colored from the kit's categorical palette (`categoryPalette`) and
@@ -559,7 +702,7 @@ from Before to After.
 ### `categoryPalette`
 
 ```ts
-categoryPalette(categories: Iterable<{ category: Category; weight: number }, any, any>, colorMode?: ColorMode, options?: PaletteOptions): Palette
+categoryPalette(categories: Iterable<{ category: Category; weight: number }>, colorMode?: ColorMode, options?: PaletteOptions): Palette
 ```
 
 Assigns colors to weighted categories (see the module notes). `colorMode`
@@ -570,15 +713,25 @@ in each; the slots themselves are painted with the host's tokens.
 ### `ChangeClassification`
 
 ```ts
-type ChangeClassification = "added" | "modified" | "removed" | "renamed" | "unchanged"
+type ChangeClassification = "renamed" | ChangeStatus
 ```
 
 Identity change and content change are orthogonal; presentation folds them into one label.
 
+### `changedEnds`
+
+```ts
+changedEnds(links: Iterable<DrawnLink>): ReadonlySet<string>
+```
+
+The items a changed relationship starts or ends at. Relationships aren't counted among what a picture draws (they are
+read with what they join), so the items they join carry their change: a reader reads a rewired dependency, or a
+requirement that moved, at the cards it joins. A picture that only rewires its items still draws changes.
+
 ### `changeMark`
 
 ```ts
-changeMark(change: "added" | "modified" | "removed" | "renamed" | "unchanged" | { renamed?: boolean | undefined; status: EntityChange<unknown>["status"] }): { "data-change"?: "added" | "modified" | "removed" | "renamed" }
+changeMark(change: ChangeClassification | { renamed?: boolean | undefined; status: EntityChange<unknown>["status"] }): { "data-change"?: "added" | "modified" | "removed" | "renamed" }
 ```
 
 The standard change marking for one item of a diff view: `data-change`
@@ -592,7 +745,7 @@ that carries `data-entity-id`.
 ### `changesScope`
 
 ```ts
-changesScope(model: ComparisonModel<Extraction> | undefined, filter: FilterPayload | undefined): ChangesScope | undefined
+changesScope(model: ComparisonModel | undefined, filter: FilterPayload | undefined): ChangesScope | undefined
 ```
 
 The Changes scope a renderer presents, or undefined when the host shows every item (or this is one extraction). The
@@ -655,7 +808,7 @@ control that splits test files.
 ### `codeStatisticsControlsFor`
 
 ```ts
-codeStatisticsControlsFor(entities: Iterable<Entity | undefined, any, any>): Array<RendererControl>
+codeStatisticsControlsFor(entities: Iterable<Entity | undefined>): Array<RendererControl>
 ```
 
 The code-statistics controls for these entities: the scope control joins when they carry test counts. Generic
@@ -921,7 +1074,7 @@ A comparison row as `countFact` reads it: its ID and either revision's item.
 ### `countFact`
 
 ```ts
-countFact<T extends { id: string }>(rows: Iterable<CountedRow<T>, any, any>, options: CountFactOptions<T>): SummaryFactItem
+countFact<T extends { id: string }>(rows: Iterable<CountedRow<T>>, options: CountFactOptions<T>): SummaryFactItem
 ```
 
 A count for the host's summary bar (`SummaryFactItem`), the same at every progress: the distinct keys on After,
@@ -1022,7 +1175,7 @@ A rectangle of the frame the host overlays (its `stage-cover` theme token), CSS 
 ### `createGraphTransition`
 
 ```ts
-createGraphTransition(model: ComparisonModel<Extraction>, schedule: Array<ScheduledStep>, options?: GraphTransitionOptions): Promise<GraphTransition>
+createGraphTransition(model: ComparisonModel, schedule: Array<ScheduledStep>, options?: GraphTransitionOptions): Promise<GraphTransition>
 ```
 
 Lays out a comparison's staged graph transition (see `GraphTransition`): the union of both revisions and each
@@ -1041,7 +1194,7 @@ Presents an extraction (one state) or a comparison (two states) from the host's 
 ### `createStagedTimeline`
 
 ```ts
-createStagedTimeline(model: ComparisonModel<Extraction>, schedule: Array<ScheduledStep>, options?: { include?: ReadonlySet<string> }): StagedTimeline
+createStagedTimeline(model: ComparisonModel, schedule: Array<ScheduledStep>, options?: { include?: ReadonlySet<string> }): StagedTimeline
 ```
 
 Step-driven staging for renderers that interpolate between their own
@@ -1052,7 +1205,7 @@ step's move window is ever active, so layouts are never blended three ways.
 ### `crossedCards`
 
 ```ts
-crossedCards(route: Spline, cards: Iterable<RouteObstacle, any, any>, ends: Array<string>): Array<string>
+crossedCards(route: Spline, cards: Iterable<RouteObstacle>, ends: Array<string>): Array<string>
 ```
 
 The cards a route passes through, other than those it leaves and reaches (`ends`): those any of its samples falls
@@ -1072,7 +1225,10 @@ The point at `t` on one segment `[p0, c1, c2, p1]`.
 current<T>(change: EntityChange<T>, progress: number): T
 ```
 
-The version of a row a viewer should read at this point: before until halfway, then after.
+The version of a row a viewer should read at this point: before until halfway, then after. A row that exists on one
+side only gives that side throughout, so an item that fades in or out with `presence()` (an `EntityCard`) has
+something to draw while it fades. A row drawn without a fade, such as an item of a list in a card, takes `present`
+instead, which gives nothing where the row doesn't exist yet or any more.
 
 ### `cutAtBreak`
 
@@ -1122,6 +1278,52 @@ describeChange(change: { renamed?: boolean | undefined; status: ChangeStatus; va
 
 A change in words for titles and accessible names: its label, or both for a renamed and changed row.
 
+### `detailField`
+
+```ts
+detailField(label: string, { before, after, both }: DetailSides<string>, font?: "code" | "text"): DetailsField | undefined
+```
+
+A named value (a model, a threshold) as a details field: its value as After has it (Before's where After lacks it),
+and where both sides have the item, `added` or `removed` when only one has the value, `modified` with its old value
+when they differ. Values are text; `font: 'code'` sets one in the code font. `undefined` when neither has it.
+
+### `detailLines`
+
+```ts
+detailLines({ before, after, both }: DetailSides<Array<string>>): Array<DetailsLine>
+```
+
+A list of prose lines (a rule's clauses, its examples) as details lines. Where both sides have the item, Before's and
+After's lines in reading order: a line only one side has `added` or `removed`, and a line reworded paired with its old
+wording (`modified`, `before`), as `listDiff` pairs them; a side whose item lacks the list has none. An item added or
+removed whole lists its lines as they are, unmarked.
+
+### `detailPassage`
+
+```ts
+detailPassage({ before, after }: DetailSides<string>): DetailsPassage | undefined
+```
+
+A passage of prose (a prompt, a description) as a details passage: After's wording, or Before's where After has none,
+with Before's too when both have it and it differs, which hosts show as a word diff. `undefined` when neither has it.
+
+### `DetailSides`
+
+```ts
+interface DetailSides<T>
+```
+
+One value of a selected row's item on each side that has the item (`sidesOf`): `before` and `after` are the value on
+each side (undefined where that side's item lacks it), and `both` says whether both sides have the item at all. An
+item added or removed whole has one side: it says its change itself, so its details mark nothing in it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `after` | `after?: T \| undefined` | The value on After's side, if its item has it. |
+| `before` | `before?: T \| undefined` | The value on Before's side, if its item has it. |
+| `both` | `both: boolean` | Whether both sides have the item (a modified or unchanged row, or an extraction's). |
+
 ### `detailText`
 
 ```ts
@@ -1146,6 +1348,7 @@ What `diffCardText` lays out: an entity row's two versions and the renderer's ca
 | `fields` | `fields?: Array<FieldLine> \| undefined` | Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit` of each item's. |
 | `icon` | `icon?: boolean \| undefined` | Whether the card shows an icon before its kind line (see `GraphCanvasProps.icon`), which its kind line makes room for. |
 | `kind` | `kind?: undefined \| { context?: boolean; identifier?: boolean; note?: string; text: string }` | The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. |
+| `labelLines` | `labelLines?: number \| undefined` | Most lines the label's width is measured on (see `GraphCanvasProps.labelLines`), by the card label width rule (`cardLabelWidth`): a label longer than the widest card holds on one line needs only the widest line of the block it wraps onto, so long dotted names don't widen the card to the widest. It still wraps whole, however many lines it takes. |
 | `prose` | `prose?: boolean` | The label is human language, drawn in sans. |
 | `reserve` | `reserve?: number \| undefined` | Room kept free at the right of the kind line, for an expander (see `EntityCard`). |
 | `status` | `status?: Array<StatusPart> \| undefined` | The parts of the card's status footer (see `SvgChangeStatus`), which the card is wide enough to hold. |
@@ -1254,7 +1457,7 @@ One entity of a diff view: its row, its change and, when it is on both sides, wh
 ### `diffModel`
 
 ```ts
-diffModel(model: ComparisonModel<Extraction>): DiffModel
+diffModel(model: ComparisonModel): DiffModel
 ```
 
 The union of a comparison for diff mode (see `DiffModel`). In extraction
@@ -1322,7 +1525,7 @@ timeline. Keep one latch per document.
 ### `domainIndex`
 
 ```ts
-domainIndex(model: ComparisonModel<Extraction>): Omit<DomainIndex, "visible">
+domainIndex(model: ComparisonModel): Omit<DomainIndex, "visible">
 ```
 
 Entity and relationship rows keyed by identity, with relationships resolved to entity rows.
@@ -1391,6 +1594,65 @@ A relationship as drawn: its route with each end on its card's face at the
 card's current scale, and the kit's arrowhead (see `arrowHead`) with its tip
 on the target card's face, the shaft running straight into the middle of
 its base.
+
+### `drawnItem`
+
+```ts
+drawnItem(changed: boolean, drawn?: boolean): DrawnSize
+```
+
+What one thing a person reads on its own (a card, a row, a fold) draws: one item, a change when `changed`; while it
+isn't `drawn` (a card a closed fold hides, one wholly faded out), nothing (`nothingDrawn`), rather than no size at all,
+so a picture whose every item is hidden still says what it draws.
+
+### `DrawnLink`
+
+```ts
+interface DrawnLink extends DrawnRow
+```
+
+A drawn relationship between two drawn items, by their IDs, with its change.
+
+| Member | Signature | Description |
+|---|---|---|
+| `fromId` | `fromId: string` | The ID of the drawn item the relationship starts at. |
+| `id` | `id: string` | What the row draws, as its card's or row's ID: a row drawn twice counts once. |
+| `renamed` | `renamed?: boolean \| undefined` | Whether it was renamed, which draws it as a change too. |
+| `status` | `status: ChangeStatus` | Its change: anything but `unchanged` draws it as a change. |
+| `toId` | `toId: string` | The ID of the drawn item the relationship ends at. |
+
+### `DrawnRow`
+
+```ts
+interface DrawnRow
+```
+
+One thing a picture lays out to be read on its own: a card, row, group or band, with its change.
+
+| Member | Signature | Description |
+|---|---|---|
+| `id` | `id: string` | What the row draws, as its card's or row's ID: a row drawn twice counts once. |
+| `renamed` | `renamed?: boolean \| undefined` | Whether it was renamed, which draws it as a change too. |
+| `status` | `status: ChangeStatus` | Its change: anything but `unchanged` draws it as a change. |
+
+### `drawnSize`
+
+```ts
+drawnSize(rows: Iterable<DrawnRow>, holdsChanges?: (id: string) => boolean): DrawnSize
+```
+
+The size of a picture that lays out `rows`: each row once (by ID), a fold or summary card counting as one however
+many items it stands for. A row is drawn as a change when it is changed or renamed (`isChanged`), or when
+`holdsChanges` says it presents changes folded into it (an unchanged card that says `3 changes below`).
+
+### `drawsChange`
+
+```ts
+drawsChange(change: ChangeClassification | undefined | { renamed?: boolean | undefined; status: ChangeStatus }, mark?: ChangeClassification | { renamed?: boolean | undefined; status: ChangeStatus }, holdsChanges?: boolean): boolean
+```
+
+Whether a kit primitive (a card, row, group or fold) is drawn as a change, for what the picture draws (`drawnSize`):
+when its change or its diff mark is anything but unchanged, or it presents changes drawn inside it (`holdsChanges`).
 
 ### `ease`
 
@@ -1524,6 +1786,16 @@ part travel enters, else over the start of the motion) to 1, where it stays
 until the host's own endpoint fade. Earlier steps never pre-tint later
 changes, and an explicit reverse order mirrors it. A change no step places
 shows the host's highlighting unscaled.
+
+### `emphasisThresholds`
+
+```ts
+emphasisThresholds: { announced: 0.05; drawn: 0.01; present: 0.001 }
+```
+
+The emphasis a change needs to be drawn (`isDrawn`, above `drawn`) and to be said to assistive technology
+(`isAnnounced`, from `announced`), and the opacity below which a fading item isn't drawn at all (`isShown`, above
+`present`).
 
 ### `Entity`
 
@@ -1835,10 +2107,20 @@ opening that can't hold every card holds as many of as it can first.
 | `cards` | `cards: Array<ContentBox>` | Every card the view opens on. |
 | `changed` | `changed?: Array<ContentBox>` | The changed cards among `cards`, held first (default none). |
 
+### `focusContainers`
+
+```ts
+focusContainers(model: Pick<ComparisonModel, "entityRow" | "relationships">, id: string): Array<string>
+```
+
+The rows that contain `id` in a model (its `contains` parents in either revision, then theirs), nearest first, each
+once. A focus request can name an item the picture doesn't draw on its own, such as a step counted in its test's row:
+the opening view then looks for these in turn, so it opens on the nearest drawn item that holds it (`useOpeningReveal`).
+
 ### `focusedIds`
 
 ```ts
-focusedIds(model: ComparisonModel<Extraction> | undefined, focus: RendererFocus | undefined, diff: boolean): Set<string> | undefined
+focusedIds(model: ComparisonModel | undefined, focus: RendererFocus | undefined, diff: boolean): Set<string> | undefined
 ```
 
 The selection IDs a focus request names, in a model: its item, or every changed entity and relationship. Undefined
@@ -1894,7 +2176,7 @@ such run is returned as it is.
 ### `foldMassSteps`
 
 ```ts
-foldMassSteps<S extends PresentedStep>(steps: Array<S>, folding: Pick<MassFolded<Extraction>, "folded" | "folds" | "stands">): Array<S>
+foldMassSteps<S extends PresentedStep>(steps: Array<S>, folding: Pick<MassFolded, "folded" | "folds" | "stands">): Array<S>
 ```
 
 Steps (a model's, or a schedule) with a fold's cards and links in place of what they stand for: each in the first
@@ -1911,7 +2193,7 @@ The ID prefix of a fold `scopedModel` adds: `pk-fold:` and the row ID of the ent
 ### `followContext`
 
 ```ts
-followContext(model: ComparisonModel<Extraction>, changes: ReadonlySet<string>, paths: ContextPaths): Set<string>
+followContext(model: ComparisonModel, changes: ReadonlySet<string>, paths: ContextPaths): Set<string>
 ```
 
 The rows that place a comparison's changes along the relationships `paths` names, transitively: from each changed
@@ -1962,6 +2244,42 @@ formatValue(value: unknown): string
 
 An extracted value as it is written: strings as they are, everything else as JSON, and an absent value as `null`.
 
+### `gapAlignedPort`
+
+```ts
+gapAlignedPort(runs: Array<GapRun> | undefined, target: ArrowBox): Point | undefined
+```
+
+Port alignment, the gap centring rule at an arrow's end: where on `target` the arrow should end so its last run
+through a gap (the last of `runs`, its `BoxEdge.gaps`) carries on straight into it, without a jog after the gap. That
+is the point on the target's side facing the run, on the run's line, when the target lies wholly ahead of the run in
+the direction it travels (from its first end to its second) and the line meets that side at least `portInset` from
+its corners; undefined otherwise (a target beside or behind it), or for no runs. Ports are the renderer's to choose:
+route once, then again with this as `ports.end` where there is one.
+
+### `gapCentre`
+
+```ts
+gapCentre(gap: BoundaryGap): number
+```
+
+The gap's centre line, across: halfway between its sides.
+
+### `gapLanes`
+
+```ts
+gapLanes(routes: Array<Array<GapRun> | undefined>, gaps: Array<BoundaryGap>, spacing?: number): Array<Map<string, number>>
+```
+
+Lanes (`BoxEdgeOptions.gapLanes`) for routes drawn together, so no two runs through one gap lie on one another:
+routes whose runs overlap along a gap (chained, and each route once however many runs it has there, since it takes
+one lane per gap) are spread evenly about its centre line, `spacing` apart, or closer where the gap
+between its gutters is narrower than that, in the order across in which their legs in and out cross each other's
+runs least (each placed where it adds fewest crossings; earlier routes first where it's even). One map per route
+(`BoxEdge.gaps` of each), from gap id to the lane's offset from the centre line; a run that shares its gap with
+none keeps the centre line. A port-fixed straight shaft (`GapRun.fixed`) keeps its own line and gets no lane; the
+others are placed clear of it (`laneOffsets`).
+
 ### `gappedBend`
 
 ```ts
@@ -1971,6 +2289,46 @@ gappedBend(start: Point, end: Point, axis: Point, from: number, to: number, opti
 The S confined to `[from, to]` along the axis (distances from `start`):
 straight stubs outside it. Used to fit an S through the gap between two
 rows of cards when a full-height one would cross a card.
+
+### `GapRun`
+
+```ts
+interface GapRun
+```
+
+Where a route runs in a gap: its position across, its extent along inside the gap, and its two ends.
+
+| Member | Signature | Description |
+|---|---|---|
+| `across` | `across: "x" \| "y"` | The axis across the gap (`BoundaryGap.across`): the one the run keeps constant. |
+| `at` | `at: number` | Where the run lies across the gap. |
+| `ends` | `ends: [GapRunEnd, GapRunEnd]` | Its ends and the legs it joins there, so runs sharing the gap take lanes that cross each other's legs least. |
+| `fixed` | `fixed?: boolean` | A straight shaft between aligned ports, which keeps its line: `gapLanes` places other runs clear of it. |
+| `from` | `from: number` | Where it starts along the gap, clipped to where the gap is… |
+| `gap` | `gap: string` | The gap's `BoundaryGap.id`. |
+| `to` | `to: number` | …and where it ends. |
+
+### `GapRunEnd`
+
+```ts
+interface GapRunEnd
+```
+
+One end of a run through a gap: where along the gap it is, and which side across the route goes on from there.
+
+| Member | Signature | Description |
+|---|---|---|
+| `along` | `along: number` | Where along the gap the run ends (its whole run, not clipped to the gap). |
+| `side` | `side: -1 \| 0 \| 1` | Which way across the route's leg from there goes: -1 toward the gap's low side, 1 its high side, 0 none. |
+
+### `gatherChanges`
+
+```ts
+gatherChanges(steps: Array<{ op: ProseRun["op"]; part: ProsePart }>): Array<{ op: ProseRun["op"]; parts: Array<ProsePart> }>
+```
+
+The aligned tokens as runs, each stretch of changes gathered into one removed run then one added run: spaces kept
+between two changes join both sides, so `the old way` → `a new path` reads as one change, not three interleaved ones.
 
 ### `GraphAlignment`
 
@@ -2141,6 +2499,16 @@ greedyWrap(widths: Array<number>, gap: number, limit: number): Array<Array<numbe
 
 Greedy left-to-right wrapping at `limit`: each line takes items while they fit. An item wider than `limit` gets a line of its own.
 
+### `groupRows`
+
+```ts
+groupRows<R>(rows: Array<R>, groupOf: (row: R) => string | undefined): Array<RowGroup<R>>
+```
+
+A table's rows in groups (`DataTable`'s `group`): each group where its first row comes, in `rows`' order, its rows in
+that order too, so a sort orders the rows within each group and never splits one. Rows of no group (`undefined`)
+form one group of their own, first.
+
 ### `hasIcon`
 
 ```ts
@@ -2211,6 +2579,15 @@ inwardNormal(point: Point, box: FaceBox): Point
 The inward normal of the face of `box` that `point` lies on (the nearest
 face): down into a top face, right into a left face, and so on.
 
+### `isAnnounced`
+
+```ts
+isAnnounced(emphasis: number): boolean
+```
+
+Whether a change's status is said to assistive technology at this emphasis: from `emphasisThresholds.announced`.
+Below it a mark may still be faintly drawn, but a status that is barely visible isn't read out.
+
 ### `isCardIconName`
 
 ```ts
@@ -2226,6 +2603,15 @@ isChanged(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?
 ```
 
 Whether a row carries a change worth emphasizing.
+
+### `isDrawn`
+
+```ts
+isDrawn(emphasis: number): boolean
+```
+
+Whether a change's mark (its status badge, tint, accent or emphasized stroke) is drawn at this emphasis: above
+`emphasisThresholds.drawn`. Below it a fading mark is left out rather than painted invisibly.
 
 ### `isFold`
 
@@ -2259,6 +2645,26 @@ isMassFold(id: string): boolean
 
 Whether an item is a card or link `foldMassChanges` adds.
 
+### `isRewrite`
+
+```ts
+isRewrite(kept: Array<ProsePart>, before: Array<ProsePart>, after: Array<ProsePart>): boolean
+```
+
+Whether a word diff keeps too little of its passages to read as runs: less than `proseKeptShare` of the shorter
+one's word characters, so both wordings lost most of their words. Then the old passage struck through, followed by
+the new one, reads better than fragments. A passage that only grew or shrank keeps its shorter wording whole, so it
+reads as runs.
+
+### `isShown`
+
+```ts
+isShown(opacity: number): boolean
+```
+
+Whether something fading in or out (a crossfaded glyph, an accent) is drawn at all at this opacity: above
+`emphasisThresholds.present`.
+
 ### `isSortable`
 
 ```ts
@@ -2266,6 +2672,26 @@ isSortable<T>(column: SortableColumn<T>): boolean
 ```
 
 Whether a column can be sorted: it has a comparison, or a value to compare, and isn't marked unsortable.
+
+### `itemLikeness`
+
+```ts
+itemLikeness(before: string, after: string): number
+```
+
+How alike two items read, 0 to 1: the share of the shorter one's word characters a word diff of the two keeps, so an
+item reworded and cut short (or extended) still reads as the same item. Items too long to word-diff read as unlike.
+
+### `joinedRuns`
+
+```ts
+joinedRuns(segment: string): Array<SegmentPart>
+```
+
+`segment` (one of `textSegments`) in parts, each run of two or more separators (`--`, `::`, `__`) a part of its own,
+`joined`. `textBreaks` never breaks inside such a run, but a browser's own line breaking may (Chromium breaks
+`--body-file` between its hyphens), so `BreakableText` sets each one whole. Joined, the parts are `segment`; a
+segment with no such run is one part.
 
 ### `joinSplines`
 
@@ -2317,7 +2743,7 @@ The note after a kind line (the renderer's, then `Inferred`), or nothing.
 ### `kindNoun`
 
 ```ts
-kindNoun(kind: string, kinds?: RendererProjection["kinds"], nouns?: ((kind: string, collection: "entities" | "relationships") => SummaryKindCount | SummaryNoun | false | undefined) | Readonly<Record<string, SummaryKindCount | SummaryNoun | false>>): SummaryNoun
+kindNoun(kind: string, kinds?: RendererProjection["kinds"], nouns?: SummaryNouns): SummaryNoun
 ```
 
 A kind's words, as the summary bar words its count: the definition's noun (`presentation.kinds.<kind>.noun`), else
@@ -2514,7 +2940,7 @@ A straight segment as one cubic, so every route is a uniform chain.
 ### `listCap`
 
 ```ts
-listCap(model: Pick<ComparisonModel<Extraction>, "entityRow" | "relationships">, rows: Array<EntityChange<{ id: string; kind: string }>>, limit: number, changes?: ReadonlySet<string>): ListCap
+listCap(model: Pick<ComparisonModel, "entityRow" | "relationships">, rows: Array<EntityChange<{ id: string; kind: string }>>, limit: number, changes?: ReadonlySet<string>): ListCap
 ```
 
 The rows a list draws when it presents more than `limit` (`rows`, in list order): every change, each with the rows
@@ -2535,6 +2961,71 @@ What a list draws of the rows it presents, and what it leaves out (see `listCap`
 | `include` | `include: ReadonlySet<string>` | The rows drawn. |
 | `kept` | `kept: ReadonlySet<string>` | The changes and the rows that contain them, which are drawn however many they are. |
 | `leftOut` | `leftOut: number` | How many presented rows are left out, none of them changes. |
+
+### `listChange`
+
+```ts
+listChange(before: unknown, after: unknown): ListChange | undefined
+```
+
+A list's change read as the list: both revisions whole, in their own order, the items both keep unmarked and only
+those one side has more of marked, `removed` in Before and `added` in After, counting repeats. So `[sort_path]` to
+`[sort_path, id]` reads `(sort_path) → (sort_path, +id)`: the list gained `id`, and nothing it kept reads as changed,
+where its members alone (`listMembers`) would leave `id` without the list it joined. A list whose items only moved has
+none marked; the two orders say how. Undefined unless both are lists of strings, numbers or booleans.
+
+### `ListChange`
+
+```ts
+interface ListChange
+```
+
+Two revisions of a list, each whole and in its own order, with the items only one of them has marked (`listChange`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `after` | `after: Array<ListItem>` | The After list, in its order, an item the Before one has fewer of marked `added`. |
+| `before` | `before: Array<ListItem>` | The Before list, in its order, an item the After one has fewer of marked `removed`. |
+
+### `listDiff`
+
+```ts
+listDiff(before: Array<string>, after: Array<string>): Array<ListDiffItem>
+```
+
+The items of two lists in order, each `same`, `added`, `removed` or `modified`: aligned item by item (`alignItems`),
+then, in each stretch of changes, a removed item paired with the added item that rewords it (`pairRewords`) as one
+`modified` item with its Before text in `was`. In a stretch, a removed item nothing rewords comes before the added
+items, and before the reworded item that follows it in Before, so a reworded item takes the place of its old wording. Keys are each item's text
+and how many times it came before, so they are stable for the same lists.
+
+### `ListDiffItem`
+
+```ts
+interface ListDiffItem
+```
+
+One item of `listDiff`, in list order.
+
+| Member | Signature | Description |
+|---|---|---|
+| `key` | `key: string` | React key: unique within the diff and the same on every render of the same lists. |
+| `op` | `op: "added" \| "modified" \| "removed" \| "same"` | `same` for an item both lists have, `added` or `removed` for one only After or Before has, `modified` for a Before item reworded as an After one (`was`). |
+| `text` | `text: string` | The item's text: After's, or a removed item's Before text. |
+| `was` | `was?: string` | A modified item's Before text. |
+
+### `ListItem`
+
+```ts
+interface ListItem
+```
+
+One item of a list as `listChange` reads it: unmarked when both lists have it, else the side that alone does.
+
+| Member | Signature | Description |
+|---|---|---|
+| `change` | `change?: "added" \| "removed"` | `added` in the After list when the Before one has fewer of it, `removed` in the Before list the other way round. |
+| `text` | `text: string` | The item as written (`formatValue`), or as JSON, with every other item, when two items of the lists would read the same. |
 
 ### `listMembers`
 
@@ -2558,6 +3049,14 @@ The members a list gained and lost (see `listMembers`), each as written (`format
 |---|---|---|
 | `added` | `added: Array<string>` | Members the After list has more of than the Before one. |
 | `removed` | `removed: Array<string>` | Members the Before list has more of than the After one. |
+
+### `listSigns`
+
+```ts
+listSigns: { added: "+"; removed: "−" }
+```
+
+The sign that marks an item a list gained or lost (`ListChangeMark`, a text `MemberChange`), one character each.
 
 ### `LucideCardIconName`
 
@@ -2754,6 +3253,14 @@ noteParts(shown: string, context: number): Array<{ context: boolean; text: strin
 A kind line's note as shown, in parts: its first `context` characters, the renderer's note that describes the view
 around the card (see `contextLength`), then the rest, `Inferred` say, which describes the card.
 
+### `nothingDrawn`
+
+```ts
+nothingDrawn: DrawnSize
+```
+
+A picture that draws nothing.
+
 ### `numericValue`
 
 ```ts
@@ -2820,6 +3327,17 @@ otherToken: "color-border-emphasis"
 
 The neutral color of categories past the palette.
 
+### `pairRewords`
+
+```ts
+pairRewords(removed: Array<string>, added: Array<string>, budget?: { left: number }): Array<number>
+```
+
+In one stretch of changes, which removed item each added one rewords, in order: for each added item, the removed
+item after the last one paired that reads most alike it, if at least `listPairedShare` alike (`itemLikeness`). Pairs
+never cross, so the list keeps its order. Each comparison spends one of `budget`'s (`listPairComparisons` by
+default); once it is spent, the items left aren't paired. Returns, per added item, the removed item's index or -1.
+
 ### `Palette`
 
 ```ts
@@ -2885,7 +3403,7 @@ One held pane of side by side or swipe (`RendererProps.pane`): the revision it s
 ### `paneChange`
 
 ```ts
-paneChange<C extends ChangeClassification>(change: C, pane: "after" | "before" | undefined): "unchanged" | C
+paneChange<C extends ChangeClassification>(change: C, pane: Pane | undefined): "unchanged" | C
 ```
 
 The change a value or item shows in a held pane (`paneShows`), else unchanged; outside a pane, its own change.
@@ -2893,7 +3411,7 @@ The change a value or item shows in a held pane (`paneShows`), else unchanged; o
 ### `paneShows`
 
 ```ts
-paneShows(change: "added" | "modified" | "removed" | "renamed" | "unchanged" | { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }, pane: "after" | "before" | undefined): boolean
+paneShows(change: ChangeClassification | { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }, pane: Pane | undefined): boolean
 ```
 
 Whether a held pane marks a change: each pane marks only the changes on its side. Before marks what was removed,
@@ -2913,7 +3431,7 @@ the host sends none (the renderer keeps to `stage-inset-top`, if any); empty whe
 ### `parseTableSort`
 
 ```ts
-parseTableSort(value: boolean | number | string | undefined): TableSort
+parseTableSort(value: ControlValue | undefined): TableSort
 ```
 
 The sort a sort control's value names; `null` for `none` or anything else.
@@ -2921,7 +3439,7 @@ The sort a sort control's value names; `null` for `none` or anything else.
 ### `partOwners`
 
 ```ts
-partOwners(model: ComparisonModel<Extraction> | undefined): ReadonlyMap<string, string>
+partOwners(model: ComparisonModel | undefined): ReadonlyMap<string, string>
 ```
 
 The change each further part of a split or merge presents, by its row's ID: the host's filter names the change, and
@@ -2961,7 +3479,7 @@ Marks a scroll container whose renderer places its own opening view (see `useScr
 ### `placingContext`
 
 ```ts
-placingContext(model: ComparisonModel<Extraction>, changes: ReadonlySet<string>, shown: ReadonlySet<string>): Set<string>
+placingContext(model: ComparisonModel, changes: ReadonlySet<string>, shown: ReadonlySet<string>): Set<string>
 ```
 
 What a subset canvas needs to place what a scope shows, beyond the host's scope: each changed entity's owner, and the
@@ -3040,6 +3558,17 @@ portSpacing: 16
 
 Most space between the ports of neighbouring routes on one side of a card.
 
+### `present`
+
+```ts
+present<T>(change: EntityChange<T>, progress: number): T | undefined
+```
+
+The version of a row that exists at this point, or nothing where it doesn't: before until halfway, then after, so an
+added row is absent until halfway and a removed one from then on. For rows drawn without a presence fade, such as a
+card's list of relationships: skip the rows it leaves out (`rows.map(row => present(row, local)).filter(Boolean)`),
+so Before lists only what Before has. An item that fades with `presence()` takes `current` instead.
+
 ### `presentedEmphasis`
 
 ```ts
@@ -3051,6 +3580,26 @@ How strongly to emphasize a change, ignoring steps: the host's
 exactly 0 at both endpoints, so nothing looks changed there. Renderers use
 the step-scoped `RendererProps.emphasis` (see `stepEmphasis`) instead.
 
+### `proseDiff`
+
+```ts
+proseDiff(before: string, after: string): ProseDiffResult
+```
+
+A word diff of two prose passages for drawing: their tokens as `Prose` reads them (`proseTokens`) aligned, words and
+code apart, so code that became words (or words that became code) is a change; each stretch of changes gathered into
+one removed run then one added run (`gatherChanges`), spaced from the run it replaces (`ProseRun.spaced`) and keyed by
+where it starts. A rewrite instead where the diff keeps too little (`isRewrite`), or the passages are too long to
+compare (`proseDiffMaxTokens`).
+
+### `ProseDiffResult`
+
+```ts
+type ProseDiffResult = { after: string; before: string; kind: "rewrite" } | { kind: "runs"; runs: Array<ProseRun> }
+```
+
+A word diff of two passages (`proseDiff`): runs, or a rewrite of the whole.
+
 ### `proseLines`
 
 ```ts
@@ -3059,6 +3608,34 @@ proseLines(text: string, room: number, textScale?: number, max?: number): Array<
 
 Human text in sans on lines `room` card units wide: whole words fill each line (a word wider than a line is cut), and
 text needing more than `max` lines ends its last in an ellipsis. Empty text is no lines.
+
+### `ProsePart`
+
+```ts
+interface ProsePart
+```
+
+A piece of a run: words, or inline code, as `Prose` would set it (its backticks gone, its escapes undone).
+
+| Member | Signature | Description |
+|---|---|---|
+| `code` | `code: boolean` | Whether the piece is inline code (set in the code font, wrapping only between its words). |
+| `text` | `text: string` | The piece's characters, as drawn. |
+
+### `ProseRun`
+
+```ts
+interface ProseRun
+```
+
+One run of a prose word diff, ready to draw (`ProseDiff`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `key` | `key: string` | Stable within the diff: the run's change and where it starts, in tokens, in the passage it belongs to. |
+| `op` | `op: "added" \| "removed" \| "same"` | `same` for words both passages have, `removed` for words only Before has, `added` for words only After has. |
+| `parts` | `parts: Array<ProsePart>` | The run's words and inline code, in order: a run whose words are code on one side and not the other is a change. |
+| `spaced` | `spaced: boolean` | Whether a space is drawn before the run: an added run straight after the removed one it replaces, where neither has a space between them (`that` replaced by `and a`), so the two never run together. |
 
 ### `ProseSpan`
 
@@ -3080,6 +3657,15 @@ proseSpans(text: string): Array<ProseSpan>
 ```
 
 Splits prose into its human-language and inline-code runs, unescaping both.
+
+### `proseTokens`
+
+```ts
+proseTokens(passage: string): Array<ProsePart>
+```
+
+A passage's tokens as `Prose` reads it (`proseSpans`: backticks delimit code, an escaped or unclosed one is literal),
+each a word, spaces or punctuation, words and code apart.
 
 ### `RadiusStep`
 
@@ -3158,7 +3744,7 @@ entity.
 ### `relationshipFieldLines`
 
 ```ts
-relationshipFieldLines(model: Pick<ComparisonModel<Extraction>, "entities" | "entityRow" | "relationships">, pick?: (row: EntityChange<Relationship>) => Array<FieldLine> | undefined): Map<string, Array<FieldLine>>
+relationshipFieldLines(model: Pick<ComparisonModel, "entities" | "entityRow" | "relationships">, pick?: (row: EntityChange<Relationship>) => Array<FieldLine> | undefined): Map<string, Array<FieldLine>>
 ```
 
 Each card's lines for the modified relationships into it, by the card's row: what changed in each relationship
@@ -3194,7 +3780,7 @@ A renderer's legend: an optional title and its items; no items clears it.
 ### `rendererSummary`
 
 ```ts
-rendererSummary(init: InitPayload, nouns?: ((kind: string, collection: "entities" | "relationships") => SummaryKindCount | SummaryNoun | false | undefined) | Readonly<Record<string, SummaryKindCount | SummaryNoun | false>>, facts?: Array<SummaryFactItem>): RendererSummary
+rendererSummary(init: InitPayload, nouns?: SummaryNouns, facts?: Array<SummaryFactItem>): RendererSummary
 ```
 
 The summary a kit renderer posts for a document: a figure per extraction kind with its counts, worded with the
@@ -3229,7 +3815,7 @@ than a stair-step.
 ### `routeBoxEdge`
 
 ```ts
-routeBoxEdge(from: ArrowBox, target: ArrowBox, obstacles?: Array<ArrowBox>, style?: "curved" | "orthogonal", ports?: { end?: Point; start?: Point }, outset?: number, tracks?: Array<number>, lane?: number): BlockedBoxEdge | BoxEdge
+routeBoxEdge(from: ArrowBox, target: ArrowBox, obstacles?: Array<ArrowBox>, style?: "curved" | "orthogonal" | BoxEdgeOptions, ports?: { end?: Point; start?: Point }, outset?: number, tracks?: Array<number>, lane?: number): BlockedBoxEdge | BoxEdge
 ```
 
 `boxEdge`, with no route around the cards as a result rather than an error: a `BlockedBoxEdge` with the
@@ -3353,10 +3939,23 @@ arrives, so its first leg ends before the other's last begins, and as late
 as it allows when it arrives beside where another leaves; otherwise it
 takes 0.
 
+### `RowGroup`
+
+```ts
+interface RowGroup<R>
+```
+
+One group of a table's rows (`groupRows`): its key, and its rows in the table's order.
+
+| Member | Signature | Description |
+|---|---|---|
+| `key` | `key: string \| undefined` | What `groupOf` returned for its rows; `undefined` for the rows of no group. |
+| `rows` | `rows: Array<R>` | The group's rows, in the table's order. |
+
 ### `rowIcons`
 
 ```ts
-rowIcons(row: { after?: Entity | undefined; before?: Entity | undefined }, icon: ((entity: Entity) => string | undefined) | undefined): ["activity" | "app-window" | "application" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "bytecode" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "command" | "component" | "container" | "cpu" | "credential" | "database" | "event" | "file" | "file-code" | "file-text" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "host" | "job" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "module" | "monitor" | "namespace" | "network" | "other" | "package" | "page" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "plugin" | "policy" | "process" | "puzzle" | "rocket" | "route" | "scan" | "scan-search" | "schema" | "search" | "server" | "setting" | "settings" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "symbol" | "table" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "workload" | "wrench" | "zap" | undefined, "activity" | "app-window" | "application" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "bytecode" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "command" | "component" | "container" | "cpu" | "credential" | "database" | "event" | "file" | "file-code" | "file-text" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "host" | "job" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "module" | "monitor" | "namespace" | "network" | "other" | "package" | "page" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "plugin" | "policy" | "process" | "puzzle" | "rocket" | "route" | "scan" | "scan-search" | "schema" | "search" | "server" | "setting" | "settings" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "symbol" | "table" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "workload" | "wrench" | "zap" | undefined]
+rowIcons(row: { after?: Entity | undefined; before?: Entity | undefined }, icon: ((entity: Entity) => string | undefined) | undefined): [CardIconName | undefined, CardIconName | undefined]
 ```
 
 A row's card icon in each revision, or undefined where it names none in `cardIconNames`.
@@ -3384,8 +3983,9 @@ sBend(start: Point, end: Point, axis: Point, options?: RouteOptions): Spline | u
 ```
 
 The S from `start` to `end`, leaving and arriving along `axis` (a unit
-vector: down for a top-to-bottom graph, right for left to right). Undefined
-when `end` is not far enough ahead of `start` along the axis for one.
+vector: down for a top-to-bottom graph, right for left to right). Straight
+when `end` is on the axis line ahead of `start`, however close; undefined
+when it is off that line and not far enough ahead for an S.
 
 ### `scaleAttributes`
 
@@ -3501,11 +4101,11 @@ to show more of it.
 
 | Member | Signature | Description |
 |---|---|---|
-| `all` | `all: ComparisonModel<Extraction>` | The model of every item: what a canvas's `model` (`MountOptions.scope` `subset`) narrows. |
+| `all` | `all: ComparisonModel` | The model of every item: what a canvas's `model` (`MountOptions.scope` `subset`) narrows. |
 | `changes` | `changes: ReadonlySet<string>` | The change rows in scope, by row ID. |
-| `collapse` | `collapse: (ids: Iterable<string, any, any>) => void` | Folds these open folds again, or stops showing items `expand` added. |
+| `collapse` | `collapse: (ids: Iterable<string>) => void` | Folds these open folds again, or stops showing items `expand` added. |
 | `context` | `context: ReadonlySet<string>` | The unchanged rows shown to read them: their relationships' endpoints and the items that contain them. |
-| `expand` | `expand: (ids: Iterable<string, any, any>) => void` | Shows these items too, or opens these folds (`isFold`), until the host's scope changes. A canvas lays them out with the rest; an open fold stays, as the way to fold its parts again. |
+| `expand` | `expand: (ids: Iterable<string>) => void` | Shows these items too, or opens these folds (`isFold`), until the host's scope changes. A canvas lays them out with the rest; an open fold stays, as the way to fold its parts again. |
 | `shown` | `shown: ReadonlySet<string>` | Both: every row the scope shows. |
 
 ### `scrolledPadding`
@@ -3535,6 +4135,19 @@ opens, it is placed again whenever the view settles to another size. Content fit
 start places content opened at the text floor (see `openingFloorPx`), opened on a focus, or a stage that can't be
 fitted yet, such as one laid out before its pane has a height.
 
+### `SegmentPart`
+
+```ts
+interface SegmentPart
+```
+
+One part of a segment (`joinedRuns`): its text, and whether it is a run of separators set whole.
+
+| Member | Signature | Description |
+|---|---|---|
+| `joined` | `joined: boolean` | Whether it is a run of two or more separators, set whole. |
+| `text` | `text: string` | The part's text. |
+
 ### `settle`
 
 ```ts
@@ -3546,7 +4159,7 @@ Ease that settles without overshoot: fast departure, gentle arrival.
 ### `sharedOrder`
 
 ```ts
-sharedOrder<T extends { id: string }>(rows: Iterable<ScaledRow<T>, any, any>, value: (item: T) => number | undefined, direction?: "ascending" | "descending"): (a: T, b: T) => number
+sharedOrder<T extends { id: string }>(rows: Iterable<ScaledRow<T>>, value: (item: T) => number | undefined, direction?: "ascending" | "descending"): (a: T, b: T) => number
 ```
 
 One order for both revisions: items ranked by the larger of their row's two values (`value(item)`), `descending`
@@ -3557,7 +4170,7 @@ checks then accept its items in the union's order rather than one revision's.
 ### `sharedScale`
 
 ```ts
-sharedScale<T>(rows: Iterable<ScaledRow<T>, any, any>, value: (item: T) => number | undefined): SharedScale
+sharedScale<T>(rows: Iterable<ScaledRow<T>>, value: (item: T) => number | undefined): SharedScale
 ```
 
 One scale for both revisions: `max` is the largest value `value(item)` gives in either, so a bar has one length in
@@ -3578,16 +4191,34 @@ A scale over both revisions (`sharedScale`).
 | `max` | `max: number` | The largest value either revision has; 0 when none is positive. |
 | `scale` | `scale: (value: number) => number` | A value as a fraction of `max`, 0 to 1 (0 when `max` is 0): a bar's length, a circle's area. |
 
+### `shortestStretch`
+
+```ts
+shortestStretch: 0.5
+```
+
+Shortest stretch a route draws, in drawing units: a shorter stub, run or span (the slivers floating-point joins
+leave) has no direction to read, so it is absorbed into its neighbour.
+
 ### `showsNoChanges`
 
 ```ts
-showsNoChanges(model: ComparisonModel<Extraction> | undefined, filter: FilterPayload | undefined): boolean
+showsNoChanges(model: ComparisonModel | undefined, filter: FilterPayload | undefined): boolean
 ```
 
 The no-change rule: whether the host shows the Changes scope of a comparison without changes, which leaves nothing
 to lay out. A kit renderer then draws the no-change state (`NoChanges`: "No schema changes") in place of its picture,
 rather than every item as if it were context; All still draws every item. A comparison's changes are its rows whose
 status or identity changed (`isScopeChange`), so one whose values only varied within tolerance has none.
+
+### `sidesOf`
+
+```ts
+sidesOf<I, T>(row: { after?: I | undefined; before?: I | undefined }, pick: (item: I) => T | undefined): DetailSides<T>
+```
+
+A value of a row's item on each side (`DetailSides`), read with `pick` from the item each side has. An extraction's
+row has the same item on both sides, so nothing in its details is marked changed.
 
 ### `smootherstep`
 
@@ -3839,7 +4470,7 @@ A change's status as glyph-and-word parts: one, or two for a renamed and otherwi
 ### `stepEmphasis`
 
 ```ts
-stepEmphasis(schedule: Array<ScheduledStep>, progress: number, highlighting: number, pane?: "after" | "before"): EmphasisOf
+stepEmphasis(schedule: Array<ScheduledStep>, progress: number, highlighting: number, pane?: Pane): EmphasisOf
 ```
 
 Change emphasis scoped to each change's own comparison step: a change shows
@@ -3959,7 +4590,9 @@ How one scheduled step uses its window.
 sTurn(start: Point, end: Point, axis: Point, options?: RouteOptions): Turn | null | undefined
 ```
 
-The geometry `sBend` draws, without drawing it.
+The geometry `sBend` draws, without drawing it: null for a straight route, which is any `end` on the axis line ahead
+of `start`, however close (it needs no turn, so no room for one); undefined when `end` is off the line and not far
+enough ahead for an S.
 
 ### `subtitleMetrics`
 
@@ -4018,7 +4651,7 @@ What a renderer's summary facts are computed from (`MountOptions.facts`): the do
 |---|---|---|
 | `controls` | `controls: Record<string, ControlValue>` | The value of every declared control, defaults filled in, for facts worded by a control (such as a measure). |
 | `init` | `init: InitPayload` | The host's `init` message: the extraction, or both revisions and their comparison. |
-| `model` | `model: ComparisonModel<Extraction>` | The shell's model of the document (`createModel`). |
+| `model` | `model: ComparisonModel` | The shell's model of the document (`createModel`). |
 | `rendererName` | `rendererName: string` | The definition's renderer name (`init.projection.renderer`), for a bundle that presents several. |
 
 ### `SummaryFactItem`
@@ -4243,12 +4876,13 @@ A cell's value, as a column reads it from one version of a row: what it sorts by
 textBreaks(text: string): Array<number>
 ```
 
-Where `text` may break across lines, as indices a new line may start at, in order: after a space or one of
-`, . _ / - :` (after a run of them, so `::` and `__` stay whole, and never right before a closing `)` or `]`), before
-a capital that starts a word inside a camelCase or PascalCase identifier (`order|Service`, `HTTP|Server`, but
-`IClock` whole), and before a `(`, `[` or `<` that opens an argument list, index or generic after a name
-(`categorize|(transactions)`, `List|<Order>`, `items|[0]`). Nowhere else: a line never breaks inside a word, and a
-bracket stays with what it holds. The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
+Where `text` may break across lines, as indices a new line may start at, in order: after a space or line break,
+whatever follows it; after one of `, . _ / - :` (after a run of them, so `::` and `__` stay whole, never right
+before a closing `)` or `]`, and never after the `.` inside a number or version such as `3.11`, `insideNumber`); before a capital that starts a word inside a camelCase or PascalCase identifier
+(`order|Service`, `HTTP|Server`, `Base64|Encoder`, but `IClock` and a code such as `4C8P` whole), and before a
+`(`, `[` or `<` that opens an argument list, index or generic after a name (`categorize|(transactions)`,
+`List|<Order>`, `items|[0]`). Nowhere else: a line never breaks inside a word, and a bracket stays with what it
+holds. The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
 
 ### `textPill`
 
@@ -4321,7 +4955,7 @@ or opacity, so a tone never reads as added, removed or modified, and an item's c
 ### `toneAttributes`
 
 ```ts
-toneAttributes(tone: "default" | "flag" | "quiet" | undefined): { "data-projections-tone"?: "flag" | "quiet" }
+toneAttributes(tone: Tone | undefined): { "data-projections-tone"?: "flag" | "quiet" }
 ```
 
 The attribute that carries a tone (`data-projections-tone`), for any element (HTML or SVG text). Spread it; the
@@ -4334,6 +4968,14 @@ tones: Array<Tone>
 ```
 
 The tones, in order of attention.
+
+### `totalDrawn`
+
+```ts
+totalDrawn(parts: Iterable<DrawnSize>): DrawnSize
+```
+
+One picture's size from the sizes of its parts, such as canvases drawn one after another in a pane.
 
 ### `TrackRun`
 
@@ -4358,6 +5000,14 @@ trackSpacing: 10
 ```
 
 Space between the crossing runs of S routes that share a gap and would otherwise lie on one another.
+
+### `transitionArrow`
+
+```ts
+transitionArrow: " → "
+```
+
+What separates a transition's old value from its new one.
 
 ### `TransitionBlock`
 
@@ -4435,6 +5085,26 @@ how present it is. A row too faint to see at this progress is left out of the fr
 | `width` | `width: number` | The card's width, interpolated between the layouts the frame moves between. |
 | `x` | `x: number` | Distance rightward. |
 | `y` | `y: number` | Distance downward. |
+
+### `transitionOnOneLine`
+
+```ts
+transitionOnOneLine(before: string, after: string, room: number): boolean
+```
+
+The value transition rule: a changed value, `old → new`, is one unit. A diff card sizes itself for the whole
+transition beside its kind (see `diffCardText`), and sets it on one line wherever it fits `room` characters: beside
+the kind, else on a line of its own, never broken at the arrow. Only a transition longer than a whole line of the
+card wraps, its old value's lines and then its new value's after the arrow. A field's change is measured the same way
+(`fieldValueLength`).
+
+### `transitionText`
+
+```ts
+transitionText(before: string, after: string): string
+```
+
+A value's transition as one line of text: `8.0.2 → 9.0.0`.
 
 ### `Turn`
 
@@ -4730,7 +5400,8 @@ word. Its element (`pk-breakable`) turns off breaking anywhere else, and a long 
 (`pk-unbreakable`): where a line is too narrow for it, it ends in an ellipsis and its title has the whole text. Text
 that is one run of a longer value (a changed run of a signature) ends in a break opportunity when the value may
 break after it: pass the text that follows it in `next` (or the rest of the value from there), so the break follows
-the same rules across runs. A `suffix` (a list's separator) stays on its last line, inside a cut last segment. A line
+the same rules across runs. A `suffix` (a list's separator) stays on its last line, inside its last segment, which is
+set whole and cut short where the line is too narrow for both. A line
 break is its own break opportunity, with none drawn after it (`endsInLineBreak`), so it reads as a space where text
 collapses white space and still ends the line where text keeps it.
 
@@ -4784,7 +5455,7 @@ What `useCategories` returns: `categoriesOf`'s palette, colors and legend, and a
 | `color` | `color: (key: string) => string` | A category key's color, as CSS paint; the neutral "other" color for a key the items don't have. |
 | `legend` | `legend: RendererLegend` | The host's legend: the categories ranked over both revisions. Report it with `useLegend`. |
 | `palette` | `palette: Palette` | The palette, for anything beyond the color and the legend (`Palette.entry`, `Palette.ranked`). |
-| `swatch` | `swatch: (key: string) => ReactElement<unknown, ((props: any) => Iterable<ReactNode, any, any> \| Promise<AwaitedReactNode> \| Promise<ReactNode> \| ReactElement<unknown, JSXElementConstructor<any> \| string> \| ReactPortal \| bigint \| boolean \| null \| number \| string \| undefined) \| (new (props: any, context: any) => Component<any, any, any>) \| string>` | A category's color as a dot (`Swatch`). |
+| `swatch` | `swatch: (key: string) => ReactElement` | A category's color as a dot (`Swatch`). |
 
 ### `ChangeFooter`
 
@@ -4852,7 +5523,7 @@ Props of `Chip`.
 | Member | Signature | Description |
 |---|---|---|
 | `category` | `category?: string \| undefined` | The dot's category key, set as `data-projections-category` (as `Swatch` does) so renderer checks treat the dot as a category color rather than change paint. Pass it whenever the dot's color comes from a palette ranked over both revisions (`useCategories`, `categoriesOf`): the checks compare the key, not the color, which re-ranking changes. When omitted, the key is the `dot` color itself, which holds only for a color fixed per category. |
-| `change` | `change?: "added" \| "modified" \| "removed" \| "renamed" \| "unchanged" \| undefined` | The chip's own change. Unchanged (the default) draws it plain. |
+| `change` | `change?: ChangeClassification \| undefined` | The chip's own change. Unchanged (the default) draws it plain. |
 | `children` | `children?: ReactNode` | What follows the label: a count, a note. |
 | `className` | `className?: string \| undefined` | More classes on the chip. |
 | `description` | `description?: string \| undefined` | Extra words for assistive technology, after the label. |
@@ -4866,7 +5537,7 @@ Props of `Chip`.
 | `selected` | `selected?: boolean \| undefined` | Whether the host has selected the chip's item (`RendererProps.selectedId`). |
 | `sign` | `sign?: boolean \| number \| undefined` | Puts the change's sign (`+`, `−`, `~`) before the label, as a diff does; never in a held pane. `true` draws it whole, for a static comparison. A number from 0 to 1 grows it in place on the progress clock: pass `props.sign(row)` (`stepSigns`), 0 at both endpoints, where the chip is drawn exactly as an unchanged one, with no sign and no room for it. A growing chip changes width; the lines, rows and cards around it keep the size of its widest state (see `Chips`). |
 | `status` | `status?: undefined \| { renamed?: boolean \| undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] \| undefined }` | A status tab hanging under the chip (`StatusTab`), for its change in words; keep its room with `<Chips tabs>`. The chip reserves the tab's width from `status`, so the chip's width doesn't change as the tab fades in or out. Pass `status` to every chip in a comparison at every progress, including the endpoints: either the item's change row or `{status: 'unchanged'}` (which reserves nothing and shows no tab). Passing `status` only while a change is visible makes the chip narrow when the tab disappears. |
-| `tone` | `tone?: "default" \| "flag" \| "quiet" \| undefined` | How much the chip asks for attention apart from its change (`Tone`). |
+| `tone` | `tone?: Tone \| undefined` | How much the chip asks for attention apart from its change (`Tone`). |
 | `unit` | `unit?: boolean \| undefined` | Marks the chip as a ring unit of its own (`data-projections-unit`), for a chip that is an item. By default a selectable chip is a part (`pk-part`) of the unit around it. |
 
 ### `Chips`
@@ -4891,7 +5562,18 @@ Code({ children, className }: { children: ReactNode; className?: string }): Elem
 ```
 
 Code inside running text or a value: an expression, a path, a version. Set in the monospace font in the color of the
-text around it, with no fill or edge, so it adds one treatment, not three. `Identifier` is the same for names.
+text around it, with no fill or edge, so it adds one treatment, not three. `Identifier` is the same for names. Its
+text, at its top level or in a fragment there, wraps only between its words and separators (`BreakableText`), never
+inside a word, as an identifier's does.
+
+### `Comparing`
+
+```ts
+Comparing(props: ProviderProps<boolean>): ReactNode
+```
+
+Whether this frame presents a comparison (`RendererProps.comparing`), false for a single extraction. True outside the
+kit's shell, as a story or test that draws a component with a change means one.
 
 ### `ContentView`
 
@@ -4907,7 +5589,7 @@ gets the same by giving it the class `pk-stage`.
 ### `DataTable`
 
 ```ts
-DataTable<T>({ label, columns, rows, comparing, diff, progress, rowProgress, emphasis, tone, selectedId, onSelect, sort, changesFirst, onSortChange, locale, frozen, scope, noun }: DataTableProps<T>): Element
+DataTable<T>({ label, columns, rows, comparing, diff, progress, rowProgress, emphasis, tone, selectedId, onSelect, sort, changesFirst, onSortChange, locale, frozen, scope, noun, group }: DataTableProps<T>): Element
 ```
 
 A data table: a row per item and a column per property, the first column frozen when it scrolls sideways, every
@@ -4938,7 +5620,8 @@ One column of a `DataTable`: its heading, what its cells show and how it sorts.
 | `render` | `render?: (item: T) => ReactNode` | A cell's content for one version of a row; the formatted `value` by default. |
 | `sort` | `sort?: ColumnSort<T>` | How the column orders rows (see `ColumnSort`). |
 | `value` | `value?: (item: T) => TableValue` | The cell's value in one version of a row: what the column sorts by, and shows unless the column renders its own. |
-| `width` | `width?: "fill" \| "fit"` | `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content, up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. |
+| `width` | `width?: "fill" \| "fit"` | `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content, up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. Where the frame has less room, a `fit` column of words or code narrows further, down to its longest word, so the table stays within its frame; a numeric one (`align: 'end'`) never wraps, and only what can't narrow scrolls sideways. When every column fits, the spare width is left blank before the Change column (`tableTracks`), so the table still fills its frame. |
+| `wrap` | `wrap?: boolean` | Content that wraps within the column rather than widening the table: a list of values (`ValueList`), a passage. The column takes the width the table has to spare, at least `--pk-table-wrap-min` (12rem), and its cells wrap there; their content doesn't widen it (table.css), so the columns after it stay in view. Its `width` doesn't apply, and the other `fill` columns fit their content instead (`wrapsTable`), as `fit` ones do. |
 
 ### `DataTableProps`
 
@@ -4956,6 +5639,7 @@ Props of `DataTable`.
 | `diff` | `diff?: boolean` | Diff mode: both versions at once, changed values as was/now pills and added and removed rows marked. |
 | `emphasis` | `emphasis?: (row: TableRow<T>) => number` | A row's change emphasis (`RendererProps.emphasis`): 0 at both endpoints and before its step. |
 | `frozen` | `frozen?: boolean` | Keep the first column in view when the table scrolls sideways; on by default. |
+| `group` | `group?: (row: TableRow<T>) => undefined \| { key: string; label: ReactNode }` | The group a row belongs to (the grant a clause is part of): its `key`, and the `label` its heading row says once, across the table, above its rows, so the rows don't repeat it in a column. Groups keep the order of their first rows in `rows`; a sort orders the rows within each group, and the Changes scope folds each group's rows it doesn't show on their own. A group's heading stays neutral: what changed in it is marked on its rows. Rows of no group (`undefined`) come first, under no heading. |
 | `label` | `label: string` | The table's accessible name, such as what its rows are. |
 | `locale` | `locale?: string` | BCP 47 locale for numbers and comparing strings (`RendererProps.locale`). |
 | `noun` | `noun?: string` | The rows' plural noun, for a fold's words ("12 unchanged languages"); `rows` by default. |
@@ -4968,6 +5652,41 @@ Props of `DataTable`.
 | `selectedId` | `selectedId?: null \| string` | The host's selection (`RendererProps.selectedId`). |
 | `sort` | `sort?: TableSort` | The sort; the rows' own order when `null` or absent. |
 | `tone` | `tone?: (item: T) => Tone` | A row's tone (`Tone`), from the version it shows: `quiet` mutes a lesser row's text, `flag` sets a flagged row's text semibold. A changed cell's value change keeps its own colors. |
+
+### `DetailsContext`
+
+```ts
+interface DetailsContext
+```
+
+What `MountOptions.details` is given besides the selected row.
+
+| Member | Signature | Description |
+|---|---|---|
+| `comparing` | `comparing: boolean` | Whether this is a comparison. |
+| `controls` | `controls: Record<string, ControlValue>` | The value of every declared control. |
+| `id` | `id: string` | The selection ID the details are for: the row's, or a part's of it (`data-entity-id`). |
+| `model` | `model: ComparisonModel` | The whole document (`RendererProps.model`). |
+| `rendererName` | `rendererName: string` | The definition renderer name the host matched. |
+
+### `DetailsOf`
+
+```ts
+type DetailsOf = (row: EntityChange<Entity | Relationship>, context: DetailsContext) => Array<DetailsSection> | undefined
+```
+
+A renderer's own details of a selected row (`MountOptions.details`): the sections the host shows in its details of
+it instead of its raw `data`, or `undefined` (or none) for the host's own. `row` has the item on each side it has
+(`sidesOf`), so a comparison's details say what changed in the kit's one vocabulary (`detailLines`, `detailPassage`,
+`detailField`).
+
+### `DrawnContext`
+
+```ts
+DrawnContext(props: ProviderProps<((part: string, size: DrawnSize | undefined) => void) | undefined>): ReactNode
+```
+
+The shell's reporter of what the picture draws; absent outside a kit renderer.
 
 ### `EdgeArrowMarker`
 
@@ -5029,12 +5748,13 @@ and `children` explaining why, for example that a search matched nothing.
 ### `EntityCard`
 
 ```ts
-EntityCard({ id, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change, emphasis, mark, presence, holdsChanges, children }: EntityCardProps): Element
+EntityCard({ id, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change: given, emphasis, mark, presence, holdsChanges, joinsChanges, children }: EntityCardProps): Element
 ```
 
 One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
-identifier, and (given `change`) its change status in words, in a footer band across its bottom whose space is always
-reserved, as a graph card's is. A changed card is a change region in every mode, as a graph card is: its edge, fill
+identifier, and (given `change`, in a comparison) its change status in words, in a footer band across its bottom whose
+space is always reserved there, as a graph card's is; a single extraction reserves none (`statusRoomFor`).
+A changed card is a change region in every mode, as a graph card is: its edge, fill
 and band in its change's hue. In diff mode (`mark`) at the host's highlighting; in a transition as its step
 emphasizes it (`emphasis`, 0 at both endpoints); in a held pane at the host's highlighting, only for a change on its
 side (`paneShows`: Before marks removals and changes, After additions and changes).
@@ -5057,14 +5777,15 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 | `icon` | `icon?: "application" \| "bytecode" \| "command" \| "credential" \| "event" \| "file" \| "host" \| "job" \| "module" \| "namespace" \| "network" \| "other" \| "package" \| "page" \| "plugin" \| "policy" \| "process" \| "route" \| "schema" \| "setting" \| "symbol" \| "table" \| "workload" \| undefined` | The subject icon for that kind (`job`, `package`, `route`), small and muted before the kind word, in its color, so the eye lands on what kind of thing changed before reading. Decorative: drawn only beside a `kind`, never instead of it, and hidden from assistive technology, which reads the word. A name outside `subjectIconNames` draws nothing. |
 | `id` | `id: string` | The selection ID: the card's `data-entity-id`. |
 | `identifier` | `identifier?: string` | A code name shown under the label in the monospace font, usually the entity's ID. |
+| `joinsChanges` | `joinsChanges?: boolean \| undefined` | A changed relationship the picture draws starts or ends at it (the kit's `changedEnds`): the card is read with that change, so it counts among what the picture draws as changes, though its own look doesn't change. |
 | `kind` | `kind?: ReactNode` | What kind of thing it is, a muted word above the name ("Job", "Matrix job", "Service"): the `kind` role. |
 | `label` | `label: ReactNode` | The entity's name, as text or as a `ValueChange` in the diff: the card's `title`, which leads it. Text wraps only between its words (`BreakableText`), a word too long for the card cut with an ellipsis. |
-| `mark` | `mark?: "added" \| "modified" \| "removed" \| "renamed" \| "unchanged" \| { renamed?: boolean \| undefined; status: ChangeStatus }` | In diff mode: the change this card marks, filled and edged in its hue (`changeMark`). |
+| `mark` | `mark?: ChangeClassification \| { renamed?: boolean \| undefined; status: ChangeStatus }` | In diff mode: the change this card marks, filled and edged in its hue (`changeMark`). |
 | `onSelect` | `onSelect: (id: string) => void` | Selects the entity (the renderer's `onSelect`) with `id`, when the card's button is activated. |
 | `presence` | `presence?: number` | Presence 0..1 while an entity is added or removed by the playing step (`timeline.presence`); 1 by default. |
 | `selected` | `selected: boolean` | Whether the entity is the host's selection (`props.selectedId === id`): the card's button is pressed. |
 | `subtitle` | `subtitle?: ReactNode` | One muted line under the name (the `meta` role): its most telling secondary facts ("6 runs · fail-fast off"). |
-| `subtitleFont` | `subtitleFont?: TextFont` | The subtitle's font: `code` for a subtitle that is code (a route such as `GET /orders/{id}`, a handler, a path), in monospace; `text` (the default) for secondary facts in words. |
+| `subtitleFont` | `subtitleFont?: TextFont` | The subtitle's font: `code` for a subtitle that is code (a route such as `GET /orders/{id}`, a handler, a path), in monospace, its text breaking only between its words (`inFont`); `text` (the default) for secondary facts in words. |
 | `titleFont` | `titleFont?: TextFont` | The name's font: `code` for a name that is an identifier (a job, a function), in monospace; `text` by default. |
 
 ### `Fact`
@@ -5097,7 +5818,8 @@ Field({ name, font, children }: { children: ReactNode; font?: TextFont; name: st
 ```
 
 One row of `Fields`: the name is a code name, in the monospace font, and the value is in `font`, by default the
-list's `valueFont` (code in `Fields`).
+list's `valueFont` (code in `Fields`). A font given here or as the list's `valueFont` is declared (`declaredFont`): the
+`code-font` check takes it at its word, so a message set in words that quotes a version isn't flagged.
 
 ### `Fields`
 
@@ -5206,7 +5928,7 @@ cards travel and fade over most of each step, which needs time to follow.
 ### `GraphCanvasProps`
 
 ```ts
-interface GraphCanvasProps extends RendererProps<undefined>
+interface GraphCanvasProps extends RendererProps
 ```
 
 Props of `GraphCanvas`: the renderer's own props, passed through, and how the graph lays out and labels its cards.
@@ -5226,7 +5948,7 @@ Everything but the renderer props is optional; the defaults draw every entity as
 | `compound` | `compound?: Array<string> \| boolean` | Group containment-only entities into boundaries: `true` for modules (architecture), or the kinds that may become boundaries. |
 | `controls` | `controls: Record<string, ControlValue>` | The value of every declared control (from `MountOptions.controls` or `declareControls`), defaults filled in. The host draws the controls and sends their values; renderers draw no settings controls of their own. |
 | `declareControls` | `declareControls: (controls: Array<RendererControl>) => void` | Replaces the declared controls, for controls that depend on the document (for example a filter listing its kinds). Repeated identical declarations are ignored. |
-| `declareNouns` | `declareNouns: (nouns: ((kind: string, collection: "entities" \| "relationships") => SummaryKindCount \| SummaryNoun \| false \| undefined) \| Readonly<Record<string, SummaryKindCount \| SummaryNoun \| false>> \| undefined) => void` | Names the document's kinds in the host's summary bar, replacing `MountOptions.nouns` (see `useSummaryNouns`). The shell counts every kind and posts the summary itself; without nouns, the host words kinds from their names. |
+| `declareNouns` | `declareNouns: (nouns: SummaryNouns \| undefined) => void` | Names the document's kinds in the host's summary bar, replacing `MountOptions.nouns` (see `useSummaryNouns`). The shell counts every kind and posts the summary itself; without nouns, the host words kinds from their names. |
 | `describeStatus` | `describeStatus?: ((node: TransitionNode) => Array<StatusPart> \| undefined) \| undefined` | The domain's wording of a row's change in its status footer and accessible name (see `StatusPart`). |
 | `detail` | `detail?: ((entity: Entity) => string \| undefined) \| undefined` | A short code identifier drawn in monospace at the right of a card's kind line, such as a package version. When it differs between revisions, the two crossfade with the card's own step; in the diff, a modified card shows `was → now`, or, when only one revision has a detail, strikes it where it went away and marks it new where it appeared. |
 | `diff` | `diff: boolean` | Whether the host presents this comparison in `diff` mode: one static frame showing both subjects, with no progress (`progress` stays 1 and `schedule` is empty). Draw the renderer's own static comparison; `highlighting` is the host's change emphasis for it (1 unless the host turned highlighting off). |
@@ -5240,11 +5962,11 @@ Everything but the renderer props is optional; the defaults draw every entity as
 | `holdsChanges` | `holdsChanges?: ((id: string) => boolean) \| undefined` | Cards that hold changes drawn on them rather than changing themselves, such as an unchanged card presenting changed items folded into it (`aliases`): drawn neutral (`pk-holds-changes`), as a boundary holding changed cards is, so change colors never nest. Its status words still say what it holds (`describeStatus`). |
 | `hoveredId` | `hoveredId: null \| string` | The entity the host says is hovered, in this frame or another pane, or `null`. The shell already marks its elements with `data-projections-hovered`; use this only for richer hover presentation. |
 | `icon` | `icon?: ((entity: Entity) => string \| undefined) \| undefined` | A small icon before a card's kind line, and before a boundary's heading, that says at a glance what the entity is: a name in `cardIconNames` (a subject of the SDK's icon vocabulary, such as `package`, `job` or `schema`, which draws the host's icon for it, or a Lucide name such as `terminal`), drawn 14 units square in the muted text color, always beside the kind line's word. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line keeps room for the icon wherever either revision has one. A changed icon crossfades with the card's own step; the diff shows the After revision's. Pass a stable function: a new one lays out again. |
-| `init` | `init: InitPayload<Extraction>` | The host's `init` message as received: the extraction, or both revisions and their comparison. |
+| `init` | `init: InitPayload` | The host's `init` message as received: the extraction, or both revisions and their comparison. |
 | `kindLine` | `kindLine?: ((entity: Entity) => KindLineText \| undefined) \| undefined` | A card's kind line (and a boundary's heading) instead of the entity's kind, for example a resource type. `identifier` draws it in the monospace font. `note` follows it in the text font (`aws_db_instance · Replace`). The kind is the more important label: where the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end. |
-| `labelLines` | `labelLines?: number \| undefined` | Most lines a card's label takes (default 1). A label longer than the widest card holds on one line wraps after its dots, slashes and other separators onto up to this many lines (see `cardLabelLines`), the last ending in an ellipsis if that isn't enough, instead of being cut on one; the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either revision needs, and the graph's shared card width holds only its labels' widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows them whole. A file card's path stays on one line; diff cards wrap their text whole anyway. |
+| `labelLines` | `labelLines?: number \| undefined` | Most lines a card's label takes (default 1). A label longer than the widest card holds on one line wraps after its dots, slashes and other separators onto up to this many lines (see `cardLabelLines`), the last ending in an ellipsis if that isn't enough, instead of being cut on one; the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either revision needs, and the graph's shared card width holds only its labels' widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows them whole. A file card's path stays on one line; a diff card's label wraps whole, however many lines it takes, but its width likewise holds only the widest line of the block it wraps onto in this many lines. |
 | `locale` | `locale: string` | BCP 47 locale for formatting numbers and dates, for example `en-US`. |
-| `model` | `model: ComparisonModel<Extraction>` | `init` resolved for presentation (see `createModel`): rows keyed by identity, built once per document. |
+| `model` | `model: ComparisonModel` | `init` resolved for presentation (see `createModel`): rows keyed by identity, built once per document. |
 | `onAction` | `onAction: (listener: (id: string) => void) => () => void` | Subscribes to the host's `action` messages for declared action controls; returns an unsubscribe function. |
 | `onOpen` | `onOpen: (path: string, line?: number) => void` | Ask the host to navigate to source evidence; the host decides. |
 | `onSelect` | `onSelect: (id: null \| string) => void` | Selects an item, as the person activating it: activating the selected item again clears the selection, as an `aria-pressed` toggle does, and `null` clears it. The shell also clears the selection when the person clicks the renderer's background, and toggles an item when they click its element anywhere outside a control. |
@@ -5283,7 +6005,7 @@ Most entities a graph lays out; beyond this the canvas asks for a narrower view.
 ### `Group`
 
 ```ts
-Group({ title, titleFont, icon, meta, change, emphasis, mark, actions, id, selected, onSelect, level, holdsChanges, className, style, padded, children }: GroupProps): Element
+Group({ title, titleFont, icon, meta, change: given, emphasis, mark, actions, id, selected, onSelect, level, holdsChanges, className, style, padded, children }: GroupProps): Element
 ```
 
 A titled panel: a raised, edged unit whose header band, inside its edge, names what it holds, then its body. The
@@ -5316,7 +6038,7 @@ Props of `Group`: only `title` and `children` are required.
 | `icon` | `icon?: "added" \| "additive" \| "agent" \| "application" \| "blocked" \| "breaking" \| "bytecode" \| "changed" \| "collapse" \| "command" \| "comparator" \| "compatible" \| "credential" \| "downgraded" \| "enforced" \| "error" \| "event" \| "exclude" \| "expand" \| "extractor" \| "file" \| "generated" \| "hidden" \| "host" \| "import" \| "include" \| "info" \| "job" \| "modified" \| "module" \| "moved" \| "namespace" \| "network" \| "other" \| "package" \| "page" \| "plugin" \| "policy" \| "process" \| "read" \| "redeploy" \| "removed" \| "renamed" \| "renderer" \| "replace" \| "rescoped" \| "route" \| "schema" \| "setting" \| "settings" \| "symbol" \| "table" \| "unenforced" \| "unknown" \| "upgraded" \| "varied" \| "visible" \| "warning" \| "workload" \| undefined` | The subject the group holds, as an icon before its title (`file` for files, `table` for tables; the SDK's `subjectIconNames`): muted and decorative, since the title names it, so the eye lands on what kind of thing the group holds before reading. Give every group of a view one, or none. |
 | `id` | `id?: string` | The selection ID of the item the group presents: the group becomes a ring unit and its title selects it. |
 | `level` | `level?: 2 \| 3 \| 4` | The title's heading level; 2 by default. |
-| `mark` | `mark?: "added" \| "modified" \| "removed" \| "renamed" \| "unchanged" \| { renamed?: boolean \| undefined; status: ChangeStatus }` | In diff mode: the change the group marks (`changeMark`); a removed group's title is struck through and muted. |
+| `mark` | `mark?: ChangeClassification \| { renamed?: boolean \| undefined; status: ChangeStatus }` | In diff mode: the change the group marks (`changeMark`); a removed group's title is struck through and muted. |
 | `meta` | `meta?: ReactNode` | Secondary text after the title, muted: a qualifier such as a source or a kind. |
 | `onSelect` | `onSelect?: (id: string) => void` | Selects the item (the renderer's `onSelect`), when its title is activated. |
 | `padded` | `padded?: boolean` | Inset the body by the kit's standard inset, the header band's own, so prose, chips or a list line up with the title. By default the body is flush with the group's sides, as a table's rows are. |
@@ -5386,10 +6108,20 @@ Outside a kit renderer it draws them as compact chips.
 ### `KitRenderer`
 
 ```ts
-KitRenderer({ component: Renderer, options }: { component: ComponentType<RendererProps<undefined>>; options: MountOptions }): Element
+KitRenderer({ component: Renderer, options }: { component: ComponentType<RendererProps>; options: MountOptions }): Element
 ```
 
 Connects a kit renderer component to its host through the renderer frame protocol.
+
+### `ListChangeMark`
+
+```ts
+ListChangeMark({ change, sign, children }: { change: "added" | "removed"; children: ReactNode; sign?: boolean }): Element
+```
+
+An item a list gained or lost, marked where it stands in its list (`listChange`): in its change's hue, struck through
+when removed, with its sign (`+`, `−`) so the change never rests on hue alone. `sign` false continues an item a line
+break split, whose sign its first part showed.
 
 ### `MassFolding`
 
@@ -5433,14 +6165,24 @@ What one cell holds: whether something is there, its change, and anything its he
 
 | Member | Signature | Description |
 |---|---|---|
-| `change` | `change?: "added" \| "modified" \| "removed" \| "renamed" \| "unchanged" \| undefined` | The cell's own change: it arrives or leaves while its row and column stay. |
+| `change` | `change?: ChangeClassification \| undefined` | The cell's own change: it arrives or leaves while its row and column stay. |
 | `content` | `content?: ReactNode` | What tells the cell apart beyond its headings; a mark is drawn when there is nothing to show. |
+| `id` | `id?: string \| undefined` | The ID of the item the cell draws, when it is one (a matrix run that is an entity of its own): the cell is marked with it (`data-entity-id`), so the host's filter and annotations find it and the diff checks see its change drawn, and with the grid's `onSelect` it is a unit the host can select. |
 | `title` | `title?: string` | The cell's whole name, for a pointer and assistive technology (its headings needn't repeat it on screen). |
+
+### `matrixDrawn`
+
+```ts
+matrixDrawn(rows: MatrixAxis, columns: MatrixAxis | undefined, changeOf: (row: string, column: string | undefined) => ChangeClassification | undefined): { changes: number; items: number }
+```
+
+What a grid draws (`DrawnSize`): each value along its axes once, a row read with its cells, so a row is a change when
+its value or any of its cells is, and a column when its value is.
 
 ### `MatrixGrid`
 
 ```ts
-MatrixGrid({ label, rows, columns, cell, caption, vacant, present, across, emphasis }: { across?: boolean; caption?: ReactNode; cell: (row: string, column: string | undefined) => MatrixCell | null; columns?: MatrixAxis; emphasis?: number; label: string; present?: string; rows: MatrixAxis; vacant?: string }): Element
+MatrixGrid({ label, rows, columns, cell, caption, vacant, present, across, emphasis, onSelect, selectedId }: { across?: boolean; caption?: ReactNode; cell: (row: string, column: string | undefined) => MatrixCell | null; columns?: MatrixAxis; emphasis?: number; label: string; onSelect?: ((id: string) => void) | undefined; present?: string; rows: MatrixAxis; selectedId?: null | string | undefined; vacant?: string }): Element
 ```
 
 A grid over two axes, as a table: the axes' names in its corner (`os × compiler`), each axis's values once along its
@@ -5448,9 +6190,10 @@ edge, and each cell what `cell(row, column)` returns: by default a small mark th
 name (or `present`) as a tooltip and for assistive technology, so a cell never repeats its headings. A cell with nothing (`null`)
 is vacant, on the kit's hatch. A value, row, column or cell that arrives or leaves is a kit change region, struck
 through when it leaves, fading with `emphasis` (or the item's around it); a held pane marks only its side's changes
-(`paneShows`), struck through nowhere. Leave out `columns` for a single list of
-cells along `rows`: down the side, or with `across`, in one row under the values. `caption` names the grid when
-several stand together (one per further dimension).
+(`paneShows`), struck through nowhere. A cell that draws an item of its own carries its `id`, and with `onSelect`
+is a unit the host selects (`selectedId`). Leave out `columns` for a single list of cells along `rows`: down the
+side, or with `across`, in one row under the values. `caption` names the grid when several stand together (one per
+further dimension).
 
 ### `MatrixValue`
 
@@ -5462,7 +6205,7 @@ One value along a `MatrixGrid` axis.
 
 | Member | Signature | Description |
 |---|---|---|
-| `change` | `change?: "added" \| "modified" \| "removed" \| "renamed" \| "unchanged" \| undefined` | The value's own change: it arrives or leaves along with its row or column. |
+| `change` | `change?: ChangeClassification \| undefined` | The value's own change: it arrives or leaves along with its row or column. |
 | `key` | `key: string` | Stable key: unique along its axis. |
 | `label` | `label?: ReactNode` | What the heading says; the key when left out. |
 
@@ -5480,12 +6223,13 @@ How `mountRenderer` connects a renderer component to its host.
 | `accepts` | `accepts?: Array<RendererAccepts>` | The extractions the renderer presents, the same list its `vite.config.ts` passes to `rendererConfig`. An extraction outside it shows a failure naming what the renderer accepts. Omit it to accept any. |
 | `capabilities` | `capabilities: RendererCapabilities` | What the renderer supports, declared to the host in `ready` (see `RendererCapabilities`); the shell adds the interaction capabilities unless `interactions` is `false`. |
 | `controls` | `controls?: Array<RendererControl>` | Controls the host draws for this renderer, declared in `ready` (see `declareControls` for document-dependent ones). |
+| `details` | `details?: DetailsOf` | The renderer's own details of the selected item (`DetailsOf`), for the host's details card and docked details: the prose, lists and values the picture keeps out of the overview (a rule's full clauses, a prompt, a grader's setting), in the renderer's words and with their changes, instead of the item's raw `data`. The shell sends them for the selection whenever it, the document or the controls change (`RendererClient.details`); a part's selection is described by the row it belongs to. Hosts draw them in their own design system; one before it ignores them. |
 | `facts` | `facts?: SummaryFacts` | The renderer's domain facts for the host's summary bar (`SummaryFacts`), computed from the document and the control values whenever either changes, and posted after the kind counts. A renderer draws no summary line of its own: what it would count goes here. |
 | `interactions` | `interactions?: false` | Hover, anchors, scroll mirroring, the host's filter and annotation badges through `connectInteractions` over elements carrying `data-entity-id` (default on). `false` opts out and declares none of the interaction capabilities. |
 | `name` | `name: string` | Bundle name, used for `data-renderer` on the root element. |
 | `nouns` | `nouns?: SummaryNouns` | The renderer's words for extraction kinds in the host's summary bar (`SummaryNouns`), for every document; see `nounsOf` for words that depend on the document, and `declareNouns` for words the picture declares. |
 | `nounsOf` | `nounsOf?: SummaryNounsOf` | The renderer's words for the summary bar computed from the document (`SummaryNounsOf`), in place of `nouns` once the document is read. The shell computes them from the whole model whether the renderer's picture or `NoChanges` is drawn, so the summary's words don't depend on either; `declareNouns` still replaces them from the picture. |
-| `scope` | `scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string, any, any>; layout: "subset"; parts?: ScopedParts } \| { layout: "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner (the one entity every relationship into it comes from, whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. The kit tells the host what it adds (`RendererClient.scope`), so the host doesn't count it among what the Changes scope hides. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
+| `scope` | `scope?: { context?: (all: ComparisonModel, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; layout: "subset"; parts?: ScopedParts } \| { layout: "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner (the one entity every relationship into it comes from, whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. The kit tells the host what it adds (`RendererClient.scope`), so the host doesn't count it among what the Changes scope hides. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
 | `steps` | `steps?: "manual" \| "schedule"` | `schedule` (default) reports the end of each scheduled step to the host; `manual` leaves it to the component through `reportSteps`. |
 | `subjectNoun` | `subjectNoun?: string` | What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that doesn't have it (`AbsentDomain`): "Workflow not added yet", and of the Changes scope of a comparison without changes (`NoChanges`): "No workflow changes". Without it, "Not added yet" and "No changes". |
 | `uncheckedSurfaces` | `uncheckedSurfaces?: Readonly<Record<string, string>>` | The renderer's reviewed exceptions to the `unchecked-surfaces` check, in one place: each CSS selector names something it draws outside the kit's marked primitives (a line, band or status of its own) and maps to why. The check reports what they match as exempt, with the reason, rather than failing. Prefer the kit's primitives. |
@@ -5560,16 +6304,33 @@ define: each span is drawn as a code identifier (monospace, marked
 `data-projections-identifier`), the rest in the text font. Text is never
 inserted as HTML. For a title, label or assistive text, use `plainProse`.
 
+### `ProseDiff`
+
+```ts
+ProseDiff({ before, after, emphasis, paint }: { after: string; before?: string | undefined; emphasis?: number; paint?: boolean }): Element
+```
+
+A prose passage that changed, as a word diff: the words both revisions have as they are, words only Before has
+struck through in the removed hue, and words only After has in the added hue, each run fading with `emphasis` (or
+the item's around it) and said in words. Inline code is code on each side as `Prose` reads it (escaped and unclosed
+backticks literal), and code that became words, or words that became code, is a change. A run that replaces another
+is spaced from it, and where most of the passage changed (`proseDiff`) the old passage is struck through whole,
+followed by the new one. A held pane draws its own revision, marking only its side's changes in their hue. Without
+`before`, or when nothing changed, it is the passage as `Prose`. No run is signed: an item that holds it states its
+change (a `ValueList` line's sign), and the passage itself is never boxed or filled, so whatever holds it stays
+neutral.
+
 ### `RelationshipItem`
 
 ```ts
-RelationshipItem({ id, selected, onSelect, font, presence, mark, emphasis, changeText, children }: { changeText?: string; children: ReactNode; emphasis?: number; font?: TextFont; id: string; mark?: "added" | "modified" | "removed" | "renamed" | "unchanged" | { renamed?: boolean | undefined; status: ChangeStatus }; onSelect: (id: string) => void; presence?: number; selected: boolean }): Element
+RelationshipItem({ id, selected, onSelect, font, presence, mark, emphasis, changeText, children }: { changeText?: string; children: ReactNode; emphasis?: number; font?: TextFont; id: string; mark?: ChangeClassification | { renamed?: boolean | undefined; status: ChangeStatus }; onSelect: (id: string) => void; presence?: number; selected: boolean }): Element
 ```
 
 A relationship as a row: an item of its own, marked with its ID, selectable and focusable. In the progress modes it
 grows in or shrinks out by `presence`; in diff mode `mark` fills it in its change's hue and `changeText` says the
-change to assistive technology. `font="code"` sets its label as code (a route, a handler, a middleware expression);
-for a label that mixes words and code, leave it in the UI font and wrap the code in `Identifier` or `Code`.
+change to assistive technology. `font="code"` sets its label as code (a route, a handler, a middleware expression),
+its text breaking only between its words, as an `Identifier` does (`inFont`); for a label that mixes words
+and code, leave it in the UI font and wrap the code in `Identifier` or `Code`.
 
 ### `RelationshipList`
 
@@ -5605,7 +6366,7 @@ Contains a presentation failure and reports it; the host's table and text views 
 | `getSnapshotBeforeUpdate` | `getSnapshotBeforeUpdate?(prevProps: Readonly<{ children: ReactNode; onError?: ((message: string) => void) \| undefined; resetKey: unknown }>, prevState: Readonly<{ error: null \| string; resetKey: unknown }>): any` |  |
 | `props` | `readonly props: Readonly<{ children: ReactNode; onError?: ((message: string) => void) \| undefined; resetKey: unknown }>` |  |
 | `propTypes` | `static propTypes?: any` |  |
-| `render` | `render(): Element \| Iterable<ReactNode, any, any> \| Promise<AwaitedReactNode> \| bigint \| boolean \| null \| number \| string \| undefined` | The children, or after a failure an alert with its message that points to the host's table and text views. |
+| `render` | `render(): Element \| Iterable<ReactNode> \| Promise<AwaitedReactNode> \| bigint \| boolean \| null \| number \| string \| undefined` | The children, or after a failure an alert with its message that points to the host's table and text views. |
 | `setState` | `setState<K extends keyof S>(state: ((prevState: Readonly<{ error: null \| string; resetKey: unknown }>, props: Readonly<{ children: ReactNode; onError?: ((message: string) => void) \| undefined; resetKey: unknown }>) => Pick<{ error: null \| string; resetKey: unknown }, K> \| null \| { error: null \| string; resetKey: unknown }) \| Pick<{ error: null \| string; resetKey: unknown }, K> \| null \| { error: null \| string; resetKey: unknown }, callback?: () => void): void` |  |
 | `shouldComponentUpdate` | `shouldComponentUpdate?(nextProps: Readonly<{ children: ReactNode; onError?: ((message: string) => void) \| undefined; resetKey: unknown }>, nextState: Readonly<{ error: null \| string; resetKey: unknown }>, nextContext: any): boolean` |  |
 | `state` | `state: { error: null \| string; resetKey: unknown }` | The caught failure's message, or `null` while the children render; the `resetKey` it was caught under. |
@@ -5638,7 +6399,7 @@ Everything a kit renderer component receives for one host state.
 | `comparisonMode` | `comparisonMode: "animated" \| "diff" \| "side-by-side" \| "swipe" \| undefined` | The comparison mode the host announced in `init`, if any. |
 | `controls` | `controls: Record<string, ControlValue>` | The value of every declared control (from `MountOptions.controls` or `declareControls`), defaults filled in. The host draws the controls and sends their values; renderers draw no settings controls of their own. |
 | `declareControls` | `declareControls: (controls: Array<RendererControl>) => void` | Replaces the declared controls, for controls that depend on the document (for example a filter listing its kinds). Repeated identical declarations are ignored. |
-| `declareNouns` | `declareNouns: (nouns: ((kind: string, collection: "entities" \| "relationships") => SummaryKindCount \| SummaryNoun \| false \| undefined) \| Readonly<Record<string, SummaryKindCount \| SummaryNoun \| false>> \| undefined) => void` | Names the document's kinds in the host's summary bar, replacing `MountOptions.nouns` (see `useSummaryNouns`). The shell counts every kind and posts the summary itself; without nouns, the host words kinds from their names. |
+| `declareNouns` | `declareNouns: (nouns: SummaryNouns \| undefined) => void` | Names the document's kinds in the host's summary bar, replacing `MountOptions.nouns` (see `useSummaryNouns`). The shell counts every kind and posts the summary itself; without nouns, the host words kinds from their names. |
 | `diff` | `diff: boolean` | Whether the host presents this comparison in `diff` mode: one static frame showing both subjects, with no progress (`progress` stays 1 and `schedule` is empty). Draw the renderer's own static comparison; `highlighting` is the host's change emphasis for it (1 unless the host turned highlighting off). |
 | `direction` | `direction: -1 \| 1` | The host's playback direction (`ProgressPayload.direction`): 1 toward After, -1 back toward Before. Always 1 for an extraction and in diff mode. `schedule` is already ordered for the direction the transition presents. |
 | `emphasis` | `emphasis: EmphasisOf` | A change's emphasis now: 0 until its comparison step begins, then the host's highlighting; in a held pane, the host's highlighting for a change on its side and 0 for the other side's (see `stepEmphasis`). Pass the row ID as the second argument when the object passed has none. |
@@ -5723,6 +6484,16 @@ StatusNotice({ children, className }: { children: ReactNode; className?: string 
 
 A status line across the top of a view, such as how much of it is drawn or why it is drawn differently: a band the
 renderer checks see (`surfaceMark`).
+
+### `statusRoomFor`
+
+```ts
+statusRoomFor<Change>(change: Change | undefined, comparing: boolean): Change | undefined
+```
+
+The change a status part (a card's footer band, a group's status cell) is given room for: none in a single
+extraction, where nothing has a status to show. Room reserved there would be blank at the foot of every card, twice
+its top inset, so the kit reserves it only in a comparison, whatever change a renderer passes.
 
 ### `StatusTab`
 
@@ -5843,7 +6614,7 @@ A quiet categorical label (a lifetime, a kind, a mode): a recessed fill with no 
 ### `Text`
 
 ```ts
-Text({ children, variant, size, weight, tone, as: As }: { as?: ElementType; children: ReactNode; size?: FontSizeStep; tone?: "default" | "flag" | "muted" | "quiet" | "subtle"; variant?: TypeRole; weight?: FontWeightStep }): Element
+Text({ children, variant, size, weight, tone, as: As }: { as?: ElementType; children: ReactNode; size?: FontSizeStep; tone?: "muted" | "subtle" | Tone; variant?: TypeRole; weight?: FontWeightStep }): Element
 ```
 
 Text in the theme's type. Prefer a role (`variant`: `title`, `heading`, `kind`, `label`, `value`, `code`, `meta`,
@@ -5880,6 +6651,14 @@ useCategories<T>(rows: Array<CategorizedRow<T>>, key: (item: T) => Category | st
 `categoriesOf` (the categories of comparison rows, ranked over both revisions), computed once per document and
 option set, with a swatch per category. Report the legend with `useLegend(props.reportLegend, categories.legend)`.
 
+### `useComparing`
+
+```ts
+useComparing(): boolean
+```
+
+Whether this frame presents a comparison (`Comparing`).
+
 ### `useContentAspect`
 
 ```ts
@@ -5893,7 +6672,7 @@ this from a renderer that fits content another way. Nothing is reported while `r
 ### `useControlActions`
 
 ```ts
-useControlActions(onAction: RendererProps<undefined>["onAction"], handlers: Record<string, () => void>): void
+useControlActions(onAction: RendererProps["onAction"], handlers: Record<string, () => void>): void
 ```
 
 Runs `handlers[id]` when the host activates the declared action control
@@ -5929,13 +6708,44 @@ emphasis is 0, yet a changed part inside it is still marked (in a held pane, onl
 ### `useDomainIndex`
 
 ```ts
-useDomainIndex(model: ComparisonModel<Extraction>, progress: number, options?: { include?: ReadonlySet<string> | undefined; presence?: ((row: EntityChange<Entity>, progress: number) => number) | undefined }): DomainIndex
+useDomainIndex(model: ComparisonModel, progress: number, options?: { include?: ReadonlySet<string> | undefined; presence?: ((row: EntityChange<Entity>, progress: number) => number) | undefined }): DomainIndex
 ```
 
 Domain renderers group entities by their relationships rather than by
 position; they all need rows keyed by identity and relationships resolved to
 those rows. `presence` defaults to linear fades; staged renderers pass their
 timeline's presence instead.
+
+### `useDrawnItem`
+
+```ts
+useDrawnItem(changed: boolean, drawn?: boolean): void
+```
+
+Reports one thing this component draws for a person to read on its own (a card, a row, a fold), drawn as a change
+when `changed` (`drawsChange`), while `drawn`: a card a closed fold hides, say, isn't drawn, and reports that it draws
+nothing (`drawnItem`). The kit's cards, table rows, groups and folds report themselves so; a renderer's own primitives
+call it too.
+
+### `useDrawnPart`
+
+```ts
+useDrawnPart(size: DrawnSize | undefined): void
+```
+
+Reports `size` (see `drawnSize`) as what this component draws of the pane's picture, until it unmounts or reports
+`undefined`. A component that lays out what the renderer draws calls it, as the graph canvas does; the shell sends
+the total of every part. Reported as the layout commits, so the host has it before the paint is acknowledged.
+
+### `useDrawnWithin`
+
+```ts
+useDrawnWithin(drawn: boolean): ((part: string, size: DrawnSize | undefined) => void) | undefined
+```
+
+The reporter for what a part holds (`DrawnContext`): its own while it is `drawn`, and none while it is hidden (a
+card a closed fold takes, or one wholly faded out), so the tables, grids and parts mounted inside a hidden card
+aren't counted among what the picture draws.
 
 ### `useFitScale`
 
@@ -6021,7 +6831,7 @@ legend never changes while scrubbing.
 ### `useMassFolds`
 
 ```ts
-useMassFolds<P extends Pick<RendererProps<undefined>, "comparing" | "emphasis" | "focusRequest" | "locale" | "model" | "onSelect" | "schedule" | "scope" | "selectedId">>(props: P, document?: unknown, { byNeighbours }?: Pick<MassFoldOptions, "byNeighbours">): MassFolding<P>
+useMassFolds<P extends Pick<RendererProps, "comparing" | "emphasis" | "focusRequest" | "locale" | "model" | "onSelect" | "schedule" | "scope" | "selectedId">>(props: P, document?: unknown, { byNeighbours }?: Pick<MassFoldOptions, "byNeighbours">): MassFolding<P>
 ```
 
 Folds a renderer's mass changes (`foldMassChanges`) as the graph canvas and card grid do, for a renderer that lays out
@@ -6119,7 +6929,7 @@ neither takes focus nor acts. Spread the result after the element's own `tabInde
 ### `useSharedOrder`
 
 ```ts
-useSharedOrder(model: ComparisonModel<Extraction>, value: (entity: Entity) => number | undefined, direction?: "ascending" | "descending"): (a: Entity, b: Entity) => number
+useSharedOrder(model: ComparisonModel, value: (entity: Entity) => number | undefined, direction?: "ascending" | "descending"): (a: Entity, b: Entity) => number
 ```
 
 `sharedOrder` over the model's entities: a comparator ranking entities over both revisions. Pass a stable `value`.
@@ -6127,7 +6937,7 @@ useSharedOrder(model: ComparisonModel<Extraction>, value: (entity: Entity) => nu
 ### `useSharedScale`
 
 ```ts
-useSharedScale(model: ComparisonModel<Extraction>, value: (entity: Entity) => number | undefined): SharedScale
+useSharedScale(model: ComparisonModel, value: (entity: Entity) => number | undefined): SharedScale
 ```
 
 `sharedScale` over the model's entities: one scale for both revisions, the same in the diff, either held pane and
@@ -6199,7 +7009,7 @@ fitted canvas's padding.
 ### `useStageZoom`
 
 ```ts
-useStageZoom(scroller: RefObject<HTMLElement | null>, onAction: RendererProps<undefined>["onAction"], fit: number, options?: StageZoomOptions): StageZoom
+useStageZoom(scroller: RefObject<HTMLElement | null>, onAction: RendererProps["onAction"], fit: number, options?: StageZoomOptions): StageZoom
 ```
 
 Zoom for content fitted to the scroll container `scroller` at `fit` (see
@@ -6216,7 +7026,7 @@ zoom multiple of the new fit.
 ### `useSummaryNouns`
 
 ```ts
-useSummaryNouns(declare: (nouns: ((kind: string, collection: "entities" | "relationships") => SummaryKindCount | SummaryNoun | false | undefined) | Readonly<Record<string, SummaryKindCount | SummaryNoun | false>> | undefined) => void, nouns: ((kind: string, collection: "entities" | "relationships") => SummaryKindCount | SummaryNoun | false | undefined) | Readonly<Record<string, SummaryKindCount | SummaryNoun | false>> | undefined): void
+useSummaryNouns(declare: (nouns: SummaryNouns | undefined) => void, nouns: SummaryNouns | undefined): void
 ```
 
 Names the renderer's kinds in the host's summary bar (`RendererProps.declareNouns`): `{package: {singular:
@@ -6237,7 +7047,7 @@ and set it. Spread them: `<DataTable {...useTableProps(props)} label columns row
 ### `ValueChange`
 
 ```ts
-ValueChange({ before, after, layout, font, code, variant, limit, members: given, className }: { after?: Array<boolean | null | number | string> | Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | ReactElement<unknown, ((props: any) => Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | Promise<ReactNode> | ReactElement<unknown, recursive> | ReactPortal | bigint | boolean | null | number | string | undefined) | (new (props: any, context: any) => Component<any, any, any>) | string> | ReactPortal | bigint | boolean | null | number | string | undefined; before?: Array<boolean | null | number | string> | Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | ReactElement<unknown, ((props: any) => Iterable<ReactNode, any, any> | Promise<AwaitedReactNode> | Promise<ReactNode> | ReactElement<unknown, recursive> | ReactPortal | bigint | boolean | null | number | string | undefined) | (new (props: any, context: any) => Component<any, any, any>) | string> | ReactPortal | bigint | boolean | null | number | string | undefined; className?: string; code?: boolean; font?: TextFont; layout?: "inline" | "stacked"; limit?: false | number; members?: ListMembers | undefined; variant?: "pills" | "text" }): Element | null
+ValueChange({ before, after, layout, font, code, variant, limit, members: given, className }: { after?: Array<boolean | null | number | string> | ReactNode; before?: Array<boolean | null | number | string> | ReactNode; className?: string; code?: boolean; font?: TextFont; layout?: "inline" | "stacked"; limit?: false | number; members?: ListMembers | undefined; variant?: "pills" | "text" }): Element | null
 ```
 
 A value that changed: the old one struck through in a removed pill, then
@@ -6277,42 +7087,48 @@ One item of a `ValueList`.
 
 | Member | Signature | Description |
 |---|---|---|
-| `change` | `change?: "added" \| "modified" \| "removed" \| "renamed" \| "unchanged" \| undefined` | The item's own change. Unchanged (the default) draws it plain. |
+| `change` | `change?: ChangeClassification \| undefined` | The item's own change. Unchanged (the default) draws it plain. |
 | `entityId` | `entityId?: string \| undefined` | Makes the item a selectable part (`data-entity-id`), with the list's `onSelect`. |
 | `key` | `key: string` | React key: unique within the list and stable across renders. |
 | `label` | `label: ReactNode` | What the item says: its value now (or, removed, its last value). |
-| `was` | `was?: ReactNode` | A modified item's previous value: drawn struck through before `label`, with an arrow (`ValueChange variant="text"`). |
+| `paint` | `paint?: boolean \| undefined` | Paints the item's change in its hue (the default). Turn it off for an item that arrives or leaves with an item already marked around it (a grader of a new stimulus in its Added card), so change colors never nest and the card keeps its fill: its sign, strike and words still say the change. A modified chip says its old and new values in words then, not in pills. |
+| `sign` | `sign?: number \| undefined` | How far the item's sign has grown in now, 0 to 1, as a `Chip`'s numeric `sign`: pass `props.sign(row)` for the row whose change it is (`stepSigns`). The item is then drawn as unchanged at 0 (both endpoints, and before its change's step), and as its change, sign growing in, from there, whatever the host's highlighting; it keeps the room its sign hasn't taken, so nothing around it moves (facts.css). A stepping item shows one value, its `label`, never `was →` before it (`drawsPrevious`): pass the value the step shows. Left out, the item is marked as its `change` says. |
+| `was` | `was?: ReactNode` | A modified item's previous value: drawn struck through before `label`, with an arrow (`ValueChange variant="text"`); in `layout="lines"`, where both are text, as a word diff of the two (`ProseDiff`). |
 
 ### `ValueList`
 
 ```ts
-ValueList({ items, label, layout, separator, font, code: codeProp, sign, display, emphasis, onSelect, selectedId, className }: { className?: string; code?: boolean; display?: "chips" | "text"; emphasis?: number; font?: TextFont; items: Array<ValueItem>; label: string; layout?: "inline" | "stack"; onSelect?: ((id: string) => void) | undefined; selectedId?: null | string | undefined; separator?: "comma" | "dot" | "none"; sign?: boolean }): Element
+ValueList({ items, label, layout, separator, separatorFont, font, code: codeProp, sign, display, emphasis, onSelect, selectedId, className }: { className?: string; code?: boolean; display?: "chips" | "text"; emphasis?: number; font?: TextFont; items: Array<ValueItem>; label: string; layout?: "inline" | "lines" | "stack"; onSelect?: ((id: string) => void) | undefined; selectedId?: null | string | undefined; separator?: "comma" | "dot" | "none"; separatorFont?: TextFont; sign?: boolean }): Element
 ```
 
-A list of values whose items may arrive, leave or change, as text: comma-separated on a line by default, or one per
-line (`layout="stack"`). An arrived item is in the added hue after a `+`, a removed one struck through in the removed
+A list of values whose items may arrive, leave or change, as text: comma-separated on a line by default, one per
+line (`layout="stack"`), or as lines of prose (`layout="lines"`: each item a passage across the list's whole width,
+its backtick spans set as code as `Prose` sets them, and a reworded item, whose `was` and `label` are both text, a
+word diff of the two after a `~`, `listDiff` pairing it from two lists). An arrived item is in the added hue after a `+`, a removed one struck through in the removed
 hue after a `−`, and a modified one its old value struck through, an arrow, then its new one; each fades with
 `emphasis` (left out, the `--emphasis` of the item around it) and is said in words. A held pane shows each item as
 its side has it (a modified item's old value in Before, its new one in After), marks only its side's changes
 (`paneShows`) in their hue, and draws no signs and nothing struck through. No item is boxed: for a few
 items a reader picks out or selects, such as tools or services, `display="chips"` draws them as chips instead
-(`ChangePills`), keeping each item's change, sign, previous value and font. `font="code"` sets every item as code.
+(`ChangePills`), keeping each item's change, sign, previous value and font. `font="code"` sets every item as code;
+its separators stay prose punctuation unless they are the language's own literal syntax (`separatorFont="code"`).
 
 ### `ValueMark`
 
 ```ts
-ValueMark({ change, sign, emphasis, children }: { change?: ChangeClassification; children: ReactNode; emphasis?: number; sign?: boolean }): Element
+ValueMark({ change, sign, paint, emphasis, children }: { change?: ChangeClassification; children: ReactNode; emphasis?: number; paint?: boolean; sign?: boolean }): Element
 ```
 
 One value marked with its own change, inline, as `ValueList` marks its items: its change's hue on the text, its sign
 before it (`sign`), struck through when it leaves, said in words, fading with `emphasis` (or the item's around it).
 Unchanged, it is the value alone. In a held pane it is marked only on its side (`paneShows`), in its hue alone: no
-sign and nothing struck through, whatever `sign` says.
+sign and nothing struck through, whatever `sign` says. `paint={false}` takes no hue (`unpainted`): for a value that
+arrives or leaves with an item already marked around it, so change colors never nest.
 
 ### `ValueText`
 
 ```ts
-ValueText({ before, after, className }: { after?: ReactNode; before?: ReactNode; className?: string }): Element | null
+ValueText({ before, after, className, paint }: { after?: ReactNode; before?: ReactNode; className?: string; paint?: boolean }): Element | null
 ```
 
 A value that changed in place, as text: the old one struck through in the removed hue, an arrow, then the new one
@@ -6336,7 +7152,7 @@ other change, so an item that varied only within tolerance stays unchanged.
 ### `ViewOptions`
 
 ```ts
-type ViewOptions = { absent?: "renderer" | "shell"; controls?: readonly RendererControl[]; facts?: SummaryFacts; interactions?: false; nouns?: SummaryNouns; nounsOf?: SummaryNounsOf; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; steps?: "manual" | "schedule"; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; }
+type ViewOptions = { absent?: "renderer" | "shell"; controls?: readonly RendererControl[]; details?: DetailsOf; facts?: SummaryFacts; interactions?: false; nouns?: SummaryNouns; nounsOf?: SummaryNounsOf; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; steps?: "manual" | "schedule"; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; }
 ```
 
 What a view module may export as `options` beside its `View`, for the entry `rendererConfig({view})` generates: the

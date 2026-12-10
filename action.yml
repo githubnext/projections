@@ -97,6 +97,13 @@ inputs:
       verification is in the artifact beside its extraction, and its violations are annotations either way. 'false'
       reports them without failing.
     default: 'true'
+  sarif:
+    description: >-
+      Also upload the structural verification to GitHub code scanning as SARIF (category projections), where each
+      unexcepted violation is an alert on the code its evidence cites. Its violations are then not annotations, so none
+      shows twice. Needs security-events: write (and actions: read in a private repository, which also needs GitHub
+      Code Security). Skipped from pull requests from forks, whose token can't upload; they annotate as usual.
+    default: 'false'
   token:
     description: Token for downloading and verifying the CLI release and for the comment
     default: ${{ github.token }}
@@ -156,6 +163,7 @@ runs:
         PROJECTIONS_CLI: ${{ steps.install.outputs.cli-path }}
         INPUT_TRUST: ${{ inputs.trust }}
         INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        INPUT_SARIF: ${{ inputs.sarif }}
         ACTION_REPOSITORY: ${{ github.action_repository }}
         ACTION_REF: ${{ github.action_ref }}
       run: node "$GITHUB_ACTION_PATH/packages/integrations/github-action/src/collect.mjs"
@@ -168,6 +176,14 @@ runs:
         if-no-files-found: error
         include-hidden-files: false
         overwrite: true
+    # collect writes the SARIF only when this run may upload it: not from a fork's pull request.
+    - id: upload-sarif
+      if: steps.collect.outputs.sarif != ''
+      uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      with:
+        sarif_file: ${{ steps.collect.outputs.sarif }}
+        category: projections
+        token: ${{ inputs.token }}
     # The manifest lists every document's SHA-256, so attesting it covers the artifact. A fork's pull request gets no
     # id-token and isn't the repository's own CI output anyway.
     - id: attest
@@ -245,6 +261,9 @@ runs:
       shell: bash
       env:
         FAILED: ${{ steps.collect.outputs.verification-failed }}
+        SARIF: ${{ steps.collect.outputs.sarif }}
       run: |
-        echo "::error::Structural verification failed for $FAILED projection(s); see the annotations above and projections enforce"
+        where="the annotations above"
+        if [ -n "$SARIF" ]; then where="the code scanning alerts (category projections)"; fi
+        echo "::error::Structural verification failed for $FAILED projection(s); see $where and projections enforce"
         exit 1

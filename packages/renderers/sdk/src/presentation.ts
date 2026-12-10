@@ -1,4 +1,5 @@
 import type {Extraction, Relationship} from '@githubnext/projections-schemas'
+export {openingFloorPx} from './constants.js'
 export * from './generated.js'
 export * from './word-diff.js'
 export * from './quantities.js'
@@ -16,6 +17,7 @@ export * from './presentation/context.js'
 export * from './presentation/keys.js'
 export * from './presentation/review.js'
 export * from './presentation/presence.js'
+export * from './presentation/code-text.js'
 
 /**
  * Marks an element whose text is a code identifier or symbol (a function,
@@ -72,20 +74,16 @@ export const kindNoteAttribute = 'data-projections-kind-note'
  * neutral in the diff) leave it out.
  */
 export const contextAttribute = 'data-projections-context'
-
 /**
- * The smallest text, in CSS px, a zoomable canvas (a scroll container marked
- * `data-zoom`) opens with. It opens fitted, everything in view, unless that
- * draws its smallest text below this: then it opens zoomed until that text is
- * this size, at the content's start (its top left, or the top centre of a
- * centred layout), and the person scrolls and pans the rest; a diff, or a host's
- * focus (`RendererFocus`), opens on its changes instead. Fit to view still
- * shows everything, however small. The kit's `useStageZoom` applies it and the
- * built-in `opens-fitted` check verifies it. Added on 2026-11-10, the day
- * always fitting was adopted, after fitting drew the largest graphs' text at
- * 2-6 px.
+ * Marks an element whose font its renderer declared (`font="text"` or `font="code"` on a kit component), with that
+ * font: the renderer says what the text is, words or code, so the `code-font` check doesn't second-guess it there (a
+ * message set in words that quotes `v0.32.0` is still words).
  */
-export const openingFloorPx = 8
+export const declaredFontAttribute = 'data-projections-font'
+
+/** The attribute a declared font marks its element with (`declaredFontAttribute`), or none when it isn't declared. */
+export const declaredFont = (font: 'text' | 'code' | undefined): Record<string, string> =>
+  font === undefined ? {} : {[declaredFontAttribute]: font}
 
 /** Relationship kinds too generic to add anything to a label. */
 const genericKinds = new Set(['', 'relationship', 'relation', 'edge', 'link', 'reference'])
@@ -102,6 +100,28 @@ export function relationshipLabel(
   entityLabel?: (id: string) => string | undefined,
 ): string {
   if (relationship.label) return relationship.label
+  return relationshipEnds(relationship, entityLabel)
+}
+
+/**
+ * A relationship's accessible name: always its endpoints and kind, as `relationshipLabel` writes them without a
+ * label, then its own `label` when it has one, for example "api → serde (depends), ^1.0". A relationship's own label
+ * (a version range such as `*`, a port) rarely says what it connects, so a control named by it alone reads
+ * "Inspect relationship *".
+ */
+export function relationshipName(
+  relationship: Pick<Relationship, 'from' | 'to' | 'kind' | 'label'>,
+  entityLabel?: (id: string) => string | undefined,
+): string {
+  const ends = relationshipEnds(relationship, entityLabel)
+  return relationship.label ? `${ends}, ${relationship.label}` : ends
+}
+
+/** A relationship's endpoints' labels joined by an arrow, with its kind when the kind says something. */
+function relationshipEnds(
+  relationship: Pick<Relationship, 'from' | 'to' | 'kind'>,
+  entityLabel?: (id: string) => string | undefined,
+): string {
   const endpoint = (id: string) => entityLabel?.(id) ?? id
   // Callers outside an extraction the engine checked may leave out the kind or a label.
   const kind = (relationship as {kind?: string}).kind?.trim() ?? ''

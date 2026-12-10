@@ -77,8 +77,14 @@
 .pk .pk-wbr::before {
   content: '\200b';
 }
+/* A run of separators in data text (`--`, `::`), which the browser's own line breaking may break inside, set whole. */
+.pk .pk-joined {
+  white-space: nowrap;
+}
 .pk .pk-unbreakable {
   display: inline-flex;
+  /* Its text and a separator kept with it (in another font, facts.css) share one baseline, the line's. */
+  align-items: baseline;
   max-width: 100%;
   vertical-align: baseline;
   /* Its text's own height and no more, inside the line's, so it never makes its line taller, even by a fraction of a pixel. */

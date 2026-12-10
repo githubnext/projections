@@ -47,7 +47,43 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
-    under_input(inputs, "module", &["**/*.go", "go.mod"])
+    let sources = package_sources(inputs);
+    let mut patterns: Vec<&str> = sources.iter().map(String::as_str).collect();
+    patterns.push("go.mod");
+    under(&path(inputs, "module").unwrap_or_default(), &patterns)
+}
+
+/// The hints for the Go sources the package `patterns` match, within the module: `api/*.go` for `./api`,
+/// `api/**/*.go` for `./api/...`, every Go file for `./...`, and for an import path, which may name any package,
+/// every Go file too.
+fn package_sources(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::literal;
+
+    let every = || vec!["**/*.go".to_owned()];
+    let Some(patterns) = inputs.get("patterns").and_then(Value::as_array) else {
+        return every();
+    };
+    let mut hints: Vec<String> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for pattern in patterns.iter().filter_map(Value::as_str) {
+        let Some(local) = pattern.strip_prefix("./").or_else(|| (pattern == ".").then_some("")) else {
+            return every();
+        };
+        let (directory, recursive) = match local.strip_suffix("...") {
+            Some(directory) => (directory.trim_end_matches('/'), true),
+            None => (local.trim_end_matches('/'), false),
+        };
+        let glob = if recursive { "**/*.go" } else { "*.go" };
+        let hint = if directory.is_empty() {
+            glob.to_owned()
+        } else {
+            format!("{}/{glob}", literal(directory))
+        };
+        if seen.insert(hint.clone()) {
+            hints.push(hint);
+        }
+    }
+    if hints.is_empty() { every() } else { hints }
 }
 
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
@@ -144,6 +180,22 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::sync::{Arc, Mutex};
+
+    #[test]
+    fn relevance_hints_follow_the_package_patterns() {
+        assert_eq!(relevance(&json!({})), ["**/*.go", "go.mod"]);
+        assert_eq!(relevance(&json!({"patterns": ["./api"]})), ["api/*.go", "go.mod"]);
+        assert_eq!(
+            relevance(&json!({"module": "server", "patterns": ["./client/...", ".", "./client/..."]})),
+            ["server/client/**/*.go", "server/*.go", "server/go.mod"]
+        );
+        // An import path may name any package, and `./...` names them all.
+        assert_eq!(
+            relevance(&json!({"patterns": ["./api", "example.com/app/sdk"]})),
+            ["**/*.go", "go.mod"]
+        );
+        assert_eq!(relevance(&json!({"patterns": ["./..."]})), ["**/*.go", "go.mod"]);
+    }
 
     fn scratch() -> PathBuf {
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);

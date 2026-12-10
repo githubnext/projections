@@ -59,8 +59,9 @@
 .gha-node > .pk-entity-card {
   min-width: 15rem;
 }
-.gha-node .pk-entity-card-select {
-  padding-top: var(--projections-space-3);
+/* A job's card keeps a roomier inset, top and bottom alike (the kit's `--pk-card-inset-block`). */
+.pk .gha-node > .pk-entity-card {
+  --pk-card-inset-block: var(--projections-space-3);
 }
 /*
  * A card keeps its surface in every state: a change's tint is layered over it, never put in its place (a card that

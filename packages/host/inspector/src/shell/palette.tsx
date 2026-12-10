@@ -1,4 +1,4 @@
-import {useEffect, useId, useMemo, useRef, useState} from 'react'
+import {useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {ScopedRoot, cn} from '@githubnext/projections-host/ui/components'
 import {CornerDownLeft, Search} from 'lucide-react'
 
@@ -57,7 +57,10 @@ export function CommandPalette({
       setIndex(0)
     }
   }
-  useEffect(() => {
+  // A modal takes focus in the commit that shows it, before the browser handles another event: keys typed straight
+  // after the shortcut (⌘K, then a query, then Escape) belong to the palette. A frame later is too late: they reach the
+  // page behind it, and the palette stays open with an empty query.
+  useLayoutEffect(() => {
     if (!open) return undefined
     // Opened over a menu (the shortcut while Settings is open), the palette closes it first, as Escape would: two
     // modals would each take focus back from the other. Closed, the palette returns focus to the menu's button.
@@ -68,7 +71,7 @@ export function CommandPalette({
     }
     returnFocus.current = trigger ?? document.activeElement
     const focusInput = () => input.current?.focus()
-    requestAnimationFrame(focusInput)
+    focusInput()
     // A modal keeps focus while it is open. A menu that closed just before it opened returns focus to its button a task
     // after it unmounts, which can be after the palette took focus. Never from inside its own focus: whatever else
     // holds focus as firmly wins, rather than the two taking it back from each other without end.

@@ -1,7 +1,8 @@
 //! An OpenAPI 3.x or Swagger 2.0 document, read as JSON, and its local `$ref`s.
 
 use anyhow::{Result, bail};
-use serde_json::Value;
+use projections_extractor_sdk::KeyLines;
+use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -62,6 +63,8 @@ pub struct Document<'a> {
     pub version: String,
     /// `x-` names to keep as attributes, each exact or a prefix ending in `*` (`inputs.extensions`).
     extensions: Vec<String>,
+    /// Where the document's text writes each key, for evidence's lines.
+    lines: KeyLines,
     notes: RefCell<BTreeSet<String>>,
     details: RefCell<Details>,
 }
@@ -98,9 +101,27 @@ impl<'a> Document<'a> {
             specification,
             version,
             extensions: vec![],
+            lines: KeyLines::default(),
             notes: RefCell::default(),
             details: RefCell::default(),
         })
+    }
+
+    /// The document whose text writes its keys at `lines`.
+    pub fn with_lines(mut self, lines: KeyLines) -> Self {
+        self.lines = lines;
+        self
+    }
+
+    /// Where a declaration comes from: the document, at the line of the nearest key on `pointer`, the JSON pointer
+    /// of what declares it (`/paths/~1pets/get`), when the text writes one. A declaration the document brings in
+    /// from elsewhere (the operations of a path item a `$ref` names) is at the key that holds it.
+    pub fn evidence(&self, source: &str, pointer: &str) -> Value {
+        let mut evidence = json!({"kind": "openapi", "source": source});
+        if let Some(line) = self.lines.nearest(pointer) {
+            evidence["location"] = json!({"line": line});
+        }
+        json!([evidence])
     }
 
     /// The document keeping the `x-` extensions `patterns` names (exact names, or prefixes ending in `*`) as attributes.

@@ -8,6 +8,7 @@ import {createNativeEngine} from '@githubnext/projections-engine/native'
 import type {Comparison} from '@githubnext/projections-engine'
 import type {ExtractorContext} from '../src/shared.ts'
 import type {Extraction} from '../src/types.ts'
+import type {Diagnostic, Warned} from '../src/report.ts'
 
 /** A helper invocation; `checkout` is the repository checkout holding its installed packages. */
 export type HelperContext = Omit<ExtractorContext, 'toolchain'> & {checkout?: string}
@@ -50,9 +51,9 @@ export async function runHelper(
   id: string,
   input: unknown,
   checkout: string,
-  {node = process.execPath, args = []}: {node?: string; args?: string[]} = {},
+  {node = process.execPath, args = [], options = []}: {node?: string; args?: string[]; options?: string[]} = {},
 ): Promise<{status: number | null; stdout: string; stderr: string}> {
-  const child = spawn(node, [...args, helper, id, checkout], {stdio: ['pipe', 'pipe', 'pipe']})
+  const child = spawn(node, [...args, helper, id, checkout, ...options], {stdio: ['pipe', 'pipe', 'pipe']})
   let stdout = ''
   let stderr = ''
   child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
@@ -69,16 +70,35 @@ export async function runHelper(
   return {status, stdout, stderr}
 }
 
-const collect = async (context: HelperContext): Promise<Extraction> => {
+/** A helper's failure: its stderr, and the failure report it wrote on stdout, if it wrote one. */
+export class HelperFailure extends Error {
+  readonly report: {failure: {summary: string; first?: Diagnostic}} | undefined
+  constructor(message: string, report: HelperFailure['report']) {
+    super(message)
+    this.report = report
+  }
+}
+
+/** Whether `value` is a failure report: the helper wrote one on stdout. */
+const isReport = (value: unknown): value is NonNullable<HelperFailure['report']> =>
+  typeof value === 'object' && value !== null && 'failure' in value
+
+/** Runs the helper; its extraction, with any warnings it reported beside it, which the Engine doesn't read. */
+const collect = async (context: HelperContext): Promise<Warned<Extraction>> => {
   const checkout = context.checkout ?? (await toolchain())
   const input = context.input
   const {definition} = input.projection
   if (typeof definition.extractor !== 'string') throw new TypeError('The helper runs a built-in extractor, by id')
-  const result = await runHelper(definition.extractor, input, checkout)
-  if (result.status !== 0) throw new Error(result.stderr.trim() || `Helper exited with ${result.status}`)
-  const extraction = JSON.parse(result.stdout) as Extraction
+  const result = await runHelper(definition.extractor, input, checkout, {
+    options: context.only === undefined ? [] : ['--only', context.only],
+  })
+  if (result.status !== 0) {
+    const parsed: unknown = result.stdout ? JSON.parse(result.stdout) : undefined
+    throw new HelperFailure(result.stderr.trim() || `Helper exited with ${result.status}`, isReport(parsed) ? parsed : undefined)
+  }
+  const {warnings, ...extraction} = JSON.parse(result.stdout) as Warned<Extraction>
   await engine.normalize(extraction)
-  return extraction
+  return warnings ? {...extraction, warnings} : extraction
 }
 export const collectTypeScript = collect
 export const canonicalize = async (extraction: Extraction): Promise<string> => (await engine.canonicalize(extraction)).canonical

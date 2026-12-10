@@ -1,0 +1,177 @@
+{
+  "$schema": "./cases.schema.json#/$defs/typesVersions",
+  "$comment": "versions.ts typesVersionTargets with an explicit compiler version; Rust manifest::types_versions::TypesVersions::targets.",
+  "cases": [
+    {
+      "name": "the first applicable table maps the root's types file",
+      "manifest": {
+        "types": "./index.d.ts",
+        "typesVersions": {
+          "<5.0": {
+            "*": ["legacy/*"]
+          },
+          "*": {
+            "*": ["wrong/*"],
+            "client/*": ["src/client/*"],
+            "index.d.ts": ["src/index.ts"]
+          }
+        }
+      },
+      "version": "5.9.3",
+      "subpath": ".",
+      "targets": ["src/index.ts"]
+    },
+    {
+      "name": "of patterns, the longest prefix maps a subpath",
+      "manifest": {
+        "types": "./index.d.ts",
+        "typesVersions": {
+          "<5.0": {
+            "*": ["legacy/*"]
+          },
+          "*": {
+            "*": ["wrong/*"],
+            "client/*": ["src/client/*"],
+            "index.d.ts": ["src/index.ts"]
+          }
+        }
+      },
+      "version": "5.9.3",
+      "subpath": "./client/http",
+      "targets": ["src/client/http"]
+    },
+    {
+      "name": "an older compiler reads the first table its version satisfies",
+      "manifest": {
+        "typesVersions": {
+          "<5.0": {
+            "*": ["legacy/*"]
+          },
+          "*": {
+            "*": ["src/*"]
+          }
+        }
+      },
+      "version": "4.9.0",
+      "subpath": "./other",
+      "targets": ["legacy/other"]
+    },
+    {
+      "name": "without types the root is index.d.ts",
+      "manifest": {
+        "typesVersions": {
+          "*": {
+            "index.d.ts": ["src/index.ts"]
+          }
+        }
+      },
+      "version": "5.9.3",
+      "subpath": ".",
+      "targets": ["src/index.ts"]
+    },
+    {
+      "name": "typings names the root's file when types doesn't",
+      "manifest": {
+        "typings": "./main.d.ts",
+        "typesVersions": {
+          "*": {
+            "main.d.ts": ["src/main.ts"]
+          }
+        }
+      },
+      "version": "5.9.3",
+      "subpath": ".",
+      "targets": ["src/main.ts"]
+    },
+    {
+      "name": "every star in a target takes the matched text",
+      "manifest": {
+        "typesVersions": {
+          "*": {
+            "*": ["src/*/*.d.ts"]
+          }
+        }
+      },
+      "version": "5.9.3",
+      "subpath": "./a",
+      "targets": ["src/a/a.d.ts"]
+    },
+    {
+      "name": "a key whose value isn't a list maps nothing, and the search goes on",
+      "manifest": {
+        "typesVersions": {
+          "*": {
+            "index.d.ts": "src/index.ts",
+            "*": ["src/*"]
+          }
+        }
+      },
+      "version": "5.9.3",
+      "subpath": ".",
+      "targets": ["src/index.d.ts"]
+    },
+    {
+      "name": "a pattern key whose value isn't a list loses to a shorter one that is",
+      "manifest": {
+        "typesVersions": {
+          "*": {
+            "client/*": "src/client/*",
+            "*": ["src/*"]
+          }
+        }
+      },
+      "version": "5.9.3",
+      "subpath": "./client/http",
+      "targets": ["src/client/http"]
+    },
+    {
+      "name": "of patterns with prefixes of the same length, the first the table writes maps a subpath",
+      "manifest": {
+        "typesVersions": {
+          "*": {
+            "*.d.ts": ["src/*"],
+            "*": ["fallback/*"]
+          }
+        }
+      },
+      "version": "5.9.3",
+      "subpath": ".",
+      "targets": ["src/index"]
+    },
+    {
+      "name": "a key with two stars matches nothing",
+      "manifest": {
+        "typesVersions": {
+          "*": {
+            "*/*": ["src/*/*"]
+          }
+        }
+      },
+      "version": "5.9.3",
+      "subpath": "./a/b",
+      "targets": []
+    },
+    {
+      "name": "no table the compiler satisfies maps nothing",
+      "manifest": {
+        "typesVersions": {
+          "<4.0": {
+            "*": ["legacy/*"]
+          }
+        }
+      },
+      "version": "5.9.3",
+      "subpath": "./a",
+      "targets": []
+    },
+    {
+      "name": "a manifest without typesVersions maps nothing",
+      "manifest": {
+        "types": "./index.d.ts"
+      },
+      "version": "5.9.3",
+      "subpath": ".",
+      "targets": []
+    }
+  ]
+}

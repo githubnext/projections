@@ -78,6 +78,8 @@ fn native_dotnet_host_and_design_time_conventions() {
         "MinimalHost/MinimalHost.csproj",
         "TelemetryHost/TelemetryHost.csproj",
         "RoslynHost/RoslynHost.csproj",
+        "EfCore6Host/EfCore6Host.csproj",
+        "EfCore5Host/EfCore5Host.csproj",
     ];
     let packages = prime_nuget_packages(&dotnet, &scratch.0, root, &projects);
     if let Ok(version) = std::env::var("PROJECTIONS_DOTNET_SDK_VERSION") {
@@ -205,6 +207,10 @@ fn native_dotnet_host_and_design_time_conventions() {
     );
     let schema = collect("efcore-schema", "MinimalHost/MinimalHost.csproj", json!({})).unwrap();
     assert_eq!(tables(&schema), ["items"]);
+    // EF Core 7 and later report each index column's sort order.
+    let index = items(&schema, "entities").iter().find(|entity| entity["kind"] == "index").unwrap();
+    assert_eq!(index["data"]["columns"], json!(["Name", "Id"]));
+    assert_eq!(index["data"]["descending"], json!([false, true]));
     // A column's databaseType is its EF Core store type.
     for column in schema["entities"]
         .as_array()
@@ -264,6 +270,29 @@ fn native_dotnet_host_and_design_time_conventions() {
         ["snippets"]
     );
     never_started("RoslynHost");
+
+    // EF Core 6, the oldest supported version, has no ITableIndex.IsDescending (EF Core 7): its indexes, always
+    // ascending, read with the null descending EF Core 7 reports for all-ascending indexes.
+    let ef6 = collect("efcore-schema", "EfCore6Host/EfCore6Host.csproj", json!({})).unwrap();
+    assert_eq!(tables(&ef6), ["orders"]);
+    let mut indexes = items(&ef6, "entities")
+        .iter()
+        .filter(|entity| entity["kind"] == "index")
+        .map(|index| json!([index["data"]["columns"], index["data"]["unique"], index["data"]["descending"]]))
+        .collect::<Vec<_>>();
+    indexes.sort_by_key(|index| index.to_string());
+    assert_eq!(indexes, [json!([["Number"], true, null]), json!([["PlacedAt"], false, null])]);
+    never_started("EfCore6Host");
+
+    // EF Core 5 is unsupported: said so before its model is read, not in EF Core's own words about it.
+    let error = collect("efcore-schema", "EfCore5Host/EfCore5Host.csproj", json!({})).unwrap_err();
+    let error = format!("{error:#}");
+    assert!(
+        error.contains("EF Core 6 or newer with a relational provider is required; this application uses EF Core 5."),
+        "{error}"
+    );
+    assert!(!error.contains("hasn't been initialized"), "{error}");
+    never_started("EfCore5Host");
 
     // An explicit factory still overrides the conventions.
     let error = collect(
@@ -539,6 +568,30 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
         1,
         "lifetime changes keep registration identity"
     );
+    let audit = collect("dotnet-di", json!({"factoryMethod":"Services","variant":"audit"})).unwrap();
+    let insertion = compare(&di, &audit);
+    let relationships = |status: &str| -> Vec<String> {
+        insertion["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|change| change["collection"] == "relationships" && change["status"] == status)
+            .map(|change| change["id"].as_str().unwrap_or("").to_owned())
+            .collect()
+    };
+    assert_eq!(
+        relationships("modified"),
+        Vec::<String>::new(),
+        "a parameter inserted before the others changes no other dependency"
+    );
+    assert!(
+        relationships("added")
+            .iter()
+            .any(|id| id.starts_with("edge:dependsOn:") && id.contains("Fixture.IAudit")),
+        "the inserted parameter is one added dependency: {:?}",
+        relationships("added")
+    );
+    assert!(modified_entities(&insertion, &audit).is_empty());
     let asynchronous = collect("dotnet-di", json!({"factoryMethod":"AsyncServices"})).unwrap();
     assert_eq!(canonical(&di), canonical(&asynchronous));
     let parameterless = collect("dotnet-di", json!({"factoryMethod":"ParameterlessServices"})).unwrap();

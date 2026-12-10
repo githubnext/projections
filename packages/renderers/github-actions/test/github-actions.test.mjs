@@ -14,6 +14,7 @@ import {TriggerCard} from '../node_modules/.cache/test/trigger.js'
 import {straighten} from '../node_modules/.cache/test/straighten.js'
 import {changesFirst} from '../node_modules/.cache/test/order.js'
 import {direction} from '../node_modules/.cache/test/direction.js'
+import {changedLinkEnds} from '../node_modules/.cache/test/arrows.js'
 import {valueText} from '../node_modules/.cache/test/runs.js'
 
 const engine = createNativeEngine()
@@ -562,4 +563,128 @@ test('a service reads as the image it runs, each port and each variable, so a ne
   const markup = card({before, after})
   assert.match(markup, /postgres:14/u)
   assert.match(markup, /postgres:15/u)
+})
+
+test('the jobs a changed need joins are read as changed with it', () => {
+  const row = status => ({id: status, status, before: status === 'added' ? undefined : {}, after: status === 'removed' ? undefined : {}})
+  const link = (from, to, status, part) => ({row: row(status), key: `${from}->${to}`, from, to, ...(part ? {part} : {})})
+  const links = [link('build', 'test', 'unchanged'), link('test', 'deploy', 'added'), link('lint', 'build', 'unchanged', 'before')]
+  assert.deepEqual([...changedLinkEnds(links, true)].toSorted(), ['build', 'deploy', 'lint', 'test'])
+  assert.deepEqual([...changedLinkEnds([link('build', 'test', 'unchanged')], true)], [])
+  // One revision draws no changes.
+  assert.deepEqual([...changedLinkEnds(links, false)], [])
+})
+
+test("a job's continue-on-error is drawn, and a dimension with one value is what every grid run shares", async () => {
+  // laravel/framework#61771 (trials#379, F-3b9f5f7fcb43): windows_tests gains `continue-on-error` and an `experimental:
+  // [false]` dimension, with an `include` run that is experimental; its runs read as modified with nothing to show why.
+  const grid = (experimental, extra) =>
+    [8.3, 8.4]
+      .flatMap(php =>
+        ['prefer-lowest', 'prefer-stable'].map(stability => ({
+          added: false,
+          values: {php, stability, ...(experimental === undefined ? {} : {experimental})},
+        })),
+      )
+      .concat(extra)
+  const included = {added: true, values: {php: 8.6, stability: 'prefer-stable', experimental: true}}
+  const windows = (changed, data) => ({
+    protocolVersion: 0,
+    schema: 'dag/v0',
+    entities: [
+      {
+        id: 'job:windows_tests',
+        kind: 'job',
+        label: 'windows_tests',
+        data: {
+          runsOn: ['windows-2025'],
+          actions: [],
+          commands: 1,
+          ...data,
+          matrix: {
+            dimensions: [
+              ...(changed ? [{key: 'experimental', values: [false]}] : []),
+              {key: 'php', values: [8.3, 8.4]},
+              {key: 'stability', values: ['prefer-lowest', 'prefer-stable']},
+            ],
+            named: [],
+            runs: changed ? grid(false, [included]) : grid(undefined, []),
+          },
+        },
+      },
+    ],
+    relationships: [],
+  })
+  const before = windows(false, {}),
+    after = windows(true, {continueOnError: ['$', '{{ matrix.experimental }}'].join('')})
+  const view = matrixView(jobData(before.entities[0]), jobData(after.entities[0]), 'diff')
+  // The one-valued dimension is what the grid's runs share, arriving; the include run says it differs.
+  assert.deepEqual(
+    view.constants.map(({key, text, mark}) => ({key, text, mark})),
+    [{key: 'experimental', text: 'false', mark: 'added'}],
+  )
+  assert.equal(view.constantsOf, 'grid')
+  assert.equal(view.extra[0].label, '8.6 · prefer-stable · experimental true')
+  // In one revision, too, the grid's runs say what they share.
+  assert.deepEqual(
+    matrixView(jobData(after.entities[0]), jobData(after.entities[0]), 'after').constants.map(({key, text}) => `${key} ${text}`),
+    ['experimental false'],
+  )
+  const model = comparisonModel(before, after, await engine.compare(before, after))
+  const props = {
+    model,
+    comparing: true,
+    diff: true,
+    progress: 1,
+    highlighting: 1,
+    emphasis: () => 1,
+    selectedId: null,
+    onSelect: () => undefined,
+    controls: {},
+  }
+  const markup = renderToStaticMarkup(
+    createElement(JobCard, {row: model.entities[0], frame: {props, side: 'diff', comparing: true, strength: () => 1}}),
+  )
+  assert.match(markup, /Continue on error/u)
+  assert.match(markup, /matrix\.experimental/u)
+  assert.match(markup, /Every grid run/u)
+})
+
+test('a run listed beside the grid without a shared key says so, and a grid exclude empties shares what include adds', () => {
+  const matrixJob = (dimensions, runs) =>
+    jobData({
+      id: 'job:test',
+      kind: 'job',
+      label: 'test',
+      data: {runsOn: ['ubuntu'], actions: [], commands: 1, matrix: {dimensions, named: [], runs}},
+    })
+  // os × experimental: [false], and an include run without `experimental`.
+  const missing = matrixJob(
+    [
+      {key: 'os', values: ['ubuntu', 'windows']},
+      {key: 'experimental', values: [false]},
+    ],
+    [
+      {added: false, values: {os: 'ubuntu', experimental: false}},
+      {added: false, values: {os: 'windows', experimental: false}},
+      {added: true, values: {os: 'macos'}},
+    ],
+  )
+  const view = matrixView(missing, missing, 'after')
+  assert.equal(view.constantsOf, 'grid')
+  assert.equal(view.extra[0].label, 'macos · experimental —')
+  // Every grid combination excluded: what the one included run has is what every run has (os is an axis).
+  const sole = matrixJob(
+    [
+      {key: 'os', values: ['ubuntu', 'windows']},
+      {key: 'experimental', values: [false]},
+    ],
+    [{added: true, values: {os: 'macos', experimental: true}}],
+  )
+  const alone = matrixView(sole, sole, 'after')
+  assert.deepEqual(
+    alone.constants.map(({key, text}) => `${key} ${text}`),
+    ['experimental true'],
+  )
+  assert.equal(alone.constantsOf, 'runs')
 })

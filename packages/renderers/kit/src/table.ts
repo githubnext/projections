@@ -148,3 +148,32 @@ export function nextSort<T>(sort: TableSort, column: SortableColumn<T>): Exclude
   if (sort?.column === column.id) return {column: column.id, direction: sort.direction === 'ascending' ? 'descending' : 'ascending'}
   return {column: column.id, direction: column.firstDirection ?? 'ascending'}
 }
+
+/** One group of a table's rows (`groupRows`): its key, and its rows in the table's order. */
+export interface RowGroup<R> {
+  /** What `groupOf` returned for its rows; `undefined` for the rows of no group. */
+  key: string | undefined
+  /** The group's rows, in the table's order. */
+  rows: R[]
+}
+
+/**
+ * A table's rows in groups (`DataTable`'s `group`): each group where its first row comes, in `rows`' order, its rows in
+ * that order too, so a sort orders the rows within each group and never splits one. Rows of no group (`undefined`)
+ * form one group of their own, first.
+ */
+export function groupRows<R>(rows: readonly R[], groupOf: (row: R) => string | undefined): RowGroup<R>[] {
+  const groups = new Map<string | undefined, RowGroup<R>>()
+  const loose: RowGroup<R> = {key: undefined, rows: []}
+  for (const row of rows) {
+    const key = groupOf(row)
+    if (key === undefined) {
+      loose.rows.push(row)
+      continue
+    }
+    const group = groups.get(key) ?? {key, rows: []}
+    group.rows.push(row)
+    groups.set(key, group)
+  }
+  return [...(loose.rows.length ? [loose] : []), ...groups.values()]
+}

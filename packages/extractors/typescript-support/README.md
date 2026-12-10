@@ -7,27 +7,35 @@ description: The Node helper the TypeScript extractors run
 This package builds the **Node extractor helper**: one self-contained file,
 `dist/extractor.mjs`, that the CLI distribution ships at
 `collectors/helpers/node/extractor.mjs`. The native CLI runs it for
-`typescript-public-api` and `nestjs-di`. Every other built-in extractor is
-native Rust. The package is private and is never installed by users. Its Rust
-crate, `projections-extractor-typescript-support` (`src/lib.rs`), runs the
-helper for those extractors with the [extractor SDK](../sdk/README.md): it
-passes the extractor request on stdin and the working checkout, where the
-project's own `typescript` is installed, as an argument.
+`typescript-public-api`, `effect-di` and `nestjs-di`. Every other built-in
+extractor is native Rust. The package is private and is never installed by
+users. Its Rust crate, `projections-extractor-typescript-support`
+(`src/lib.rs`), runs the helper for those extractors with the
+[extractor SDK](../sdk/README.md): it passes the extractor request on stdin and
+the working checkout, where the project's own `typescript` is installed, as an
+argument.
 
 ## Manifest rules for callers that don't run the helper
 
 How `typescript-public-api` reads a package's public API from `package.json`
 (its `exports` subpaths and condition branches, which branches are entries and
-their labels, `typesVersions` and pattern exports) is stated twice: in the
-helper (`src/typescript/{manifest,conditions,versions,patterns}.ts`), which the
-extractor runs, and in Rust (`src/manifest`), for callers that propose
-definitions without running it. `projections explore` calls the Rust module and
-keeps no copy of these rules.
+their labels, `typesVersions`, pattern exports and the files a target may name)
+is used in two places: the helper, which the extractor runs
+(`src/typescript/{manifest,conditions,versions,patterns,outputs}.ts`), and Rust
+(`src/manifest`), for callers that propose definitions without running it.
+`projections explore` calls the Rust module and keeps no copy of these rules.
 
-[`conformance/manifest.json`](conformance/manifest.json) holds the cases both
-run: `cargo test -p projections-extractor-typescript-support` and
-`test/manifest-conformance.test.ts`. A change to one of these rules changes both
-statements and adds its case to the corpus, never to one side's tests.
+- **Names and tables are written once**, in
+  [`src/manifest/rules.json`](src/manifest/rules.json): the format and always
+  conditions, code, declaration and source extensions, tests and tooling
+  directories, build directories and the rewrites from an export target to the
+  files it may be. Both sides read it, and
+  [`rules.schema.json`](src/manifest/rules.schema.json) documents each field.
+- **Algorithms are written in each language**, pinned to each other by
+  [`conformance/`](conformance/cases.schema.json), one file of cases per rule,
+  which both run (`cargo test -p projections-extractor-typescript-support` and
+  `test/manifest-conformance.test.ts`). A change to an algorithm changes both
+  and adds its case to the corpus, never to one side's tests.
 
 ## Runtime requirements
 
@@ -104,6 +112,9 @@ separately saved extractions can, and so can comparing a commit that installs
 its own packages (another TypeScript) with one that borrows the checkout's.
 Output is identical across 5.0, 5.4, 5.9, 6.0 and TypeScript 7 with
 `@typescript/typescript6` for the qualification fixture.
+
+`effect-di` reads the repository's installed Effect 3 declarations for Layer
+outputs and requirements. See [Effect](../effect-di/README.md).
 
 `nestjs-di` additionally uses the repository's own **`@nestjs/core`** (9.3 or
 newer), resolved the same way, and loads the application with it; see

@@ -18,15 +18,19 @@ import {
   fieldLineWords,
   fieldStatus,
   formatValue,
+  listChange,
+  listDiff,
   listMembers,
   pluralKind,
+  proseDiff,
   textBreaks,
   textSegments,
+  transitionOnOneLine,
   wrapCut,
   wrapText,
   sameValue,
 } from '../dist/index.js'
-import {ChangePills, SvgValueChange, ValueChange} from '../dist/react.js'
+import {ChangePills, ProseDiff, SvgValueChange, ValueChange, ValueList} from '../dist/react.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
 import {plain} from './markup.mjs'
 
@@ -456,7 +460,15 @@ test('text breaks after separators and before camelCase capitals, never inside a
   assert.deepEqual(textSegments('a::b'), ['a::', 'b'])
   assert.deepEqual(textSegments('lowercase'), ['lowercase'])
   assert.deepEqual(textBreaks('v2Beta'), [2])
+  assert.deepEqual(textSegments('Base64Encoder'), ['Base64', 'Encoder'])
   assert.deepEqual(textSegments('IClock'), ['IClock'])
+  // A capital between digits is part of one code, not a word of its own: a union member stays whole.
+  assert.deepEqual(textSegments('"4C8P trunk" | "1C4P:4C1P breakout"'), ['"4C8P ', 'trunk" ', '| ', '"1C4P:', '4C1P ', 'breakout"'])
+  assert.deepEqual(textSegments('UTF8 X509'), ['UTF8 ', 'X509'])
+  // A version's dots are part of it: `>= '3.11'` stays whole, though a dot between words still breaks.
+  assert.deepEqual(textSegments("python_full_version >= '3.11'"), ['python_', 'full_', 'version ', '>= ', "'3.11'"])
+  assert.deepEqual(textSegments('v1.2.3 rows[0].total'), ['v1.2.3 ', 'rows', '[0].', 'total'])
+  assert.deepEqual(wrapText("python_full_version >= '3.11'", 24), ['python_full_version >= ', "'3.11'"])
   assert.deepEqual(textSegments(''), [])
 })
 
@@ -513,6 +525,78 @@ test('a diff card lays out its text whole and grows to hold it', () => {
     diffCardText({before, after, detail: revision => revision.data.version}),
     diffCardText({before, after, detail: revision => revision.data.version}),
   )
+})
+
+test("a diff card with labelLines is as wide as its long label's wrapped block, not the widest card", () => {
+  const before = {
+    id: 'p',
+    kind: 'package',
+    label: 'Microsoft.Extensions.Logging.Abstractions',
+    data: {version: '8.0.2'},
+  }
+  const after = {...before, data: {version: '9.0.0'}}
+  const input = {
+    before,
+    after,
+    kind: {text: 'Package'},
+    icon: true,
+    detail: revision => revision.data.version,
+  }
+  const labels = card => card.lines.filter(line => line.className === 'node-label').map(line => line.spans[0].text)
+  const named = label => ({
+    before: {...before, label},
+    after: {...after, label},
+  })
+  // Unlimited, the name's whole length asks for the widest card, its icon's room past `cardWidthRange.max` included.
+  const widest = diffCardText(input)
+  assert.ok(widest.width > cardWidthRange.max, `${widest.width}`)
+  // On at most three lines it wraps onto the same two after its dots, and the card holds only those and the kind line
+  // with its version change, which is then the widest line.
+  const wrapped = diffCardText({...input, labelLines: 3})
+  assert.deepEqual(labels(wrapped), ['Microsoft.Extensions.', 'Logging.Abstractions'])
+  assert.deepEqual(labels(wrapped), labels(widest))
+  assert.equal(wrapped.width, diffCardText({...input, ...named('Polly')}).width)
+  assert.ok(wrapped.width <= widest.width - 24, `${wrapped.width}`)
+  // A name with nowhere to break keeps the widest card.
+  const word = named('x'.repeat(60))
+  assert.equal(diffCardText({...input, ...word, labelLines: 3}).width, diffCardText({...input, ...word}).width)
+  // Where a label breaks depends on the label alone, not on the width the graph's cards share, so an unchanged card
+  // reads the same in any graph.
+  const name = named('@rspack/plugin-react-refresh')
+  for (const width of [cardWidthRange.min + 40, cardWidthRange.max]) {
+    assert.deepEqual(labels(diffCardText({...input, ...name, labelLines: 3, width})), ['@rspack/plugin-', 'react-refresh'], `${width}`)
+  }
+  // A prose label wraps by the room its own sans holds, as the card is sized for it: both words whole.
+  const summary = {id: 't', kind: 'transitive', label: 'synchronization configuration'}
+  const prose = diffCardText({after: summary, kind: {text: 'Transitive'}, prose: true, labelLines: 3})
+  assert.ok(!labels(prose).join('').includes('…'), labels(prose).join('|'))
+  assert.equal(labels(prose).join('').replaceAll(' ', ''), 'synchronizationconfiguration')
+})
+
+test('the value transition rule: old → new stays on one line, beside the kind or on a line of its own', () => {
+  assert.equal(transitionOnOneLine('8.0.2', '9.0.0', 13), true)
+  assert.equal(transitionOnOneLine('8.0.2', '9.0.0', 12), false)
+  const details = card =>
+    card.lines.filter(line => line.className === 'node-detail').map(line => line.spans.map(span => `${span.tone}:${span.text}`).join(''))
+  const before = {id: 'p', kind: 'package', label: 'certifi', data: {version: '2025.1.31'}}
+  const after = {...before, data: {version: '2026.10.23'}}
+  const row = {before, after, icon: true, detail: revision => revision.data.version}
+  // Beside the kind where the card holds both, and a note about the view takes a line of its own rather than push it off.
+  const short = {before: {...before, data: {version: '8.0.2'}}, after: {...after, data: {version: '9.0.0'}}}
+  const beside = diffCardText({...row, ...short, kind: {text: 'Package', note: '+1 dependent', context: true}})
+  assert.deepEqual(details(beside), ['was:8.0.2arrow: → now:9.0.0'])
+  assert.equal(beside.lines.find(line => line.className === 'node-detail').y, beside.lines[0].y)
+  // Too long beside the kind on the widest card, it takes a line of its own, whole, rather than breaking at the arrow.
+  for (const kind of [{text: 'Package'}, {text: 'Package', note: '+1 dependent', context: true}]) {
+    const own = diffCardText({...row, kind})
+    assert.deepEqual(details(own), ['was:2025.1.31arrow: → now:2026.10.23'], kind.text)
+    assert.ok(own.lines.find(line => line.className === 'node-detail').y > own.lines[0].y)
+  }
+  // Only a transition longer than a whole line wraps: the old value's lines, then the new one's after the arrow.
+  const long = {before: {...before, data: {version: '1.0.0-preview.3.24172.9'}}, after: {...after, data: {version: '1.0.0-rc.1.24452.1'}}}
+  const wrapped = details(diffCardText({...row, ...long, kind: {text: 'Package'}}))
+  assert.ok(wrapped.length > 1, wrapped.join('|'))
+  assert.ok(wrapped.some(line => line.startsWith('arrow:')))
 })
 
 test('a field change too long for a card shows the part that differs', () => {
@@ -574,3 +658,145 @@ test('a detail only one revision has reads as a change: struck where it went awa
   // An added item's detail is its own, not a change of it.
   assert.deepEqual(detail(diffCardText({after: pin({version: '2.1.2'}), detail: version})), [[{text: '2.1.2'}]])
 })
+
+test("a list's change reads as the list: both whole, only what one side alone has marked", () => {
+  assert.deepEqual(listChange(['sort_path'], ['sort_path', 'id']), {
+    before: [{text: 'sort_path'}],
+    after: [{text: 'sort_path'}, {text: 'id', change: 'added'}],
+  })
+  assert.deepEqual(listChange(['a', 'b'], ['b']), {before: [{text: 'a', change: 'removed'}, {text: 'b'}], after: [{text: 'b'}]})
+  // Repeats count; items that only moved are unmarked, their order shown by the lists.
+  assert.deepEqual(listChange(['a', 'a'], ['a']).before, [{text: 'a'}, {text: 'a', change: 'removed'}])
+  assert.deepEqual(listChange(['a', 'b'], ['b', 'a']), {before: [{text: 'a'}, {text: 'b'}], after: [{text: 'b'}, {text: 'a'}]})
+  assert.equal(listChange('a', ['a']), undefined)
+  // Items that read alike though they differ are written as JSON, so a swap between them still shows.
+  assert.deepEqual(listChange([1, '1'], ['1', 1]), {
+    before: [{text: '1'}, {text: '"1"'}],
+    after: [{text: '"1"'}, {text: '1'}],
+  })
+  // All of them, so a string that is itself quoted JSON never reads as another item's JSON.
+  assert.deepEqual(listChange([1, '1', '"1"'], [1, '"1"', '1']), {
+    before: [{text: '1'}, {text: '"1"'}, {text: String.raw`"\"1\""`}],
+    after: [{text: '1'}, {text: String.raw`"\"1\""`}, {text: '"1"'}],
+  })
+})
+
+test('a prose diff keeps code whole on each side and spaces a replacement from what it replaces', () => {
+  const was = 'Describe what changed that the reviewer asked for, then run `gh pr edit --body-file` once.'
+  const now = 'Describe what changed and a correction of a claim its fix made untrue, then run `gh pr edit --body` once.'
+  const diff = proseDiff(was, now)
+  assert.equal(diff.kind, 'runs')
+  const text = run => run.parts.map(part => part.text).join('')
+  // Replaced words gather into one removed run then one added run, and the added run is spaced from the removed one.
+  const replaced = diff.runs.findIndex(run => run.op === 'removed' && text(run).includes('that'))
+  assert.ok(replaced >= 0, JSON.stringify(diff.runs))
+  const replacing = diff.runs[replaced + 1]
+  assert.equal(replacing.op, 'added')
+  assert.equal(replacing.spaced, !text(diff.runs[replaced]).endsWith(' ') && !text(replacing).startsWith(' '))
+  // The flag's dropped part is code, as on its side.
+  assert.ok(diff.runs.some(run => run.op === 'removed' && run.parts.some(part => part.code && part.text === '-file')))
+  // The two sides spell the passages as `Prose` reads them.
+  const side = op =>
+    diff.runs
+      .filter(run => run.op === 'same' || run.op === op)
+      .map(text)
+      .join('')
+  assert.equal(side('removed'), was.replaceAll('\x60', ''))
+  assert.equal(side('added'), now.replaceAll('\x60', ''))
+  assert.equal(new Set(diff.runs.map(run => run.key)).size, diff.runs.length, 'keys are unique')
+})
+
+test('a prose diff reads backticks as Prose does: escaped or unclosed ones are words, and a change of font is a change', () => {
+  const words = diff => diff.runs.flatMap(run => run.parts.map(part => `${run.op}:${part.code ? 'code' : 'text'}:${part.text}`))
+  // An escaped backtick is a literal one: a word changed after it changes no font.
+  const escaped = proseDiff('Wrap it in \\` and say when.', 'Wrap it in \\` and say why.')
+  assert.ok(
+    words(escaped).every(word => word.includes(':text:')),
+    JSON.stringify(words(escaped)),
+  )
+  // An unclosed backtick is literal too.
+  const unclosed = proseDiff('Type ` to open code here', 'Type ` to open code there')
+  assert.ok(
+    words(unclosed).every(word => word.includes(':text:')),
+    JSON.stringify(words(unclosed)),
+  )
+  // Code that became words is a change on both sides, though the letters match.
+  const unformatted = proseDiff('Run `foo` today.', 'Run foo today.')
+  assert.deepEqual(
+    words(unformatted).filter(word => !word.startsWith('same:')),
+    ['removed:code:foo', 'added:text:foo'],
+  )
+})
+
+test('a passage mostly rewritten is a rewrite, not interleaved fragments', () => {
+  assert.deepEqual(proseDiff('Grants read access to the checkout.', 'Lets the judge approve pushes to a fork.'), {
+    kind: 'rewrite',
+    before: 'Grants read access to the checkout.',
+    after: 'Lets the judge approve pushes to a fork.',
+  })
+  assert.equal(proseDiff('Grants read access to the checkout.', 'Grants read access to the workspace.').kind, 'runs')
+  // A passage that only grew keeps its old wording whole: its new words are runs, not a rewrite.
+  assert.equal(proseDiff('Opening a pull request', 'Opening a draft pull request with `create_pull_request`').kind, 'runs')
+})
+
+test('a list diff keeps order and pairs a reworded item with the one it replaces', () => {
+  const was = [
+    'The workspace facts show the branch is pushed, keeping every other part exactly as shown',
+    'Running the formatter',
+    'Opening a pull request',
+  ]
+  const now = ['The host context shows the branch is pushed', 'Running the formatter', 'Opening a draft pull request', 'Adding a label']
+  assert.deepEqual(
+    listDiff(was, now).map(({op, text, was: old}) => ({op, text, ...(old === undefined ? {} : {was: old})})),
+    [
+      {op: 'modified', text: now[0], was: was[0]},
+      {op: 'same', text: 'Running the formatter'},
+      {op: 'modified', text: 'Opening a draft pull request', was: 'Opening a pull request'},
+      {op: 'added', text: 'Adding a label'},
+    ],
+  )
+  // Rewording is compared within a budget: two long unrelated lists draw at once, their items removed and added.
+  const long = count => Array.from({length: count}, (_, index) => `Item number ${index} of a long list of clauses`)
+  const started = performance.now()
+  const unrelated = listDiff(
+    long(1100),
+    long(1100).map(item => `${item}, reworded`),
+  )
+  assert.ok(performance.now() - started < 5000, 'the budget bounds the work')
+  assert.equal(unrelated.length > 0, true)
+  // An item nothing rewords stays removed, before what follows it in Before.
+  assert.deepEqual(
+    listDiff(['a b c', 'Removing caches', 'x y z'], ['a b c', 'Adding a label', 'x y z']).map(item => item.op),
+    ['same', 'removed', 'added', 'same'],
+  )
+  const keys = listDiff(['same', 'same'], ['same', 'same', 'same']).map(item => item.key)
+  assert.equal(new Set(keys).size, keys.length, 'repeated items get keys of their own')
+})
+
+test('ValueList lines draw a reworded item as a word diff with its sign, its line neutral', () => {
+  const lines = renderToStaticMarkup(
+    createElement(ValueList, {
+      label: 'Covers',
+      layout: 'lines',
+      items: [
+        {key: 'a', label: 'Opening a draft pull request', was: 'Opening a pull request', change: 'modified'},
+        {key: 'b', label: 'Adding a `label`', change: 'added'},
+      ],
+    }),
+  )
+  assert.match(lines, /data-layout="lines"/u)
+  // The sign alone takes the modified hue; the words changed in it are marked inside a neutral line.
+  assert.match(lines, /class="pk-value-sign" data-change-hue="modified" aria-hidden="true">~</u)
+  assert.match(lines, /<ins class="pk-value-mark" data-change="added"[^>]*><span class="sr-only">Added: <\/span>draft /u)
+  assert.doesNotMatch(lines, /data-change="modified"/u)
+  // Prose items set their backtick spans as code, with no separators between lines.
+  assert.match(lines, /<code class="pk-code" data-projections-identifier="">/u)
+  assert.doesNotMatch(lines, /pk-value-separator/u)
+  assert.equal(renderToStaticMarkup(createElement(ProseDiff, {after: 'Same `code`'})), plainProse('Same `code`'))
+})
+
+/** What `Prose` draws for text with one code span at its end. */
+function plainProse(text) {
+  const [words, code] = text.split('\x60')
+  return `${words}<code class="pk-code" data-projections-identifier=""><span class="pk-breakable">${code}</span></code>`
+}

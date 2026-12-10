@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {customRendererPrefix, snapshotScope, snapshotSettings} from '../dist/ui/snapshot/settings.js'
+import {snapshotScope} from '../dist/ui/snapshot/scope.js'
+import {customRendererPrefix, snapshotSettings} from '../dist/ui/snapshot/settings.js'
 
 test('snapshot settings come from the query string, with light theme, the card frame and no explicit mode or progress by default', () => {
   assert.deepEqual(snapshotSettings('?view=snapshot'), {theme: 'light', frame: 'card', withheld: false})
@@ -33,6 +34,37 @@ test('snapshot settings come from the query string, with light theme, the card f
 test('--focus all opens a comparison on everything, else on the scope it opens on', () => {
   assert.deepEqual(snapshotScope(snapshotSettings('?focus=all&scope=all')), {changesOnly: false})
   for (const query of ['?focus=all', '?focus=changes', '']) assert.deepEqual(snapshotScope(snapshotSettings(query)), {})
+})
+
+test('--entity naming an item the Changes scope leaves out opens a comparison on everything, so the item is drawn', () => {
+  const graph = version => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [
+      {id: 'changed', kind: 'service', label: 'Changed', data: {version}},
+      {id: 'quiet', kind: 'service', label: 'Quiet', data: {}},
+    ],
+    relationships: [],
+  })
+  const subject = {
+    mode: 'comparison',
+    before: graph('1'),
+    after: graph('2'),
+    comparison: {
+      protocolVersion: 0,
+      changes: [
+        {id: 'changed', collection: 'entities', before: ['changed'], after: ['changed'], status: 'modified', correspondence: 'exact'},
+      ],
+      steps: [{changes: ['changed']}],
+    },
+  }
+  // An unchanged item no change needs as context: the snapshot opens on every item.
+  assert.deepEqual(snapshotScope(snapshotSettings('?entity=quiet'), subject), {changesOnly: false})
+  // A change, an ID no row has (a part a renderer draws), --focus changes or one extraction keep the scope.
+  assert.deepEqual(snapshotScope(snapshotSettings('?entity=changed'), subject), {})
+  assert.deepEqual(snapshotScope(snapshotSettings('?entity=quiet%2Fpart'), subject), {})
+  assert.deepEqual(snapshotScope(snapshotSettings('?entity=quiet&focus=changes'), subject), {})
+  assert.deepEqual(snapshotScope(snapshotSettings('?entity=quiet'), {mode: 'extraction', extraction: graph('1')}), {})
 })
 
 test('snapshot settings reject anything the CLI never sends', () => {
@@ -225,4 +257,14 @@ test('a snapshot of a change that adds what the projection describes says so in 
   assert.doesNotMatch(added, /data-summary-delta=/u)
   assert.match(render('workflow-removed'), /data-sentence="Removed in this change · /u)
   assert.doesNotMatch(render('nothing-missing'), /data-summary-presence/u)
+})
+
+test("a snapshot measures its picture by the largest pane's drawn size, and not at all while a pane hasn't said", async () => {
+  const {snapshotDrawn} = await import('../dist/ui/snapshot/drawn.js')
+  assert.deepEqual(snapshotDrawn([{drawn: {items: 30, changes: 4}}]), {items: 30, changes: 4})
+  // Side by side: the pane drawing more changes, then more items.
+  assert.deepEqual(snapshotDrawn([{drawn: {items: 30, changes: 4}}, {drawn: {items: 12, changes: 9}}]), {items: 12, changes: 9})
+  assert.deepEqual(snapshotDrawn([{drawn: {items: 30, changes: 4}}, {drawn: {items: 31, changes: 4}}]), {items: 31, changes: 4})
+  assert.equal(snapshotDrawn([{drawn: {items: 30, changes: 4}}, {}]), undefined)
+  assert.equal(snapshotDrawn([{}]), undefined)
 })

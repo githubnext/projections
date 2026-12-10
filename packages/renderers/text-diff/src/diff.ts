@@ -1,4 +1,5 @@
 import {myers} from './myers.js'
+import {defaultBudget, defaultMaxDistance} from './constants.js'
 
 /** One line of text and the terminator that ended it (`''` for a final line without one). */
 export interface Line {
@@ -23,9 +24,6 @@ export interface DiffLimits {
   /** Upper bound on the edit distance searched. */
   maxDistance?: number
 }
-
-const defaultBudget = 40_000_000
-const defaultMaxDistance = 2_000
 
 /** Splits text into lines, keeping each line's terminator. A trailing terminator ends the last line rather than starting an empty one. */
 export function splitLines(text: string): Line[] {

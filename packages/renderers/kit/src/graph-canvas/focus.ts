@@ -6,9 +6,7 @@ import {isChanged} from '../emphasis.js'
 import type {GraphFrame, GraphTransition, TransitionEdge} from '../graph-transition.js'
 import type {ComparisonModel} from '../model.js'
 import type {ContentBox} from '../zoom.js'
-
-/** Room around a focused item (its strokes, rings and arrowheads), in content units. */
-const margin = 24
+import {focusMargin} from '../constants.js'
 
 /**
  * What an opening view frames: its bounds, the boxes of the cards in it (for its reading start), and every card the
@@ -89,11 +87,11 @@ export function focusArea(
   if (!cards.length) return undefined
   const xs = [...cards.flatMap(card => [card.x, card.x + card.width]), ...routes.flatMap(edge => edge.points.map(point => point.x))]
   const ys = [...cards.flatMap(card => [card.y, card.y + card.height]), ...routes.flatMap(edge => edge.points.map(point => point.y))]
-  const left = Math.min(...xs) - margin,
-    top = Math.min(...ys) - margin
+  const left = Math.min(...xs) - focusMargin,
+    top = Math.min(...ys) - focusMargin
   const drawn = [...nodes.values()].map(boxOf)
   return {
-    box: {x: left, y: top, width: Math.max(...xs) + margin - left, height: Math.max(...ys) + margin - top},
+    box: {x: left, y: top, width: Math.max(...xs) + focusMargin - left, height: Math.max(...ys) + focusMargin - top},
     cards,
     changed: boxesOf(own),
     drawn,

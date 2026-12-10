@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Token calibration synthetic text (internal)",
+  "description": "Generated from packages/schemas/src/repository; internal and unversioned, never published. Validates tools/scripts/tokens/synthetic.json (see .dollarlint.toml).",
+  "type": "object",
+  "required": ["description", "cjk", "multilingual", "emoji"],
+  "properties": {
+    "description": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "cjk": {"type": "array", "items": {"type": "string", "minLength": 1, "pattern": "\\S"}, "minItems": 1},
+    "multilingual": {"type": "array", "items": {"type": "string", "minLength": 1, "pattern": "\\S"}, "minItems": 1},
+    "emoji": {"type": "array", "items": {"type": "string", "minLength": 1, "pattern": "\\S"}, "minItems": 1}
+  },
+  "additionalProperties": false
+}

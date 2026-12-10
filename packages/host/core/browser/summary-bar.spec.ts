@@ -292,3 +292,44 @@ test('structural rules: violating items are marked and counted as a filter, and 
   expect(box.overflow).toBe('auto')
   expect(box.maxHeight).not.toBe('none')
 })
+
+test('structural rules: the panel shows each item a violation names, opening its details every time', async ({page}) => {
+  await page.goto(story('default-ui-projection-view--structural-rules'))
+  const rules = bar(page).getByRole('button', {name: 'Structural rules', exact: true})
+  const panel = page.getByRole('dialog', {name: 'Structural rules'})
+  const card = page.locator('[data-detail-card]')
+  const show = async () => {
+    await rules.click()
+    const item = panel.locator('[data-violation-item]').first()
+    const name = (await item.getAttribute('aria-label'))?.replace(/^Show /u, '') ?? ''
+    await item.click()
+    await expect(panel).toHaveCount(0)
+    await expect(card.locator('[data-detail-card-title]')).toHaveText(name)
+    await expect(card.locator('.ph-details-rules')).toContainText('Structural rules it breaks')
+  }
+  await show()
+  await card.getByRole('button', {name: 'Close details'}).click()
+  await expect(card).toHaveCount(0)
+  // The same item again, still selected: its details open again.
+  await show()
+})
+
+test('structural rules: a violation marker is a diamond, excepted ones too, its count upright on a turned square', async ({page}) => {
+  await page.goto(story('default-ui-projection-view--structural-rules'))
+  const markers = page.locator('.ph-annotation')
+  await expect(markers.first()).toBeVisible()
+  for (const tone of ['attention', 'subtle']) {
+    const marker = page.locator(`.ph-annotation[data-tone="${tone}"]`).first()
+    await expect(marker).toHaveAttribute('data-shape', 'diamond')
+    const drawn = await marker.evaluate(element => {
+      const box = element.getBoundingClientRect()
+      const square = element.querySelector('span')
+      return {width: box.width, height: box.height, turned: square ? getComputedStyle(square).rotate : '', text: element.textContent}
+    })
+    // A square box, at least 28px, holding a square turned 45° behind an upright count.
+    expect(drawn.width).toBe(drawn.height)
+    expect(drawn.width).toBeGreaterThanOrEqual(28)
+    expect(drawn.turned).toBe('45deg')
+    expect(drawn.text).toMatch(/^\d+$/u)
+  }
+})

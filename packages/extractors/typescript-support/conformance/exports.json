@@ -1,0 +1,449 @@
+{
+  "$schema": "./cases.schema.json#/$defs/exports",
+  "$comment": "entries.ts mappings, conditions.ts branches (merged by conditions in the order first reached), outputs.ts codeTarget; Rust manifest::exports. Targets are as written, each once, sorted.",
+  "cases": [
+    {
+      "name": "types is preferred among format conditions, data and styles have no code",
+      "manifest": {
+        "exports": {
+          ".": {
+            "types": "./dist/index.d.mts",
+            "import": "./dist/index.mjs"
+          },
+          "./package.json": "./package.json",
+          "./styles.css": "./dist/styles.css",
+          "./features/*": "./src/features/*.ts"
+        }
+      },
+      "subpaths": [
+        {
+          "subpath": ".",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": ["./dist/index.d.mts"]
+            }
+          ]
+        },
+        {
+          "subpath": "./package.json",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": []
+            }
+          ]
+        },
+        {
+          "subpath": "./styles.css",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": []
+            }
+          ]
+        },
+        {
+          "subpath": "./features/*",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": ["./src/features/*.ts"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "types alone declares the root",
+      "manifest": {
+        "types": "./index.d.ts"
+      },
+      "subpaths": [
+        {
+          "subpath": ".",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": ["./index.d.ts"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "typings stands in for types",
+      "manifest": {
+        "typings": "lib/index.d.ts"
+      },
+      "subpaths": [
+        {
+          "subpath": ".",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": ["lib/index.d.ts"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "exports wins over types",
+      "manifest": {
+        "types": "./old.d.ts",
+        "exports": "./dist/index.js"
+      },
+      "subpaths": [
+        {
+          "subpath": ".",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": ["./dist/index.js"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a manifest without exports, types or typings declares nothing",
+      "manifest": {
+        "name": "app",
+        "main": "./index.js"
+      },
+      "subpaths": []
+    },
+    {
+      "name": "a subpath excluded with null has no branches",
+      "manifest": {
+        "exports": {
+          ".": "./index.js",
+          "./internal": null
+        }
+      },
+      "subpaths": [
+        {
+          "subpath": ".",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": ["./index.js"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an exports object without subpath keys maps conditions for the root",
+      "manifest": {
+        "exports": {
+          "import": "./dist/index.mjs",
+          "require": "./dist/index.cjs"
+        }
+      },
+      "subpaths": [
+        {
+          "subpath": ".",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": ["./dist/index.cjs", "./dist/index.mjs"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a list of targets reaches each, once and sorted",
+      "manifest": {
+        "exports": {
+          ".": ["./b.js", "./a.js", "./b.js"]
+        }
+      },
+      "subpaths": [
+        {
+          "subpath": ".",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": ["./a.js", "./b.js"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "environment conditions are their own branches, format conditions nested in them merge",
+      "manifest": {
+        "exports": {
+          ".": {
+            "react-server": {
+              "import": {
+                "types": "./dist/server.d.mts"
+              },
+              "require": {
+                "types": "./dist/server.d.cts"
+              }
+            },
+            "import": {
+              "types": "./dist/index.d.mts",
+              "default": "./dist/index.mjs"
+            },
+            "require": {
+              "types": "./dist/index.d.cts",
+              "default": "./dist/index.cjs"
+            }
+          }
+        }
+      },
+      "subpaths": [
+        {
+          "subpath": ".",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": ["./dist/index.d.cts", "./dist/index.d.mts"]
+            },
+            {
+              "conditions": ["react-server"],
+              "targets": ["./dist/server.d.cts", "./dist/server.d.mts"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "TypeScript stops at a types that always resolves",
+      "manifest": {
+        "exports": {
+          "types": "./a.d.ts",
+          "react-server": "./b.js",
+          "default": "./a.js"
+        }
+      },
+      "subpaths": [
+        {
+          "subpath": ".",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": ["./a.d.ts"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "TypeScript stops at a default that always resolves",
+      "manifest": {
+        "exports": {
+          "default": "./a.js",
+          "react-server": "./b.js"
+        }
+      },
+      "subpaths": [
+        {
+          "subpath": ".",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": ["./a.js"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "format conditions after a total default, and conditions nested in them, are never reached",
+      "manifest": {
+        "exports": {
+          "default": "./a.js",
+          "import": {
+            "react-server": "./missing.js",
+            "default": "./a.js"
+          }
+        }
+      },
+      "subpaths": [
+        {
+          "subpath": ".",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": ["./a.js"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a default that can match nothing falls through to the conditions after it",
+      "manifest": {
+        "exports": {
+          "default": {
+            "react-server": "./s.js"
+          },
+          "browser": "./b.js"
+        }
+      },
+      "subpaths": [
+        {
+          "subpath": ".",
+          "branches": [
+            {
+              "conditions": ["react-server"],
+              "targets": ["./s.js"]
+            },
+            {
+              "conditions": ["browser"],
+              "targets": ["./b.js"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nested environment conditions accumulate",
+      "manifest": {
+        "exports": {
+          "./q": {
+            "react-server": {
+              "node": "./n.js",
+              "default": "./s.js"
+            },
+            "default": "./a.js"
+          }
+        }
+      },
+      "subpaths": [
+        {
+          "subpath": "./q",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": ["./a.js"]
+            },
+            {
+              "conditions": ["react-server"],
+              "targets": ["./s.js"]
+            },
+            {
+              "conditions": ["react-server", "node"],
+              "targets": ["./n.js"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a types@ condition is a format condition, not an environment",
+      "manifest": {
+        "exports": {
+          ".": {
+            "types@>=5.0": "./ts5/index.d.ts",
+            "import": "./index.mjs"
+          }
+        }
+      },
+      "subpaths": [
+        {
+          "subpath": ".",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": ["./index.mjs", "./ts5/index.d.ts"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a target without an extension, or in a dotted directory, can be code",
+      "manifest": {
+        "exports": {
+          ".": "./src/index",
+          "./v2": "./dist.v2/index",
+          "./data": "./data.json"
+        }
+      },
+      "subpaths": [
+        {
+          "subpath": ".",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": ["./src/index"]
+            }
+          ]
+        },
+        {
+          "subpath": "./v2",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": ["./dist.v2/index"]
+            }
+          ]
+        },
+        {
+          "subpath": "./data",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a dot-file has no extension, as Node's path.extname reads it, so it can be code",
+      "manifest": {
+        "exports": {
+          "./hidden": "./dist/.hidden",
+          "./rc": "./.eslintrc.json"
+        }
+      },
+      "subpaths": [
+        {
+          "subpath": "./hidden",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": ["./dist/.hidden"]
+            }
+          ]
+        },
+        {
+          "subpath": "./rc",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "every script and declaration flavor is code",
+      "manifest": {
+        "exports": {
+          ".": ["./a.cjs", "./a.cts", "./a.d.cts", "./a.jsx", "./a.mts", "./a.tsx", "./a.mjsx"]
+        }
+      },
+      "subpaths": [
+        {
+          "subpath": ".",
+          "branches": [
+            {
+              "conditions": [],
+              "targets": ["./a.cjs", "./a.cts", "./a.d.cts", "./a.jsx", "./a.mjsx", "./a.mts", "./a.tsx"]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

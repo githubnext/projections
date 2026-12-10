@@ -1,13 +1,12 @@
 // Writes a synthetic schema of a web application, with a few hub tables (organizations, users, channels, messages)
 // that most others reference and chains of dependents several ranks deep: `large-schema.json`, 30 tables beside the
-// hubs, whose ranks don't fit a desktop frame and whose links need more lanes than a stack can give them beside a card,
-// so it exercises the database renderer's wrapped ranks. `--tables 100` draws a mature application's hundred-odd
-// tables, as in a pull request's screenshots. `large-schema-after.json` is a later revision, for an animated
-// comparison that stays wrapped (layout-plan.test.mjs scrubs it): three more tables, and one of the first ones dropped
-// with the foreign keys to it and their columns. Deterministic: the same files every run.
+// hubs, whose ranks don't fit a desktop frame and whose links need more lanes than a stack can give them beside a card
+// one lane each, so it exercises the database renderer's stack with a lane for each target row. `--tables 100` draws a
+// mature application's hundred-odd tables, whose stack doesn't serve at a narrow frame, so they wrap; layout-plan.test.mjs
+// generates it, and a later revision (`--tables 103 --drop billing_entry`) for an animated comparison that stays
+// wrapped. Deterministic: the same files every run.
 //
 //   node renderers/database/fixtures/make-large-schema.mjs [--tables 30] [--drop <table>] [--out large-schema.json]
-//   node renderers/database/fixtures/make-large-schema.mjs --tables 33 --drop billing_entry --out large-schema-after.json
 import {writeFileSync} from 'node:fs'
 import {parseArgs} from 'node:util'
 

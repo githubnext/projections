@@ -3,6 +3,7 @@ import {rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
 import {fitPadding, fitPaddingDown, fitScale, type Fit, type FitOptions} from '../fit.js'
 import {openingZoom} from '../zoom.js'
 import {useContentAspect, useFrameFill, useFrameSizing, usePaintHold, useStageHeightCap} from './shell/frame.js'
+import {arrivalTimeout, pixelTolerance} from '../constants.js'
 
 /**
  * Fits content of `size` (in its own units) to the stage element `stage`,
@@ -144,13 +145,10 @@ export function useFitScale(
 function chromeAround(stage: HTMLElement, fill: HTMLElement): number {
   const frame = stage.ownerDocument.documentElement.clientHeight
   // The column's content counts only when the stage overflows it (a popover's overflow never does).
-  if (stage.getBoundingClientRect().bottom <= fill.getBoundingClientRect().bottom + 0.5) return frame - stage.clientHeight
+  if (stage.getBoundingClientRect().bottom <= fill.getBoundingClientRect().bottom + pixelTolerance) return frame - stage.clientHeight
   const outside = Math.max(0, frame - fill.offsetHeight)
   return outside + (fill.offsetHeight - fill.clientHeight) + fill.scrollHeight - stage.clientHeight
 }
-
-/** How long a paint acknowledgement waits for the frame to take the height asked for, ms: a host may never resize it. */
-const arrivalTimeout = 1000
 
 /**
  * Holds the paint acknowledgement (`hold`, see `usePaintHold`) until the frame has the height a content-sized host was

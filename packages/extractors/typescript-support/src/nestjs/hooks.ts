@@ -3,6 +3,7 @@ import {isBuiltin} from 'node:module'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import ts from 'typescript'
 import {Module, moduleFormat, resolution} from './loader.js'
+import {packageOf} from './classes.js'
 import {sourceFile, within} from './model.js'
 
 /** The Node.js releases whose `module.registerHooks` loads an application that runs as native ES modules. */
@@ -12,7 +13,8 @@ export const MODULE_HOOKS = 'Node.js 22.15 or newer'
  * Loads repository TypeScript with the repository's own compiler as Node runs it: each source as a native ES module
  * or as CommonJS by its extension and its package's `"type"`, through `module.registerHooks`, which reaches both
  * `import` and `require`. `options` are the CommonJS ones {@link compilerOptions} gives; an ES module keeps its
- * `import`, `export`, `import.meta` and top-level `await`. `loaded` lists each source it compiled, and each of the application's own ES modules in JavaScript, as its URL.
+ * `import`, `export`, `import.meta` and top-level `await`. `loaded` lists each source it compiled, each of the
+ * application's own ES modules in JavaScript and each package file loaded as an ES module, as its URL.
  * `undefined` when this Node.js has no `registerHooks`.
  */
 export function installModuleHooks(
@@ -81,7 +83,13 @@ export function installModuleHooks(
     },
     load(url, context, nextLoad) {
       const compiled = file(url)
-      if (!compiled || !source(compiled)) return nextLoad(url, context)
+      if (!compiled) return nextLoad(url, context)
+      if (!source(compiled)) {
+        // A package's ES modules are listed too, so its classes are known as the package's.
+        const loadedPackage = nextLoad(url, context)
+        if (loadedPackage.format === 'module' && packageOf(compiled) && !loaded.includes(url)) loaded.push(url)
+        return loadedPackage
+      }
       if (!sourceFile.test(compiled) || compiled.endsWith('.d.ts')) {
         // The application's own JavaScript needs no compiling, but its classes are the application's too.
         const plain = nextLoad(url, context)

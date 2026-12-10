@@ -12,6 +12,11 @@ export interface ExtractorContext {
   files: string[]
   /** Where the repository's own installed packages (its compiler) are resolved. */
   toolchain: Toolchain
+  /**
+   * Of a grouped definition's `inputs.tsconfigs`, the one to read alone, as the definition writes it (the helper's
+   * `--only`): the native CLI reads a group one package at a time when it runs out of memory read together.
+   */
+  only?: string | undefined
 }
 
 export function stringInput(context: ExtractorContext, key: string, fallback?: string): string {

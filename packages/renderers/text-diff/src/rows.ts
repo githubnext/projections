@@ -1,4 +1,5 @@
 import {diffLines, type Line, type LineDiff} from './diff.js'
+import {wordLimit} from './constants.js'
 
 export type LineKind = 'equal' | 'delete' | 'insert'
 
@@ -39,9 +40,6 @@ export interface OutputDiff extends LineDiff {
   unified: UnifiedRow[]
   split: SplitRow[]
 }
-
-/** Longest line, in characters, whose words are compared. */
-const wordLimit = 1000
 
 /**
  * The words two paired lines don't share, for marking within the lines, or

@@ -1,4 +1,5 @@
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
+import {folderControlLimit} from './constants.js'
 
 /** The depth limit: deeper folders are drawn as one circle. Its range and default follow the document (see `depthControl`). */
 export function depthControl(depth: number): RendererControl {
@@ -51,9 +52,6 @@ export const exclusionControls: RendererControl[] = [
     default: false,
   },
 ]
-
-/** Most top-level folders offered as their own show/hide control. */
-const folderControlLimit = 24
 
 /** One show/hide control per top-level folder, with IDs a definition's `rendererOptions` can preset (`show.docs`). */
 export function folderControls(names: readonly string[]): {controls: RendererControl[]; ids: Map<string, string>} {

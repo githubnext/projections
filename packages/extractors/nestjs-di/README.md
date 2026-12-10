@@ -76,13 +76,21 @@ it starts. Application output never reaches stdout.
 | `useExisting` | `registrationKind: "alias"` and an `aliases` relationship to the service it forwards to; no implementation |
 | Scope `DEFAULT` / `REQUEST` / `TRANSIENT` | `data.scope`, and `data.lifetime` `singleton` / `scoped` / `transient`. A default-scoped provider that injects a request-scoped one is itself re-created per request: `lifetime: "scoped"` with `declaredLifetime: "singleton"` |
 | Durable providers | `data.durable: true` |
-| Constructor, `@Inject()` and property injection, `@Optional()` | `dependsOn` from the implementation to the resolved service, with `parameter`, `position`, `injection` (`constructor`, `property` or `factory`), the requested `token` and `optional` |
+| Constructor, `@Inject()` and property injection, `@Optional()` | `dependsOn` from the implementation to the resolved service, with `parameter`, `injection` (`constructor`, `property` or `factory`), the requested `token` and `optional`. |
 | Modules | `module` entities (`global`, `origin`, `root`), declared `imports` (a global module is not an import of every module) and `provides` to their registrations; `data.exported` on services and registrations |
 
 Services are module-scoped: a token provided in two modules is two services, and
 a dependency points at the one Nest actually resolved across module boundaries.
 `data.origin` is `application` for providers declared in the application's own
 modules and `framework` otherwise.
+
+A parameter's dependency is identified by the token it requests and its
+occurrence among the parameters requesting it
+(`…:dependsOn:constructor:class:OrdersRepository`, then `…#2`), a property's by
+its key, and never by position (identity version 3): a parameter inserted into a
+constructor, even a base class's that many providers inherit, adds one
+dependency per provider and changes no other. A `#` or `%` in a token is escaped
+(`string:CACHE%232`), so a token can't collide with another's occurrence.
 
 ## Requirements
 
@@ -102,8 +110,12 @@ modules and `framework` otherwise.
   similar tokens are.
 - Factories are never invoked, so a value or factory provider's implementation
   type is known only for values that exist at composition.
-- Class tokens are identified by class name, disambiguated by defining file only
-  when two classes share a name.
+- A package's class (one loaded from `node_modules`, Nest's own included) is
+  always identified with its package, `ApiKeyController@@acme/api-keys`, so it
+  never shares an ID with an application class. An application class is its
+  name, disambiguated by defining file only when another class the extraction
+  keeps has the same name: a library whose module `include: application` drops
+  never renames the application's services.
 
 ## Validation
 

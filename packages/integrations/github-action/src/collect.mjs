@@ -9,7 +9,7 @@
 import {spawnSync} from 'node:child_process'
 import {appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
-import {artifactManifest, cliArguments, eventSubject, splitBatch} from './lib.mjs'
+import {artifactManifest, cliArguments, eventSubject, splitBatch, uploadsSarif} from './lib.mjs'
 import {failedVerifications, verificationAnnotations} from './verification.mjs'
 
 const environment = process.env
@@ -24,19 +24,21 @@ if (!temporary || !cli) throw new Error('RUNNER_TEMP and PROJECTIONS_CLI must be
 // Testing the Action itself: another event for a repository other than the workflow's.
 const test = environment.PROJECTIONS_TEST_EVENT_PATH
 const event = JSON.parse(readFileSync(test || environment.GITHUB_EVENT_PATH, 'utf8'))
-const subject = eventSubject(
-  test ? environment.PROJECTIONS_TEST_EVENT_NAME : environment.GITHUB_EVENT_NAME,
-  event,
-  test ? environment.PROJECTIONS_TEST_REF : environment.GITHUB_REF,
-  {sha: test ? environment.PROJECTIONS_TEST_SHA : environment.GITHUB_SHA},
-)
+const eventName = test ? environment.PROJECTIONS_TEST_EVENT_NAME : environment.GITHUB_EVENT_NAME
+const subject = eventSubject(eventName, event, test ? environment.PROJECTIONS_TEST_REF : environment.GITHUB_REF, {
+  sha: test ? environment.PROJECTIONS_TEST_SHA : environment.GITHUB_SHA,
+})
 
 const trust = environment.INPUT_TRUST === 'true'
 const work = path.join(temporary, 'projections-run')
 rmSync(work, {recursive: true, force: true})
 mkdirSync(work, {recursive: true})
 const batchPath = path.join(work, 'batch.json')
-const args = ['-C', repo, ...cliArguments(subject, {trust, output: batchPath})]
+// Code scanning takes the structural verification as SARIF, when it can upload it; the annotations then leave it out.
+const sarifPath = uploadsSarif(environment.INPUT_SARIF === 'true', eventName, event, environment.GITHUB_REPOSITORY)
+  ? path.join(work, 'projections.sarif')
+  : undefined
+const args = ['-C', repo, ...cliArguments(subject, {trust, output: batchPath, sarif: sarifPath})]
 console.log(`projections ${args.join(' ')}`)
 const result = spawnSync(cli, args, {cwd: repo, stdio: 'inherit'})
 if (result.error) throw result.error
@@ -76,8 +78,12 @@ for (const projection of manifest.projections) {
     verifications.set(projection.id, JSON.parse(readFileSync(path.join(directory, projection.verification.path), 'utf8')))
   }
 }
-for (const line of verificationAnnotations(manifest, verifications)) console.log(line)
+// The CLI writes the SARIF before the batch: a batch without it is a failure to report, not a reason to annotate instead.
+if (sarifPath && !existsSync(sarifPath)) throw new Error(`sarif: true, but the Projections CLI wrote no SARIF to ${sarifPath}`)
+const sarif = sarifPath ?? ''
+for (const line of verificationAnnotations(manifest, verifications, {sarif: Boolean(sarif)})) console.log(line)
 output('directory', directory)
+output('sarif', sarif)
 output('verification-failed', failedVerifications(manifest))
 output('manifest', path.join(directory, artifactManifest))
 output('projections', manifest.projections.length)

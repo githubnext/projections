@@ -6,6 +6,7 @@ import {shown} from './craft/shared.js'
 import {exceptions} from './surfaces/exceptions.js'
 import {strokedLine} from './surfaces/strokes.js'
 import {bandAcross, surfaceOf} from './surfaces/text.js'
+import {surfaceEdgeShortest, surfaceTallest} from '../constants.js'
 
 /** What the kit's primitives carry (`data-projections-surface`, and a route's `data-projections-route`). */
 const marked = '[data-projections-surface], [data-projections-route]'
@@ -14,10 +15,6 @@ const drawsLines = '[data-projections-route], [data-projections-surface="route"]
 /** Primitives that hold what other code draws, so their mark doesn't cover the lines inside them. */
 const holds = new Set(['group', 'table'])
 const unitSelector = '[data-entity-id], [data-projections-unit]'
-/** Lines shorter than this in both directions, in CSS px, are an icon's or a swatch's, not an edge. */
-const shortest = 24
-/** The tallest a band or label surface is, in CSS px: anything taller is a panel. */
-const tallest = 48
 /** Where nothing a renderer draws is: host chrome, and SVG definitions drawn only where something uses them. */
 const elsewhere = '[data-projections-host-overlay], defs, clipPath, marker, mask, pattern, symbol'
 
@@ -70,7 +67,7 @@ export function uncheckedSurfaces(root: Element = document.body): SurfaceReport 
   for (const shape of root.querySelectorAll<SVGGeometryElement>('path, polyline, line')) {
     if (shape.closest(elsewhere) || primitiveLine(shape) || !strokedLine(shape)) continue
     const box = shape.getBoundingClientRect()
-    if (Math.max(box.width, box.height) < shortest) continue
+    if (Math.max(box.width, box.height) < surfaceEdgeShortest) continue
     report('edge', shape.closest('[data-edge-key]') ?? shape, shape)
   }
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
@@ -80,7 +77,7 @@ export function uncheckedSurfaces(root: Element = document.body): SurfaceReport 
     if (parent.closest(marked)) continue
     const unit = parent.closest(unitSelector)
     const surface = surfaceOf(parent, unit, root)
-    if (!surface || listed.has(surface) || excused.has(surface) || surface.offsetHeight > tallest || !shown(parent)) continue
+    if (!surface || listed.has(surface) || excused.has(surface) || surface.offsetHeight > surfaceTallest || !shown(parent)) continue
     if (visuallyHidden(parent, getComputedStyle(parent))) continue
     // A unit painted as a pill is a label, not its own band; `pk-label` marks a label's text, not a band's.
     const kind = unit && surface !== unit && bandAcross(surface, unit) ? 'band' : 'label'

@@ -1,10 +1,12 @@
 // A grid over two axes (a matrix's runs by OS and compiler, flags by environment): headings on each axis once, and in
 // each cell only what its headings don't say, by default a mark that one exists there.
-import type {ReactNode} from 'react'
+import {isValidElement, type ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {paneChange, statusLabels, type ChangeClassification} from '../emphasis.js'
 import {memberMark} from './changed-value.js'
-import {useHeldPane} from './shell/frame.js'
+import {useHeldPane, useSelectable} from './shell/frame.js'
+import {useDrawnPart} from './drawn-report.js'
+import {useSelectControl} from './select-control.js'
 import type {TextFont} from './type.js'
 
 /** Whether an axis sets its values as code: its `font`, or the older `code`. */
@@ -40,6 +42,12 @@ export interface MatrixCell {
   change?: ChangeClassification | undefined
   /** The cell's whole name, for a pointer and assistive technology (its headings needn't repeat it on screen). */
   title?: string
+  /**
+   * The ID of the item the cell draws, when it is one (a matrix run that is an entity of its own): the cell is marked
+   * with it (`data-entity-id`), so the host's filter and annotations find it and the diff checks see its change drawn,
+   * and with the grid's `onSelect` it is a unit the host can select.
+   */
+  id?: string | undefined
 }
 
 /**
@@ -48,6 +56,12 @@ export interface MatrixCell {
  */
 const shows = (content: unknown): boolean =>
   Array.isArray(content) ? content.some(shows) : content !== undefined && content !== null && typeof content !== 'boolean' && content !== ''
+
+/** Whether a cell's content is one label of the renderer's own (an element with the class `pk-label`) and nothing else. */
+const labelOnly = (content: unknown): boolean =>
+  isValidElement<{className?: unknown}>(content) &&
+  typeof content.props.className === 'string' &&
+  content.props.className.split(/\s+/u).includes('pk-label')
 
 const change = (value: ChangeClassification | undefined) => (value !== undefined && value !== 'unchanged' ? {'data-change': value} : {})
 
@@ -70,14 +84,30 @@ function Heading({value, code}: {value: MatrixValue; code: boolean}) {
 }
 
 /**
+ * What a grid draws (`DrawnSize`): each value along its axes once, a row read with its cells, so a row is a change when
+ * its value or any of its cells is, and a column when its value is.
+ */
+export function matrixDrawn(
+  rows: MatrixAxis,
+  columns: MatrixAxis | undefined,
+  changeOf: (row: string, column: string | undefined) => ChangeClassification | undefined,
+): {items: number; changes: number} {
+  const cells = columns?.values ?? [undefined]
+  const rowChanges = rows.values.filter(row => said(row.change) || cells.some(column => said(changeOf(row.key, column?.key)))).length
+  const columnChanges = (columns?.values ?? []).filter(column => said(column.change)).length
+  return {items: rows.values.length + (columns?.values.length ?? 0), changes: rowChanges + columnChanges}
+}
+
+/**
  * A grid over two axes, as a table: the axes' names in its corner (`os × compiler`), each axis's values once along its
  * edge, and each cell what `cell(row, column)` returns: by default a small mark that something is there, with its whole
  * name (or `present`) as a tooltip and for assistive technology, so a cell never repeats its headings. A cell with nothing (`null`)
  * is vacant, on the kit's hatch. A value, row, column or cell that arrives or leaves is a kit change region, struck
  * through when it leaves, fading with `emphasis` (or the item's around it); a held pane marks only its side's changes
- * (`paneShows`), struck through nowhere. Leave out `columns` for a single list of
- * cells along `rows`: down the side, or with `across`, in one row under the values. `caption` names the grid when
- * several stand together (one per further dimension).
+ * (`paneShows`), struck through nowhere. A cell that draws an item of its own carries its `id`, and with `onSelect`
+ * is a unit the host selects (`selectedId`). Leave out `columns` for a single list of cells along `rows`: down the
+ * side, or with `across`, in one row under the values. `caption` names the grid when several stand together (one per
+ * further dimension).
  */
 export function MatrixGrid({
   label,
@@ -89,6 +119,8 @@ export function MatrixGrid({
   present = 'Present',
   across = false,
   emphasis,
+  onSelect,
+  selectedId,
 }: {
   /** The grid's accessible name. */
   label: string
@@ -107,9 +139,16 @@ export function MatrixGrid({
    */
   across?: boolean
   emphasis?: number
+  /** Selects the item a cell draws (its `id`): such a cell is a unit, a button that reports it. */
+  onSelect?: ((id: string) => void) | undefined
+  /** The item selected, whose cell is marked selected. */
+  selectedId?: string | null | undefined
 }) {
   const style = emphasis === undefined ? undefined : ({'--emphasis': emphasis} as Record<string, number>)
   const pane = useHeldPane()
+  useDrawnPart(matrixDrawn(rows, columns, (row, column) => cell(row, column)?.change))
+  const selectable = useSelectable()
+  const selectControl = useSelectControl()
   const body = (row: MatrixValue, column: MatrixValue | undefined) => {
     const given = cell(row.key, column?.key)
     const found = given && {...given, change: paneChange(given.change ?? 'unchanged', pane)}
@@ -124,21 +163,34 @@ export function MatrixGrid({
     }
     const changed = said(found.change)
     const content = shows(found.content)
+    const {id} = found
+    // A cell that draws an item the host can select is a unit and a button; one that can't be selected here is still
+    // the item the host's filter and annotations find.
+    const unit = id !== undefined && onSelect !== undefined
+    const Cell = unit && selectable ? 'button' : 'span'
+    const selected = id !== undefined && id === selectedId
     return (
       <td key={column?.key ?? row.key}>
-        <span
-          className={changed ? 'pk-matrix-cell pk-region' : 'pk-matrix-cell'}
+        <Cell
+          className={['pk-matrix-cell', changed && 'pk-region', selected && 'selected'].filter(Boolean).join(' ')}
+          {...(Cell === 'button' && id !== undefined ? {type: 'button' as const, onClick: () => onSelect?.(id)} : {})}
+          {...(unit ? {'data-projections-unit': '', ...selectControl(selected)} : {})}
           data-marked={content ? undefined : ''}
           title={found.title}
+          {...(id !== undefined ? {'data-entity-id': id} : {})}
           {...change(found.change)}
           {...memberMark(found.change, pane)}
         >
-          {content && <span className="pk-matrix-content pk-diff-text">{found.content}</span>}
+          {content && (
+            <span className="pk-matrix-content pk-diff-text" data-label-only={labelOnly(found.content) ? '' : undefined}>
+              {found.content}
+            </span>
+          )}
           <span className="sr-only">
             {said(found.change) ? `${statusLabels[found.change]}: ` : ''}
             {found.title ?? (content ? '' : present)}
           </span>
-        </span>
+        </Cell>
       </td>
     )
   }

@@ -12,6 +12,7 @@ mod review;
 mod serve;
 mod show;
 mod sweep_progress;
+mod tokens;
 mod view;
 mod view_page;
 mod view_process;
@@ -25,6 +26,7 @@ pub use image::{FocusOn, ImageMode, Png, Side, Theme};
 pub use review::{Bookmark, PullRequest, bookmark, pull_request};
 pub use serve::{Mcp, Serve, mcp, serve};
 pub use show::{Compare, Format, List, Show, compare, list, show};
+pub use tokens::{Tokens, tokens};
 pub use view::{View, ViewCommand, ViewMode, ViewShow, view};
 
 use std::{
@@ -205,6 +207,12 @@ fn present(value: &Value, format: &Format, text: impl FnOnce() -> String, notice
         io::stdout().lock().write_all(text().as_bytes())?;
         Ok(())
     }
+}
+
+/// Writes structural verification as a SARIF 2.1.0 log to a new file (`--sarif`).
+fn write_sarif(path: &Path, projections: &[crate::verification::sarif::Projection<'_>]) -> Result<()> {
+    let log = crate::verification::sarif::log(projections, crate::VERSION);
+    crate::create_file(path, crate::json_text::pretty(&log)?.as_bytes())
 }
 
 /// A failure the command's own output already describes (a batch's failed

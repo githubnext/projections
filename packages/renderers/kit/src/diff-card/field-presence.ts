@@ -4,17 +4,18 @@
 import {fieldLineValues, type FieldLine} from '../diff/lines.js'
 import {wrapCut, wrapText} from '../wrap.js'
 import {diffCardMetrics} from './metrics.js'
-
-/** The arrow between a change's two values on one line. */
-export const inlineArrow = ' → '
+import {transitionText} from './transition.js'
 
 /** The tone a field only one revision has is drawn in: new where it was added, struck where it was removed. */
 export const presenceTone = {added: 'now', removed: 'was'} as const
 
-/** Characters a field's change takes on one line: both values and the arrow between them, or the one value a field only one revision has. */
+/**
+ * Characters a field's change takes on one line: its transition, `old → new` (see `transitionOnOneLine`), or the one
+ * value a field only one revision has.
+ */
 export function fieldValueLength(field: Pick<FieldLine, 'before' | 'after'>): number {
   const values = fieldLineValues(field)
-  if (values.status === 'modified') return values.before.length + inlineArrow.length + values.after.length
+  if (values.status === 'modified') return transitionText(values.before, values.after).length
   return values.value.length
 }
 

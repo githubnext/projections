@@ -1,13 +1,14 @@
 // The kit's renderer shell: what a renderer component receives (`RendererProps`), the hooks its components reach the
 // shell through, and `mountRenderer`, which connects it to its host.
 
-import type {DomainSchema, Extraction, ExtractionOf} from '@githubnext/projections-schemas'
+import type {DomainSchema, Entity, Extraction, ExtractionOf, Relationship} from '@githubnext/projections-schemas'
 import type {
   AcceptedExtraction,
   RendererAccepts,
   ColorMode,
   ComparisonMode,
   ControlValue,
+  DetailsSection,
   InitPayload,
   RendererCapabilities,
   RendererFocus,
@@ -16,7 +17,7 @@ import type {
   RendererLegend,
   RendererOptions,
 } from '@githubnext/projections-renderer-sdk/protocol'
-import type {SubjectPresence, SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
+import type {EntityChange, SubjectPresence, SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
 import type {SummaryFacts, SummaryNounsOf} from '../../summary.js'
 import type {EmphasisOf} from '../../emphasis.js'
 import type {ComparisonModel} from '../../model.js'
@@ -189,6 +190,28 @@ export interface RendererProps<T extends DomainSchema | readonly RendererAccepts
   requestDocument: (name: string) => Promise<string>
 }
 
+/** What `MountOptions.details` is given besides the selected row. */
+export interface DetailsContext {
+  /** The selection ID the details are for: the row's, or a part's of it (`data-entity-id`). */
+  id: string
+  /** The whole document (`RendererProps.model`). */
+  model: ComparisonModel
+  /** Whether this is a comparison. */
+  comparing: boolean
+  /** The value of every declared control. */
+  controls: Record<string, ControlValue>
+  /** The definition renderer name the host matched. */
+  rendererName: string
+}
+
+/**
+ * A renderer's own details of a selected row (`MountOptions.details`): the sections the host shows in its details of
+ * it instead of its raw `data`, or `undefined` (or none) for the host's own. `row` has the item on each side it has
+ * (`sidesOf`), so a comparison's details say what changed in the kit's one vocabulary (`detailLines`, `detailPassage`,
+ * `detailField`).
+ */
+export type DetailsOf = (row: EntityChange<Entity | Relationship>, context: DetailsContext) => readonly DetailsSection[] | undefined
+
 /** How `mountRenderer` connects a renderer component to its host. */
 export interface MountOptions {
   /** Bundle name, used for `data-renderer` on the root element. */
@@ -245,6 +268,14 @@ export interface MountOptions {
    * own: what it would count goes here.
    */
   facts?: SummaryFacts
+  /**
+   * The renderer's own details of the selected item (`DetailsOf`), for the host's details card and docked details: the
+   * prose, lists and values the picture keeps out of the overview (a rule's full clauses, a prompt, a grader's setting),
+   * in the renderer's words and with their changes, instead of the item's raw `data`. The shell sends them for the
+   * selection whenever it, the document or the controls change (`RendererClient.details`); a part's selection is
+   * described by the row it belongs to. Hosts draw them in their own design system; one before it ignores them.
+   */
+  details?: DetailsOf
   /**
    * How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds
    * what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the

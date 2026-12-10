@@ -190,6 +190,17 @@ steps ahead of the Projections step, or declare them as
 [prepare steps](https://github.com/githubnext/projections/blob/main/docs/runner/environments.md) in
 `.github/projections/environment.json`.
 
+A `paths` filter on `pull_request` decides whether a pull request's merge commit
+has an extraction at all. GitHub starts no run when none of the pull request's
+changed files match (it looks at the whole pull request, not the latest push),
+so CI has nothing of that commit to compare, and
+[`projections compare --ci`](#when-ci-hasnt-projected-a-side) says no run of the
+workflow ran for it. A projection that reads only the commit's files is then
+extracted locally instead. A projection that reads [build output](#not-produced)
+can't be, so a pull request the filter skips has no comparison for it: leave
+`pull_request` unfiltered in the workflow that produces that output if every
+pull request should be comparable.
+
 ## What it projects
 
 The Action projects one commit: the one the job checked out. On a push that's
@@ -231,7 +242,8 @@ release.
 | `retention-days` | repository default | How long GitHub keeps the artifact. |
 | `attest` | `false` | Attest the artifact's manifest with [GitHub artifact attestations](#attesting-the-artifact). Needs `id-token: write` and `attestations: write`. |
 | `fail-on-error` | `false` | Fail the job when a projection fails (`error`). By default failures are reported per projection, in the summary and as annotations, and the job succeeds. A projection that's [not produced](#not-produced) never fails the job. |
-| `enforce` | `true` | Fail the job when a projection's [structural rules](https://github.com/githubnext/projections/blob/main/docs/guides/structural-verification.md#enforce-it-in-ci) fail. Each verification is in the artifact beside its extraction, and its violations are annotations either way. |
+| `enforce` | `true` | Fail the job when a projection's [structural rules](https://github.com/githubnext/projections/blob/main/docs/guides/structural-verification.md#enforce-it-in-ci) fail. Each verification is in the artifact beside its extraction, and its violations are annotations either way (or code scanning alerts, with `sarif`). |
+| `sarif` | `false` | Upload the structural verification to [code scanning](https://github.com/githubnext/projections/blob/main/docs/guides/structural-verification.md#sarif-and-code-scanning) instead of annotating its violations. Needs `security-events: write`, and in a private repository `actions: read` and GitHub Code Security. Skipped from forks' pull requests. |
 | `snapshots` | none | Projection IDs to render as PNG [snapshots](#snapshots), light and dark. |
 | `snapshots-commit`, `snapshots-path` | `false`, `.github/projections/snapshots` | On pushes to the default branch, commit the snapshots for embedding in a README. Needs `contents: write`. |
 | `snapshots-branch` | none | On pull requests from this repository, commit the snapshots to this dedicated branch so the comment shows them. Needs `contents: write`. |
@@ -386,6 +398,9 @@ report.
   manifest. Set `hosted-url` to that service's origin (for example,
   `https://projections.example`), and both the job summary and pull request
   comment will link straight to its view of the pull request or commit.
+  Projections doesn't provide such a service;
+  [viewing saved documents outside the CLI](https://github.com/githubnext/projections/blob/main/docs/guides/embedding.md#viewing-saved-documents-outside-the-cli)
+  covers what is supported today.
 - **Without CI:** [`projections pr <number>`](https://github.com/githubnext/projections/blob/main/docs/runner/pull-requests.md)
   compares a pull request's merge base with its head on your machine, from Git
   objects, without trusting the pull request's code. It's a local tool and
@@ -395,7 +410,10 @@ report.
 
 `projections compare --ci` reuses CI's extractions for both sides: it downloads
 each commit's `projections` artifact with `gh` from this repository's own
-successful Projections workflow runs and verifies it (see
+completed Projections workflow runs and verifies it. A run that failed after
+uploading it, because a
+[structural rule](https://github.com/githubnext/projections/blob/main/docs/guides/structural-verification.md#enforce-it-in-ci) failed
+say, counts too: rules judge the extraction, they don't withhold it (see
 [CI artifacts as a source](https://github.com/githubnext/projections/blob/main/docs/runner/caches.md#ci-artifacts-as-a-source)). For a
 push, compare the pushed commit with its parent:
 
@@ -442,10 +460,13 @@ in_progress, so it may not be produced yet. It was extracted here instead.",
 with one of these reasons:
 
 - A run for that commit is still queued or in progress.
-- The run finished without succeeding.
+- The run finished without publishing the artifact, by failing before the
+  Projections step, for example.
 - The run's artifact recorded the projection as not produced or failed, with its
   diagnostic.
 - The run projected it with another definition.
+- No run of the Projections workflow ran for that commit: its triggers, such as
+  a `paths` filter, skipped it.
 - No run of the Projections workflow has published an artifact for that commit.
 
 If the side can't be extracted locally either (its build output exists only in

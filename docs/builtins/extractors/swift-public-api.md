@@ -222,7 +222,7 @@ pick a language. You can also choose **Ask an agent to write it**.
 **With the CLI**, keep the API renderer:
 
 ```sh
-projections init <id> --language node --renderer api
+projections init <id> --language swift --renderer api
 ```
 
 Test changes as you go with `projections show -p <id> --trust`.

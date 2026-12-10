@@ -1,13 +1,7 @@
 import {useLayoutEffect, useRef, type ReactNode} from 'react'
 import {useWholePixels} from './whole-pixels.js'
-
-/** How far the utility area sits from the stage's top, CSS px: as far as from its sides. */
-export const utilityInset = 12
-/**
- * How far it keeps from the stage's sides, CSS px: where renderers start their content (the kit's stage padding, as the
- * pane chips), so a bar as wide as the stage lines up with the tables and cards under it.
- */
-export const utilitySide = 12
+import {utilityInset, utilitySide} from '../constants.js'
+export {utilityInset, utilitySide} from '../constants.js'
 
 /**
  * The stage's utility area (`ProjectionStageProps.utility`): a bar floating over the stage's top edge, inset from its

@@ -45,17 +45,24 @@ export function CellReserve({
   shown,
   other,
   otherCode,
+  label,
   pills,
 }: {
   shown: ReactNode
   other: ReactNode
   otherCode: boolean
+  /** Whether the versions are the cell's own text, set as a label as the shown one is. */
+  label: boolean
   pills?: readonly [ReactNode, ReactNode] | undefined
 }) {
   return (
     <span className="pk-table-reserve">
       {shown}
-      <span className="pk-table-reserve-other" aria-hidden="true" {...(otherCode ? identifierAttributes : {})}>
+      <span
+        className={label ? 'pk-table-reserve-other pk-label' : 'pk-table-reserve-other'}
+        aria-hidden="true"
+        {...(otherCode ? identifierAttributes : {})}
+      >
         {other}
       </span>
       {pills && (
@@ -76,8 +83,18 @@ export function CellReserve({
 const shown = (value: ReactNode) => value !== undefined && value !== null && value !== false && value !== ''
 
 /**
- * A changed cell in the diff: its old and new versions, each in its own font (`codeCell`). When both are in one font,
- * the pills' labels take it; when they differ, each version's code is marked on its own.
+ * How much of a changed value a cell shows (`ValueChange`'s `limit`): a column whose content wraps within it
+ * (`DataTableColumn.wrap`) shows each version whole, as it shows an unchanged value, since it has the lines to; any other
+ * cuts a long one at `ValueChange`'s default, the whole value in its tooltip.
+ */
+export function cellChangeLimit(column: {wrap?: boolean | undefined}): {limit?: false} {
+  return column.wrap === true ? {limit: false} : {}
+}
+
+/**
+ * A changed cell in the diff: its old and new versions, each in its own font (`codeCell`), whole in a wrapping column
+ * (`cellChangeLimit`). When both are in one font, the pills' labels take it; when they differ, each version's code is
+ * marked on its own.
  */
 export function CellChange<T>({row, column, toned}: {row: TableRow<T>; column: DataTableColumn<T>; toned: (version: T) => ReactNode}) {
   if (row.before === undefined || row.after === undefined) return null
@@ -93,6 +110,12 @@ export function CellChange<T>({row, column, toned}: {row: TableRow<T>; column: D
       code={one && codeBefore}
       before={side(toned(row.before), codeBefore)}
       after={side(toned(row.after), codeAfter)}
+      {...cellChangeLimit(column)}
     />
   )
+}
+
+/** A cell's mark when its column's content wraps within it (`DataTableColumn.wrap`): its `data-wrap` (table.css). */
+export function wrapMark(column: {wrap?: boolean | undefined}): {'data-wrap'?: ''} {
+  return column.wrap === true ? {'data-wrap': ''} : {}
 }

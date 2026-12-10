@@ -47,7 +47,7 @@ revision (see [why](../design/local-execution.md)):
 <!-- prettier-ignore -->
 | Mode | `root` | The revision's files | When |
 |---|---|---|---|
-| `in-place` | The user's checkout | What Git lists there: tracked files and untracked ones it doesn't ignore | The working tree, and a commit that is the checkout's clean `HEAD` |
+| `in-place` | The user's checkout | What Git lists there: tracked files and untracked ones it doesn't ignore | The working tree, and a commit that is the checkout's clean `HEAD` (when a trusted run's prepare steps are current in the working tree) |
 | `materialized` | A temporary copy | Everything under `root` | A toolchain on another commit, a custom extractor declaring `access: files` on another commit, and container isolation |
 | `git-objects` | Absent | The Git tree named by `repository.git` (`directory`, `tree`) | A built-in that declares `access: files`, on a commit |
 
@@ -255,6 +255,67 @@ tools, invalid output, or partial extraction, fail explicitly with a nonzero
 exit status and a clear message on stderr—never recover by emitting a
 valid-looking empty extraction.
 
+## Failures and warnings
+
+An extractor knows which of its tool's diagnostics is the failure; TypeScript,
+Roslyn and Go each nest or repeat theirs differently. So rather than leave the
+runner to pick a line of stderr, an extractor that understood why it failed
+reports it: it writes one failure report to stdout, where nothing else is
+written when it fails, and exits nonzero.
+
+```json
+{"protocolVersion": 0,
+ "failure": {"summary": "TypeScript reported 3 errors in the sources the public API reads",
+             "first": {"message": "Object literal may only specify known properties …",
+                       "path": "src/plugins/build.ts", "line": 924, "code": "TS2353"}},
+ "warnings": [{"message": "Slow to read"}]}
+```
+
+`summary` says what went wrong in one line, and `first` is the first error it
+found: a `message` and, where known, its `path` (relative to the project,
+`/`-separated), `line` and `column` (from 1) and the tool's `code`. The runner
+names them as the reason (`… First: src/plugins/build.ts:924 TS2353: …`) and
+adds what only it knows: what the run borrowed, such as the working tree's
+installed packages for a commit whose lockfiles differ, and, where it applies,
+every workspace strategy that can hold the commit. Write the whole explanation
+to stderr as before; the runner keeps it in the run's log.
+
+An extractor that doesn't report one is read from stderr: its first error line,
+else the first line naming a file and line with a message (`src/a.ts:3: …`,
+`App.cs(12,7): error CS0103: …`, never a warning), never just the last line when
+one names a file.
+
+A warning is something about the revision that doesn't fail the extraction, such
+as errors in files outside what it reads. It is a diagnostic like `first`,
+written beside the extraction as one of its `warnings` (at most 20). The runner
+takes them off before it reads the extraction and records each among the saved
+extraction's limitations (`The extractor warned: …`). The SDKs do all of this:
+`warn()` and `fail()` in TypeScript and Python (`fail()` writes the report and
+exits), `Context::warn` and `fail` in Rust and `Request.Warn` and `Fail` in Go
+(returned as the error, which `main`/`Main` writes as the report).
+
+The protocol reserves the top-level names `failure` and `warnings` in what an
+extractor writes: neither is a field of an extraction in any schema, and the
+Engine rejects an extraction that has one, so a schema's own warnings or
+failures go in `metadata` or an item's `data`. The runner parses the extractor's
+stdout as JSON once, takes these from the parsed top-level object (whatever way
+the key is spelled, `"warn\u0069ngs"` included), and gives the Engine the rest
+as the extraction. A `failure` in the output of an extractor that exited
+successfully is an error.
+
+### Reading apart
+
+An extractor whose input is too large to read at once can ask to be run again
+reading it in parts: it fails with a report whose `first.code` is `retry-apart`.
+The runner then runs it once more, with `PROJECTIONS_READ_APART=1` in its
+environment and a fresh timeout of the same size (`execution.timeoutMs`), since
+the first run spent its time finding it couldn't. Run so, it reads its parts one
+at a time and announces each it begins on stderr (`Reading apart: <part>`), so a
+run that still runs out of time says which part it was reading. A grouped
+`typescript-public-api` whose packages run out of memory read together does
+this. The Rust SDK's `apart` module has `retry_apart`, `reading_apart` and
+`announce_part`.
+
 ## An absent subject
 
 If what the projection describes doesn't exist at the revision, emit an absent
@@ -289,6 +350,10 @@ and Go's exported names are capitalized. Messages use the same words. The
 TypeScript, Python and Go SDKs all run the same cases,
 [`extractor-helpers.json`](../../packages/schemas/fixtures/extractor-helpers.json).
 
+Swift has no extractor SDK yet. Its `projections init` starter speaks the
+protocol directly: it decodes the request and encodes the extraction with
+Foundation, and lists the revision's files as `Request.files()` does.
+
 Each shared concept has a name in every SDK. A `—` cell is a deliberate gap and
 says why. This table is also the checklist for a new SDK, and
 `packages/cli/test/extractor-sdks.test.mjs` fails when an SDK doesn't declare a
@@ -322,15 +387,29 @@ check:
 | Reuse or generate a value | `Generations.generate` | — not yet | `Generations::generate` | `Generate` |
 | Canonical JSON | `canonicalJson()` | — not yet | `stable` | `CanonicalJSON` |
 | The basis limits | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | — not yet | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MaxBasisParts`, `MaxBasisPartBytes` |
+| Report a warning | `warn()` | `warn()` | `Context::warn` | `Request.Warn` |
+| A located message | `Diagnostic` | — a dict with its fields, or a string for a message alone | `Diagnostic` | `Diagnostic` |
+| The most warnings kept | `MAX_WARNINGS` | `MAX_WARNINGS` | `MAX_WARNINGS` | `MaxWarnings` |
+| Report a failure | `fail()` | `fail()` | `fail` | `Fail` |
+| The failure, as an error | — `fail()` writes it and exits | — `fail()` writes it and exits | `Failed` | `Failed` |
+| Estimate tokens, with the definition's estimator | `Request.estimateTokens()` | `Request.estimate_tokens()` | `Context::estimate_tokens` | `Request.EstimateTokens` |
+| Estimate tokens, with a named estimator | `estimateTokens()` | `estimate_tokens()` | `estimate_tokens` | `EstimateTokens` |
+| The token estimator versions | `TOKEN_ESTIMATORS` | `TOKEN_ESTIMATORS` | `token_estimators` | `TokenEstimators` |
 
 Where a name differs beyond case, the language requires it. In Go, `NewBasis`,
 `LoadGenerations` and `Normalize` avoid colliding with the `Basis` type, the
 `Request.Generations` field and the `Extraction` type (`Normalize` is Rust's
-`normalize_extraction`). `Generate` is a function because Go methods can't take
-type parameters. `Request.Finish` (Rust's `Context::finish`) is a separate step
+`normalize_extraction`). Rust's and Go's failure is `Failed` because Rust's
+`Failure` is a tool that failed; both return it as an error, where a script's
+`fail()` exits. `Generate` is a function because Go methods can't take type
+parameters. `Request.Finish` (Rust's `Context::finish`) is a separate step
 because Go keeps the subject checks on the request rather than in package state;
-`Main` applies it. A new SDK adds a column, its sources in the test, and a case
-runner for `extractor-helpers.json`.
+`Main` applies it. A new SDK adds a column, its sources in the test, and case
+runners for `extractor-helpers.json` and the token estimator's
+[`token-estimates.json`](../../packages/schemas/fixtures/token-estimates.json).
+Rust's token helpers are the reference estimator's own
+([`projections-tokens`](../../packages/tokens/README.md)); the others port it,
+with every version's weight table, and must give its answers exactly.
 
 ## Built-in extractors
 

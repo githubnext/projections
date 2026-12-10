@@ -9,6 +9,7 @@ members = [
   "packages/comparators/rules/yaml",
   "packages/comparators/rules/editor",
   "packages/comparators/runtime",
+  "packages/tokens",
   "examples/extractors/cargo-features",
 ]
 # The Go extractor SDK is a Go module, not a crate.
@@ -16,7 +17,7 @@ exclude = ["packages/extractors/sdk-go"]
 resolver = "2"
 
 [workspace.package]
-version = "0.3.6"
+version = "0.4.0"
 edition = "2024"
 license = "MIT"
 # Where releases are published; dist builds installer download URLs from it.

@@ -6,6 +6,7 @@ export interface RulesFile {
   format: 'projections.rules'
   version: 0
   'recorded-with'?: {extractor: string; version: string}
+  tokens?: {estimator: string | number; family?: string}
   selectors?: {entities?: Record<string, unknown>; relationships?: Record<string, unknown>}
   tables?: Record<string, unknown>
   rules: Record<string, unknown>[]
@@ -88,11 +89,28 @@ export const RulesFileSchema = Type.Unsafe<RulesFile>({
     version: {const: 0},
     'recorded-with': {
       description:
-        "The extractor and identity version the exceptions were recorded against, which `projections enforce --record` writes. When an extraction's differ, its IDs may name other items: observed violations are still enforced, but no exception is found stale or loose until they are re-recorded.",
+        "The extractor and identity version the exceptions were recorded against, which `projections enforce --record` keeps current, and adds when it writes IDs (an added or moved entry). When an extraction's differ, its IDs may name other items: observed violations are still enforced, but no exception is found stale or loose until they are re-recorded.",
       type: 'object',
       additionalProperties: false,
       required: ['extractor', 'version'],
       properties: {extractor: text, version: text},
+    },
+    tokens: {
+      description:
+        "The token estimator `tokens()` estimates with: a version (which never changes, so neither do the file's estimates) and optionally a family, the version's default (`typical`) when omitted. Without it, an expression that calls `tokens()` doesn't load.",
+      type: 'object',
+      additionalProperties: false,
+      required: ['estimator'],
+      properties: {
+        estimator: {
+          description: 'The token estimator version, such as `1`.',
+          oneOf: [
+            {type: 'string', pattern: '^[1-9][0-9]*$'},
+            {type: 'integer', minimum: 1},
+          ],
+        },
+        family: {type: 'string', pattern: '^[a-z][a-z0-9-]*$', description: 'The tokenizer family, such as `claude` or `o200k`.'},
+      },
     },
     selectors: {
       type: 'object',

@@ -400,3 +400,104 @@ rules:
         .unwrap();
     assert_eq!(rule(&report, "versioned")["witnessed"], true);
 }
+
+/// Many extractors leave out an empty list (`openapi-spec`'s `data.attributes`), so a case that writes `[]` must find
+/// the same with the field absent: an unguarded `exists` errors there with "No such key".
+#[test]
+fn a_case_must_find_the_same_with_its_empty_lists_left_out() {
+    let rules = |expression: &str| {
+        format!(
+            r#"
+format: projections.rules
+version: 0
+rules:
+  - id: secured
+    description: d
+    enforcement: required
+    must: {{select: {{kind: operation}}, expression: '{expression}', message: item.id}}
+"#
+        )
+    };
+    let operations = extraction(
+        vec![
+            entity("open", "operation", json!({"attributes": []})),
+            entity(
+                "closed",
+                "operation",
+                json!({"attributes": [{"name": "security", "value": "oauth"}]}),
+            ),
+        ],
+        vec![],
+    );
+    let expected = json!({"outcome": "violation", "violations": [{"entity": "open"}]});
+    let report = |expression: &str| {
+        Rules::from_yaml(&rules(expression))
+            .unwrap()
+            .test(&tests(&case("secured", &operations, &expected)))
+            .unwrap()
+    };
+
+    let unguarded = report("item.data.attributes.exists(a, a.name == \"security\")");
+    assert_eq!(unguarded["ok"], false, "{unguarded:#}");
+    let failures = unguarded["cases"][0]["failures"].as_array().unwrap();
+    assert_eq!(failures.len(), 1, "{failures:#?}");
+    let failure = failures[0].as_str().unwrap();
+    assert!(
+        failure.starts_with("secured: with `data.attributes` of `open` left out"),
+        "{failure}"
+    );
+    assert!(failure.contains("the outcome is error"), "{failure}");
+    assert!(failure.contains("No such key"), "{failure}");
+
+    for guarded in [
+        "has(item.data.attributes) && item.data.attributes.exists(a, a.name == \"security\")",
+        "item.data.?attributes.orValue([]).exists(a, a.name == \"security\")",
+    ] {
+        let report = report(guarded);
+        assert_eq!(report["ok"], true, "{guarded}: {report:#}");
+    }
+
+    // The same outcome and count, but another item: the failure names the violations that moved.
+    let swapped = report("has(entity(\"open\").data.attributes) == (item.id != \"open\")");
+    let failure = swapped["cases"][0]["failures"][0].as_str().unwrap();
+    assert!(
+        failure.ends_with(
+            "left out, as extractors that omit empty lists and objects write them, it doesn't report {\"entity\":\"open\"}; it also reports {\"entity\":\"closed\"}; read a field that may be absent with `has()` or an optional (`item.data.?tags.orValue([])`)"
+        ),
+        "{failure}"
+    );
+}
+
+/// An empty object is left out as an empty list is.
+#[test]
+fn a_case_must_find_the_same_with_its_empty_objects_left_out() {
+    let rules = r#"
+format: projections.rules
+version: 0
+rules:
+  - id: few-limits
+    description: d
+    enforcement: required
+    must: {select: {kind: operation}, expression: 'item.data.limits.size() < 2', message: item.id}
+"#;
+    let operations = extraction(
+        vec![
+            entity("open", "operation", json!({"limits": {}})),
+            entity("strict", "operation", json!({"limits": {"rate": 1, "size": 2}})),
+        ],
+        vec![],
+    );
+    let report = Rules::from_yaml(rules)
+        .unwrap()
+        .test(&tests(&case(
+            "few-limits",
+            &operations,
+            &json!({"outcome": "violation", "violations": [{"entity": "strict"}]}),
+        )))
+        .unwrap();
+    let failure = report["cases"][0]["failures"][0].as_str().unwrap();
+    assert!(
+        failure.starts_with("few-limits: with `data.limits` of `open` left out"),
+        "{failure}"
+    );
+}

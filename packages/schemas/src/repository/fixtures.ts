@@ -144,12 +144,115 @@ export const AttributionNoticesSchema = Closed({
   ),
 })
 
+const EstimatorVersion = Type.String({pattern: '^[0-9]+$'})
+
+const Milli = Type.Integer({minimum: 0})
+const TokenCosts = Closed({lengths: Type.Array(Milli, {minItems: 1}), beyond: Milli})
+const CodePoint = Type.String({pattern: '^[0-9A-F]{4,6}$'})
+
+/**
+ * `packages/tokens/weights/<version>.json`: a token estimator version's weight table, which
+ * tools/scripts/tokens/calibrate.py writes and the crate checks as it reads (packages/tokens/src/weights.rs).
+ */
+export const TokenWeightsSchema = Closed({
+  estimator: EstimatorVersion,
+  pretokenizer: Type.Integer({minimum: 1}),
+  default: Text,
+  scripts: Type.Array(Type.String({pattern: '^[a-z][a-z-]*$'}), {minItems: 1, uniqueItems: true}),
+  classes: Type.Array(
+    Type.Unsafe<[string, string, string]>({
+      type: 'array',
+      prefixItems: [CodePoint, CodePoint, {type: 'string', pattern: '^[a-z][a-z-]*$'}],
+      items: false,
+      minItems: 3,
+    }),
+  ),
+  common: Type.String({pattern: '^([A-Za-z]+( [A-Za-z]+)*)?$'}),
+  families: Dictionary(
+    Closed({
+      description: Text,
+      range: Type.Optional(Closed({low: Milli, high: Milli})),
+      spans: Type.Optional(Type.Array(Text, {minItems: 1})),
+      tables: Dictionary(TokenCosts),
+    }),
+    {minProperties: 1},
+  ),
+})
+
+/** `tools/scripts/tokens/synthetic.json`: the token calibration's synthetic paragraphs, by class. */
+export const TokenCorpusSchema = Closed({
+  description: Text,
+  cjk: Type.Array(Text, {minItems: 1}),
+  multilingual: Type.Array(Text, {minItems: 1}),
+  emoji: Type.Array(Text, {minItems: 1}),
+})
+
+/**
+ * `packages/schemas/fixtures/token-estimates.json`: the token estimator's shared cases. The Rust crate
+ * (packages/tokens) writes each case's answer, which every port must give: `expected` (and the pre-tokenizer's
+ * `pieces` for a short text) or an `error`. A version never changes, so neither do its cases' answers.
+ */
+export const TokenEstimatesSchema = Closed({
+  version: Type.Literal(0),
+  description: Text,
+  cases: Type.Array(
+    Type.Union([
+      Closed({
+        id: Id,
+        text: Type.String(),
+        estimator: EstimatorVersion,
+        family: Type.Optional(Type.String({minLength: 1})),
+        expected: Closed({
+          estimate: Type.Integer({minimum: 0}),
+          low: Type.Integer({minimum: 0}),
+          high: Type.Integer({minimum: 0}),
+          estimator: EstimatorVersion,
+          family: Type.String({minLength: 1}),
+        }),
+        pieces: Type.Optional(
+          Type.Array(
+            Type.Unsafe<[string, [string, number][]]>({
+              type: 'array',
+              prefixItems: [
+                {type: 'string', minLength: 1},
+                {
+                  type: 'array',
+                  items: {
+                    type: 'array',
+                    prefixItems: [
+                      {type: 'string', pattern: '^[a-z-]+$'},
+                      {type: 'integer', minimum: 1},
+                    ],
+                    items: false,
+                    minItems: 2,
+                  },
+                },
+              ],
+              items: false,
+              minItems: 2,
+            }),
+          ),
+        ),
+      }),
+      Closed({
+        id: Id,
+        text: Type.String(),
+        estimator: Type.String({minLength: 1}),
+        family: Type.Optional(Type.String({minLength: 1})),
+        error: Text,
+      }),
+    ]),
+    {minItems: 1},
+  ),
+})
+
 /**
  * `packages/schemas/fixtures/extractor-helpers.json`: the cases the Python and Node extractor helpers must agree on.
  * Each reads `stdin` (deliberately any JSON, valid requests or not) or `stdinText`, with `files` written to a fresh
- * `repository.root`, then reads `accessors`, calls the request's methods in `checks` (each `[name, argument]`) and
- * calls result() with `result`, and expects `expected` (the checks' values without a `result`), an `error` or a
- * message starting with `errorStartsWith`.
+ * `repository.root`, then reads `accessors`, calls the request's methods in `checks` (each `[name, argument]`), reports
+ * the `warnings` listed, and calls result() with `result` or fail() with `fail` (`[summary, first?]`), and expects
+ * `expected` (the checks' values without a `result`), the failure report on stdout (`report`), an `error` or a message
+ * starting with `errorStartsWith`.
  */
 export const ExtractorHelpersSchema = Closed({
   version: Type.Literal(0),
@@ -165,6 +268,7 @@ export const ExtractorHelpersSchema = Closed({
         Type.Union([
           Type.Object({accessors: Type.Array(Type.String({pattern: '^[a-zA-Z][a-zA-Z0-9]*$'}), {minItems: 1})}),
           Type.Object({result: Type.Unknown()}, {required: ['result']}),
+          Type.Object({fail: Type.Array(Type.Unknown(), {minItems: 1, maxItems: 2})}, {required: ['fail']}),
           Type.Object(
             {
               checks: Type.Array(
@@ -182,8 +286,10 @@ export const ExtractorHelpersSchema = Closed({
           ),
         ]),
         Type.Object({files: Type.Optional(Type.Array(Type.String({minLength: 1}), {minItems: 1}))}),
+        Type.Object({warnings: Type.Optional(Type.Array(Type.Unknown(), {minItems: 1}))}),
         Type.Union([
           Type.Object({expected: Type.Unknown()}, {required: ['expected']}),
+          Type.Object({report: Type.Unknown()}, {required: ['report']}),
           Type.Object({error: Text}),
           Type.Object({errorStartsWith: Text}),
         ]),

@@ -2,6 +2,8 @@
 import {packEnclose} from 'd3-hierarchy'
 import {arrange} from './arrange.js'
 import {tree, type PackSettings, type Snapshot, type TreeNode} from './hierarchy.js'
+import {minimumRadius, margin, leastTotal, topGap, folderGap, fileGap} from '../constants.js'
+export {minimumRadius, margin} from '../constants.js'
 
 /** A placed circle, in CSS px of the packed area. */
 export interface Placement {
@@ -31,20 +33,6 @@ export interface Packing {
   /** The row standing for the whole hierarchy, when one root holds everything; it is not drawn. */
   root?: string
 }
-
-/** Smallest radius drawn, CSS px, so empty files stay visible and selectable. */
-export const minimumRadius = 1.25
-/**
- * Space between circles, as a share of the mean radius of the circles it
- * separates: between top-level items, inside folders holding folders and
- * inside folders holding only files. Relative spacing keeps the packing the
- * same shape at every scale, so one layout fits any area.
- */
-const topGap = 0.14,
-  folderGap = 0.16,
-  fileGap = 0.08
-/** Space kept between the packing and the edge of its area, CSS px. */
-export const margin = 8
 
 interface Packed {
   node: TreeNode
@@ -136,7 +124,7 @@ export function packSnapshot(
     node.children?.forEach(visit)
   }
   tops.forEach(visit)
-  const estimate = fixed?.scale ?? Math.sqrt((0.15 * width * height) / (Math.PI * Math.max(total, 1e-9)))
+  const estimate = fixed?.scale ?? Math.sqrt((0.15 * width * height) / (Math.PI * Math.max(total, leastTotal)))
   let smallest = (minimumRadius * 1.2) / estimate
   let result = pack(smallest)
   // A sparser packing than estimated: pack once more with the slots the fitted scale needs.

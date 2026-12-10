@@ -8,6 +8,7 @@ import {massFoldLabel, massFoldMinimum, massFoldPrefix, type MassStatus} from '.
 import {foldPrefix} from '../scope-parts.js'
 import {changeMark} from '../diff/model.js'
 import {cardMarks} from './card-marks.js'
+import {useDrawnItem} from './drawn-report.js'
 import {useHeldPane} from './shell/frame.js'
 import {ChangeFooter} from './components.js'
 import {Fold, FoldGlyph} from './fold.js'
@@ -302,6 +303,9 @@ export function GridFoldCard({
     ...(presence < 1 ? {opacity: presence, visibility: presence > 0 ? ('visible' as const) : ('hidden' as const)} : {}),
   }
   const change = {status: fold.status}
+  // Closed, it is one card drawn in the removed (or added) style for every card it folds; open, they are. Wholly faded
+  // out (an added fold before its step), it isn't drawn.
+  useDrawnItem(fold.status !== 'unchanged', !fold.open && presence > 0)
   // As `EntityCard` marks one card: a change region while emphasized, in a held pane only for a change on its side.
   const {region, footerEmphasis} = cardMarks(change, mark, emphasis, useHeldPane())
   return (

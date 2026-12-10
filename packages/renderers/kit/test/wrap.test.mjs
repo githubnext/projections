@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {balancedWrap, greedyWrap} from '../dist/index.js'
+import {balancedWrap, greedyWrap, joinedRuns, textSegments} from '../dist/index.js'
 
 const topHeavy = widths => widths.every((width, index) => index === 0 || widths[index - 1] >= width)
 const order = lines => lines.flat()
@@ -115,4 +115,29 @@ test('narrowing the room adds a line only when the items no longer fit, and the 
     narrower.lines.map(line => line.length),
     [3, 3, 3],
   )
+})
+
+test('a run of separators in a segment is a part of its own, set whole', () => {
+  assert.deepEqual(textSegments('--body-file').map(joinedRuns), [
+    [{text: '--', joined: true}],
+    [{text: 'body-', joined: false}],
+    [{text: 'file', joined: false}],
+  ])
+  assert.deepEqual(joinedRuns('Foo::'), [
+    {text: 'Foo', joined: false},
+    {text: '::', joined: true},
+  ])
+  assert.deepEqual(joinedRuns('__init__'), [
+    {text: '__', joined: true},
+    {text: 'init', joined: false},
+    {text: '__', joined: true},
+  ])
+  // A single separator, or none, leaves the segment one part.
+  assert.deepEqual(joinedRuns('body-'), [{text: 'body-', joined: false}])
+  assert.deepEqual(joinedRuns(''), [{text: '', joined: false}])
+})
+
+test('a space or line break lets the next line start, even with a separator', () => {
+  assert.deepEqual(textSegments('run --flag'), ['run ', '--', 'flag'])
+  assert.deepEqual(textSegments('longcommandname\n--flag'), ['longcommandname\n', '--', 'flag'])
 })

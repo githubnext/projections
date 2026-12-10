@@ -24,10 +24,11 @@ exclude = [
   "package-lock.json",
   "packages.lock.json",
   "pnpm-lock.yaml",
-  # Python projects as the python-dependencies extractor tests and the dependencies scenario read them. SchemaStore's
-  # catalog points pyproject.toml at a schema on raw.githubusercontent.com, outside the allowed domains below; uv,
-  # Poetry and PDM validate these when they lock the fixtures.
+  # Python projects as the python-dependencies and python-public-api extractor tests and the dependencies scenario read
+  # them. SchemaStore's catalog points pyproject.toml at a schema on raw.githubusercontent.com, outside the allowed
+  # domains below; uv, Poetry and PDM validate these when they lock the fixtures, and the extractors' tests parse them.
   "packages/extractors/python-dependencies/tests/fixtures/**/pyproject.toml",
+  "packages/extractors/python-public-api/tests/fixtures/**/pyproject.toml",
   "packages/renderers/graph/fixtures/python-workspace/**/pyproject.toml",
   # Kubernetes manifests (Tetragon TracingPolicies, their CRDs, workloads, Helm values and kernel profiles) as the
   # tetragon-policies extractor and its docs examples read them. Kubernetes schemas are per kind and per cluster
@@ -169,6 +170,11 @@ schema = "https://schemas.projections.githubnext.com/definition/v0.json"
 file = "examples/polyglot/.projections/*.json"
 schema = "https://schemas.projections.githubnext.com/definition/v0.json"
 
+# Saved extractions, as `projections show --output` writes them: the saved comparison example's inputs.
+[[schemas.associations]]
+file = "examples/saved-comparison/*.json"
+schema = "https://schemas.projections.githubnext.com/extraction-document/v0.json"
+
 # Renderer scenarios.
 [[schemas.associations]]
 file = "scenarios.json"
@@ -300,6 +306,18 @@ schema = "./packages/schemas/internal/extractor-helpers.json"
 [[schemas.associations]]
 file = "packages/schemas/fixtures/attribution-notices.json"
 schema = "./packages/schemas/internal/attribution-notices.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/token-estimates.json"
+schema = "./packages/schemas/internal/token-estimates.json"
+
+[[schemas.associations]]
+file = "packages/tokens/weights/*.json"
+schema = "./packages/schemas/internal/token-weights.json"
+
+[[schemas.associations]]
+file = "tools/scripts/tokens/synthetic.json"
+schema = "./packages/schemas/internal/token-corpus.json"
 
 [[schemas.associations]]
 file = "packages/schemas/fixtures/missing-input-notices.json"

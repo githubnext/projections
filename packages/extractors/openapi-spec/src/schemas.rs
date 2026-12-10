@@ -5,10 +5,13 @@
 
 use crate::document::{Document, Specification};
 use crate::types::{self, literal, member, type_of};
-use crate::{attributes, evidence, id_part};
-use projections_extractor_sdk::relationship;
+use crate::{attributes, id_part};
+use projections_extractor_sdk::{json_pointer, relationship};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
+
+/// What an object schema with properties of its own reads as, its properties members of their own.
+pub const OBJECT: &str = "object";
 
 /// A schema's ID: `schema:Pet`, the same in Swagger 2.0 and OpenAPI 3.x.
 pub fn schema_id(name: &str) -> String {
@@ -23,14 +26,16 @@ fn property_id(schema: &str, property: &str) -> String {
 
 /// Every named schema and its properties, and the `contains` relationships between them.
 pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
-    let named = match document.specification {
-        Specification::OpenApi3 => document.root.pointer("/components/schemas"),
-        Specification::Swagger2 => document.root.get("definitions"),
+    let at: &[&str] = match document.specification {
+        Specification::OpenApi3 => &["components", "schemas"],
+        Specification::Swagger2 => &["definitions"],
     };
+    let named = document.root.pointer(&json_pointer(at));
     let mut entities = Vec::new();
     let mut relationships = Vec::new();
     for (name, schema) in named.and_then(Value::as_object).into_iter().flatten() {
         let id = schema_id(name);
+        let schema_at = json_pointer(&[at, &[name.as_str()]].concat());
         let (properties, required) = own_properties(schema);
         let declares_properties = !properties.is_empty();
         document.take_details();
@@ -42,9 +47,9 @@ pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
         entities.push(json!({
             "id": id, "kind": "schema", "label": name, "confidence": "authoritative",
             "data": data,
-            "evidence": evidence(source),
+            "evidence": document.evidence(source, &schema_at),
         }));
-        for (property, definition) in properties {
+        for (property, (definition, declared_at)) in properties {
             let property_id = property_id(name, property);
             let mut data = json!({"signature": member(document, property, definition, required.contains(property), 1)});
             attributes::set(
@@ -54,7 +59,7 @@ pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
             entities.push(json!({
                 "id": property_id, "kind": "property", "label": property, "confidence": "authoritative",
                 "data": data,
-                "evidence": evidence(source),
+                "evidence": document.evidence(source, &format!("{schema_at}{declared_at}")),
             }));
             relationships.push(relationship("contains", &id, &property_id));
         }
@@ -65,7 +70,7 @@ pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
                     "id": value_id, "kind": "value", "label": label(value),
                     "confidence": "authoritative",
                     "data": {"signature": literal(value)},
-                    "evidence": evidence(source),
+                    "evidence": document.evidence(source, &schema_at),
                 }));
                 relationships.push(relationship("contains", &id, &value_id));
             }
@@ -95,23 +100,30 @@ fn values(schema: &Value) -> Vec<&Value> {
         .collect()
 }
 
-/// The properties a schema declares itself, by name, and those it requires:
-/// its own `properties` and those of the inline members of its `allOf`, which
-/// extend it. Members it references are other schemas, with their own.
-fn own_properties(schema: &Value) -> (BTreeMap<&str, &Value>, BTreeSet<&str>) {
+/// The properties a schema declares itself, by name, each with where it declares it (a JSON pointer from the
+/// schema: `/properties/id`, `/allOf/1/properties/id`), and those it requires: its own `properties` and those of
+/// the inline members of its `allOf`, which extend it, a later one's property replacing an earlier one's of the same
+/// name. Members it references are other schemas, with their own.
+pub fn own_properties(schema: &Value) -> (BTreeMap<&str, (&Value, String)>, BTreeSet<&str>) {
     let mut properties = BTreeMap::new();
     let mut required = BTreeSet::new();
-    let mut pending = vec![schema];
-    while let Some(part) = pending.pop() {
+    let mut pending = vec![(schema, String::new())];
+    while let Some((part, at)) = pending.pop() {
         let Some(object) = part.as_object() else { continue };
         if object.contains_key("$ref") {
             continue;
         }
         for (name, definition) in object.get("properties").and_then(Value::as_object).into_iter().flatten() {
-            properties.insert(name.as_str(), definition);
+            properties.insert(name.as_str(), (definition, format!("{at}{}", json_pointer(&["properties", name]))));
         }
         required.extend(types::required(object));
-        pending.extend(object.get("allOf").and_then(Value::as_array).into_iter().flatten().rev());
+        let members = object.get("allOf").and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
+        let members = members.iter().enumerate();
+        pending.extend(
+            members
+                .map(|(index, member)| (member, format!("{at}{}", json_pointer(&["allOf", &index.to_string()]))))
+                .rev(),
+        );
     }
     (properties, required)
 }
@@ -149,7 +161,7 @@ fn signature(document: &Document, schema: &Value, declares_properties: bool) -> 
 }
 
 /// An object schema with properties: `object(additionalProperties: false) extends Pet & (Cat | Dog)`.
-fn object_signature(document: &Document, object: &Map<String, Value>) -> String {
+pub fn object_signature(document: &Document, object: &Map<String, Value>) -> String {
     types::details(document, object);
     let mut head = types::constraints(object);
     match object.get("additionalProperties") {
@@ -159,7 +171,7 @@ fn object_signature(document: &Document, object: &Map<String, Value>) -> String 
     }
     let (mut extends, mut others) = (Vec::new(), Vec::new());
     composed(document, object, &mut extends, &mut others);
-    let mut text = format!("object{head}");
+    let mut text = format!("{OBJECT}{head}");
     if !extends.is_empty() {
         text.push_str(&format!(" extends {}", extends.join(", ")));
     }

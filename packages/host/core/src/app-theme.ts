@@ -11,6 +11,7 @@ import {
   type ThemeTokenName,
 } from '@githubnext/projections-renderer-sdk/protocol'
 import {composite, contrast, ensureContrast, formatColor, mix, parseColor, withAlpha, type Rgba} from './color.js'
+import {raisedStep, headerStep, insetStep} from './constants.js'
 
 /**
  * An app's theme, as CSS values: colors as sRGB (`#rrggbb(aa)`, `rgb()`, `rgba()`), families as plain font lists. A
@@ -41,11 +42,6 @@ export type AppThemeRules = 'contrast' | 'app'
 const black: Rgba = {r: 0, g: 0, b: 0, a: 1}
 const white: Rgba = {r: 255, g: 255, b: 255, a: 1}
 const opaque = (color: Rgba): Rgba => ({...color, a: 1})
-
-/** The contrast steps between stacked surfaces, as the token set's defaults have them. */
-const raisedStep = 1.1
-const headerStep = 1.12
-const insetStep = 1.03
 
 /**
  * Renderer theme token overrides from an app's colors, so a renderer's stage, cards, text, rules, accent, focus ring

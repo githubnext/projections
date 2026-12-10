@@ -113,25 +113,44 @@ fn an_openapi_3_document_is_its_operations_schemas_and_security_schemes() {
         signature(&base, "operation:createPets"),
         "createPets(body: NewPet (application/json, application/xml)) → 201, default: Error"
     );
-    // Path-item parameters apply to every operation under it.
+    // Path-item parameters apply to every operation under it. The operation's own parameters are members of their
+    // own, which it contains and names in its signature.
     assert_eq!(
         signature(&base, "operation:showPetById"),
-        "showPetById(path petId: string) → 200: Pet, 404: NotFound, default: Error"
+        "showPetById(petId) → 200: Pet, 404: NotFound, default: Error"
     );
-    // Without an operationId: identified by method and path, parameters by location.
+    assert_eq!(signature(&base, "operation:showPetById path petId"), "path petId: string");
+    // Without an operationId: identified by method and path. An object its body declares in place reads `{…}`, its
+    // properties members of their own.
+    let photo = "operation:POST /pets/{petId}/photo";
     assert_eq!(
-        signature(&base, "operation:POST /pets/{petId}/photo"),
-        "(path petId: string, header X-Request-ID?: string, body?: { caption?: string(maxLength: 140), file: string } (multipart/form-data)) → 204"
+        signature(&base, photo),
+        "(petId, X-Request-ID, body?: {…} (multipart/form-data)) → 204"
     );
-    // Details name where they apply: a parameter by its location and name, or a member of the body.
     assert_eq!(
-        entity(&base, "operation:POST /pets/{petId}/photo")["data"]["attributes"]
+        signature(&base, &format!("{photo} body caption")),
+        "caption?: string(maxLength: 140)"
+    );
+    assert_eq!(entity(&base, &format!("{photo} body caption"))["kind"], "property");
+    assert!(
+        base["relationships"]
             .as_array()
-            .unwrap()[1..],
-        [
-            json!({"name": "body.file format", "value": "binary", "quiet": true}),
-            json!({"name": "header X-Request-ID format", "value": "uuid", "quiet": true}),
-        ]
+            .unwrap()
+            .iter()
+            .any(|r| r["kind"] == "contains" && r["from"] == photo && r["to"] == format!("{photo} header X-Request-ID"))
+    );
+    // Details are their member's own: the operation keeps only its security.
+    assert_eq!(
+        entity(&base, photo)["data"]["attributes"],
+        json!([{"name": "security", "value": "petstore_auth(read:pets)"}])
+    );
+    assert_eq!(
+        entity(&base, &format!("{photo} body file"))["data"]["attributes"],
+        json!([{"name": "format", "value": "binary", "quiet": true}])
+    );
+    assert_eq!(
+        entity(&base, &format!("{photo} header X-Request-ID"))["data"]["attributes"],
+        json!([{"name": "format", "value": "uuid", "quiet": true}])
     );
 
     // Schemas: an object's properties are members it contains; other schemas are type expressions.
@@ -160,11 +179,13 @@ fn an_openapi_3_document_is_its_operations_schemas_and_security_schemes() {
     assert!(!base.to_string().contains("Adopt a pet"));
 
     let comparison = projections_comparator_default::compare(&base, &head, &json!({})).unwrap();
-    // An added parameter is a modified operation; a changed shared one changes only itself.
+    // An added parameter is an added member, and names itself in its operation's signature; a changed shared one
+    // changes only itself.
     assert_eq!(status(&comparison, "operation:listPets"), "modified");
+    assert_eq!(status(&comparison, "operation:listPets query status"), "added");
     assert_eq!(
         signature(&head, "operation:listPets"),
-        "listPets(limit, query status?: Status) → 200: Pet[], default: Error"
+        "listPets(limit, status) → 200: Pet[], default: Error"
     );
     assert_eq!(status(&comparison, "parameter:limit"), "modified");
     assert_eq!(status(&comparison, "operation:updatePet"), "removed");
@@ -188,11 +209,18 @@ fn a_swagger_2_document_reads_as_openapi_does() {
     let swagger = extract("swagger", "swagger.json");
     assert_eq!(swagger["metadata"]["specification"], "Swagger");
     assert_eq!(swagger["metadata"]["specificationVersion"], "2.0");
-    // Type and constraints stated on the parameter itself; collectionFormat kept.
+    // The operation's own parameters are members of their own, the signature naming them; type and
+    // constraints stated on the parameter itself, collectionFormat kept.
+    assert_eq!(signature(&swagger, "operation:Items_List"), "Items_List(page, tags) → 200: Item[]");
     assert_eq!(
-        signature(&swagger, "operation:Items_List"),
-        "Items_List(query page?: integer(minimum: 1) = 1, query tags?: string[](collectionFormat: csv)) → 200: Item[]"
+        signature(&swagger, "operation:Items_List query page"),
+        "query page?: integer(minimum: 1) = 1"
     );
+    assert_eq!(
+        signature(&swagger, "operation:Items_List query tags"),
+        "query tags?: string[](collectionFormat: csv)"
+    );
+    assert_eq!(entity(&swagger, "operation:Items_List query tags")["kind"], "parameter");
     // The body parameter is the body; a shared path parameter reads through its $ref.
     assert_eq!(
         signature(&swagger, "operation:Items_Create"),
@@ -224,11 +252,13 @@ fn a_swagger_2_document_reads_as_openapi_does() {
         signature(&swagger, "operation:Items_Delete"),
         "deprecated Items_Delete(itemId) → 204"
     );
-    // Form fields are one multipart body.
+    // Form fields are one multipart body, each a property of its own.
     assert_eq!(
         signature(&swagger, "operation:Items_SetImage"),
-        "Items_SetImage(itemId, body: { alt?: string, image: file } (multipart/form-data)) → 204"
+        "Items_SetImage(itemId, body: {…} (multipart/form-data)) → 204"
     );
+    assert_eq!(signature(&swagger, "operation:Items_SetImage body alt"), "alt?: string");
+    assert_eq!(signature(&swagger, "operation:Items_SetImage body image"), "image: file");
     // definitions are schemas, as components.schemas are.
     assert_eq!(signature(&swagger, "schema:Item location"), "location?: Location");
     assert_eq!(
@@ -615,5 +645,83 @@ fn swagger_response_headers_are_attributes_too() {
             {"name": "200 header X-Rate-Limit", "value": "integer"},
             {"name": "200 header X-Rate-Limit format", "value": "int32", "quiet": true},
         ])
+    );
+}
+
+/// The line an item's evidence cites.
+fn line(extraction: &Value, id: &str) -> Value {
+    entity(extraction, id)["evidence"][0]["location"]["line"].clone()
+}
+
+#[test]
+fn evidence_is_at_the_line_that_declares_each_item_in_yaml_and_json() {
+    let yaml = "openapi: 3.0.3\ninfo: {title: Pets, version: '1'}\npaths:\n  /pets:\n    get:\n      operationId: listPets\n      responses:\n        '200': {description: OK}\n    post:\n      responses:\n        '201': {description: Created}\ncomponents:\n  schemas:\n    Pet:\n      type: object\n      properties:\n        id: {type: string}\n    Dog:\n      allOf:\n        - $ref: '#/components/schemas/Pet'\n        - type: object\n          properties:\n            bark: {type: boolean}\n  securitySchemes:\n    key: {type: apiKey, in: header, name: X-Key}\n";
+    let (extraction, _) = projections_extractor_openapi_spec::extract_source("openapi.yaml", yaml, &[]).unwrap();
+    assert_eq!(line(&extraction, "operation:listPets"), 5);
+    assert_eq!(line(&extraction, "operation:POST /pets"), 9);
+    assert_eq!(line(&extraction, "schema:Pet"), 14);
+    assert_eq!(line(&extraction, "schema:Pet id"), 17);
+    // A property an inline `allOf` member declares is at its own key there.
+    assert_eq!(line(&extraction, "schema:Dog bark"), 23);
+    assert_eq!(line(&extraction, "security:key"), 25);
+
+    let json = "{\n  \"swagger\": \"2.0\",\n  \"info\": {\"title\": \"Items\", \"version\": \"1\"},\n  \"paths\": {\n    \"/items\": {\n      \"get\": {\"responses\": {\"200\": {\"description\": \"OK\"}}}\n    }\n  },\n  \"parameters\": {\n    \"itemId\": {\"name\": \"itemId\", \"in\": \"path\", \"required\": true, \"type\": \"string\"}\n  }\n}\n";
+    let (extraction, _) = projections_extractor_openapi_spec::extract_source("swagger.json", json, &[]).unwrap();
+    assert_eq!(line(&extraction, "operation:GET /items"), 6);
+    assert_eq!(line(&extraction, "parameter:itemId"), 10);
+}
+
+#[test]
+fn an_operation_that_only_moves_within_the_document_is_no_change() {
+    let before = "openapi: 3.0.3\ninfo: {title: Pets, version: '1'}\npaths:\n  /pets:\n    get:\n      responses:\n        '200': {description: OK}\n  /owners:\n    get:\n      responses:\n        '200': {description: OK}\n";
+    let after = "openapi: 3.0.3\ninfo: {title: Pets, version: '1'}\npaths:\n  /owners:\n    get:\n      responses:\n        '200': {description: OK}\n  /pets:\n    get:\n      responses:\n        '200': {description: OK}\n";
+    let (base, _) = projections_extractor_openapi_spec::extract_source("openapi.yaml", before, &[]).unwrap();
+    let (head, _) = projections_extractor_openapi_spec::extract_source("openapi.yaml", after, &[]).unwrap();
+    assert_eq!(line(&base, "operation:GET /pets"), 5);
+    assert_eq!(line(&head, "operation:GET /pets"), 9);
+    let comparison = projections_comparator_default::compare(&base, &head, &json!({})).unwrap();
+    assert_eq!(comparison["changes"], json!([]), "{comparison:#}");
+}
+
+/// zulip's `POST /register` answers with an object of hundreds of fields it declares in place: adding one setting is
+/// one added member, the operation unchanged, rather than a highlight inside a signature hundreds of lines long.
+#[test]
+fn a_field_added_to_a_large_inline_response_is_one_added_member() {
+    let document = |extra: bool| {
+        let mut fields: serde_json::Map<String, Value> = (0..300)
+            .map(|index| (format!("setting_{index:03}"), json!({"type": "boolean"})))
+            .collect();
+        if extra {
+            fields.insert(
+                "web_left_sidebar_topics_order".to_owned(),
+                json!({"type": "string", "enum": ["recent", "alphabetical"]}),
+            );
+        }
+        json!({
+            "openapi": "3.0.3",
+            "info": {"title": "Zulip", "version": "1"},
+            "paths": {"/register": {"post": {
+                "operationId": "register",
+                "parameters": [{"name": "apply_markdown", "in": "query", "schema": {"type": "boolean"}}],
+                "responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {
+                    "type": "object", "required": ["setting_000"], "properties": fields,
+                }}}}},
+            }}},
+        })
+    };
+    let (before, _) = projections_extractor_openapi_spec::extract(&document(false), "zulip.yaml", &[]).unwrap();
+    let (after, _) = projections_extractor_openapi_spec::extract(&document(true), "zulip.yaml", &[]).unwrap();
+    assert_eq!(signature(&before, "operation:register"), "register(apply_markdown) → 200: {…}");
+    assert_eq!(signature(&before, "operation:register 200 setting_000"), "setting_000: boolean");
+    assert_eq!(signature(&before, "operation:register 200 setting_001"), "setting_001?: boolean");
+    let comparison = projections_comparator_default::compare(&before, &after, &json!({})).unwrap();
+    // The one change: the field, added. The operation and its other fields are unchanged.
+    assert_eq!(
+        modified(&comparison),
+        ["added operation:register 200 web_left_sidebar_topics_order"]
+    );
+    assert_eq!(
+        signature(&after, "operation:register 200 web_left_sidebar_topics_order"),
+        "web_left_sidebar_topics_order?: \"recent\" | \"alphabetical\""
     );
 }

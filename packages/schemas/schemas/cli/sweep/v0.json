@@ -24,6 +24,10 @@
     },
     "projections": {"type": "array", "items": {"$ref": "#/$defs/projection"}},
     "notSwept": {"type": "array", "items": {"$ref": "#/$defs/notSwept"}},
+    "notProposed": {
+      "type": "array",
+      "items": {"$ref": "https://schemas.projections.githubnext.com/cli/explore/v0.json#/$defs/notProposed"}
+    },
     "cells": {"type": "array", "items": {"$ref": "#/$defs/cell"}},
     "notes": {"type": "array", "items": {"$ref": "#/$defs/note"}}
   },
@@ -52,7 +56,7 @@
         }
       }
     },
-    "projectionStatus": {"enum": ["ready", "trust", "failed", "timedOut"]},
+    "projectionStatus": {"enum": ["ready", "trust", "failed", "timedOut", "blocked"]},
     "projection": {
       "description": "One projection of the sweep, and its tally over the changes it sampled.",
       "type": "object",
@@ -65,7 +69,15 @@
         },
         "status": {"$ref": "#/$defs/projectionStatus"},
         "requiresTrust": {"type": "boolean"},
-        "error": {"description": "Why it was skipped or failed.", "type": "string"},
+        "error": {
+          "description": "Why it was skipped or failed; for a `blocked` projection, the first error of its extractions, or, when it has `needs`, what it needs before it can run.",
+          "type": "string"
+        },
+        "needs": {
+          "description": "The needs explore reported for a candidate. For a `blocked` one not swept (it has no tally), the unmet ones, each message saying what meets it; name it with `-p` to sweep it anyway. For one swept, all of them, which a failure may come from: its `error` says so when every extraction failed.",
+          "type": "array",
+          "items": {"$ref": "https://schemas.projections.githubnext.com/cli/explore/v0.json#/$defs/need"}
+        },
         "prepares": {
           "description": "For a projection an untrusted sweep skipped (`status` `trust`) because it runs the environment's prepare steps, which run repository code: those steps.",
           "type": "array",
@@ -150,7 +162,7 @@
           "maximum": 9007199254740991
         },
         "sampled": {
-          "description": "The changes it sampled from those `touching` it, spread across them: all of them when fewer than `--last`, none when no change touched it.",
+          "description": "The changes it sampled from those `touching` it: people's first, spread across them, and bots' only in the slots left (all of them when fewer than `--last`), none when no change touched it.",
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
@@ -218,7 +230,7 @@
           "maximum": 9007199254740991
         },
         "versionOnly": {
-          "description": "Changed, but only the versions in its definition's `presentation.versionAttributes` moved (a dependency or action bump, or a lockfile update that only moved transitive packages).",
+          "description": "Changed, but only the versions in its definition's `presentation.versionAttributes` moved (a dependency's patch or minor bump, an action bump, a lockfile update that only moved transitive packages, or a public API constant that only holds a release version). A direct dependency's major upgrade is never version-only.",
           "type": "boolean",
           "const": true
         },
@@ -237,6 +249,12 @@
           "enum": ["added", "removed", "absent"]
         },
         "error": {"type": "string"},
+        "extracted": {
+          "description": "For a failed cell, how many of its two revisions extracted: 2 when only comparing them failed. A projection whose every extraction failed (none of its cells extracted either revision) is `blocked`.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
         "reason": {
           "description": "Why a failed extractor failed, when it wrote to stderr: its own error, chosen from all of its stderr rather than the end `stderr` keeps, or the runner's reason for a timeout, cancellation or output limit.",
           "type": "string"

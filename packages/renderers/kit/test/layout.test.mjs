@@ -1641,7 +1641,20 @@ test('type roles carry their class; code is an identifier; plain Text keeps the 
     /pk-type-meta" style="font-size:var\(--projections-font-size-sm\)"/u,
   )
   assert.equal(typeRoleClass('kind'), 'pk-type-kind')
-  assert.equal(html(createElement(Code, null, 'a.b')), '<code data-projections-identifier="" class="pk-code-inline">a.b</code>')
+  // Its text breaks only between its words and separators (`BreakableText`), its runs of text joined first.
+  assert.equal(
+    html(createElement(Code, null, '-', '-body-', 2)),
+    '<code data-projections-identifier="" class="pk-code-inline"><span class="pk-breakable"><span class="pk-joined">--</span><span class="pk-wbr"></span>body-<span class="pk-wbr"></span>2</span></code>',
+  )
+  // A line break in code a parent keeps (`<pre>`) stays outside a word set whole.
+  assert.match(
+    html(createElement('pre', null, createElement(Code, null, 'longcommandname\n--flag'))),
+    /<\/span>\n<span class="pk-wbr">|<\/span>\n/u,
+  )
+  assert.equal(
+    html(createElement(Code, null, 'a.b')),
+    '<code data-projections-identifier="" class="pk-code-inline"><span class="pk-breakable">a.<span class="pk-wbr"></span>b</span></code>',
+  )
   assert.equal(
     html(createElement(Slot, {title: 'matrix.os'}, 'os')),
     '<code data-projections-identifier="" class="pk-slot" title="matrix.os">os</code>',
@@ -1649,7 +1662,7 @@ test('type roles carry their class; code is an identifier; plain Text keeps the 
   assert.equal(html(createElement(Tag, null, 'Scoped')), '<span class="pk-tag"><span class="pk-label">Scoped</span></span>')
   assert.equal(
     html(createElement(Tag, {code: true}, 'net/http')),
-    '<span class="pk-tag"><span class="pk-label" data-projections-identifier="">net/http</span></span>',
+    '<span class="pk-tag" data-projections-font="code"><span class="pk-label" data-projections-identifier="">net/http</span></span>',
   )
 })
 

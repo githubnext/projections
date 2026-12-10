@@ -1,0 +1,15 @@
+[package]
+name = "projections-tokens"
+publish = false
+description = "Estimates how many tokens a language model counts in a text, without shipping a tokenizer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde_json = "1.0"
+
+[dev-dependencies]
+sha2 = "0.10"

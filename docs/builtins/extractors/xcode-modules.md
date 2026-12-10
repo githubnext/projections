@@ -179,7 +179,7 @@ what you want to see.
 **With the CLI**, keep this graph's renderer:
 
 ```sh
-projections init <id> --language node --renderer dependencies
+projections init <id> --language swift --renderer dependencies
 ```
 
 Test changes as you go with `projections show -p <id> --trust`.

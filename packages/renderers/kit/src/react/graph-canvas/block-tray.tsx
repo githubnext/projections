@@ -7,9 +7,9 @@ import {blockPadding} from '../../layout/blocks.js'
 import {displayed} from './cards.js'
 import type {Drawing} from './drawing.js'
 import {surfaceMark} from '../../surfaces.js'
+import {captionBaseline} from '../../constants.js'
+import {isDrawn} from '../../policy/emphasis.js'
 
-/** The caption's baseline below the tray's top edge: centred in the band above the cards. */
-const captionBaseline = 24
 const changeOrder: readonly ChangeClassification[] = ['added', 'removed', 'modified', 'renamed']
 
 /** How many cards of what: `11 tools`, or `6 entities` for cards of several kinds. */
@@ -27,7 +27,7 @@ export function BlockTray({block, nodes, drawing}: {block: TransitionBlock; node
   const counts = new Map<ChangeClassification, number>()
   for (const node of members) {
     const change = classifyChange(node)
-    if (change === 'unchanged' || props.emphasis(node) <= 0.01) continue
+    if (change === 'unchanged' || !isDrawn(props.emphasis(node))) continue
     counts.set(change, (counts.get(change) ?? 0) + 1)
   }
   const changes = changeOrder.flatMap(change => {

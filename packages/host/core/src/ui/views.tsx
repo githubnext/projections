@@ -11,6 +11,7 @@ import {Badge} from './components/badge.js'
 import {Button} from './components/button.js'
 import {Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow} from './components/table.js'
 import {cn} from './lib/utils.js'
+import {viewListPageSize} from '../constants.js'
 
 /** The props of the built-in views, `TableView` and `TextView`: the rows to show, the selection and annotations. */
 export interface BuiltInViewProps {
@@ -39,8 +40,6 @@ function Marker({row, annotations, onAnnotationActivate}: {row: Row} & Pick<Buil
     <AnnotationMarker mark={mark} rowLabel={row.label} onActivate={onAnnotationActivate} className="pj:ml-1.5" />
   ) : null
 }
-
-const pageSize = 100
 
 /**
  * Text and chip colors for a change status. A change chip is its `-muted` fill painted over the raised surface (so it
@@ -84,7 +83,7 @@ const Code = ({children}: {children: ReactNode}) => <code className="pj:font-mon
 /** The host's built-in table: every entity and relationship, or every change and unchanged item. */
 export function TableView({subject, rows, total = rows.length, selectedId, onSelect, annotations, onAnnotationActivate}: BuiltInViewProps) {
   const comparing = subject.mode === 'comparison'
-  const [limit, setLimit] = useState(pageSize)
+  const [limit, setLimit] = useState(viewListPageSize)
   return (
     <div className="ph-table-view pj:flex pj:min-w-0 pj:flex-col pj:gap-4" data-view="table">
       <p role="status" className="ph-row-count pj:text-xs pj:text-muted-foreground">
@@ -197,8 +196,8 @@ export function TableView({subject, rows, total = rows.length, selectedId, onSel
             </Table>
             {items.length > shown.length && (
               <div className="pj:border-t pj:p-2">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setLimit(value => value + pageSize)}>
-                  Show {Math.min(pageSize, items.length - shown.length)} more {collection}
+                <Button type="button" variant="ghost" size="sm" onClick={() => setLimit(value => value + viewListPageSize)}>
+                  Show {Math.min(viewListPageSize, items.length - shown.length)} more {collection}
                 </Button>
               </div>
             )}

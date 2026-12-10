@@ -10,7 +10,10 @@ use super::choice::{self, Rank};
 use super::entries::{self, Export};
 use super::imports::Need;
 use super::tsconfig::{self, Tsconfig};
-use projections_extractor_catalog::candidacy::typescript_public_api::types_versions::{TypesVersions, Version};
+use projections_extractor_catalog::candidacy::typescript_public_api::{
+    self as manifest,
+    types_versions::{TypesVersions, Version},
+};
 
 /// What a package's proposal reads (`inputs`), what it still needs, how many sources its tsconfig includes, its entry
 /// points' sources, and, when it needs nothing, each subpath's sources (`subpaths`), which name it among several
@@ -224,7 +227,7 @@ fn broader(config: &Tsconfig, covered: &[&String], found: &[Sources], expanded: 
     }
     let shared = tsconfig::common_directory(&sources);
     let within = |file: &str| shared.is_empty() || file.starts_with(&format!("{shared}/"));
-    covered.iter().any(|file| choice::test(file) || !within(file)) || config.includes_directory(&entries::TOOLING)
+    covered.iter().any(|file| choice::test(file) || !within(file)) || config.includes_directory(&manifest::rules().patterns.tooling)
 }
 
 /// A configuration need, in words.

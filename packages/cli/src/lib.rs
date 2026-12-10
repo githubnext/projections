@@ -4,6 +4,7 @@ pub mod browser;
 pub mod cache;
 pub mod check;
 pub mod ci_artifacts;
+pub mod colour;
 pub mod commands;
 pub mod comparator_tests;
 pub mod definition_file;

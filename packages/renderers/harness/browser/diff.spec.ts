@@ -75,88 +75,97 @@ for (const {key} of scenarios.filter(item => renderers.has(item.directory))) {
  * text below the 8 px opening floor (`openingFloorPx`): then it opens at that
  * floor, never smaller, on the top row's first card, and pans sideways only
  * (the frame takes the content's height). At 1440, 1000 and 390 pixels wide.
+ *
+ * One test per width and scenario, each in the default budget: a test per width
+ * walked every graph and dependency-injection scenario and outgrew even
+ * `test.slow()` on CI's Linux WebKit as scenarios were added. A scenario slow
+ * enough to miss the budget alone now fails by name.
  */
 const graphDiffs = scenarios.filter(item => item.directory === 'graph' || item.directory === 'dependency-injection')
+/**
+ * One engine per form factor: Chromium at desktop size, WebKit at phone size.
+ * Decided from fixtures, so the skipped projects open no page.
+ */
+const graphDiffEngine = ({browserName, isMobile}: {browserName: string; isMobile: boolean}) =>
+  isMobile ? browserName === 'webkit' : browserName === 'chromium'
 for (const width of [1440, 1000, 390]) {
-  test(`graph diffs at ${width}px: data whole, opening fitted or at the text floor`, async ({page}, info) => {
-    test.skip(
-      !info.project.name.startsWith('chromium-desktop') && !info.project.name.startsWith('webkit-mobile'),
-      'one engine per form factor',
-    )
-    test.slow()
-    const inspector = harnessInspector()
+  test.describe(`graph diffs at ${width}px`, () => {
+    test.skip(({browserName, isMobile}) => !graphDiffEngine({browserName, isMobile}), 'one engine per form factor')
     for (const {key} of graphDiffs) {
-      const stage = await openStage(page, inspector, {scenario: key, comparisonMode: 'diff', width})
-      if ((await stage.state()).comparisonMode !== 'diff') continue
-      await stage.measure('settle')
-      const report = await stage.frame.locator('body').evaluate(() => {
-        const problems: string[] = []
-        const svgs = [...document.querySelectorAll<SVGSVGElement>('svg')]
-        for (const text of document.querySelectorAll<SVGTextElement | HTMLElement>('text, [data-entity-id] *')) {
-          if (text.children.length && !(text instanceof SVGTextElement)) continue
-          if (text.textContent.includes('…')) problems.push(`"${text.textContent.trim()}" is cut off with an ellipsis`)
-          if (
-            text instanceof HTMLElement &&
-            getComputedStyle(text).textOverflow === 'ellipsis' &&
-            text.scrollWidth > text.clientWidth + 1
-          ) {
-            problems.push(`"${text.textContent.trim()}" is clipped`)
-          }
-        }
-        // Card text stays inside its card.
-        for (const card of document.querySelectorAll<SVGGElement>('g.graph-node:not(.graph-group)')) {
-          const surface = card.querySelector<SVGRectElement>(':scope > rect.node-surface')
-          if (!surface) continue
-          const box = surface.getBBox()
-          for (const text of card.querySelectorAll<SVGTextElement>(':scope > text, :scope > g.node-text > text')) {
-            const own = text.getBBox()
-            if (own.x < box.x - 1 || own.x + own.width > box.x + box.width + 1 || own.y + own.height > box.y + box.height + 1) {
-              problems.push(`"${text.textContent}" runs past its card ${card.dataset.entityId}`)
-            }
-          }
-        }
-        // Every card is inside the opening view (the scroll container's visible area), unless it opens at the text floor.
-        const scroller = document.querySelector<HTMLElement>('[data-projections-scroll]')
-        const outside: string[] = []
-        const zoom = Number(scroller?.dataset.zoom ?? 1)
-        if (scroller && svgs.length && zoom === 1) {
-          const view = scroller.getBoundingClientRect()
-          const area = {
-            left: view.left + scroller.clientLeft,
-            top: view.top + scroller.clientTop,
-            right: view.left + scroller.clientLeft + scroller.clientWidth,
-            bottom: view.top + scroller.clientTop + scroller.clientHeight,
-          }
-          for (const card of document.querySelectorAll<SVGElement>('[data-entity-id] > rect, [data-graph-synthetic] > rect')) {
-            const box = card.getBoundingClientRect()
+      test(`${key}: data whole, opening fitted or at the text floor`, async ({page}) => {
+        const inspector = harnessInspector()
+        const stage = await openStage(page, inspector, {scenario: key, comparisonMode: 'diff', width})
+        test.skip((await stage.state()).comparisonMode !== 'diff', 'no diff mode')
+        await stage.measure('settle')
+        const report = await stage.frame.locator('body').evaluate(() => {
+          const problems: string[] = []
+          const svgs = [...document.querySelectorAll<SVGSVGElement>('svg')]
+          for (const text of document.querySelectorAll<SVGTextElement | HTMLElement>('text, [data-entity-id] *')) {
+            if (text.children.length && !(text instanceof SVGTextElement)) continue
+            if (text.textContent.includes('…')) problems.push(`"${text.textContent.trim()}" is cut off with an ellipsis`)
             if (
-              box.width > 0 &&
-              (box.left < area.left - 1 || box.top < area.top - 1 || box.right > area.right + 1 || box.bottom > area.bottom + 1)
+              text instanceof HTMLElement &&
+              getComputedStyle(text).textOverflow === 'ellipsis' &&
+              text.scrollWidth > text.clientWidth + 1
             ) {
-              outside.push(
-                card.parentElement?.getAttribute('data-entity-id') ?? card.parentElement?.getAttribute('data-graph-synthetic') ?? '?',
-              )
+              problems.push(`"${text.textContent.trim()}" is clipped`)
             }
           }
-        }
-        // At the floor: the frame takes the content's height, so the opening view pans only sideways, from the top left.
-        const floored =
-          scroller && zoom > 1
-            ? {
-                downward: scroller.scrollHeight - scroller.clientHeight,
-                top: scroller.scrollTop,
-                sideways: scroller.scrollWidth > scroller.clientWidth + 1,
+          // Card text stays inside its card.
+          for (const card of document.querySelectorAll<SVGGElement>('g.graph-node:not(.graph-group)')) {
+            const surface = card.querySelector<SVGRectElement>(':scope > rect.node-surface')
+            if (!surface) continue
+            const box = surface.getBBox()
+            for (const text of card.querySelectorAll<SVGTextElement>(':scope > text, :scope > g.node-text > text')) {
+              const own = text.getBBox()
+              if (own.x < box.x - 1 || own.x + own.width > box.x + box.width + 1 || own.y + own.height > box.y + box.height + 1) {
+                problems.push(`"${text.textContent}" runs past its card ${card.dataset.entityId}`)
               }
-            : undefined
-        return {problems: problems.slice(0, 10), outside: outside.slice(0, 5), floored}
+            }
+          }
+          // Every card is inside the opening view (the scroll container's visible area), unless it opens at the text floor.
+          const scroller = document.querySelector<HTMLElement>('[data-projections-scroll]')
+          const outside: string[] = []
+          const zoom = Number(scroller?.dataset.zoom ?? 1)
+          if (scroller && svgs.length && zoom === 1) {
+            const view = scroller.getBoundingClientRect()
+            const area = {
+              left: view.left + scroller.clientLeft,
+              top: view.top + scroller.clientTop,
+              right: view.left + scroller.clientLeft + scroller.clientWidth,
+              bottom: view.top + scroller.clientTop + scroller.clientHeight,
+            }
+            for (const card of document.querySelectorAll<SVGElement>('[data-entity-id] > rect, [data-graph-synthetic] > rect')) {
+              const box = card.getBoundingClientRect()
+              if (
+                box.width > 0 &&
+                (box.left < area.left - 1 || box.top < area.top - 1 || box.right > area.right + 1 || box.bottom > area.bottom + 1)
+              ) {
+                outside.push(
+                  card.parentElement?.getAttribute('data-entity-id') ?? card.parentElement?.getAttribute('data-graph-synthetic') ?? '?',
+                )
+              }
+            }
+          }
+          // At the floor: the frame takes the content's height, so the opening view pans only sideways, from the top left.
+          const floored =
+            scroller && zoom > 1
+              ? {
+                  downward: scroller.scrollHeight - scroller.clientHeight,
+                  top: scroller.scrollTop,
+                  sideways: scroller.scrollWidth > scroller.clientWidth + 1,
+                }
+              : undefined
+          return {problems: problems.slice(0, 10), outside: outside.slice(0, 5), floored}
+        })
+        expect(report.problems, `${key} at ${width}px`).toEqual([])
+        expect(report.outside, `${key} at ${width}px: every card in the opening view`).toEqual([])
+        if (report.floored) {
+          expect(report.floored.sideways, `${key} at ${width}px: opened at the text floor, so it is wider than the frame`).toBe(true)
+          expect(report.floored.downward, `${key} at ${width}px: the frame takes the content's height at the floor`).toBeLessThanOrEqual(1)
+          expect(report.floored.top, `${key} at ${width}px: opens at the top`).toBe(0)
+        }
       })
-      expect(report.problems, `${key} at ${width}px`).toEqual([])
-      expect(report.outside, `${key} at ${width}px: every card in the opening view`).toEqual([])
-      if (report.floored) {
-        expect(report.floored.sideways, `${key} at ${width}px: opened at the text floor, so it is wider than the frame`).toBe(true)
-        expect(report.floored.downward, `${key} at ${width}px: the frame takes the content's height at the floor`).toBeLessThanOrEqual(1)
-        expect(report.floored.top, `${key} at ${width}px: opens at the top`).toBe(0)
-      }
     }
   })
 }

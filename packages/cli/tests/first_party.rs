@@ -45,6 +45,17 @@ fn git(root: &Path, args: &[&str]) {
     assert!(status.success(), "git {args:?}");
 }
 
+/// Whether Python 3, which `python-public-api` parses with, is on PATH under one of the launchers it tries.
+fn python_toolchain() -> bool {
+    [&["python3"][..], &["python"], &["py", "-3"]].iter().any(|launcher| {
+        Command::new(launcher[0])
+            .args(&launcher[1..])
+            .args(["-c", "import sys; sys.exit(sys.version_info < (3, 9))"])
+            .output()
+            .is_ok_and(|output| output.status.success())
+    })
+}
+
 /// Whether the TypeScript extractors' toolchain is present: Node.js on PATH and
 /// the built Node helper.
 fn node_toolchain() -> bool {
@@ -83,6 +94,19 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         &root.join("go/go.mod"),
     );
     copy(&fixtures("mix-dependencies").join("phoenix-app/v2"), &root.join("mix"));
+    for file in [
+        "composer.json",
+        "composer.lock",
+        "packages/billing/composer.json",
+        "packages/catalog/composer.json",
+        "packages/search/composer.json",
+        "packages/support/composer.json",
+    ] {
+        copy(
+            &fixtures("composer-dependencies").join(format!("storefront/v2/{file}.fixture")),
+            &root.join("composer").join(file),
+        );
+    }
     copy(
         &fixtures("terraform-infrastructure").join("aws/base.plan.json"),
         &root.join("terraform/plan.json"),
@@ -105,6 +129,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
     copy(&fixtures("rails-routes").join("storefront/config"), &root.join("rails/config"));
     copy(&fixtures("ecto-schema").join("storefront/v2"), &root.join("phoenix"));
     copy(&fixtures("phoenix-routes").join("storefront/v2/lib"), &root.join("phoenix/lib"));
+    copy(&fixtures("go-orm-schema").join("forge/v2"), &root.join("go-orm"));
     copy(&fixtures("openapi-spec").join("petstore/after"), &root.join("openapi"));
     copy(&fixtures("scip-file-references").join("scip-typescript"), &root.join("scip"));
     copy(&fixtures("tetragon-policies").join("library/repo/policies"), &root.join("tetragon"));
@@ -154,6 +179,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("bundler-dependencies", json!({"lockfile": "bundler/Gemfile.lock"})),
         ("go-dependencies", json!({"module": "go"})),
         ("mix-dependencies", json!({"root": "mix"})),
+        ("composer-dependencies", json!({"root": "composer"})),
         ("terraform-infrastructure", json!({"planJsonPath": "terraform/plan.json"})),
         ("terraform-modules", json!({"include": ["terraform-modules/**/*.tf"]})),
         (
@@ -174,6 +200,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
             json!({"paths": ["phoenix/lib"], "migrations": "phoenix/priv/repo/migrations"}),
         ),
         ("phoenix-routes", json!({"router": "phoenix/lib/storefront_web/router.ex"})),
+        ("go-orm-schema", json!({"paths": ["go-orm"]})),
         ("openapi-spec", json!({"document": "openapi/openapi.yaml"})),
         ("renderer-scenarios", json!({"include": ["scenarios/**/scenarios.json"]})),
         (
@@ -203,6 +230,12 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
             json!({"commands": [{"id": "greeting", "label": "Greeting", "command": ["/bin/sh", "-c", "printf 'hello\\n'"]}]}),
         ));
     }
+    if python_toolchain() {
+        copy(&fixtures("python-public-api").join("tinyconf"), &root.join("python-api"));
+        cases.push(("python-public-api", json!({"root": "python-api"})));
+    } else {
+        eprintln!("python-public-api is not compared: it needs Python 3.9 or newer on PATH");
+    }
     if node_toolchain() {
         let opensource = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         for file in [
@@ -213,16 +246,25 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ] {
             copy(&opensource.join(file), &root.join("api").join(file));
         }
-        // The project's own TypeScript and the schemas' TypeBox, installed in the working checkout.
-        for package in ["node_modules/typescript", "node_modules/typebox"] {
+        // The compiler and project dependencies, installed from this workspace's lockfile.
+        for package in [
+            "node_modules/typescript",
+            "node_modules/typebox",
+            "node_modules/effect",
+            "node_modules/@standard-schema/spec",
+            "node_modules/fast-check",
+            "node_modules/pure-rand",
+        ] {
             copy(&opensource.join(package), &root.join(package));
         }
         cases.push((
             "typescript-public-api",
             json!({"tsconfig": "api/packages/schemas/tsconfig.json", "entrypoints": {".": "api/packages/schemas/src/index.ts"}}),
         ));
+        copy(&extractors().join("typescript-support/test/fixtures/effect"), &root.join("effects"));
+        cases.push(("effect-di", json!({"tsconfig": "effects/tsconfig.json"})));
     } else {
-        eprintln!("typescript-public-api is not compared: it needs Node.js and the built Node helper (npm run build)");
+        eprintln!("typescript-public-api and effect-di are not compared: they need Node.js and the built Node helper (npm run build)");
     }
     cases
 }
@@ -269,7 +311,8 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         .iter()
         .copied()
         .filter(|id| cfg!(unix) || !["go-public-api", "command-output"].contains(id))
-        .filter(|id| node_toolchain() || *id != "typescript-public-api")
+        .filter(|id| node_toolchain() || !["typescript-public-api", "effect-di"].contains(id))
+        .filter(|id| python_toolchain() || *id != "python-public-api")
         .collect();
     assert_eq!(covered, expected, "every built-in extractor is compared");
 

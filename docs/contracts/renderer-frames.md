@@ -116,6 +116,54 @@ handshake by sending `ready`.
   last, and an empty list says the renderer adds nothing. Kit renderers send it.
   A renderer that doesn't honor the Changes scope hides nothing, so it has no
   effect there.
+- `drawn` (required) says how much the renderer draws now, for the document,
+  `filter` and options it was last sent: `items`, what it lays out to be read on
+  its own (each card, row, group or band once, a fold or summary that stands for
+  many items counting as one, and nothing folded away, outside the Changes scope
+  or past its own limits), and `changes`, how many of those it draws as a change
+  (in an added, removed or modified style, presenting changes folded into them,
+  or joined by a changed relationship it draws), at most `items`. Both are
+  non-negative integers. Relationships aren't counted: they are read with what
+  they join. Send it before the `rendered` that acknowledges the paint it
+  measures, so a host that reads it once a paint is acknowledged reads that
+  paint's; each report replaces the last, and a new document clears it. It is
+  how hosts and tools judge whether a picture can be read: `projections adopt`
+  bookmarks a change whose comparison changed hundreds of items when its picture
+  draws few enough changes. Hosts never count what is on the page instead. A
+  renderer must send it for every document it presents, before the first
+  `rendered` of that document: one that acknowledges a paint without having sent
+  `drawn` for that document breaks the contract. Hosts show that as a renderer
+  diagnostic beside the picture (`paneDiagnostics`), the renderer checks fail it
+  (`drawn-reported`), and tools fall back to the comparison's own counts, naming
+  the breach. Kit renderers send it automatically: the kit's cards, table rows,
+  groups that present an item, folds, grids and graph canvas each report what
+  they draw, and a renderer reports anything else it lays out with
+  `useDrawnPart` or `useDrawnItem`. A picture that draws nothing (an empty or
+  absent revision) sends `{items: 0, changes: 0}`. Hosts before it (Projections
+  0.3.6 and earlier) drop it as an unknown message, so a renderer can send it to
+  any host.
+- `details` gives the renderer's own presentation of a selected item, for the
+  host's details of it (its detail card and docked details) instead of the
+  item's raw `data`: `id`, the selection ID it describes, and `sections`
+  `[{title?, items}]`, each item a `passage {text, before?}` (protocol prose; a
+  `before` that differs is Before's wording, which hosts show as a word diff), a
+  `line {text, change?, before?}` (consecutive lines are one list; `change` is
+  `added`, `removed` or `modified`, and only a modified line has `before`, its
+  old wording) or a `field {label, value, font?, change?, before?}` (a named
+  value, `font` `text` or `code`). At most `rendererLimits.detailsSections`
+  sections of `detailsItems` items, titles and labels up to `detailsLabel`
+  characters and text up to `textLength`. Hosts drop an item of a `type` they
+  don't know, keeping the rest; anything else invalid refuses the message. Each
+  report replaces the last, and a new document clears it; hosts show it only
+  while its `id` is selected (in two-pane modes, the after pane's), lead their
+  details with it in their own design, and keep the raw fields a disclosure
+  away. No sections says the renderer has nothing of its own for the item, and
+  the host shows its own details. Send it for the selection whenever the
+  selection, the document or the options change what it says; the SDK's
+  `client.details` cuts text to its limits and drops items past what fits one
+  message, and kit renderers send it from `details` in their mount options.
+  Hosts before it (Projections 0.3.6 and earlier) drop it as an unknown message,
+  so a renderer can send it to any host.
 - `height` reports the content height in `px`.
 - `steps` reports `ends` (increasing progress stops where the host can pause)
   and optional `slots` (the number of step slots the presentation spans, used to

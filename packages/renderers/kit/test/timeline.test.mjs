@@ -5,12 +5,14 @@ import {
   compileTimeline,
   createGraphTransition,
   createStagedTimeline,
+  current,
   DirectionLatch,
   scheduleSteps,
   stepEnds,
   stepHoldShare,
   stepHolds,
   stepProgress,
+  present,
   timelineSlots,
 } from '../dist/index.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
@@ -482,4 +484,25 @@ test('compiled windows with reading leads never overlap, keep one hold between t
     }
     if (count) assert.ok(schedule[0].time - schedule[0].radius >= schedule[0].hold - 1e-12)
   }
+})
+
+test('present lists a row only where it exists, while current keeps a fading row drawn on both sides', async () => {
+  const {before, after} = build(star)(1, 1)
+  const model = comparisonModel(before, after, await compare(before, after))
+  const timeline = createStagedTimeline(model, scheduleSteps(model))
+  const rows = model.entities.filter(row => ['old0', 'new0', 'keep'].includes(row.id))
+  // What a card's list without a fade shows at a point: the rows that exist there.
+  const listed = progress =>
+    rows
+      .map(row => present(row, timeline.local(row.id, progress)))
+      .filter(Boolean)
+      .map(version => version.id)
+      .toSorted()
+  assert.deepEqual(listed(0), ['keep', 'old0'])
+  assert.deepEqual(listed(1), ['keep', 'new0'])
+  // An entity card that fades keeps its added row's After, and its removed row's Before, at either endpoint.
+  const added = rows.find(row => row.id === 'new0')
+  const removed = rows.find(row => row.id === 'old0')
+  assert.equal(current(added, 0).id, 'new0')
+  assert.equal(current(removed, 1).id, 'old0')
 })

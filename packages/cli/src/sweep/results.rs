@@ -1,5 +1,5 @@
 //! The latest sweep's results, kept so `adopt` needn't sweep the same changes
-//! again for its bookmarks.
+//! again for its bookmarks, and knows which candidates it found blocked.
 //!
 //! `explore --sweep` keeps, per repository, a summary of each cell it found:
 //! each pure projection's definition digest and, for every change it extracted
@@ -34,18 +34,34 @@ pub const MAX_BYTES: usize = 16 * 1024 * 1024;
 
 const FORMAT: &str = "projections.sweep-results";
 
-/// The version of the CLI that keeps and reuses results.
+/// The version of the CLI that keeps and reuses results: the one it reports, so a development build (which names its
+/// commit) never reuses another build's.
 pub fn cli_version() -> &'static str {
-    env!("CARGO_PKG_VERSION")
+    crate::VERSION
 }
 
 /// A sweep's kept results.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default)]
 pub struct Results {
     /// The CLI version that swept them.
     pub cli_version: String,
     /// Each projection's digest and its cells, by ID.
     pub projections: BTreeMap<String, Kept>,
+    /// The projections, pure or not, whose every extraction failed when last swept, with their first errors, by the
+    /// project (its directory in the repository) they belong to and their ID: `adopt` skips them ([`super::blocked`])
+    /// until a sweep of that project finds otherwise. The file is the repository's, so another project's ID is another
+    /// candidate.
+    pub blocked: BTreeMap<String, BTreeMap<String, String>>,
+    /// The projections the sweep these were just made from tried, whose `blocked` entries replace older ones. Never
+    /// written to the file.
+    pub swept: std::collections::BTreeSet<String>,
+}
+
+/// Results are the same when what the file keeps is: which projections a sweep just tried isn't kept.
+impl PartialEq for Results {
+    fn eq(&self, other: &Self) -> bool {
+        (&self.cli_version, &self.projections, &self.blocked) == (&other.cli_version, &other.projections, &other.blocked)
+    }
 }
 
 /// One projection's kept results.
@@ -120,9 +136,19 @@ impl Results {
                 kept.cells.insert(change_key(before, after), cell.clone());
             }
         }
+        let swept: std::collections::BTreeSet<String> = cells
+            .iter()
+            .filter_map(|cell| cell["projection"].as_str().map(str::to_owned))
+            .collect();
+        let ids: Vec<String> = swept.iter().cloned().collect();
         Self {
             cli_version: cli_version().to_owned(),
             projections,
+            blocked: BTreeMap::from([(
+                crate::project::prefix().to_owned(),
+                super::blocked::of(&ids, cells).into_iter().collect(),
+            )]),
+            swept,
         }
     }
 
@@ -145,6 +171,12 @@ impl Results {
             }
             self.projections.insert(id, kept);
         }
+        for (project, blocked) in newer.blocked {
+            let mine = self.blocked.entry(project).or_default();
+            mine.retain(|id, _| !newer.swept.contains(id));
+            mine.extend(blocked);
+        }
+        self.blocked.retain(|_, blocked| !blocked.is_empty());
         self
     }
 
@@ -178,7 +210,7 @@ impl Results {
                 )
             })
             .collect();
-        json!({"format": FORMAT, "version": 0, "cliVersion": self.cli_version, "projections": projections})
+        json!({"format": FORMAT, "version": 0, "cliVersion": self.cli_version, "projections": projections, "blocked": self.blocked})
     }
 
     fn from_json(value: &Value) -> Option<Self> {
@@ -200,9 +232,26 @@ impl Results {
                 },
             );
         }
+        // Older files have none.
+        let blocked = value["blocked"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(project, blocked)| {
+                let blocked = blocked.as_object().into_iter().flatten();
+                (
+                    project.clone(),
+                    blocked
+                        .filter_map(|(id, error)| Some((id.clone(), error.as_str()?.to_owned())))
+                        .collect(),
+                )
+            })
+            .collect();
         Some(Self {
             cli_version: value["cliVersion"].as_str()?.to_owned(),
             projections,
+            blocked,
+            swept: std::collections::BTreeSet::new(),
         })
     }
 }
@@ -301,4 +350,11 @@ pub fn notes(reuse: &[Reuse], results: Option<&Results>) -> Vec<String> {
         });
     }
     notes
+}
+
+impl Results {
+    /// The candidates of this project (`crate::project::prefix`) found blocked, with their first errors.
+    pub fn blocked_here(&self) -> BTreeMap<String, String> {
+        self.blocked.get(crate::project::prefix()).cloned().unwrap_or_default()
+    }
 }

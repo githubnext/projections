@@ -47,7 +47,8 @@
         "properties": {
           "id": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
           "projection": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
-          "change": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/change"}
+          "change": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/change"},
+          "drawn": {"$ref": "#/$defs/drawn"}
         }
       }
     },
@@ -63,6 +64,26 @@
       "description": "How adopt chose bookmarks: the range it swept, the latest `explore --sweep` results it reused (and which projections it swept again, and why), or why a projection has no bookmarks.",
       "type": "string"
     },
+    "drawn": {
+      "description": "What the picture draws, as its renderer reported it when adopt drew the change to measure it. Absent when it was judged by its changed items instead: it changed few enough, its renderer does not say, or nothing could draw it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "changes"],
+      "properties": {
+        "items": {
+          "description": "What the picture lays out to be read on its own (each card, row, group or band once, a fold counting as one), after its folds and the Changes scope.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "changes": {
+          "description": "Of `items`, those drawn as a change.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    },
     "skipped": {
       "type": "object",
       "additionalProperties": false,
@@ -71,8 +92,9 @@
         "projection": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
         "change": {"$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/change"},
         "changes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "drawn": {"$ref": "#/$defs/drawn"},
         "reason": {
-          "description": "Which bound it exceeds: more changed items than adopt bookmarks, more steps than `rendererLimits.steps`, or more drawn items than `rendererLimits.filterIds`.",
+          "description": "Which bound it exceeds: more changes than a readable picture draws (those its picture draws, `drawn`, else the items its comparison changed), more steps than `rendererLimits.steps`, or more items than `rendererLimits.filterIds`.",
           "enum": ["changes", "steps", "items"]
         },
         "message": {"type": "string"}

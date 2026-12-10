@@ -1,0 +1,56 @@
+// The card insets page's script (card-insets.spec.ts bundles it): one kit card for each way a card can end, in a single
+// extraction (`Comparing` false), so none reserves a status band, given a change or not.
+import {createElement as h, type ReactNode} from 'react'
+import {flushSync} from 'react-dom'
+import {createRoot} from 'react-dom/client'
+import {cardInsets, type CardInsets} from '@githubnext/projections-renderer-testing'
+import {Chip} from '../src/react/chip.js'
+import {Chips} from '../src/react/chips.js'
+import {Fact, Facts, ValueList} from '../src/react/facts.js'
+import {Field, Fields} from '../src/react/fields.js'
+import {CardGrid, ContentView, EntityCard, RelationshipItem, RelationshipList, Stack} from '../src/react/layout-components.js'
+import {Comparing} from '../src/react/shell/frame.js'
+import {Text} from '../src/react/type.js'
+import '../react.css'
+
+declare global {
+  var cardInsets: () => CardInsets[]
+}
+
+const noop = () => undefined
+const unchanged = {status: 'unchanged' as const}
+const card = (id: string, children?: ReactNode) =>
+  h(EntityCard, {key: id, id, label: id, kind: 'Clause', selected: false, onSelect: noop, change: unchanged, children})
+const relationship = (id: string, children: ReactNode) => h(RelationshipItem, {key: id, id, selected: false, onSelect: noop, children})
+
+const cards = [
+  card('no-body'),
+  card('facts', h(Facts, {children: h(Fact, {label: 'Not covered', children: 'credentials or secret stores'})})),
+  card('fields', h(Fields, {children: h(Field, {name: 'timeout', children: '30m'})})),
+  card('value-list', h(ValueList, {label: 'Parameters', layout: 'stack', items: [{key: 'a', label: 'address review feedback'}]})),
+  card('chips', h(Chips, {label: 'Tools', children: h(Chip, {label: 'git'})})),
+  card('relationships', h(RelationshipList, {label: 'Uses', children: relationship('uses:a', 'a plain relationship')})),
+  card(
+    'relationship-lines',
+    h(RelationshipList, {
+      label: 'Graders',
+      children: relationship(
+        'grader:a',
+        h(Stack, {
+          gap: 1,
+          children: [
+            h(Text, {key: 'name', variant: 'value', children: 'A grader'}),
+            h(Text, {key: 'note', variant: 'meta', children: 'required'}),
+          ],
+        }),
+      ),
+    }),
+  ),
+]
+
+const container = document.getElementById('root')
+if (!container) throw new Error('The page has no #root')
+flushSync(() =>
+  createRoot(container).render(h(Comparing, {value: false}, h('div', {className: 'pk'}, h(ContentView, null, h(CardGrid, null, cards))))),
+)
+globalThis.cardInsets = cardInsets

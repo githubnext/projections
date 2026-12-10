@@ -12,7 +12,7 @@ use clap::Args;
 use serde_json::{Value, json};
 
 use super::image::{Png, draw, draw_with, ready_to_draw, renderer_revision};
-use super::{Definition, Execution, batch_failed, install_cancellation, install_cancellation_for, output, present, reported};
+use super::{Definition, Execution, batch_failed, install_cancellation, install_cancellation_for, output, present, reported, write_sarif};
 use crate::{
     artifact, help_text, render,
     runtime::{DefinitionSource, Runner},
@@ -48,6 +48,9 @@ pub struct Show {
     /// Apply the definition and component code from this revision, so extractions of several revisions compare
     #[arg(long, value_name = "REVISION")]
     pub definition_revision: Option<String>,
+    /// With --all, also write the structural verification of every projection with rules to a new FILE as SARIF 2.1.0, as projections enforce --sarif does
+    #[arg(long, value_name = "FILE", requires = "all")]
+    pub sarif: Option<PathBuf>,
     /// Present a saved extraction or comparison document instead of running extractors; with -p, an extractor's raw output, which the working tree's definition of that projection normalizes, digests and validates
     #[arg(long, value_name = "FILE", conflicts_with_all = ["revision", "all", "definition_revision", "container_image"])]
     pub from: Option<PathBuf>,
@@ -131,11 +134,13 @@ pub(super) fn projection(runner: &Runner, named: Option<String>, reference: &str
 /// The runner, trying the built-in definition `projections explore` proposes for `named` when neither the working tree
 /// nor any of `references` (the revisions the command reads) defines it, as a sweep and the viewer do, so a candidate
 /// can be shown before it is adopted; and a notice saying so. Without a working tree (a bare repository) explore
-/// proposes nothing, so the runner is unchanged.
+/// proposes nothing, so the runner is unchanged. A working tree's definition file of `named` that isn't valid is an
+/// error, never a reason to try the candidate ([`Runner::require_definition_file_valid`]).
 fn with_candidate(runner: Runner, named: Option<&str>, references: &[&str]) -> Result<(Runner, Option<String>)> {
     let Some(id) = named else {
         return Ok((runner, None));
     };
+    runner.require_definition_file_valid(id)?;
     let defines = |reference: &str| {
         runner
             .discover(reference)
@@ -217,7 +222,10 @@ pub async fn show(directory: &Path, args: Show) -> Result<()> {
     let (runner, candidate) = with_candidate(args.execution.runner(directory)?, args.projection.as_deref(), &references)?;
     install_cancellation(&runner)?;
     if args.all {
-        let value = runner.show_all(reference, &[])?;
+        let (value, rules) = runner.show_all_with_rules(reference, &[])?;
+        if let Some(path) = &args.sarif {
+            write_sarif(path, &super::enforce::batch_sarif(&value, &rules))?;
+        }
         present(&value, &args.format, || render::batch(&value), &[])?;
         return batch_failed(&value);
     }

@@ -183,3 +183,35 @@ test('details="none" leaves the selection to the embedder', async ({page}) => {
   await expect(output(page, 'Host selection')).toHaveText('payments')
   await expect(card(page)).toHaveCount(0)
 })
+
+test("a renderer's own details of the selection lead its card, the raw fields a disclosure away", async ({page}) => {
+  await open(page, 'renderer=hostile&probe=details&before=v1&after=v3&mode=side-by-side')
+  await expect(output(page, 'Host selection')).toHaveText('payments')
+  const own = card(page).locator('[data-renderer-details]')
+  // The invalid report is dropped; the valid one is drawn in the host's design, sections titled.
+  await expect(own.getByRole('heading')).toHaveText(['Policy', 'Settings'])
+  expect(await own.locator('.ph-detail-line').evaluateAll(lines => lines.map(line => line.getAttribute('data-change') ?? 'same'))).toEqual([
+    'same',
+    'modified',
+    'added',
+    'removed',
+  ])
+  await expect(own.locator('.ph-detail-line[data-change="modified"] ins code')).toHaveText(/\$500$/u)
+  await expect(own.locator('.ph-detail-passage ins')).toHaveText(/declined/u)
+  await expect(own.locator('.ph-detail-passage code').first()).toHaveText('fail()')
+  await expect(own.locator('.ph-detail-field ins')).toHaveText(/now 3$/u)
+  await expect(card(page)).not.toContainText('Broken')
+  // The card's raw fields are still there, closed: still selectable once opened.
+  const all = card(page).locator('.ph-all-fields')
+  await expect(all.locator('summary')).toHaveText(/^All fields \(\d+\)$/u)
+  await expect(card(page).locator('[data-property-path="/retries"]')).toBeHidden()
+  await all.locator('summary').click()
+  await expect(card(page).locator('[data-property-path="/retries"]')).toBeVisible()
+
+  // An item the renderer has nothing of its own for keeps the host's card.
+  await showAs(page, 'Table')
+  await page.locator('.ph-table-view').getByRole('button', {name: 'Checkout', exact: true}).click()
+  await expect(card(page).getByRole('heading', {name: 'Checkout', level: 3})).toBeVisible()
+  await expect(card(page).locator('[data-renderer-details]')).toHaveCount(0)
+  await expect(card(page).locator('.ph-all-fields')).toHaveCount(0)
+})

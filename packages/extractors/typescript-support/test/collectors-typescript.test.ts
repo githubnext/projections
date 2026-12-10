@@ -4,9 +4,16 @@ import path from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import {test, type TestContext} from 'node:test'
-import {collectTypeScript, installToolchain, type HelperContext, canonicalize, compareExtractions, modifiedLabels} from './support.ts'
+import {
+  type HelperFailure,
+  collectTypeScript,
+  installToolchain,
+  type HelperContext,
+  canonicalize,
+  compareExtractions,
+  modifiedLabels,
+} from './support.ts'
 import type {WorkerExtractorId} from '../src/ids.js'
-import {inRange} from '../src/typescript/versions.ts'
 import type {Entity, Extraction, Json} from '../src/types.js'
 type Repository = HelperContext['input']['repository']
 /** A fixture's invocation, its repository on disk at `root`. */
@@ -231,6 +238,29 @@ test('signatures write members as their declarations do: `boolean`, function typ
     assert.equal(signature('Mixed'), 'type Mixed = [boolean, ...(number | string)[]]')
   }
 })
+test("a constant whose type is a literal states its value; any other variable doesn't", async t => {
+  const context = await fixture(
+    t,
+    {
+      'index.ts': [
+        "export const VERSION = '1.2.3';",
+        'export const RETRIES = 3;',
+        'export let mutable = 1;',
+        "export const options = {mode: 'fast'};",
+      ].join('\n'),
+    },
+    'typescript-public-api',
+  )
+  const state = await collectTypeScript(context)
+  const value = (label: string): Json | undefined => {
+    const contract = state.entities.find(node => node.label === label)?.data?.contract
+    return typeof contract === 'object' && contract !== null && !Array.isArray(contract) ? contract.value : undefined
+  }
+  assert.equal(value('VERSION'), '"1.2.3"')
+  assert.equal(value('RETRIES'), '3')
+  assert.equal(value('mutable'), undefined)
+  assert.equal(value('options'), undefined)
+})
 test('an enum is written by its name wherever it is used, and by its values where it is declared', async t => {
   const source = (members: string) => `export enum AssetOrder { ${members} }
     export enum Level { Low, High }
@@ -259,7 +289,9 @@ test('an enum is written by its name wherever it is used, and by its values wher
   assert.equal(signature('one'), 'one?: AssetOrder.Asc')
   assert.equal(signature('partial'), 'partial: AssetOrder.Asc | null')
   assert.equal(signature('quoted'), 'quoted?: (typeof Quoted)["a-b"]')
-  assert.equal(signature('AssetOrder'), 'AssetOrder: { Asc: "asc"; Desc: "desc" }')
+  // An exported enum is written as it is declared.
+  assert.equal(signature('AssetOrder'), 'enum AssetOrder { Asc = "asc", Desc = "desc" }')
+  assert.equal(signature('Quoted'), 'enum Quoted { "a-b" = "a", B = "b" }')
   // An unexported enum has no declaration of its own in the API: its values, where it is used, are its record.
   assert.equal(signature('hidden'), 'hidden?: "one" | "two"')
   // A member added to an exported enum changes the enum alone, never the declarations that use it.
@@ -286,6 +318,40 @@ test('an enum is written by its name wherever it is used, and by its values wher
     'either: Only | null',
   )
   assert.deepEqual([...modifiedLabels(await compareExtractions(one, two), two)], ['Only'])
+})
+test('an enum is written as its declaration is: keywords, members in source order and their values', async t => {
+  const state = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': `export enum ServerFeatureLevel { FeatureLevel = 1, Passkeys = 2, SyncPendingReset = 3, AlbumPinning = 4 }
+          export const enum Direction { Up = 'up', Down = 'down' }
+          export declare enum Ambient { Zero, One }
+          export enum Computed { A = 1 << 2, B = A | 1, C = 'x'.length, D = -1 }
+          export enum Merged { First }
+          export enum Merged { Second = 2 }
+          export enum Empty {}`,
+      },
+      'typescript-public-api',
+    ),
+  )
+  const signature = (label: string): string =>
+    stringData(
+      state.entities.find(node => node.label === label),
+      'signature',
+    )
+  // No reverse-map index signature: `enum` says numeric members map back to their names.
+  assert.equal(
+    signature('ServerFeatureLevel'),
+    'enum ServerFeatureLevel { FeatureLevel = 1, Passkeys = 2, SyncPendingReset = 3, AlbumPinning = 4 }',
+  )
+  assert.equal(signature('Direction'), 'const enum Direction { Up = "up", Down = "down" }')
+  // An ambient enum's members without initializers have no constant value: they read as the source writes them.
+  assert.equal(signature('Ambient'), 'declare enum Ambient { Zero, One }')
+  // Values as the compiler evaluates them; one that isn't constant has none, as in a declaration file.
+  assert.equal(signature('Computed'), 'enum Computed { A = 4, B = 5, C, D = -1 }')
+  assert.equal(signature('Merged'), 'enum Merged { First = 0, Second = 2 }')
+  assert.equal(signature('Empty'), 'enum Empty {}')
 })
 test('an indexed access through a named type is written as it is, so a change at another key leaves its users alone', async t => {
   const source = (mqtt: string) => `interface Tcp { host: string }
@@ -640,6 +706,61 @@ test("another package's declared types are named, and unexported ones expand onl
     'log(level: Level): void',
   )
 })
+test('a type is written as the source names it: aliases by name at any depth, default type arguments left out', async t => {
+  const react = `export = React; export as namespace React;
+    declare namespace React {
+      type ReactNode = string | number | boolean | null | undefined | ReactElement;
+      type JSXElementConstructor<P> = ((props: P) => ReactNode | Promise<ReactNode>) | (new (props: P) => Component<any, any>);
+      class Component<P, S> { props: P; state: S }
+      interface ReactElement<P = unknown, T extends string | JSXElementConstructor<any> = string | JSXElementConstructor<any>> { type: T; props: P }
+      interface Pair<A, B = A> { a: A; b: B }
+    }`
+  const state = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'node_modules/@types/react/package.json': JSON.stringify({name: '@types/react', types: 'index.d.ts'}),
+        'node_modules/@types/react/index.d.ts': react,
+        'index.ts': `import type * as React from 'react'
+          export function WithComponentProps({ children }: { children: React.ReactElement }): void {}
+          export function explicit(element: React.ReactElement<{ id: string }>): void {}
+          export function pair(same: React.Pair<string>, other: React.Pair<string, number>): void {}
+          export interface Manifest { errorElement?: React.ReactElement; kind?: React.JSXElementConstructor<any> | string }
+          export interface Link<A, B = A> { same: Link<string, A>; twice: Link<A, A> }
+          export interface Boxed<A, C = Array<A>> { own: Boxed<string>; other: Boxed<A, Array<string>> }
+          export interface Merged<T> { value: T }
+          export interface Merged<T = string> { extra?: T }
+          export function merged(box: Merged): void {}
+          type Truthy = true | string
+          type Countable = true | number
+          export type Either = Truthy | Countable`,
+      },
+      'typescript-public-api',
+    ),
+  )
+  const signature = (label: string): string =>
+    stringData(
+      state.entities.find(node => node.label === label),
+      'signature',
+    )
+  assert.equal(signature('WithComponentProps'), 'WithComponentProps({ children }: { children: ReactElement }): void')
+  // An argument other than its default stays, and so does one equal to an earlier parameter's its default names.
+  assert.equal(signature('explicit'), 'explicit(element: ReactElement<{ id: string }>): void')
+  assert.equal(signature('pair'), 'pair(same: Pair<string>, other: Pair<string, number>): void')
+  // Inside the declaration, its own parameter isn't the default an earlier argument gives it.
+  assert.equal(signature('same'), 'same: Link<string, A>')
+  assert.equal(signature('twice'), 'twice: Link<A>')
+  // A default computed from the parameters (`Array<A>`) is kept, since its arguments can't be told from it.
+  assert.equal(signature('own'), 'own: Boxed<string, Array<string>>')
+  assert.equal(signature('other'), 'other: Boxed<A, Array<string>>')
+  // A default a later merged declaration gives is a default too.
+  assert.equal(signature('merged'), 'merged(box: Merged): void')
+  // Overlapping unexported aliases give a shared constituent once: `true` twice isn't `boolean`.
+  assert.equal(signature('Either'), 'type Either = number | string | true')
+  assert.equal(signature('errorElement'), 'errorElement?: ReactElement')
+  // A union an alias names stays named inside another union, rather than being spread into its signatures.
+  assert.equal(signature('kind'), 'kind?: JSXElementConstructor<any> | string')
+})
 test('conditional package exports, wildcard subpaths and types are explicit stable entrypoints', async t => {
   const context = await fixture(
     t,
@@ -778,7 +899,8 @@ test('unbuilt output entry points map back to source through the tsconfig layout
     }),
     ['. main'],
   )
-  // Nothing maps it: the error says it is build output and how to name the source.
+  // Nothing maps it: the error says it is build output and how to name the source, in its failure report too, so the
+  // runner names it rather than only the helper's exit status.
   await assert.rejects(
     collectTypeScript(
       await fixture(
@@ -791,7 +913,13 @@ test('unbuilt output entry points map back to source through the tsconfig layout
         'typescript-public-api',
       ),
     ),
-    /\x60dist\/index\.d\.mts\x60 for \x60library\x60 \(\x60\.\x60\) is build output.*\{"\.": "src\/index\.ts"\}/u,
+    (error: HelperFailure) => {
+      const buildOutput = /\x60dist\/index\.d\.mts\x60 for \x60library\x60 \(\x60\.\x60\) is build output.*\{"\.": "src\/index\.ts"\}/u
+      assert.match(error.message, buildOutput)
+      assert.ok(error.report, 'a failure report')
+      assert.match(error.report.failure.summary, buildOutput)
+      return true
+    },
   )
 })
 test('a wildcard export skips files that are not modules, such as an ambient global.d.ts', async t => {
@@ -1215,6 +1343,152 @@ test('tsconfig default ambient type discovery respects installed @types packages
   )
   context.files = context.files.filter(file => !file.startsWith('node_modules/'))
   assert.match(stringData((await collectTypeScript(context)).entities[0], 'signature'), /value: number/u)
+})
+test('a program scoped to entry points keeps the ambient type packages its tsconfig loads', async t => {
+  // As trpc's before #8118: `types` leaves out the global package, which a test file the tsconfig includes loads.
+  const context = await fixture(
+    t,
+    {
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: {strict: true, module: 'ESNext', moduleResolution: 'Bundler', skipLibCheck: true, types: []},
+        include: ['src'],
+      }),
+      'src/index.ts': 'export function open(): FixtureDisposable { return {dispose() {}} }\nexport interface Options { path: string }',
+      'src/index.test.ts': '/// <reference types="fixture-node" />\nimport "fixture-augment"\nexport {}',
+      'node_modules/@types/fixture-node/package.json': '{"name":"@types/fixture-node","types":"index.d.ts"}',
+      'node_modules/@types/fixture-node/index.d.ts': 'interface FixtureDisposable { dispose(): void }',
+      // A module only a test imports, which augments the API's own types: not a global, so it is left out.
+      'node_modules/fixture-augment/package.json': '{"name":"fixture-augment","types":"index.d.ts"}',
+      'node_modules/fixture-augment/index.d.ts': 'declare module "../../src/index" { interface Options { injected: true } }\nexport {}',
+    },
+    'typescript-public-api',
+    {tsconfig: 'tsconfig.json', entrypoints: {'.': 'src/index.ts'}},
+  )
+  context.files = context.files.filter(file => !file.startsWith('node_modules/'))
+  const state = await collectTypeScript(context)
+  assert.equal(
+    stringData(
+      state.entities.find(node => node.label === 'open'),
+      'signature',
+    ),
+    'open(): FixtureDisposable',
+  )
+  // Its globals add no declarations to the API, which only entry points give, and a test-only augmentation adds none.
+  assert.deepEqual(
+    state.entities.map(node => node.label),
+    ['Options', 'path', 'open'],
+  )
+})
+test('an ambient type package a narrowed program keeps is no API package, even when the root manifest shares a name', async t => {
+  // A monorepo whose root manifest has its main workspace package's name: the installed `@types` package the narrowed
+  // program keeps as a root sits under `node_modules`, which only the root manifest's directory contains.
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: '@acme/core', private: true}),
+      'packages/core/package.json': JSON.stringify({name: '@acme/core', types: './index.ts'}),
+      'packages/core/tsconfig.json': JSON.stringify({
+        compilerOptions: {strict: true, module: 'ESNext', moduleResolution: 'Bundler', skipLibCheck: true, types: ['fixture-node']},
+        include: ['.'],
+      }),
+      'packages/core/index.ts': 'export function open(): FixtureDisposable { return {dispose() {}} }',
+      'node_modules/@types/fixture-node/package.json': '{"name":"@types/fixture-node","types":"index.d.ts"}',
+      'node_modules/@types/fixture-node/index.d.ts': 'interface FixtureDisposable { dispose(): void }',
+    },
+    'typescript-public-api',
+    {tsconfig: 'packages/core/tsconfig.json', entrypoints: {'.': 'packages/core/index.ts'}},
+  )
+  context.files = context.files.filter(file => !file.startsWith('node_modules/'))
+  const state = await collectTypeScript(context)
+  assert.deepEqual(
+    state.entities.map(node => node.label),
+    ['open'],
+  )
+})
+test("`--only` reads one of a group's tsconfigs with the entry points it owns in the group", async t => {
+  const options = {compilerOptions: {strict: true, module: 'ESNext', moduleResolution: 'Bundler', skipLibCheck: true, types: []}}
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'workspace', private: true}),
+      'packages/a/package.json': JSON.stringify({name: '@acme/a', types: './index.ts'}),
+      'packages/a/tsconfig.json': JSON.stringify({...options, include: ['.']}),
+      'packages/a/index.ts': 'export const alpha = 1',
+      'packages/b/package.json': JSON.stringify({name: '@acme/b', types: './index.ts'}),
+      'packages/b/tsconfig.json': JSON.stringify({...options, include: ['.']}),
+      'packages/b/index.ts': 'export const beta = 2',
+      'packages/c/package.json': JSON.stringify({name: '@acme/c', types: './index.ts'}),
+      'packages/c/tsconfig.json': JSON.stringify({...options, include: ['.']}),
+      'packages/c/index.ts': 'export const gamma = 3',
+    },
+    'typescript-public-api',
+    {
+      tsconfigs: ['packages/a/tsconfig.json', 'packages/b/tsconfig.json', 'packages/c/tsconfig.json'],
+      // Each package's map, as explore writes them.
+      entrypoints: [{'.': 'packages/a/index.ts'}, {'.': './packages/b/index.ts'}],
+    },
+  )
+  const labels = async (only?: string) => (await collectTypeScript({...context, only})).entities.map(entity => entity.label)
+  assert.deepEqual(await labels(), ['alpha', 'beta'])
+  assert.deepEqual(await labels('packages/a/tsconfig.json'), ['alpha'])
+  assert.deepEqual(await labels('packages/b/tsconfig.json'), ['beta'])
+  // A tsconfig the entry points don't reach adds nothing, as in the group.
+  assert.deepEqual(await labels('packages/c/tsconfig.json'), [])
+  await assert.rejects(collectTypeScript({...context, only: 'packages/d/tsconfig.json'}), /is not one of the definition's/u)
+  // Read alone, it names the packages it read.
+  assert.deepEqual((await collectTypeScript({...context, only: 'packages/a/tsconfig.json'})).metadata?.packages, [
+    {name: '@acme/a', directory: 'packages/a'},
+  ])
+  // Entry points no package manifest holds are the repository root's API, read alone as together.
+  const rootless = structuredClone(context)
+  rootless.files = rootless.files.filter(file => !file.endsWith('package.json'))
+  assert.deepEqual(
+    (await collectTypeScript({...rootless, only: 'packages/a/tsconfig.json'})).entities.map(entity => entity.label),
+    ['alpha'],
+  )
+  // One map is one package's API: one naming two tsconfigs' sources can't be read apart.
+  const spanning = structuredClone(context)
+  spanning.input.projection.definition.inputs = {
+    tsconfigs: ['packages/a/tsconfig.json', 'packages/b/tsconfig.json'],
+    entrypoints: [{'.': 'packages/a/index.ts', './b': 'packages/b/index.ts'}],
+  }
+  await assert.rejects(collectTypeScript({...spanning, only: 'packages/b/tsconfig.json'}), /can't be read apart/u)
+  // Nor can a package whose separate items different tsconfigs own (`packages/a/b/tsconfig.json` is in `@acme/a`).
+  const split = structuredClone(context)
+  split.input.projection.definition.inputs = {
+    tsconfigs: ['packages/a/tsconfig.json', 'packages/a/b/tsconfig.json'],
+    entrypoints: [{'.': 'packages/a/index.ts'}, {'./b': 'packages/a/b/index.ts'}],
+  }
+  await mkdir(path.join(context.input.repository.root, 'packages/a/b'), {recursive: true})
+  await writeFile(path.join(context.input.repository.root, 'packages/a/b/index.ts'), 'export const inner = 4')
+  await writeFile(path.join(context.input.repository.root, 'packages/a/b/tsconfig.json'), JSON.stringify({...options, include: ['.']}))
+  split.files = [...split.files, 'packages/a/b/index.ts', 'packages/a/b/tsconfig.json']
+  await assert.rejects(collectTypeScript({...split, only: 'packages/a/tsconfig.json'}), /can't be read apart from them/u)
+})
+test("`--only` keeps the group's packages: a solution read alone adds none the group leaves out", async t => {
+  const options = {compilerOptions: {strict: true, module: 'ESNext', moduleResolution: 'Bundler', skipLibCheck: true, types: []}}
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'workspace', private: true}),
+      'packages/a/package.json': JSON.stringify({name: '@acme/a', types: './index.ts'}),
+      'packages/a/tsconfig.json': JSON.stringify({...options, include: ['.']}),
+      'packages/a/index.ts': 'export const alpha = 1',
+      // A package-local solution: no files of its own, referencing another package's project.
+      'packages/s/package.json': JSON.stringify({name: '@acme/s', private: true}),
+      'packages/s/tsconfig.json': JSON.stringify({files: [], references: [{path: '../c'}]}),
+      'packages/c/package.json': JSON.stringify({name: '@acme/c', types: './index.ts'}),
+      'packages/c/tsconfig.json': JSON.stringify({compilerOptions: {...options.compilerOptions, composite: true}, include: ['.']}),
+      'packages/c/index.ts': 'export const gamma = 3',
+    },
+    'typescript-public-api',
+    {tsconfigs: ['packages/a/tsconfig.json', 'packages/s/tsconfig.json']},
+  )
+  const labels = async (only?: string) => (await collectTypeScript({...context, only})).entities.map(entity => entity.label)
+  // Read together, the group's packages are those its tsconfigs are in: `@acme/c`, which the solution reaches, isn't.
+  assert.deepEqual(await labels(), ['alpha'])
+  assert.deepEqual(await labels('packages/a/tsconfig.json'), ['alpha'])
+  assert.deepEqual(await labels('packages/s/tsconfig.json'), [])
 })
 test('actionable diagnostics and missing config/entrypoints fail instead of empty success', async t => {
   await assert.rejects(
@@ -1762,6 +2036,61 @@ test("errors outside the public API's declarations are recorded; ones in it, or 
     /src\/index\.ts:1: TS2322/u,
   )
 })
+test('an analysis failure reports its first error located, by its headline rather than its nested reasons', async t => {
+  const files = {
+    'package.json': JSON.stringify({name: 'library', types: './src/index.ts'}),
+    'tsconfig.json': JSON.stringify({compilerOptions: {strict: true, types: []}, include: ['src']}),
+    'src/index.ts': 'export {plugin} from "./plugin.js"',
+    // Nested: the property's type, then why each member of its union doesn't fit, `null` last.
+    'src/plugin.ts': [
+      'interface Options { paths: {sources: string[]} }',
+      'const sources: (string | null)[] = []',
+      'export const plugin: Options = {paths: {sources}}',
+    ].join('\n'),
+  }
+  await assert.rejects(collectTypeScript(await fixture(t, files, 'typescript-public-api')), (error: HelperFailure) => {
+    assert.ok(error.report, 'a failure report')
+    const {summary, first} = error.report.failure
+    assert.equal(summary, 'TypeScript reported 1 error in the sources the public API reads')
+    assert.ok(first, 'its first error')
+    assert.deepEqual([first.path, first.line, first.code], ['src/plugin.ts', 3, 'TS2322'])
+    assert.match(first.message, /^Type '\(string \| null\)\[\]' is not assignable to type 'string\[\]'\.$/u)
+    // The whole explanation stays on stderr.
+    assert.match(error.message, /TypeScript analysis failed[\s\S]*Type 'null' is not assignable to type 'string'/u)
+    return true
+  })
+  // So is one whose program is everything its tsconfig includes (no entry points), where finding the API itself fails.
+  const unscoped = {
+    ...files,
+    'src/plugin.ts': 'export const plugin = 1',
+    'src/index.ts': 'export {missing} from "./nope.js"\nexport const count: number = "one"',
+  }
+  const tsconfigOnly = await fixture(t, unscoped, 'typescript-public-api', {tsconfig: 'tsconfig.json'})
+  await assert.rejects(collectTypeScript(tsconfigOnly), (error: HelperFailure) => {
+    assert.ok(error.report, 'a failure report')
+    assert.match(error.report.failure.summary, /^TypeScript reported 2 errors in the sources the public API reads/u)
+    assert.deepEqual([error.report.failure.first?.path, error.report.failure.first?.code], ['src/index.ts', 'TS2307'])
+    assert.match(error.message, /^Cannot resolve public export \x60library:missing\x60/u)
+    return true
+  })
+  // Errors outside the API's declarations are a warning beside the extraction, located at the first.
+  const tolerated = await collectTypeScript(
+    await fixture(
+      t,
+      {...files, 'src/plugin.ts': 'export const plugin = 1', 'src/plugin.test.ts': 'const count: number = "one"'},
+      'typescript-public-api',
+    ),
+  )
+  assert.deepEqual(tolerated.warnings, [
+    {
+      message:
+        "TypeScript reported 1 error outside the public API's declarations, which don't reach its types. First: Type 'string' is not assignable to type 'number'.",
+      path: 'src/plugin.test.ts',
+      line: 1,
+      code: 'TS2322',
+    },
+  ])
+})
 test('an unresolved type TypeScript reports no error for is named, with where it is written', async t => {
   // `skipLibCheck` skips declaration files, so the compiler reports nothing for these names.
   const failure = collectTypeScript(
@@ -1771,7 +2100,7 @@ test('an unresolved type TypeScript reports no error for is named, with where it
         'package.json': JSON.stringify({name: 'library', types: './index.d.ts'}),
         'tsconfig.json': JSON.stringify({
           compilerOptions: {strict: true, types: [], skipLibCheck: true, module: 'ESNext', moduleResolution: 'Bundler'},
-          include: ['index.d.ts', 'shape.d.ts'],
+          include: ['index.d.ts', 'shape.d.ts', 'check.ts'],
         }),
         'index.d.ts': [
           'import type {Thing} from "not-installed";',
@@ -1779,11 +2108,18 @@ test('an unresolved type TypeScript reports no error for is named, with where it
           'export declare function make(options: Missing): {thing: Thing};',
         ].join('\n'),
         'shape.d.ts': 'export declare const shape: {inner: Gone};',
+        // An error the API doesn't reach: listed with the rest, but never the report's summary or first error.
+        'check.ts': 'export const count: number = "one"',
       },
       'typescript-public-api',
     ),
   )
-  await assert.rejects(failure, (error: Error) => {
+  await assert.rejects(failure, (error: HelperFailure) => {
+    assert.ok(error.report, 'a failure report')
+    const {summary, first} = error.report.failure
+    assert.equal(summary, "3 types the public API uses didn't resolve; install the dependencies that declare them")
+    // TypeScript reported none of them, so the report's first error is the first that didn't resolve, where it is.
+    assert.deepEqual(first, {message: "The type `Missing` didn't resolve", path: 'index.d.ts', line: 3})
     assert.match(error.message, /TypeScript analysis failed/u)
     assert.match(error.message, /Types the public API uses didn't resolve: .*\x60Missing\x60 \(index\.d\.ts:3\)/u)
     assert.match(error.message, /\x60Thing\x60 \(index\.d\.ts:3\)/u)
@@ -1821,6 +2157,98 @@ test('an unresolved type TypeScript reports no error for is named, with where it
       listed,
       '\x60Wanted\x60 (arrow.ts:1), \x60Lost\x60 (base.d.ts:1), \x60Absent\x60 (index.d.ts:3), \x60import("types").Far\x60 (index.d.ts:4)',
     )
+    return true
+  })
+})
+test('a failure says to generate an ungenerated client or a file imported by path, and to install only a missing package', async t => {
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'service', types: './src/index.ts'}),
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: {strict: true, types: [], skipLibCheck: true, module: 'ESNext', moduleResolution: 'Bundler'},
+        include: ['src'],
+      }),
+      'src/index.ts': [
+        'import {PrismaClient} from "@prisma/client";',
+        'import type {Tables} from "./generated/types";',
+        'export const client: PrismaClient = new PrismaClient();',
+        'export type Database = Tables;',
+      ].join('\n'),
+      'src/cache.ts': 'import type {Store} from "not-installed";\nexport type Cache = Store;',
+      // Installed, as `npm ci --ignore-scripts` leaves it: its types re-export a client that isn't generated yet.
+      'node_modules/@prisma/client/package.json': '{"name":"@prisma/client","types":"index.d.ts"}',
+      'node_modules/@prisma/client/index.d.ts': "export * from '.prisma/client/default'",
+    },
+    'typescript-public-api',
+    {tsconfig: 'tsconfig.json', entrypoints: {'.': 'src/index.ts'}},
+  )
+  context.files = context.files.filter(file => !file.startsWith('node_modules/'))
+  await assert.rejects(collectTypeScript(context), (error: HelperFailure) => {
+    assert.ok(error.report, 'a failure report')
+    assert.equal(
+      error.report.failure.summary,
+      'TypeScript reported 2 errors in the sources the public API reads; ' +
+        "the Prisma client isn't generated, so run \x60prisma generate\x60 in a prepare step (\x60.github/projections/environment.json\x60); " +
+        'modules the sources import by path are missing, so generate or build them in a prepare step (\x60.github/projections/environment.json\x60)',
+    )
+    assert.doesNotMatch(error.message, /install the repository's dependencies/u)
+    return true
+  })
+  // A package that isn't installed still says to install the dependencies.
+  context.input.projection.definition.inputs = {tsconfig: 'tsconfig.json', entrypoints: {'.': 'src/cache.ts'}}
+  await assert.rejects(collectTypeScript(context), (error: HelperFailure) => {
+    assert.match(error.report?.failure.summary ?? '', /; some modules didn't resolve, so install the repository's dependencies$/u)
+    return true
+  })
+  // A handwritten JavaScript module without declarations resolved: it needs declarations, not generating.
+  context.input.projection.definition.inputs = {tsconfig: 'tsconfig.json', entrypoints: {'.': 'src/old.ts'}}
+  await writeFile(path.join(context.input.repository.root, 'src/legacy.js'), 'export const legacy = 1\n')
+  await writeFile(path.join(context.input.repository.root, 'src/old.ts'), 'export {legacy} from "./legacy.js";\n')
+  context.files.push('src/legacy.js', 'src/old.ts')
+  await assert.rejects(collectTypeScript(context), (error: HelperFailure) => {
+    assert.match(error.report?.failure.summary ?? '', /; modules resolved to JavaScript without type declarations, so /u, error.message)
+    assert.doesNotMatch(error.report?.failure.summary ?? '', /generate|install the repository's dependencies/u)
+    return true
+  })
+  // Once the client is generated, a name it doesn't export is the source's mistake, which no generating fixes.
+  await mkdir(path.join(context.input.repository.root, 'node_modules/.prisma/client'), {recursive: true})
+  await writeFile(
+    path.join(context.input.repository.root, 'node_modules/.prisma/client/default.d.ts'),
+    'export declare class PrismaClien {}',
+  )
+  context.input.projection.definition.inputs = {tsconfig: 'tsconfig.json', entrypoints: {'.': 'src/index.ts'}}
+  await assert.rejects(collectTypeScript(context), (error: HelperFailure) => {
+    assert.doesNotMatch(error.report?.failure.summary ?? '', /Prisma client isn't generated/u)
+    return true
+  })
+  // Each package's own installation decides: one package's generated client says nothing of another's.
+  const client = (generated: boolean): Record<string, string> => ({
+    'node_modules/@prisma/client/package.json': '{"name":"@prisma/client","types":"index.d.ts"}',
+    'node_modules/@prisma/client/index.d.ts': "export * from '.prisma/client/default'",
+    ...(generated ? {'node_modules/.prisma/client/default.d.ts': 'export declare class PrismaClient {}'} : {}),
+  })
+  const prefixed = (prefix: string, files: Record<string, string>) =>
+    Object.fromEntries(Object.entries(files).map(([file, text]) => [`${prefix}/${file}`, text]))
+  const packages = await fixture(
+    t,
+    {
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: {strict: true, types: [], skipLibCheck: true, module: 'ESNext', moduleResolution: 'Bundler'},
+        include: ['packages'],
+      }),
+      'packages/a/index.ts': 'import {PrismaClient} from "@prisma/client";\nexport const a: PrismaClient = new PrismaClient();',
+      'packages/b/index.ts': 'import {PrismaClient} from "@prisma/client";\nexport const b: PrismaClient = new PrismaClient();',
+      ...prefixed('packages/a', client(true)),
+      ...prefixed('packages/b', client(false)),
+    },
+    'typescript-public-api',
+    {tsconfig: 'tsconfig.json', entrypoints: {'./a': 'packages/a/index.ts', './b': 'packages/b/index.ts'}},
+  )
+  packages.files = packages.files.filter(file => !file.includes('node_modules/'))
+  await assert.rejects(collectTypeScript(packages), (error: HelperFailure) => {
+    assert.match(error.report?.failure.summary ?? '', /^TypeScript reported 1 error .*; the Prisma client isn't generated, so /u)
+    assert.match(error.report?.failure.first?.path ?? '', /^packages\/b\//u)
     return true
   })
 })
@@ -1951,12 +2379,6 @@ test("a tsconfig broader than the entry points records its tests' errors, which 
   const scoped = await collectTypeScript(context)
   assert.equal(stringData(scoped.entities[0], 'signature'), 'greet(name: string): string')
   assert.doesNotMatch(JSON.stringify(scoped.metadata?.limitations), /TS2550/u)
-})
-test('typesVersions ranges read as the compiler reads them', () => {
-  assert.ok(inRange('*', '5.9.3') && inRange('>=5.0', '5.9.3') && !inRange('<5.0', '5.9.3'))
-  assert.ok(inRange('^5.0', '5.9.3') && !inRange('^5.0', '6.0.0') && !inRange('^5.4', '5.3.0'))
-  assert.ok(inRange('~5.9', '5.9.3') && !inRange('~5.9', '5.10.0'))
-  assert.ok(inRange('5.0 - 5.9', '5.4.0') && !inRange('5.0 - 5.9', '6.0.0') && inRange('<4.8 || >=5', '5.0.0'))
 })
 test('contract facts record checker-resolved types for API compatibility', async t => {
   const root = path.resolve('test/fixtures/compatibility/before')

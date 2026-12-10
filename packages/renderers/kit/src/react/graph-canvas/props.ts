@@ -8,6 +8,7 @@ import type {RendererProps} from '../shell/props.js'
 import type {FieldLine} from '../../diff/lines.js'
 import {zoomControls} from '../../zoom.js'
 import type {CardAccent, CardBadge} from '../../graph-canvas/badges.js'
+export {graphCanvasPace, graphEntityLimit} from '../../constants.js'
 
 /**
  * Zoom actions the host draws for a `GraphCanvas` (the kit's `zoomControls`);
@@ -18,14 +19,6 @@ import type {CardAccent, CardBadge} from '../../graph-canvas/badges.js'
  * to pan.
  */
 export const graphCanvasControls = zoomControls
-/**
- * The playback pace graph canvases read best at, for `capabilities.pace`:
- * cards travel and fade over most of each step, which needs time to follow.
- */
-export const graphCanvasPace = {stepMs: 1800}
-
-/** Most entities a graph lays out; beyond this the canvas asks for a narrower view. */
-export const graphEntityLimit = 500
 
 /**
  * Props of `GraphCanvas`: the renderer's own props, passed through, and how the graph lays out and labels its cards.
@@ -55,7 +48,8 @@ export interface GraphCanvasProps extends RendererProps {
    * ellipsis if that isn't enough, instead of being cut on one; the card grows a line (`cardTextMetrics.labelLine`) for
    * each line beyond the first either revision needs, and the graph's shared card width holds only its labels' widest
    * wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows
-   * them whole. A file card's path stays on one line; diff cards wrap their text whole anyway.
+   * them whole. A file card's path stays on one line; a diff card's label wraps whole, however many lines it takes, but
+   * its width likewise holds only the widest line of the block it wraps onto in this many lines.
    */
   labelLines?: number | undefined
   /**

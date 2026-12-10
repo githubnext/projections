@@ -1,0 +1,121 @@
+{
+  "$schema": "./cases.schema.json#/$defs/ranges",
+  "$comment": "versions.ts inRange; Rust manifest::types_versions::in_range.",
+  "cases": [
+    {
+      "range": "*",
+      "version": "5.9.3",
+      "matches": true
+    },
+    {
+      "range": ">=5.0",
+      "version": "5.9.3",
+      "matches": true
+    },
+    {
+      "range": "<5.0",
+      "version": "5.9.3",
+      "matches": false
+    },
+    {
+      "range": "<4.8 || >=5",
+      "version": "5.0.0",
+      "matches": true
+    },
+    {
+      "range": ">=5.4 <6",
+      "version": "5.9.3",
+      "matches": true
+    },
+    {
+      "range": ">=5.4 <6",
+      "version": "6.0.0",
+      "matches": false
+    },
+    {
+      "range": "^5.0",
+      "version": "5.9.3",
+      "matches": true
+    },
+    {
+      "range": "^5.0",
+      "version": "6.0.0",
+      "matches": false
+    },
+    {
+      "range": "^5.4",
+      "version": "5.3.0",
+      "matches": false
+    },
+    {
+      "range": "^0.2",
+      "version": "0.2.9",
+      "matches": true
+    },
+    {
+      "range": "^0.2",
+      "version": "0.3.0",
+      "matches": false
+    },
+    {
+      "range": "^0.0.3",
+      "version": "0.0.4",
+      "matches": false
+    },
+    {
+      "range": "~5.9",
+      "version": "5.9.3",
+      "matches": true
+    },
+    {
+      "range": "~5.9",
+      "version": "5.10.0",
+      "matches": false
+    },
+    {
+      "range": "~5",
+      "version": "5.10.0",
+      "matches": true
+    },
+    {
+      "range": "5.0 - 5.9",
+      "version": "5.4.0",
+      "matches": true
+    },
+    {
+      "range": "5.0 - 5.9",
+      "version": "6.0.0",
+      "matches": false
+    },
+    {
+      "range": "5.x",
+      "version": "5.4.0",
+      "matches": true
+    },
+    {
+      "range": "=5.4",
+      "version": "5.4.7",
+      "matches": true
+    },
+    {
+      "range": ">5.4",
+      "version": "5.4.7",
+      "matches": false
+    },
+    {
+      "range": "<=5.4",
+      "version": "5.4.7",
+      "matches": true
+    },
+    {
+      "range": "v5",
+      "version": "5.0.1",
+      "matches": true
+    },
+    {
+      "range": "not a range",
+      "version": "5.0.0",
+      "matches": false
+    }
+  ]
+}

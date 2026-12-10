@@ -2,8 +2,8 @@
 //! selected projection is extracted, and its rules (`<id>.rules.yaml`, read
 //! from the same revision) are enforced against the extraction.
 
-use super::{Execution, Format, install_cancellation, present, reported};
-use crate::{help_text, runtime, verification};
+use super::{Execution, Format, install_cancellation, present, reported, write_sarif};
+use crate::{colour::Paint, help_text, runtime, verification, verification::sarif};
 use anyhow::{Context, Result, ensure};
 use clap::Args;
 use serde_json::{Value, json};
@@ -32,6 +32,9 @@ pub struct Enforce {
     /// With --record, also add an exact exception, with an empty reason to write, for each violation no entry matches
     #[arg(long, requires = "record")]
     pub add: bool,
+    /// Also write the result to a new FILE as SARIF 2.1.0, for GitHub code scanning and other SARIF viewers: each unexcepted violation at the code its evidence cites
+    #[arg(long, value_name = "FILE")]
+    pub sarif: Option<PathBuf>,
     #[command(flatten)]
     pub format: Format,
     #[command(flatten)]
@@ -51,12 +54,20 @@ fn overall<'a>(levels: impl IntoIterator<Item = &'a str>) -> &'static str {
     overall
 }
 
-fn selected(runner: &runtime::Runner, reference: &str, ids: Vec<String>) -> Result<Vec<(String, runtime::RulesSource)>> {
+/// The rules each selected projection has, or why they can't be read: a
+/// projection whose rules file can't be read fails on its own, and the others
+/// are still enforced.
+fn selected(runner: &runtime::Runner, reference: &str, ids: Vec<String>) -> Result<Vec<(String, Result<runtime::RulesSource>)>> {
+    let read = |id: &str| match runner.rules_source(reference, id) {
+        Ok(source) => Ok(source.map(Ok)),
+        Err(error) if runtime::UnreadableRules::path(&error).is_some() => Ok(Some(Err(error))),
+        Err(error) => Err(error),
+    };
     if ids.is_empty() {
         let mut found = Vec::new();
         for definition in runner.discover(reference)? {
             let id = definition["id"].as_str().context("Missing ID")?.to_owned();
-            if let Some(source) = runner.rules_source(reference, &id)? {
+            if let Some(source) = read(&id)? {
                 found.push((id, source));
             }
         }
@@ -64,7 +75,7 @@ fn selected(runner: &runtime::Runner, reference: &str, ids: Vec<String>) -> Resu
     }
     ids.into_iter()
         .map(|id| {
-            let source = runner.rules_source(reference, &id)?.with_context(|| {
+            let source = read(&id)?.with_context(|| {
                 format!("Projection {id} has no rules: write them in .github/projections/{id}.rules.yaml, beside its definition")
             })?;
             Ok((id, source))
@@ -76,6 +87,9 @@ pub async fn enforce(directory: &Path, args: Enforce) -> Result<()> {
     let runner = args.execution.runner(directory)?;
     install_cancellation(&runner)?;
     let reference = args.revision.as_deref().unwrap_or("working-tree");
+    for id in &args.projections {
+        runner.require_definition_file_valid(id)?;
+    }
     let projections = selected(&runner, reference, args.projections)?;
     ensure!(
         args.from.is_none() || projections.len() == 1,
@@ -86,34 +100,52 @@ pub async fn enforce(directory: &Path, args: Enforce) -> Result<()> {
         recording: args.record,
     };
     let mut documents = Vec::new();
+    // The rules text each verification enforced; none for a projection that failed.
+    let mut enforced = Vec::new();
     let mut recorded = Vec::new();
     for (id, source) in &projections {
-        let verified = (|| -> Result<Value> {
+        let verified = (|| -> Result<(Value, String)> {
+            let source = source.as_ref().map_err(|error| anyhow::anyhow!("{error:#}"))?;
             let document = match &args.from {
                 Some(file) => runner.supplied(id, file)?,
                 None => runner.show(id, reference, None)?,
             };
-            if !args.record {
-                return runtime::verify(id, source, &document, options);
-            }
-            let (line, text) = record_file(&runner, source, &document, args.add)?;
-            recorded.push(line);
-            // What the rewritten file says of the same extraction.
-            let rewritten = runtime::RulesSource { text, ..source.clone() };
-            runtime::verify(id, &rewritten, &document, options)
+            let (mut verification, text) = if args.record {
+                let (line, text) = record_file(&runner, source, &document, args.add)?;
+                recorded.push(line);
+                // What the rewritten file says of the same extraction.
+                let rewritten = runtime::RulesSource { text, ..source.clone() };
+                (runtime::verify(id, &rewritten, &document, options)?, rewritten.text)
+            } else {
+                (runtime::verify(id, source, &document, options)?, source.text.clone())
+            };
+            runner.locate(&document, &mut verification)?;
+            Ok((verification, text))
         })();
-        documents.push(match verified {
-            Ok(verification) => verification,
+        match verified {
+            Ok((verification, text)) => {
+                documents.push(verification);
+                enforced.push(Some(text));
+            }
             Err(error) => {
                 runner.check_cancelled()?;
-                json!({"projection": id, "rules": {"path": source.path}, "enforcement": "fail", "error": runtime::diagnostic(&error)})
+                let path = match source {
+                    Ok(source) => source.path.as_str(),
+                    Err(unreadable) => runtime::UnreadableRules::path(unreadable).unwrap_or_default(),
+                };
+                documents
+                    .push(json!({"projection": id, "rules": {"path": path}, "enforcement": "fail", "error": runtime::diagnostic(&error)}));
+                enforced.push(None);
             }
-        });
+        }
+    }
+    if let Some(path) = &args.sarif {
+        write_sarif(path, &sarif_projections(&documents, &enforced))?;
     }
     let enforcement = overall(documents.iter().map(|document| document["enforcement"].as_str().unwrap_or("fail")));
     let report = json!({"format": "projections.enforce", "version": 0, "enforcement": enforcement, "projections": documents});
     let text = || {
-        let mut text = verification::enforce(&report);
+        let mut text = verification::painted_enforce(&report, Paint::stdout());
         if projections.is_empty() {
             text = format!("No projection at {reference} has a rules file (.github/projections/<id>.rules.yaml).\n");
         }
@@ -166,4 +198,64 @@ fn record_file(runner: &runtime::Runner, source: &runtime::RulesSource, document
         ));
     }
     Ok((line, text))
+}
+
+/// Each projection's part of the SARIF log: its verification and the rules
+/// text it enforced, or why its rules couldn't be enforced.
+fn sarif_projections<'a>(documents: &'a [Value], enforced: &'a [Option<String>]) -> Vec<sarif::Projection<'a>> {
+    documents
+        .iter()
+        .zip(enforced)
+        .map(|(document, text)| match text {
+            Some(rules) => sarif::Projection::Verified {
+                verification: document,
+                rules,
+            },
+            None => {
+                let text = |pointer: &str| document.pointer(pointer).and_then(Value::as_str).unwrap_or_default().to_owned();
+                sarif::Projection::Unenforceable {
+                    projection: text("/projection"),
+                    path: text("/rules/path"),
+                    message: text("/error/message"),
+                }
+            }
+        })
+        .collect()
+}
+
+/// A batch's structural verification, for SARIF: each projection's
+/// verification with the rules file it read, or why its rules weren't
+/// enforced (they couldn't be, or it wasn't extracted).
+pub(super) fn batch_sarif<'a>(
+    batch: &'a Value,
+    rules: &'a std::collections::BTreeMap<String, runtime::FoundRules>,
+) -> Vec<sarif::Projection<'a>> {
+    let mut projections = Vec::new();
+    for item in batch["results"].as_array().into_iter().flatten() {
+        let id = item["id"].as_str().unwrap_or_default();
+        let found = rules.get(id);
+        if let (Some(verification), Some(source)) = (item.get("verification"), found.and_then(|found| found.source.as_ref())) {
+            projections.push(sarif::Projection::Verified {
+                verification,
+                rules: &source.text,
+            });
+            continue;
+        }
+        let message = match (item["verificationDiagnostics"][0]["message"].as_str(), found) {
+            (Some(message), _) => message.to_owned(),
+            (None, Some(_)) if item["status"] == "error" => {
+                let reason = item["diagnostics"][0]["message"].as_str().unwrap_or("it failed");
+                format!("the projection couldn't be extracted: {reason}")
+            }
+            _ => continue,
+        };
+        // Where its rules are; a failure no rules file is known for goes where one would be.
+        let path = found.map_or_else(|| runtime::rules_paths(id).swap_remove(0), |found| found.path.clone());
+        projections.push(sarif::Projection::Unenforceable {
+            projection: id.to_owned(),
+            path,
+            message,
+        });
+    }
+    projections
 }

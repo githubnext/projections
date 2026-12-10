@@ -14,12 +14,15 @@ inside an opaque-origin `<iframe sandbox="allow-scripts">` served with
 nonce per frame), the host `origin`, and the host's `color` mode.
 
 Because the host keeps the frame hidden until your renderer posts its first
-`rendered` (or `error`) message, do not draw anything before `init` arrives.
-`rendererConfig` generates a document whose root uses `color-scheme: light dark`
-with a transparent background, while the body picks up the fragment's color mode
-until `applyEnvironment` applies the full theme (setting `color-scheme` on the
-body and leaving the root at `light dark`). Every protocol message is a plain
-object `{projections: 0, channel, type, ...payload}` sent over `postMessage`.
+`rendered` (or `error`) message, do not draw anything before `init` arrives. For
+every document `init` presents, say what you draw with `drawn` before you
+acknowledge its first paint with `rendered`: a renderer that doesn't breaks the
+contract, and hosts show it as a diagnostic. `rendererConfig` generates a
+document whose root uses `color-scheme: light dark` with a transparent
+background, while the body picks up the fragment's color mode until
+`applyEnvironment` applies the full theme (setting `color-scheme` on the body
+and leaving the root at `light dark`). Every protocol message is a plain object
+`{projections: 0, channel, type, ...payload}` sent over `postMessage`.
 
 Your renderer speaks first, posting `ready` as soon as its message listener is
 attached. The host answers with `init`, followed by `options`, `select`,
@@ -77,15 +80,23 @@ scrolling synchronized between them.
 - `scroll` (capability `scrollSync`) carries `x` and `y` (CSS px, ≥ 0) and an
   optional `key` to mirror scrolling from another pane.
 - `annotations` (capability `annotations`) carries `items` of
-  `{id, count?, label?, tone?}` markers to display on items, replacing any
-  previous set.
+  `{id, count?, label?, tone?, shape?}` markers to display on items, replacing
+  any previous set.
 
 **Renderer-to-host messages:**
 
 - `ready` declares
   `capabilities {changeHighlighting: 'supported' | 'none', toggleableRelationships?, drawsRelationships?, ownTimeline?, hover?, anchors?, scrollSync?, filter?, changesScope?, context?, annotations?, properties?, comparisonModes?, pace?, controls?}`
   (where the optional flags are booleans).
-- `rendered` acknowledges that the frame for `progress` has been painted.
+- `rendered` acknowledges that the frame for `progress` has been painted. Send
+  `drawn` for the document first.
+- `drawn` (required with every document) reports `items`, the cards, rows,
+  groups and bands the picture lays out after its folds and the Changes scope (a
+  fold counting as one), and `changes`, how many of those it draws as a change:
+  `client.drawn({items, changes})`. Hosts and tools judge whether a picture can
+  be read by it, never by counting the page. Kit renderers send it for the kit's
+  components; report what you lay out yourself with the kit's `useDrawnPart` or
+  `useDrawnItem`. An empty picture sends zeros.
 - `select` reports `id` or `null` plus an optional `path` (only valid when `id`
   is set) when the user selects an item or property.
 - `height` reports desired content height in `px` (clamped by the host to
@@ -119,6 +130,12 @@ scrolling synchronized between them.
   entries and `legendLabel` characters per label) so the host draws a single
   legend beside the frames. Post it with `client.legend(...)`, which throws on
   invalid input.
+- `details` sends `id` (the selection it describes) and `sections` of passages,
+  lines and fields: the renderer's own presentation of a selected item, which
+  the host's details lead with instead of the item's raw `data` (see the
+  [frame protocol](../contracts/renderer-frames.md)). Post it with
+  `client.details(...)`, which cuts text to `rendererLimits` and drops items
+  past what fits one message.
 - `summary` sends `items` in display order—counts of
   `{type?: 'count', collection?, kind, noun {singular, plural}, count, added?, removed?, modified?}`
   and facts of
@@ -255,14 +272,15 @@ whose meaning stays in the host while the renderer draws them on items. Each
 `AnnotationMark` includes the item's selection `id`, an optional integer `count`
 (0 to `rendererLimits.annotationCount`, 1,000,000), an optional short `label`
 (up to `rendererLimits.annotationLabel`, 64 characters, used as the accessible
-description), and an optional `tone` from `annotationTones` (`neutral`,
-`attention` for unresolved items, `done` for resolved ones, or `subtle` for
-outdated ones). These tones are intentionally distinct from change colors. Each
-message holds at most `rendererLimits.annotations` (10,000) items and replaces
-all prior markers (an empty list clears them); unknown fields reject the entire
-message. When a user activates a marker, the renderer posts `select` for the
-item followed by `annotation` with its ID, leaving the host to decide what UI to
-open.
+description), an optional `tone` from `annotationTones` (`neutral`, `attention`
+for unresolved items, `done` for resolved ones, or `subtle` for outdated ones),
+and an optional `shape` from `annotationShapes` (`round`, the default, or
+`diamond`, which hosts give structural rule violations). These tones are
+intentionally distinct from change colors. Each message holds at most
+`rendererLimits.annotations` (10,000) items and replaces all prior markers (an
+empty list clears them); unknown fields reject the entire message. When a user
+activates a marker, the renderer posts `select` for the item followed by
+`annotation` with its ID, leaving the host to decide what UI to open.
 
 <!-- prettier-ignore -->
 | Capability | Renderer promises |
@@ -278,6 +296,7 @@ open.
 | `changesScope` | It lays out only the filter's `scope` in the Changes scope, folding or leaving out the rest. Without it the host opens comparisons on All and offers no Changes scope. Kit renderers passing `MountOptions.scope` declare it |
 | `context` | It reads a change's `context` in the comparison; without it the host strips `context` from `init`. Kit renderers declare it |
 | `annotations` | It draws the host's `annotations` on visible items, reports `annotation` when one is activated, and reports anchors for visible annotated items |
+| `annotationShapes` | It accepts and draws a mark's `shape`; without it the host strips `shape` from `annotations`, and every marker is round. `interactionCapabilities` declares it |
 | `properties` | It draws item properties and may report `select` with a `path` |
 | `controls` | The controls the host draws for it (see [Controls](../../packages/renderers/sdk/README.md#controls)) |
 
@@ -425,8 +444,14 @@ fail at compile time: `token.color('fg-muted')`, `token.space(2)`,
 these honest: `palette`, `type-scale`, and `spacing` verify that painted values
 come from tokens, `stage-surface` checks that the stage background uses
 `color-surface-canvas`, and `stage-insets` ensures top-level cards, panels, and
-tables share a uniform inset from all four frame edges (see
-[renderer testing](../../packages/renderers/testing/README.md)).
+tables share a uniform inset from all four frame edges, and `stage-frame` that
+the host's frame stays the stage's only edge and the document its only vertical
+scroller: no border, outline or ring around the whole stage, and no fixed-height
+root scrolling inside the document (see
+[renderer testing](../../packages/renderers/testing/README.md)). When the host
+selects an item, the SDK scrolls it into view: centred when it fits, from its
+start when it is taller than the frame (at the document's `scroll-padding-top`,
+the stage's top padding in the kit), so a long group opens on its header.
 
 Hosts can pass up to 256 tokens, with lowercase kebab-case names and values of
 at most 512 characters. Future token set versions will only add new names.

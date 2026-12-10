@@ -262,7 +262,10 @@ fn a_renderer_package_version_comes_from_its_install_else_its_dependency() {
         )),
         "{message}"
     );
-    assert!(message.contains(&sdk_source(crate::VERSION)), "{message}");
+    assert!(
+        message.contains(&format!("npm install {}", this_matching_sdk().install("flags/renderer").specifier)),
+        "{message}"
+    );
     // A development pack of this CLI's version matches it.
     fs::write(
         installed.join("package.json"),
@@ -299,7 +302,7 @@ fn a_renderer_package_on_the_former_name_is_told_the_rename_and_its_fix() {
         assert!(
             message.contains(&format!(
                 "npm pkg delete \"{field}.@githubnext/projections\" && npm install {}",
-                sdk_source(crate::VERSION)
+                this_matching_sdk().install("flags/renderer").specifier
             )),
             "{message}"
         );
@@ -360,8 +363,92 @@ fn a_development_build_outside_its_checkout_has_no_sdk_to_give_a_renderer() {
     );
 
     // A development build points at a pack, not at a release no development version has.
-    assert!(sdk_source("0.3.4-dev.57230f1").contains("npm pack --workspace packages/sdk"));
-    assert_eq!(sdk_source("0.3.3"), release_tarball(VERSION));
+    assert_eq!(matching_sdk("0.3.4-dev.57230f1", None, None, None), MatchingSdk::Unknown);
+    assert!(
+        MatchingSdk::Unknown
+            .install("flags/renderer")
+            .specifier
+            .contains("npm pack --workspace packages/sdk")
+    );
+    assert_eq!(
+        matching_sdk("0.3.3", None, None, None),
+        MatchingSdk::Release(release_tarball(VERSION))
+    );
+}
+
+#[test]
+fn a_renderer_on_another_sdk_is_told_the_matching_tarball_this_machine_has() {
+    let file = format!("githubnext-projections-sdk-{VERSION}.tgz");
+    let development = "0.4.1-dev.95b0822";
+    // The directory PROJECTIONS_RENDERER_PACKAGES names wins, as it does for init, whatever the build.
+    let packs = tempfile::tempdir().unwrap();
+    let packed = packs.path().join(&file);
+    let variable = MatchingSdk::Local {
+        tarball: packed.clone(),
+        found: LocalSdk::Variable,
+    };
+    let executable = tempfile::tempdir().unwrap();
+    let checkout = Path::new("/work/projections");
+    assert_eq!(
+        matching_sdk(development, Some(packs.path()), Some(executable.path()), Some(checkout)),
+        variable
+    );
+    assert_eq!(matching_sdk("0.3.3", Some(packs.path()), None, None), variable);
+    // Packed there, it is copied into the renderer and installed from its copy, so any clone installs it.
+    fs::write(&packed, b"packed").unwrap();
+    let install = variable.install("flags/renderer");
+    assert_eq!(
+        install.first,
+        Some(format!(
+            "copy {} (the SDK tarball in PROJECTIONS_RENDERER_PACKAGES) into flags/renderer/vendor/",
+            packed.display()
+        ))
+    );
+    assert_eq!(install.specifier, format!("./vendor/{file}"));
+    // Not packed yet, it says to pack it there first.
+    fs::remove_file(&packed).unwrap();
+    let first = variable.install("flags/renderer").first.unwrap();
+    assert!(
+        first.starts_with(&format!(
+            "pack it into {} first with npm pack --workspace packages/sdk",
+            packs.path().display()
+        )),
+        "{first}"
+    );
+
+    // Then a tarball shipped in the packages directory beside the executable, as the cli-main build ships it.
+    let shipped = executable.path().join(SHIPPED_PACKAGES);
+    fs::create_dir_all(&shipped).unwrap();
+    assert_eq!(matching_sdk(development, None, Some(executable.path()), None), MatchingSdk::Unknown);
+    fs::write(shipped.join(&file), b"packed").unwrap();
+    let found = matching_sdk(development, None, Some(executable.path()), Some(checkout));
+    assert_eq!(
+        found,
+        MatchingSdk::Local {
+            tarball: shipped.join(&file),
+            found: LocalSdk::Shipped
+        }
+    );
+    assert!(
+        found
+            .install("flags/renderer")
+            .first
+            .unwrap()
+            .contains("(the SDK tarball shipped beside this projections) into flags/renderer/vendor/")
+    );
+
+    // Then a release's tarball, or a development build's checkout pack.
+    assert_eq!(
+        matching_sdk("0.3.3", None, None, Some(checkout)),
+        MatchingSdk::Release(release_tarball(VERSION))
+    );
+    assert_eq!(
+        matching_sdk(development, None, None, Some(checkout)),
+        MatchingSdk::Local {
+            tarball: checkout.join(CHECKOUT_TARBALL),
+            found: LocalSdk::Checkout
+        }
+    );
 }
 
 #[test]
@@ -443,6 +530,136 @@ fn a_command_or_starter_extractor_drops_the_old_extractors_version_attributes() 
 }
 
 #[test]
+fn a_command_extractor_declares_its_own_code_as_sources() {
+    let repository = tempfile::tempdir().unwrap();
+    let init_command = |id: &str, command: Value| {
+        init(Options {
+            root: repository.path().to_path_buf(),
+            id: Some(id.into()),
+            title: None,
+            extractor: Some(Extractor::Command(command)),
+            renderer: None,
+            comparator: false,
+            definition_directory: ".github/projections".into(),
+            checkout: None,
+            skills: crate::skill::install::Options {
+                skip: true,
+                ..Default::default()
+            },
+        })
+        .unwrap()
+        .definition
+        .unwrap()["extractor"]
+            .clone()
+    };
+    let status = std::process::Command::new("git")
+        .args(["init", "--quiet", "--template="])
+        .current_dir(repository.path())
+        .status()
+        .unwrap();
+    assert!(status.success());
+    for file in [
+        "extract.mjs",
+        "extract",
+        "tools/flags.rb",
+        "tools/flags.sh",
+        "config/flags.yml",
+        "node_modules/.bin/tsx",
+        "tools/x.ts",
+    ] {
+        fs::create_dir_all(repository.path().join(file).parent().unwrap()).unwrap();
+        fs::write(repository.path().join(file), "").unwrap();
+    }
+    fs::write(repository.path().join(".gitignore"), "node_modules\n").unwrap();
+
+    // In the projection's own directory, written yet or not: the program, what else it names there and the directory.
+    assert_eq!(
+        init_command(
+            "flags",
+            json!(["ruby", ".github/projections/flags/extract.rb", "./.github/projections/flags/lib/"])
+        )["sources"],
+        json!([".github/projections/flags/extract.rb", ".github/projections/flags/lib"])
+    );
+    assert_eq!(
+        init_command("gen", json!(["go", "run", "./.github/projections/gen/"]))["sources"],
+        json!([".github/projections/gen"])
+    );
+    // A directory inside another declared one is left out: the other holds its files.
+    assert_eq!(
+        init_command(
+            "nested",
+            json!([
+                "ruby",
+                ".github/projections/nested/extract.rb",
+                ".github/projections/nested/lib/schema",
+                ".github/projections/nested/lib"
+            ])
+        )["sources"],
+        json!([".github/projections/nested/extract.rb", ".github/projections/nested/lib"])
+    );
+    // Elsewhere, the program only, found past an installed launcher the revision lacks: what it reads is the examined
+    // revision's.
+    for (id, command, program) in [
+        (
+            "tools",
+            json!(["ruby", "./tools/flags.rb", "config/flags.yml", "--strict"]),
+            "tools/flags.rb",
+        ),
+        ("root", json!(["node", "extract.mjs", "config/flags.yml"]), "extract.mjs"),
+        ("bare", json!(["python3", "extract", "config/flags.yml"]), "extract"),
+        ("launcher", json!(["./node_modules/.bin/tsx", "tools/x.ts"]), "tools/x.ts"),
+    ] {
+        assert_eq!(init_command(id, command)["sources"], json!([program]), "{id}");
+    }
+    // A program that isn't there or isn't a plain path, or one a flag hides, declares nothing, and no later argument
+    // stands in for it; nor do shell code and a module name.
+    for (id, command) in [
+        ("missing", json!(["ruby", "tools/missing.rb", "config/flags.yml"])),
+        ("missing-script", json!(["./tools/missing.sh", "config/flags.yml"])),
+        ("climbing", json!(["ruby", "tools/../tools/flags.rb", "config/flags.yml"])),
+        ("climbing-script", json!(["./tools/../tools/flags.sh", "config/flags.yml"])),
+        ("module", json!(["python3", "-m", "tools.extract", "config/flags.yml"])),
+        ("bare-module", json!(["python3", "-m", "extract", "config/flags.yml"])),
+        ("shell", json!(["sh", "-c", "ruby tools/flags.rb > /dev/null"])),
+        (
+            "own-shell",
+            json!(["sh", "-c", ".github/projections/own-shell/extract.sh --strict"]),
+        ),
+        ("own-pipe", json!(["sh", "-c", ".github/projections/own-pipe/extract.sh|cat"])),
+    ] {
+        assert_eq!(init_command(id, command.clone()), json!({"command": command}), "{id}");
+    }
+}
+
+#[test]
+fn a_new_custom_extractors_definition_pins_the_newest_token_estimator() {
+    let repository = tempfile::tempdir().unwrap();
+    let init_with = |id: &str, extractor: Extractor| {
+        init(Options {
+            root: repository.path().to_path_buf(),
+            id: Some(id.into()),
+            title: None,
+            extractor: Some(extractor),
+            renderer: Some(Renderer::Builtin("graph".into())),
+            comparator: false,
+            definition_directory: ".github/projections".into(),
+            checkout: None,
+            skills: crate::skill::install::Options {
+                skip: true,
+                ..Default::default()
+            },
+        })
+        .unwrap();
+        let path = repository.path().join(format!(".github/projections/{id}.json"));
+        serde_json::from_str::<Value>(&fs::read_to_string(path).unwrap()).unwrap()
+    };
+    let custom = init_with("prompts", Extractor::Starter(Some(Language::Node)));
+    assert_eq!(custom["tokens"], json!({"estimator": projections_tokens::latest()}));
+    let builtin = init_with("deps", Extractor::Builtin("workspace-dependencies".into()));
+    assert!(builtin.get("tokens").is_none(), "{builtin}");
+}
+
+#[test]
 fn titles_and_renderer_names_derive_from_ids() {
     assert_eq!(title_for("service-map"), "Service map");
     assert_eq!(title_for("contracts-api"), "Contracts API");
@@ -455,7 +672,7 @@ fn titles_and_renderer_names_derive_from_ids() {
 fn templates_fill_every_placeholder() {
     let values = [("id", "x"), ("name", "x"), ("title", "X"), ("version", "0.0.0")];
     let placeholder = regex::Regex::new(r"\{\{[a-z_]+\}\}").unwrap();
-    for template in [EXTRACT_NODE, EXTRACT_PYTHON, EXTRACT_GO, COMPARATOR]
+    for template in [EXTRACT_NODE, EXTRACT_PYTHON, EXTRACT_GO, EXTRACT_SWIFT, COMPARATOR]
         .into_iter()
         .chain(RENDERER.iter().map(|(_, template)| *template))
     {

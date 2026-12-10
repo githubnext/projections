@@ -79,6 +79,7 @@ export interface VerificationViolation {
   members?: string[]
   message: string
   evidence: {entities: string[]; relationships: string[]}
+  location?: {path: string; line?: number}
   exception?: string
   reason?: string
   rejectedBy?: {exception: string; why: string}
@@ -322,6 +323,14 @@ export const VerificationSchema = define(
             additionalProperties: false,
             required: ['entities', 'relationships'],
             properties: {entities: {type: 'array', items: text}, relationships: {type: 'array', items: text}},
+          },
+          location: {
+            description:
+              "Where the violation is in the code: the first file of the revision that its evidence's items cite (its relationships, then its entities), repository-relative with `/` and its symlinks followed, and the line when the extraction records one. Absent when they cite none; the violation is then at its rule in the rules file.",
+            type: 'object',
+            additionalProperties: false,
+            required: ['path'],
+            properties: {path: text, line: {type: 'integer', minimum: 1}},
           },
           exception: {...pointer, description: 'The entry that accepted the violation.'},
           reason: {type: 'string', description: "The accepting entry's reason."},

@@ -135,8 +135,8 @@ projections validate /tmp/services.extraction.json
   [agent skills](../setup/agent-skills.md)), printing where it wrote. A new
   projection gets a starter extractor matching the project's toolchain (Node
   when the root has `package.json`; Python for `pyproject.toml`,
-  `requirements.txt`, `setup.py`, or `Pipfile`; Go for `go.mod`; otherwise pass
-  `--language node|python|go`) and the built-in `graph` renderer. Pass
+  `requirements.txt`, `setup.py`, or `Pipfile`; Go for `go.mod`; Swift for
+  `Package.swift`; else `--language`) and the built-in `graph` renderer. Pass
   `--extractor ID` or `--command ARGV_JSON` to use a built-in extractor or an
   existing command instead, `--renderer NAME` to pick a built-in renderer,
   `--renderer custom` to scaffold a renderer package (TypeScript, Vite, React,
@@ -320,10 +320,10 @@ handle them programmatically:
 }
 ```
 
-The `code` field is one of `TRUST_REQUIRED`, `EXTRACTOR_FAILED` (which includes
-`stderr`), `INVALID_EXTRACTION`, `INVALID_INPUT`, or `ERROR`. Failed processes
-are identified by filename (or extractor ID for built-ins), never by the
-absolute path they ran from. The Inspector and VS Code extension surface the
+The `code` field is one of `TRUST_REQUIRED`, `EXTRACTOR_FAILED` (with `stderr`),
+`INVALID_EXTRACTION`, `INVALID_INPUT`, `INVALID_DEFINITION`, or `ERROR`. Failed
+processes are identified by filename (or extractor ID for built-ins), never by
+the absolute path they ran from. The Inspector and VS Code extension surface the
 extractor's own error once—picking the key stderr line (an `Extractor <id>:`
 message, the first `Error:`-style line, the last line of a Python traceback, or
 a Rust panic message) without source excerpts—while tucking the full stderr

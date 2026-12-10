@@ -4,19 +4,32 @@ import {ChangeStatus} from '@githubnext/projections-renderer-kit/react'
 import {defaultChrome, wrapCut, type MeasureText, type TextChrome, type TextRole} from './text.js'
 
 /**
- * Text drawn in the lines the layout counted (see text.ts): each line whole,
- * the only break opportunities between them, so the browser's lines are the
- * layout's and the text reads (and copies) as one string. Lines cut short
- * (`wrapCut`) give the whole `text` as their tooltip.
+ * Text drawn in exactly the lines the layout counted (see text.ts): each line whole, and each after the first starting
+ * a line of its own (styles.css `.database-line`), so the browser's lines are the layout's and the text reads (and
+ * copies) as one string. Breaking only where the browser had to would join two lines the layout split (it measures each
+ * piece with `slack`), under a row counted a line taller. Lines cut short (`wrapCut`) give the whole `text` as their
+ * tooltip.
  */
 export function Breakable({lines, text}: {lines: readonly string[]; text: string}): ReactNode {
   const title = wrapCut(text, lines) ? text : undefined
-  return keyed(lines, line => line).map(([key, line], index) => (
+  return keyed(lines, line => line).map(([key, line]) => (
     <span key={key} className="database-line" title={title}>
-      {index > 0 && <wbr />}
       {line}
     </span>
   ))
+}
+
+/**
+ * A row's text: its parts (a column's name and type, a key's columns and name, an enum value) on one line when the
+ * layout fits them there (`fits`), else stacked, each part on lines of its own, as the layout counts them (`lines.css`).
+ * The browser doesn't decide: a wrapped part is only as wide as its longest line, so it could fit beside the next.
+ */
+export function RowText({fits, children}: {fits: boolean; children: ReactNode}): ReactNode {
+  return (
+    <span className="database-rowtext" data-stacked={fits ? undefined : ''}>
+      {children}
+    </span>
+  )
 }
 
 const roles: readonly TextRole[] = ['name', 'kind', 'column', 'type', 'key', 'value', 'status']
@@ -36,9 +49,11 @@ export function useTextMeasure(): {probe: ReactNode; measure?: MeasureText; chro
     if (!element || !context) return undefined
     const read = () => {
       const fonts = new Map<TextRole, string>()
+      let smallestText = Infinity
       for (const role of roles) {
         const style = getComputedStyle(element.querySelector(`[data-measure="${role}"]`)!)
         fonts.set(role, `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`)
+        smallestText = Math.min(smallestText, Number.parseFloat(style.fontSize) || Infinity)
       }
       const width = (selector: string) => element.querySelector<HTMLElement>(selector)!.getBoundingClientRect().width
       const px = (selector: string, property: string) =>
@@ -62,6 +77,7 @@ export function useTextMeasure(): {probe: ReactNode; measure?: MeasureText; chro
         rowGap: px('.database-measure-row.column', 'column-gap'),
         marker: width('.database-measure-row.column .database-key'),
         glyph: width('.database-measure-row.column .database-measure-glyph'),
+        smallestText: Number.isFinite(smallestText) ? smallestText : defaultChrome.smallestText,
       }
       const measure: MeasureText = (role, text) => {
         context.font = fonts.get(role)!

@@ -62,10 +62,11 @@ pub(super) fn named_paths(paths: &[String]) -> String {
 /// Whether a projection reading `scope` (everything, when `None`) could read `skipped`.
 fn within(scope: Option<&[String]>, skipped: &str) -> bool {
     scope.is_none_or(|scope| {
-        scope.iter().any(|path| {
-            let path = path.trim_end_matches('/');
-            path == skipped || skipped.starts_with(&format!("{path}/")) || path.starts_with(&format!("{skipped}/"))
-        })
+        super::scope::within(scope, skipped)
+            || scope.iter().any(|path| {
+                let path = path.trim_end_matches('/');
+                path.starts_with(&format!("{skipped}/"))
+            })
     })
 }
 
@@ -94,6 +95,12 @@ impl Revision {
     /// The directory holding the revision, which callers have put on disk.
     pub(super) fn root(&self) -> &Path {
         self.directory().expect("the revision is materialized before its directory is used")
+    }
+
+    /// A definition's scope as this revision holds it: its globs resolved to the paths they match among the revision's
+    /// files ([`super::scope::expand`]). `None` when it reads the whole revision.
+    pub(super) fn scope(&self, definition: &Value) -> Option<Vec<String>> {
+        super::effective_scope(definition).map(|scope| super::scope::expand(&scope, &self.files))
     }
 
     pub(super) fn is_commit(&self) -> bool {

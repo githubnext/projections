@@ -73,3 +73,13 @@ fn an_invalid_id_is_named_in_its_error() {
         )
     );
 }
+
+#[test]
+fn a_definition_may_name_its_schema_for_editors() {
+    let schema = "https://schemas.projections.githubnext.com/definition/v0.json";
+    let bare = json!({"id": "x", "extractor": "repository-map", "renderer": "graph"});
+    let mut named = bare.clone();
+    named["$schema"] = json!(schema);
+    // Accepted, and left out of the normalized definition, so the digest is the same with or without it.
+    assert_eq!(validate_definition(&named).unwrap(), validate_definition(&bare).unwrap());
+}

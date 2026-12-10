@@ -1,0 +1,2518 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "databaseType": null,
+        "default": null,
+        "field": "ID",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:action_runner",
+        "type": "int64"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "id": "column:table%3Aaction_runner/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": "VARCHAR(255)",
+        "default": null,
+        "field": "Name",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:action_runner",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "id": "column:table%3Aaction_runner/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "OwnerID",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:action_runner",
+        "type": "int64"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "id": "column:table%3Aaction_runner/owner_id",
+      "kind": "column",
+      "label": "owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "RepositoryID",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:action_runner",
+        "type": "int64"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "id": "column:table%3Aaction_runner/repository_id",
+      "kind": "column",
+      "label": "repository_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "TokenHash",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:action_runner",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "id": "column:table%3Aaction_runner/token_hash",
+      "kind": "column",
+      "label": "token_hash"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": "CHAR(36)",
+        "default": null,
+        "field": "UUID",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:action_runner",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "id": "column:table%3Aaction_runner/uuid",
+      "kind": "column",
+      "label": "uuid"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "CreatedUnix",
+        "hasDefault": false,
+        "primaryKey": false,
+        "role": "created",
+        "table": "table:repository",
+        "type": "timeutil.TimeStamp"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "models/db/base.go"
+        }
+      ],
+      "id": "column:table%3Arepository/created_unix",
+      "kind": "column",
+      "label": "created_unix"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "databaseType": null,
+        "default": null,
+        "field": "ID",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:repository",
+        "type": "int64"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "id": "column:table%3Arepository/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "IsPrivate",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:repository",
+        "type": "bool"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "id": "column:table%3Arepository/is_private",
+      "kind": "column",
+      "label": "is_private"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "LowerName",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:repository",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "id": "column:table%3Arepository/lower_name",
+      "kind": "column",
+      "label": "lower_name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "Name",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:repository",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "id": "column:table%3Arepository/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "OwnerID",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:repository",
+        "type": "int64"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "id": "column:table%3Arepository/owner_id",
+      "kind": "column",
+      "label": "owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "UpdatedUnix",
+        "hasDefault": false,
+        "primaryKey": false,
+        "role": "updated",
+        "table": "table:repository",
+        "type": "timeutil.TimeStamp"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/db/base.go"
+        }
+      ],
+      "id": "column:table%3Arepository/updated_unix",
+      "kind": "column",
+      "label": "updated_unix"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "databaseType": null,
+        "default": null,
+        "field": "ID",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:star",
+        "type": "int64"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "id": "column:table%3Astar/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "RepositoryID",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:star",
+        "type": "int64"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "id": "column:table%3Astar/repository_id",
+      "kind": "column",
+      "label": "repository_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "UserID",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:star",
+        "type": "int64"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "id": "column:table%3Astar/user_id",
+      "kind": "column",
+      "label": "user_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "CreatedUnix",
+        "hasDefault": false,
+        "primaryKey": false,
+        "role": "created",
+        "table": "table:user",
+        "type": "timeutil.TimeStamp"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "models/db/base.go"
+        }
+      ],
+      "id": "column:table%3Auser/created_unix",
+      "kind": "column",
+      "label": "created_unix"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "Email",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:user",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "models/user/user.go"
+        }
+      ],
+      "id": "column:table%3Auser/email",
+      "kind": "column",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "databaseType": null,
+        "default": null,
+        "field": "ID",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:user",
+        "type": "int64"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "models/user/user.go"
+        }
+      ],
+      "id": "column:table%3Auser/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": "false",
+        "field": "IsAdmin",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:user",
+        "type": "bool"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/user/user.go"
+        }
+      ],
+      "id": "column:table%3Auser/is_admin",
+      "kind": "column",
+      "label": "is_admin"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "LowerName",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:user",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/user/user.go"
+        }
+      ],
+      "id": "column:table%3Auser/lower_name",
+      "kind": "column",
+      "label": "lower_name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "Name",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:user",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "models/user/user.go"
+        }
+      ],
+      "id": "column:table%3Auser/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "UpdatedUnix",
+        "hasDefault": false,
+        "primaryKey": false,
+        "role": "updated",
+        "table": "table:user",
+        "type": "timeutil.TimeStamp"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/db/base.go"
+        }
+      ],
+      "id": "column:table%3Auser/updated_unix",
+      "kind": "column",
+      "label": "updated_unix"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "columns": [
+          "repository_id"
+        ],
+        "inferred": true,
+        "references": [
+          "id"
+        ],
+        "table": "table:action_runner",
+        "target": "table:repository",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "id": "constraint:table%3Aaction_runner/foreign-key/%5B%22repository_id%22%5D%2Ftable%3Arepository",
+      "kind": "constraint",
+      "label": "foreign-key (repository_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "owner_id"
+        ],
+        "table": "table:action_runner",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "id": "constraint:table%3Aaction_runner/index/%5B%22owner_id%22%5D",
+      "kind": "constraint",
+      "label": "index (owner_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "repository_id"
+        ],
+        "table": "table:action_runner",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "id": "constraint:table%3Aaction_runner/index/%5B%22repository_id%22%5D",
+      "kind": "constraint",
+      "label": "index (repository_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "table": "table:action_runner",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "id": "constraint:table%3Aaction_runner/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "token_hash"
+        ],
+        "table": "table:action_runner",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "id": "constraint:table%3Aaction_runner/unique/%5B%22token_hash%22%5D",
+      "kind": "constraint",
+      "label": "unique (token_hash)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "uuid"
+        ],
+        "table": "table:action_runner",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "id": "constraint:table%3Aaction_runner/unique/%5B%22uuid%22%5D",
+      "kind": "constraint",
+      "label": "unique (uuid)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "created_unix"
+        ],
+        "table": "table:repository",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "models/db/base.go"
+        }
+      ],
+      "id": "constraint:table%3Arepository/index/%5B%22created_unix%22%5D",
+      "kind": "constraint",
+      "label": "index (created_unix)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "is_private"
+        ],
+        "table": "table:repository",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "id": "constraint:table%3Arepository/index/%5B%22is_private%22%5D",
+      "kind": "constraint",
+      "label": "index (is_private)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "lower_name"
+        ],
+        "table": "table:repository",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "id": "constraint:table%3Arepository/index/%5B%22lower_name%22%5D",
+      "kind": "constraint",
+      "label": "index (lower_name)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "name"
+        ],
+        "table": "table:repository",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "id": "constraint:table%3Arepository/index/%5B%22name%22%5D",
+      "kind": "constraint",
+      "label": "index (name)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "owner_id"
+        ],
+        "table": "table:repository",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "id": "constraint:table%3Arepository/index/%5B%22owner_id%22%5D",
+      "kind": "constraint",
+      "label": "index (owner_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "updated_unix"
+        ],
+        "table": "table:repository",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/db/base.go"
+        }
+      ],
+      "id": "constraint:table%3Arepository/index/%5B%22updated_unix%22%5D",
+      "kind": "constraint",
+      "label": "index (updated_unix)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "table": "table:repository",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "id": "constraint:table%3Arepository/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "owner_id",
+          "lower_name"
+        ],
+        "name": "s",
+        "table": "table:repository",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "id": "constraint:table%3Arepository/unique/s",
+      "kind": "constraint",
+      "label": "unique s (owner_id, lower_name)"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "columns": [
+          "repository_id"
+        ],
+        "inferred": true,
+        "references": [
+          "id"
+        ],
+        "table": "table:star",
+        "target": "table:repository",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "id": "constraint:table%3Astar/foreign-key/%5B%22repository_id%22%5D%2Ftable%3Arepository",
+      "kind": "constraint",
+      "label": "foreign-key (repository_id)"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "columns": [
+          "user_id"
+        ],
+        "inferred": true,
+        "references": [
+          "id"
+        ],
+        "table": "table:star",
+        "target": "table:user",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "id": "constraint:table%3Astar/foreign-key/%5B%22user_id%22%5D%2Ftable%3Auser",
+      "kind": "constraint",
+      "label": "foreign-key (user_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "table": "table:star",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "id": "constraint:table%3Astar/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "user_id",
+          "repository_id"
+        ],
+        "name": "s",
+        "table": "table:star",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "id": "constraint:table%3Astar/unique/s",
+      "kind": "constraint",
+      "label": "unique s (user_id, repository_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "created_unix"
+        ],
+        "table": "table:user",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "models/db/base.go"
+        }
+      ],
+      "id": "constraint:table%3Auser/index/%5B%22created_unix%22%5D",
+      "kind": "constraint",
+      "label": "index (created_unix)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "updated_unix"
+        ],
+        "table": "table:user",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/db/base.go"
+        }
+      ],
+      "id": "constraint:table%3Auser/index/%5B%22updated_unix%22%5D",
+      "kind": "constraint",
+      "label": "index (updated_unix)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "table": "table:user",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "models/user/user.go"
+        }
+      ],
+      "id": "constraint:table%3Auser/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "lower_name"
+        ],
+        "table": "table:user",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/user/user.go"
+        }
+      ],
+      "id": "constraint:table%3Auser/unique/%5B%22lower_name%22%5D",
+      "kind": "constraint",
+      "label": "unique (lower_name)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "name"
+        ],
+        "table": "table:user",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "models/user/user.go"
+        }
+      ],
+      "id": "constraint:table%3Auser/unique/%5B%22name%22%5D",
+      "kind": "constraint",
+      "label": "unique (name)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "action_runner",
+        "orm": "xorm",
+        "package": "models/actions",
+        "struct": "actions.ActionRunner",
+        "tableName": "naming"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "id": "table:action_runner",
+      "kind": "table",
+      "label": "action_runner"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "repository",
+        "orm": "xorm",
+        "package": "models/repo",
+        "struct": "repo.Repository",
+        "tableName": "naming"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "id": "table:repository",
+      "kind": "table",
+      "label": "repository"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "star",
+        "orm": "xorm",
+        "package": "models/repo",
+        "struct": "repo.Star",
+        "tableName": "naming"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "id": "table:star",
+      "kind": "table",
+      "label": "star"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "user",
+        "orm": "xorm",
+        "package": "models/user",
+        "struct": "user.User",
+        "tableName": "naming"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "models/user/user.go"
+        }
+      ],
+      "id": "table:user",
+      "kind": "table",
+      "label": "user"
+    }
+  ],
+  "metadata": {
+    "authority": "Go struct tags of the registered xorm and GORM models, read statically by Projections",
+    "framework": "xorm",
+    "limitations": [
+      "The data model the registered structs declare, not a live database: columns come from exported fields and their xorm or gorm tags, and a database type is known only where a tag names it.",
+      "Models are those passed to RegisterModel, Sync, Sync2 or AutoMigrate as new(T), &T{} or T{}; models registered from a slice, a variable or another module aren't found, and are listed in metadata.unresolved when the call names them.",
+      "Tables are named by a TableName() method that returns a string literal, else by the ORM's naming: xorm's mapper as SetMapper configures it (SnakeMapper by default), GORM's pluralized snake case (singular with SingularTable). Table prefixes and custom naming strategies aren't applied.",
+      "xorm declares no foreign keys, so a <table>_id column is linked to the table it names (or GORM's plural of it), marked inferred (data.inferred, confidence derived); one named otherwise (owner_id for a user) isn't linked. GORM associations' foreign keys are declared.",
+      "Embedded structs (xorm extends, GORM's embedded fields and gorm.Model) are read as the table's own columns; one from another module is listed in metadata.unresolved."
+    ],
+    "sources": [
+      "models/actions/runner.go",
+      "models/repo/repo.go",
+      "models/user/user.go"
+    ],
+    "unresolved": []
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "derived",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "from": "constraint:table%3Aaction_runner/foreign-key/%5B%22repository_id%22%5D%2Ftable%3Arepository",
+      "id": "constrains:constraint%3Atable%253Aaction_runner%2Fforeign-key%2F%255B%2522repository_id%2522%255D%252Ftable%253Arepository/column%3Atable%253Aaction_runner%2Frepository_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aaction_runner/repository_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "from": "constraint:table%3Aaction_runner/index/%5B%22owner_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aaction_runner%2Findex%2F%255B%2522owner_id%2522%255D/column%3Atable%253Aaction_runner%2Fowner_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aaction_runner/owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "from": "constraint:table%3Aaction_runner/index/%5B%22repository_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aaction_runner%2Findex%2F%255B%2522repository_id%2522%255D/column%3Atable%253Aaction_runner%2Frepository_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aaction_runner/repository_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "from": "constraint:table%3Aaction_runner/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aaction_runner%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aaction_runner%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aaction_runner/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "from": "constraint:table%3Aaction_runner/unique/%5B%22token_hash%22%5D",
+      "id": "constrains:constraint%3Atable%253Aaction_runner%2Funique%2F%255B%2522token_hash%2522%255D/column%3Atable%253Aaction_runner%2Ftoken_hash/",
+      "kind": "constrains",
+      "to": "column:table%3Aaction_runner/token_hash"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "from": "constraint:table%3Aaction_runner/unique/%5B%22uuid%22%5D",
+      "id": "constrains:constraint%3Atable%253Aaction_runner%2Funique%2F%255B%2522uuid%2522%255D/column%3Atable%253Aaction_runner%2Fuuid/",
+      "kind": "constrains",
+      "to": "column:table%3Aaction_runner/uuid"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "models/db/base.go"
+        }
+      ],
+      "from": "constraint:table%3Arepository/index/%5B%22created_unix%22%5D",
+      "id": "constrains:constraint%3Atable%253Arepository%2Findex%2F%255B%2522created_unix%2522%255D/column%3Atable%253Arepository%2Fcreated_unix/",
+      "kind": "constrains",
+      "to": "column:table%3Arepository/created_unix"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "constraint:table%3Arepository/index/%5B%22is_private%22%5D",
+      "id": "constrains:constraint%3Atable%253Arepository%2Findex%2F%255B%2522is_private%2522%255D/column%3Atable%253Arepository%2Fis_private/",
+      "kind": "constrains",
+      "to": "column:table%3Arepository/is_private"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "constraint:table%3Arepository/index/%5B%22lower_name%22%5D",
+      "id": "constrains:constraint%3Atable%253Arepository%2Findex%2F%255B%2522lower_name%2522%255D/column%3Atable%253Arepository%2Flower_name/",
+      "kind": "constrains",
+      "to": "column:table%3Arepository/lower_name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "constraint:table%3Arepository/index/%5B%22name%22%5D",
+      "id": "constrains:constraint%3Atable%253Arepository%2Findex%2F%255B%2522name%2522%255D/column%3Atable%253Arepository%2Fname/",
+      "kind": "constrains",
+      "to": "column:table%3Arepository/name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "constraint:table%3Arepository/index/%5B%22owner_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Arepository%2Findex%2F%255B%2522owner_id%2522%255D/column%3Atable%253Arepository%2Fowner_id/",
+      "kind": "constrains",
+      "to": "column:table%3Arepository/owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/db/base.go"
+        }
+      ],
+      "from": "constraint:table%3Arepository/index/%5B%22updated_unix%22%5D",
+      "id": "constrains:constraint%3Atable%253Arepository%2Findex%2F%255B%2522updated_unix%2522%255D/column%3Atable%253Arepository%2Fupdated_unix/",
+      "kind": "constrains",
+      "to": "column:table%3Arepository/updated_unix"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "constraint:table%3Arepository/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Arepository%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Arepository%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Arepository/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "constraint:table%3Arepository/unique/s",
+      "id": "constrains:constraint%3Atable%253Arepository%2Funique%2Fs/column%3Atable%253Arepository%2Flower_name/",
+      "kind": "constrains",
+      "to": "column:table%3Arepository/lower_name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "constraint:table%3Arepository/unique/s",
+      "id": "constrains:constraint%3Atable%253Arepository%2Funique%2Fs/column%3Atable%253Arepository%2Fowner_id/",
+      "kind": "constrains",
+      "to": "column:table%3Arepository/owner_id"
+    },
+    {
+      "confidence": "derived",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "constraint:table%3Astar/foreign-key/%5B%22repository_id%22%5D%2Ftable%3Arepository",
+      "id": "constrains:constraint%3Atable%253Astar%2Fforeign-key%2F%255B%2522repository_id%2522%255D%252Ftable%253Arepository/column%3Atable%253Astar%2Frepository_id/",
+      "kind": "constrains",
+      "to": "column:table%3Astar/repository_id"
+    },
+    {
+      "confidence": "derived",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "constraint:table%3Astar/foreign-key/%5B%22user_id%22%5D%2Ftable%3Auser",
+      "id": "constrains:constraint%3Atable%253Astar%2Fforeign-key%2F%255B%2522user_id%2522%255D%252Ftable%253Auser/column%3Atable%253Astar%2Fuser_id/",
+      "kind": "constrains",
+      "to": "column:table%3Astar/user_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "constraint:table%3Astar/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Astar%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Astar%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Astar/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "constraint:table%3Astar/unique/s",
+      "id": "constrains:constraint%3Atable%253Astar%2Funique%2Fs/column%3Atable%253Astar%2Frepository_id/",
+      "kind": "constrains",
+      "to": "column:table%3Astar/repository_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "constraint:table%3Astar/unique/s",
+      "id": "constrains:constraint%3Atable%253Astar%2Funique%2Fs/column%3Atable%253Astar%2Fuser_id/",
+      "kind": "constrains",
+      "to": "column:table%3Astar/user_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "models/db/base.go"
+        }
+      ],
+      "from": "constraint:table%3Auser/index/%5B%22created_unix%22%5D",
+      "id": "constrains:constraint%3Atable%253Auser%2Findex%2F%255B%2522created_unix%2522%255D/column%3Atable%253Auser%2Fcreated_unix/",
+      "kind": "constrains",
+      "to": "column:table%3Auser/created_unix"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/db/base.go"
+        }
+      ],
+      "from": "constraint:table%3Auser/index/%5B%22updated_unix%22%5D",
+      "id": "constrains:constraint%3Atable%253Auser%2Findex%2F%255B%2522updated_unix%2522%255D/column%3Atable%253Auser%2Fupdated_unix/",
+      "kind": "constrains",
+      "to": "column:table%3Auser/updated_unix"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "models/user/user.go"
+        }
+      ],
+      "from": "constraint:table%3Auser/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Auser%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Auser%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Auser/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/user/user.go"
+        }
+      ],
+      "from": "constraint:table%3Auser/unique/%5B%22lower_name%22%5D",
+      "id": "constrains:constraint%3Atable%253Auser%2Funique%2F%255B%2522lower_name%2522%255D/column%3Atable%253Auser%2Flower_name/",
+      "kind": "constrains",
+      "to": "column:table%3Auser/lower_name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "models/user/user.go"
+        }
+      ],
+      "from": "constraint:table%3Auser/unique/%5B%22name%22%5D",
+      "id": "constrains:constraint%3Atable%253Auser%2Funique%2F%255B%2522name%2522%255D/column%3Atable%253Auser%2Fname/",
+      "kind": "constrains",
+      "to": "column:table%3Auser/name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "from": "table:action_runner",
+      "id": "contains:table%3Aaction_runner/column%3Atable%253Aaction_runner%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aaction_runner/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "from": "table:action_runner",
+      "id": "contains:table%3Aaction_runner/column%3Atable%253Aaction_runner%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3Aaction_runner/name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "from": "table:action_runner",
+      "id": "contains:table%3Aaction_runner/column%3Atable%253Aaction_runner%2Fowner_id/",
+      "kind": "contains",
+      "to": "column:table%3Aaction_runner/owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "from": "table:action_runner",
+      "id": "contains:table%3Aaction_runner/column%3Atable%253Aaction_runner%2Frepository_id/",
+      "kind": "contains",
+      "to": "column:table%3Aaction_runner/repository_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "from": "table:action_runner",
+      "id": "contains:table%3Aaction_runner/column%3Atable%253Aaction_runner%2Ftoken_hash/",
+      "kind": "contains",
+      "to": "column:table%3Aaction_runner/token_hash"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "from": "table:action_runner",
+      "id": "contains:table%3Aaction_runner/column%3Atable%253Aaction_runner%2Fuuid/",
+      "kind": "contains",
+      "to": "column:table%3Aaction_runner/uuid"
+    },
+    {
+      "confidence": "derived",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "from": "table:action_runner",
+      "id": "contains:table%3Aaction_runner/constraint%3Atable%253Aaction_runner%2Fforeign-key%2F%255B%2522repository_id%2522%255D%252Ftable%253Arepository/",
+      "kind": "contains",
+      "to": "constraint:table%3Aaction_runner/foreign-key/%5B%22repository_id%22%5D%2Ftable%3Arepository"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "from": "table:action_runner",
+      "id": "contains:table%3Aaction_runner/constraint%3Atable%253Aaction_runner%2Findex%2F%255B%2522owner_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aaction_runner/index/%5B%22owner_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "from": "table:action_runner",
+      "id": "contains:table%3Aaction_runner/constraint%3Atable%253Aaction_runner%2Findex%2F%255B%2522repository_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aaction_runner/index/%5B%22repository_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "from": "table:action_runner",
+      "id": "contains:table%3Aaction_runner/constraint%3Atable%253Aaction_runner%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aaction_runner/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "from": "table:action_runner",
+      "id": "contains:table%3Aaction_runner/constraint%3Atable%253Aaction_runner%2Funique%2F%255B%2522token_hash%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aaction_runner/unique/%5B%22token_hash%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "from": "table:action_runner",
+      "id": "contains:table%3Aaction_runner/constraint%3Atable%253Aaction_runner%2Funique%2F%255B%2522uuid%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aaction_runner/unique/%5B%22uuid%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "models/db/base.go"
+        }
+      ],
+      "from": "table:repository",
+      "id": "contains:table%3Arepository/column%3Atable%253Arepository%2Fcreated_unix/",
+      "kind": "contains",
+      "to": "column:table%3Arepository/created_unix"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "table:repository",
+      "id": "contains:table%3Arepository/column%3Atable%253Arepository%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Arepository/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "table:repository",
+      "id": "contains:table%3Arepository/column%3Atable%253Arepository%2Fis_private/",
+      "kind": "contains",
+      "to": "column:table%3Arepository/is_private"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "table:repository",
+      "id": "contains:table%3Arepository/column%3Atable%253Arepository%2Flower_name/",
+      "kind": "contains",
+      "to": "column:table%3Arepository/lower_name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "table:repository",
+      "id": "contains:table%3Arepository/column%3Atable%253Arepository%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3Arepository/name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "table:repository",
+      "id": "contains:table%3Arepository/column%3Atable%253Arepository%2Fowner_id/",
+      "kind": "contains",
+      "to": "column:table%3Arepository/owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/db/base.go"
+        }
+      ],
+      "from": "table:repository",
+      "id": "contains:table%3Arepository/column%3Atable%253Arepository%2Fupdated_unix/",
+      "kind": "contains",
+      "to": "column:table%3Arepository/updated_unix"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "models/db/base.go"
+        }
+      ],
+      "from": "table:repository",
+      "id": "contains:table%3Arepository/constraint%3Atable%253Arepository%2Findex%2F%255B%2522created_unix%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Arepository/index/%5B%22created_unix%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "table:repository",
+      "id": "contains:table%3Arepository/constraint%3Atable%253Arepository%2Findex%2F%255B%2522is_private%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Arepository/index/%5B%22is_private%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "table:repository",
+      "id": "contains:table%3Arepository/constraint%3Atable%253Arepository%2Findex%2F%255B%2522lower_name%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Arepository/index/%5B%22lower_name%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "table:repository",
+      "id": "contains:table%3Arepository/constraint%3Atable%253Arepository%2Findex%2F%255B%2522name%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Arepository/index/%5B%22name%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "table:repository",
+      "id": "contains:table%3Arepository/constraint%3Atable%253Arepository%2Findex%2F%255B%2522owner_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Arepository/index/%5B%22owner_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/db/base.go"
+        }
+      ],
+      "from": "table:repository",
+      "id": "contains:table%3Arepository/constraint%3Atable%253Arepository%2Findex%2F%255B%2522updated_unix%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Arepository/index/%5B%22updated_unix%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "table:repository",
+      "id": "contains:table%3Arepository/constraint%3Atable%253Arepository%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Arepository/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "table:repository",
+      "id": "contains:table%3Arepository/constraint%3Atable%253Arepository%2Funique%2Fs/",
+      "kind": "contains",
+      "to": "constraint:table%3Arepository/unique/s"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "table:star",
+      "id": "contains:table%3Astar/column%3Atable%253Astar%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Astar/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "table:star",
+      "id": "contains:table%3Astar/column%3Atable%253Astar%2Frepository_id/",
+      "kind": "contains",
+      "to": "column:table%3Astar/repository_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "table:star",
+      "id": "contains:table%3Astar/column%3Atable%253Astar%2Fuser_id/",
+      "kind": "contains",
+      "to": "column:table%3Astar/user_id"
+    },
+    {
+      "confidence": "derived",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "table:star",
+      "id": "contains:table%3Astar/constraint%3Atable%253Astar%2Fforeign-key%2F%255B%2522repository_id%2522%255D%252Ftable%253Arepository/",
+      "kind": "contains",
+      "to": "constraint:table%3Astar/foreign-key/%5B%22repository_id%22%5D%2Ftable%3Arepository"
+    },
+    {
+      "confidence": "derived",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "table:star",
+      "id": "contains:table%3Astar/constraint%3Atable%253Astar%2Fforeign-key%2F%255B%2522user_id%2522%255D%252Ftable%253Auser/",
+      "kind": "contains",
+      "to": "constraint:table%3Astar/foreign-key/%5B%22user_id%22%5D%2Ftable%3Auser"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "table:star",
+      "id": "contains:table%3Astar/constraint%3Atable%253Astar%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Astar/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "table:star",
+      "id": "contains:table%3Astar/constraint%3Atable%253Astar%2Funique%2Fs/",
+      "kind": "contains",
+      "to": "constraint:table%3Astar/unique/s"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "models/db/base.go"
+        }
+      ],
+      "from": "table:user",
+      "id": "contains:table%3Auser/column%3Atable%253Auser%2Fcreated_unix/",
+      "kind": "contains",
+      "to": "column:table%3Auser/created_unix"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "models/user/user.go"
+        }
+      ],
+      "from": "table:user",
+      "id": "contains:table%3Auser/column%3Atable%253Auser%2Femail/",
+      "kind": "contains",
+      "to": "column:table%3Auser/email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "models/user/user.go"
+        }
+      ],
+      "from": "table:user",
+      "id": "contains:table%3Auser/column%3Atable%253Auser%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Auser/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/user/user.go"
+        }
+      ],
+      "from": "table:user",
+      "id": "contains:table%3Auser/column%3Atable%253Auser%2Fis_admin/",
+      "kind": "contains",
+      "to": "column:table%3Auser/is_admin"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/user/user.go"
+        }
+      ],
+      "from": "table:user",
+      "id": "contains:table%3Auser/column%3Atable%253Auser%2Flower_name/",
+      "kind": "contains",
+      "to": "column:table%3Auser/lower_name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "models/user/user.go"
+        }
+      ],
+      "from": "table:user",
+      "id": "contains:table%3Auser/column%3Atable%253Auser%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3Auser/name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/db/base.go"
+        }
+      ],
+      "from": "table:user",
+      "id": "contains:table%3Auser/column%3Atable%253Auser%2Fupdated_unix/",
+      "kind": "contains",
+      "to": "column:table%3Auser/updated_unix"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "models/db/base.go"
+        }
+      ],
+      "from": "table:user",
+      "id": "contains:table%3Auser/constraint%3Atable%253Auser%2Findex%2F%255B%2522created_unix%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Auser/index/%5B%22created_unix%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/db/base.go"
+        }
+      ],
+      "from": "table:user",
+      "id": "contains:table%3Auser/constraint%3Atable%253Auser%2Findex%2F%255B%2522updated_unix%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Auser/index/%5B%22updated_unix%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "models/user/user.go"
+        }
+      ],
+      "from": "table:user",
+      "id": "contains:table%3Auser/constraint%3Atable%253Auser%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Auser/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/user/user.go"
+        }
+      ],
+      "from": "table:user",
+      "id": "contains:table%3Auser/constraint%3Atable%253Auser%2Funique%2F%255B%2522lower_name%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Auser/unique/%5B%22lower_name%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "models/user/user.go"
+        }
+      ],
+      "from": "table:user",
+      "id": "contains:table%3Auser/constraint%3Atable%253Auser%2Funique%2F%255B%2522name%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Auser/unique/%5B%22name%22%5D"
+    },
+    {
+      "confidence": "derived",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "from": "column:table%3Aaction_runner/repository_id",
+      "id": "foreign-key:column%3Atable%253Aaction_runner%2Frepository_id/column%3Atable%253Arepository%2Fid/constraint%3Atable%253Aaction_runner%2Fforeign-key%2F%255B%2522repository_id%2522%255D%252Ftable%253Arepository",
+      "kind": "foreign-key",
+      "to": "column:table%3Arepository/id"
+    },
+    {
+      "confidence": "derived",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "column:table%3Astar/repository_id",
+      "id": "foreign-key:column%3Atable%253Astar%2Frepository_id/column%3Atable%253Arepository%2Fid/constraint%3Atable%253Astar%2Fforeign-key%2F%255B%2522repository_id%2522%255D%252Ftable%253Arepository",
+      "kind": "foreign-key",
+      "to": "column:table%3Arepository/id"
+    },
+    {
+      "confidence": "derived",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "column:table%3Astar/user_id",
+      "id": "foreign-key:column%3Atable%253Astar%2Fuser_id/column%3Atable%253Auser%2Fid/constraint%3Atable%253Astar%2Fforeign-key%2F%255B%2522user_id%2522%255D%252Ftable%253Auser",
+      "kind": "foreign-key",
+      "to": "column:table%3Auser/id"
+    },
+    {
+      "confidence": "derived",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/actions/runner.go"
+        }
+      ],
+      "from": "constraint:table%3Aaction_runner/foreign-key/%5B%22repository_id%22%5D%2Ftable%3Arepository",
+      "id": "references:constraint%3Atable%253Aaction_runner%2Fforeign-key%2F%255B%2522repository_id%2522%255D%252Ftable%253Arepository/table%3Arepository/",
+      "kind": "references",
+      "to": "table:repository"
+    },
+    {
+      "confidence": "derived",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "constraint:table%3Astar/foreign-key/%5B%22repository_id%22%5D%2Ftable%3Arepository",
+      "id": "references:constraint%3Atable%253Astar%2Fforeign-key%2F%255B%2522repository_id%2522%255D%252Ftable%253Arepository/table%3Arepository/",
+      "kind": "references",
+      "to": "table:repository"
+    },
+    {
+      "confidence": "derived",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "models/repo/repo.go"
+        }
+      ],
+      "from": "constraint:table%3Astar/foreign-key/%5B%22user_id%22%5D%2Ftable%3Auser",
+      "id": "references:constraint%3Atable%253Astar%2Fforeign-key%2F%255B%2522user_id%2522%255D%252Ftable%253Auser/table%3Auser/",
+      "kind": "references",
+      "to": "table:user"
+    }
+  ],
+  "schema": "database/v0"
+}

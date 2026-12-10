@@ -1,9 +1,9 @@
 // The state of a revision that doesn't have what the projection describes, in place of an empty state.
 import {Fragment} from 'react'
 import {identifier, type SubjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
-
-/** At most this many missing inputs are named in an absent state. */
-const absentNamed = 3
+import {useDrawnPart} from './drawn-report.js'
+import {nothingDrawn} from '../drawn.js'
+import {absentNamed} from '../constants.js'
 
 /** A missing input's last segment, which the absent state names: `v2-router.yml` for `.github/workflows/v2-router.yml`. */
 const baseName = (path: string) =>
@@ -34,6 +34,8 @@ export function AbsentDomain({
   side: 'before' | 'after' | undefined
   noun?: string | undefined
 }) {
+  // It says what is absent in place of a picture: it draws nothing.
+  useDrawnPart(nothingDrawn)
   const Noun = noun ? `${noun.charAt(0).toUpperCase()}${noun.slice(1)}` : undefined
   const transition =
     side === 'before' && presence.change === 'added' ? 'adds' : side === 'after' && presence.change === 'removed' ? 'removes' : undefined

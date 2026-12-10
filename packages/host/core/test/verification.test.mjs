@@ -5,6 +5,7 @@ import Ajv2020 from 'ajv/dist/2020.js'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {
+  rowTitles,
   rowViolations,
   subjectRows,
   useProjection,
@@ -12,6 +13,7 @@ import {
   verificationSentence,
   verificationStatus,
   verificationView,
+  violationItemsOf,
   violationsFilter,
 } from '../dist/index.js'
 import {RawDetails, SummaryBar, VerificationPanel, ViolationList} from '../dist/ui/index.js'
@@ -127,9 +129,9 @@ test('violations mark every item their evidence names: unexcepted for attention,
       {...mark, side: target.side},
     ]),
   )
-  assert.deepEqual(marks['entity:db'], {count: 2, label: '2 rule violations', tone: 'attention', side: 'after'})
-  assert.deepEqual(marks['relationship:ui->db'], {count: 1, label: '1 rule violation', tone: 'attention', side: 'after'})
-  assert.deepEqual(marks['entity:cache'], {count: 1, label: '1 excepted rule violation', tone: 'subtle', side: 'after'})
+  assert.deepEqual(marks['entity:db'], {count: 2, label: '2 rule violations', tone: 'attention', shape: 'diamond', side: 'after'})
+  assert.deepEqual(marks['relationship:ui->db'], {count: 1, label: '1 rule violation', tone: 'attention', shape: 'diamond', side: 'after'})
+  assert.deepEqual(marks['entity:cache'], {count: 1, label: '1 excepted rule violation', tone: 'subtle', shape: 'diamond', side: 'after'})
   const rows = subjectRows(subject)
   const db = rows.find(row => row.id === 'db')
   assert.deepEqual(
@@ -145,8 +147,10 @@ test('the controller merges the markers with the embedder’s, filters to violat
     onAnnotationActivate: activation => activated.push(activation.rowId),
   })
   const marks = Object.fromEntries(controller.annotationMarks.map(mark => [mark.id, mark]))
-  assert.deepEqual(marks.ui, {id: 'ui', count: 4, label: '3 comments, 1 rule violation', tone: 'attention'})
+  // A rule violation makes the marker a diamond, the embedder's comments with it; excepted ones are diamonds too.
+  assert.deepEqual(marks.ui, {id: 'ui', count: 4, label: '3 comments, 1 rule violation', tone: 'attention', shape: 'diamond'})
   assert.equal(marks.cache.tone, 'subtle')
+  assert.equal(marks.cache.shape, 'diamond')
   assert.deepEqual(controller.stage.annotations, controller.annotationMarks)
   // The embedder's own annotations stay its own.
   assert.equal(controller.annotationsFor('ui').length, 1)
@@ -193,6 +197,44 @@ test('the summary bar counts the violations as a filter toggle, and the details 
   const quiet = renderToStaticMarkup(createElement(SummaryBar, {projection: passing}))
   assert.doesNotMatch(quiet, /data-violations/u)
   assert.match(quiet, /aria-label="Structural rules: Rules pass"/u)
+})
+
+test('the panel lists every violation of an item, each offering the items it names, a relationship by its endpoints', () => {
+  const view = verificationView(verification)
+  assert.deepEqual(
+    view.itemViolations.map(violation => violation.rule),
+    ['ui-never-uses-db', 'cache-is-labelled'],
+  )
+  const rows = subjectRows(subject)
+  const [ui] = view.itemViolations
+  assert.deepEqual(
+    violationItemsOf(subject, rows)(ui).map(item => [item.rowId, item.label]),
+    [
+      ['ui', 'ui'],
+      ['db', 'db'],
+    ],
+  )
+  // A violation naming only a relationship offers it, named by what it joins, not its label (a version range).
+  const ranged = {
+    ...subject,
+    extraction: {...extraction, relationships: [{...relationship('ui->db', 'ui', 'db'), label: '^1.2.0'}]},
+  }
+  const rangedRows = subjectRows(ranged)
+  const edge = {...ui, evidence: evidence([], ['ui->db'])}
+  assert.deepEqual(
+    violationItemsOf(ranged, rangedRows)(edge).map(item => [item.target, item.label]),
+    [[{kind: 'relationship', id: 'ui->db', side: 'after'}, 'ui → db (depends-on), ^1.2.0']],
+  )
+  assert.equal(rowTitles(subject)(rows.find(row => row.id === 'ui->db')), 'ui → db (depends-on)')
+  const selected = []
+  const panel = renderToStaticMarkup(
+    createElement(VerificationPanel, {
+      verification: view,
+      showing: {items: violationItemsOf(subject, rows), onShow: item => selected.push(item)},
+    }),
+  )
+  assert.match(panel, /Violations.*data-rule="ui-never-uses-db".*aria-label="Show ui".*aria-label="Show db"/u)
+  assert.match(panel, /data-rule="cache-is-labelled".*Reason: The cache is shared\..*aria-label="Show cache"/u)
 })
 
 test('stale and loose exceptions, and exceptions recorded for another extractor, keep the rules from reading as passing', () => {
@@ -272,4 +314,30 @@ test('a verification the rules evaluator made reads with its moved exception and
   const outdated = verificationView(made['outdated-exceptions'])
   assert.deepEqual(outdated.exceptionProblems, [])
   assert.match(outdated.exceptionsOutdated, /recorded against \x60workspace-dependencies\x60 identity version 1/u)
+})
+
+test("a renderer that doesn't declare annotation shapes is sent its markers without them, live and on replay", async () => {
+  const {marksFor, replay} = await import('../dist/frame/replay.js')
+  const marks = [
+    {id: 'ui', count: 1, tone: 'attention', shape: 'diamond'},
+    {id: 'docs', count: 2},
+  ]
+  const older = {changeHighlighting: 'none', annotations: true}
+  assert.deepEqual(marksFor(marks, older), [
+    {id: 'ui', count: 1, tone: 'attention'},
+    {id: 'docs', count: 2},
+  ])
+  assert.deepEqual(marksFor(marks, {...older, annotationShapes: true}), marks)
+  const state = {
+    init: {mode: 'extraction', extraction},
+    generation: 1,
+    options: {},
+    selection: null,
+    selectionPath: undefined,
+    marks,
+    hovered: null,
+    filtering: undefined,
+  }
+  const sent = replay(state, older).find(message => message.type === 'annotations')
+  assert.equal(sent.items[0].shape, undefined)
 })

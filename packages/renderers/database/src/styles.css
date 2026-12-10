@@ -30,7 +30,8 @@
   overflow: visible;
   pointer-events: none;
 }
-.database-link {
+.database-link,
+.database-raised-link {
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -520,9 +521,6 @@
 }
 
 /* A line of data as the layout broke it (measure.tsx): whole, breaking only between lines. */
-.database-line {
-  white-space: nowrap;
-}
 /* The hidden copy of a header and rows the layout measures fonts and widths from (measure.tsx). */
 .database-measure {
   position: absolute;

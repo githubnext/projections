@@ -12,6 +12,7 @@ import type {
   KindPresentationSchema,
   PresentationSettingsSchema,
   RendererBundleSchema,
+  TokenSettingsSchema,
 } from './typebox/definition.js'
 import type {
   ArtifactManifestSchema,
@@ -262,8 +263,16 @@ export interface RendererBundle extends Static<typeof RendererBundleSchema> {}
 export interface KindPresentation extends Static<typeof KindPresentationSchema> {}
 /** Initial settings a definition gives viewers, who can still change them. */
 export interface PresentationSettings extends Static<typeof PresentationSettingsSchema> {}
-/** A projection definition, `.github/projections/<id>.json`. */
-export interface Definition extends Omit<Static<typeof DefinitionSchema>, 'extractor' | 'comparator' | 'renderer' | 'presentation'> {
+/** Which token estimator version, and which family, a definition's extractor estimates tokens with. */
+export interface TokenSettings extends Static<typeof TokenSettingsSchema> {}
+/**
+ * A projection definition, `.github/projections/<id>.json`, as the runner normalizes it: without `$schema`, which only
+ * points editors at the schema.
+ */
+export interface Definition extends Omit<
+  Static<typeof DefinitionSchema>,
+  '$schema' | 'extractor' | 'comparator' | 'renderer' | 'presentation'
+> {
   extractor: string | CommandExtractor
   /** A comparator file's path or `{file, ...}` is a custom comparator; an object without `file` is the built-in one. */
   comparator?: string | CustomComparator | DefaultComparator
@@ -638,5 +647,5 @@ export type {
 
 /** What enforcing a projection's structural rules found (`projections.verification`), with its results and violations. */
 export type {Verification, VerificationResult, VerificationViolation} from './typebox/verification.js'
-export {exceptionAdvice, exceptionFindings, rejectionAdvice, unexceptedViolations} from './verification.js'
+export {exceptionAdvice, exceptionFindings, rejectionAdvice, ruleOutcome, unexceptedViolations} from './verification.js'
 export type {Code, ExceptionFinding} from './verification.js'

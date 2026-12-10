@@ -1,6 +1,7 @@
 // `createProjection`: the projection's phases run after every change, for a host without React.
 import {projectionPhases} from './store.js'
 import type {ProjectionController, ProjectionOptions} from './types.js'
+import {settleRounds} from '../constants.js'
 
 /** A projection without a framework: read its controller, hear when it changes, and give it new options. */
 export interface ProjectionStore {
@@ -25,9 +26,6 @@ function reportError(error: Error) {
   // eslint-disable-next-line no-console -- The documented fallback where the platform has no reportError.
   else console.error(error)
 }
-
-/** How many reads one change may lead to (a report that changes the state is read again) before it is reported as not settling. */
-const settleRounds = 50
 
 /**
  * The headless Projections host without a framework: `useProjection`'s controller, its state and actions, as a store.

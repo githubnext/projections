@@ -11,6 +11,7 @@ mod missing;
 mod prepare_fields;
 mod presentation;
 mod relevance;
+mod tokens;
 mod upstream;
 mod values;
 
@@ -32,4 +33,4 @@ pub use missing::{
 pub(crate) use presentation::presentation_defaults;
 pub use relevance::{project_glob_fields, relevance_hints};
 pub use values::{FieldError, error_pointer, locate, parse};
-pub(crate) use values::{fields, identifier, object, text};
+pub(crate) use values::{fields, identifier, object, plain_path, text};

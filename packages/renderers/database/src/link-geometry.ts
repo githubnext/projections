@@ -9,6 +9,8 @@ import {
   type Spline,
 } from '@githubnext/projections-renderer-kit'
 import type {FrameLink} from './frame.js'
+import {linkRadius} from './constants.js'
+export {linkRadius} from './constants.js'
 
 /**
  * The kit's arrowhead where a link reaches its principal column: links enter
@@ -22,12 +24,6 @@ export function linkHead(link: FrameLink, outset = 0) {
   const end = link.points.at(-1)!
   return arrowHead({x: end.x - direction.x * outset, y: end.y}, direction)
 }
-
-/**
- * The widest a link turns: the room between ranks (`schemaMetrics.rankGap`) keeps a gap's S turns to about 22, and a
- * gutter lane's corners take up to this. Wider than the graphs' `routeRadius`, which keeps their layers close.
- */
-export const linkRadius = 28
 
 /**
  * A link's route as the kit draws every relationship: between ranks, one S

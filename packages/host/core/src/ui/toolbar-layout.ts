@@ -1,15 +1,11 @@
 import {useMemo, type RefObject} from 'react'
 import {useFitPlan} from '../fit-plan.js'
 import {signature, toolbarPlans, type ToolbarAction, type ToolbarContent, type ToolbarPlan} from './toolbar-plans.js'
+import {sliderMinimum, narrowToolbar, playbackRowShare} from '../constants.js'
+export {sliderMinimum, narrowToolbar, playbackRowShare} from '../constants.js'
 
 export {actionCollapseOrder, toolbarPlans} from './toolbar-plans.js'
 export type {ToolbarAction, ToolbarContent, ToolbarPlan} from './toolbar-plans.js'
-
-/** The slider's minimum width, and the narrower minimum below `narrowToolbar`. */
-export const sliderMinimum = {regular: 160, narrow: 120}
-export const narrowToolbar = 480
-/** In a second row, the slider spans at least this share of the row; a row that can't keep it holds less. */
-export const playbackRowShare = 0.8
 
 /**
  * The plan in `plans` nearest to `plan`: the same one, else the same region forms and placement in another row count

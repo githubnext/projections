@@ -8,18 +8,19 @@ import {useId, type CSSProperties, type ElementType, type ReactNode} from 'react
 import type {ChangeStatus as Status} from '@githubnext/projections-schemas'
 import {identifier as identifierAttributes, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {token, type IconName, type SpaceStep, type SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
-import {breakable} from './breakable.js'
+import {breakable, inFont} from './breakable.js'
 import {KindLine} from './kind-line.js'
 import {ChangeFooter, ChangeStatus, Identifier, NameLine} from './components.js'
 import {changeMark} from '../diff/model.js'
 import {surfaceMark} from '../surfaces.js'
 import {Icon} from './icons.js'
 import {cardMemberMark} from './changed-value.js'
-import {useHeldPane, useSelectable} from './shell/frame.js'
+import {statusRoomFor, useComparing, useHeldPane, useSelectable} from './shell/frame.js'
 import {useSelectControl} from './select-control.js'
 import {mixedChange, type ChangeClassification} from '../emphasis.js'
 import {cardMarks} from './card-marks.js'
 import {GridBand, GridFoldCard, GridFoldsProvider, useGridFolds, useGridSlot} from './grid-folds.js'
+import {DrawnContext, useDrawnCard, useDrawnGroup} from './drawn-report.js'
 import type {TextFont} from './type.js'
 
 interface StatusChange {
@@ -114,7 +115,7 @@ export function Group({
   titleFont = 'text',
   icon,
   meta,
-  change,
+  change: given,
   emphasis = 0,
   mark,
   actions,
@@ -128,10 +129,12 @@ export function Group({
   padded = false,
   children,
 }: GroupProps) {
+  const change = statusRoomFor(given, useComparing())
   const heading = useId()
   const Heading: ElementType = `h${level}`
   const code = titleFont === 'code' ? identifierAttributes : {}
   const marks = mark !== undefined ? changeMark(mark) : {}
+  useDrawnGroup({id, change, mark, holdsChanges})
   // A text title shows whole as the tooltip of a title that truncates.
   const text = typeof title === 'string' ? title : undefined
   const label = join('pk-group-label', 'pk-label', 'pk-truncate', marks['data-change'] !== undefined && 'pk-diff-text')
@@ -212,7 +215,7 @@ export interface EntityCardProps {
   subtitle?: ReactNode
   /**
    * The subtitle's font: `code` for a subtitle that is code (a route such as `GET /orders/{id}`, a handler, a path), in
-   * monospace; `text` (the default) for secondary facts in words.
+   * monospace, its text breaking only between its words (`inFont`); `text` (the default) for secondary facts in words.
    */
   subtitleFont?: TextFont
   /** A muted fact at the end of the card's first line (the `meta` role), such as a timeout ("40 min"). */
@@ -239,14 +242,20 @@ export interface EntityCardProps {
    * (`pk-holds-changes`), so change colors never nest.
    */
   holdsChanges?: boolean
+  /**
+   * A changed relationship the picture draws starts or ends at it (the kit's `changedEnds`): the card is read with that
+   * change, so it counts among what the picture draws as changes, though its own look doesn't change.
+   */
+  joinsChanges?: boolean | undefined
   /** Relationships and fields, below the name. */
   children?: ReactNode
 }
 
 /**
  * One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
- * identifier, and (given `change`) its change status in words, in a footer band across its bottom whose space is always
- * reserved, as a graph card's is. A changed card is a change region in every mode, as a graph card is: its edge, fill
+ * identifier, and (given `change`, in a comparison) its change status in words, in a footer band across its bottom whose
+ * space is always reserved there, as a graph card's is; a single extraction reserves none (`statusRoomFor`).
+ * A changed card is a change region in every mode, as a graph card is: its edge, fill
  * and band in its change's hue. In diff mode (`mark`) at the host's highlighting; in a transition as its step
  * emphasizes it (`emphasis`, 0 at both endpoints); in a held pane at the host's highlighting, only for a change on its
  * side (`paneShows`: Before marks removals and changes, After additions and changes).
@@ -263,13 +272,15 @@ export function EntityCard({
   identifier,
   selected,
   onSelect,
-  change,
+  change: given,
   emphasis = 0,
   mark,
   presence = 1,
   holdsChanges = false,
+  joinsChanges,
   children,
 }: EntityCardProps) {
+  const change = statusRoomFor(given, useComparing())
   const selectControl = useSelectControl()
   const pane = useHeldPane()
   const {region, footerEmphasis} = cardMarks(change, mark, emphasis, pane)
@@ -289,6 +300,7 @@ export function EntityCard({
   // A card a closed fold takes keeps its place, hidden, with its parts (the fold presents them); the fold is drawn in
   // the place of its first card.
   const folded = fold !== undefined && !fold.open
+  const reportWithin = useDrawnCard({change, mark, holdsChanges, joinsChanges, folded, presence})
   const card = (
     <li
       className={join(
@@ -321,11 +333,11 @@ export function EntityCard({
         {identifier !== undefined && <Identifier className="pk-entity-card-id">{identifier}</Identifier>}
         {has(subtitle) && (
           <span className="pk-entity-card-subtitle pk-type-meta" {...(subtitleFont === 'code' ? identifierAttributes : {})}>
-            {subtitle}
+            {inFont(subtitle, subtitleFont)}
           </span>
         )}
       </button>
-      {children}
+      <DrawnContext value={reportWithin}>{children}</DrawnContext>
       {change && (
         <div className="pk-entity-card-foot">
           <ChangeFooter change={change} emphasis={footerEmphasis} />
@@ -359,8 +371,9 @@ export function RelationshipList({children, label = 'Relationships'}: {children:
 /**
  * A relationship as a row: an item of its own, marked with its ID, selectable and focusable. In the progress modes it
  * grows in or shrinks out by `presence`; in diff mode `mark` fills it in its change's hue and `changeText` says the
- * change to assistive technology. `font="code"` sets its label as code (a route, a handler, a middleware expression);
- * for a label that mixes words and code, leave it in the UI font and wrap the code in `Identifier` or `Code`.
+ * change to assistive technology. `font="code"` sets its label as code (a route, a handler, a middleware expression),
+ * its text breaking only between its words, as an `Identifier` does (`inFont`); for a label that mixes words
+ * and code, leave it in the UI font and wrap the code in `Identifier` or `Code`.
  */
 export function RelationshipItem({
   id,
@@ -399,7 +412,7 @@ export function RelationshipItem({
     >
       <button type="button" {...selectControl(selected)} onClick={() => onSelect(id)}>
         <span className={mark !== undefined ? 'pk-label pk-diff-text' : 'pk-label'} {...(font === 'code' ? identifierAttributes : {})}>
-          {children}
+          {inFont(children, font)}
         </span>
         {changeText && <span className="sr-only">, {changeText}</span>}
       </button>

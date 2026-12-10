@@ -1,10 +1,6 @@
 import {useLayoutEffect, useState, type RefObject} from 'react'
 import {useFrameFill} from '@githubnext/projections-renderer-kit/react'
-
-/** The smallest area packed, CSS px. */
-const minimum = {width: 300, height: 220}
-/** Height a content-sized host gets, as a share of the width (square on narrow screens). */
-const preferredAspect = 0.62
+import {minimum, preferredAspect} from './constants.js'
 
 /**
  * The stage's inner size, inside its padding (the kit's stage padding, `pk-stage`), measured before paint and on

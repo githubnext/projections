@@ -10,14 +10,16 @@ import {
   fieldLines,
   fieldLineWords,
   isChanged,
+  isDrawn,
   isMassFold,
 } from '@githubnext/projections-renderer-kit'
 import {StatusTab, ValueChange, type RendererProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import type {DatabaseTransition} from './transition.js'
 import type {FrameTag, SchemaFrame} from './frame.js'
 import {isOpenFold, useFoldAttributes} from './mass-folds.js'
-
-export const tagLimit = 500
+import {tagLimit, resizeHysteresis, tagValueLimit} from './constants.js'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
+export {tagLimit} from './constants.js'
 
 const unchanged = {status: 'unchanged'} as const
 
@@ -29,12 +31,6 @@ interface TagSlot {
   y: number
   width: number
 }
-
-/** A pill wider than this never grows its line: the frame scrolls rather than squeezing it. */
-const resizeHysteresis = 16
-
-/** Most characters each value of a tag's change shows in the diff; the details have it whole. */
-const tagValueLimit = 24
 
 /**
  * What changed in a modified tag, under its name in the diff: each changed field by name, its old value struck
@@ -82,6 +78,15 @@ function allTags(transition: Pick<DatabaseTransition, 'tagStages'>, changes: Rea
     )
     .slice(0, tagLimit)
     .map(([id, labels]) => ({id, labels}))
+}
+
+/**
+ * The IDs of the tags the list draws (`allTags`): at most `tagLimit` of every revision's, chosen once for the whole
+ * comparison, so a tag past the cap has no slot at any point however many of those before it leave.
+ */
+export function admittedTagIds(transition: Pick<DatabaseTransition, 'tags' | 'tagStages'>): ReadonlySet<string> {
+  const changes = new Map(transition.tags.map(change => [change.id, change]))
+  return new Set(allTags(transition, changes).map(tag => tag.id))
 }
 
 type Tag = ReturnType<typeof allTags>[number]
@@ -213,7 +218,7 @@ function TagPill({tag, slot, props, diff}: {tag: FrameTag; slot: TagSlot | undef
   const id = tag.change.id
   const emphasis = props.emphasis(tag.change)
   const renamed = tag.label.from !== tag.label.to
-  const shown = tag.label.mix < 0.5 ? tag.label.from : tag.label.to
+  const shown = showsAfter(tag.label.mix) ? tag.label.to : tag.label.from
   // In the diff a tag reads its After name; a former name is said in words.
   const former =
     diff && tag.change.before && tag.change.after && tag.change.before.label !== tag.change.after.label
@@ -223,7 +228,7 @@ function TagPill({tag, slot, props, diff}: {tag: FrameTag; slot: TagSlot | undef
   // Placed by its offsets, not a transform: WebKit keeps a transformed slot's old place in the block's scrollable
   // overflow after the slots move (to a narrower width), so the block would still scroll to where it was.
   const geometry: CSSProperties = slot ? {left: slot.x, top: slot.y, width: slot.width} : {visibility: 'hidden'}
-  const status = emphasis > 0.01 && isChanged(tag.change) ? `, ${describeChange(tag.change)}` : ''
+  const status = isDrawn(emphasis) && isChanged(tag.change) ? `, ${describeChange(tag.change)}` : ''
   const version = tag.change.after ?? tag.change.before
   const foldAttributes = useFoldAttributes(version)
   // A fold opens and closes, even where nothing can be selected: an expander, not a selection control.

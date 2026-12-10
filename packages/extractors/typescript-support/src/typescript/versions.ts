@@ -1,8 +1,9 @@
 import ts from 'typescript'
+import {rules} from './rules.js'
 
 // What `package.json` `typesVersions` maps a public subpath to, as the compiler reads it.
 // The Rust statement of these rules (`src/manifest`), which `projections explore` calls, runs the same cases
-// (conformance/manifest.json).
+// (conformance/).
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -81,7 +82,8 @@ export function typesVersionTargets(manifest: Record<string, unknown>, subpath: 
   const paths = Object.entries(versions).find(([range]) => inRange(range, version))?.[1]
   if (!isRecord(paths)) return []
   const declared = manifest.types ?? manifest.typings
-  const request = subpath === '.' ? (typeof declared === 'string' ? declared : 'index.d.ts').replace(/^\.\//u, '') : subpath.slice(2)
+  const request =
+    subpath === '.' ? (typeof declared === 'string' ? declared : rules.typesVersions.defaultTypes).replace(/^\.\//u, '') : subpath.slice(2)
   let best: {targets: unknown[]; star: string; prefix: number} | undefined
   for (const [pattern, mapped] of Object.entries(paths)) {
     if (!Array.isArray(mapped)) continue

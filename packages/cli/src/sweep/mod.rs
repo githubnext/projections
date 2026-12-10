@@ -12,22 +12,26 @@
 //! every projection, and at most [`DEFAULT_CONCURRENCY`] extractor processes
 //! run at once.
 //!
-//! Bot changes ([`bots`]) and changes that only move versions ([`versions`]) are swept like
-//! any other; they only count for less, or not at all, when projections are
-//! ranked ([`signal`]). Neither changes an extraction, a comparison or a picture.
+//! Bot changes ([`bots`]) are sampled only after people's ([`humans`]), and
+//! changes that only move versions ([`versions`]) like any other. Swept, both
+//! count for less, or not at all, when projections are ranked ([`signal`]).
+//! Neither changes an extraction, a comparison or a picture.
 
 use crate::runtime::Runner;
 use anyhow::Result;
 use serde_json::{Value, json};
 use std::{path::Path, sync::Arc};
 
+pub mod blocked;
 pub mod bots;
 mod cache;
 mod constants;
 pub mod counts;
 pub mod footprint;
+mod humans;
 mod lines;
 mod log;
+pub mod needs;
 pub mod presence;
 mod range;
 mod ranges;
@@ -53,7 +57,7 @@ use reason::context;
 pub use reason::failure_reason;
 pub use results::Results;
 pub use reuse::Swept;
-pub use run::run;
+pub use run::{comparison, run};
 pub use timeouts::{keep_row, warn_timed_out};
 pub use window::{Window, shallow_note, shallow_window_note, since, spread, window_note};
 
@@ -162,6 +166,12 @@ pub struct Request<'a> {
     pub sampling: Option<&'a sample::Sampling>,
 }
 
+/// A cell's key among a sweep's comparisons: `projection|before|after`.
+pub fn cell_key(cell: &Value) -> String {
+    let text = |key: &str| cell[key].as_str().unwrap_or_default();
+    format!("{}|{}|{}", text("projection"), text("before"), text("after"))
+}
+
 /// A finished cell: one projection on one change.
 pub struct Cell {
     pub value: Value,
@@ -191,6 +201,7 @@ pub fn text(changes: &[Change], rows: &[Value], cells: &[Value], window: Option<
             let outcome = match row["status"].as_str() {
                 Some("failed") => "failed",
                 Some("timedOut") => "timed out",
+                Some(blocked::STATUS) => blocked::STATUS,
                 _ => "skipped",
             };
             text.push_str(&format!("  {id}: {outcome}. {}\n", row["error"].as_str().unwrap_or_default()));
@@ -240,6 +251,16 @@ pub fn every_cell_failed(cells: &[Value]) -> bool {
 /// A ready projection's lines: the changes it changed on, its signal and why it first failed.
 fn row_text(text: &mut String, row: &Value, tally: &signal::Tally, changes: &[Change], cells: &[Value]) {
     let id = row["projection"].as_str().unwrap_or_default();
+    if tally.signal == signal::Signal::Blocked {
+        text.push_str(&blocked::text(id, tally, cells));
+        text.extend(needs::failed_text(row).map(|needs| format!("    {needs}\n")));
+        return;
+    }
+    if tally.failed > 0
+        && let Some(needs) = needs::failed_text(row)
+    {
+        text.push_str(&format!("    {needs}\n"));
+    }
     // Said when changes touching what it reads were fewer than the window's; else the window's note says it all.
     let sampled = sample::sampled_text(row)
         .filter(|_| tally.touch.is_some_and(|touch| touch.touching < touch.window))

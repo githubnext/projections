@@ -25,6 +25,7 @@ projections-engine = { path = "../engine" }
 projections-extractor-catalog = { path = "../extractors/catalog" }
 projections-extractor-sdk = { path = "../extractors/sdk" }
 projections-rules-yaml = { path = "../comparators/rules/yaml" }
+projections-tokens = { path = "../tokens" }
 rand = "0.9"
 regex = "1"
 serde = { version = "1", features = ["derive"] }

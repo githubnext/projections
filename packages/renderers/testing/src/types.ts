@@ -2,6 +2,7 @@ import type {DefaultComparatorOptions, Comparison, Extraction} from '@githubnext
 import type {
   ColorMode,
   ComparisonMode,
+  DrawnSize,
   FilterPayload,
   RendererCapabilities,
   RendererControl,
@@ -115,6 +116,8 @@ export interface StageState {
   legend?: RendererLegend
   /** The words the renderer sent for the host's summary bar, if any (an empty summary clears them). */
   summary?: SummaryItem[]
+  /** What the renderer said it draws (its `drawn`) for the documents it was last sent, if it said. */
+  drawn?: DrawnSize
   /** The controls the renderer declares (in `ready`, then any `controls` message), which a host would draw. */
   controls: RendererControl[]
   height?: number
@@ -160,6 +163,7 @@ export type ProbeCall =
   | 'click'
   | 'clickBackground'
   | 'clipping'
+  | 'covered'
   | 'identifiers'
   | 'statusText'
   | 'contentTop'
@@ -173,6 +177,12 @@ export type ProbeCall =
   | 'styles'
   | 'stageSurface'
   | 'stageInsets'
+  | 'statusRoom'
+  | 'cardInsets'
+  | 'stageFrame'
+  | 'revealTarget'
+  | 'scrollToEnd'
+  | 'revealed'
   | 'accents'
   | 'dashes'
   | 'frames'
@@ -240,6 +250,29 @@ export interface RouteMeasurement {
   count: number
   /** Each link drawn across cards because no route around them exists, with the IDs of the cards it crosses. */
   crossing: {id: string; crosses: string[]}[]
+  /** Each link that crowds its arrowhead or a boundary round cards (see `RouteCraft`). */
+  craft?: RouteCraft[]
+}
+
+/**
+ * How a routed link meets the boundaries round cards (`data-projections-surface="group"`) and the room behind its
+ * arrowhead, where it falls short; lengths in its drawing units. Only what it falls short on is set.
+ */
+export interface RouteCraft {
+  /** The link: its `data-entity-id`, or its `data-edge-key`. */
+  id: string
+  /** The straight run of shaft behind its arrowhead, when shorter than the least: it bends right behind the head. */
+  approach?: number
+  /** Boundaries whose outline it crosses right behind its arrowhead, leaving the head no room inside. */
+  crowded?: string[]
+  /** Boundaries whose outline it runs along, and for how long. */
+  along?: {boundary: string; length: number}[]
+  /** Boundaries whose outline it crosses at a corner. */
+  corners?: string[]
+  /** Boundaries whose heading (text the boundary draws of its own) it crosses. */
+  headings?: string[]
+  /** Boundaries it passes through that hold neither of its ends. */
+  through?: string[]
 }
 
 /** Something a renderer draws outside the kit's marked primitives (see `SurfaceReport`). */
@@ -474,6 +507,8 @@ export interface WordBreak {
   element: string
   /** The text either side of the break, the break marked `|`. */
   text: string
+  /** A separator on its value's last line but this many CSS pixels from its last character, rather than below it. */
+  apart?: number
 }
 
 /** A name drawn beside its value but off the value's first line (probe call `labelLines`). */
@@ -569,6 +604,35 @@ export interface StageInsetsMeasurement {
   fitted?: string
 }
 
+/** A kit card's insets (probe call `cardInsets`): its content's distance from its top and bottom edges, CSS px. */
+export interface CardInsets {
+  card: string
+  top: number
+  bottom: number
+}
+
+/**
+ * What frames the stage (probe call `stageFrame`): elements whose edge runs along both of the frame's sides, inside its
+ * stage padding, and elements other than the document that scroll vertically, each described.
+ */
+export interface StageFrameMeasurement {
+  framing: string[]
+  scrollers: string[]
+}
+
+/** The unit `stage-frame` selects (probe call `revealTarget`): its ID, and whether it is taller than the frame shows. */
+export interface RevealTarget {
+  id: string
+  tall: boolean
+}
+
+/** Where a revealed item starts in the frame (probe call `revealed`), and the top the stage pads, CSS px. */
+export interface RevealedItem {
+  /** Its first element's top, or `null` when nothing draws it. */
+  top: number | null
+  allowance: number
+}
+
 /** Whether the renderer document scrolls sideways (probe call `overflow`): its widths in CSS px and what sticks out. */
 export interface OverflowMeasurement {
   scrollWidth: number
@@ -640,12 +704,15 @@ export type CheckId =
   | 'stable-layout'
   | 'status-text'
   | 'quiet-endpoints'
+  | 'extraction-status'
+  | 'card-insets'
   | 'content-top'
   | 'opens-fitted'
   | 'relationships'
   | 'palette'
   | 'stage-surface'
   | 'stage-insets'
+  | 'stage-frame'
   | 'type-scale'
   | 'spacing'
   | 'nested-accents'
@@ -655,6 +722,7 @@ export type CheckId =
   | 'label-centring'
   | 'centred-pixels'
   | 'link-routes'
+  | 'link-craft'
   | 'touching'
   | 'repeated-headers'
   | 'status-bands'
@@ -668,19 +736,35 @@ export type CheckId =
   | 'subject-icons'
   | 'changes-shown'
   | 'label-lines'
+  | 'drawn-reported'
 
 /**
  * One check's outcome (`runChecks`): `skip` when it doesn't apply to the subject or renderer, `fail` when it found a
  * violation or couldn't load or measure, `advice` when an advisory check (`adviceChecks`) found something to look at
- * that doesn't fail the renderer, and how long it took in ms.
+ * that doesn't fail the renderer, `inconclusive` when the renderer document didn't answer a measurement in time (a busy
+ * machine, say), which says nothing about the renderer, and how long it took in ms.
  */
 export interface CheckResult {
   id: CheckId
   title: string
-  status: 'pass' | 'fail' | 'skip' | 'advice'
+  status: 'pass' | 'fail' | 'skip' | 'advice' | 'inconclusive'
   /** Why it failed or was skipped, or what was checked. */
   details: string[]
   durationMs: number
+}
+
+/**
+ * How a check run the stage started (`StageApi.startChecks`) is going, for a caller that can't wait on its promise,
+ * such as `projections check` holding it to a time: the first render's time once it's known, the checks that have
+ * finished, the one running and for how long, and whether the run has ended (or why it threw).
+ */
+export interface CheckProgress {
+  /** How long the subject's first load took, once it has (`CheckOptions.onLoaded`). */
+  firstRenderMs: number | null
+  finished: CheckResult[]
+  running: {id: CheckId; title: string; elapsedMs: number} | null
+  done: boolean
+  error: string | null
 }
 
 /** The stage the Inspector's fixtures mode exposes as `window.projectionsStage`. */
@@ -715,7 +799,11 @@ export interface StageApi {
    * (`SharedLayouts`) with every check run in this stage, so each picture is laid out once; `shareLayouts: false` lays
    * out in every frame, as a host does.
    */
-  runChecks: (scenario: string, options?: {checks?: CheckId[]; shareLayouts?: boolean}) => Promise<CheckResult[]>
+  runChecks: (scenario: string, options?: {checks?: CheckId[]; shareLayouts?: boolean; builtInRenderer?: boolean}) => Promise<CheckResult[]>
+  /** Starts `runChecks` on a scenario without waiting for it, replacing any earlier run's progress (`checkProgress`). */
+  startChecks: (scenario: string, options?: {checks?: CheckId[]; shareLayouts?: boolean; builtInRenderer?: boolean}) => void
+  /** How the run `startChecks` started is going. */
+  checkProgress: () => CheckProgress
   /** How many layouts the stage's check runs kept, and how many times a frame took one instead of laying out. */
   sharedLayouts: () => {kept: number; reused: number}
 }

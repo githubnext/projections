@@ -114,6 +114,10 @@ Build the bundle before the tests. The checks:
   chip or tag), all the way round, and the band behind its status words share
   one change hue: never a tinted band on a neutral edge, or a stripe beside the
   edge for one.
+- `card-insets` and `extraction-status`: In a single extraction (a comparison
+  scenario's After alone), at full and phone width, every kit card holds its
+  content as far from its bottom edge as from its top (within 2 px), and nothing
+  marked `data-change-footer` (status room) takes space.
 - `quiet-endpoints`: In animated mode, at both endpoints, with the default
   highlighting, no entity shows status text.
 - `content-top`: The renderer draws no header of its own (the host owns title,
@@ -123,17 +127,18 @@ Build the bundle before the tests. The checks:
   `stage-inset`, else 12 px, or its `stage-inset-top` where that is more), at
   full and phone width.
 - `stage-insets`: The cards, panels and tables a renderer stands on its stage
-  (outermost elements with a border on all four sides or a filled surface that
-  isn't the stage) sit evenly in the frame: the space between their union and
-  the frame's top, left and right, and the end of the content, is the same
-  within 1 px, at full and phone width; where the host overlays the frame's top
+  (outermost elements bordered on all four sides, or filled other than the
+  stage) sit evenly in the frame: the space between their union and the frame's
+  top, left and right, and the end of the content, is the same within 1 px at
+  full and phone width; where the host overlays the frame's top
   (`stage-inset-top`), the top is the larger of that and the other sides' inset.
   Pad the content root by the stage padding on all four sides (the kit's
   `ContentView` or class `pk-stage`, else
-  `var(--projections-stage-inset, 12px)`) and give the outer cards no margins.
-  Skipped for a renderer that centres a fitted drawing (a zoomable canvas,
-  `data-zoom`, or a kit renderer that fills its frame) and for one that stands
-  no cards on its stage.
+  `var(--projections-stage-inset, 12px)`) and give the outer cards no margins. A
+  card in a grid reaches its grid's last column track, empty or not. Skipped for
+  a fitted drawing (a zoomable canvas, `data-zoom`, or a kit renderer that fills
+  its frame) and where no cards stand on the stage.
+- `stage-frame`: Nothing frames or scrolls inside the stage.
 - `opens-fitted`: A renderer whose canvas zooms (a scroll container marked
   `data-zoom`) opens fitted in a frame of fixed size (full width by 650 px, and
   390 by 700 px, as a tab or a phone shows it): in the diff and its first
@@ -257,6 +262,14 @@ Build the bundle before the tests. The checks:
   `data-projections-route-crosses`, and this check reports it. Checked in the
   diff and at the end of the animation; skipped for a renderer that routes no
   links.
+- `link-craft`: Every routed link runs straight for at least 8 px into its
+  arrowhead, and keeps clear of the boundaries round cards
+  (`data-projections-surface="group"`): it crosses an outline only to enter or
+  leave, at least 8 px behind its arrowhead and 12 px from a corner, never runs
+  along an outline, never crosses a boundary's heading and never passes through
+  a boundary that holds neither of its ends. Lengths are in the route's drawing
+  units. Checked in the diff and at the end of the animation; skipped for a
+  renderer that routes no links.
 - `touching`: No two boxed values in a unit (chips, pills and tags: a box about
   a line tall around text, with an edge on all four sides or a rounded fill) sit
   less than 1.5 px apart or overlap. The two pills of a value change and word
@@ -332,9 +345,12 @@ guide, though a renderer may have good reason to break them.
   (`timestamp with time zone`), a command (`bundle exec rails server`) or an
   expression (`name in (api, web)`) is not prose. A document's own text, quoted
   as written (`pre`, or text that keeps its spaces, as a text diff's lines do),
-  is left out. Set code in monospace (`Code`, `Identifier`,
-  `Text variant="code"`, or a component's `font="code"`), and labels, prose,
-  counts and descriptions in the UI font.
+  is left out, as is text whose font its renderer declared (a kit component's
+  `font`, marked `data-projections-font`). Set code in monospace (`Code`,
+  `Identifier`, `Text variant="code"`, or a component's `font="code"`), and
+  labels, prose, counts and descriptions in the UI font. The rule is the SDK's
+  `codeIn` and `readsAsProse`. A definition naming a built-in renderer skips
+  `code-font` (`ownCraftChecks`); the built-in's harness runs it instead.
 
 The styling checks (`palette`, `type-scale`, `spacing`) measure the diff and,
 with a progress mode, progress 0.5, at full and phone width (`palette` in light

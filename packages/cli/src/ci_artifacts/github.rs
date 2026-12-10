@@ -3,11 +3,12 @@
 //! yet), and authenticating an imported artifact by its attestation.
 //!
 //! A run's artifact is the repository's own CI output only when GitHub's API
-//! says the run succeeded, ran in this repository for a `push` or a
+//! says the run completed, ran in this repository for a `push` or a
 //! `pull_request` whose head is this repository (never a fork), and ran a
 //! workflow file of this repository that runs the Projections Action: one the
 //! user configuration's `ciWorkflows` (or `--ci-workflow`) names, else one
-//! whose file on the default branch uses `githubnext/projections`.
+//! whose file on the default branch uses `githubnext/projections`. Its
+//! conclusion doesn't matter ([`Stage`]).
 
 use super::Origin;
 use crate::{
@@ -30,9 +31,44 @@ const EVENTS: [&str; 2] = ["push", "pull_request"];
 pub enum Download {
     /// The downloaded artifact's directory.
     Found(PathBuf),
-    /// Why there is none: a run still queued or in progress, one that didn't
-    /// succeed, or no run of the Projections workflow at all.
+    /// Why there is none: a run still queued or in progress, one that finished
+    /// without publishing it, or no run of the Projections workflow at all
+    /// ([`NOT_RUN`]).
     Absent(String),
+}
+
+/// Why CI has no artifact for a commit no run of the Projections workflow ran
+/// for. GitHub lists no run its triggers skipped (a `pull_request` `paths`
+/// filter that matches none of the pull request's files, say), so that is the
+/// usual cause; a commit never pushed has none either.
+pub const NOT_RUN: &str = "no run of the Projections workflow ran for it (its triggers, such as a `paths` filter, may have skipped it), so CI has no extraction of it";
+
+/// How far a run of the Projections workflow has got, as GitHub's API
+/// reports it: still queued or in progress (its artifact may yet come), or
+/// completed. A completed run's artifact counts whatever its conclusion: the
+/// Action uploads it before it fails the job for `enforce` or
+/// `fail-on-error`, and another step's or job's failure doesn't change what it
+/// uploaded, so a run that failed (a structural rule, say) published the
+/// extraction it projected all the same. Rules judge one extraction; comparing
+/// is separate, and the artifact is verified either way. A run that failed
+/// before the Projections step published none, which [`GitHub::download`]
+/// reports with its conclusion.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Stage {
+    /// Queued, in progress or waiting: its `status`.
+    Pending(String),
+    /// Completed: its `conclusion` (`success`, `failure`, `cancelled`, …).
+    Completed(String),
+}
+
+impl Stage {
+    /// The stage of `run`, an Actions run from GitHub's API.
+    pub fn of(run: &Value) -> Self {
+        match run["status"].as_str() {
+            Some(status) if status != "completed" => Self::Pending(status.to_owned()),
+            _ => Self::Completed(run["conclusion"].as_str().unwrap_or("unknown").to_owned()),
+        }
+    }
 }
 
 /// `gh` for this checkout's `origin` repository.
@@ -143,7 +179,7 @@ impl<'a> GitHub<'a> {
     }
 
     /// Downloads into `base/<run>` the `projections` artifact of the newest
-    /// successful run that projected `commit` and whose artifact is this
+    /// completed run ([`Stage`]) that projected `commit` and whose artifact is this
     /// repository's own CI output, recording the run beside it
     /// (`base/<run>.json`). Runs are looked up by the commit they ran for; a
     /// pull request's run projects GitHub's merge commit instead, so a merge
@@ -159,7 +195,8 @@ impl<'a> GitHub<'a> {
             lookups.push((head.to_owned(), true));
         }
         let mut pending = Vec::new();
-        let mut unsuccessful = Vec::new();
+        let mut unpublished = Vec::new();
+        let mut ran = false;
         for (head_sha, pull_requests_only) in lookups {
             let runs = self.api(&format!("repos/{}/actions/runs?head_sha={head_sha}&per_page=20", self.repository))?;
             for run in runs["workflow_runs"].as_array().into_iter().flatten() {
@@ -172,29 +209,25 @@ impl<'a> GitHub<'a> {
                 let Some((workflow, basis)) = self.accepted(run)? else {
                     continue;
                 };
-                if run["status"].as_str().is_some_and(|status| status != "completed") {
-                    pending.push(format!("run {id} is {}", run["status"].as_str().unwrap_or_default()));
-                    continue;
-                }
-                if run["conclusion"].as_str().is_some_and(|conclusion| conclusion != "success") {
-                    unsuccessful.push(format!("run {id} finished {}", run["conclusion"].as_str().unwrap_or_default()));
-                    continue;
-                }
-                if let Some(directory) = self.download_run(id, &workflow, basis, base)?
-                    && projected(&directory) == Some(commit.to_owned())
-                {
-                    return Ok(Download::Found(directory));
+                ran = true;
+                let conclusion = match Stage::of(run) {
+                    Stage::Pending(status) => {
+                        pending.push(format!("run {id} is {status}"));
+                        continue;
+                    }
+                    Stage::Completed(conclusion) => conclusion,
+                };
+                match self.download_run(id, &workflow, basis, base)? {
+                    Some(directory) if projected(&directory) == Some(commit.to_owned()) => {
+                        return Ok(Download::Found(directory));
+                    }
+                    // It projected another commit: an earlier merge commit of the same pull request, say.
+                    Some(_) => {}
+                    None => unpublished.push(format!("run {id} finished {conclusion}")),
                 }
             }
         }
-        let reason = if !pending.is_empty() {
-            format!("{}, so it may not be produced yet", pending.join(", "))
-        } else if !unsuccessful.is_empty() {
-            format!("{} without publishing it", unsuccessful.join(", "))
-        } else {
-            "no successful run of the Projections workflow published it".to_owned()
-        };
-        Ok(Download::Absent(reason))
+        Ok(Download::Absent(absent(ran, &pending, &unpublished)))
     }
 
     /// Downloads run `id`'s `projections` artifact into `base/<id>` (once),
@@ -284,8 +317,11 @@ impl<'a> GitHub<'a> {
             .filter_map(|result| signed_workflow(&result["verificationResult"]["signature"]["certificate"], &prefix, id))
             .collect::<Vec<_>>();
         anyhow::ensure!(!signed.is_empty(), "no attestation names run {id} of {}", self.repository);
+        // Completed, as a download's run must be, whatever its conclusion ([`Stage`]).
         let run = self.api(&format!("repos/{}/actions/runs/{id}", self.repository))?;
-        anyhow::ensure!(run["conclusion"] == "success", "run {id} didn't succeed");
+        if let Stage::Pending(status) = Stage::of(&run) {
+            anyhow::bail!("run {id} is {status}, not completed");
+        }
         let (workflow, _) = self
             .accepted(&run)?
             .with_context(|| format!("run {id} isn't this repository's own Projections workflow"))?;
@@ -323,6 +359,23 @@ impl Basis {
             _ => None,
         }
     }
+}
+
+/// Why no run published a commit's artifact, from what looking found: whether
+/// any run of the Projections workflow `ran` for it, those still `pending` and
+/// the completed ones that published none (`unpublished`). A run still to come
+/// may yet publish it, so that's said first.
+fn absent(ran: bool, pending: &[String], unpublished: &[String]) -> String {
+    if !ran {
+        return NOT_RUN.to_owned();
+    }
+    if !pending.is_empty() {
+        return format!("{}, so it may not be produced yet", pending.join(", "));
+    }
+    if !unpublished.is_empty() {
+        return format!("{} without publishing it", unpublished.join(", "));
+    }
+    "no run of the Projections workflow published it".to_owned()
 }
 
 /// Whether a failed `gh api` call was GitHub's 404: what it answers for a file

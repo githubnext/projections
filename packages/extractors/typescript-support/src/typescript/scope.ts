@@ -14,6 +14,11 @@ export interface Configuration {
   references: readonly ts.ProjectReference[]
   /** Whether it is a solution: no files of its own, standing for the projects it references. */
   solution?: boolean
+  /**
+   * The files its tsconfig includes, when entry points narrowed its roots: the program `tsc -p` builds, whose ambient
+   * type packages the narrowed one keeps (see `ambientTypes`).
+   */
+  full?: readonly string[]
 }
 
 /** Whether a source declares globals other files use without importing it: a declaration file, or `declare global`. */
@@ -45,7 +50,9 @@ export const defaults = (): ts.CompilerOptions => ({
  * tsconfig checks without including it (a declaration bundle, hand-written
  * declarations) is a program of its own, with the tsconfig's options and none
  * of its sources: they may declare what it declares again, as the sources a
- * bundle is built from do (TS6200), and they are no part of its API.
+ * bundle is built from do (TS6200), and they are no part of its API. A narrowed
+ * configuration records the files its tsconfig includes (`full`), so its program
+ * keeps the ambient type packages they load.
  */
 export function scopeToEntries(
   result: Configuration[],
@@ -76,15 +83,17 @@ export function scopeToEntries(
         )
       : []
     configuration.roots = own.length ? [...own, ...[...files].filter(file => !own.includes(file) && ambient(file, texts.get(file)))] : []
+    if (own.length) configuration.full = [...files]
     for (const file of [...own, ...adopted]) covered.add(file)
-    if (adopted.length) separate.push({...configuration, roots: adopted, solution: false})
+    // A program of its own has none of the tsconfig's sources, so none of the globals they load either.
+    if (adopted.length) separate.push({...configuration, roots: adopted, solution: false, full: undefined})
   }
   const uncovered = entries.filter(file => !covered.has(file))
   const [first] = result
   if (uncovered.length && (!first || (owners && !adopt))) {
     result.push({origin: '', roots: uncovered, options: defaults(), references: []})
   } else if (uncovered.length && first) {
-    separate.push({...first, roots: uncovered, solution: false})
+    separate.push({...first, roots: uncovered, solution: false, full: undefined})
   }
   result.push(...separate)
   // A bundle of declarations (dts-buddy's) stands for the ambient sources it is built from (`superseded`).
@@ -93,4 +102,32 @@ export function scopeToEntries(
     const left = superseded(configuration.roots, entrySet, texts)
     if (left.size) configuration.roots = configuration.roots.filter(file => !left.has(file))
   }
+}
+
+/** Whether a file is a declaration file. */
+const declarationFile = /\.d\.[cm]?ts$/u
+/** Whether a module's text declares globals (`declare global`), which other files use without importing it. */
+const declaresGlobal = (text: string): boolean => /\bdeclare\s+global\b/u.test(text)
+
+/**
+ * The ambient type packages a tsconfig's full program loads that a program narrowed to its entry points doesn't: the
+ * declaration files from installed packages that declare globals (a script, such as `@types/node`'s, or a module
+ * with `declare global`), whatever loaded them. A module that declares none, or only augments other modules, adds
+ * nothing a source can use without importing it, so it is left to what imports it. `tsc -p` compiles a tsconfig's sources with them, so a source may
+ * depend on them without importing them, as one using `AsyncDisposable` from `@types/node` does when only a test
+ * file brought it in. They add globals, never declarations of the API, which only entry points give.
+ */
+export function ambientTypes(program: ts.Program, roots: readonly string[]): string[] {
+  const kept = new Set(roots.map(root => path.resolve(root)))
+  return program
+    .getSourceFiles()
+    .filter(
+      file =>
+        !kept.has(path.resolve(file.fileName)) &&
+        !program.isSourceFileDefaultLibrary(file) &&
+        program.isSourceFileFromExternalLibrary(file) &&
+        declarationFile.test(file.fileName) &&
+        (!ts.isExternalModule(file) || declaresGlobal(file.text)),
+    )
+    .map(file => file.fileName)
 }

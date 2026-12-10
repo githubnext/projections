@@ -3,6 +3,7 @@
 use anyhow::{Context, Result, ensure};
 use serde_json::{Map, Value, json};
 
+use super::tokens;
 use super::{
     FieldError, default_comparator_options, fields, identifier, object, parse,
     presentation::presentation_defaults,
@@ -80,10 +81,13 @@ fn component_sources(definition: &Value, components: &[&str]) -> Vec<String> {
     paths
 }
 
+/// Validates a definition and returns its normalized form. `$schema`, which names the definition schema for editors, is
+/// accepted and left out of the normalized form, so it never reaches the definition digest.
 pub fn validate_definition(value: &Value) -> Result<Value> {
     fields(
         value,
         &[
+            "$schema",
             "id",
             "title",
             "description",
@@ -95,6 +99,7 @@ pub fn validate_definition(value: &Value) -> Result<Value> {
             "execution",
             "relevance",
             "configuration",
+            "tokens",
             "presentation",
         ],
         "Projection definition",
@@ -123,6 +128,7 @@ pub fn validate_definition(value: &Value) -> Result<Value> {
         result["execution"] = normalized_execution(execution)?;
     }
     project_glob_fields(value, &mut result)?;
+    tokens::normalize(value, &mut result)?;
     if let Some(presentation) = value.get("presentation") {
         result["presentation"] = presentation_defaults(presentation)?;
     }
@@ -325,9 +331,12 @@ pub fn build_outputs(value: &Value) -> Result<Value> {
     Ok(value.clone())
 }
 
-/// A scope: 1–100 files or directories relative to the project, `/`-separated,
-/// normalized without a trailing slash, sorted and unique. `.` is the project
-/// itself, and leading `..` segments widen it beyond a nested project.
+/// A scope: 1–100 files, directories or globs relative to the project,
+/// `/`-separated, normalized without a trailing slash, sorted and unique. `.` is
+/// the project itself, and leading `..` segments widen it beyond a nested
+/// project. A glob (`*` and `?` within a segment, `**` across them, `[…]` and
+/// `{a,b}`) names what it matches in each revision
+/// ([`crate::runtime::scope`]).
 pub fn scope(value: &Value) -> Result<Value> {
     let paths = value.as_array().context("execution.scope must be an array of project paths")?;
     ensure!((1..=100).contains(&paths.len()), "execution.scope lists 1-100 paths");
@@ -343,9 +352,9 @@ pub fn scope(value: &Value) -> Result<Value> {
             !path.is_empty()
                 && path.len() <= 1024
                 && !path.starts_with('/')
-                && !path.contains(['\\', '\0', '*', '?', '['])
+                && crate::runtime::scope::valid(path)
                 && (path == "." || super::values::project_relative(path)),
-            "execution.scope paths are files or directories relative to the project (`.` is the project; `../` leaves it), not globs: {path}"
+            "execution.scope paths are files, directories or valid globs relative to the project (`.` is the project; `../` leaves it): {path}"
         );
         normalized.insert(path.to_owned());
     }

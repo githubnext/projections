@@ -2,16 +2,19 @@
 //! and the requirements each operation is under.
 
 use crate::document::{Document, Specification};
-use crate::{attributes, evidence, id_part};
+use crate::{attributes, id_part};
+use projections_extractor_sdk::json_pointer;
 use serde_json::{Map, Value, json};
 
 /// Every security scheme: `components.securitySchemes`, or Swagger's `securityDefinitions`.
 pub fn schemes(document: &Document, source: &str) -> Vec<Value> {
-    let declared = match document.specification {
-        Specification::OpenApi3 => document.root.pointer("/components/securitySchemes"),
-        Specification::Swagger2 => document.root.get("securityDefinitions"),
+    let at: &[&str] = match document.specification {
+        Specification::OpenApi3 => &["components", "securitySchemes"],
+        Specification::Swagger2 => &["securityDefinitions"],
     };
-    declared
+    document
+        .root
+        .pointer(&json_pointer(at))
         .and_then(Value::as_object)
         .into_iter()
         .flatten()
@@ -25,7 +28,7 @@ pub fn schemes(document: &Document, source: &str) -> Vec<Value> {
                 "label": name,
                 "confidence": "authoritative",
                 "data": data,
-                "evidence": evidence(source),
+                "evidence": document.evidence(source, &json_pointer(&[at, &[name.as_str()]].concat())),
             }))
         })
         .collect()

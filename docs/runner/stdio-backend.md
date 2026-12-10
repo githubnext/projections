@@ -123,7 +123,10 @@ service tests validate these responses against it
   `{"sequence", "builds"}`, describing each custom renderer build with
   `projection`, `phase` (`building`, `built`, `failed`, or `untrusted`), `error`
   (first error line or startup failure reason), `script` (`watch` or `build`),
-  `package`, `located` (whether the error names a file and position), `run`
+  `package`, `located` (whether the error names a file and position), `started`
+  (whether its script started: a build that fails without starting, such as one
+  whose dependencies aren't installed, had nothing to build with, and the
+  viewer's page says nothing of it while the renderer has a bundle), `run`
   (incremented per script start), `running`, `exit` (last exit code), and
   `lines` (output after sequence `N`, retaining the last 2000 lines). Passing
   `wait` long-polls until new output arrives after `N` or 20 seconds elapse.
@@ -305,12 +308,12 @@ using a shared definition revision, then run the comparator fetched from
 browser-safe types are exported from `@githubnext/projections-inspector`.
 
 Jobs surface raw stdout and stderr, normalized extractions or comparisons, and
-engine diagnostics (`TRUST_REQUIRED`, `RUNNER_ERROR`, or Engine codes). One job
-executes at a time across all connected views (panels and projection tabs), with
-up to 16 running or queued; the four most recent finished results stay in memory
-without persisting raw output. `--document FILE` loads a validated offline
-document and disables repository execution completely. `--png` runs the same
-in-process service for a single document and opens its chrome-free
+engine diagnostics (`TRUST_REQUIRED`, `INVALID_DEFINITION`, `RUNNER_ERROR`, or
+Engine codes). One job executes at a time across all connected views (panels and
+projection tabs), with up to 16 running or queued; the four most recent finished
+results stay in memory without persisting raw output. `--document FILE` loads a
+validated offline document and disables repository execution completely. `--png`
+runs the same in-process service for a single document and opens its chrome-free
 `?view=snapshot&theme=…&frame=…[&matte=…][&mode=…][&progress=…]` page, which
 sets `<html data-projections-snapshot="ready">` once every pane finishes
 painting (or `"failed"` with `data-projections-snapshot-error`).

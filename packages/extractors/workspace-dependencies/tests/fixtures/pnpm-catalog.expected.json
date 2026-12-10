@@ -10,6 +10,9 @@
       "evidence": [
         {
           "kind": "manifest",
+          "location": {
+            "line": 2
+          },
           "source": "package.json"
         }
       ],
@@ -28,6 +31,9 @@
       "evidence": [
         {
           "kind": "manifest",
+          "location": {
+            "line": 1
+          },
           "source": "packages/app/package.json"
         }
       ],
@@ -46,6 +52,9 @@
       "evidence": [
         {
           "kind": "manifest",
+          "location": {
+            "line": 1
+          },
           "source": "packages/lib/package.json"
         }
       ],
@@ -121,6 +130,9 @@
       "evidence": [
         {
           "kind": "manifest",
+          "location": {
+            "line": 1
+          },
           "source": "packages/app/package.json"
         }
       ],
@@ -140,6 +152,9 @@
       "evidence": [
         {
           "kind": "manifest",
+          "location": {
+            "line": 1
+          },
           "source": "packages/app/package.json"
         }
       ],
@@ -159,6 +174,9 @@
       "evidence": [
         {
           "kind": "manifest",
+          "location": {
+            "line": 1
+          },
           "source": "packages/app/package.json"
         }
       ],
@@ -178,6 +196,9 @@
       "evidence": [
         {
           "kind": "manifest",
+          "location": {
+            "line": 1
+          },
           "source": "packages/lib/package.json"
         }
       ],

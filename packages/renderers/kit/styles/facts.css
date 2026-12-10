@@ -65,8 +65,9 @@
 }
 /*
  * A selectable item's button is a box of its own (a button always is), whose baseline on a line would be its last
- * line's. Its body sets it and its separator in a row instead: the row's baseline is the button's first line, and the
- * separator sits on its last.
+ * line's. Its body sets it in a row instead, so the row's baseline is the button's first line. Its separator is in the
+ * button, after the value (`separatorInside`): a button that wraps is as wide as its line, so a separator after the
+ * button would sit at the line's end, away from the value.
  */
 .pk .pk-value-body[data-select] {
   display: flex;
@@ -74,15 +75,30 @@
 .pk .pk-value-body[data-select] > .pk-value-select {
   min-width: 0;
 }
-.pk .pk-value-body[data-select] > .pk-value-separator {
-  align-self: flex-end;
-}
 .pk .pk-value-list:not([data-layout='stack']) > .pk-value-item:not(:last-child) {
   margin-inline-end: var(--projections-space-1);
 }
 .pk .pk-value-separator {
   flex: none;
   color: var(--muted);
+}
+/*
+ * List punctuation in the prose font: a list's separator (`ValueSeparator`) joins its items as the list presents them,
+ * not as their source writes them, so it is drawn in the UI font at the size of the prose around the code, even where
+ * it sits inside a code item's last word (`separatorInside`), whose monospace a pixel smaller it would otherwise take.
+ * A separator that is part of the value as source code (a language's own literal syntax: `ValueList`'s
+ * `separatorFont="code"`) is code instead, marked as an identifier, so the kit's code font is its own. It sits on the
+ * baseline of the word it ends (text.css) with a line only as tall as its font, so the prose font's ascent and descent
+ * never make a line of a code list taller than the code's.
+ */
+.pk .pk-value-separator:not([data-projections-identifier]) {
+  font-family: var(--projections-font-family);
+}
+.pk .pk-value-separator {
+  line-height: 1;
+}
+.pk :where([data-projections-identifier]:not(svg *)) .pk-value-separator:not([data-projections-identifier]) {
+  font-size: calc(1em + 1px);
 }
 .pk .pk-value-list[data-separator='none'] > .pk-value-item:not(:last-child) {
   margin-inline-end: var(--projections-space-2);
@@ -96,6 +112,26 @@
   display: block;
   max-width: 100%;
 }
+/*
+ * Lines of prose (`layout="lines"`): each item a passage across the list's whole width, wrapping as prose does between
+ * its words, a whole space step from the next so each reads as its own line.
+ */
+.pk .pk-value-list[data-layout='lines'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--projections-space-1);
+  overflow-wrap: normal;
+}
+.pk .pk-value-list[data-layout='lines'] > .pk-value-item {
+  display: block;
+}
+.pk .pk-value-list[data-layout='lines'] > .pk-value-item > .pk-value-body {
+  white-space: normal;
+}
+/* A selectable line's button is the line: as wide as the list, so its text wraps there (WebKit sizes it short of that). */
+.pk .pk-value-list[data-layout='lines'] > .pk-value-item > .pk-value-body[data-select] > .pk-value-select {
+  flex: 1 1 auto;
+}
 
 .pk .pk-value-mark {
   color: color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis, 1) * 100%), currentcolor);
@@ -105,6 +141,65 @@
   --pk-text-decoration: line-through color-mix(in srgb, currentcolor calc(var(--emphasis, 1) * 100%), transparent);
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, currentcolor calc(var(--emphasis, 1) * 100%), transparent);
+}
+/*
+ * An unpainted mark (`paint={false}`, in an item already marked around it): no hue of its own or of the item's, its
+ * sign muted, as an unpainted chip's is. Its strike and words still say the change.
+ */
+.pk .pk-value-mark[data-paint='false'] {
+  color: inherit;
+}
+.pk .pk-value-mark[data-paint='false'] > .pk-value-sign,
+.pk .pk-value-sign[data-paint='false'] {
+  color: var(--muted);
+}
+/*
+ * A sign that grows on the progress clock (`ValueItem.sign`, `stepSigns`, as a `Chip`'s): the item is the growing mark
+ * (`data-projections-grows`, its growth in `--projections-grow`, which the stable-layout check sets to 1). Its sign takes
+ * a box a monospace glyph wide at its widest, scaling in from its inline start, and the item keeps the room its sign
+ * hasn't taken after its value, so the items after it and the lines of the list stay where they are as it grows; at 0
+ * (both endpoints) the item is drawn as an unchanged one, keeping that room and an empty sign box (`SignRoom`), so it
+ * keeps one box when the stable-layout check grows it whole.
+ */
+.pk .pk-value-item[data-projections-grows] {
+  --pk-value-sign-width: round(0.6em, 1px);
+  --pk-value-sign-gap: 2px;
+  padding-inline-end: calc((1 - var(--projections-grow)) * (var(--pk-value-sign-width) + var(--pk-value-sign-gap)));
+}
+.pk .pk-value-item[data-projections-grows] .pk-value-sign {
+  display: inline-block;
+  width: calc(var(--projections-grow) * var(--pk-value-sign-width));
+  margin-inline-end: calc(var(--projections-grow) * var(--pk-value-sign-gap));
+  opacity: var(--projections-grow);
+  scale: var(--projections-grow);
+  transform-origin: left center;
+  white-space: nowrap;
+  /* Only as tall as its font, so its monospace glyph never makes the item's line taller. */
+  line-height: 1;
+}
+/*
+ * One straight strike over code. A line-through sits where the font of the box that declares it puts it, and a word
+ * set whole (`pk-unbreakable`, an atomic box the mark's line can't reach) declares its own, in the font it is set in:
+ * the code font, a pixel smaller than the text around it (text.css). So a mark striking a value that is code whole
+ * (`CodeValue`, `pk-code-value`) is set in the code font at the code size, and both lines sit at one height across
+ * the value. Its code keeps its size (it is the mark's), and its sign the size of the text around the mark. Prose with
+ * inline code in it isn't code whole, and keeps its font. Inside code already (a list that is a code fact's value, or
+ * in a `pk-type-code` box), the code is the size of the text around it (text.css, type.css), and so are the mark and
+ * its sign.
+ */
+.pk del.pk-value-mark:has(> .pk-code-value) {
+  font-family: var(--font-mono);
+  font-size: calc(1em - 1px);
+}
+.pk del.pk-value-mark > .pk-code-value {
+  font-size: inherit;
+}
+.pk del.pk-value-mark:has(> .pk-code-value) > .pk-value-sign {
+  font-size: calc(1em + 1px);
+}
+.pk :is([data-projections-identifier], .pk-type-code) del.pk-value-mark:has(> .pk-code-value),
+.pk :is([data-projections-identifier], .pk-type-code) del.pk-value-mark:has(> .pk-code-value) > .pk-value-sign {
+  font-size: inherit;
 }
 /* A sign stays when highlighting is off, muted, as a chip's does, so a change never rests on its hue and strike alone. */
 .pk .pk-value-sign {

@@ -2,19 +2,8 @@
 import type {FlushText} from '../types.js'
 import {fontMetrics} from './font-metrics.js'
 import {colorAlpha, describe, px, visible, visuallyHidden} from './paint.js'
-
-/**
- * The least room, in CSS px, between a region's edge and the line boxes of text of several lines inside it: above and
- * below, and before its lines, where a block of text reads as set in from the tint (a card's own inset is more).
- */
-export const regionInset = {block: 2, inline: 4}
-
-/** How far an outline's offset may sit short of its width and still count as drawn inside its box: float noise. */
-const offsetSlop = 0.01
-/** How far a line's box may reach past its region's and still count as inside it: a client rect's rounding. */
-const rectSlop = 0.5
-/** How far short of `regionInset` a gap may fall and still pass: half a device pixel's antialiasing at 2x. */
-const insetSlop = 0.25
+import {regionInset, offsetSlop, rectSlop, insetSlop} from '../constants.js'
+export {regionInset} from '../constants.js'
 
 const transparent = (color: string) => colorAlpha(color) <= 0.01
 

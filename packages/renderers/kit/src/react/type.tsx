@@ -1,9 +1,11 @@
 // Text in the kit's type roles (`Text`) and the quiet text pieces (`Code`, `Slot`, `Tag`).
 import type {ElementType, ReactNode} from 'react'
-import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
+import {declaredFont, identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {token, type FontSizeStep, type FontWeightStep} from '@githubnext/projections-renderer-sdk/protocol'
 import {toneAttributes, type Tone} from '../tone.js'
 import {typeRoleClass, type TypeRole} from '../type-roles.js'
+import {inFont} from './breakable.js'
+import {declaredFontOf} from './value-font.js'
 
 const join = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
@@ -59,12 +61,14 @@ export function Text({
 
 /**
  * Code inside running text or a value: an expression, a path, a version. Set in the monospace font in the color of the
- * text around it, with no fill or edge, so it adds one treatment, not three. `Identifier` is the same for names.
+ * text around it, with no fill or edge, so it adds one treatment, not three. `Identifier` is the same for names. Its
+ * text, at its top level or in a fragment there, wraps only between its words and separators (`BreakableText`), never
+ * inside a word, as an identifier's does.
  */
 export function Code({children, className}: {children: ReactNode; className?: string}) {
   return (
     <code {...identifierAttributes} className={join('pk-code-inline', className)}>
-      {children}
+      {inFont(children, 'code')}
     </code>
   )
 }
@@ -99,7 +103,7 @@ export function Tag({
   title?: string
 }) {
   return (
-    <span className="pk-tag" title={title}>
+    <span className="pk-tag" title={title} {...declaredFont(declaredFontOf(font, code))}>
       {/* A flex item, so its text is trimmed to its capitals in the font it is drawn in. */}
       <span className="pk-label" {...((font ?? (code ? 'code' : 'text')) === 'code' ? identifierAttributes : {})}>
         {children}

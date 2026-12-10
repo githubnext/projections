@@ -1,6 +1,6 @@
 import {codeSpan, type Entity} from '@githubnext/projections-schemas'
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
-import {proseOf, type Item, type PolicyItem, type WorkloadItem} from './model.js'
+import {chipsChange, proseOf, type Item, type PolicyItem, type WorkloadItem} from './model.js'
 import type {Frame, Run} from './frame.js'
 import {Chips} from './chips.js'
 import {data, field, Row} from './row.js'
@@ -78,6 +78,7 @@ export function Policy({policy, frame, run}: {policy: PolicyItem; frame: Frame; 
       frame={frame}
       run={run}
       className="rp-policy"
+      presentsChanges={chipsChange(policy.scope)}
       main={
         <>
           <span className="rp-name rp-code" {...identifier}>
@@ -126,6 +127,7 @@ export function Workload({workload, frame, run}: {workload: WorkloadItem; frame:
       frame={frame}
       run={run}
       className="rp-workload"
+      presentsChanges={chipsChange(workload.coveredBy)}
       main={
         <>
           <span className="rp-name rp-code" {...identifier}>

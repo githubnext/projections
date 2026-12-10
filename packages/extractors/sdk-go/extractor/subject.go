@@ -149,6 +149,7 @@ func (r *Request) SubjectMatches(pattern string) (bool, error) {
 // items, as an absent subject has none. [Main] calls it, as the Rust SDK's serve calls Context::finish; call it
 // yourself before [Result] when you don't use Main.
 func (r *Request) Finish(e Extraction) (Extraction, error) {
+	e.Warnings = append(slices.Clone(e.Warnings), r.warnings...)
 	if len(r.subject.missing) > 0 {
 		missing := slices.Concat(e.MissingInputs, r.subject.missing)
 		slices.Sort(missing)

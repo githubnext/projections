@@ -32,15 +32,20 @@ use crate::headless::{self, Host};
 use crate::runtime::DefinitionSource;
 use crate::service::InspectorOptions;
 
+mod drawn;
 mod height;
 mod hugging;
 mod page;
+mod paint;
+mod raster;
 mod readiness;
 mod recording;
+mod reuse;
 mod settings;
 mod subjects;
 mod width;
 
+pub use drawn::{Drawn, measure_with};
 pub use page::{PageRequest, page};
 pub use recording::{PlaybackFrame, Recording, record};
 
@@ -242,6 +247,8 @@ const UNSETTLED: &str = "The renderer kept changing after it acknowledged painti
 
 struct Prepared {
     capture: Capture,
+    /// Whether the document's custom renderer was withheld, so the page draws with the built-in one for its schema.
+    withheld: bool,
     /// The service the capture's page reads, closed once it is captured.
     host: Arc<Host>,
     notices: Vec<String>,
@@ -251,6 +258,7 @@ struct Prepared {
 async fn prepare(request: Request) -> Result<Prepared> {
     validate(&request)?;
     let mut notices = Vec::new();
+    let mut withheld = false;
     let mut parameters = format!(
         "?view=snapshot{}{}",
         query("theme", request.theme.name()),
@@ -292,11 +300,10 @@ async fn prepare(request: Request) -> Result<Prepared> {
             .await?
             .with_context(|| format!("Cannot draw with the custom renderer {bundle}"))?;
         parameters += &query("definition", &found.revision);
-        if let Some(withheld) = found.withheld {
+        if let Some(reason) = found.withheld {
+            withheld = true;
             parameters += "&withheld=1";
-            notices.push(format!(
-                "{withheld}; the snapshot uses the built-in renderer for its schema instead"
-            ));
+            notices.push(format!("{reason}; the snapshot uses the built-in renderer for its schema instead"));
         }
     }
     let host = Arc::new(
@@ -339,6 +346,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
     };
     Ok(Prepared {
         capture: options,
+        withheld,
         host,
         notices,
     })
@@ -358,8 +366,8 @@ struct Capture {
     width: u32,
     height: u32,
     scale: f64,
-    /// The share of its size the page is drawn at, so a page wider than the image may be fits it (see `width`): its
-    /// device pixels per CSS pixel are `scale` times this.
+    /// The share of its size the page is captured at, so a page wider than the image may be fits it (see `width`): the
+    /// image's pixels per CSS pixel are `scale` times this. The page itself is drawn at `scale` (`hugging::metrics`).
     zoom: f64,
     /// The projection, as warnings name it.
     projection: String,
@@ -561,8 +569,8 @@ const READING_INTERVAL: Duration = Duration::from_millis(100);
 /// How many captures `stable_capture` takes at most, since the page was last ready, to find two consecutive ones alike.
 const STABLE_ATTEMPTS: usize = 10;
 
-/// Same input, same image: waits for fonts and two frames, then takes
-/// captures until two consecutive ones match, each taken while the page is still ready (`readiness`): a snapshot page
+/// Same input, same image: waits for fonts and for every frame of the page to show what it painted (`paint::settle`),
+/// then takes captures until two consecutive ones match, each taken while the page is still ready (`readiness`): a snapshot page
 /// that stops being ready (a renderer asked for a new height, or its frame resized) is waited for again, and its
 /// captures from before don't count. Returns the PNG and whether they matched.
 fn stable_capture(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<(Vec<u8>, bool)> {
@@ -573,14 +581,11 @@ fn stable_capture(browser: &mut Browser, session: &str, options: &Capture, deadl
         attempts += 1;
         browser.call(
             "Runtime.evaluate",
-            json!({
-                "expression": "document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))",
-                "awaitPromise": true,
-                "returnByValue": true,
-            }),
+            json!({"expression": "document.fonts.ready.then(() => true)", "awaitPromise": true, "returnByValue": true}),
             Some(session),
             deadline,
         )?;
+        paint::settle(browser, session, deadline)?;
         let parameters = hugging::capture_parameters(browser, session, options, deadline)?;
         let shot = browser.call("Page.captureScreenshot", parameters, Some(session), deadline)?;
         let png = browser::base64_decode(shot["data"].as_str().context("No screenshot data")?)?;

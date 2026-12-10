@@ -13,7 +13,7 @@ importers and whether any change breaks compatibility.
 - Drawn by default with: [`api`](../renderers/api.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
-- Default timeout: 4 minutes (`execution.timeoutMs` 240000)
+- Default timeout: 10 minutes (`execution.timeoutMs` 600000)
 - Suggested when the repository has: `go.mod`, `**/go.mod`
 
 <!-- end generated: facts -->
@@ -48,6 +48,17 @@ isn't `main` and has no `internal` element in its import path, the module's own
 path included. A module of only commands and internal packages, as an
 application's often is, would always show an empty API. Like the Go tool,
 `explore` skips `testdata/`, `vendor/` and directories starting with `_` or `.`.
+
+A module that is an application (its own package is `main`) mostly holds its own
+machinery, shared between its commands rather than published, so `explore`
+proposes it for its client packages alone, naming them in `patterns` (`./api`).
+A package is a client package when its directory is named `api`, `client` or
+`sdk`, when its package doc comment calls it a client
+(`Package api implements the client-side API`), or when another module of the
+repository imports it. An application with none isn't proposed. To read the
+whole module instead, set `patterns` to `["./..."]`. The relevance hints follow
+`patterns`: `./api` hints `api/*.go` and `go.mod`, so a sweep samples the
+changes to the client package rather than every change.
 
 A root module that is a server or a CLI often keeps the API people import in a
 nested module, such as `api/` or `sdk/`. So beside the root module, `explore`
@@ -84,9 +95,11 @@ tries per extractor tries them first.
   (`go-build*`) go in a private `GOTMPDIR` that is removed when the extraction
   ends, even on timeout.
 
-The four-minute default covers most first runs. A large module on a cold build
-cache and a small machine can take longer: set `execution.timeoutMs` (up to
-3600000, an hour) to give it more.
+The ten-minute default is sized for a first run: a large root module
+type-checked with an empty Go build cache on a 2-vCPU runner (the slowest seen
+took about 7 minutes; warm runs take seconds to a minute). A larger one can take
+longer still: set `execution.timeoutMs` (up to 3600000, an hour) to give it
+more.
 
 Source locations are always relative to the repository root, including for a
 module below it. A revision without the module's `go.mod` (before it was added)
@@ -198,6 +211,11 @@ full rule list.
   },
   "extractor": "go-public-api",
   "id": "go-public-api",
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": "Go public API"
 }

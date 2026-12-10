@@ -6,8 +6,8 @@ overwritten.
 A projection has three parts, each optional to customize:
   extractor   turns a revision into entities and relationships. Default: a starter program in the
               repository's toolchain (Node for package.json; Python for pyproject.toml, requirements.txt,
-              setup.py or Pipfile; Go for go.mod), or --language. --extractor uses a built-in one and
-              --command an existing program.
+              setup.py or Pipfile; Go for go.mod; Swift for Package.swift), or --language. --extractor
+              uses a built-in one and --command an existing program.
   renderer    presents an extraction or comparison. Default: the built-in graph renderer. --renderer NAME
               picks another built-in; --renderer custom scaffolds a TypeScript, Vite and React package using
               the renderer SDK and kit (npm install && npm run dev in it).
@@ -19,7 +19,7 @@ A projection has three parts, each optional to customize:
 ```text
 Files, for ID service-map:
   .github/projections/service-map.json             the definition
-  .github/projections/service-map/extract.mjs      starter extractor (.py, .go)
+  .github/projections/service-map/extract.mjs      starter extractor (.py, .go, .swift)
   .github/projections/service-map/renderer/        custom renderer package (with --renderer custom)
   .github/projections/service-map/service-map.comparator.yaml       starter comparator (with --comparator custom)
   .github/projections/service-map/service-map.comparator.test.yaml  its tests (with --comparator custom)

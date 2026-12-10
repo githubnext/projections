@@ -85,10 +85,18 @@ export function presenceWords(presence: SubjectPresence | undefined): {title: st
     : {title, text: `${described} at this revision, so there is nothing to show.`}
 }
 
-/** The viewer's line saying the change adds or removes what the projection describes (`presenceWords`), or nothing. */
-export function PresenceBanner({presence}: {presence: SubjectPresence | undefined}) {
+/**
+ * The viewer's line saying the change adds or removes what the projection describes (`presenceWords`), or `undefined`
+ * when there is nothing to say. Never an element that renders nothing: the view reserves room for any banner it is
+ * given, so an empty one would show as a band of chrome with nothing in it.
+ */
+export function presenceBanner(presence: SubjectPresence | undefined): ReactNode {
   const words = presenceWords(presence)
-  if (!words) return null
+  return words ? <PresenceBanner presence={presence} words={words} /> : undefined
+}
+
+/** The viewer's line itself, for the words `presenceWords` found. */
+function PresenceBanner({presence, words}: {presence: SubjectPresence | undefined; words: {title: string; text: string}}) {
   return (
     <Alert role="status" className="pi-presence pj:py-2" data-presence={presence?.change}>
       <Info className="pj:h-4 pj:w-4" />
@@ -144,7 +152,18 @@ export function ComparisonFailure({error, onRetry}: {error: ComparisonError | Er
   )
 }
 
-/** The projection's view of the presented pair (or one extraction), its selection shown in the docked Details. */
+/**
+ * Where the presented view details its selection (`ProjectionViewProps.details`): on the viewer's page (`chrome`
+ * `viewer`), which has no panel, the view's own detail card, anchored to the selected item: what changed, the
+ * structural rules it breaks with their messages and its connections (not its evidence: the page names no files).
+ * Elsewhere `none`: the workbench's docked Details panel (`DetailsDock`) presents it, and an editor tab's host
+ * (`chrome` `none`) its own way.
+ */
+export function selectionDetails(viewer: boolean): 'card' | 'none' {
+  return viewer ? 'card' : 'none'
+}
+
+/** The projection's view of the presented pair (or one extraction), its selection shown as its frame says (`selectionDetails`). */
 export function PresentedView({
   View,
   subject,
@@ -165,6 +184,8 @@ export function PresentedView({
   running,
   toolbarStart,
   utilityArea,
+  details,
+  evidence,
 }: {
   View: ComponentType<ComponentProps<typeof ProjectionView> & {running?: InspectorRunning | null}>
   subject: ViewSubject
@@ -192,6 +213,10 @@ export function PresentedView({
   toolbarStart?: ReactNode
   /** The stage's utility area (`ProjectionViewProps.utilityArea`). */
   utilityArea?: boolean
+  /** Where the selection is detailed (`selectionDetails`). */
+  details: 'card' | 'none'
+  /** Whether its details say where in the code the item is (`ProjectionViewProps.evidence`). */
+  evidence: boolean
 }) {
   return (
     <div
@@ -225,8 +250,8 @@ export function PresentedView({
         {...(pair.outcome.status === 'compared' ? {comparator: pair.outcome.result.comparator} : {})}
         {...(onOpen ? {onOpen} : {})}
         {...(verification ? {verification} : {})}
-        // The docked Details panel presents the selection, so the view draws no detail card of its own.
-        details="none"
+        details={details}
+        evidence={evidence}
         controllerRef={controllers.set}
         {...(running !== undefined ? {running} : {})}
         {...(toolbarStart !== undefined && subject.mode !== 'comparison' ? {toolbarStart} : {})}

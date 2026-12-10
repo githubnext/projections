@@ -2,6 +2,7 @@
 import type {ContentTop, EntitySample, EntityText, IdentifierMeasurement} from '../types.js'
 import {canvasContext, visuallyHidden, effectiveOpacity, visible, describe, paintOf, type OpacityCache} from './paint.js'
 import {hiddenWithin, outOfViewStatus} from './in-view.js'
+import {stagePadding} from '../constants.js'
 
 /** Every visible entity element, as painted. */
 export function entitySamples(root: Element = document.body): EntitySample[] {
@@ -126,9 +127,6 @@ export function identifierFonts(root: Element = document.body): IdentifierMeasur
   if (context && rendering) context.textRendering = rendering
   return {count, proportional}
 }
-
-/** The renderer kit's stage padding when the host sends no `stage-inset`, CSS px: the space content may start below the top. */
-const stagePadding = 12
 
 /**
  * Where the renderer's content starts: the top of its first visible entity

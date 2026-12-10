@@ -3,7 +3,7 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import {fieldChanges, fieldStatus, sameValue} from './fields.js'
 import {formatChange, formatValue, listMembers, type ListMembers} from './values.js'
 
-export {formatChange, formatValue, listMembers, type ListMembers} from './values.js'
+export {formatChange, formatValue, listChange, listMembers, listSigns, type ListChange, type ListItem, type ListMembers} from './values.js'
 
 /** One field change as text, for drawing inline (see `ValueChange` and GraphCanvas `changedFields`). */
 export interface FieldLine {

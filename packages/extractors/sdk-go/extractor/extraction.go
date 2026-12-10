@@ -33,6 +33,9 @@ type Extraction struct {
 	Presence Presence
 	// Metadata is data about the extraction as a whole.
 	Metadata map[string]any
+	// Warnings are what the extractor reported about the revision without failing ([Request.Warn]), written beside
+	// the extraction; the runner takes them off before it reads it. [Request.Finish] fills them in.
+	Warnings []Diagnostic
 }
 
 // Entity is one thing an extraction describes.
@@ -145,6 +148,7 @@ type document struct {
 	MissingInputs   []string       `json:"missingInputs,omitempty"`
 	Presence        Presence       `json:"presence,omitempty"`
 	Metadata        map[string]any `json:"metadata,omitempty"`
+	Warnings        []Diagnostic   `json:"warnings,omitempty"`
 }
 
 func (e Extraction) document() document {
@@ -159,7 +163,8 @@ func (e Extraction) document() document {
 	if relationships == nil {
 		relationships = []Relationship{}
 	}
-	return document{ProtocolVersion, schema, entities, relationships, e.Vocabularies, e.Volatile, e.MissingInputs, e.Presence, e.Metadata}
+	return document{ProtocolVersion, schema, entities, relationships, e.Vocabularies, e.Volatile, e.MissingInputs, e.Presence, e.Metadata,
+		e.Warnings}
 }
 
 // MarshalJSON writes the extraction as the protocol has it: protocolVersion and schema filled in, and entities and
@@ -175,7 +180,8 @@ func (e *Extraction) UnmarshalJSON(text []byte) error {
 	if err := decodeNumbers(text, &d); err != nil {
 		return err
 	}
-	*e = Extraction{d.Schema, d.Entities, d.Relationships, d.Vocabularies, d.Volatile, d.MissingInputs, d.Presence, d.Metadata}
+	*e = Extraction{d.Schema, d.Entities, d.Relationships, d.Vocabularies, d.Volatile, d.MissingInputs, d.Presence, d.Metadata,
+		d.Warnings}
 	return nil
 }
 

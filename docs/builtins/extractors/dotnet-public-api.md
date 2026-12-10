@@ -188,6 +188,11 @@ for the complete rule list.
   "inputs": {
     "project": "src/App/App.csproj"
   },
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": ".NET public API"
 }

@@ -1,0 +1,44 @@
+{
+  "$schema": "./rules.schema.json",
+  "conditions": {
+    "format": ["import", "require", "module", "module-sync", "default", "types"],
+    "versionedTypesPrefix": "types@",
+    "always": ["types", "default"],
+    "preferred": "types"
+  },
+  "extensions": {
+    "code": [".js", ".jsx", ".ts", ".tsx", ".cjs", ".cjsx", ".mjs", ".mjsx", ".cts", ".ctsx", ".mts", ".mtsx"],
+    "declaration": [".d.ts", ".d.mts", ".d.cts"],
+    "source": [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"]
+  },
+  "patterns": {
+    "tooling": ["test", "tests", "__tests__", "spec", "specs", "e2e", "scripts", "script", "examples", "fixtures", "bench"],
+    "testInfixes": [".test.", ".spec."]
+  },
+  "typesVersions": {
+    "defaultTypes": "index.d.ts"
+  },
+  "buildDirectories": ["dist", "build", "out", "lib"],
+  "alternatives": {
+    "rewrites": [
+      [
+        [".mjs", ".mts"],
+        [".cjs", ".cts"],
+        [".jsx", ".ts"],
+        [".js", ".ts"]
+      ],
+      [
+        [".d.mts", ".mts"],
+        [".d.cts", ".cts"],
+        [".d.ts", ".ts"]
+      ],
+      [
+        [".mjs", ".d.mts"],
+        [".cjs", ".d.cts"],
+        [".js", ".d.ts"]
+      ]
+    ],
+    "extensionless": [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".d.ts"],
+    "index": "index"
+  }
+}

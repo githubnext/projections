@@ -33,7 +33,9 @@ tables:
     rows:
       - {key: projections-engine, production: [projections-engine-verified]}
       - {key: projections-engine-verified}
-      - {key: projections-extractor-sdk, production: [projections-engine]}
+      # The token estimator stands alone, so every host and SDK can use it.
+      - {key: projections-tokens}
+      - {key: projections-extractor-sdk, production: [projections-engine, projections-tokens]}
       # Extractors use only the extractor SDK and each other; their tests may check extractions with the Engine and
       # the default comparator.
       - key: 'projections-extractor-*'
@@ -43,7 +45,7 @@ tables:
       # The rules interpreter is Engine infrastructure layered on the default comparator's matching core; its tests
       # run it in the sandbox the comparator runtime provides.
       - key: projections-comparator-rules
-        production: [projections-engine, projections-comparator-default, projections-rules-yaml]
+        production: [projections-engine, projections-comparator-default, projections-rules-yaml, projections-tokens]
         development: ['projections-*']
       # The YAML subset rules and their tests are written in, and the tests' format: it never evaluates rules.
       - {key: projections-rules-yaml, production: [projections-engine]}
@@ -61,6 +63,7 @@ tables:
           - projections-extractor-catalog
           - projections-extractor-sdk
           - projections-rules-yaml
+          - projections-tokens
         development: ['projections-*']
 
 rules:

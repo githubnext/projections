@@ -6,6 +6,7 @@ import {
   Notice,
   useContentAspect,
   useFrameFill,
+  useDrawnPart,
   useFrameSizing,
   useOpeningFloor,
   useStageHeightCap,
@@ -18,19 +19,19 @@ import type {accepts} from './accepts.js'
 import {createDatabaseTransition} from './transition.js'
 import {createDatabaseDiff} from './diff.js'
 import {useTextMeasure} from './measure.js'
-import {DatabaseTags, tagLimit} from './tags.js'
+import {admittedTagIds, DatabaseTags, tagLimit} from './tags.js'
 import {changesStart, focusStart, tablesStart} from './diff-start.js'
-import {Link, LinkHead, linkCrossings} from './links-view.js'
+import {Link, LinkHead, linkCrossings, RaisedLink, raisedLinks} from './links-view.js'
 import {linkNamer} from './link-names.js'
 import {Table} from './table.js'
+import {schemaDrawn} from './drawn.js'
 import type {SchemaFrame} from './frame.js'
 import type {SchemaBox} from './schema.js'
 import {morphSchemaFrame} from './morph.js'
 import {useNaturalHeight, useViewSize} from './view-size.js'
 import {FoldAliases} from './mass-folds.js'
+import {moveMs} from './constants.js'
 
-/** How long cards, rows and links move to a new layout of the schema. */
-const moveMs = 320
 /** The most one painted frame advances a move: a move spans at least eight frames, however long each takes. */
 const moveFrameMs = moveMs / 8
 
@@ -129,9 +130,13 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
   // scope the host chooses is drawn at once, and so is every new model while no filter comes (a host without one).
   const provisional = useMemo(() => ({provisional: model}), [model])
   const document = shownDocument ?? provisional
-  const [frame, moving] = useFrameMorph(union ? union.frame : transition!(progress), model, document, props.reducedMotion)
-  const crossings = useMemo(() => linkCrossings(frame), [frame])
+  const target = union ? union.frame : transition!(progress)
+  const [frame, moving] = useFrameMorph(target, model, document, props.reducedMotion)
   const tagSource = union ?? transition!
+  const admittedTags = useMemo(() => admittedTagIds(tagSource), [tagSource])
+  // What it draws is the frame it settles on, not one it passes through on the way.
+  useDrawnPart(useMemo(() => schemaDrawn(target, admittedTags), [target, admittedTags]))
+  const crossings = useMemo(() => linkCrossings(frame), [frame])
   const tableCount = (union ? union.layout : transition!.layouts.at(-1)!).tables.size
   // Opens with the whole schema in view, fitted to the stage (never magnified); zoom enlarges it. Every step shares
   // the transition's width and height, so the fit never changes while scrubbing.
@@ -223,6 +228,11 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
                     crosses={crossings.get(link.key) ?? []}
                   />
                 ))}
+                <g aria-hidden="true">
+                  {raisedLinks(frame.links, props).map(link => (
+                    <RaisedLink key={link.key} link={link} props={props} />
+                  ))}
+                </g>
               </svg>
               {frame.tables.map(table => (
                 <Table key={table.change.id} table={table} props={props} diff={diff} wrap={(union ?? transition!).lines} />

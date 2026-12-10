@@ -3,15 +3,7 @@ import {compareIds, sameValue, type ComparisonModel, type Folded} from '@githubn
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererKind} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Side} from './signature.js'
-
-export const declarationLimit = 500
-
-/**
- * Above this many rows drawn, a list is compact: a nested declaration is named by its qualified name on one line rather
- * than its label with its qualified name under it, and rows are closer, so a long list of operations or properties
- * stays readable at a glance.
- */
-export const compactRows = 30
+export {declarationLimit, compactRows} from './constants.js'
 
 /** Declarations one revision exports, in its own ID order, so each side lists exactly what its extraction alone would. */
 export function revisionRows(model: ComparisonModel, side: Side): EntityChange<Entity>[] {

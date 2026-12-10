@@ -1,7 +1,14 @@
 // The renderer kit's React entry: the renderer shell (`mountRenderer`), the graph canvas, presentation and layout
 // components, and the hooks. React and react-dom are peer dependencies. Everything framework-free is the kit's main
 // entry (src/index.ts), which a React renderer imports beside this one.
-export {type RendererExtraction, type RendererProps, type MountOptions, type ViewOptions} from './react/shell/props.js'
+export {
+  type DetailsContext,
+  type DetailsOf,
+  type RendererExtraction,
+  type RendererProps,
+  type MountOptions,
+  type ViewOptions,
+} from './react/shell/props.js'
 export {mountRenderer, useControlActions} from './react/shell/mount.js'
 export {KitRenderer} from './react/shell/kit-renderer.js'
 export {
@@ -19,6 +26,9 @@ export {
   useSelectable,
   HeldPane,
   useHeldPane,
+  Comparing,
+  useComparing,
+  statusRoomFor,
   useDiffEmphasis,
 } from './react/shell/frame.js'
 export * from './react/select-control.js'
@@ -32,7 +42,9 @@ export * from './react/chips.js'
 export * from './react/status-tab.js'
 export * from './react/generated.js'
 export * from './react/diff-components.js'
+export {ListChangeMark} from './react/value-change-parts.js'
 export * from './react/facts.js'
+export {ProseDiff} from './react/prose-diff.js'
 export * from './react/fields.js'
 export * from './react/matrix-grid.js'
 export * from './react/icons.js'
@@ -55,5 +67,6 @@ export {useDomainIndex} from './react/domain.js'
 export {useFitScale} from './react/fit.js'
 export {useCoveredPadding, useScrolledPadding} from './react/covered-padding.js'
 export {useLegend} from './react/legend.js'
+export {DrawnContext, useDrawnItem, useDrawnPart, useDrawnWithin} from './react/drawn-report.js'
 export {useSummaryNouns} from './react/summary.js'
 export {useOpeningFloor, useScrollAnchor, useStageZoom} from './react/zoom.js'

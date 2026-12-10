@@ -2,7 +2,17 @@ import {useCallback, useEffect, useMemo, useState, type CSSProperties, type Reac
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererControl, RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
-import {changeMark, foldList, listCap, statusParts, type ChangesScope, type Folded} from '@githubnext/projections-renderer-kit'
+import {
+  changeMark,
+  type ChangesScope,
+  type Folded,
+  foldList,
+  isAnnounced,
+  isChanged,
+  isDrawn,
+  listCap,
+  statusParts,
+} from '@githubnext/projections-renderer-kit'
 import {
   BreakableText,
   ChangeFooter,
@@ -13,6 +23,7 @@ import {
   Notice,
   Prose,
   type RendererProps,
+  useDrawnItem,
   useSelectControl,
 } from '@githubnext/projections-renderer-kit/react'
 import {comparisonNames, comparisonRows, compactRows, declarationLimit, declarationNoun, limitEntries, revisionRows} from './model.js'
@@ -23,6 +34,7 @@ import {CompatibilityFooter, CompatibilityNotices} from './compatibility-view.js
 import {Attributes} from './attributes-view.js'
 import {DataChanges, DiffSignature, RevisionSignature} from './signature-view.js'
 import type {accepts} from './accepts.js'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 
 /** Offered when the comparison is classified: list only its breaking changes. */
 export const apiControls = [
@@ -94,6 +106,8 @@ function Declaration({
   children: ReactNode
 }) {
   const selectControl = useSelectControl()
+  // A declaration is one thing the list draws, a change when it changed.
+  useDrawnItem(isChanged(row))
   const classified = compatibility?.changes.get(row.id)
   const relabelled = previous && previous.label !== entity.label
   const shown = previous ? [previous, entity] : [entity]
@@ -133,8 +147,8 @@ function Declaration({
           <p
             className="api-compatibility-reason"
             data-compatibility={classified.level}
-            style={{visibility: emphasis > 0.01 ? 'visible' : 'hidden', opacity: Math.min(1, emphasis)}}
-            aria-hidden={emphasis < 0.05}
+            style={{visibility: isDrawn(emphasis) ? 'visible' : 'hidden', opacity: Math.min(1, emphasis)}}
+            aria-hidden={!isAnnounced(emphasis)}
           >
             <Prose>{reasonText(classified)}</Prose>
           </p>
@@ -209,7 +223,7 @@ export function ApiView(props: RendererProps<typeof accepts>) {
     declareControls,
     scope,
   } = props
-  const side: Side = comparing && progress < 0.5 ? 'before' : 'after'
+  const side: Side = comparing && !showsAfter(progress) ? 'before' : 'after'
   const compatibility = useMemo(() => (init.mode === 'comparison' ? compatibilityOf(init.comparison.metadata) : undefined), [init])
   useEffect(() => declareControls(compatibility ? apiControls : []), [compatibility, declareControls])
   const breakingOnly = Boolean(compatibility && controls.breakingOnly === true)
@@ -271,8 +285,9 @@ export function ApiView(props: RendererProps<typeof accepts>) {
     const entities = model.entities
       .filter(row => (diff || row[side]) && sectionOf(row) === id)
       .flatMap(row => (diff ? (row.after ?? row.before) : row[side]) ?? [])
-    // As the summary bar counts them: the declarations of the revision shown (After in the diff).
-    const count = listed.filter(row => row[side]).length
+    // What it lists, folded or not, so the count matches its rows: a pane's revision's declarations, or in the diff
+    // both revisions', a removed declaration too.
+    const count = listed.length
     // The definition's noun for what it lists, when it has one: the section's title already says the rest.
     const named = noun(listed, count)
     const meta = `${count.toLocaleString(props.locale)}${/^declarations?$/u.test(named) ? '' : ` ${named}`}`

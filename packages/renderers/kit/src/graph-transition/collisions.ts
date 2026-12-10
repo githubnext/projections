@@ -1,8 +1,6 @@
 // Whether moving between two layouts would pass one card or boundary through another.
 import type {GraphLayout} from '../layout.js'
-
-/** How far two boxes may overlap, in layout units, before they collide: touching faces don't. */
-const tolerance = 0.5
+import {collisionTolerance} from '../constants.js'
 
 /** Where on [0, 1] a linear function from `start` (at 0) to `end` (at 1) is below zero, if anywhere. */
 function belowZero(start: number, end: number): [number, number] | undefined {
@@ -40,9 +38,9 @@ export function moveCollides(a: GraphLayout, b: GraphLayout): boolean {
         ['x', 'width'],
         ['y', 'height'],
       ] as const) {
-        // Overlap on an axis: |Δcentre| < half the summed extents, less the tolerance.
+        // Overlap on an axis: |Δcentre| < half the summed extents, less the collisionTolerance.
         const gap = (box: typeof p.from, other: typeof p.from, sign: number) =>
-          sign * (box[axis] - other[axis]) - (box[extent] + other[extent]) / 2 + tolerance
+          sign * (box[axis] - other[axis]) - (box[extent] + other[extent]) / 2 + collisionTolerance
         for (const sign of [1, -1]) {
           const below = belowZero(gap(p.from, q.from, sign), gap(p.to, q.to, sign))
           if (!below) {

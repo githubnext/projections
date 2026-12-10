@@ -1,4 +1,4 @@
-//! The cases in `conformance/manifest.json`, run against the Rust statement of the rules. The Node helper's own
+//! The cases in `conformance/`, run against the Rust statement of the rules. The Node helper's own
 //! functions run them too (`test/manifest-conformance.test.ts`), so neither can change a rule without the other.
 
 use serde::Deserialize;
@@ -6,19 +6,15 @@ use std::collections::BTreeSet;
 
 use super::exports::{Branch, Manifest, Subpath, declared};
 use super::types_versions::{TypesVersions, in_range, version};
-use super::{labels, patterns};
+use super::{alternatives, labels, patterns};
 
-const CORPUS: &str = include_str!("../../conformance/manifest.json");
-
-#[derive(Deserialize)]
-struct Corpus {
-    exports: Section<ExportsCase>,
-    labels: Section<LabelsCase>,
-    ranges: Section<RangeCase>,
-    #[serde(rename = "typesVersions")]
-    types_versions: Section<TypesVersionsCase>,
-    patterns: Section<PatternsCase>,
-}
+/// Each rule's cases, one file per rule.
+const EXPORTS: &str = include_str!("../../conformance/exports.json");
+const LABELS: &str = include_str!("../../conformance/labels.json");
+const RANGES: &str = include_str!("../../conformance/ranges.json");
+const TYPES_VERSIONS: &str = include_str!("../../conformance/types-versions.json");
+const PATTERNS: &str = include_str!("../../conformance/patterns.json");
+const ALTERNATIVES: &str = include_str!("../../conformance/alternatives.json");
 
 #[derive(Deserialize)]
 struct Section<T> {
@@ -90,13 +86,21 @@ struct PatternsCase {
     exposed: Vec<(String, String)>,
 }
 
-fn corpus() -> Corpus {
-    serde_json::from_str(CORPUS).expect("conformance/manifest.json is a corpus")
+#[derive(Deserialize)]
+struct AlternativesCase {
+    name: String,
+    target: String,
+    alternatives: Vec<String>,
+}
+
+/// The cases of the rule whose file's text is `text`.
+fn cases<T: serde::de::DeserializeOwned>(text: &str) -> Vec<T> {
+    serde_json::from_str::<Section<T>>(text).expect("a conformance file of cases").cases
 }
 
 #[test]
 fn exports() {
-    for case in corpus().exports.cases {
+    for case in cases::<ExportsCase>(EXPORTS) {
         let expected: Vec<Subpath> = case
             .subpaths
             .into_iter()
@@ -118,7 +122,7 @@ fn exports() {
 
 #[test]
 fn labels_of_surfaces() {
-    for case in corpus().labels.cases {
+    for case in cases::<LabelsCase>(LABELS) {
         let surfaces: Vec<(&[String], BTreeSet<&str>)> = case
             .surfaces
             .iter()
@@ -140,7 +144,7 @@ fn labels_of_surfaces() {
 
 #[test]
 fn ranges() {
-    for case in corpus().ranges.cases {
+    for case in cases::<RangeCase>(RANGES) {
         let at = version(&case.version).expect("a corpus version");
         assert_eq!(in_range(&case.range, at), case.matches, "{} at {}", case.range, case.version);
     }
@@ -148,7 +152,7 @@ fn ranges() {
 
 #[test]
 fn types_versions() {
-    for case in corpus().types_versions.cases {
+    for case in cases::<TypesVersionsCase>(TYPES_VERSIONS) {
         let at = version(&case.version).expect("a corpus version");
         assert_eq!(
             case.manifest.targets(&case.subpath, at),
@@ -161,8 +165,15 @@ fn types_versions() {
 
 #[test]
 fn patterns_expose() {
-    for case in corpus().patterns.cases {
+    for case in cases::<PatternsCase>(PATTERNS) {
         let found = patterns::expand(&case.subpath, &case.pattern, case.files.iter().map(String::as_str));
         assert_eq!(found, case.exposed, "patterns: {}", case.name);
+    }
+}
+
+#[test]
+fn alternatives_of_targets() {
+    for case in cases::<AlternativesCase>(ALTERNATIVES) {
+        assert_eq!(alternatives(&case.target), case.alternatives, "alternatives: {}", case.name);
     }
 }

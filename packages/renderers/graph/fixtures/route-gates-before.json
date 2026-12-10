@@ -1,0 +1,91 @@
+{
+  "protocolVersion": 0,
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "infrastructure/v0"
+  ],
+  "metadata": {
+    "planned": false
+  },
+  "entities": [
+    {
+      "id": "aws_vpc.this",
+      "kind": "resource",
+      "label": "this",
+      "data": {
+        "type": "aws_vpc",
+        "provider": "aws",
+        "count": "local.create_vpc ? 1 : 0"
+      }
+    },
+    {
+      "id": "aws_route_table.public",
+      "kind": "resource",
+      "label": "public",
+      "data": {
+        "type": "aws_route_table",
+        "provider": "aws",
+        "count": "local.create_public_subnets ? 1 : 0"
+      }
+    },
+    {
+      "id": "aws_route.public_internet_gateway",
+      "kind": "resource",
+      "label": "public_internet_gateway",
+      "data": {
+        "type": "aws_route",
+        "provider": "aws",
+        "count": "var.create_igw ? 1 : 0",
+        "destination": "0.0.0.0/0"
+      }
+    },
+    {
+      "id": "aws_route.public_internet_gateway_ipv6",
+      "kind": "resource",
+      "label": "public_internet_gateway_ipv6",
+      "data": {
+        "type": "aws_route",
+        "provider": "aws",
+        "count": "var.create_igw && var.enable_ipv6 ? 1 : 0",
+        "destination": "::/0"
+      }
+    },
+    {
+      "id": "aws_route.public_nat64",
+      "kind": "resource",
+      "label": "public_nat64",
+      "data": {
+        "type": "aws_route",
+        "provider": "aws",
+        "count": "0",
+        "destination": "64:ff9b::/96"
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "references:public->vpc",
+      "kind": "references",
+      "from": "aws_route_table.public",
+      "to": "aws_vpc.this"
+    },
+    {
+      "id": "references:public_internet_gateway->vpc",
+      "kind": "references",
+      "from": "aws_route.public_internet_gateway",
+      "to": "aws_route_table.public"
+    },
+    {
+      "id": "references:public_internet_gateway_ipv6->vpc",
+      "kind": "references",
+      "from": "aws_route.public_internet_gateway_ipv6",
+      "to": "aws_route_table.public"
+    },
+    {
+      "id": "references:public_nat64->vpc",
+      "kind": "references",
+      "from": "aws_route.public_nat64",
+      "to": "aws_route_table.public"
+    }
+  ]
+}

@@ -1,7 +1,8 @@
 import ts from 'typescript'
 import type {Json} from '../types.js'
-import {apiKind, facts, type Renderer} from './contracts.js'
+import {apiKind, facts, literalValue, type Renderer} from './contracts.js'
 import {declares, privateMember} from './symbols.js'
+import {enumDeclaration} from './enums.js'
 
 type GenericDeclaration = ts.ClassDeclaration | ts.InterfaceDeclaration | ts.TypeAliasDeclaration
 
@@ -81,6 +82,14 @@ function describeNamespace(checker: ts.TypeChecker, render: Renderer, symbol: ts
   }
 }
 
+/**
+ * Whether a symbol is an enum alone, which is written as it is declared (see `enumDeclaration`). One merged with a
+ * namespace is written as its value's type, which holds the namespace's members too.
+ */
+function enumOnly(symbol: ts.Symbol): boolean {
+  return Boolean(symbol.flags & ts.SymbolFlags.Enum) && (symbol.declarations ?? []).every(ts.isEnumDeclaration)
+}
+
 /** Whether a symbol is a namespace of types alone: not merged with a value, an interface, class or type alias. */
 export function typesOnlyNamespace(symbol: ts.Symbol): boolean {
   return Boolean(symbol.flags & ts.SymbolFlags.NamespaceModule) && !(symbol.flags & (ts.SymbolFlags.Value | ts.SymbolFlags.Type))
@@ -108,13 +117,14 @@ export function describeExport(
   const heritage = heritageText(checker, render, genericDeclaration)
   const calls = declared.getCallSignatures()
   const abstract = genericDeclaration && declares(genericDeclaration, ts.SyntaxKind.AbstractKeyword)
-  const signature = structured
-    ? `${abstract ? 'abstract ' : ''}${isClass ? 'class' : 'interface'} ${name}${generics}${heritage ? ` ${heritage}` : ''}`
-    : isType
-      ? `type ${name}${generics} = ${render.type(declared, new Set(), symbol)}`
-      : calls.length
-        ? calls.map(call => `${name}${render.signature(call)}`).join('; ')
-        : `${name}: ${render.type(declared, new Set(), symbol)}`
+  const signature = (() => {
+    const keyword = `${abstract ? 'abstract ' : ''}${isClass ? 'class' : 'interface'}`
+    if (structured) return `${keyword} ${name}${generics}${heritage ? ` ${heritage}` : ''}`
+    if (isType) return `type ${name}${generics} = ${render.type(declared, new Set(), symbol)}`
+    if (calls.length) return calls.map(call => `${name}${render.signature(call)}`).join('; ')
+    if (enumOnly(symbol)) return enumDeclaration(checker, symbol, name)
+    return `${name}: ${render.type(declared, new Set(), symbol)}`
+  })()
   // Private members make a class nominal: only its instances are assignable to it.
   const branding: Record<string, Json> = isClass
     ? {
@@ -123,6 +133,9 @@ export function describeExport(
       }
     : {}
   const supers = supertypes(checker, render, genericDeclaration)
+  // A variable whose type is a literal is a constant with that value.
+  const value = symbol.flags & ts.SymbolFlags.Variable ? literalValue(declared) : undefined
+  const constantValue = value === undefined ? {} : {value}
   const contract: Json = structured
     ? isClass
       ? facts({...apiKind('class'), abstract: Boolean(abstract), supertypes: supers, native: facts(branding)})
@@ -134,6 +147,7 @@ export function describeExport(
         : {
             ...apiKind(symbol.flags & ts.SymbolFlags.Enum ? 'enum' : symbol.flags & ts.SymbolFlags.Module ? 'namespace' : 'variable'),
             type: render.fact(declared, symbol),
+            ...constantValue,
           }
   const surface = structured
     ? `${signature}\n${JSON.stringify(branding)}\n${render.type(declared, new Set(), symbol)}\n${isClass ? render.type(checker.getTypeOfSymbolAtLocation(symbol, declaration), new Set(), symbol) : ''}`

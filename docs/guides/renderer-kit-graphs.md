@@ -10,6 +10,20 @@ and dependency graph renderers all share `GraphCanvas`. Alongside
 `icon`, `describeStatus`, `focus`, `detail`, `prose`, `synthetic`,
 `changedFields` and `changedRelationshipFields`.
 
+**What the canvas draws.** Every renderer says what it draws with every paint
+(the renderer message `drawn`), and `GraphCanvas` says it for its graph: the
+cards and boundaries of the frame it settles on, after its mass folds, the
+Changes scope and its cap, and how many are drawn as changes (a card holding
+changes, `holdsChanges`, is one, and so is a card a changed relationship joins,
+`changedEnds`). So a renderer that folds items before handing the canvas its
+model, as the dependency graph folds transitive packages into the cards that
+pull them in, is measured by its folded picture. The kit's other components
+report themselves the same way (`EntityCard`, a `DataTable`'s rows, a `Group`
+that presents an item, `Fold`, a card grid's fold and `MatrixGrid`'s values);
+report what a renderer lays out otherwise with `useDrawnItem(changed)` for one
+thing or `useDrawnPart(drawnSize(rows, holdsChanges))` for many, and the shell
+sends the total of every part.
+
 In diff mode, `GraphCanvas` renders one static union of both revisions (see
 [Diff mode](renderer-kit.md#diff-mode)): every card and relationship sits where
 the union layout places it and carries its change mark, while the host's summary
@@ -411,13 +425,13 @@ is inset by `emphasisInset` the same way.
 
 Each head points along the inward normal of the face it meets, and the shaft
 stops at the center of the flat base after a collinear straight lead-in
-(`arrowHeadLeadIn`); routes curve into that lead-in via `arrowEnding`, never
-directly into the head. `GraphCanvas` layers shafts beneath cards and arrowheads
-in their own top layer (`.graph-arrowheads` >
-`.graph-link-head[data-edge-key]` > `.graph-arrowhead`, carrying
-`data-direction` and `data-base`) so tightly packed cards never clip an
-arrowhead. Change emphasis is applied directly to the shaft stroke and head
-fill, never as a duplicate line.
+(`arrowHeadLeadIn`, as long as the head itself); routes curve into that lead-in
+via `arrowEnding`, never directly into the head, so no route bends right behind
+its arrowhead. `GraphCanvas` layers shafts beneath cards and arrowheads in their
+own top layer (`.graph-arrowheads` > `.graph-link-head[data-edge-key]` >
+`.graph-arrowhead`, carrying `data-direction` and `data-base`) so tightly packed
+cards never clip an arrowhead. Change emphasis is applied directly to the shaft
+stroke and head fill, never as a duplicate line.
 
 **Card-to-card arrows (`boxEdge`).** For renderers that position cards
 themselves, `boxEdge` and `edgeArrowHeadLength` produce card-to-card arrows that
@@ -429,6 +443,51 @@ corridor between cards, straight down, and an S above the target. The result's
 `turns` (and `boxEdgeTurn`) report the turn positions so a renderer can assign
 tracks with `routeTracks` and re-route with `tracks`, just as dependency
 injection's `routeLinks` does.
+
+**Boundaries round cards.** A renderer that draws regions round its cards (a
+dotted outline with a heading, say) passes them to `boxEdge` and `routeBoxEdge`
+as `boundaries`, in an options object in place of `style`
+(`boxEdge(from, to, obstacles, {style, ports, boundaries})`). Draw each with
+`boundaryAround(members, {heading})`, which pads its cards by `boundaryPadding`
+(room for an arrowhead, its lead-in and `boundaryGutter` inside the outline) and
+reserves the heading's row above them, and returns the outline and heading boxes
+to draw and to route by. Arrows then keep to them: they cross an outline only to
+leave their source's boundaries or enter their target's, square to it and at
+least `boundaryCornerClearance` from its corners; never run along an outline
+within `boundaryGutter`; never cross a heading; and go round a boundary that
+holds neither end. The renderer checks' `link-craft` measures the same rules in
+the drawn document, for any renderer that marks its regions
+`data-projections-surface="group"`.
+
+**Gap centring.** Where an arrow runs through the gap between two boundaries'
+facing outlines (`boundaryGaps`: one's right side and another's left, or one's
+bottom and another's top, with nothing between them), the run lies on the gap's
+centre line (`gapCentre`), as far from one outline as the other. Arrows drawn
+together that share a gap would lie on one another there. `boxEdge` reports each
+arrow's runs through gaps as `gaps`. Pass them to `gapLanes`, which spreads runs
+that overlap along a gap evenly about its centre line, `trackSpacing` apart
+(closer where the gap is narrower), ordered so their legs in and out cross each
+other least. Then re-route each arrow with its lanes as `gapLanes`:
+
+```ts
+const gaps = boundaryGaps(boundaries)
+const first = wires.map(w => boxEdge(w.from, w.to, obstacles, {ports: w.ports, boundaries}))
+const lanes = gapLanes(first.map(edge => edge.gaps), gaps)
+const edges = wires.map((w, i) => boxEdge(w.from, w.to, obstacles, {ports: w.ports, boundaries, gapLanes: lanes[i]}))
+```
+
+An arrow that drops down a gap onto a card below it should end on the gap's line
+too, or it jogs once it leaves the gap. Ports are the renderer's to choose, so
+`boxEdge` never moves one, and keeps the legs they fix: an arrow between ports
+in line keeps its straight shaft through a gap, centred only by aligning its
+ports. `gapAlignedPort(edge.gaps, target)` gives the point on the target's
+facing side in line with the arrow's last run through a gap, where that line
+meets the side at least `portInset` from its corners. Re-route with it as
+`ports.end`, after the lanes:
+
+```ts
+const ends = edges.map((edge, i) => gapAlignedPort(edge.gaps, wires[i].to))
+```
 
 ELK ([elkjs](https://github.com/kieler/elkjs), EPL-2.0) is roughly 1.6 MB of
 JavaScript. Because each renderer bundle is a self-contained single document,

@@ -1,4 +1,5 @@
 // Progress through a presentation: clamping, easing, change emphasis and the phases of a step.
+export {stepPhases} from '../constants.js'
 
 /**
  * `value` clamped to the unit interval, 0 to 1: the normal form of every progress the presentation helpers take.
@@ -26,15 +27,6 @@ export function diffEmphasis(progress: number): number {
   const t = unit(progress)
   return Math.min(smooth(t / 0.1), smooth((1 - t) / 0.1))
 }
-
-/**
- * How a step uses its motion (`stepProgress`, after any reading lead), as
- * fractions of the step's own progress: leaving items fade out first, shared
- * motion (layouts, values, rewiring) happens in the middle, and arriving items
- * fade in last, so nothing that is about to leave or has just arrived is ever
- * caught mid-motion.
- */
-export const stepPhases = {fadeOut: [0, 0.3], move: [0.3, 0.7], fadeIn: [0.7, 1]} as const
 
 /** Progress through one phase of a step (see `stepPhases`), eased. */
 export function phaseProgress(local: number, phase: readonly [number, number]): number {

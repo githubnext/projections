@@ -5,8 +5,11 @@ import {parseJson} from './json/parse.js'
 import {validateDefinition} from './json/definition.js'
 import type {ExtractorRequest} from './types.js'
 import {collectBuiltin} from './catalog.js'
+import {HELPER_OPTIONS_START} from './constants.js'
+import {onlyOption} from './options.js'
 import {workerIds} from './ids.js'
 import {record} from './shared.js'
+import {failureOf} from './report.js'
 
 /**
  * The examined files. A materialized revision has no ignored files; run on a
@@ -124,6 +127,7 @@ async function main(): Promise<void> {
     input: request,
     files: request.repository.mode === 'materialized' ? await files(root) : await listed(root),
     toolchain,
+    only: onlyOption(process.argv.slice(HELPER_OPTIONS_START)),
   })
   // Decoding, normalization and hashing belong solely to the native CLI's Engine.
   // Application code an extractor loads may leave timers or sockets open; the
@@ -133,5 +137,10 @@ async function main(): Promise<void> {
 
 main().catch((error: unknown) => {
   // Loaded application code may hold the process open; the failure is final once reported.
-  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`, () => process.exit(1))
+  const failure = failureOf(error)
+  // Its failure report goes on stdout, where the extractor reads it (an SDK's `fail`), whole before the process exits;
+  // the full explanation goes to stderr.
+  process.stdout.write(failure.report(), () => {
+    process.stderr.write(`${failure.message}\n`, () => process.exit(1))
+  })
 })

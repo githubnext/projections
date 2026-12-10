@@ -41,6 +41,7 @@ Built-in extractors that use it by default:
 | [`rust-public-api`](../extractors/rust-public-api.md)             | `api`                  |
 | [`go-public-api`](../extractors/go-public-api.md)                 | `api`                  |
 | [`swift-public-api`](../extractors/swift-public-api.md)           | `api`                  |
+| [`python-public-api`](../extractors/python-public-api.md)         | `api`                  |
 | [`dotnet-public-api`](../extractors/dotnet-public-api.md)         | `api`                  |
 | [`rails-routes`](../extractors/rails-routes.md)                   | `api`                  |
 | [`phoenix-routes`](../extractors/phoenix-routes.md)               | `api`                  |
@@ -58,8 +59,9 @@ declarations come next, with a code icon, titled **Components** when they are
 all an OpenAPI document's schemas, parameters and responses and **Declarations**
 otherwise. **Security schemes** (a key) come last. A nested declaration stays in
 its outermost container's section, so a schema's properties stay with the
-schema. The header also shows how many declarations the section has. A view with
-only one kind of declaration, such as a library's public API, has one section.
+schema. The header also shows how many declarations the section lists: in the
+diff that includes removed ones, so it matches the rows. A view with only one
+kind of declaration, such as a library's public API, has one section.
 
 Within a section, each declaration gets one row, sorted by ID. The left side
 shows the declaration's label in bold, with its qualified name underneath when
@@ -165,6 +167,11 @@ table, where the details panel shows the comparator's summary.
 {
   "extractor": "typescript-public-api",
   "id": "typescript-public-api",
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": "TypeScript public API"
 }

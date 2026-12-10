@@ -1,7 +1,7 @@
 // The workflow laid out both ways, left to right and top to bottom, and what the way it runs is chosen by.
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {layoutGraph, openingFloorPx, type GraphLayout, type LayoutNode} from '@githubnext/projections-renderer-kit'
-import {HeldPane} from '@githubnext/projections-renderer-kit/react'
+import {DrawnContext, HeldPane} from '@githubnext/projections-renderer-kit/react'
 import {revision, type Side} from './model.js'
 import type {Frame} from './values.js'
 import {TriggerCard} from './trigger.js'
@@ -129,16 +129,19 @@ function DiffMeasure({
     }
     onMeasured(sizes, Number.isFinite(smallest) ? Math.round((openingFloorPx / smallest) * 1e6) / 1e6 : 0)
   }, [graph, frame, onMeasured])
-  // Drawn as the diff draws them, both revisions' values, not as this side's held pane would (`HeldPane`).
+  // Drawn as the diff draws them, both revisions' values, not as this side's held pane would (`HeldPane`). Measured,
+  // not shown, so its cards aren't among what the picture draws (`DrawnContext`).
   return (
     <HeldPane value={undefined}>
-      <div ref={layer} className="gha-measure" aria-hidden="true" inert>
-        {graph.nodes.map(row => (
-          <ul key={row.id} className="gha-node" data-gha-measure={row.id}>
-            {revision(row, 'diff').kind === 'trigger' ? <TriggerCard row={row} frame={frame} /> : <JobCard row={row} frame={frame} />}
-          </ul>
-        ))}
-      </div>
+      <DrawnContext value={undefined}>
+        <div ref={layer} className="gha-measure" aria-hidden="true" inert>
+          {graph.nodes.map(row => (
+            <ul key={row.id} className="gha-node" data-gha-measure={row.id}>
+              {revision(row, 'diff').kind === 'trigger' ? <TriggerCard row={row} frame={frame} /> : <JobCard row={row} frame={frame} />}
+            </ul>
+          ))}
+        </div>
+      </DrawnContext>
     </HeldPane>
   )
 }

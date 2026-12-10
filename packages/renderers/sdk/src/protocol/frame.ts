@@ -1,5 +1,6 @@
 // The frame a renderer runs in: protocol version and limits, envelope, environment, fragment and content security policy.
 import type {KindColor} from '@githubnext/projections-schemas'
+export {rendererLimits} from '../constants.js'
 
 /**
  * Renderer frame protocol, version 0.
@@ -11,57 +12,6 @@ import type {KindColor} from '@githubnext/projections-schemas'
  * per-frame channel nonce, which the host passes in the frame URL fragment.
  */
 export const rendererProtocolVersion = 0 as const
-
-/** Bounds the host enforces on renderer-to-host messages. */
-export const rendererLimits = {
-  /** Bounds of a declared `pace.stepMs`. */
-  paceStepMs: {min: 300, max: 5000},
-  /** Largest renderer-to-host message, measured as UTF-16 code units of its JSON. */
-  messageBytes: 64 * 1024,
-  /** Sustained renderer-to-host messages per second; a burst of this size is allowed. */
-  messagesPerSecond: 240,
-  /** Longest selection ID, file path or error message. */
-  textLength: 4096,
-  /** Most step boundaries a renderer may declare. */
-  steps: 1000,
-  /** Bounds of a reported content `aspect` ratio (width / height). */
-  aspect: {min: 0.01, max: 100},
-  /** Requested frame height bounds, in CSS pixels. */
-  minHeight: 120,
-  maxHeight: 20000,
-  /** Most declared controls, and most choices per control. */
-  controls: 32,
-  choices: 50,
-  /** Most matching IDs a host sends in one `filter`; beyond this it sends `null` and only the query. */
-  filterIds: 20000,
-  /** Most theme tokens a host may send. */
-  themeTokens: 256,
-  /** Longest theme token value, except icon tokens (`iconTokenLength`). */
-  tokenLength: 512,
-  /** Most annotated items in one `annotations` message. */
-  annotations: 10000,
-  /** Longest annotation label. */
-  annotationLabel: 64,
-  /** Largest annotation count. */
-  annotationCount: 1_000_000,
-  /** Most legend items, and the longest legend label or title. */
-  legendItems: 24,
-  legendLabel: 64,
-  /** Most figures in one `summary`, and the longest summary noun or kind. */
-  summaryItems: 32,
-  summaryNoun: 64,
-  summaryKind: 256,
-  /** Most item IDs one summary fact filters to. */
-  summaryFactIds: 1000,
-  /** Longest summary fact description. */
-  summaryDescription: 256,
-  /** Largest absolute anchor or scroll coordinate, in CSS pixels. */
-  maxCoordinate: 1_000_000,
-  /** Time the host waits for `ready` after the frame loads, in milliseconds. */
-  readyTimeoutMs: 10_000,
-  /** Time a renderer waits for the host's `document` after a `document-request`, in milliseconds. */
-  documentTimeoutMs: 10_000,
-} as const
 
 /**
  * The fields every protocol message carries. A message whose version or channel doesn't match is not part of this

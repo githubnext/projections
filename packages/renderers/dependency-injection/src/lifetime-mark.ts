@@ -1,5 +1,6 @@
 import {halfWidth, kindBaseline, labelBaseline} from './geometry.js'
 import type {Lifetime} from './model.js'
+import {blockCount} from './constants.js'
 
 /**
  * The lifetime mark: a small icon inset from the card's left side, beside the kind and name lines, of rounded blocks
@@ -11,9 +12,6 @@ import type {Lifetime} from './model.js'
 export const lifetimeMark = {x: -halfWidth + 14, width: 7, gap: 2.5, radius: 2, capHeight: 9}
 /** The lifetime mark's top and bottom on a card with one kind line and one name line, from the card's top. */
 export const markSpan = {top: kindBaseline - lifetimeMark.capHeight, bottom: labelBaseline}
-
-/** How many blocks a lifetime's mark stacks. */
-const blockCount: Record<Lifetime, number> = {singleton: 1, scoped: 2, transient: 4, unknown: 1}
 
 /** A mark's blocks as a repeating pattern: each `block` tall, one starting every `period`, from the mark's top. */
 export interface LifetimePattern {

@@ -3449,7 +3449,7 @@
       "count": 3
     },
     "constants/no-bare-numbers": {
-      "count": 4
+      "count": 1
     }
   },
   "packages/renderers/file-packing/src/files.ts": {
@@ -3457,7 +3457,7 @@
       "count": 3
     },
     "constants/no-bare-numbers": {
-      "count": 8
+      "count": 7
     },
     "no-nested-ternary": {
       "count": 2
@@ -3468,7 +3468,7 @@
       "count": 3
     },
     "constants/no-bare-numbers": {
-      "count": 41
+      "count": 29
     }
   },
   "packages/renderers/file-packing/src/pack/arrange.ts": {
@@ -3476,7 +3476,7 @@
       "count": 4
     },
     "constants/no-bare-numbers": {
-      "count": 22
+      "count": 17
     },
     "no-nested-ternary": {
       "count": 1
@@ -3492,7 +3492,7 @@
       "count": 4
     },
     "constants/no-bare-numbers": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/renderers/file-packing/src/snapshots.ts": {
@@ -3515,7 +3515,7 @@
       "count": 11
     },
     "constants/no-bare-numbers": {
-      "count": 4
+      "count": 2
     }
   },
   "packages/renderers/file-packing/src/view.tsx": {

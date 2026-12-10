@@ -4,6 +4,7 @@ import {diMetrics} from './geometry.js'
 import {lifetimePattern, markSpan, morphPattern, type LifetimePattern} from './lifetime-mark.js'
 import type {DiUnit, Lifetime} from './model.js'
 import {diUnion} from './union.js'
+import {crossfaded} from '@githubnext/projections-renderer-sdk/crossover'
 
 export interface DiUnitFrame {
   id: string
@@ -118,7 +119,7 @@ export function createDiTransition(
         const a = beforeUnits.get(id)
         const b = afterUnits.get(id)
         const local = smoothstep(stepProgress(unitWindow.get(id)!, progress))
-        const unit = (local < 0.5 ? (a ?? b) : (b ?? a))!
+        const unit = crossfaded({before: a, after: b}, local)!
         const position = positions.get(id)!
         const {status, renamed} = statuses.get(id)!
         return {

@@ -5,6 +5,7 @@ import {separate} from './pack/arrange.js'
 import type {PackSettings} from './pack/hierarchy.js'
 import {packSnapshot, type Packing, type Placement} from './pack/packing.js'
 import {sideSnapshot, stageSnapshot, unionSnapshot} from './snapshots.js'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 
 /** A circle as drawn at one progress. */
 export interface Circle extends Placement {
@@ -115,7 +116,7 @@ export function createPackingTransition(
         const a = start.get(id) ?? collapsed(end.get(id)!),
           b = end.get(id) ?? collapsed(start.get(id)!)
         const lerp = (p: number, q: number) => p + (q - p) * mix
-        const later = mix < 0.5 ? a : b
+        const later = showsAfter(mix) ? b : a
         const circle: Circle = {
           id,
           row: rows.get(id)!,

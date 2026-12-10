@@ -2,6 +2,7 @@ import type {Entity} from '@githubnext/projections-schemas'
 import {isChanged, statusParts} from '@githubnext/projections-renderer-kit'
 import type {Circle} from './transition.js'
 import {shortestFolderName} from './constants.js'
+import {crossfaded} from '@githubnext/projections-renderer-sdk/crossover'
 
 /** Truncates text to `room` characters with an ellipsis, or nothing when fewer than three fit. */
 export function fitText(text: string, room: number): string | undefined {
@@ -136,7 +137,7 @@ export function placeLabels(
   const bottomNames: {circle: Circle; text: string; name: string}[] = []
   for (const circle of order) {
     const {row, r} = circle
-    const entity = (circle.local >= 0.5 ? (row.after ?? row.before) : (row.before ?? row.after))!
+    const entity = crossfaded(row, circle.local)!
     const name = nameOf(entity, paths.get(circle.id))
     const text = circle.filled ? nameText(circle, name, entity, charWidth, font) : folderText(r, name, charWidth)
     const labelY = circle.filled && text && r >= 30 ? -font * 0.55 : 0

@@ -8,6 +8,7 @@ import {
 import {classifyChange, type Category, type ChangeClassification, type Palette} from '@githubnext/projections-renderer-kit'
 import type {ThemeTokenName} from '@githubnext/projections-renderer-sdk/protocol'
 import type {CodeStatisticsMeasure, StatisticsMotion} from './timeline.js'
+import {crossfaded} from '@githubnext/projections-renderer-sdk/crossover'
 
 /** Composition splits every line into exactly one of these, so the parts sum to the whole. */
 export const composition: {id: CodeStatisticsMeasure; label: string}[] = [
@@ -64,7 +65,7 @@ function bytesChange(change: EntityChange<Entity>): {before: number; after: numb
 }
 
 function label(change: EntityChange<Entity>, local: number): string {
-  const entity = (local < 0.5 ? (change.before ?? change.after) : (change.after ?? change.before))!
+  const entity = crossfaded(change, local)!
   return entity.label
 }
 

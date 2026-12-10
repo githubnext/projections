@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode} from 'react'
+import {useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererControl, RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
@@ -35,6 +35,8 @@ import {Attributes} from './attributes-view.js'
 import {DataChanges, DiffSignature, RevisionSignature} from './signature-view.js'
 import type {accepts} from './accepts.js'
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
+import {useNameWraps} from './name-fit.js'
+import {DeclarationName} from './name-view.js'
 
 /** Offered when the comparison is classified: list only its breaking changes. */
 export const apiControls = [
@@ -115,9 +117,13 @@ function Declaration({
   const ids = previous ? [names.before.get(previous.id) ?? previous.id, names.after.get(entity.id) ?? entity.id] : [nameOf(entity)]
   // Its qualified name in place of its label, when it names the declaration in both revisions alike.
   const qualified = compact && !relabelled && ids.every(id => id === ids[0]) ? ids[0] : undefined
+  // A compact name wraps where the row has room, and is cut only where wrapping would make a one-line row taller.
+  const nameCell = useRef<HTMLDivElement>(null)
+  const signatureCell = useRef<HTMLDivElement>(null)
+  const wraps = useNameWraps(nameCell, signatureCell, qualified)
   return (
     <section className={`api-declaration${selected ? ' selected' : ''}`} data-entity-id={row.id} {...(diff ? changeMark(row) : {})}>
-      <div className="api-declaration-name">
+      <div className="api-declaration-name" ref={nameCell}>
         <span className="api-declaration-head">
           {relabelled && (
             <span className="api-previous-label">
@@ -128,20 +134,16 @@ function Declaration({
               <span aria-hidden="true"> →</span>
             </span>
           )}
-          <button
-            type="button"
-            className="entity-link pk-truncate"
-            {...identifier}
-            title={qualified ?? entity.label}
-            {...selectControl(selected)}
+          <DeclarationName
+            name={qualified ?? entity.label}
+            wraps={wraps}
+            select={selectControl(selected)}
             onClick={() => onSelect(row.id)}
-          >
-            {qualified ?? entity.label}
-          </button>
+          />
         </span>
         {!qualified && <Identity ids={ids} labels={shown.map(item => item.label)} />}
       </div>
-      <div className="api-declaration-signature">
+      <div className="api-declaration-signature" ref={signatureCell}>
         {children}
         {diff && classified && (
           <p

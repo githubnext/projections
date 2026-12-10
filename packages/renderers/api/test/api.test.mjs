@@ -24,6 +24,7 @@ import {tokenize} from '../node_modules/.cache/test/tokenize.js'
 import {fieldIsCode} from '../node_modules/.cache/test/signature-view.js'
 import {ApiView} from '../node_modules/.cache/test/view.js'
 import {declarationSections, rowSection} from '../node_modules/.cache/test/sections.js'
+import {nameFit} from '../node_modules/.cache/test/name-fit.js'
 import {Attributes} from '../node_modules/.cache/test/attributes-view.js'
 import {plain} from '../../kit/test/markup.mjs'
 
@@ -465,7 +466,8 @@ test('a long list is compact: a nested declaration is named by its qualified nam
   // Past them, rows are compact, and a nested name is its qualified name alone.
   const long = render(props(await comparison(schema(30), schema(31)), {diff: true}))
   assert.match(long, /<div class="api-declarations" data-status-column="" data-density="compact">/u)
-  assert.match(rowsOf(long)['Pet field3'], /title="Pet\.field3"[^>]*>Pet\.field3<\/button><\/span><\/div>/u)
+  // Unmeasured (drawn without layout), a compact name wraps, so what tells it apart is never hidden.
+  assert.match(rowsOf(long)['Pet field3'], /class="entity-link"[^>]*title="Pet\.field3"[^>]*><span class="pk-breakable">/u)
   assert.doesNotMatch(long, /class="semantic-id"/u)
   // An extraction's list is compact alike.
   assert.match(render(props(extractionModel(schema(31)), {comparing: false, highlighting: 0})), /data-density="compact"/u)
@@ -473,8 +475,8 @@ test('a long list is compact: a nested declaration is named by its qualified nam
   const renamed = schema(31)
   renamed.entities[0] = {...renamed.entities[0], label: 'Animal'}
   const panes = await comparison(schema(31), renamed)
-  assert.match(rowsOf(render(props(panes, {progress: 0})))['Pet field3'], />Pet\.field3<\/button>/u)
-  assert.match(rowsOf(render(props(panes, {progress: 1})))['Pet field3'], />Animal\.field3<\/button>/u)
+  assert.match(rowsOf(render(props(panes, {progress: 0})))['Pet field3'], /title="Pet\.field3"/u)
+  assert.match(rowsOf(render(props(panes, {progress: 1})))['Pet field3'], /title="Animal\.field3"/u)
 })
 
 test('a label that spells its container path is not prefixed with it again', () => {
@@ -628,6 +630,18 @@ test('declarations sharing a name in either revision are told apart in both', ()
     ['a', 'b', 'c'].map(id => mixed.before.get(id)),
     ['p · use(Handle)', 'p · use(Token)', 'q · use(Handle)'],
   )
+})
+
+test('a compact name is cut only where wrapping would make a one-line row taller', () => {
+  const line = 20
+  const row = (signatureTop, signatureHeight) => ({name: {top: 100, line}, signature: {top: signatureTop, height: signatureHeight, line}})
+  // Beside a one-line signature: cut.
+  assert.equal(nameFit(row(100, 20)), 'cut')
+  assert.equal(nameFit(row(102, 26)), 'cut')
+  // Beside a signature of several lines, the row has room: wrap.
+  assert.equal(nameFit(row(100, 80)), 'wrap')
+  // A signature stacked under the name (a narrow frame): the row is already more than a line, so wrap.
+  assert.equal(nameFit(row(124, 20)), 'wrap')
 })
 
 test('an unchanged row in the diff is drawn exactly as an unchanged comparison draws it', async () => {

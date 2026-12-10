@@ -34,3 +34,11 @@ export const tokenBudget = 250_000
 
 /** The most times a readable ID is percent-decoded: an ID nests others, each encoded once more than the one around it. */
 export const mostIdDecodings = 8
+
+// name-fit.ts
+
+/**
+ * A signature at most this many of its lines tall is one line: line boxes round, and a changed run's tint or a struck
+ * value can add a few pixels, never half a line.
+ */
+export const oneLineFactor = 1.5

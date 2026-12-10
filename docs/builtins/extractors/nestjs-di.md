@@ -115,6 +115,14 @@ Nest-internal provider as well.
 
 <!-- end generated: inputs -->
 
+Its relevance hints, the files whose changes `projections explore --sweep`
+samples, cover the whole application: `**/*.ts`, `package.json` and
+`tsconfig*.json` files under the `tsconfig`'s directory when that input is set.
+Otherwise they cover the directory holding the bootstrap file's `src` (and the
+root module's), wherever the file sits in `src`. So an `entry` of
+`server/src/workers/api.ts` hints all of `server`: the modules, providers and
+services its root module reaches, not only `server/src/workers`.
+
 ## What a comparison shows
 
 The [`dependency-injection`](../renderers/dependency-injection.md) renderer

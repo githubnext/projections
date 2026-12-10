@@ -48,7 +48,7 @@ impl Runner {
             );
         }
         // Folders first, so a flat file that repeats a folder's projection is the one reported.
-        files.sort_by(|(_, a), (_, b)| a.layout.cmp(&b.layout));
+        files.sort_by_key(|(_, file)| file.layout);
         let names: Vec<String> = files.iter().map(|(_, file)| file.path.clone()).collect();
         let contents = self.read_files(revision, &names, 1024 * 1024)?;
         for ((relative, file), raw) in files.into_iter().zip(contents) {

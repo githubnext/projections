@@ -476,7 +476,7 @@ pub fn parts_prompt(id: &str, renderer: Option<&str>, comparator: bool) -> Strin
     }
     if comparator {
         parts.push(
-            format!("write its custom comparator (the new comparator.yaml in its folder) so a change is described as <how changes should be matched or explained>, with cases in comparator.test.yaml beside it that state that intended output"),
+            "write its custom comparator (the new comparator.yaml in its folder) so a change is described as <how changes should be matched or explained>, with cases in comparator.test.yaml beside it that state that intended output".to_owned(),
         );
     }
     if parts.is_empty() {

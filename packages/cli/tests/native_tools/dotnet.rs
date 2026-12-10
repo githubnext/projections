@@ -473,7 +473,7 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
         .iter()
         .filter(|node| node["kind"] == "registration")
         .collect();
-    assert_eq!(registrations.len(), 14);
+    assert_eq!(registrations.len(), 16);
     assert_eq!(
         registrations
             .iter()
@@ -486,7 +486,7 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
             .iter()
             .filter(|node| node["data"]["keyed"].as_bool().unwrap_or(false) || node["data"]["keyed"].is_string())
             .count(),
-        7
+        9
     );
     let services: Vec<_> = items(&di, "entities").iter().filter(|node| node["kind"] == "service").collect();
     let routes: Vec<_> = services
@@ -508,9 +508,14 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
         "a record key reads as C# writes it, field by field: {keys:?}"
     );
     assert!(keys.contains(&r"'\n'"), "a character key is escaped as C# writes it: {keys:?}");
+    assert!(keys.contains(&"42L"), "a number key keeps its type's suffix: {keys:?}");
     assert!(
         keys.contains(&"typeof(List<int>[])"),
         "a type key keeps its generic arguments and array rank: {keys:?}"
+    );
+    assert!(
+        keys.contains(&"typeof(Dictionary<string, int>.KeyCollection)"),
+        "a nested type key names the type that declares it, with its own arguments: {keys:?}"
     );
     assert_eq!(
         di["metadata"]["unidentifiedKeyedRegistrations"],

@@ -25,7 +25,7 @@ pub(super) fn detect(root: &Path, candidate: &Value) -> Vec<super::Need> {
 fn of(root: &Path, project: &Path, definition: &Value, variable: impl Fn(&str) -> Option<String> + Copy) -> Vec<String> {
     let mut found: Vec<String> = dotnet::need(root, project, definition).into_iter().collect();
     found.extend(dotnet::runtime_need(root, project, definition));
-    found.extend(python::need(project, definition));
+    found.extend(python::need(root, project, definition));
     found.extend(crate::doctor::programs::missing(project, definition, variable));
     // rustup reads the pin from where Cargo runs: the manifest's directory, or above it.
     let manifest = definition["inputs"]["manifestPath"]

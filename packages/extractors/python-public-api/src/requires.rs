@@ -45,10 +45,12 @@ pub fn declared(manifest: Option<&Value>, root: &str, read: impl Fn(&str) -> Opt
     read(&join(root, SETUP_PY)).and_then(|text| found(SETUP_PY, setup_py(&text).as_deref()))
 }
 
-/// `setup.cfg`'s `python_requires` in its `[options]` section.
+/// `setup.cfg`'s `python_requires` in its `[options]` section, with the indented lines that continue its value (one
+/// left empty on the key's own line, as in `python_requires =` followed by an indented `>=3.14`).
 fn setup_cfg(text: &str) -> Option<String> {
     let mut in_options = false;
-    for line in text.lines() {
+    let mut lines = text.lines();
+    while let Some(line) = lines.next() {
         let line = line.trim();
         if line.starts_with('[') {
             in_options = line == "[options]";
@@ -61,19 +63,39 @@ fn setup_cfg(text: &str) -> Option<String> {
             continue;
         };
         if key.trim() == "python_requires" {
-            return Some(value.trim().to_owned());
+            let continued = lines
+                .by_ref()
+                .take_while(|line| line.starts_with([' ', '\t']) && !line.trim().is_empty())
+                .map(str::trim)
+                .filter(|line| !line.starts_with(['#', ';']));
+            let parts: Vec<&str> = std::iter::once(value.trim())
+                .chain(continued)
+                .filter(|part| !part.is_empty())
+                .collect();
+            return Some(parts.join(" "));
         }
     }
     None
 }
 
-/// A literal `python_requires="…"` (or `'…'`) argument in `setup.py`; a computed one isn't read.
+/// A literal `python_requires="…"` (or `'…'`) argument in `setup.py`: the first mention, outside a comment, followed
+/// by `=` and a string. A computed one isn't read, and the source isn't tokenized, so a string that spells the
+/// argument out would be read as one.
 fn setup_py(text: &str) -> Option<String> {
-    let (_, after) = text.split_once("python_requires")?;
-    let after = after.trim_start().strip_prefix('=')?.trim_start();
-    let quote = after.chars().next().filter(|quote| matches!(quote, '"' | '\''))?;
-    let (value, _) = after[1..].split_once(quote)?;
-    Some(value.to_owned())
+    const KEYWORD: &str = "python_requires";
+    text.lines().find_map(|line| {
+        let code = line.split_once('#').map_or(line, |(code, _)| code);
+        code.match_indices(KEYWORD).find_map(|(at, _)| {
+            let identifier = |character: char| character.is_alphanumeric() || character == '_';
+            if code[..at].chars().next_back().is_some_and(identifier) {
+                return None;
+            }
+            let after = code[at + KEYWORD.len()..].trim_start().strip_prefix('=')?.trim_start();
+            let quote = after.chars().next().filter(|quote| matches!(quote, '"' | '\''))?;
+            let (value, _) = after[1..].split_once(quote)?;
+            Some(value.to_owned())
+        })
+    })
 }
 
 /// A Python version, `major.minor.micro`, as `python --version` prints it (`Python 3.12.3`) or a specifier names it;
@@ -99,8 +121,8 @@ pub fn version(text: &str) -> Option<(u64, u64, u64)> {
 }
 
 /// The oldest `major.minor` the specifier accepts some release of: the highest of its lower bounds (`>=`, `>`, `~=`,
-/// `==` and `===`, and Poetry's `^` and `~`). `None` when it has none, or when one of Poetry's `||` alternatives
-/// has none.
+/// `==` and `===`, and Poetry's `^`, `~` and bare version, `3.14` or `3.14.*`). `None` when it has none, or when one of
+/// Poetry's `||` alternatives has none.
 pub fn oldest(specifier: &str) -> Option<(u64, u64)> {
     specifier.split("||").map(oldest_of).collect::<Option<Vec<_>>>()?.into_iter().min()
 }
@@ -115,7 +137,11 @@ fn oldest_of(alternative: &str) -> Option<(u64, u64)> {
         .filter_map(|clause| {
             let clause: String = clause.chars().filter(|character| !character.is_whitespace()).collect();
             // Longer operators first, so `>=` isn't read as `>`. `>3.13` still accepts 3.13.1, so its minor counts.
-            let rest = LOWER_BOUNDS.iter().find_map(|operator| clause.strip_prefix(operator))?;
+            // Poetry's bare version (`3.14`, `3.14.*`) is an exact one, so a lower bound too.
+            let rest = LOWER_BOUNDS
+                .iter()
+                .find_map(|operator| clause.strip_prefix(operator))
+                .or_else(|| clause.starts_with(|first: char| first.is_ascii_digit()).then_some(clause.as_str()))?;
             let (major, minor, _) = version(rest)?;
             Some((major, minor))
         })
@@ -163,6 +189,8 @@ mod tests {
         // Poetry's caret and alternatives.
         assert_eq!(oldest("^3.11"), Some((3, 11)));
         assert_eq!(oldest(">=3.8,<3.9 || >=3.10"), Some((3, 8)));
+        assert_eq!(oldest("3.14"), Some((3, 14)));
+        assert_eq!(oldest("3.14.*"), Some((3, 14)));
         // Only upper bounds or exclusions: any older Python is accepted.
         assert_eq!(oldest("<3.13"), None);
         assert_eq!(oldest("!=3.10.*"), None);
@@ -228,5 +256,20 @@ mod tests {
         );
         assert_eq!(declared(Some(&unset), "", none), None);
         assert_eq!(declared(None, "", |_| Some("setup(python_requires=MINIMUM)\n".to_owned())), None);
+    }
+
+    #[test]
+    fn setup_files_are_read_past_continuation_lines_and_comments() {
+        let continued = |file: &str| {
+            (file == "setup.cfg")
+                .then(|| "[options]\npython_requires =\n    >=3.14\n    # not yet 4\n    ,<4\npackages = find:\n".to_owned())
+        };
+        assert_eq!(declared(None, "", continued).unwrap().specifier, ">=3.14 ,<4");
+        let commented = |file: &str| {
+            (file == "setup.py").then(|| {
+                "# python_requires='>=3.14' once we drop 3.9\n# see python_requires below\nsetup(\n    tests_python_requires='>=3.13',\n    python_requires='>=3.9',  # python_requires='>=3.12'\n)\n".to_owned()
+            })
+        };
+        assert_eq!(declared(None, "", commented).unwrap().specifier, ">=3.9");
     }
 }

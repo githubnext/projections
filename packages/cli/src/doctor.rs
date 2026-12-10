@@ -56,7 +56,7 @@ fn projection(
     ));
     items.extend(dotnet::need(root, &project, definition).map(|message| item("fail", ".NET SDK", message)));
     items.extend(dotnet::runtime_need(root, &project, definition).map(|message| item("fail", ".NET runtime", message)));
-    items.extend(python::need(&project, definition).map(|message| item("fail", "Python", message)));
+    items.extend(python::need(root, &project, definition).map(|message| item("fail", "Python", message)));
     items.extend(
         programs::missing(&project, definition, variable)
             .into_iter()

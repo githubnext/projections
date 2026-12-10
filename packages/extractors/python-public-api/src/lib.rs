@@ -6,7 +6,7 @@
 //! repository runs, so it needs no `--trust`.
 
 mod constants;
-mod interpreter;
+pub mod interpreter;
 pub mod layout;
 mod modules;
 pub mod requires;

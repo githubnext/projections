@@ -61,6 +61,8 @@ export function useOpenModules(model: unknown, scroller: RefObject<Element | nul
   const [hold, setHold] = useState<{key: unknown; scale: number}>()
   const scale = useRef(0)
   const activated = useRef<Activated>(undefined)
+  // Bumped to lay the view out again while it waits for the held scale, so it never waits on commits nothing else makes.
+  const [, retry] = useState(0)
   const change = useCallback(
     (fold: string, keep: boolean, frame: boolean) => {
       const root = scroller.current
@@ -86,20 +88,24 @@ export function useOpenModules(model: unknown, scroller: RefObject<Element | nul
       scale.current = drawn
       const root = scroller.current
       const last = activated.current
-      // Placed once the held scale is drawn (the render before it may still draw the old one), or the zoom range
-      // keeps it from being drawn exactly.
-      if (!root || !last) return
+      // Placed once the held scale is drawn (the render before it may still draw the old one), or after a few frames
+      // when the zoom range keeps it from being drawn exactly: each frame waited for lays the view out again.
+      if (!root || !last) return undefined
       last.waits++
-      if (Math.abs(drawn - last.scale) > foldPlace.tolerance && last.waits < foldPlace.waits) return
+      if (Math.abs(drawn - last.scale) > foldPlace.tolerance && last.waits < foldPlace.waits) {
+        const frame = requestAnimationFrame(() => retry(count => count + 1))
+        return () => cancelAnimationFrame(frame)
+      }
       activated.current = undefined
       const control = (last.opening ? controlOf(root, last.fold, true) : null) ?? controlOf(root, last.fold, false)
-      if (!control) return
+      if (!control) return undefined
       const now = placeOf(root, control)
       root.scrollBy({left: now.x - last.x, top: now.y - last.y, behavior: 'instant'})
       // Where the scroll range can't keep it in place (a stage sized to its content scrolls with the host's page), the
       // nearest scroll that shows it.
       control.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'instant'})
       if (control instanceof SVGElement || control instanceof HTMLElement) control.focus({preventScroll: true})
+      return undefined
     })
   }
   return {open, openFold, foldAgain, hold, usePlace}

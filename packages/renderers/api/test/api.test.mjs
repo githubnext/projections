@@ -468,7 +468,8 @@ test('a long list is compact: a nested declaration is named by its qualified nam
   const long = render(props(await comparison(schema(30), schema(31)), {diff: true}))
   assert.match(long, /<div class="api-declarations" data-status-column="" data-density="compact">/u)
   // Unmeasured (drawn without layout), a compact name wraps, so what tells it apart is never hidden.
-  assert.match(rowsOf(long)['Pet field3'], /class="entity-link"[^>]*title="Pet\.field3"[^>]*><span class="pk-breakable">/u)
+  assert.match(rowsOf(long)['Pet field3'], /class="entity-link api-compact-name"[^>]*title="Pet\.field3"[^>]*><span class="pk-breakable">/u)
+  assert.doesNotMatch(long, /data-projections-cut/u)
   assert.doesNotMatch(long, /class="semantic-id"/u)
   // An extraction's list is compact alike.
   assert.match(render(props(extractionModel(schema(31)), {comparing: false, highlighting: 0})), /data-density="compact"/u)
@@ -643,15 +644,12 @@ test('a compact name is cut only where wrapping would make a one-line row taller
   assert.equal(nameFit(row(100, 80)), 'wrap')
   // A signature stacked under the name (a narrow frame): the row is already more than a line, so wrap.
   assert.equal(nameFit(row(124, 20)), 'wrap')
-  // Cut to one line, a compact name is a density cut with its whole name as its title; a label's cut isn't one.
-  const name = (qualified, wraps) =>
-    renderToStaticMarkup(createElement(DeclarationName, {label: 'field3', qualified, wraps, select: {}, onClick: noop}))
-  assert.match(
-    name('Pet.field3', false),
-    /data-projections-cut="density"[^>]*title="Pet\.field3"|title="Pet\.field3"[^>]*data-projections-cut="density"/u,
-  )
-  assert.doesNotMatch(name(undefined, false), /data-projections-cut/u)
-  assert.doesNotMatch(name('Pet.field3', true), /data-projections-cut/u)
+  // A compact name is the same markup wrapped or cut (the cut is a mark the list sets on it after measuring); a label is
+  // cut at its end, and isn't a density cut.
+  const name = qualified => renderToStaticMarkup(createElement(DeclarationName, {label: 'field3', qualified, select: {}, onClick: noop}))
+  assert.match(name('Pet.field3'), /class="entity-link api-compact-name"[^>]*title="Pet\.field3"[^>]*><span class="pk-breakable">/u)
+  assert.match(name(undefined), /class="entity-link pk-truncate"[^>]*title="field3"[^>]*>field3</u)
+  assert.doesNotMatch(name(undefined), /data-projections-cut/u)
 })
 
 test('an unchanged row in the diff is drawn exactly as an unchanged comparison draws it', async () => {

@@ -102,10 +102,19 @@
   flex: 0 1 auto;
 }
 /*
- * A compact name cut to one line is the same breakable text it is wrapped (`name-view.tsx`), its long segments set as
- * one run with the rest, so the button's own ellipsis cuts it where its room ends, as it does plain text.
+ * A compact name cut to keep its one-line row one line (`useNameCuts` marks it a density cut): one line, cut with an
+ * ellipsis as the kit's `pk-truncate` cuts, its long segments run with the rest so the ellipsis falls where its room
+ * ends.
  */
-.api-declaration-head .entity-link.pk-truncate :is(.pk-unbreakable, .pk-unbreakable-text) {
+.api-declaration-head .api-compact-name[data-projections-cut='density'] {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+.api-declaration-head .api-compact-name[data-projections-cut='density'] :is(.pk-unbreakable, .pk-unbreakable-text) {
   display: inline;
   overflow: visible;
 }

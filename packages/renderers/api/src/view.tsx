@@ -35,7 +35,7 @@ import {Attributes} from './attributes-view.js'
 import {DataChanges, DiffSignature, RevisionSignature} from './signature-view.js'
 import type {accepts} from './accepts.js'
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
-import {useNameWraps} from './name-fit.js'
+import {useNameCuts} from './name-fit.js'
 import {DeclarationName} from './name-view.js'
 
 /** Offered when the comparison is classified: list only its breaking changes. */
@@ -117,13 +117,9 @@ function Declaration({
   const ids = previous ? [names.before.get(previous.id) ?? previous.id, names.after.get(entity.id) ?? entity.id] : [nameOf(entity)]
   // Its qualified name in place of its label, when it names the declaration in both revisions alike.
   const qualified = compact && !relabelled && ids.every(id => id === ids[0]) ? ids[0] : undefined
-  // A compact name wraps where the row has room, and is cut only where wrapping would make a one-line row taller.
-  const nameCell = useRef<HTMLDivElement>(null)
-  const signatureCell = useRef<HTMLDivElement>(null)
-  const wraps = useNameWraps(nameCell, signatureCell, qualified)
   return (
     <section className={`api-declaration${selected ? ' selected' : ''}`} data-entity-id={row.id} {...(diff ? changeMark(row) : {})}>
-      <div className="api-declaration-name" ref={nameCell}>
+      <div className="api-declaration-name">
         <span className="api-declaration-head">
           {relabelled && (
             <span className="api-previous-label">
@@ -134,17 +130,11 @@ function Declaration({
               <span aria-hidden="true"> →</span>
             </span>
           )}
-          <DeclarationName
-            label={entity.label}
-            qualified={qualified}
-            wraps={wraps}
-            select={selectControl(selected)}
-            onClick={() => onSelect(row.id)}
-          />
+          <DeclarationName label={entity.label} qualified={qualified} select={selectControl(selected)} onClick={() => onSelect(row.id)} />
         </span>
         {!qualified && <Identity ids={ids} labels={shown.map(item => item.label)} />}
       </div>
-      <div className="api-declaration-signature" ref={signatureCell}>
+      <div className="api-declaration-signature">
         {children}
         {diff && classified && (
           <p
@@ -274,6 +264,11 @@ export function ApiView(props: RendererProps<typeof accepts>) {
   const parts = Math.max(1, ...rows.map(row => statusParts(row).length))
   const style = comparing ? ({'--pk-status-width': parts > 1 ? '21ch' : '11ch'} as CSSProperties) : undefined
   const compact = entries.filter(entry => entry.type === 'item').length > compactRows
+  const root = useRef<HTMLDivElement>(null)
+  // A compact name wraps where its row has room, and is cut only where wrapping would make a one-line row taller:
+  // measured again whenever what the list draws changes.
+  const drawnRows = useMemo(() => ({entries, side}), [entries, side])
+  useNameCuts(root, compact, drawnRows)
   const sectionOfEntry = (entry: Folded<EntityChange<Entity>>): SectionId => {
     const first = entry.type === 'item' ? entry.item : entry.items[0]
     return first ? sectionOf(first) : 'declarations'
@@ -340,7 +335,13 @@ export function ApiView(props: RendererProps<typeof accepts>) {
     )
   }
   return (
-    <div className="api-view pk-stage" data-highlighting={highlighting > 0 ? 'on' : 'off'} style={style} data-projections-content="">
+    <div
+      ref={root}
+      className="api-view pk-stage"
+      data-highlighting={highlighting > 0 ? 'on' : 'off'}
+      style={style}
+      data-projections-content=""
+    >
       {notices && (
         <div className="api-panel pk-frame">
           {compatibility && <CompatibilityNotices compatibility={compatibility} />}

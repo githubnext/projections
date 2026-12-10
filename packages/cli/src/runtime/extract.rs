@@ -149,7 +149,14 @@ impl Runner {
         }
         let (extraction, warnings) = self
             .run_request_warned(definition, &argv, request, &placement)
-            .map_err(|error| super::reasons::with_circumstance(placement.borrowed.as_deref(), error))
+            .map_err(|error| {
+                let fetching = self.lazy_fetch_failure(&error);
+                let circumstance = match (placement.borrowed.as_deref(), fetching.as_deref()) {
+                    (Some(borrowed), Some(fetching)) => Some(format!("{borrowed} {fetching}")),
+                    (borrowed, fetching) => borrowed.or(fetching).map(str::to_owned),
+                };
+                super::reasons::with_circumstance(circumstance.as_deref(), error)
+            })
             .map_err(|error| super::unprepared::explain(placement.unprepared.as_deref(), error))?;
         // What the extractor warned about without failing, among the extraction's limitations.
         placement.limitations.extend(warnings.iter().map(super::limits::warned));

@@ -120,8 +120,8 @@ parser, so reformatting the source (quotes, line breaks) changes nothing:
 - **Properties**: `name: type`, with an `access` attribute that says `read-only`
   or `read and write`.
 - **Constants and variables**: `NAME: type = value`. A module name in capitals,
-  or a `Final` annotation, makes a constant. A value longer than 80 characters
-  is written `...`.
+  or a `Final` annotation, makes a constant. The value is written whole, however
+  long, so a change anywhere in it shows; `contract.value` records a constant's.
 - **Type aliases**: `TypeAlias` annotations, `type` statements, subscripted
   generics assigned at module level (`Headers = dict[str, str]`), `TypeVar`s and
   `NewType`s.

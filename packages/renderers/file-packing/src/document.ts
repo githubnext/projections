@@ -1,14 +1,15 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {
-  categoryPalette,
-  describeChange,
-  isChanged,
-  kindColorToken,
-  plainCategory,
   type Category,
+  categoryPalette,
   type ComparisonModel,
+  describeChange,
   type EmphasisOf,
+  isChanged,
+  isDrawn,
+  kindColorToken,
   type Palette,
+  plainCategory,
 } from '@githubnext/projections-renderer-kit'
 import type {RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
 import {
@@ -189,11 +190,11 @@ export function drawCircle(circle: Circle, {doc, decorations, emphasisOf, palett
   const collapsedFolder = circle.filled && entity.kind === 'directory'
   const select = () => onSelect(id)
   const sizes = describeSize(circle)
-  const emphasized = emphasis > 0.01 && changed
+  const emphasized = isDrawn(emphasis) && changed
   const statusText = emphasized ? `, ${describeChange(row)}` : ''
   const changeText = emphasized && sizes.change ? `, ${sizes.change}` : ''
   const {text, labelY, status, statusY, arc = 'top'} = decorations.get(id) ?? {labelY: 0, statusY: 0}
-  const removedGhost = diff && !row.after && emphasis > 0.01
+  const removedGhost = diff && !row.after && isDrawn(emphasis)
   const flags: DrawnFlag[] = folder
     ? []
     : flagsOf(entity).map(key => ({key, label: palette.entry(key)?.category.label ?? key, paint: palette.paintOf(key)}))
@@ -231,7 +232,7 @@ export function withHolders(drawn: readonly Drawn[]): readonly Drawn[] {
   const byId = new Map(drawn.map(item => [item.id, item]))
   const holders = new Set<string>()
   for (const item of drawn) {
-    if (!(item.changed && item.emphasis > 0.01)) continue
+    if (!(item.changed && isDrawn(item.emphasis))) continue
     for (let parent = item.circle.parent; parent !== undefined && !holders.has(parent); parent = byId.get(parent)?.circle.parent) {
       holders.add(parent)
     }

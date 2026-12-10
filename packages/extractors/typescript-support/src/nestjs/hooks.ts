@@ -1,8 +1,8 @@
-import {readFileSync} from 'node:fs'
 import {isBuiltin} from 'node:module'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import ts from 'typescript'
 import {Module, moduleFormat, resolution} from './loader.js'
+import {transpile} from './transpile.js'
 import {packageOf} from './classes.js'
 import {sourceFile, within} from './model.js'
 
@@ -16,21 +16,31 @@ export const MODULE_HOOKS = 'Node.js 22.15 or newer'
  * `import`, `export`, `import.meta` and top-level `await`. `loaded` lists each source it compiled, each of the
  * application's own ES modules in JavaScript and each package file loaded as an ES module, as its URL.
  * `undefined` when this Node.js has no `registerHooks`.
+ *
+ * For an application that runs as CommonJS (`application: 'commonjs'`), whose `require` calls the CommonJS loader
+ * resolves and compiles ({@link installLoader}), they resolve only `import`s: those of its `.mts` sources, which Node
+ * loads as ES modules itself, and of whatever they import, packages included. They compile whatever Node loads rather
+ * than requires, and list it in `loaded` as for an ES module application.
  */
 export function installModuleHooks(
   root: string,
   checkout: string,
   options: ts.CompilerOptions,
+  application: 'module' | 'commonjs' = 'module',
 ): {restore: () => void; loaded: string[]} | undefined {
   if (typeof Module.registerHooks !== 'function') return undefined
   const {bare, inCheckout, viaCompiler, aliases, source} = resolution(root, checkout, options)
   const module: ts.CompilerOptions = {...options, module: ts.ModuleKind.ESNext}
   const file = (url: string | undefined): string | undefined => (url?.startsWith('file:') ? fileURLToPath(url) : undefined)
+  const everything = application === 'module'
   const loaded: string[] = []
   const hooks = Module.registerHooks({
     resolve(specifier, context, nextResolve) {
       const from = file(context.parentURL)
       if (!from || isBuiltin(specifier)) return nextResolve(specifier, context)
+      // A CommonJS application's `require` calls are the CommonJS loader's; every `import` (its `.mts` sources', and
+      // that of whatever they import) is these hooks'.
+      if (!everything && !context.conditions.includes('import')) return nextResolve(specifier, context)
       const found = (resolved: string) => ({url: pathToFileURL(resolved).href, shortCircuit: true})
       // Packages resolve inside the checkout, for the application and the packages installed there alike.
       const inside = (resolved: {url: string}): typeof resolved => {
@@ -97,13 +107,9 @@ export function installModuleHooks(
         return plain
       }
       const format = moduleFormat(root, compiled).kind === 'module' ? 'module' : 'commonjs'
-      const output = ts.transpileModule(readFileSync(compiled, 'utf8'), {
-        compilerOptions: format === 'module' ? module : options,
-        fileName: compiled,
-        reportDiagnostics: false,
-      })
+      const text = transpile(root, compiled, format === 'module' ? module : options)
       if (!loaded.includes(url)) loaded.push(url)
-      return {format, source: output.outputText, shortCircuit: true}
+      return {format, source: text, shortCircuit: true}
     },
   })
   return {restore: () => hooks.deregister(), loaded}

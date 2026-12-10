@@ -524,8 +524,8 @@ A piece of code found in text: the token and what kind of code it looks like.
 
 | Member | Signature | Description |
 |---|---|---|
-| `shape` | `shape: CodeShape` |  |
-| `text` | `text: string` |  |
+| `shape` | `shape: CodeShape` | What kind of code it looks like, as the check's message names it. |
+| `text` | `text: string` | The token that looks like code, without the punctuation a sentence puts around it. |
 
 ### `CodeShape`
 

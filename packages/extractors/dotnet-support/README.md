@@ -393,13 +393,14 @@ assemblies, including its dependency injection, from the installed framework.
   serialized. Constructor dependencies become `dependsOn` relationships from an
   implementation to the services it injects, identified by the parameter's name
   and carrying `parameter`, `collection` and `optional` (not its position, so
-  inserting or reordering parameters changes no other dependency). They are `derived`, not authoritative: the
-  container's own selection rule is replayed, picking the greediest public
-  constructor whose parameters are all registered or defaulted. `IEnumerable<T>`
-  parameters resolve to `T`, closed generic parameters resolve to an open
-  generic registration, and `[FromKeyedServices]` resolves to the keyed service.
-  Factory, instance and open generic registrations contribute no dependency
-  relationships, and any implementation with no viable constructor is listed in
+  inserting or reordering parameters changes no other dependency). They are
+  `derived`, not authoritative: the container's own selection rule is replayed,
+  picking the greediest public constructor whose parameters are all registered
+  or defaulted. `IEnumerable<T>` parameters resolve to `T`, closed generic
+  parameters resolve to an open generic registration, and `[FromKeyedServices]`
+  resolves to the keyed service. Factory, instance and open generic
+  registrations contribute no dependency relationships, and any implementation
+  with no viable constructor is listed in
   `metadata.unconstructableImplementations`. Keyed services require the
   application's Microsoft.Extensions.DependencyInjection 8 or newer; earlier
   versions report every registration as unkeyed. Supported stable keys are

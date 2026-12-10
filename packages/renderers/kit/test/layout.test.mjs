@@ -258,7 +258,7 @@ test('cards in a layer share its depth, the same at every progress of a transiti
  * c, unchanged beside it, doesn't grow with it. The layer still reads as a row, its cards starting together, and every
  * route still meets its cards' own faces, c's included.
  */
-test("in the diff, a card keeps its own depth beside a deeper one in its layer, and its routes meet its own faces", async () => {
+test('in the diff, a card keeps its own depth beside a deeper one in its layer, and its routes meet its own faces', async () => {
   const graph = (ids, links) =>
     extraction(
       'graph/v0',
@@ -296,7 +296,10 @@ test("in the diff, a card keeps its own depth beside a deeper one in its layer, 
     for (const edge of diff.edges) {
       const [from, to] = [nodes.get(edge.fromId), nodes.get(edge.toId)]
       const [first, last] = [edge.points[0], edge.points.at(-1)]
-      assert.ok(Math.abs(first[flow] - end(from)) < 1, `${orientation}: ${edge.key} leaves ${edge.fromId}'s face (${first[flow]}, ${end(from)})`)
+      assert.ok(
+        Math.abs(first[flow] - end(from)) < 1,
+        `${orientation}: ${edge.key} leaves ${edge.fromId}'s face (${first[flow]}, ${end(from)})`,
+      )
       assert.ok(
         Math.abs(last[flow] - start(to)) <= arrowHeadLength + 1,
         `${orientation}: ${edge.key} meets ${edge.toId}'s face (${last[flow]}, ${start(to)})`,

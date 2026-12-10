@@ -2222,6 +2222,35 @@ test('a failure says to generate an ungenerated client or a file imported by pat
     assert.doesNotMatch(error.report?.failure.summary ?? '', /Prisma client isn't generated/u)
     return true
   })
+  // Each package's own installation decides: one package's generated client says nothing of another's.
+  const client = (generated: boolean): Record<string, string> => ({
+    'node_modules/@prisma/client/package.json': '{"name":"@prisma/client","types":"index.d.ts"}',
+    'node_modules/@prisma/client/index.d.ts': "export * from '.prisma/client/default'",
+    ...(generated ? {'node_modules/.prisma/client/default.d.ts': 'export declare class PrismaClient {}'} : {}),
+  })
+  const prefixed = (prefix: string, files: Record<string, string>) =>
+    Object.fromEntries(Object.entries(files).map(([file, text]) => [`${prefix}/${file}`, text]))
+  const packages = await fixture(
+    t,
+    {
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: {strict: true, types: [], skipLibCheck: true, module: 'ESNext', moduleResolution: 'Bundler'},
+        include: ['packages'],
+      }),
+      'packages/a/index.ts': 'import {PrismaClient} from "@prisma/client";\nexport const a: PrismaClient = new PrismaClient();',
+      'packages/b/index.ts': 'import {PrismaClient} from "@prisma/client";\nexport const b: PrismaClient = new PrismaClient();',
+      ...prefixed('packages/a', client(true)),
+      ...prefixed('packages/b', client(false)),
+    },
+    'typescript-public-api',
+    {tsconfig: 'tsconfig.json', entrypoints: {'./a': 'packages/a/index.ts', './b': 'packages/b/index.ts'}},
+  )
+  packages.files = packages.files.filter(file => !file.includes('node_modules/'))
+  await assert.rejects(collectTypeScript(packages), (error: HelperFailure) => {
+    assert.match(error.report?.failure.summary ?? '', /^TypeScript reported 1 error .*; the Prisma client isn't generated, so /u)
+    assert.match(error.report?.failure.first?.path ?? '', /^packages\/b\//u)
+    return true
+  })
 })
 test('a namespace that declares types alone is its exports, its imports through an alias and its own types resolving', async t => {
   // An interface extends another namespace's through an import alias (Hono's JSX), and an unexported member that an

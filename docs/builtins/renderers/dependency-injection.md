@@ -33,6 +33,7 @@ Built-in extractors that use it by default:
 | Built-in extractor                        | Its default `renderer` |
 | ----------------------------------------- | ---------------------- |
 | [`dotnet-di`](../extractors/dotnet-di.md) | `dependency-injection` |
+| [`effect-di`](../extractors/effect-di.md) | `dependency-injection` |
 | [`nestjs-di`](../extractors/nestjs-di.md) | `dependency-injection` |
 | [`spring-di`](../extractors/spring-di.md) | `dependency-injection` |
 

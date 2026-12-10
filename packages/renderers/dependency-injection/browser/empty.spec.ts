@@ -14,8 +14,9 @@ test('dependency-injection/empty: the message fits its stage, which then fits a 
   await empty.measure('settle')
   await expect(empty.frame.locator('.empty-state')).toContainText('This composition registers no services.')
   await expect(empty.frame.locator('[data-zoom]')).toHaveCount(0)
+  // The host gives the frame the height the view reports once it has it.
   const scroller = empty.frame.locator('.di-scroll')
-  expect(await scroller.evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1)
+  await expect.poll(() => scroller.evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1)
 
   const stage = await openStage(page, harnessInspector(), {scenario: 'dependency-injection/orders-single', reuse: true})
   await stage.measure('settle')

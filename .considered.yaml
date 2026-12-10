@@ -192,7 +192,7 @@ variances:
     reason: "The renderer check catalog: each check's explanation is one string, shown verbatim in check reports and the docs. A catalog reads best as one list; oxfmt can't wrap a string."
     metrics:
       filesystem.longest_line:
-        max: 770
+        max: 768
   packages/schemas/src/typebox/comparator-tests.ts:
     kind: declarative
     reason: "Schema descriptions: each `description` is one string, published verbatim in the JSON Schema and the generated schema reference. oxfmt can't wrap a string."

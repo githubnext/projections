@@ -18,9 +18,30 @@ function isCard(element: Element, style: CSSStyleDeclaration, stage: string): bo
 }
 
 /**
- * The outermost cards, panels and tables the renderer stands on its stage, and the space between their union and the
- * frame's edges: its sides, the top of the document and the end of the renderer's content (the bottom of the body's
- * child that holds them, which a host that sizes its frame to the content ends the frame at), and the host's
+ * Where a card's column ends: its own right edge, or, for an item of a CSS grid, the end of the grid's last column
+ * track, empty or not. An auto-fill grid (the kit's `CardGrid`) keeps tracks for cards it hasn't got, so a single row
+ * of fewer cards than columns stands at the start of tracks that run the grid's width, as a last row partly filled does
+ * under full ones; its inset is the grid's. A grid whose own tracks stop short of its width (fixed widths) ends where
+ * they do, so a stage that leaves room beside them is still uneven.
+ */
+function columnEnd(card: Element): number {
+  const box = card.getBoundingClientRect()
+  const grid = card.parentElement
+  if (!grid) return box.right
+  const style = getComputedStyle(grid)
+  if (style.display !== 'grid' && style.display !== 'inline-grid') return box.right
+  // Resolved tracks, each a length in px (`none`, or anything unresolved, leaves the card's own edge).
+  const tracks = style.gridTemplateColumns.split(/\s+/u)
+  if (!tracks.every(track => /^[\d.]+px$/u.test(track))) return box.right
+  const start = grid.getBoundingClientRect().left + px(style.borderLeftWidth) + px(style.paddingLeft)
+  const end = start + tracks.reduce((sum, track) => sum + px(track), 0) + px(style.columnGap) * (tracks.length - 1)
+  return Math.max(box.right, end)
+}
+
+/**
+ * The outermost cards, panels and tables the renderer stands on its stage, and the space between their union (each
+ * card to the end of its column, `columnEnd`) and the frame's edges: its sides, the top of the document and the end of
+ * the renderer's content (the bottom of the body's child that holds them, which a host that sizes its frame to the content ends the frame at), and the host's
  * `stage-inset-top` (`overlaid`), the part of the top it overlays, when it sends one. A zoomable canvas
  * (`data-zoom`) or a kit renderer that fills its frame (`data-fill`) centres a fitted drawing instead.
  */
@@ -48,7 +69,7 @@ export function stageInsets(): StageInsetsMeasurement {
   const boxes = cards.map(card => card.getBoundingClientRect())
   const left = Math.min(...boxes.map(box => box.left)),
     top = Math.min(...boxes.map(box => box.top)),
-    right = Math.max(...boxes.map(box => box.right)),
+    right = Math.max(...cards.map(card => columnEnd(card))),
     bottom = Math.max(...boxes.map(box => box.bottom))
   const root = [...document.body.children].find(child => child.contains(cards[0]!)) ?? document.body
   const end = root.getBoundingClientRect().bottom

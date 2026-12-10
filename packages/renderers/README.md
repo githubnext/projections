@@ -189,7 +189,9 @@ renderers.
    frame of the union of both revisions, laid out once in your renderer's own
    form, with every change marked in place (added in the added hue, removed kept
    where it was, dashed or struck through, modified with its old value struck
-   through beside the new one). The kit's
+   through beside the new one). A modified item always shows what changed: each
+   field a person reads that changed, including any your renderer doesn't
+   usually list, never only a `Modified` word. The kit's
    [diff mode](../../docs/guides/renderer-kit.md#diff-mode) gives you the union
    (`diffModel`), the standard `data-change` marks and their styles, and the
    value-change and +/− pill components; the built-in graph, DAG, architecture,

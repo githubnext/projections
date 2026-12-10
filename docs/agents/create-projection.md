@@ -947,6 +947,17 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
 People scan a projection in seconds. The checks hold a renderer to the theme's
 tokens, but they can't tell whether it reads well:
 
+- **A modified item shows what changed.** A `Modified` word, edge or tint
+  only says that something changed; the reader needs to see what. In the
+  diff, draw every field a person reads that changed on a modified item: its
+  old value struck through beside the new one (`ValueChange`, `fieldLines`),
+  or the members a list gained and lost (`ValueList`, `ChangePills`). Draw
+  each changed field, not only the ones your renderer usually lists. An
+  extraction can hold a field where you didn't expect it, so list any other
+  changed `data` field by name (`fieldChanges`) rather than leave it out. If
+  nothing a person reads changed, such as only where the item sits in its file,
+  the item shouldn't be modified at all. Move that fact to `evidence` or give
+  it a `volatile` tolerance instead of drawing an empty `Modified` card.
 - **Sans by default, monospace for code.** Use monospace only for what a person
   would type or search for: identifiers, paths, versions, expressions and
   commands. Labels, prose, counts and descriptions ("each run's OS", "8 run
@@ -1024,8 +1035,8 @@ width and in dark mode, and check:
 5. Does any cell, row or label repeat what a heading already says?
 6. Does anything touch, overlap or sit alone on a line without a label?
 7. In the diff, is change color only on what changed?
-8. In the diff, does every modified item show its old and new value, not only
-   that it changed?
+8. In the diff, does every modified item show the old and new value of each
+   field that changed, not only that it changed?
 9. Is every icon before a group's title or a card's kind word, never in a row?
 
 Fix what fails, redraw and check again before showing the person.

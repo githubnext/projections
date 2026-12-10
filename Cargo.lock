@@ -1603,6 +1603,7 @@ dependencies = [
  "projections-extractor-openapi-spec",
  "projections-extractor-openrewrite-data-tables",
  "projections-extractor-phoenix-routes",
+ "projections-extractor-php-public-api",
  "projections-extractor-prisma-schema",
  "projections-extractor-python-dependencies",
  "projections-extractor-python-public-api",
@@ -1877,6 +1878,15 @@ dependencies = [
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-php-public-api"
+version = "0.4.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
 ]
 
 [[package]]

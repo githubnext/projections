@@ -81,6 +81,24 @@ for (const width of [1280, 390]) {
   })
 }
 
+for (const [name, columns] of [
+  ['named lines', '[start] repeat(auto-fill, minmax(min(100%, 14rem), 1fr)) [end]'],
+  ['auto-fit', 'repeat(auto-fit, minmax(min(100%, 14rem), 1fr))'],
+] as const) {
+  test(`a grid of few cards with ${name} is inset equally on its sides`, async ({page: target}) => {
+    await target.setViewportSize({width: 1280, height: 800})
+    await target.setContent(await stagePage())
+    await target.addScriptTag({path: probeScript})
+    for (const cards of [1, 2]) {
+      const {right, bottom, left} = await insets(target, cards, columns)
+      expect(
+        Math.max(right, bottom, left) - Math.min(right, bottom, left),
+        `${cards} cards: ${right}, ${bottom}, ${left}`,
+      ).toBeLessThanOrEqual(1)
+    }
+  })
+}
+
 test('a grid whose own tracks stop short of the stage is still uneven on it', async ({page: target}) => {
   await target.setViewportSize({width: 1280, height: 800})
   await target.setContent(await stagePage())

@@ -3,6 +3,7 @@ import {smoothstep, stepProgress, type ScheduledStep} from '@githubnext/projecti
 import {entryLifetime} from './facets.js'
 import {lifetimePattern, morphPattern, type LifetimePattern} from './lifetime-mark.js'
 import type {DiRegistration, DiUnit} from './model.js'
+import {collectionNotes} from './collection.js'
 import {listingNote, registrationsText, type RegistrationRowText, type RegistrationsText} from './registration-text.js'
 import {
   implementationChange,
@@ -74,6 +75,7 @@ export function transitionListing(
     serviceBefore: before?.service,
     note: listingNote(unit),
     noteBefore: before ? listingNote(before) : undefined,
+    collection: collectionNotes(before, after),
     revisions: 'alternate',
     rows: rows.map(row => ({
       key: row.key,

@@ -358,7 +358,7 @@ test('endpoints render with no change emphasis, and the midpoint marks what chan
   assert.match(mid, /node-footer-band added/u)
   // Changed cards state their status as text (an icon and a word) in the reserved footer band, saying what changed
   // about a modified card; every card keeps the same box, but the one listing IValidator's two registrations, which is
-  // taller, the same at every moment.
+  // taller (with its collection line, OrderService injecting them all), the same at every moment.
   assert.match(
     mid,
     /class="pk-svg-status"[^>]*><g class="pk-status-part added"[^>]*><g class="pk-svg-icon" data-icon="added" aria-hidden="true"><\/g><text[^>]*>Added<\/text>/u,
@@ -370,7 +370,7 @@ test('endpoints render with no change emphasis, and the midpoint marks what chan
   const surfaces = html =>
     new Set([...html.matchAll(/<rect class="di-card-surface" data-projections-edge="" ([^>]*?)\/?>/gu)].map(match => match[1]))
   assert.deepEqual([...surfaces(mid)].toSorted(), [
-    `x="-132" y="-37" width="264" height="136" rx="6"`,
+    `x="-132" y="-37" width="264" height="164" rx="6"`,
     `x="-132" y="-37" width="264" height="74" rx="6"`,
   ])
   assert.deepEqual(

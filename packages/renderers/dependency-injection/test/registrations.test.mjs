@@ -6,6 +6,7 @@ import {stepEmphasis} from '@githubnext/projections-renderer-kit'
 // `npm test` compiles src/ (without the browser entry) to this cache directory first.
 import {implementationChange, matchRegistrations, nameBefore, rowChangeParts} from '../node_modules/.cache/test/registrations.js'
 import {registrationsText} from '../node_modules/.cache/test/registration-text.js'
+import {collectionNotes} from '../node_modules/.cache/test/collection.js'
 import {createDiDiff} from '../node_modules/.cache/test/diff-model.js'
 import {unitFacets} from '../node_modules/.cache/test/facets.js'
 import {unitStatusParts} from '../node_modules/.cache/test/diff.js'
@@ -120,7 +121,7 @@ test('appending a registration reads as one added row, not a swap, a lifetime ch
   assert.match(html, /<text[^>]*>Added<\/text>/u)
   assert.match(
     html,
-    /aria-label="Inspect implementation ConfigureForwardedHeadersOptions, registration 2 of 2 of [^"]*, resolved[^"]*, Added"/u,
+    /aria-label="Inspect implementation ConfigureForwardedHeadersOptions, registration 2 of 2 of [^"]*, used when injected singly[^"]*, Added"/u,
   )
   assert.match(html, /aria-label="Inspect implementation ForwardedHeadersOptionsSetup, registration 1 of 2 of [^"]*, Transient"/u)
 })
@@ -264,4 +265,77 @@ test("a row whose registration is unchanged shows its implementation's own chang
     ),
     [],
   )
+})
+
+test('a card says who injects every registration as a collection, and the last row only that single injection gets it', async () => {
+  // A service registered twice, and a consumer injecting it as a collection (a .NET IEnumerable<T> parameter).
+  const composition = collected => ({
+    entities: [
+      {id: 's', kind: 'service', label: 'IStartupFilter', data: {type: 'IStartupFilter'}},
+      ...['0', '1'].map(n => ({id: `s:${n}`, kind: 'registration', label: n, data: {lifetime: 'Transient', ordinal: Number(n)}})),
+      {id: 'host', kind: 'service', label: 'IHostedService', data: {type: 'IHostedService'}},
+      {id: 'host:0', kind: 'registration', label: '0', data: {lifetime: 'Singleton', ordinal: 0}},
+      {id: 'impl:host', kind: 'implementation', label: 'GenericWebHostService', data: {type: 'GenericWebHostService'}},
+    ],
+    relationships: [
+      ...['0', '1'].map(n => ({id: `r${n}`, kind: 'registration', from: 's', to: `s:${n}`})),
+      {id: 'rh', kind: 'registration', from: 'host', to: 'host:0'},
+      {id: 'ih', kind: 'implements', from: 'host:0', to: 'impl:host'},
+      {id: 'd', kind: 'dependsOn', from: 'impl:host', to: 's', data: {parameter: 'filters', collection: collected, optional: false}},
+    ],
+  })
+  const [withCollector, singly] = [true, false].map(collected => buildDiModel(composition(collected)).units.find(unit => unit.id === 's'))
+  assert.deepEqual(withCollector.collectedBy, ['GenericWebHostService'])
+  // A single injection says nothing about the others: no collection line.
+  assert.equal(singly.collectedBy, undefined)
+  assert.deepEqual(collectionNotes(withCollector, withCollector), {before: 'GenericWebHostService', after: 'GenericWebHostService'})
+  assert.match(
+    serviceLabel(withCollector, 'Unchanged'),
+    /2 registrations, every registration injected as a collection by GenericWebHostService, Unchanged$/u,
+  )
+  // A revision without the consumer gets no line of its own, never the other's.
+  const layout = registrationsText({
+    service: 'IStartupFilter',
+    collection: collectionNotes(singly, withCollector),
+    revisions: 'alternate',
+    rows: [],
+    footer: 0,
+  })
+  // A name that doesn't fit beside the prefix takes the next line whole.
+  assert.deepEqual(
+    [layout.collection.before, layout.collection.after.map(line => line.text)],
+    [[], ['All injected by', 'GenericWebHostService']],
+  )
+
+  const {before, after} = loadPair('forwarded-headers')
+  const {model} = await compared(before, after)
+  const html = renderToStaticMarkup(
+    createElement(DependencyInjectionRenderer, {
+      init: {},
+      model,
+      comparing: true,
+      diff: true,
+      comparisonMode: 'diff',
+      progress: 1,
+      highlighting: 1,
+      direction: 1,
+      schedule: [],
+      selectedId: null,
+      onSelect: noop,
+      onOpen: noop,
+      reportSteps: noop,
+      reportLegend: noop,
+      controls: {},
+      declareControls: noop,
+      emphasis: stepEmphasis([], 1, 1),
+      onAction: () => noop,
+      options: {},
+      reducedMotion: false,
+      locale: 'en-US',
+    }),
+  )
+  assert.match(html, /class="node-detail di-collection"[^>]*><tspan[^>]*>All injected by<\/tspan>/u)
+  assert.match(html, /class="node-detail di-collection"[^>]*><tspan[^>]*>GenericWebHostService<\/tspan>/u)
+  assert.match(html, />Used when injected singly</u)
+  assert.doesNotMatch(html, /last wins/u)
 })

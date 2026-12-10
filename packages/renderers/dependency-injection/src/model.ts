@@ -66,6 +66,13 @@ export interface DiUnit {
   /** The registration's container name or module, when it tells otherwise identical cards apart. */
   note?: string | undefined
   registrations: number
+  /**
+   * The implementations that inject every registration of the service at once (a collection injection: .NET's
+   * `IEnumerable<T>`, Spring's `List<T>`), by name and sorted, from its `dependsOn` links with `collection`. Absent when
+   * the extraction records none: a consumer the extractor doesn't see (the .NET options pipeline's open generic
+   * `OptionsFactory<T>`, which it never constructs) is not there, so absence doesn't say the others go unused.
+   */
+  collectedBy?: string[] | undefined
   /** Every registration of the service, in registration order (`data.ordinal`); the last is `resolved`. */
   entries: DiRegistration[]
   /** Every entity the unit folds in: its service, each registration and each implementation. */
@@ -209,9 +216,21 @@ export function buildDiModel(state: Pick<DependencyInjectionExtraction, 'entitie
 
   distinguishLookalikes(units, nodes)
   const links = resolveLinks(dependencies, units, unitOfImplementation)
+  markCollectors(units, links)
   units.sort((a, b) => compareIds(a.id, b.id))
   links.sort((a, b) => compareIds(a.id, b.id))
   return {units, links}
+}
+
+/** Each unit's collection consumers (`DiUnit.collectedBy`): the units whose links inject it as a collection, by name. */
+function markCollectors(units: readonly DiUnit[], links: readonly DiLink[]): void {
+  const byId = new Map(units.map(unit => [unit.id, unit]))
+  for (const link of links) {
+    const target = byId.get(link.to)
+    const from = byId.get(link.from)
+    if (!link.collection || link.alias || link.resolution || !target || !from) continue
+    target.collectedBy = [...new Set([...(target.collectedBy ?? []), from.implementation])].toSorted((a, b) => a.localeCompare(b))
+  }
 }
 
 /** Rows a unit presents, for search and selection: its service, and each registration and its implementation. */

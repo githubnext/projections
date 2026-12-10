@@ -123,8 +123,12 @@ dotted for transient—and arrows trace constructor dependencies:
 - **Added, removed, or rewired dependencies** are listed right on the card by
   target (`− IPricing + IPriceCalculator`).
 - **Multiple registrations** for the same service are listed in order on its
-  card, each with its own change, and the last, which single injections resolve,
-  is marked `Resolved (last wins)`. Appending one (such as another
+  card, each with its own change. The last, which a single injection resolves,
+  says `Used when injected singly`; when a constructed service injects them all
+  (an `IEnumerable<T>` parameter), the card says so under its heading
+  (`All injected by GenericWebHostService`). A consumer the extractor doesn't
+  construct (such as the options pipeline's open generic `OptionsFactory<T>`)
+  isn't recorded. Appending a registration (such as another
   `IConfigureOptions<T>`) adds a row rather than reading as a swap.
 
 The summary bar tallies the container composition

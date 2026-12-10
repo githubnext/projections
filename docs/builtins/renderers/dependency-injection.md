@@ -56,11 +56,14 @@ folds them into one card:
 - **Multiple, keyed, and named registrations.** A service registered more than
   once lists its registrations in order, one row each with its implementation,
   lifetime mark and lifetime. The last one, which a single injection
-  (`GetService<T>`) resolves, says `Resolved (last wins)`; a collection
+  (`GetService<T>`) resolves, says `Used when injected singly`; a collection
   injection (`IEnumerable<T>`, the options pipeline's `IConfigureOptions<T>`)
-  gets every row. Keyed services display their key, and cards show their
-  container name (such as a Spring bean name) or module when needed to tell them
-  apart.
+  gets every row, and when the extraction records a consumer that injects them
+  as a collection (`dependsOn` with `collection`), the card names it under its
+  heading (`All injected by GenericWebHostService`). The rules between rows are
+  inset and quiet, so the rows read as one group under the service. Keyed
+  services display their key, and cards show their container name (such as a
+  Spring bean name) or module when needed to tell them apart.
 - **Aliases and dependencies.** Alias registrations (such as NestJS
   `useExisting`) draw a dotted arrow to the target service. Constructor
   dependencies draw arrows from the injecting card to the service it receives:

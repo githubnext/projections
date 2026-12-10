@@ -16,6 +16,7 @@ import {
   type RegistrationRow,
   type RowChange,
 } from './registrations.js'
+import {collectionNotes} from './collection.js'
 import {listingNote, registrationsText, type RegistrationRowText, type RegistrationsText} from './registration-text.js'
 
 /** `text` with its first letter capitalized, unless it starts with a name written in lowercase (see `sentenceCase`). */
@@ -95,6 +96,7 @@ export function diListing(
     serviceBefore: before?.service,
     note: listingNote(unit),
     noteBefore: before ? listingNote(before) : undefined,
+    collection: collectionNotes(before, after),
     revisions: 'stacked',
     rows: rows.map(({row, implementation, lifetime}) => ({
       key: row.key,

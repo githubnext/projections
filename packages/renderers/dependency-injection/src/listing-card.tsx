@@ -10,6 +10,7 @@ import type {DiDiff, DiDiffUnit, DiListing} from './diff-model.js'
 import {diMetrics, halfWidth, rightX, textX} from './geometry.js'
 import {lifetimePattern} from './lifetime-mark.js'
 import type {DiUnit} from './model.js'
+import {collectors} from './collection.js'
 import type {RegistrationsText} from './registration-text.js'
 import {entryLifetime} from './facets.js'
 import type {DiRowFrame} from './listing-transition.js'
@@ -53,7 +54,9 @@ const rowsMarked = (card: {before?: DiUnit | undefined; after?: DiUnit | undefin
 export function serviceLabel(unit: DiUnit, speech: string): string {
   const key = unit.key ? `, keyed ${unit.key}` : ''
   const note = !unit.key && unit.note ? `, ${unit.note}` : ''
-  return `Inspect service ${unit.service ?? unit.implementation}${key}${note}, ${unit.entries.length} registrations, ${speech}`
+  const who = collectors(unit)
+  const collection = who === undefined ? '' : `, every registration injected as a collection by ${who}`
+  return `Inspect service ${unit.service ?? unit.implementation}${key}${note}, ${unit.entries.length} registrations${collection}, ${speech}`
 }
 
 /**
@@ -114,6 +117,14 @@ function ServicePart({
                     {span.text}
                   </tspan>
                 ))}
+              </text>
+            )),
+          )}
+        {layout.collection &&
+          shownRevisions(layout.collection, show).flatMap(({lines, tone}) =>
+            lines.map(line => (
+              <text key={`${tone ?? ''}:${line.y}`} className="node-detail di-collection" x={textX} y={top + line.y}>
+                <tspan {...toneAttributes(tone, [id])}>{line.text}</tspan>
               </text>
             )),
           )}

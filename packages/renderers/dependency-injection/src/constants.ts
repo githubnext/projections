@@ -36,8 +36,15 @@ export const blockCount: Record<Lifetime, number> = {singleton: 1, scoped: 2, tr
  */
 export const registrationRowMetrics = {pillLine: 18, step: 26, rule: 10, noteGap: 8, statusGap: 12, bandPad: 6}
 
-/** What the resolved registration's row says beside its pill: a single injection (`GetService<T>`) resolves the last. */
-export const resolvedNote = 'Resolved (last wins)'
+/**
+ * What the last registration's row says beside its pill: a single injection (`GetService<T>`, a constructor parameter of
+ * the service's type) gets the last registration. Scoped to single injection, as a collection injection
+ * (`IEnumerable<T>`) gets every registration (see `collectionPrefix`), so it never claims one wins outright.
+ */
+export const resolvedNote = 'Used when injected singly'
+
+/** How a listing card's collection line begins, before its consumers' names (see `collectors`). */
+export const collectionPrefix = 'All injected by'
 
 /** The emphasis below which a change mark is not drawn: the host's highlighting is off, or has not reached it yet. */
 export const markVisible = 0.01

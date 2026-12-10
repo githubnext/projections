@@ -54,9 +54,9 @@ import {
   truncate,
   unitDescription,
 } from './card.js'
-import {DiffView, unitStatusParts} from './diff.js'
+import {DiffView} from './diff.js'
+import {transitionStatusParts} from './transition-status.js'
 import {LifetimePill, useTextAdvances} from './lifetime-pill.js'
-import {unitFacets} from './facets.js'
 import {transitionDrawn} from './drawn.js'
 import {ListingCard} from './listing-card.js'
 import type {accepts} from './accepts.js'
@@ -229,8 +229,7 @@ function OneRegistrationCard({
     ? advanceOf(lifetimes[0]) + (advanceOf(lifetimes[1]) - advanceOf(lifetimes[0])) * frame.local
     : advanceOf(lifetimes[frame.local <= 0 ? 0 : 1])
   // A modified card says what changed about it, as its diff card does: "Lifetime changed".
-  const status =
-    frame.before && frame.after ? unitStatusParts({...frame, facets: unitFacets(frame.before, frame.after), dependencies: []}) : undefined
+  const status = transitionStatusParts(frame)
   return (
     <g
       transform={`translate(${frame.x} ${frame.y})`}
@@ -379,9 +378,7 @@ function OneRegistrationCard({
 function Card(props: Parameters<typeof OneRegistrationCard>[0] & {emphasize: RendererProps<typeof accepts>['emphasis']}) {
   const {frame} = props
   // A modified card says what changed in its rows, as its diff card does: "Registration added".
-  const rows = frame.listing?.rows.map(item => item.row)
-  const facets = frame.before && frame.after ? unitFacets(frame.before, frame.after) : []
-  const status = frame.before && frame.after ? unitStatusParts({...frame, facets, dependencies: [], rows}) : undefined
+  const status = transitionStatusParts(frame)
   return frame.listing ? <ListingCard {...props} listing={frame.listing} status={status} /> : <OneRegistrationCard {...props} />
 }
 

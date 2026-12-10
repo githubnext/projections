@@ -183,8 +183,9 @@
  * row states its change in the kit's status line at its right. The row's name selects its implementation, tinted as
  * a card part is; the pill its registration. The resolved row's note is muted.
  */
+/* Inset to the text and in the quieter row rule, so the rows read as one group under the service's heading. */
 .di-row-rule {
-  stroke: var(--divider);
+  stroke: var(--border);
   stroke-width: var(--stroke);
   pointer-events: none;
 }

@@ -2,6 +2,7 @@ import {diffCardMetrics, pillMetrics, svgStatusWidth, wrapText, type StatusPart}
 import {charsIn, spansWidth} from './diff-text.js'
 import {dependencyLines} from './flow.js'
 import {registrationRowMetrics, resolvedNote} from './constants.js'
+import {placeCollection} from './collection.js'
 import {
   diLineHeight,
   diMetrics,
@@ -20,9 +21,9 @@ import type {DiUnit} from './model.js'
 /*
  * The text of a card that lists its registrations (`listsRegistrations`), laid out whole, the same in diff mode and the
  * transition: the service's type on the kind line (wrapping), its key or note at the line's right when it fits there,
- * then one row per registration, in order: its implementation's name (wrapping), and under it the lifetime pill, the
- * resolved row's note beside it and, for a changed row, its status line at the right. Positions are card units from the
- * card's top.
+ * the consumers that inject every registration as a collection (`placeCollection`), then one row per registration, in
+ * order: its implementation's name (wrapping), and under it the lifetime pill, the resolved row's note beside it and,
+ * for a changed row, its status line at the right. Positions are card units from the card's top.
  *
  * A value that differs between the revisions (the service's type, its note, an implementation's name) is laid out for
  * both (`RevisionText`): the transition shows one at a time in the same place, room kept for the longer (`alternate`);
@@ -60,6 +61,8 @@ export interface RegistrationsTextInput {
   note?: NoteText | undefined
   /** The note in Before, when it differs. */
   noteBefore?: NoteText | undefined
+  /** Who injects every registration at once in each revision (`collectors`); none when that revision records none. */
+  collection?: {before?: string | undefined; after?: string | undefined} | undefined
   rows: readonly RegistrationRowInput[]
   /** How values that differ between the revisions are laid out (see `Revisions`). */
   revisions: Revisions
@@ -156,6 +159,8 @@ export interface RegistrationsText {
   kind: RevisionText
   /** The key or note: at the last kind line's right (`beside`), or on lines of its own under it, in each revision. */
   note?: {beside: boolean; lines: RevisionText<NoteLine>} | undefined
+  /** The collection line's lines under the kind lines and note (see `placeCollection`), in each revision. */
+  collection?: RevisionText | undefined
   /** Where the service's part (the kind lines) ends and the rows begin. */
   split: number
   rows: RegistrationRowText[]
@@ -182,7 +187,8 @@ export function registrationsText(input: RegistrationsTextInput): RegistrationsT
   const kind: RevisionText = kinds.before ? {after: kinds.after, before: kinds.before} : {after: kinds.after}
   let y = kinds.end
   const {note, end: noteEnd} = placeNote(input, kind, y)
-  y = noteEnd
+  const {collection, end: collectionEnd} = placeCollection(input, noteEnd)
+  y = collectionEnd
   // The first name sits where a one-registration card's implementation does, below the kind line.
   let baseline = y + (labelBaseline - kindBaseline)
   const split = baseline - lifetimeMark.capHeight - bandPad
@@ -223,7 +229,7 @@ export function registrationsText(input: RegistrationsTextInput): RegistrationsT
   // The last row's band reaches the footer, unless the links the unit gained and lost are listed under it.
   const lastRow = rows.at(-1)
   if (lastRow && !dependencies.length) lastRow.bottom = height - input.footer
-  return {height, kind, note, split, rows, dependencies}
+  return {height, kind, note, ...(collection ? {collection} : {}), split, rows, dependencies}
 }
 
 /**

@@ -29,9 +29,13 @@ but one decision, so they fold into one card:
 - A service registered more than once (`listsRegistrations`) lists its
   registrations in order, one row each: its lifetime mark, its implementation
   and its lifetime pill. The last, which a single injection resolves, says
-  `Resolved (last wins)`; a collection injection gets every row. Its name
-  selects the implementation, its pill the registration. Keyed services show
-  their key.
+  `Used when injected singly`; a collection injection gets every row, and the
+  consumers the extraction records injecting them as a collection
+  (`DiUnit.collectedBy`, from `dependsOn` links with `collection`) are named
+  under the heading (`collectionNote`). The rules between rows are inset to the
+  text and in the quieter `--border`, so the rows read as one group under the
+  service. Its name selects the implementation, its pill the registration. Keyed
+  services show their key.
 - The lifetime label is the container's own scope name when it says more than
   the lifetime (`Prototype`, `Request`, `Session`), from the registration's
   `data.scope`. A registration whose container changed its lifetime

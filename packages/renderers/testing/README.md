@@ -114,9 +114,12 @@ Build the bundle before the tests. The checks:
   chip or tag), all the way round, and the band behind its status words share
   one change hue: never a tinted band on a neutral edge, or a stripe beside the
   edge for one.
-- `card-insets` and `extraction-status`: In a single extraction (a comparison
-  scenario's After alone), at full and phone width, every kit card holds its
-  content as far from its bottom edge as from its top (within 2 px), and nothing
+- `card-insets`: In a single extraction (a comparison scenario's After alone)
+  and, for a comparison, in the diff, at full and phone width, every kit card
+  holds its content as far from its bottom edge (or its status band) as from its
+  top (within 2 px), so no last line, the kit's or a renderer's own note, sits
+  on its edge.
+- `extraction-status`: In a single extraction, at full and phone width, nothing
   marked `data-change-footer` (status room) takes space.
 - `quiet-endpoints`: In animated mode, at both endpoints, with the default
   highlighting, no entity shows status text.

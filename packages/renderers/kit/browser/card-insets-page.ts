@@ -28,7 +28,7 @@ const relationship = (id: string, children: ReactNode) => h(RelationshipItem, {k
 // leaves out.
 const note = [
   h(Facts, {key: 'facts', children: h(Fact, {label: 'Runs on', children: 'ubuntu-latest'})}),
-  h('p', {key: 'note', style: {margin: '8px 0 0', paddingInline: 12, fontSize: 12}}, '+ 13 more needs, jobs not shown'),
+  h('p', {key: 'note', style: {marginTop: 8, paddingInline: 12, fontSize: 12}}, '+ 13 more needs, jobs not shown'),
 ]
 
 const bodies: [string, ReactNode?][] = [

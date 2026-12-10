@@ -85,6 +85,10 @@
   padding: var(--projections-space-2) 0;
   border-top: var(--projections-border-width) solid var(--divider);
 }
+/* The last section ends the card, which keeps its inset below it (the kit's `--pk-card-inset-block`). */
+.aw-section:last-child {
+  padding-bottom: 0;
+}
 .aw-section-title {
   position: relative;
   display: flex;

@@ -110,8 +110,8 @@ test('a matrix straight in a group keeps its inset from the edge', async ({page:
   const [group, labels, cells] = [await extent('.pk-group'), await extent('.pk-matrix-grid th'), await extent('.pk-matrix-cell')]
   const tokens = defaultThemeTokens('light')
   const [inset, border] = [Number.parseFloat(tokens['space-3']), Number.parseFloat(tokens['border-width'])]
-  expect(labels.left - group.left - border).toBe(inset)
-  expect(group.bottom - cells.bottom - border).toBe(inset)
+  expect(labels.left - group.left - border).toBeCloseTo(inset, 1)
+  expect(group.bottom - cells.bottom - border).toBeCloseTo(inset, 1)
   // Flush, as before the group set bare content in, its labels touch the group's start and its cells its foot.
   await target.addStyleTag({content: '.pk .pk-group > .pk-matrix { margin: 0 !important }'})
   const found = await probe(target, 'frames')

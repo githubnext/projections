@@ -29,6 +29,8 @@ export const coveredQuoted = 40
 export const cardInsetSlack = 2
 /** Steps per CSS px `cardInsets` rounds its insets to: tenths of a pixel. */
 export const cardInsetSteps = 10
+/** CSS px a block's content height may be off a whole number of its lines and still count as lines of one height. */
+export const uniformLineSlack = 0.5
 
 // measure/frames/merged.ts
 

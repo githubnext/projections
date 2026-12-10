@@ -45,6 +45,27 @@ const cards = [
       items: [{key: 'hosts', label: 'hosts', entityId: 'field:hosts'}],
     }),
   }),
+  // A code title alone, and one under a code subtitle that wraps (a plugin API's methods, projections.trials#411).
+  h(EntityCard, {
+    key: 'code-title',
+    id: 'code-title',
+    label: 'registerValueTransformer',
+    titleFont: 'code',
+    selected: false,
+    onSelect: noop,
+    change: unchanged,
+  }),
+  h(EntityCard, {
+    key: 'code-subtitle',
+    id: 'code-subtitle',
+    label: 'addToSerializer',
+    titleFont: 'code',
+    subtitle: '(serializer, attr, block = nil, respect_plugin_enabled: true, include_condition: nil)',
+    subtitleFont: 'code',
+    selected: false,
+    onSelect: noop,
+    change: unchanged,
+  }),
   card('chips', h(Chips, {label: 'Tools', children: h(Chip, {label: 'git'})})),
   card('relationships', h(RelationshipList, {label: 'Uses', children: relationship('uses:a', 'a plain relationship')})),
   card(

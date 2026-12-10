@@ -13,7 +13,9 @@ const densityCut = (whole: string) => ({'data-projections-cut': 'density', title
  * A declaration's name, the button that selects it: its compact row's `qualified` name, else its `label`. It `wraps`
  * onto as many lines as it needs, broken where the kit's `BreakableText` breaks data text (after `.` and `, `, before
  * a camelCase word or an argument list's `(`); else it is one line, cut with an ellipsis. Its whole name is its
- * tooltip.
+ * tooltip. Either way a compact name's text is the same `BreakableText`, whose break opportunities keep to the cut's
+ * `white-space: nowrap`: which one a row draws follows its layout (the width the comparison's status column leaves
+ * it), and its text and paint don't, so an unchanged row reads the same in every comparison.
  */
 export function DeclarationName({
   label,
@@ -40,7 +42,7 @@ export function DeclarationName({
   const cut = qualified === undefined ? {title: name} : densityCut(name)
   return (
     <button type="button" className="entity-link pk-truncate" {...identifier} {...cut} {...select} onClick={onClick}>
-      {name}
+      {qualified === undefined ? name : <BreakableText text={name} />}
     </button>
   )
 }

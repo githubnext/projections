@@ -85,8 +85,8 @@
   padding: var(--projections-space-2) 0;
   border-top: var(--projections-border-width) solid var(--divider);
 }
-/* The last section ends the card, which keeps its inset below it (the kit's `--pk-card-inset-block`). */
-.aw-section:last-child {
+/* Sections that end the card leave the space below them to the card's inset (the kit's `--pk-card-inset-block`). */
+.aw-sections:last-child > .aw-section:last-child {
   padding-bottom: 0;
 }
 .aw-section-title {
@@ -134,7 +134,8 @@
   display: grid;
   gap: var(--projections-space-1);
   margin: 0;
-  padding: var(--projections-space-2) var(--projections-space-3);
+  /* They end the card, which keeps its inset below them (the kit's `--pk-card-inset-block`). */
+  padding: var(--projections-space-2) var(--projections-space-3) 0;
   border-top: var(--projections-border-width) solid var(--divider);
   list-style: none;
 }

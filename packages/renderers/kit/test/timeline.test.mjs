@@ -9,6 +9,7 @@ import {
   DirectionLatch,
   scheduleSteps,
   stepEnds,
+  stepWindows,
   stepHoldShare,
   stepHolds,
   stepProgress,
@@ -531,4 +532,15 @@ test('a step that adds or removes only rows a renderer draws (no entity) makes r
   assert.ok(end(removes.fadeOut) <= start(removes.move) + 1e-12, 'a departure leaves before its gap closes')
   const both = windowsOf({adds: true, removes: true})
   assert.ok(end(both.fadeOut) <= start(both.move) + 1e-12 && start(both.fadeIn) >= end(both.move) - 1e-12)
+  // A step of its own kind that adds or removes drawn rows the other way does both, in order.
+  for (const [kind, parts] of [
+    ['remove', {adds: true}],
+    ['add', {removes: true}],
+  ]) {
+    const mixed = stepWindows({...schedule[0], kind, entities: []}, new Map(), parts)
+    assert.ok(
+      end(mixed.fadeOut) <= start(mixed.move) + 1e-12 && start(mixed.fadeIn) >= end(mixed.move) - 1e-12,
+      `${kind} with ${Object.keys(parts)}`,
+    )
+  }
 })

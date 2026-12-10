@@ -61,8 +61,8 @@ export const unscheduledWindow: Window = {time: 0.5, radius: 0.16}
  */
 export function stepWindows(step: ScheduledStep, rows: ReadonlyMap<string, EntityChange<Entity>>, parts: StepParts = {}): StepWindows {
   const {time, radius} = motionWindow(step)
-  const removes = !!parts.removes || step.entities.some(id => !rows.get(id)?.after)
-  const adds = !!parts.adds || step.entities.some(id => !rows.get(id)?.before)
+  const removes = !!parts.removes || step.kind === 'remove' || step.entities.some(id => !rows.get(id)?.after)
+  const adds = !!parts.adds || step.kind === 'add' || step.entities.some(id => !rows.get(id)?.before)
   if (removes && adds) {
     return {
       step,
@@ -73,11 +73,11 @@ export function stepWindows(step: ScheduledStep, rows: ReadonlyMap<string, Entit
       rewire: {time, radius: radius * 0.6},
     }
   }
-  if (step.kind === 'remove' || removes) {
+  if (removes) {
     const fade = {time: time - radius * 0.65, radius: radius * 0.35}
     return {step, fadeOut: fade, fadeIn: fade, move: {time: time + radius * 0.35, radius: radius * 0.65}, easing: 'remove', rewire: fade}
   }
-  if (step.kind === 'add' || adds) {
+  if (adds) {
     const fade = {time: time + radius * 0.65, radius: radius * 0.35}
     return {step, fadeOut: fade, fadeIn: fade, move: {time: time - radius * 0.35, radius: radius * 0.65}, easing: 'add', rewire: fade}
   }

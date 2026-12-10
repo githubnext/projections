@@ -227,9 +227,9 @@ export function diUnion(
   // out whole is drawn folded again, so it can still be found and opened or folded (`keepOpened`).
   const openedModules = [...modules.groups].filter(([module]) => open.has(foldId(module)))
   const openedUnits = openedModules.flatMap(([, members]) => members)
-  // Room is kept for a card for each opened module, unless the changes alone need it.
+  // Room is kept for a card for each opened module, unless the changes alone need it, or every card fits anyway.
   const changedCount = foldedIds.filter(id => changed.has(id)).length
-  const room = Math.max(limit - openedModules.length, Math.min(limit, changedCount))
+  const room = foldedIds.length <= limit ? limit : Math.max(limit - openedModules.length, Math.min(limit, changedCount))
   const capped = diCap(
     foldedIds,
     changed,

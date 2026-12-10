@@ -119,3 +119,10 @@ export const emptyComposition = {x: 0, y: 0, width: 960, height: 420}
 
 /** How far in from the stage's edge a transition that opens at the text floor places its top-left card, in card units. */
 export const openingInset = 12
+
+/**
+ * Keeping the view on a module the person opened or folded again (`useOpenModules`): how near the held drawn scale a
+ * drawn one must be to count as it, and how many layouts the view waits for it before keeping the module in place
+ * anyway (the zoom range may keep it from being drawn exactly).
+ */
+export const foldPlace = {tolerance: 1e-6, waits: 3}

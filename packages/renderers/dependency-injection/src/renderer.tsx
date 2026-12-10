@@ -405,7 +405,10 @@ function TransitionView({
   reportLegend,
   onAction,
 }: RendererProps<typeof accepts>) {
-  const {open, openFold, foldAgain} = useOpenModules(model)
+  const scroller = useRef<HTMLDivElement>(null)
+  // Opening or folding a module keeps the view on it: its scale holds and its control stays in place.
+  const modules = useOpenModules(model, scroller)
+  const {open, openFold, foldAgain} = modules
   const transition = useMemo(() => createDiTransition(model, schedule, diCardHeight(comparing), open), [model, schedule, comparing, open])
   const legend = useMemo(
     () => diLegend(transition.runtimeResolution, transition.aliases),
@@ -418,7 +421,6 @@ function TransitionView({
   // revision shows: a route never changes while scrubbing and never crosses a
   // card that fades in later. Both revisions also reserve ports, so a lone
   // arrow keeps its centered attachment whichever stage is showing.
-  const scroller = useRef<HTMLDivElement>(null)
   // Arrowheads stop on the outer edge of their target card's border.
   const borders = useBorderWidths(scroller)
   const outset = cardBorderOutset(borders)
@@ -471,7 +473,8 @@ function TransitionView({
     (): ScrollStart => view => transitionStart(drawn.current, transition, frames, bounds, drawnPadding)(view),
     [bounds, transition, drawnPadding, frames],
   )
-  const {zoom, scale} = useStageZoom(scroller, onAction, fit.scale, {floor, start})
+  const {zoom, scale} = useStageZoom(scroller, onAction, fit.scale, {floor, start, ...(modules.hold ? {hold: modules.hold} : {})})
+  modules.usePlace(scale)
   if (drawnScale !== scale) setDrawnScale(scale)
 
   return (
@@ -499,7 +502,7 @@ function TransitionView({
             style={{width: bounds.width * scale, height: bounds.height * scale, visibility: scale ? undefined : 'hidden'}}
           >
             <ModuleFrames frames={frames} onFold={foldAgain} />
-            <FoldCards units={units} folds={transition.folds} top={unit => unit.y - transition.height / 2} onOpen={openFold} />
+            <FoldCards units={units} folds={transition.folds} open={open} top={unit => unit.y - transition.height / 2} onOpen={openFold} />
             {units
               .filter(unit => !transition.folds.has(unit.id))
               .map((unit, index) => (

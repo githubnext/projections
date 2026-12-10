@@ -59,11 +59,17 @@ export function ModuleFrames({frames, onFold}: {frames: readonly ModuleFrame[]; 
 export function FoldCard({
   unit: {id, x, top: cardTop, width, height, parts},
   fold: {module, registrations: count},
+  opened,
   onOpen,
 }: {
   /** Where it is drawn (its centre across, its top edge), its size (`foldCard`), and the parts it stands for. */
   unit: {id: string; x: number; top: number; width: number; height: number; parts: readonly string[]}
   fold: DiFold
+  /**
+   * Whether the person opened its module though the cap left all of it out (`keepOpened`): activating it folds the
+   * module again, so it says so, and is expanded.
+   */
+  opened: boolean
   onOpen: (fold: string) => void
 }) {
   const {inset, expander, baseline} = foldCardMetrics
@@ -84,8 +90,8 @@ export function FoldCard({
       data-projections-action=""
       role="button"
       tabIndex={0}
-      aria-expanded={false}
-      aria-label={`Show the ${holds} of module ${module}`}
+      aria-expanded={opened}
+      aria-label={opened ? `Fold module ${module} again` : `Show the ${holds} of module ${module}`}
       onClick={event => {
         event.stopPropagation()
         onOpen(id)
@@ -109,7 +115,7 @@ export function FoldCard({
         {foldCard(holds).label}
       </text>
       <g className="node-expander">
-        <SvgIcon name="expand" x={width / 2 - inset - expander} y={-expander / 2} size={expander} />
+        <SvgIcon name={opened ? 'collapse' : 'expand'} x={width / 2 - inset - expander} y={-expander / 2} size={expander} />
       </g>
     </g>
   )
@@ -119,11 +125,14 @@ export function FoldCard({
 export function FoldCards<Unit extends {id: string; x: number; width: number; height: number; unit: {parts: readonly string[]}}>({
   units,
   folds,
+  open,
   top,
   onOpen,
 }: {
   units: readonly Unit[]
   folds: ReadonlyMap<string, DiFold>
+  /** The folds the person opened (`useOpenModules`): one drawn here is a module the cap left out whole. */
+  open: ReadonlySet<string>
   top: (unit: Unit) => number
   onOpen: (fold: string) => void
 }) {
@@ -135,6 +144,7 @@ export function FoldCards<Unit extends {id: string; x: number; width: number; he
             key={unit.id}
             unit={{id: unit.id, x: unit.x, top: top(unit), width: unit.width, height: unit.height, parts: unit.unit.parts}}
             fold={fold}
+            opened={open.has(unit.id)}
             onOpen={onOpen}
           />,
         ]

@@ -430,13 +430,15 @@ function DiffCard(props: Parameters<typeof OneRegistrationDiffCard>[0]) {
  * link shows both.
  */
 export function DiffView({model, emphasis, selectedId, hoveredId, onSelect, reportLegend, onAction}: RendererProps<typeof accepts>) {
-  const {open, openFold, foldAgain} = useOpenModules(model)
+  const scroller = useRef<HTMLDivElement>(null)
+  // Opening or folding a module keeps the view on it: its scale holds and its control stays in place.
+  const modules = useOpenModules(model, scroller)
+  const {open, openFold, foldAgain} = modules
   const diff = useMemo(() => createDiDiff(model, open), [model, open])
   const legend = useMemo(() => diLegend(diff.runtimeResolution, diff.aliases), [diff.runtimeResolution, diff.aliases])
   useLegend(reportLegend, legend)
   const markerId = useId().replaceAll(':', '')
   const boxes = useMemo(() => diffCardBoxes(diff), [diff])
-  const scroller = useRef<HTMLDivElement>(null)
   // Arrowheads stop on the outer edge of their target card's border; change edges are inset to the same edge.
   const borders = useBorderWidths(scroller)
   const outset = cardBorderOutset(borders)
@@ -478,7 +480,8 @@ export function DiffView({model, emphasis, selectedId, hoveredId, onSelect, repo
   const drawnPadding = useScrolledPadding(padding, drawnScale, fit.scale, {content: bounds.height, view: fit.height})
   // It opens on the top row's leftmost module frame, heading and all, or card.
   const start = useMemo(() => contentStart([...boxes.values(), ...frames], bounds, drawnPadding), [boxes, frames, bounds, drawnPadding])
-  const {zoom, scale} = useStageZoom(scroller, onAction, fit.scale, {floor, start})
+  const {zoom, scale} = useStageZoom(scroller, onAction, fit.scale, {floor, start, ...(modules.hold ? {hold: modules.hold} : {})})
+  modules.usePlace(scale)
   if (drawnScale !== scale) setDrawnScale(scale)
 
   return (
@@ -503,7 +506,7 @@ export function DiffView({model, emphasis, selectedId, hoveredId, onSelect, repo
           style={{width: bounds.width * scale, height: bounds.height * scale, visibility: scale ? undefined : 'hidden'}}
         >
           <ModuleFrames frames={frames} onFold={foldAgain} />
-          <FoldCards units={units} folds={diff.folds} top={unit => unit.y - halfHeight} onOpen={openFold} />
+          <FoldCards units={units} folds={diff.folds} open={open} top={unit => unit.y - halfHeight} onOpen={openFold} />
           {units
             .filter(unit => !diff.folds.has(unit.id))
             .map((unit, index) => (

@@ -115,7 +115,10 @@ export function foldModules(
   const modules = new Map<string, string[]>()
   for (const id of ids) {
     const module = moduleOf(id)
-    if (module !== undefined) modules.set(module, [...(modules.get(module) ?? []), id])
+    if (module === undefined) continue
+    const members = modules.get(module)
+    if (members) members.push(id)
+    else modules.set(module, [id])
   }
   if (!modules.size) return none()
   const near = nearChanges(changed, links)

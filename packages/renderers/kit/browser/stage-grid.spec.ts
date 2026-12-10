@@ -44,9 +44,9 @@ interface Insets {
   insets?: {top: number; right: number; bottom: number; left: number}
 }
 
-/** The stage-insets probe's insets, for the grid drawn with `cards` cards (and `columns`, if given). */
-async function insets(target: Page, cards: number, columns?: string) {
-  await target.evaluate(([shown, tracks]) => globalThis.showStageGrid(shown, tracks), [cards, columns] as const)
+/** The stage-insets probe's insets, for the grid drawn with `cards` cards (and `columns` and `rule`, if given). */
+async function insets(target: Page, cards: number, columns?: string, rule?: string) {
+  await target.evaluate(([shown, tracks, css]) => globalThis.showStageGrid(shown, tracks, css), [cards, columns, rule] as const)
   await target.evaluate(() => document.fonts.ready)
   const measured = await target.evaluate(
     () =>
@@ -84,6 +84,7 @@ for (const width of [1280, 390]) {
 for (const [name, columns] of [
   ['named lines', '[start] repeat(auto-fill, minmax(min(100%, 14rem), 1fr)) [end]'],
   ['auto-fit', 'repeat(auto-fit, minmax(min(100%, 14rem), 1fr))'],
+  ['a track set to 0px', '1fr 0px 1fr'],
 ] as const) {
   test(`a grid of few cards with ${name} is inset equally on its sides`, async ({page: target}) => {
     await target.setViewportSize({width: 1280, height: 800})
@@ -104,5 +105,14 @@ test('a grid whose own tracks stop short of the stage is still uneven on it', as
   await target.setContent(await stagePage())
   await target.addScriptTag({path: probeScript})
   const {right, left} = await insets(target, 2, '200px 200px')
+  expect(right - left).toBeGreaterThan(400)
+})
+
+test("a card placed out of the grid's flow ends at its own edge, not the grid's", async ({page: target}) => {
+  await target.setViewportSize({width: 1280, height: 800})
+  await target.setContent(await stagePage())
+  await target.addScriptTag({path: probeScript})
+  const outOfFlow = '.pk .pk-card-grid { position: relative } .pk .pk-card-grid > :first-child { position: absolute; width: 200px }'
+  const {right, left} = await insets(target, 1, undefined, outOfFlow)
   expect(right - left).toBeGreaterThan(400)
 })

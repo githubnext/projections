@@ -61,7 +61,8 @@ module.exports = async function definitionView({folder, api, manifest}) {
   await until(
     'the definition open',
     async () =>
-      vscode.window.visibleTextEditors.some(editor => /\/projections\/packages\/projection\.json$/u.test(editor.document.uri.path)) || undefined,
+      vscode.window.visibleTextEditors.some(editor => /\/projections\/packages\/projection\.json$/u.test(editor.document.uri.path)) ||
+      undefined,
   )
   assert.equal((await api.definition()).projection, 'packages')
   await vscode.commands.executeCommand('workbench.action.closeActiveEditor')

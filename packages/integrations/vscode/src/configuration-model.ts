@@ -126,7 +126,10 @@ export interface SourceItem {
 const baseName = (path: string) => path.split('/').at(-1) ?? path
 
 /** A definition file's label: a projection folder's `<id>/projection.json`, every one of which has that name, or its name. */
-const definitionLabel = (path: string) => (baseName(path) === 'projection.json' ? path.split('/').slice(-2).join('/') : baseName(path))
+function definitionLabel(path: string): string {
+  const [name, folder] = path.split('/').toReversed()
+  return name === 'projection.json' && folder !== undefined ? `${folder}/${name}` : baseName(path)
+}
 
 /**
  * The definition as one tree, in order: its file; Extractor; Comparator (its tests file under it, or Configure… the

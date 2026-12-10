@@ -14,15 +14,37 @@ interface Extent {
   bottom: number
 }
 
-/**
- * The element whose line boxes a run of text sits in: the nearest that isn't inline, as an inline element (inline code,
- * set to `line-height: 0` so it never grows its line) takes the line its block lays out.
- */
-function lineOwner(element: Element): Element {
+/** The nearest element from `element` up that isn't inline: the block whose lines an inline element's text is set in. */
+function blockOf(element: Element): Element {
   for (let owner: Element | null = element; owner; owner = owner.parentElement) {
     if (!getComputedStyle(owner).display.startsWith('inline')) return owner
   }
   return element
+}
+
+/**
+ * The atomic inline box a block sits in (`inline-flex`, `inline-block`), through inline elements only: a box set on its
+ * parent's line, whatever lines it lays out inside.
+ */
+function atomicAround(block: Element): Element | undefined {
+  for (let around = block.parentElement; around; around = around.parentElement) {
+    const {display} = getComputedStyle(around)
+    if (!display.startsWith('inline')) return undefined
+    if (display !== 'inline') return around
+  }
+  return undefined
+}
+
+/**
+ * The element whose line boxes a run of text sits in: the nearest that isn't inline, as an inline element (inline code,
+ * set to `line-height: 0` so it never grows its line) takes the line its block lays out. A block inside an atomic inline
+ * box (a word set whole, `BreakableText`, whose text is a block of the font's own height) sits on the line around that
+ * box, which is the one that reaches the card's edge.
+ */
+function lineOwner(element: Element): Element {
+  let owner = blockOf(element)
+  for (let atomic = atomicAround(owner); atomic?.parentElement; atomic = atomicAround(owner)) owner = blockOf(atomic.parentElement)
+  return owner
 }
 
 /** The line boxes of a card's visible text: each run's content area grown to its line's height (`scale` times it). */

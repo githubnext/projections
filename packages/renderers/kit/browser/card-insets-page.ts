@@ -28,6 +28,23 @@ const cards = [
   card('facts', h(Facts, {children: h(Fact, {label: 'Not covered', children: 'credentials or secret stores'})})),
   card('fields', h(Fields, {children: h(Field, {name: 'timeout', children: '30m'})})),
   card('value-list', h(ValueList, {label: 'Parameters', layout: 'stack', items: [{key: 'a', label: 'address review feedback'}]})),
+  // A command's JSON fields under its summary, as code its items select (gh's --json fields, projections.trials#392).
+  h(EntityCard, {
+    key: 'code-values',
+    id: 'code-values',
+    label: 'status',
+    titleFont: 'code',
+    subtitle: 'Display active account and authentication state on each known GitHub host',
+    selected: false,
+    onSelect: noop,
+    change: unchanged,
+    children: h(ValueList, {
+      label: 'JSON fields',
+      code: true,
+      onSelect: noop,
+      items: [{key: 'hosts', label: 'hosts', entityId: 'field:hosts'}],
+    }),
+  }),
   card('chips', h(Chips, {label: 'Tools', children: h(Chip, {label: 'git'})})),
   card('relationships', h(RelationshipList, {label: 'Uses', children: relationship('uses:a', 'a plain relationship')})),
   card(

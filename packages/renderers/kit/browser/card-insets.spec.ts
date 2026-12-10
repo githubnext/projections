@@ -40,7 +40,7 @@ function insetsPage() {
 }
 
 /** The cards the page draws, one for each way a card ends. */
-const endings = ['no-body', 'facts', 'fields', 'value-list', 'chips', 'relationships', 'relationship-lines']
+const endings = ['no-body', 'facts', 'fields', 'value-list', 'code-values', 'chips', 'relationships', 'relationship-lines']
 
 for (const width of [1280, 390]) {
   test(`a card's content is inset equally top and bottom however it ends, with no status band in an extraction (${width}px)`, async ({

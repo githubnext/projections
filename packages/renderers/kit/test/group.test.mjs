@@ -87,12 +87,16 @@ test('a group that presents an item is its unit, and its title is the button tha
   assert.doesNotMatch(html({title: 'Policies', id: 'policies'}), /<button/u)
 })
 
-test("a padded group insets its body by the band's inset; by default the body is flush", () => {
+test("a padded group insets its body by the band's inset; a flush one runs the renderer's rows edge to edge", () => {
   assert.match(
     html({title: 'Notes', padded: true}),
     /<\/header><div class="pk-group-body"><table class="body"><\/table><\/div><\/section>$/u,
   )
   assert.match(html({title: 'Notes'}), /<\/header><table class="body"><\/table><\/section>$/u)
+  assert.match(html({title: 'Notes', flush: true}), /^<section class="pk-group pk-group-flush" /u)
+  // Words alone have no box for CSS to set in, so the group gives them its padded body, unless it is flush.
+  assert.match(html({title: 'Ledger'}, 'GET /v1/orders'), /<\/header><div class="pk-group-body">GET \/v1\/orders<\/div><\/section>$/u)
+  assert.match(html({title: 'Ledger', flush: true}, 'GET /v1/orders'), /<\/header>GET \/v1\/orders<\/section>$/u)
   const css = readFileSync(new URL('../styles/layout.css', import.meta.url), 'utf8')
   assert.match(
     css,

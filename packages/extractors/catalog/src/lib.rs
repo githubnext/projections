@@ -12,6 +12,8 @@ pub use projections_extractor_sdk::{Program, Trust};
 pub mod candidacy {
     /// How `python-public-api` finds the packages a project publishes from its `pyproject.toml`.
     pub use projections_extractor_python_public_api::layout as python_public_api;
+    /// The Python a project requires, which `python-public-api`'s interpreter must be at least to parse it.
+    pub use projections_extractor_python_public_api::requires as python_requires;
     /// How `typescript-public-api` reads a package's public API from `package.json`.
     pub use projections_extractor_typescript_public_api::manifest as typescript_public_api;
 }

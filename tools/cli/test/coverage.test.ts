@@ -37,21 +37,39 @@ export function uncalled(): string {
 }
 `
 
-/** A module with comments, types and a class whose fields V8 initializes in functions of its own. */
+/**
+ * A module with comments, types, a class whose fields V8 initializes in functions of its own, a method with a quoted
+ * name, an assigned arrow function, a nested function and a default export: what V8 records of a module loaded but not
+ * run, which a module no test loads must match.
+ */
 const classy = `// A comment, and a type: neither compiles to code.
 export type Kind = 'a' | 'b'
 
 export class Never {
   field: number = 1
+  handler = (): number => 2
   static count = 0
   method(): Kind {
     return 'a'
   }
 }
 
-export function direct(): number {
-  return 1
+export const messages = {
+  'quoted-name'(): number {
+    return 1
+  },
 }
+
+export function outer(): () => number {
+  return function inner() {
+    return 1
+  }
+}
+
+const target: {assigned?: () => number} = {}
+target.assigned = () => 3
+
+export default function (): void {}
 `
 
 /** A workspace whose test build (with source maps, as the renderers' tsconfig.test.json writes it) one test ran. */
@@ -64,7 +82,7 @@ function measuredWorkspace(): {root: string; recording: string} {
   writeFileSync(join(lib, 'src/used.ts'), used)
   writeFileSync(join(lib, 'src/unused.ts'), 'export function unused(): number {\n  return 1\n}\n')
   writeFileSync(join(lib, 'src/types.ts'), 'export interface Only {\n  types: true\n}\n')
-  // One loaded directly as TypeScript (no build, no source map), the same module unloaded.
+  // One loaded directly as TypeScript (no build, no source map) and none of it called, the same module unloaded.
   writeFileSync(join(lib, 'src/direct.ts'), classy)
   writeFileSync(join(lib, 'src/unloaded-class.ts'), classy)
   const built = ts.transpileModule(used, {
@@ -78,7 +96,7 @@ function measuredWorkspace(): {root: string; recording: string} {
   writeFileSync(join(out, 'used.js.map'), map)
   writeFileSync(
     join(lib, 'run.mjs'),
-    "import {called} from './node_modules/.cache/test/used.js'\nimport {direct} from './src/direct.ts'\ncalled({size: 2})\ndirect()\n",
+    "import {called} from './node_modules/.cache/test/used.js'\nimport './src/direct.ts'\ncalled({size: 2})\n",
   )
   const recording = join(root, 'recording')
   const ran = spawnSync(process.execPath, ['run.mjs'], {cwd: lib, env: {...process.env, NODE_V8_COVERAGE: recording}})
@@ -106,13 +124,16 @@ test('coverage: maps what ran back to src/, counts unloaded files as uncovered a
   // lcov names files relative to the repository, with the platform's separator.
   assert.match(lcov, /^SF:lib[\\/]src[\\/]used\.ts\r?$/mu)
   assert.match(lcov, /^SF:lib[\\/]src[\\/]types\.ts\r?\nFNF:0\r?\nFNH:0\r?\nLF:0\r?\n/mu)
-  // Loaded without a source map or not at all, a module counts the same lines and functions: the class's field
-  // initializers, its method and the function, not the comment or the type.
+  // Loaded without a source map and not run, or not loaded at all, a module counts the same lines, branches and
+  // functions: the class's field initializers, its method, the quoted method, outer, the assigned arrow and the default
+  // export, not the comment, the type, the instance field's arrow or the nested function, none of which V8 compiles.
   const loaded = file('direct.ts')
   const unloaded = file('unloaded-class.ts')
-  assert.deepEqual(loaded?.functions, {covered: 2, total: 4, pct: 50})
-  assert.deepEqual(unloaded?.functions, {covered: 0, total: 4, pct: 0})
+  assert.ok(loaded && unloaded)
+  assert.deepEqual(loaded.functions, {covered: 1, total: 7, pct: 14.28})
+  assert.deepEqual(unloaded.functions, {covered: 0, total: 7, pct: 0})
+  assert.deepEqual(loaded.branches.total, unloaded.branches.total)
   assert.equal(loaded.lines.total, unloaded.lines.total)
   assert.ok(loaded.lines.total < classy.split('\n').length - 4)
-  assert.match(coverageTable([result]), /^\| lib \| [\d.]+% \(\d+\/\d+\) \| [\d.]+% .* \| 27\.3% \(3\/11\) \| 5 \| 3 \|$/mu)
+  assert.match(coverageTable([result]), /^\| lib \| [\d.]+% \(\d+\/\d+\) \| [\d.]+% .* \| 11\.8% \(2\/17\) \| 5 \| 3 \|$/mu)
 })

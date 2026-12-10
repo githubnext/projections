@@ -15,6 +15,7 @@ import type {Profiler} from 'node:inspector'
 import {basename, dirname, extname, join, relative, resolve, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {leastCoveredFiles} from '../constants.ts'
+import {unexecuted} from './coverage-blocks.ts'
 import {posix, readJson} from './repo.ts'
 
 /** Where the reports go, relative to the repository root; .gitignore lists it. */
@@ -82,67 +83,6 @@ function recorded(directory: string, workspace: string): ProcessCov[] {
       const result = readJson<{result: Profiler.ScriptCoverage[]}>(directory, name)?.result ?? []
       return {result: result.filter(script => ownScript(script.url))}
     })
-}
-
-/** A function's name as V8 reports it: its own, its class's for a constructor, or the binding it is assigned to. */
-function functionName(node: ts.Node): string {
-  const named = node as ts.Node & {name?: ts.Node}
-  const own = named.name && (ts.isIdentifier(named.name) || ts.isPrivateIdentifier(named.name)) ? named.name.text : undefined
-  if (own !== undefined && ts.isGetAccessorDeclaration(node)) return `get ${own}`
-  if (own !== undefined && ts.isSetAccessorDeclaration(node)) return `set ${own}`
-  if (own !== undefined) return own
-  const parent = node.parent
-  if (ts.isConstructorDeclaration(node)) return ts.isClassLike(parent) && parent.name ? parent.name.text : ''
-  if (
-    (ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent) || ts.isPropertyDeclaration(parent)) &&
-    ts.isIdentifier(parent.name)
-  ) {
-    return parent.name.text
-  }
-  return ''
-}
-
-const isStatic = (member: ts.ClassElement) =>
-  ts.isClassStaticBlockDeclaration(member) ||
-  (ts.canHaveModifiers(member) && (ts.getModifiers(member) ?? []).some(modifier => modifier.kind === ts.SyntaxKind.StaticKeyword))
-
-/**
- * The functions V8 synthesizes for a class's fields: one initializing the instance fields, run by each construction,
- * and one for the static fields and blocks, run as the class is defined. Each spans the members it runs.
- */
-function initializers(node: ts.ClassLikeDeclaration, file: ts.SourceFile): {name: string; start: number; end: number}[] {
-  const fields = node.members.filter(member => ts.isPropertyDeclaration(member) || ts.isClassStaticBlockDeclaration(member))
-  return [
-    {name: '<instance_members_initializer>', members: fields.filter(member => !isStatic(member))},
-    {name: '<static_initializer>', members: fields.filter(isStatic)},
-  ].flatMap(({name, members}) => {
-    const [first] = members
-    const last = members.at(-1)
-    return first && last ? [{name, start: first.getStart(file), end: last.end}] : []
-  })
-}
-
-/**
- * The blocks V8 would record for a module loaded but never run: the module and each function in it, none executed. The
- * same shape as a loaded file's uncalled functions, so a file no test loads counts its functions as a loaded one would.
- */
-function unexecuted(code: string): Profiler.FunctionCoverage[] {
-  const file = ts.createSourceFile('module.js', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
-  const block = (name: string, startOffset: number, endOffset: number): Profiler.FunctionCoverage => ({
-    functionName: name,
-    isBlockCoverage: true,
-    ranges: [{startOffset, endOffset, count: 0}],
-  })
-  const blocks = [block('', 0, code.length)]
-  const visit = (node: ts.Node) => {
-    if (ts.isClassLike(node)) {
-      for (const {name, start, end} of initializers(node, file)) blocks.push(block(name, start, end))
-    }
-    if (ts.isFunctionLike(node) && 'body' in node && node.body) blocks.push(block(functionName(node), node.getStart(file), node.end))
-    ts.forEachChild(node, visit)
-  }
-  visit(file)
-  return blocks
 }
 
 /** A source file transpiled as the builds do, with its source map naming it by its own file name. */

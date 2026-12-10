@@ -216,15 +216,23 @@ export async function testReport(root: string, options: TestOptions, progress?: 
   const {runs, notes} = testPlan(root, options)
   const units = loadUnits(root)
   const results: TestRun[] = []
-  for (const {target, command, coverage} of runs) {
-    const steps = options.browser
-      ? undefined
-      : await prepare(
-          root,
-          units.find(unit => unit.path === target),
-          options,
-          progress,
-        )
+  // Every run's workspace is built before any test runs: a suite may read another selected workspace's output, as the
+  // renderer SDK's notices test reads each built-in renderer's.
+  const prepared = []
+  for (const {target} of runs) {
+    prepared.push(
+      options.browser
+        ? undefined
+        : await prepare(
+            root,
+            units.find(unit => unit.path === target),
+            options,
+            progress,
+          ),
+    )
+  }
+  for (const [index, {target, command, coverage}] of runs.entries()) {
+    const steps = prepared[index]
     for (const step of steps ?? []) {
       if (step.status === 'built') notes.push(`Built ${step.workspace} first (${step.reason}).`)
       if (step.status !== 'planned' || step.reason === cargoDecides) continue

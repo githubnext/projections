@@ -1,4 +1,5 @@
 // The kit's sizes, thresholds and limits, each named and documented once (docs/maintainers/linting.md#rules-of-our-own).
+import type {Window} from './stages.js'
 
 /**
  * The least share of a passage's word characters a word diff must keep for `proseDiff` to draw it as runs: below it,
@@ -510,3 +511,18 @@ export const curveMiddle = 0.5
 
 /** The sharpest turn, in degrees, a morph may make at a joint between its curves and still read as one smooth line. */
 export const smoothKinkDegrees = 0.5
+
+// stages.ts
+
+/** Window for rows a comparison does not place in any step. */
+export const unscheduledWindow: Window = {time: 0.5, radius: 0.16}
+
+// react/zoom.ts
+
+/** The fraction of a view's extent at its middle: where a view with nothing to scroll keeps its centre. */
+export const viewCentre = 0.5
+
+// react/graph-canvas/graph-link.tsx
+
+/** The least opacity at which a card is an obstacle that routes keep clear of: drawn more than half in. */
+export const obstacleOpacity = 0.5

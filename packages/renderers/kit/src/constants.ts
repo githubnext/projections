@@ -165,6 +165,8 @@ export const focusMargin = 24
 
 /** How long the cards take to move to the new view, ms. */
 export const viewChangeMs = 420
+/** The least mix a view change's frame draws: its first frame is already under way, never exactly at its start. */
+export const firstFrameMix = 1e-6
 
 // graph-transition/collisions.ts
 

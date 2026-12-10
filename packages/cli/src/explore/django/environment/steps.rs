@@ -3,8 +3,10 @@
 
 use crate::environment::Step;
 use std::collections::BTreeSet;
+use std::path::Path;
 
 mod destination;
+mod effects;
 mod shell;
 
 use destination::destination;
@@ -84,22 +86,34 @@ fn program(command: &[String]) -> Option<(String, &[String])> {
 /// venv, `uv sync` into `.venv` or its `UV_PROJECT_ENVIRONMENT`, an in-project Poetry or Pipenv into `.venv`, and pip,
 /// `uv pip`, Poetry and Pipenv otherwise into the environment `activate` entered, else (`uv pip`, Poetry, Pipenv) the
 /// `.venv` the step created. None when any installer's destination is ambiguous or they name several, or the script
-/// can't be read, changes directory or sits outside the project: then the person sets `inputs.python`.
-pub(super) fn venv(step: &Step, files: &[String]) -> Option<String> {
+/// can't be read, changes directory, runs a command only when another fails or in a pipeline or the background, or
+/// sits outside the project: then the person sets `inputs.python`. `root` is the repository's, where the step's
+/// directory is.
+pub(super) fn venv(step: &Step, root: &Path) -> Option<String> {
     let commands = commands(&step.run)?;
-    if commands.iter().any(|command| matches!(command[0].as_str(), "cd" | "pushd")) {
+    if commands.iter().any(|command| matches!(command[0].as_str(), "cd" | "pushd")) || !sequential(&step.run)? {
         return None;
     }
-    if step.environment.iter().any(|name| REDIRECTS.contains(&name.as_str())) {
+    if step
+        .environment
+        .iter()
+        .any(|name| REDIRECTS.contains(&name.to_ascii_uppercase().as_str()))
+    {
         return None;
     }
+    // Poetry reads a `poetry.toml` beside the project it finds from its directory, which may keep it from any `.venv`.
+    let directory = root.join(&step.directory);
+    let settings = directory
+        .ancestors()
+        .take_while(|ancestor| ancestor.starts_with(root))
+        .any(|ancestor| ancestor.join("poetry.toml").is_file());
     let cmd = is_cmd(&step.run);
     let mut shell = Shell::default();
     let mut installed = BTreeSet::new();
     for command in &commands {
         shell.follow(command, cmd)?;
         if installer(command) {
-            installed.insert(tidy(&destination(command, &shell, files)?));
+            installed.insert(tidy(&destination(command, &shell, settings)?));
         }
     }
     let name = (installed.len() == 1).then(|| installed.into_iter().next()).flatten()?;
@@ -124,6 +138,17 @@ pub(super) fn venv(step: &Step, files: &[String]) -> Option<String> {
 /// Whether a step runs a `cmd /c` script (`cmd`, `cmd.exe` or a path to it).
 fn is_cmd(run: &[String]) -> bool {
     matches!(run, [shell, flag, _] if program(std::slice::from_ref(shell)).is_some_and(|(name, _)| name == "cmd") && flag.eq_ignore_ascii_case("/c"))
+}
+
+/// Whether every command of a step runs, one after another in its shell: its commands are joined only by `&&`, `;` or
+/// a newline (cmd's `&`). None for a script this can't read.
+fn sequential(run: &[String]) -> Option<bool> {
+    let operators = match run {
+        [_, _, script] if is_cmd(run) => super::cmd::operators(script)?,
+        _ => crate::explore::typescript::prepare::shell::operators(run)?,
+    };
+    let joins = if is_cmd(run) { ["&&", "&"] } else { ["&&", ";"] };
+    Some(operators.iter().all(|operator| joins.contains(&operator.as_str())))
 }
 
 /// A directory's path with `/` separators and without `.` or empty parts, `/`-led when absolute.

@@ -1,6 +1,7 @@
 //! What the commands before an installer have done: the environment they activated, the variables they exported, the
 //! environments they created and how Poetry is configured.
 
+use super::effects::{activated, creates, deactivates, exported};
 use super::{program, tidy};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -27,8 +28,8 @@ pub(super) const REDIRECTS: [&str; 14] = [
 /// What a step's commands have done so far, as an installer after them sees it.
 #[derive(Default)]
 pub(super) struct Shell<'a> {
-    /// The variables `export` or `set` assigned, by name.
-    pub(super) exported: BTreeMap<&'a str, &'a str>,
+    /// The variables `export` or `set` assigned, by name (in capitals for a `cmd` script, whose names ignore case).
+    pub(super) exported: BTreeMap<String, &'a str>,
     /// The virtual environment `activate` entered.
     pub(super) active: Option<String>,
     /// The virtual environments created (`-m venv`, `virtualenv`, `uv venv`).
@@ -46,10 +47,15 @@ impl<'a> Shell<'a> {
             self.active = Some(tidy(&directory));
             return Some(());
         }
+        if deactivates(command, cmd) {
+            self.active = None;
+            return Some(());
+        }
         if let Some(assignments) = exported(command, cmd) {
             for (name, value) in assignments {
+                let name = if cmd { name.to_ascii_uppercase() } else { name.to_owned() };
                 // Only the variables an installer's destination is read from may be set; anything else redirects it.
-                if REDIRECTS.contains(&name) && !understood(name) {
+                if REDIRECTS.contains(&name.as_str()) && !understood(&name) {
                     return None;
                 }
                 self.exported.insert(name, value);
@@ -58,7 +64,7 @@ impl<'a> Shell<'a> {
         }
         // A shell variable that isn't exported reaches no installer, unless it is one that redirects them.
         let Some((program, arguments)) = program(command) else {
-            return (!command.iter().any(|word| REDIRECTS.iter().any(|redirect| word.contains(redirect)))).then_some(());
+            return (!command.iter().any(|word| names_redirect(word))).then_some(());
         };
         let assignments = &command[..command.len() - arguments.len() - 1];
         if !redirects_understood(&program, arguments, assignments) {
@@ -68,6 +74,10 @@ impl<'a> Shell<'a> {
             self.created.insert(tidy(&created));
         }
         if program == "poetry" && positional(arguments).first() == Some(&"config") {
+            // Settings for another directory's project may not be this one's.
+            if has_option(arguments, &["--directory", "-C", "--project", "-P"]) {
+                return None;
+            }
             match positional(arguments).as_slice() {
                 ["config", "virtualenvs.in-project", "true"] if !arguments.iter().any(|word| word == "--unset") => {
                     self.poetry_in_project = true;
@@ -89,6 +99,12 @@ fn understood(name: &str) -> bool {
     )
 }
 
+/// Whether a word names one of the [`REDIRECTS`], in any case (`cmd` ignores it).
+fn names_redirect(word: &str) -> bool {
+    let word = word.to_ascii_uppercase();
+    REDIRECTS.iter().any(|redirect| word.contains(redirect))
+}
+
 /// Whether a command names the [`REDIRECTS`] only as [`super::venv`] reads them: as its own `NAME=value` for the
 /// installer that reads it (`uv sync`'s `UV_PROJECT_ENVIRONMENT`, Poetry's and Pipenv's in-project switch), and nowhere
 /// else.
@@ -106,7 +122,7 @@ fn redirects_understood(program: &str, arguments: &[String], assignments: &[Stri
     });
     let named = std::iter::once(program)
         .chain(arguments.iter().map(String::as_str))
-        .any(|word| REDIRECTS.iter().any(|redirect| word.contains(redirect)));
+        .any(names_redirect);
     assigned && !named
 }
 
@@ -115,59 +131,14 @@ pub(super) fn positional(arguments: &[String]) -> Vec<&str> {
     arguments.iter().map(String::as_str).filter(|word| !word.starts_with('-')).collect()
 }
 
-/// The virtual environment `activate` enters: `source DIR/bin/activate` or `. DIR/bin/activate`, or
-/// `DIR\Scripts\activate` (`.bat`, or with `call`) in a `cmd` script. Run rather than sourced in sh, it activates
-/// nothing.
-fn activated(command: &[String], cmd: bool) -> Option<String> {
-    let script = match command {
-        [program, script] if !cmd && matches!(program.as_str(), "source" | ".") => script,
-        [program, script] if cmd && program.eq_ignore_ascii_case("call") => script,
-        [script] if cmd => script,
-        _ => return None,
-    };
-    let parts: Vec<&str> = script.split(['/', '\\']).collect();
-    let [directory @ .., folder, file] = parts.as_slice() else {
-        return None;
-    };
-    let file = file.to_ascii_lowercase();
-    (matches!(*folder, "bin" | "Scripts") && matches!(file.as_str(), "activate" | "activate.bat") && !directory.is_empty())
-        .then(|| directory.join("/"))
-}
-
-/// The variables an `export` (or a `cmd` script's `set`) assigns: every argument `NAME=value`; None for another
-/// command, or one that assigns nothing it can read (`export NAME`, `set /p`).
-fn exported(command: &[String], cmd: bool) -> Option<Vec<(&str, &str)>> {
-    let (keyword, arguments) = command.split_first()?;
-    let assigns = keyword == "export" || (cmd && keyword.eq_ignore_ascii_case("set"));
-    if !assigns {
-        return None;
-    }
-    let pairs: Vec<(&str, &str)> = arguments.iter().filter_map(|word| word.split_once('=')).collect();
-    // A word that assigns nothing (`export NAME`, `set /a`) may still name a redirect: read it as a command.
-    (!pairs.is_empty() && pairs.len() == arguments.len()).then_some(pairs)
-}
-
-/// The virtual environment a command creates: `python -m venv DIR`, `python -m virtualenv DIR`, `virtualenv DIR` or
-/// `uv venv [DIR]` (`.venv` by default). The destination is the first argument that is neither an option nor the
-/// value of `--prompt` or `--python`.
-fn creates(program: &str, arguments: &[String]) -> Option<String> {
-    let after = if program == "uv" && arguments.first().is_some_and(|word| word == "venv") {
-        &arguments[1..]
-    } else if program == "virtualenv" {
-        arguments
-    } else {
-        let at = arguments
-            .windows(2)
-            .position(|pair| pair[0] == "-m" && matches!(pair[1].as_str(), "venv" | "virtualenv"))?;
-        &arguments[at + 2..]
-    };
-    let mut words = after.iter();
-    while let Some(word) = words.next() {
-        if matches!(word.as_str(), "--prompt" | "--python" | "-p") {
-            words.next();
-        } else if !word.starts_with('-') {
-            return Some(word.clone());
-        }
-    }
-    (program == "uv").then(|| ".venv".to_owned())
+/// Whether `arguments` hold one of `options`, alone or with its `=value`, or a short one with its value joined on.
+pub(super) fn has_option(arguments: &[String], options: &[&str]) -> bool {
+    arguments.iter().any(|word| {
+        options.iter().any(|option| {
+            word == option
+                || word
+                    .strip_prefix(option)
+                    .is_some_and(|rest| rest.starts_with('=') || (option.len() == 2 && !option.starts_with("--")))
+        })
+    })
 }

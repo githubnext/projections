@@ -1,10 +1,10 @@
 //! Where an installer installs, by the rules of the tool that runs it.
 
-use super::shell::{Shell, positional};
+use super::shell::{Shell, has_option, positional};
 use super::{is_pip, program};
 
 /// Where an installer installs, after the commands before it: None when it picks its own location or this can't tell.
-pub(super) fn destination(command: &[String], shell: &Shell, files: &[String]) -> Option<String> {
+pub(super) fn destination(command: &[String], shell: &Shell, settings: bool) -> Option<String> {
     let (program, arguments) = program(command)?;
     let assignments = &command[..command.len() - arguments.len() - 1];
     // A variable's value as the installer sees it: its own assignment, else one exported before it.
@@ -53,7 +53,9 @@ pub(super) fn destination(command: &[String], shell: &Shell, files: &[String]) -
             } else {
                 ("PIPENV_VENV_IN_PROJECT", "1")
             };
-            if arguments.iter().any(|word| word == "--system") {
+            // `--system` installs outside any environment, and a `poetry.toml` may keep Poetry from creating one
+            // (`virtualenvs.create = false`) or from the `.venv` it finds, whatever its in-project switch says.
+            if arguments.iter().any(|word| word == "--system") || (program == "poetry" && settings) {
                 return None;
             }
             let in_project = match variable(switch) {
@@ -65,14 +67,12 @@ pub(super) fn destination(command: &[String], shell: &Shell, files: &[String]) -
                 (true, Some(active)) if active != ".venv" => None,
                 (true, _) => Some(".venv".to_owned()),
                 (false, Some(active)) => Some(active.clone()),
-                // A `poetry.toml` may keep Poetry from using the `.venv` it finds, or from creating any.
-                (false, None) if program == "poetry" && files.iter().any(|file| file == "poetry.toml") => None,
                 (false, None) => discovered(),
             }
         }
         // pip, or Python running it: a venv's own installs there, one found on `PATH` where `activate` pointed it.
         _ => {
-            if has_option(arguments, &["--target", "-t", "--prefix", "--root", "--user"]) {
+            if has_option(arguments, &["--target", "-t", "--prefix", "--root", "--user", "--python"]) {
                 return None;
             }
             let parts: Vec<&str> = path.split(['/', '\\']).collect();
@@ -90,16 +90,4 @@ pub(super) fn destination(command: &[String], shell: &Shell, files: &[String]) -
             }
         }
     }
-}
-
-/// Whether `arguments` hold one of `options`, alone or with its `=value`, or a short one with its value joined on.
-fn has_option(arguments: &[String], options: &[&str]) -> bool {
-    arguments.iter().any(|word| {
-        options.iter().any(|option| {
-            word == option
-                || word
-                    .strip_prefix(option)
-                    .is_some_and(|rest| rest.starts_with('=') || (option.len() == 2 && !option.starts_with("--")))
-        })
-    })
 }

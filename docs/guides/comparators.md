@@ -304,8 +304,9 @@ something unchanged when its data differs. See
   fixtures mode all support custom comparators, and the **Comparator** selector
   lets you try any comparator file in the repository against scenarios.
 - **Self-hosted views:** Apps built with the
-  [Projections host](../../packages/host/core/README.md) run comparator files in
-  a browser Web Worker using `createRulesRuntime` from
+  [Projections host](../../packages/host/core/README.md) (which isn't published
+  yet, so they build inside a checkout of this repository) run comparator files
+  in a browser Web Worker using `createRulesRuntime` from
   `@githubnext/projections-comparator-runtime`.
 
 A **hosted view** that compares CI artifacts' extractions runs custom

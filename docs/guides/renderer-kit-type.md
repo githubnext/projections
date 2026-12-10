@@ -81,7 +81,10 @@ in `Code` (or `Identifier` for a name). The older `code` prop of `ValueChange`,
 `ValueList`, `Tag` and a `MatrixGrid` axis still works, but `font` replaces it.
 
 The `code-font` check reports code set in sans and prose set in monospace
-([renderer checks](../../packages/renderers/testing/README.md#craft-notes)).
+([renderer checks](../../packages/renderers/testing/README.md#craft-notes)). A
+font you give (`font`, or a list's `valueFont`) is declared: the check takes it
+at its word, so a `Field` set to `font="text"` for a message that quotes a
+version or a module path isn't flagged.
 
 ## Facts and value lists
 

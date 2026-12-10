@@ -8,6 +8,7 @@ import {routeChecks} from './frame/routes.js'
 import {summaryChecks} from './frame/summary.js'
 import {statusRoomChecks} from './frame/status-room.js'
 import {cardInsetChecks} from './frame/card-insets.js'
+import {stageFrameChecks} from './frame/stage-frame.js'
 
 export const frameChecks: Pick<
   Checks,
@@ -18,6 +19,7 @@ export const frameChecks: Pick<
   | 'relationships'
   | 'content-top'
   | 'stage-insets'
+  | 'stage-frame'
   | 'opens-fitted'
   | 'identifiers'
   | 'extraction-status'
@@ -34,4 +36,5 @@ export const frameChecks: Pick<
   ...routeChecks,
   ...statusRoomChecks,
   ...cardInsetChecks,
+  ...stageFrameChecks,
 }

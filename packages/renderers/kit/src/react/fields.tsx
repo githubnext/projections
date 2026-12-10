@@ -2,7 +2,8 @@
 import {use, type ReactNode} from 'react'
 import {Identifier} from './components.js'
 import type {TextFont} from './type.js'
-import {codeValue, ValueFontContext} from './value-font.js'
+import {codeValue, DeclaredValueFontContext, ValueFontContext} from './value-font.js'
+import {declaredFont} from '@githubnext/projections-renderer-sdk/presentation'
 
 const hasContent = (value: ReactNode) => value !== undefined && value !== null && value !== false && value !== ''
 
@@ -13,26 +14,31 @@ const hasContent = (value: ReactNode) => value !== undefined && value !== null &
  * ("Runs on"), use `Facts` and `Fact`; for values in words (a description), `valueFont="text"`, or `font="text"` on
  * one `Field`.
  */
-export function Fields({children, valueFont = 'code'}: {children: ReactNode; valueFont?: TextFont}) {
+export function Fields({children, valueFont}: {children: ReactNode; valueFont?: TextFont}) {
   return (
     <dl className="pk-fields pk-facts" data-label-font="code">
-      <ValueFontContext value={valueFont}>{children}</ValueFontContext>
+      <ValueFontContext value={valueFont ?? 'code'}>
+        <DeclaredValueFontContext value={valueFont}>{children}</DeclaredValueFontContext>
+      </ValueFontContext>
     </dl>
   )
 }
 
 /**
  * One row of `Fields`: the name is a code name, in the monospace font, and the value is in `font`, by default the
- * list's `valueFont` (code in `Fields`).
+ * list's `valueFont` (code in `Fields`). A font given here or as the list's `valueFont` is declared (`declaredFont`): the
+ * `code-font` check takes it at its word, so a message set in words that quotes a version isn't flagged.
  */
 export function Field({name, font, children}: {name: string; font?: TextFont; children: ReactNode}) {
   const listFont = use(ValueFontContext)
+  const listDeclared = use(DeclaredValueFontContext)
+  const declared = font ?? listDeclared
   return (
     <div className="pk-field pk-fact">
       <dt className="pk-type-label">
         <Identifier>{name}</Identifier>
       </dt>
-      <dd>{(font ?? listFont) === 'code' && hasContent(children) ? codeValue(children) : children}</dd>
+      <dd {...declaredFont(declared)}>{(font ?? listFont) === 'code' && hasContent(children) ? codeValue(children) : children}</dd>
     </div>
   )
 }

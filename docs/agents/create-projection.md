@@ -579,7 +579,7 @@ missing path in `missingInputs` when the subject doesn't exist.
 - `api/v0`: public API declarations; `export`, `type`, `member`, `function`, `class`, `interface`, `method`, `property` and `enum` entities carry a string `data.signature` and optionally a `data.contract` object of compatibility facts. Built-in extractors present it with `api`.
   - Fields and strictness: the engine checks, on entities, `data.signature` (string on `export`, `type`, `member`, `function`, `class`, `interface`, `method`, `property` and `enum`, required) and `data.contract` (`contract`), a closed object: no fields beyond its schema's, and `declaration`, `term` and `visibility` required; other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/api.md).
 - `database/v0`: tables, columns, keys and constraints; `column` entities carry `data.type` and optionally `data.databaseType` (a string or null), and booleans `data.nullable` and `data.primaryKey`; `constraint` and `primary-key` entities may name `data.table` and `data.columns`, and `foreign-key` and `relation` relationships `data.columns` and `data.principalColumns`. Built-in extractors present it with `database`.
-  - Fields and strictness: the engine checks, on entities, `data.databaseType` (string or null on `column`), `data.nullable` (boolean on `column`), `data.primaryKey` (boolean on `column`), `data.type` (string on `column` and `constraint`, required on `column`), `data.columns` (array of string on `constraint` and `primary-key`) and `data.table` (string on `constraint` and `primary-key`); and on relationships, `data.columns` (array of string on `foreign-key` and `relation`) and `data.principalColumns` (array of string on `foreign-key` and `relation`); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/database.md).
+  - Fields and strictness: the engine checks, on entities, `data.databaseType` (string or null on `column`), `data.list` (boolean on `column`), `data.nullable` (boolean on `column`), `data.primaryKey` (boolean on `column`), `data.type` (string on `column` and `constraint`, required on `column`), `data.columns` (array of string on `constraint` and `primary-key`) and `data.table` (string on `constraint` and `primary-key`); and on relationships, `data.columns` (array of string on `foreign-key` and `relation`) and `data.principalColumns` (array of string on `foreign-key` and `relation`); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/database.md).
 - `architecture/v0`: components and their connections, as `graph/v0`, for architecture and infrastructure. Built-in extractors present it with `agentic-workflows`, `architecture`, `dependency-injection`, `infrastructure`, `runtime-policy`.
   - Fields and strictness: no typed `data`, so every `data` field is open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/architecture.md).
   - With `"vocabularies": ["dependency-injection/v0"]`: `service`, `registration` and `implementation` entities and `dependsOn` relationships of a dependency-injection container, with lifetimes and keys. Fields and strictness: the engine checks, on entities, `data.key` (string on `service`), `data.module` (string on `service` and `registration`), `data.name` (string on `service`), `data.type` (string on `service` and `implementation`), `data.declaredLifetime` (string on `registration`), `data.implementation` (string on `registration`), `data.lifetime` (string on `registration`), `data.ordinal` (number on `registration`) and `data.scope` (string on `registration`); and on relationships, `data.ordinal` (number on `registration`), `data.collection` (boolean on `dependsOn`), `data.optional` (boolean on `dependsOn`) and `data.parameter` (string on `dependsOn`); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/vocabularies-dependency-injection.md).
@@ -689,6 +689,16 @@ Each presents the schemas the extractors above pair it with;
 renderer, and `projections show -p <id> --png FILE` shows how one draws your
 extraction. A definition naming an unknown renderer shows the host's table
 view, with a notice.
+
+The `architecture` renderer nests by kind: only an entity of kind `module`,
+`package` or `app-host` that takes part in nothing but `contains` relationships,
+to children no other entity contains, is drawn as a boundary round them. Any
+other container (a `service` holding its endpoints, say) is a card with an arrow
+to each child, which for more than a few children is a tangle. So when your
+system has containers people think of as boundaries (services, projects,
+layers), give them one of those kinds (a service as `module`, with its own word
+in the label or data), keep their other relationships on their children, and
+let `contains` express only the nesting.
 
 ### Custom renderer
 
@@ -947,6 +957,17 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
 People scan a projection in seconds. The checks hold a renderer to the theme's
 tokens, but they can't tell whether it reads well:
 
+- **A modified item shows what changed.** A `Modified` word, edge or tint
+  only says that something changed; the reader needs to see what. In the
+  diff, draw every field a person reads that changed on a modified item: its
+  old value struck through beside the new one (`ValueChange`, `fieldLines`),
+  or the members a list gained and lost (`ValueList`, `ChangePills`). Draw
+  each changed field, not only the ones your renderer usually lists. An
+  extraction can hold a field where you didn't expect it, so list any other
+  changed `data` field by name (`fieldChanges`) rather than leave it out. If
+  nothing a person reads changed, such as only where the item sits in its file,
+  the item shouldn't be modified at all. Move that fact to `evidence` or give
+  it a `volatile` tolerance instead of drawing an empty `Modified` card.
 - **Sans by default, monospace for code.** Use monospace only for what a person
   would type or search for: identifiers, paths, versions, expressions and
   commands. Labels, prose, counts and descriptions ("each run's OS", "8 run
@@ -1024,13 +1045,13 @@ width and in dark mode, and check:
 5. Does any cell, row or label repeat what a heading already says?
 6. Does anything touch, overlap or sit alone on a line without a label?
 7. In the diff, is change color only on what changed?
-8. In the diff, does every modified item show its old and new value, not only
-   that it changed?
+8. In the diff, does every modified item show the old and new value of each
+   field that changed, not only that it changed?
 9. Is every icon before a group's title or a card's kind word, never in a row?
 
 Fix what fails, redraw and check again before showing the person.
 `projections check` catches some of these: `touching`, `repeated-headers`,
-`status-bands`, `unchecked-surfaces`, `changes-shown` and `subject-icons` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings. Fix each note, or tell the person why you kept it.
+`status-bands`, `unchecked-surfaces`, `changes-shown` and `subject-icons` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings (`code-font` only for a renderer of the definition's own, and never inside a font it declared with `font` or `valueFont`). Fix each note, or tell the person why you kept it.
 
 ### Comparator
 

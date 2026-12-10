@@ -8,12 +8,21 @@ import {
   type ScheduledStep,
   type StepWindows,
 } from '@githubnext/projections-renderer-kit'
+import {endSnap} from './constants.js'
 import {diCardHeight, diMetrics} from './geometry.js'
 import {lifetimePattern, markSpan, morphPattern, type LifetimePattern} from './lifetime-mark.js'
 import type {DiUnit, Lifetime} from './model.js'
 import {diUnion} from './union.js'
 import type {RegistrationsText} from './registration-text.js'
 import {listingOffsets, rowFrames, transitionListing, type DiRowFrame} from './listing-transition.js'
+import {crossfaded} from '@githubnext/projections-renderer-sdk/crossover'
+
+/** A crossfade's progress, settled exactly at 0 or 1 when rounding leaves it within `endSnap` of that end. */
+export function snapToEnds(progress: number): number {
+  if (progress < endSnap) return 0
+  if (progress > 1 - endSnap) return 1
+  return progress
+}
 
 export interface DiUnitFrame {
   id: string
@@ -164,7 +173,7 @@ export function createDiTransition(
         const a = beforeUnits.get(id)
         const b = afterUnits.get(id)
         const local = smoothstep(stepProgress(unitWindow.get(id)!, progress))
-        const unit = (local < 0.5 ? (a ?? b) : (b ?? a))!
+        const unit = crossfaded({before: a, after: b}, local)!
         const position = positions.get(id)!
         const {status, renamed} = statuses.get(id)!
         const listing = listings.get(id)
@@ -189,7 +198,7 @@ export function createDiTransition(
             : undefined,
           opacity: a ? (b ? 1 : 1 - local) : local,
           // Only a unit in both revisions that a step changes crossfades; it is settled exactly outside its window.
-          local: a && b && stepOf.has(unitPart.get(id)!) ? (local < 1e-9 ? 0 : local > 1 - 1e-9 ? 1 : local) : 1,
+          local: a && b && stepOf.has(unitPart.get(id)!) ? snapToEnds(local) : 1,
           lifetime: unit.lifetime,
           pattern: markPattern(a?.lifetime ?? unit.lifetime, b?.lifetime ?? unit.lifetime, local),
         }

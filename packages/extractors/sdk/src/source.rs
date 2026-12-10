@@ -32,7 +32,7 @@ pub(crate) enum Reader {
     /// revision.
     Directory { root: PathBuf, listed: bool },
     /// Git's object store: the tree and its blobs, nothing on disk.
-    Objects(GitObjects),
+    Objects(Box<GitObjects>),
 }
 
 pub(crate) struct GitObjects {

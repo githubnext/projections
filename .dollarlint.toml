@@ -170,6 +170,11 @@ schema = "https://schemas.projections.githubnext.com/definition/v0.json"
 file = "examples/polyglot/.projections/*.json"
 schema = "https://schemas.projections.githubnext.com/definition/v0.json"
 
+# Saved extractions, as `projections show --output` writes them: the saved comparison example's inputs.
+[[schemas.associations]]
+file = "examples/saved-comparison/*.json"
+schema = "https://schemas.projections.githubnext.com/extraction-document/v0.json"
+
 # Renderer scenarios.
 [[schemas.associations]]
 file = "scenarios.json"

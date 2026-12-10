@@ -1,8 +1,8 @@
 # Projections host guide
 
 The browser host renders a single extraction or a comparison of two extractions
-inside sandboxed renderer frames. It is split into two public packages (with
-third-party or custom shells as an optional third layer):
+inside sandboxed renderer frames. It is split into two layers (with third-party
+or custom shells as an optional third layer):
 
 <!-- prettier-ignore -->
 | Layer | Package | What it is |
@@ -13,6 +13,15 @@ third-party or custom shells as an optional third layer):
 Each host decides how much of the surface to expose—you might ship a
 side-by-side-only view with no play button, or build every control in your own
 design system.
+
+> [!IMPORTANT]
+> These packages aren't published to npm yet: they're private workspaces of this
+> repository that build only inside a checkout of it, and their API may change
+> between releases. See
+> [embedding Projections in your own app](embedding.md#embedding-projections-in-your-own-app)
+> for building them from source, and
+> [viewing saved documents outside the CLI](embedding.md#viewing-saved-documents-outside-the-cli)
+> for what's supported today.
 
 This page covers the shared frame boundary, bundle serving, and CLI contracts.
 For the entry points exported by the package, see its

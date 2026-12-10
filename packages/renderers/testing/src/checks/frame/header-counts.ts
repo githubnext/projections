@@ -4,6 +4,7 @@ import type {HeaderCount, StageSubject} from '../../types.js'
 import type {CheckDriver} from '../catalog.js'
 import {Skip, limit, type Checks} from '../support.js'
 import {knownIds} from './summary-figures.js'
+import {namedIds} from '../../constants.js'
 
 /** One way a host presents the subject, and how a failure names it. */
 interface Presentation {
@@ -65,21 +66,21 @@ export function headerCountFailures(where: string, header: HeaderCount, known?: 
     const unknown = known ? source.filter(id => !known.has(id)) : []
     if (unknown.length) {
       failures.push(
-        `${where}, ${name} is cut from ${unknown.length} ${unknown.length === 1 ? 'item' : 'items'} neither document has: ${unknown.slice(0, 3).join(', ')}.`,
+        `${where}, ${name} is cut from ${unknown.length} ${unknown.length === 1 ? 'item' : 'items'} neither document has: ${unknown.slice(0, namedIds).join(', ')}.`,
       )
     }
     const sourced = new Set(source)
     const stray = listedIds.filter(id => !sourced.has(id))
     if (stray.length) {
       failures.push(
-        `${where}, ${name} lists ${stray.length} ${stray.length === 1 ? 'row' : 'rows'} not among the items it is cut from: ${stray.slice(0, 3).join(', ')}.`,
+        `${where}, ${name} lists ${stray.length} ${stray.length === 1 ? 'row' : 'rows'} not among the items it is cut from: ${stray.slice(0, namedIds).join(', ')}.`,
       )
     }
   }
   if (header.label !== undefined) {
     const read = labelNumbers(header.label)
     const expected = total !== undefined && total > header.count ? [header.count, total] : [header.count]
-    if (read.slice(0, expected.length).join() !== expected.join() || read.length > expected.length) {
+    if (read.slice(0, expected.length).join(' ') !== expected.join(' ') || read.length > expected.length) {
       const says = expected.length > 1 ? `"${expected[0]} of ${expected[1]}"` : `${expected[0]}`
       failures.push(`${where}, ${name} declares a count of ${says} but its label reads "${header.label}".`)
     }

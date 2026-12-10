@@ -33,7 +33,7 @@ const note = [
 
 const bodies: [string, ReactNode?][] = [
   ['no-body'],
-  ['facts', h(Facts, {children: h(Fact, {label: 'Not covered', children: 'credentials or secret stores'})})),
+  ['facts', h(Facts, {children: h(Fact, {label: 'Not covered', children: 'credentials or secret stores'})})],
   ['fields', h(Fields, {children: h(Field, {name: 'timeout', children: '30m'})})],
   ['value-list', h(ValueList, {label: 'Parameters', layout: 'stack', items: [{key: 'a', label: 'address review feedback'}]})],
   ['chips', h(Chips, {label: 'Tools', children: h(Chip, {label: 'git'})})],

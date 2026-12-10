@@ -53,6 +53,7 @@ const opensAcrossFrom: Record<string, StageWidth | 'pans'> = {
   'graph/boundary-transports': 'pans',
   'graph/bundler-rails-update': 1280,
   'graph/class-summaries': 748,
+  'graph/composer-monorepo-update': 1280,
   'graph/file-reflow-horizontal': 1280,
   'graph/go-module-update': 748,
   'graph/mass-removal': 748,

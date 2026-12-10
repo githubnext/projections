@@ -48,6 +48,7 @@ Built-in extractors that use it by default:
 | [`bundler-dependencies`](../extractors/bundler-dependencies.md)             | `dependencies`         |
 | [`go-dependencies`](../extractors/go-dependencies.md)                       | `dependencies`         |
 | [`mix-dependencies`](../extractors/mix-dependencies.md)                     | `dependencies`         |
+| [`composer-dependencies`](../extractors/composer-dependencies.md)           | `dependencies`         |
 | [`terraform-infrastructure`](../extractors/terraform-infrastructure.md)     | `infrastructure`       |
 | [`terraform-modules`](../extractors/terraform-modules.md)                   | `infrastructure`       |
 | [`azure-what-if`](../extractors/azure-what-if.md)                           | `infrastructure`       |
@@ -469,8 +470,10 @@ inside the `invoicing` module along with its new dependencies.
   [`nuget-dependencies`](../extractors/nuget-dependencies.md),
   [`python-dependencies`](../extractors/python-dependencies.md),
   [`bundler-dependencies`](../extractors/bundler-dependencies.md),
-  [`go-dependencies`](../extractors/go-dependencies.md) and
-  [`mix-dependencies`](../extractors/mix-dependencies.md) (`dependencies`);
+  [`go-dependencies`](../extractors/go-dependencies.md),
+  [`mix-dependencies`](../extractors/mix-dependencies.md) and
+  [`composer-dependencies`](../extractors/composer-dependencies.md)
+  (`dependencies`);
   [`terraform-infrastructure`](../extractors/terraform-infrastructure.md),
   [`terraform-modules`](../extractors/terraform-modules.md) and
   [`azure-what-if`](../extractors/azure-what-if.md) (`infrastructure`);

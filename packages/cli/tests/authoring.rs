@@ -3728,6 +3728,68 @@ fn a_gem_bump_that_tightens_a_lockfile_requirement_is_only_a_version() {
     assert_eq!(adopted["bookmarked"], json!([]), "{adopted}");
 }
 
+/// A Composer application's manifest and lockfile requiring Monolog by `requirement`, locked at `monolog` with psr/log at
+/// `log`; each locked package pins a commit that moves with its version.
+fn composer_files(requirement: &str, monolog: &str, log: &str) -> (String, String) {
+    let reference = |version: &str| format!("{:0<40}", version.replace('.', ""));
+    let package = |name: &str, version: &str, require: Value| json!({"name": name, "version": version, "source": {"type": "git", "url": format!("https://github.com/{name}.git"), "reference": reference(version)}, "require": require, "type": "library"});
+    let manifest = json!({"name": "acme/app", "type": "project", "require": {"php": "^8.2", "monolog/monolog": requirement}});
+    let lockfile = json!({
+        "content-hash": reference(monolog),
+        "packages": [
+            package("monolog/monolog", monolog, json!({"php": ">=8.1", "psr/log": "^2.0 || ^3.0"})),
+            package("psr/log", log, json!({"php": ">=8.0.0"})),
+        ],
+        "packages-dev": [],
+        "platform": {"php": "^8.2"},
+        "plugin-api-version": "2.6.0",
+    });
+    (
+        serde_json::to_string_pretty(&manifest).unwrap(),
+        serde_json::to_string_pretty(&lockfile).unwrap(),
+    )
+}
+
+/// Explore proposes composer-dependencies for a PHP application, and a Dependabot-style Composer bump (a constraint
+/// raised in composer.json, versions and commits moved in composer.lock) only moves versions: the sweep doesn't count
+/// it, and adopt doesn't bookmark it.
+#[test]
+fn a_composer_bump_is_only_a_version() {
+    let repo = repository(None);
+    let root = repo.path();
+    let write = |(manifest, lockfile): (String, String)| {
+        fs::write(root.join("composer.json"), manifest).unwrap();
+        fs::write(root.join("composer.lock"), lockfile).unwrap();
+    };
+    write(composer_files("^3.5", "3.5.0", "3.0.0"));
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let proposed = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|candidate| candidate["id"] == "composer-dependencies")
+        .unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!(proposed["basis"]["examples"], json!(["composer.json"]), "{proposed}");
+    write(composer_files("^3.8", "3.8.1", "3.0.2"));
+    git(root, &["commit", "--quiet", "-am", "Bump monolog/monolog from 3.5.0 to 3.8.1 (#2)"]);
+    let swept: Value = serde_json::from_str(&succeed(cli(
+        root,
+        &["explore", "--sweep", "--json", "-p", "composer-dependencies"],
+    )))
+    .unwrap();
+    let cell = &swept["cells"][0];
+    assert_eq!(
+        (cell["status"].as_str(), cell["versionOnly"].as_bool()),
+        (Some("changed"), Some(true)),
+        "{swept}"
+    );
+    assert_eq!(swept["projections"][0]["changed"], 0, "{swept}");
+    let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "composer-dependencies", "--dry-run", "--json"]))).unwrap();
+    assert_eq!(adopted["bookmarked"], json!([]), "{adopted}");
+}
+
 /// A CI workflow whose build job uses actions/cache at `first`, then actions/checkout at `checkout`, then actions/cache
 /// again at `second`.
 fn cache_workflow(first: &str, second: &str, checkout: &str) -> String {

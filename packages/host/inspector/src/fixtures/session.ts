@@ -130,6 +130,8 @@ export async function checkScenario(
   scenario: FixtureScenario,
   options: {
     checks?: readonly CheckId[]
+    /** The scenario's renderer is a built-in, not the definition's own (`CheckOptions.builtInRenderer`). */
+    builtInRenderer?: boolean
     colorMode?: 'light' | 'dark'
     onResult?: (result: CheckResult) => void
     onStart?: (id: CheckId) => void
@@ -176,6 +178,7 @@ export async function checkScenario(
   try {
     return await runChecks(driver, subject, {
       ...(options.checks ? {checks: options.checks} : {}),
+      ...(options.builtInRenderer === true ? {builtInRenderer: true} : {}),
       ...(options.onResult ? {onResult: options.onResult} : {}),
       ...(options.onStart ? {onStart: options.onStart} : {}),
       ...(options.onLoaded ? {onLoaded: options.onLoaded} : {}),

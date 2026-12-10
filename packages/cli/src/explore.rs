@@ -19,6 +19,7 @@ mod committed;
 mod django;
 mod dotnet;
 mod efcore;
+mod effect;
 mod elixir;
 mod evidence;
 mod go;
@@ -208,6 +209,7 @@ pub fn explored(runner: &Runner, root: &Path, ids: &[String]) -> Result<Explored
                     .map(|(pattern, _)| (*pattern, file))
             })
             .collect();
+        let matched = effect::manifests(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = tetragon::policies(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let (matched, same_api) = openapi::documents(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = aspire::app_hosts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
@@ -267,7 +269,8 @@ pub fn explored(runner: &Runner, root: &Path, ids: &[String]) -> Result<Explored
         aspire::scope(&mut definition, id, root, &files, &matched);
         elixir::relevance(&mut definition, id, &matched);
         let adopted = authored.iter().find(|item| item["extractor"] == id || item["id"] == id).copied();
-        let mut needs = nestjs::prepare(&mut definition, id, root, &listing, &matched, &committed, adopted);
+        let mut needs = nestjs::prepare(&mut definition, id, root, &listing, &matched, &committed, adopted)
+            .or_else(|| effect::prepare(&mut definition, id, root, &files, &matched, &committed, adopted));
         // Inputs only the project's own files can name, in place of the template's placeholders, or the
         // configuration the proposal needs when they can't.
         let configuration = [

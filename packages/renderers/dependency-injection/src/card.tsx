@@ -1,23 +1,24 @@
 import {useMemo, type CSSProperties, type KeyboardEvent} from 'react'
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import {
-  corridorLanes,
-  routeBoxEdge,
+  type BoxEdge,
   cardBorderOutset,
-  routeRadius,
-  routeTracks,
   changeMark,
   classifyChange,
+  corridorLanes,
   describeChange,
   edgeMarkerId,
   edgePaint,
   graphEdgeWeight,
-  raisedEdges,
-  routeMark,
-  surfaceMark,
-  type BoxEdge,
+  isDrawn,
   type Point,
+  raisedEdges,
   type RendererLegend,
+  routeBoxEdge,
+  routeMark,
+  routeRadius,
+  routeTracks,
+  surfaceMark,
 } from '@githubnext/projections-renderer-kit'
 import {
   EdgeArrowMarker,
@@ -252,13 +253,13 @@ export function linkOrigins(
 
 /** A link's line, in its paint, with its arrowhead (the marker its `LinkView` defines, `arrowId`). */
 function LinkLine({link, d, arrowId, emphasis, diff}: {link: DiLinkFrame; d: string; arrowId: string; emphasis: number; diff: boolean}) {
-  const dashed = (diff || emphasis > 0.01) && link.status === 'removed'
+  const dashed = (diff || isDrawn(emphasis)) && link.status === 'removed'
   return (
     <g style={edgePaint(link, emphasis, graphEdgeWeight)}>
       <path
         d={d}
         data-projections-edge="line"
-        className={`graph-edge ${link.collection ? 'collection' : ''} ${link.optional ? 'optional' : ''} ${link.resolution ? 'resolution' : ''} ${link.alias ? 'alias' : ''} ${emphasis > 0.01 ? `graph-edge-emphasis ${classifyChange(link)}` : ''}`}
+        className={`graph-edge ${link.collection ? 'collection' : ''} ${link.optional ? 'optional' : ''} ${link.resolution ? 'resolution' : ''} ${link.alias ? 'alias' : ''} ${isDrawn(emphasis) ? `graph-edge-emphasis ${classifyChange(link)}` : ''}`}
         style={{stroke: 'inherit', strokeWidth: 'inherit'}}
         markerEnd={`url(#${arrowId})`}
         strokeDasharray={dashed ? '5 3' : undefined}

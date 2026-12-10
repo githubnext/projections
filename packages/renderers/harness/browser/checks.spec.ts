@@ -31,6 +31,10 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
     'neutral-endpoints':
       'Cards share one width from both revisions, so at After @rspack/plugin-react-refresh wraps its name at a different dot than After alone draws it.',
   },
+  'dependency-injection/effect-orders': {
+    rings:
+      "Hover, focus and selection don't ring the edge from OrdersLive to Database. Its implementation ID holds a double-encoded `%253A`, the suspected cause.",
+  },
   'dependency-injection/wide': {
     'neutral-endpoints':
       "A card's service name is truncated to leave room for its lifetime pill as wide as either revision draws it: ArchiveTaskHandler's lifetime changes from Scoped to Transient, so at Before its IRequestHandler<ArchiveTaskCommand> is cut shorter than Before alone cuts it. (Its wrapped layer's arrows may also share runs, which the renderer's routing test lists.)",

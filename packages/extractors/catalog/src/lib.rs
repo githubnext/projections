@@ -10,8 +10,12 @@ pub use projections_extractor_sdk::{Program, Trust};
 /// that propose definitions without running it (`projections explore`). They are the extractor's own rules, exposed by
 /// its crate, so a caller calls them rather than restating them and can't drift from the extractor.
 pub mod candidacy {
+    /// Which interpreter `python-public-api` runs, never one inside the repository, so a caller asks the same one.
+    pub use projections_extractor_python_public_api::interpreter as python_interpreter;
     /// How `python-public-api` finds the packages a project publishes from its `pyproject.toml`.
     pub use projections_extractor_python_public_api::layout as python_public_api;
+    /// The Python a project requires, which `python-public-api`'s interpreter must be at least to parse it.
+    pub use projections_extractor_python_public_api::requires as python_requires;
     /// How `typescript-public-api` reads a package's public API from `package.json`.
     pub use projections_extractor_typescript_public_api::manifest as typescript_public_api;
 }
@@ -109,6 +113,7 @@ registry!(
     projections_extractor_bundler_dependencies => STATIC_TIMEOUT_MS,
     projections_extractor_go_dependencies => STATIC_TIMEOUT_MS,
     projections_extractor_mix_dependencies => STATIC_TIMEOUT_MS,
+    projections_extractor_composer_dependencies => STATIC_TIMEOUT_MS,
     projections_extractor_terraform_infrastructure => 300_000,
     projections_extractor_terraform_modules => STATIC_TIMEOUT_MS,
     projections_extractor_azure_what_if => 180_000,
@@ -118,6 +123,7 @@ registry!(
     projections_extractor_tetragon_policies => 180_000,
     projections_extractor_dotnet_public_api => 300_000,
     projections_extractor_dotnet_di => 300_000,
+    projections_extractor_effect_di => 180_000,
     projections_extractor_nestjs_di => 180_000,
     projections_extractor_spring_di => projections_extractor_spring_di::DEFAULT_TIMEOUT_MS,
     projections_extractor_openrewrite_data_tables => STATIC_TIMEOUT_MS,
@@ -158,6 +164,12 @@ pub const VERSION_ATTRIBUTES: &[(&str, &[&str])] = &[
     // A module's version and replacement, and the `go` and `toolchain` directives.
     ("go-dependencies", &["version", "replace", "go", "toolchain"]),
     ("mix-dependencies", &["version", "revision"]),
+    // A package's version and the commit it pins, a requirement and what it resolved to, and the PHP version and other
+    // platform packages a project requires.
+    (
+        "composer-dependencies",
+        &["version", "resolved", "reference", "php", "platform", "platformDev"],
+    ),
     ("python-dependencies", &["version", "resolved"]),
     // A constant's value (the api/v0 `value` fact), where it's a version or an image reference (`"v0.19.3"`,
     // `"node:22@sha256:…"`): a release that only moves the version a library declares is version churn, not an API
@@ -255,7 +267,7 @@ pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
 /// packages (its own TypeScript compiler and the types it resolves), so a
 /// revision whose JavaScript lockfile differs needs its own install.
 pub fn reads_node_packages(id: &str) -> bool {
-    matches!(id, "typescript-public-api" | "nestjs-di")
+    matches!(id, "typescript-public-api" | "nestjs-di" | "effect-di")
 }
 
 /// A package ecosystem, as the lockfiles pinning the packages a project installs name it.
@@ -290,6 +302,7 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("dotnet-public-api", Packages::Of(&[Ecosystem::DotNet])),
     ("efcore-schema", Packages::Of(&[Ecosystem::DotNet])),
     ("go-public-api", Packages::Of(&[Ecosystem::Go])),
+    ("effect-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nestjs-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nuget-dependencies", Packages::Of(&[Ecosystem::DotNet])),
     ("rust-public-api", Packages::Of(&[Ecosystem::Rust])),
@@ -377,6 +390,7 @@ pub fn programs(definition: &Value) -> Vec<projections_extractor_sdk::Program> {
         Some(projections_extractor_scip_file_references::ID) => projections_extractor_scip_file_references::programs,
         Some(projections_extractor_tetragon_policies::ID) => projections_extractor_tetragon_policies::programs,
         Some(projections_extractor_typescript_public_api::ID) => projections_extractor_typescript_public_api::programs,
+        Some(projections_extractor_effect_di::ID) => projections_extractor_effect_di::programs,
         Some(projections_extractor_nestjs_di::ID) => projections_extractor_nestjs_di::programs,
         Some(projections_extractor_spring_di::ID) => projections_extractor_spring_di::programs,
         Some(projections_extractor_command_output::ID) => projections_extractor_command_output::programs,

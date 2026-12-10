@@ -5,7 +5,8 @@ import {relationshipName} from '@githubnext/projections-renderer-sdk/presentatio
 import type {Relationship} from '@githubnext/projections-schemas'
 import {arrowHeadStyle} from '../../arrowhead.js'
 import {cardBorderOutset, type BorderWidths} from '../../border.js'
-import {type ChangeClassification, classifyChange, current, edgePaint, graphEdgeWeight} from '../../emphasis.js'
+import {type ChangeClassification, classifyChange, edgePaint, graphEdgeWeight} from '../../emphasis.js'
+import {crossfaded} from '@githubnext/projections-renderer-sdk/crossover'
 import type {TransitionBlock, TransitionEdge, TransitionNode} from '../../graph-transition.js'
 import {changeMark} from '../../diff/model.js'
 import {drawnEdge, edgeEnd, raisedEdges} from '../../graph-canvas/edges.js'
@@ -51,7 +52,7 @@ export function drawnLinks(
   // The cards a route could cross: shown ones, not boundaries (which hold what they enclose).
   const cards: RouteObstacle[] = [...nodeById.values()].filter(node => !node.group && node.opacity > 0.5)
   return edges.map(edge => {
-    const relationship = edge.part === 'before' ? edge.before! : current(edge, edge.local)
+    const relationship = edge.part === 'before' ? edge.before! : crossfaded(edge, edge.local)!
     const emphasis = drawing.props.emphasis(edge)
     const change = edgeChange(edge)
     return {

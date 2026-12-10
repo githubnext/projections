@@ -3,7 +3,8 @@ import type {Entity, Extraction, Relationship} from '@githubnext/projections-sch
 import {emphasisRise, scheduleSteps, stepProgress, type ScheduledStep} from '../schedule.js'
 import type {PresentedOrder} from '../steps.js'
 import {snapshotChanges, type EntityChange, type PresentedChanges} from './changes.js'
-import {diffEmphasis, phaseProgress, showsAfter, stepPhases, unit} from './progress.js'
+import {diffEmphasis, phaseProgress, stepPhases, unit} from './progress.js'
+import {showsAfter} from '../crossover.js'
 
 /**
  * Visibility of an item at `local`, its progress through its own comparison

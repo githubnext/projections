@@ -2,7 +2,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import type {PresentationFrame, Presented} from './presentation.js'
 import type {Quantity} from './quantities.js'
-import {showsAfter} from './presentation/progress.js'
+import {showsAfter} from './crossover.js'
 
 /** Which code-statistics count to show: lines of code, comment lines, blank lines, all lines or files. */
 export type CodeStatisticsMeasure = 'code' | 'comment' | 'blank' | 'lines' | 'files'

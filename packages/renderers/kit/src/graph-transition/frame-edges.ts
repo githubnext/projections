@@ -8,7 +8,7 @@ import {VISIBLE, type Geometry} from './geometry.js'
 import {directRoute, faceToFace, morphRoute, redrawPresence, smoothJoins} from './morph.js'
 import type {Ends, Timing} from './timing.js'
 import {fadeRadius, redrawReach} from '../constants.js'
-import {showsAfter} from '@githubnext/projections-renderer-sdk/presentation'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 
 export function frameEdges(input: {
   geometry: Geometry

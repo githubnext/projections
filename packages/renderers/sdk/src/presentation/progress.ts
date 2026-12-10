@@ -1,8 +1,4 @@
-// Progress through a presentation: clamping, easing, change emphasis, the phases of a step and which side a crossfade
-// shows. `showsAfter` is a primitive the SDK uses itself (its frames and statistics), so it lives here; the kit builds
-// `current` and `present` on it.
-import {crossover} from '../constants.js'
-import type {EntityChange} from './changes.js'
+// Progress through a presentation: clamping, easing, change emphasis and the phases of a step.
 export {stepPhases} from '../constants.js'
 
 /**
@@ -35,16 +31,4 @@ export function diffEmphasis(progress: number): number {
 /** Progress through one phase of a step (see `stepPhases`), eased. */
 export function phaseProgress(local: number, phase: readonly [number, number]): number {
   return smooth((unit(local) - phase[0]) / (phase[1] - phase[0]))
-}
-
-/** Whether a crossfade at this local progress shows its after side: from `crossover` on. */
-export const showsAfter = (progress: number): boolean => progress >= crossover
-
-/**
- * Which side of a row a viewer reads at this point, as the kit's `current` does: a row on both sides turns at the crossover, and
- * one on a single side shows that side throughout.
- */
-export function shownSide(change: Pick<EntityChange<unknown>, 'before' | 'after'>, progress: number): 'before' | 'after' {
-  if (change.before !== undefined && change.after !== undefined) return showsAfter(progress) ? 'after' : 'before'
-  return change.after === undefined ? 'before' : 'after'
 }

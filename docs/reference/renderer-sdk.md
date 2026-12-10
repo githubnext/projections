@@ -1466,23 +1466,6 @@ sharedUnit(entities: Iterable<Entity | undefined>): string | undefined
 
 The unit every one of these entities' measurements shares (`data.unit`), or undefined when they differ or have none.
 
-### `shownSide`
-
-```ts
-shownSide(change: Pick<EntityChange<unknown>, "after" | "before">, progress: number): "after" | "before"
-```
-
-Which side of a row a viewer reads at this point, as the kit's `current` does: a row on both sides turns at the crossover, and
-one on a single side shows that side throughout.
-
-### `showsAfter`
-
-```ts
-showsAfter(progress: number): boolean
-```
-
-Whether a crossfade at this local progress shows its after side: from `crossover` on.
-
 ### `sideAbsent`
 
 ```ts

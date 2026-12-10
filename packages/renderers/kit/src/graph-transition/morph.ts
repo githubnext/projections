@@ -5,7 +5,7 @@ import {arrowHeadReach} from '../arrowhead.js'
 import {smoothstep} from '../motion.js'
 import {gappedBend} from '../routes/s-bend.js'
 import {interpolateSpline, lineSpline, type Spline} from '../splines.js'
-import {showsAfter} from '@githubnext/projections-renderer-sdk/presentation'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 
 export function interpolate(a: number, b: number, progress: number): number {
   return a + (b - a) * progress

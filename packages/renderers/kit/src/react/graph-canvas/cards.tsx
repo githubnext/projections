@@ -13,10 +13,10 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {TransitionNode} from '../../graph-transition.js'
 import {entityKindLine, kindText, noteParts, type KindLineText} from '../../card-text.js'
 import type {DiffCardText} from '../../diff-card/metrics.js'
-import {current} from '../../emphasis.js'
+import {crossfaded} from '@githubnext/projections-renderer-sdk/crossover'
 
 export function displayed(node: TransitionNode): Entity {
-  return current(node, node.local)
+  return crossfaded(node, node.local)!
 }
 
 /** Marks a card's kind label and the note after it for the renderer checks (see `kindAttribute`). */

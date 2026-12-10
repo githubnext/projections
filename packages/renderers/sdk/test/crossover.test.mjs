@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {showsAfter, shownSide} from '../dist/presentation.js'
+import {showsAfter, shownSide} from '../dist/crossover.js'
 
 test('a crossfade shows its before side until the crossover, and its after side from it', () => {
   assert.equal(showsAfter(0), false)

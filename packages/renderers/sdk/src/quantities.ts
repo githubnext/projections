@@ -1,6 +1,6 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from './presentation.js'
-import {showsAfter} from './presentation/progress.js'
+import {showsAfter} from './crossover.js'
 
 /** A measured value with its unit. */
 export interface Quantity {

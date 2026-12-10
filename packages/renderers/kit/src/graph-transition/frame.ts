@@ -1,6 +1,7 @@
 // One frame of a staged graph transition: its cards where the layouts put them now, faded in or out.
 import type {Entity} from '@githubnext/projections-schemas'
-import {showsAfter, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import type {Point} from '../edge-arrows.js'
 import type {GraphLayout} from '../layout.js'
 import type {GraphFrame, TransitionBlock, TransitionNode} from '../graph-transition.js'

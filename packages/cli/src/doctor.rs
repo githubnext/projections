@@ -27,6 +27,7 @@ fn item(status: &str, title: &str, message: impl Into<String>) -> Value {
 /// the checkout at `root`.
 fn projection(
     root: &Path,
+    files: &[String],
     definition: &Value,
     catalog: &Value,
     candidates: &[Value],
@@ -57,7 +58,7 @@ fn projection(
     items.extend(dotnet::need(root, &project, definition).map(|message| item("fail", ".NET SDK", message)));
     items.extend(dotnet::runtime_need(root, &project, definition).map(|message| item("fail", ".NET runtime", message)));
     items.extend(python::need(root, &project, definition).map(|message| item("fail", "Python", message)));
-    items.extend(unsupported_lockfile(&project, definition).map(|message| item("fail", "Lockfile", message)));
+    items.extend(unsupported_lockfile(root, files, definition).map(|message| item("fail", "Lockfile", message)));
     items.extend(
         programs::missing(&project, definition, variable)
             .into_iter()
@@ -83,10 +84,24 @@ fn projection(
     json!({"id": id, "title": definition["title"].as_str().unwrap_or(id), "ok": ok, "items": items})
 }
 
-/// Why the lockfile `definition`, of the project at `project`, reads can't be read because of its version (a newer
-/// `bun.lock` than its extractor reads, say): extracting fails with the same message.
-pub(crate) fn unsupported_lockfile(project: &Path, definition: &Value) -> Option<String> {
-    extractors::unsupported_lockfile(definition, &|path| std::fs::read_to_string(project.join(path)).ok())
+/// Why the lockfile `definition` reads, in the checkout at `root`, can't be read because of its version (a newer
+/// `bun.lock` than its extractor reads, say): extracting the working tree fails with the same message. It reads what
+/// extracting would: among `files` (relative to the project, as explore lists the working tree's, so an ignored lockfile
+/// isn't one), those in the definition's scope, each a regular file no larger than an extractor reads.
+pub(crate) fn unsupported_lockfile(root: &Path, files: &[String], definition: &Value) -> Option<String> {
+    let project = crate::project::directory(root);
+    let scope = crate::runtime::effective_scope(definition);
+    let in_scope = |file: &str| match &scope {
+        None => true,
+        Some(scope) => crate::project::resolve(file).is_ok_and(|path| crate::runtime::scope::within(scope, &path)),
+    };
+    let visible: std::collections::BTreeSet<&str> = files.iter().map(String::as_str).filter(|file| in_scope(file)).collect();
+    extractors::unsupported_lockfile(definition, &|path| {
+        if !visible.contains(path) {
+            return None;
+        }
+        projections_extractor_sdk::read_source(&project, path).ok()
+    })
 }
 
 /// How long the extractor may run, and where that comes from.
@@ -292,11 +307,23 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
                 .map(|environment| environment.prepare)
                 .unwrap_or_default();
             let sizes = crate::runtime::sizes::read(runner);
+            // What extracting the working tree lists, for the lockfile it reads.
+            let files = match crate::explore::project_files(runner, &root) {
+                Ok(files) => files,
+                Err(error) => {
+                    items.push(item(
+                        "warn",
+                        "Definitions",
+                        format!("The working tree's files can't be listed, so no lockfile's version is checked: {error:#}"),
+                    ));
+                    Vec::new()
+                }
+            };
             for definition in definitions
                 .iter()
                 .filter(|definition| ids.is_empty() || ids.iter().any(|id| definition["id"] == id.as_str()))
             {
-                projections.push(projection(&root, definition, &catalog, &candidates, &sizes, &steps));
+                projections.push(projection(&root, &files, definition, &catalog, &candidates, &sizes, &steps));
             }
         }
     }

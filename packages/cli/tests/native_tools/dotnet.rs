@@ -488,19 +488,25 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
             .count(),
         5
     );
-    let routes: Vec<_> = items(&di, "entities")
+    let services: Vec<_> = items(&di, "entities").iter().filter(|node| node["kind"] == "service").collect();
+    let routes: Vec<_> = services
         .iter()
-        .filter(|node| node["kind"] == "service")
-        .filter_map(|node| node["data"]["key"].as_str())
-        .filter(|key| key.starts_with("Fixture:Fixture.Route"))
+        .filter_map(|node| node["id"].as_str())
+        .filter(|id| id.contains(":Fixture:Fixture.Route{"))
         .collect();
     assert!(
-        routes.contains(
-            &r#"Fixture:Fixture.Route{"Instance":"System.Private.CoreLib:System.String:primary","Name":"System.Private.CoreLib:System.String:orders"}"#
-        ),
+        routes.iter().any(|id| id.ends_with(
+            r#":Fixture:Fixture.Route{"Instance":"System.Private.CoreLib:System.String:primary","Name":"System.Private.CoreLib:System.String:orders"}"#
+        )),
         "a record key is identified by its fields: {routes:?}"
     );
     assert_eq!(routes.len(), 3, "unequal keys never share an identity: {routes:?}");
+    let keys: Vec<_> = services.iter().filter_map(|node| node["data"]["key"].as_str()).collect();
+    assert!(keys.contains(&r#""blue""#), "a string key reads as C# writes it: {keys:?}");
+    assert!(
+        keys.contains(&r#"Route { Instance = "primary", Name = "orders" }"#),
+        "a record key reads as C# writes it, field by field: {keys:?}"
+    );
     assert_eq!(
         di["metadata"]["unidentifiedKeyedRegistrations"],
         json!([

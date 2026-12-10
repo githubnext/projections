@@ -40,7 +40,8 @@ test('keyed and open generic registrations are cards of their own, a key each an
   const units = buildDiModel(load('shop-keyed')).units
   const gateways = units.filter(unit => unit.contract === 'IPaymentGateway')
   assert.deepEqual(gateways.map(unit => unit.implementation).toSorted(), ['PayPalPaymentGateway', 'StripePaymentGateway'])
-  for (const gateway of gateways) assert.match(gateway.key, gateway.implementation === 'StripePaymentGateway' ? /stripe$/u : /paypal$/u)
+  // As C# writes the key: the extractor keeps its identity (`System.Private.CoreLib:System.String:paypal`) in the ID.
+  for (const gateway of gateways) assert.equal(gateway.key, gateway.implementation === 'StripePaymentGateway' ? '"stripe"' : '"paypal"')
   const repository = units.find(unit => unit.id === service('IRepository`1'))
   assert.deepEqual([repository.contract, repository.implementation, repository.lifetime], ['IRepository', 'EfRepository', 'scoped'])
 })

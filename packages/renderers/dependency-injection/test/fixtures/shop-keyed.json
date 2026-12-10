@@ -273,7 +273,7 @@
     {
       "confidence": "authoritative",
       "data": {
-        "key": "System.Private.CoreLib:System.String:paypal",
+        "key": "\"paypal\"",
         "type": "Shop:Shop.IPaymentGateway"
       },
       "evidence": [],
@@ -298,7 +298,7 @@
     {
       "confidence": "authoritative",
       "data": {
-        "key": "System.Private.CoreLib:System.String:stripe",
+        "key": "\"stripe\"",
         "type": "Shop:Shop.IPaymentGateway"
       },
       "evidence": [],

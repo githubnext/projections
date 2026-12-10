@@ -31,10 +31,56 @@ internal static partial class Composition
             return TypeId(key.GetType()) + ":" + Convert.ToString(key, CultureInfo.InvariantCulture);
         if (depth >= 4 || !ComparedByFields(key.GetType())) return null;
         var fields = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var field in KeyFields(key))
+            if (KeyId(field.GetValue(key), depth + 1) is not { } part || !fields.TryAdd(FieldName(field), part)) return null;
+        return TypeId(key.GetType()) + JsonSerializer.Serialize(fields, KeyJson);
+    }
+
+    /**
+     * A key with an identity (`KeyId`) as C# writes it, for the service's `key`:
+     * `"paypal"`, `42`, `PaymentKind.Card`, `typeof(Gateway)` or
+     * `Route { Name = "orders" }`. The identity stays in the service's ID.
+     */
+    private static string KeyLabel(object? key)
+    {
+        switch (key)
+        {
+            case null: return "null";
+            case var any when anyKey is not null && ReferenceEquals(any, anyKey): return "KeyedService.AnyKey";
+            case Type type: return $"typeof({TypeLabel(type)})";
+            case string text: return JsonSerializer.Serialize(text, KeyJson);
+            case char character: return character is '\'' or '\\' ? $"'\\{character}'" : $"'{character}'";
+            case bool flag: return flag ? "true" : "false";
+            case Enum value: return EnumLabel(value);
+            case IFormattable scalar when key.GetType().IsPrimitive || key is decimal or Guid: return scalar.ToString(null, CultureInfo.InvariantCulture);
+        }
+        var fields = KeyFields(key).Select(field => (Name: FieldName(field), Value: KeyLabel(field.GetValue(key)))).OrderBy(field => field.Name, StringComparer.Ordinal);
+        return $"{TypeLabel(key.GetType())} {{ {string.Join(", ", fields.Select(field => $"{field.Name} = {field.Value}"))} }}";
+    }
+
+    /// <summary>An enum value by its members' names (`Kind.Card`, `Flags.A | Flags.B`), or cast from its number when it names none.</summary>
+    private static string EnumLabel(Enum value)
+    {
+        var type = TypeLabel(value.GetType());
+        var names = value.ToString();
+        return names.Length > 0 && (char.IsDigit(names[0]) || names[0] == '-')
+            ? $"({type}){names}"
+            : string.Join(" | ", names.Split(", ").Select(name => $"{type}.{name}"));
+    }
+
+    /// <summary>A type by its short name, with its generic arguments: `Gateway`, `IRepository&lt;Order&gt;`.</summary>
+    private static string TypeLabel(Type type)
+    {
+        var name = type.Name.Split('`')[0];
+        return type.IsGenericType ? $"{name}<{string.Join(", ", type.GetGenericArguments().Select(TypeLabel))}>" : name;
+    }
+
+    /// <summary>Every instance field of a composite key, its base types' included.</summary>
+    private static IEnumerable<FieldInfo> KeyFields(object key)
+    {
         for (var declaring = key.GetType(); declaring is not null && declaring != typeof(object) && declaring != typeof(ValueType); declaring = declaring.BaseType)
             foreach (var field in declaring.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly))
-                if (KeyId(field.GetValue(key), depth + 1) is not { } part || !fields.TryAdd(FieldName(field), part)) return null;
-        return TypeId(key.GetType()) + JsonSerializer.Serialize(fields, KeyJson);
+                yield return field;
     }
 
     /// <summary>

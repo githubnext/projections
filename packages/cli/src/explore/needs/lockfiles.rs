@@ -7,7 +7,7 @@ use std::path::Path;
 
 /// The lockfile detector: an `install` need, for a newer Projections, when the candidate's lockfile can't be read.
 pub(super) fn detect(root: &Path, files: &[String], candidate: &Value) -> Vec<super::Need> {
-    crate::doctor::unsupported_lockfile(root, files, &candidate["definition"])
+    crate::doctor::lockfiles::unsupported(root, files, &candidate["definition"])
         .map(|message| super::Need::new(super::Kind::Install, message))
         .into_iter()
         .collect()

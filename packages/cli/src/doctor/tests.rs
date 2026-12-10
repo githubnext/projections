@@ -30,7 +30,7 @@ fn a_lockfile_newer_than_its_extractor_reads_fails_once_before_it_runs() {
     let definition = json!({"id": "workspace-dependencies", "extractor": "workspace-dependencies"});
     // Explore finds the same need of the candidate this definition adopts; doctor says it once.
     let files = ["bun.lock".to_owned(), "package.json".to_owned()];
-    let message = unsupported_lockfile(root.path(), &files, &definition).unwrap();
+    let message = lockfiles::unsupported(root.path(), &files, &definition).unwrap();
     let candidate =
         json!({"adopted": "workspace-dependencies", "definition": definition, "needs": [{"kind": "install", "message": message}]});
     let report = projection(

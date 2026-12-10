@@ -510,14 +510,11 @@
 .pk .pk-fields[data-pk-measuring] > .pk-field > dt {
   width: max-content;
 }
-/* The probe `valueMinimum` measures the values' minimum on, set in their font, off the grid and unseen. */
+/* The probe `valueMinimum` measures the values' minimum on (code values' font is its identifier mark's), off the grid and unseen. */
 .pk .pk-fields > .pk-fields-value-min {
   position: absolute;
   visibility: hidden;
   inline-size: var(--pk-fields-value-min);
-}
-.pk .pk-fields[data-value-font='code'] > .pk-fields-value-min {
-  font-family: var(--font-mono);
 }
 .pk .pk-stack {
   display: flex;

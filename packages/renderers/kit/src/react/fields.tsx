@@ -1,5 +1,6 @@
 // Raw data as a key-value list (`Fields`, `Field`): `Facts` whose keys, and by default values, are code.
 import {use, useLayoutEffect, useRef, useState, type ReactNode, type RefObject} from 'react'
+import {identifierAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import {Identifier} from './components.js'
 import type {TextFont} from './type.js'
 import {codeValue, DeclaredValueFontContext, ValueFontContext} from './value-font.js'
@@ -12,11 +13,13 @@ const namesOf = (list: HTMLElement) => [...list.querySelectorAll<HTMLElement>(':
 
 /**
  * The narrowest a value's column may be beside its names, in layout units: `--pk-fields-value-min` (`layout.css`), a
- * length in the list's value font (`data-value-font`), measured on a probe set in that font.
+ * length in the list's value font (`data-value-font`), measured on a probe set as its values are (code as an identifier).
  */
 function valueMinimum(list: HTMLElement, scale: number): number {
   const probe = list.ownerDocument.createElement('span')
   probe.className = 'pk-fields-value-min'
+  // Code values are identifiers, a pixel smaller than the list's text (`text.css`), so the probe is one too.
+  if (list.dataset.valueFont === 'code') probe.setAttribute(identifierAttribute, '')
   list.append(probe)
   const width = probe.getBoundingClientRect().width / scale
   probe.remove()
@@ -63,9 +66,17 @@ function stacksFields(list: HTMLElement): boolean {
 /** The font a name's text is set in (its `Identifier`'s, which may differ from its term's). */
 const fontOf = (name: HTMLElement) => getComputedStyle(name.querySelector('.pk-identifier') ?? name).font
 
-/** What a list's stacking depends on: its width and font (its values' minimum is in it), and its names and the font each is set in. */
+/**
+ * What a list's stacking depends on: its width, its font and its values' (their minimum is in them), and its names and
+ * the font each is set in.
+ */
 const measuredBy = (list: HTMLElement) =>
-  [list.clientWidth, getComputedStyle(list).font, ...namesOf(list).flatMap(name => [name.textContent, fontOf(name)])].join('\n')
+  [
+    list.clientWidth,
+    getComputedStyle(list).font,
+    list.dataset.valueFont,
+    ...namesOf(list).flatMap(name => [name.textContent, fontOf(name)]),
+  ].join('\n')
 
 /**
  * Whether the list `list` holds stacks (`stacksFields`), measured again when its width, its names or their font change:

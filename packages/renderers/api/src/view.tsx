@@ -2,7 +2,17 @@ import {useCallback, useEffect, useMemo, useState, type CSSProperties, type Reac
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererControl, RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
-import {changeMark, foldList, isChanged, listCap, statusParts, type ChangesScope, type Folded} from '@githubnext/projections-renderer-kit'
+import {
+  changeMark,
+  type ChangesScope,
+  type Folded,
+  foldList,
+  isAnnounced,
+  isChanged,
+  isDrawn,
+  listCap,
+  statusParts,
+} from '@githubnext/projections-renderer-kit'
 import {
   BreakableText,
   ChangeFooter,
@@ -136,8 +146,8 @@ function Declaration({
           <p
             className="api-compatibility-reason"
             data-compatibility={classified.level}
-            style={{visibility: emphasis > 0.01 ? 'visible' : 'hidden', opacity: Math.min(1, emphasis)}}
-            aria-hidden={emphasis < 0.05}
+            style={{visibility: isDrawn(emphasis) ? 'visible' : 'hidden', opacity: Math.min(1, emphasis)}}
+            aria-hidden={!isAnnounced(emphasis)}
           >
             <Prose>{reasonText(classified)}</Prose>
           </p>

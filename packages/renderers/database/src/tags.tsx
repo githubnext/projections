@@ -10,6 +10,7 @@ import {
   fieldLines,
   fieldLineWords,
   isChanged,
+  isDrawn,
   isMassFold,
 } from '@githubnext/projections-renderer-kit'
 import {StatusTab, ValueChange, type RendererProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
@@ -226,7 +227,7 @@ function TagPill({tag, slot, props, diff}: {tag: FrameTag; slot: TagSlot | undef
   // Placed by its offsets, not a transform: WebKit keeps a transformed slot's old place in the block's scrollable
   // overflow after the slots move (to a narrower width), so the block would still scroll to where it was.
   const geometry: CSSProperties = slot ? {left: slot.x, top: slot.y, width: slot.width} : {visibility: 'hidden'}
-  const status = emphasis > 0.01 && isChanged(tag.change) ? `, ${describeChange(tag.change)}` : ''
+  const status = isDrawn(emphasis) && isChanged(tag.change) ? `, ${describeChange(tag.change)}` : ''
   const version = tag.change.after ?? tag.change.before
   const foldAttributes = useFoldAttributes(version)
   // A fold opens and closes, even where nothing can be selected: an expander, not a selection control.

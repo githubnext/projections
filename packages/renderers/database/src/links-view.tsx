@@ -5,6 +5,7 @@ import {
   describeChange,
   edgePaint,
   isChanged,
+  isDrawn,
   isMassFold,
   raisedEdges,
   routeMark,
@@ -84,7 +85,7 @@ export function RaisedLink({link, props}: {link: FrameLink; props: RendererProps
  * enum type is dotted, so it never reads as a foreign key.
  */
 function linkDash(link: FrameLink, emphasis: number): string | undefined {
-  if (emphasis > 0.01 && link.status === 'removed') return '5 4'
+  if (isDrawn(emphasis) && link.status === 'removed') return '5 4'
   return link.type === 'enum' ? '1.5 3' : undefined
 }
 
@@ -124,7 +125,7 @@ export function Link({
   const own = props.selectedId === link.relationship
   const {selected, emphasis, paint} = linkPaint(link, props)
   const dash = linkDash(link, emphasis)
-  const label = emphasis > 0.01 && isChanged(link) ? `${name} (${describeChange(link)})` : name
+  const label = isDrawn(emphasis) && isChanged(link) ? `${name} (${describeChange(link)})` : name
   const d = linkPath(link)
   const select = () => props.onSelect(link.relationship)
   // A relationship drawn as several column links is one tab stop, on its first link.

@@ -4,14 +4,10 @@ import {boundaryKinds} from './groups.js'
 import {layerGap, layerGapAttempts, layerGapGrowth} from './placement.js'
 import {layOut} from './lay-out.js'
 import {unrelieved, type Redone} from './routing.js'
+import {unrelievedGrowthLimit} from '../constants.js'
 
 /** Above this many cards, a graph with boundaries grows its layer gap only once (see `layOutFitting`). */
 const compoundGrowthLimit = 80
-/**
- * Above this many cards, a growth of the layer gap that leaves crowding as it was stops the growing (see
- * `layOutFitting`). A small graph's next growth may still relieve it, and costs little to try.
- */
-const unrelievedGrowthLimit = 80
 /** Crowding, in pixels, a layout lets be rather than grow its layer gap for. */
 const redoneAbove = 0.5
 

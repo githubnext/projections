@@ -7095,7 +7095,7 @@ One item of a `ValueList`.
 ### `ValueList`
 
 ```ts
-ValueList({ items, label, layout, separator, font, code: codeProp, sign, display, emphasis, onSelect, selectedId, className }: { className?: string; code?: boolean; display?: "chips" | "text"; emphasis?: number; font?: TextFont; items: Array<ValueItem>; label: string; layout?: "inline" | "lines" | "stack"; onSelect?: ((id: string) => void) | undefined; selectedId?: null | string | undefined; separator?: "comma" | "dot" | "none"; sign?: boolean }): Element
+ValueList({ items, label, layout, separator, separatorFont, font, code: codeProp, sign, display, emphasis, onSelect, selectedId, className }: { className?: string; code?: boolean; display?: "chips" | "text"; emphasis?: number; font?: TextFont; items: Array<ValueItem>; label: string; layout?: "inline" | "lines" | "stack"; onSelect?: ((id: string) => void) | undefined; selectedId?: null | string | undefined; separator?: "comma" | "dot" | "none"; separatorFont?: TextFont; sign?: boolean }): Element
 ```
 
 A list of values whose items may arrive, leave or change, as text: comma-separated on a line by default, one per
@@ -7107,7 +7107,8 @@ hue after a `−`, and a modified one its old value struck through, an arrow, th
 its side has it (a modified item's old value in Before, its new one in After), marks only its side's changes
 (`paneShows`) in their hue, and draws no signs and nothing struck through. No item is boxed: for a few
 items a reader picks out or selects, such as tools or services, `display="chips"` draws them as chips instead
-(`ChangePills`), keeping each item's change, sign, previous value and font. `font="code"` sets every item as code.
+(`ChangePills`), keeping each item's change, sign, previous value and font. `font="code"` sets every item as code;
+its separators stay prose punctuation unless they are the language's own literal syntax (`separatorFont="code"`).
 
 ### `ValueMark`
 

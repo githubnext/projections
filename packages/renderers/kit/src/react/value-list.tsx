@@ -58,13 +58,15 @@ export interface ValueItem {
  * its side has it (a modified item's old value in Before, its new one in After), marks only its side's changes
  * (`paneShows`) in their hue, and draws no signs and nothing struck through. No item is boxed: for a few
  * items a reader picks out or selects, such as tools or services, `display="chips"` draws them as chips instead
- * (`ChangePills`), keeping each item's change, sign, previous value and font. `font="code"` sets every item as code.
+ * (`ChangePills`), keeping each item's change, sign, previous value and font. `font="code"` sets every item as code;
+ * its separators stay prose punctuation unless they are the language's own literal syntax (`separatorFont="code"`).
  */
 export function ValueList({
   items,
   label,
   layout = 'inline',
   separator = 'comma',
+  separatorFont = 'text',
   font,
   code: codeProp = false,
   sign = true,
@@ -84,6 +86,12 @@ export function ValueList({
   layout?: ValueListLayout
   /** Between inline items: `comma` (the default), `dot` (a middle dot, for short tokens) or `none`. */
   separator?: ValueListSeparator
+  /**
+   * The separator's font: `text` (the default), list punctuation in the prose font, as the list presents its items;
+   * `code` where the separator is part of the value as source code writes it (the commas of a language's own list
+   * literal, `["read", "write"]`), in the monospace font with the items.
+   */
+  separatorFont?: TextFont
   /** `text` (the default) for items in words; `code` for items that are code (identifiers, versions, paths), in monospace. */
   font?: TextFont
   /** The older spelling of `font="code"`, kept for renderers written before `font`. */
@@ -245,7 +253,7 @@ export function ValueList({
         const growth = stepSign(item, pane, sign)
         const change = steppedChange(paneChange(item.change ?? 'unchanged', pane), growth)
         const id = item.entityId
-        const separated = <ValueSeparator layout={layout} separator={separator} last={index === items.length - 1} />
+        const separated = <ValueSeparator layout={layout} separator={separator} last={index === items.length - 1} font={separatorFont} />
         const both = drawsPrevious(item, change, pane, growth)
         // The text it ends with: a modified item's new value, else its own.
         const inline = separatorInside(both ? item.label : own(item))

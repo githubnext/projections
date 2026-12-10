@@ -179,6 +179,10 @@ export type ProbeCall =
   | 'stageInsets'
   | 'statusRoom'
   | 'cardInsets'
+  | 'stageFrame'
+  | 'revealTarget'
+  | 'scrollToEnd'
+  | 'revealed'
   | 'accents'
   | 'dashes'
   | 'frames'
@@ -611,6 +615,28 @@ export interface CardInsets {
   bottom: number
 }
 
+/**
+ * What frames the stage (probe call `stageFrame`): elements whose edge runs along both of the frame's sides, inside its
+ * stage padding, and elements other than the document that scroll vertically, each described.
+ */
+export interface StageFrameMeasurement {
+  framing: string[]
+  scrollers: string[]
+}
+
+/** The unit `stage-frame` selects (probe call `revealTarget`): its ID, and whether it is taller than the frame shows. */
+export interface RevealTarget {
+  id: string
+  tall: boolean
+}
+
+/** Where a revealed item starts in the frame (probe call `revealed`), and the top the stage pads, CSS px. */
+export interface RevealedItem {
+  /** Its first element's top, or `null` when nothing draws it. */
+  top: number | null
+  allowance: number
+}
+
 /** Whether the renderer document scrolls sideways (probe call `overflow`): its widths in CSS px and what sticks out. */
 export interface OverflowMeasurement {
   scrollWidth: number
@@ -690,6 +716,7 @@ export type CheckId =
   | 'palette'
   | 'stage-surface'
   | 'stage-insets'
+  | 'stage-frame'
   | 'type-scale'
   | 'spacing'
   | 'nested-accents'

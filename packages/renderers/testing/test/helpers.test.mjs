@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 50)
+  assert.equal(allChecks.length, 51)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -1609,4 +1609,54 @@ test("a built-in renderer's own craft isn't checked against a definition, unless
   assert.deepEqual(selectedChecks({}), allChecks)
   // The harness names it, and so does `projections check --only code-font`.
   assert.deepEqual(selectedChecks({builtInRenderer: true, checks: ['code-font']}), ['code-font'])
+})
+
+test('stage-frame names an edge around the stage, a nested scroller and a tall item revealed past its start', async () => {
+  const frameDriver = ({framing = [], scrollers = [], target = null, tall = true, top = 12, selectedFraming = framing}) => {
+    const selections = []
+    return {
+      selections,
+      load: async () => ({status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}),
+      measure: async call => {
+        if (call === 'stageFrame') return {framing: selections.at(-1) ? selectedFraming : framing, scrollers}
+        if (call === 'revealTarget') return target && {id: target, tall}
+        if (call === 'revealed') return {top, allowance: 12}
+        return undefined
+      },
+      select: id => void selections.push(id),
+      sleep: () => Promise.resolve(),
+    }
+  }
+  const [clean] = await runChecks(frameDriver({}), subject, {checks: ['stage-frame']})
+  assert.equal(clean.status, 'pass')
+  const framed = frameDriver({
+    framing: ['main.view (its border, 0px and 0px from the frame’s sides)'],
+    scrollers: ['div.panel (650px tall, scrolling 4000px)'],
+  })
+  const [boxed] = await runChecks(framed, subject, {checks: ['stage-frame']})
+  assert.equal(boxed.status, 'fail')
+  assert.match(boxed.details[0], /^At rest, main\.view .* draws an edge along both sides of the frame/u)
+  assert.match(boxed.details[1], /^At rest, div\.panel .* scrolls vertically inside the document/u)
+  // Revealed from its start: passes, and the selection is cleared again.
+  const fits = frameDriver({target: 'grant:a', top: 12})
+  assert.equal((await runChecks(fits, subject, {checks: ['stage-frame']}))[0].status, 'pass')
+  assert.deepEqual(fits.selections, ['grant:a', null])
+  // Centred, with its start above the frame: only its sides would show.
+  const [centred] = await runChecks(frameDriver({target: 'grant:a', top: -807}), subject, {checks: ['stage-frame']})
+  assert.equal(centred.status, 'fail')
+  assert.match(
+    centred.details[0],
+    /selecting "grant:a" \(taller than the frame\) from the host leaves its start -807px from the frame top/u,
+  )
+  // A unit that fits is still selected, so a stage-wide ring drawn only on selection fails, wherever it was revealed.
+  const ringed = frameDriver({
+    target: 'card:a',
+    tall: false,
+    top: 400,
+    selectedFraming: ['body (its outline, 0px and 0px from the frame’s sides)'],
+  })
+  const [selected] = await runChecks(ringed, subject, {checks: ['stage-frame']})
+  assert.equal(selected.status, 'fail')
+  assert.equal(selected.details.length, 1)
+  assert.match(selected.details[0], /^With "card:a" selected, body .* draws an edge along both sides of the frame/u)
 })

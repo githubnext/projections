@@ -5,6 +5,7 @@ import {arrowHeadReach} from '../arrowhead.js'
 import {smoothstep} from '../motion.js'
 import {gappedBend} from '../routes/s-bend.js'
 import {interpolateSpline, lineSpline, type Spline} from '../splines.js'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 
 export function interpolate(a: number, b: number, progress: number): number {
   return a + (b - a) * progress
@@ -113,7 +114,7 @@ export function morphRoute(a: Spline, b: Spline, mix: number): Spline {
 
 /** A redrawn route fades out on its old course, is absent mid-move, and fades in on its new one. */
 export function redrawPresence(mix: number): number {
-  return mix < 0.5 ? 1 - smoothstep(Math.min(1, mix / 0.35)) : smoothstep(Math.max(0, (mix - 0.65) / 0.35))
+  return showsAfter(mix) ? smoothstep(Math.max(0, (mix - 0.65) / 0.35)) : 1 - smoothstep(Math.min(1, mix / 0.35))
 }
 
 /** A straight route between the facing sides of two cards, for a relationship no layout placed. */

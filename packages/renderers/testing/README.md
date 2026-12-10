@@ -138,6 +138,7 @@ Build the bundle before the tests. The checks:
   Skipped for a renderer that centres a fitted drawing (a zoomable canvas,
   `data-zoom`, or a kit renderer that fills its frame) and for one that stands
   no cards on its stage.
+- `stage-frame`: Nothing frames or scrolls inside the stage.
 - `opens-fitted`: A renderer whose canvas zooms (a scroll container marked
   `data-zoom`) opens fitted in a frame of fixed size (full width by 650 px, and
   390 by 700 px, as a tab or a phone shows it): in the diff and its first

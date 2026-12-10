@@ -190,3 +190,11 @@ export const EMPHASIS_RISE = 0.3
 
 /** The most tokens a passage may have to be word-diffed. */
 export const maxTokens = 2000
+
+// presentation/progress.ts
+
+/**
+ * Where a crossfade between two revisions turns: below it a step shows its before side, from it its after side
+ * (`showsAfter`). Every renderer's crossfades turn here, so one revision never shows a mix of sides.
+ */
+export const crossover = 0.5

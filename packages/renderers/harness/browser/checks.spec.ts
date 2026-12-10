@@ -60,10 +60,6 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
       "In the After pane a stacked card that gained registrations bands its status modified but keeps its edge neutral, as its registrations' changes are drawn as the card's parts.",
   },
   'dependency-injection/large-shop': {'diff-changes': diImplementationSwap, 'nested-accents': diPartUnderChange},
-  'dependency-injection/empty': {
-    'opens-fitted':
-      'With no registrations the view draws its empty-state message, not a canvas, and at phone width opens that message zoomed past the text floor.',
-  },
   ...Object.fromEntries(databaseScenarios.map(key => [key, {'extraction-status': databaseStatusRoom}])),
   'database/prisma-licensing': {
     'neutral-endpoints':

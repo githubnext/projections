@@ -485,6 +485,18 @@ function TransitionView({
   const {zoom, scale} = useStageZoom(scroller, onAction, fit.scale, {floor, start})
   if (drawnScale !== scale) setDrawnScale(scale)
 
+  // With nothing registered at either end there is no composition to fit or zoom: the message takes the canvas's place,
+  // so the opening zoom never measures it against a canvas that isn't drawn.
+  if (!transition.endpoints.units.length) {
+    return (
+      <div className="di-view">
+        <EmptyDomain title="No registrations">
+          {comparing ? 'Neither revision registers a service.' : 'This composition registers no services.'}
+        </EmptyDomain>
+      </div>
+    )
+  }
+
   return (
     <div className="di-view">
       <CapNotice drawn={transition.drawn} total={transition.total} changesLeftOut={transition.changesLeftOut} />

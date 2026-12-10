@@ -392,6 +392,159 @@ fn a_pnpm_boot_document_before_the_project_lockfile_is_skipped() {
     assert_eq!(two_documents["metadata"]["unresolved"], json!([]));
 }
 
+/// The edges of `tests/fixtures/{pnpm,bun}-workspace-alias`: every `workspace:<name>@<range>` alias pnpm and Bun
+/// accept (scoped and unscoped names and keys; `*`, `^`, `~`, an exact version, a range and no range after the `@`;
+/// every dependency kind), each pointing at the package it names with its key as the alias, and a `workspace:plain`
+/// dependency keyed `plain`, which is no alias. `resolved` is each linked member's version.
+fn workspace_alias_edges(resolved: bool) -> BTreeSet<String> {
+    let version = |v: &str| if resolved { format!("\"{v}\"") } else { "null".to_owned() };
+    let (app, plain) = (version("1.0.0"), version("2.0.0"));
+    [
+        format!(r#""workspace-root" "dependencies" "workspace:./packages/app" "app" "workspace:@scope/app@*" {app}"#),
+        format!(r#""workspace:./packages/web" "dependencies" "workspace:./packages/app" "app" "workspace:@scope/app@^1.0.0" {app}"#),
+        format!(r#""workspace:./packages/web" "dependencies" "workspace:./packages/plain" "@other/plain" "workspace:plain@*" {plain}"#),
+        format!(r#""workspace:./packages/web" "dependencies" "workspace:./packages/plain" null "workspace:plain" {plain}"#),
+        format!(r#""workspace:./packages/web" "devDependencies" "workspace:./packages/app" "@other/app" "workspace:@scope/app@*" {app}"#),
+        format!(r#""workspace:./packages/web" "devDependencies" "workspace:./packages/app" "dev-app" "workspace:@scope/app@1.0.0" {app}"#),
+        format!(r#""workspace:./packages/web" "devDependencies" "workspace:./packages/plain" "plain-caret" "workspace:plain@^" {plain}"#),
+        format!(r#""workspace:./packages/web" "optionalDependencies" "workspace:./packages/app" "opt-app" "workspace:@scope/app@" {app}"#),
+        format!(
+            r#""workspace:./packages/web" "optionalDependencies" "workspace:./packages/plain" "opt-plain" "workspace:plain@~" {plain}"#
+        ),
+        format!(
+            r#""workspace:./packages/web" "peerDependencies" "workspace:./packages/plain" "peer-plain" "workspace:plain@^2.0.0" {plain}"#
+        ),
+    ]
+    .into_iter()
+    .collect()
+}
+
+#[test]
+fn pnpm_and_bun_workspace_aliases_point_at_the_package_they_name() {
+    // pnpm 11.29 and Bun 1.4.5 wrote the fixtures' lockfiles; each links every alias to the member it names.
+    for (name, manager_name, lockfile) in [
+        ("pnpm-workspace-alias", "pnpm", "pnpm-lock.yaml"),
+        ("bun-workspace-alias", "bun", "bun.lock"),
+    ] {
+        let locked = manager(name);
+        assert_eq!(locked["metadata"]["packageManager"], manager_name);
+        assert_eq!(locked["metadata"]["unresolved"], json!([]));
+        assert_eq!(edges(&locked), workspace_alias_edges(true), "{name}");
+        // Without the lockfile, each alias points at the same member, without a resolved version.
+        let root = fixture(name);
+        let scratch = Scratch::new(&format!("{name}-unlocked"), &[]);
+        for file in repository_files(&root).unwrap().into_iter().filter(|f| f != lockfile) {
+            fs::create_dir_all(scratch.0.join(&file).parent().unwrap()).unwrap();
+            fs::copy(root.join(&file), scratch.0.join(&file)).unwrap();
+        }
+        let unlocked = extract(&scratch.0, json!({"packageManager":manager_name})).unwrap();
+        assert_eq!(edges(&unlocked), workspace_alias_edges(false), "{name} without {lockfile}");
+    }
+}
+
+/// The reproduction in issue #852, with the lockfile pnpm writes for it and without one.
+#[test]
+fn a_pnpm_workspace_alias_resolves_to_the_package_it_names_with_and_without_the_lockfile() {
+    const LOCK: &str = "lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      app:
+        specifier: workspace:@scope/app@*
+        version: link:packages/app
+
+  packages/app: {}
+";
+    let root = Scratch::new(
+        "issue-852",
+        &[
+            (
+                "package.json",
+                r#"{ "name": "root", "private": true, "dependencies": { "app": "workspace:@scope/app@*" } }"#,
+            ),
+            ("pnpm-workspace.yaml", "packages:\n  - packages/*\n"),
+            ("packages/app/package.json", r#"{ "name": "@scope/app", "version": "1.0.0" }"#),
+            ("pnpm-lock.yaml", LOCK),
+        ],
+    );
+    let declared = |extraction: &Value| {
+        let relationships = extraction["relationships"].as_array().unwrap();
+        assert_eq!(relationships.len(), 1, "{extraction}");
+        let relationship = &relationships[0];
+        assert_eq!(relationship["id"], r#"dependency:[".","dependencies","app"]"#);
+        assert_eq!(
+            (relationship["from"].as_str(), relationship["to"].as_str()),
+            (Some("workspace-root"), Some("workspace:./packages/app"))
+        );
+        relationship["data"].clone()
+    };
+    let locked = extract(&root.0, json!({})).unwrap();
+    assert_eq!(
+        declared(&locked),
+        json!({"type":"dependencies","version":"workspace:@scope/app@*","alias":"app","resolved":"1.0.0"})
+    );
+    assert_eq!(locked["metadata"]["unresolved"], json!([]));
+    fs::remove_file(root.0.join("pnpm-lock.yaml")).unwrap();
+    assert_eq!(
+        declared(&extract(&root.0, json!({})).unwrap()),
+        json!({"type":"dependencies","version":"workspace:@scope/app@*","alias":"app"})
+    );
+}
+
+#[test]
+fn a_workspace_alias_naming_no_workspace_package_fails_and_says_why() {
+    // (case, workspace file, root manifest fields, the dependency's range, what the failure says)
+    let cases = [
+        (
+            "unknown",
+            "pnpm-workspace.yaml",
+            "",
+            "workspace:nope@*",
+            "package.json: dependencies.app uses the workspace: protocol, but no workspace package is named nope",
+        ),
+        (
+            "no-range",
+            "pnpm-workspace.yaml",
+            "",
+            "workspace:@scope/app",
+            "no workspace package is named app. To install @scope/app under the name app, give the alias a range: workspace:@scope/app@*",
+        ),
+        (
+            "yarn",
+            "",
+            r#""packageManager":"yarn@4.9.0","workspaces":["packages/*"],"#,
+            "workspace:@scope/app@*",
+            "no workspace package is named app. workspace:@scope/app@* installs @scope/app under the name app, an alias pnpm and Bun accept but yarn-berry doesn't",
+        ),
+        (
+            "npm",
+            "",
+            r#""workspaces":["packages/*"],"#,
+            "workspace:@scope/app@*",
+            "an alias pnpm and Bun accept but npm doesn't",
+        ),
+    ];
+    for (case, workspace_file, fields, range, message) in cases {
+        let manifest = format!(r#"{{"name":"root",{fields}"dependencies":{{"app":"{range}"}}}}"#);
+        let mut files = vec![
+            ("package.json", manifest.as_str()),
+            ("packages/app/package.json", r#"{"name":"@scope/app","version":"1.0.0"}"#),
+        ];
+        if !workspace_file.is_empty() {
+            files.push((workspace_file, "packages:\n  - packages/*\n"));
+        }
+        let root = Scratch::new(&format!("alias-{case}"), &files);
+        let error = format!("{:#}", extract(&root.0, json!({})).unwrap_err());
+        assert!(error.contains(message), "{case}: {error}");
+    }
+}
+
 #[test]
 fn pnpm_catalog_specifiers_resolve_through_a_pnpm_12_lockfile() {
     let pnpm = manager("pnpm-catalog");
@@ -592,6 +745,17 @@ snapshots:
     )
     .unwrap();
     assert_eq!(link(&extract(&root.0, json!({})).unwrap()), "workspace:./fixtures/a");
+    // An alias of the shared name picks by the version after the name, as pnpm does.
+    for (range, member) in [
+        ("workspace:mylib@*", "workspace:./fixtures/b"),
+        ("workspace:mylib@1.0.0", "workspace:./fixtures/a"),
+    ] {
+        let manifest = format!(r#"{{"name":"app","dependencies":{{"lib":"{range}"}}}}"#);
+        fs::write(root.0.join("app/package.json"), manifest).unwrap();
+        let extraction = extract(&root.0, json!({})).unwrap();
+        assert_eq!(link(&extraction), member, "{range}");
+        assert_eq!(from(&extraction, "workspace:./app")["data"]["alias"], "lib");
+    }
 }
 
 #[test]

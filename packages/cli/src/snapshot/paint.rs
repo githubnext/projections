@@ -89,8 +89,8 @@ fn frames(browser: &mut Browser, session: &str, deadline: Instant) -> Result<Vec
 }
 
 /// Whether the renderer's frame `target` is on the page's viewport: whether the box of its `<iframe>` in the page whose
-/// session is `session` meets the viewport. `None` when the page can't say, as for a frame nested in another
-/// renderer's, whose `<iframe>` is in that renderer's document.
+/// session is `session` overlaps the viewport with some width and height (`shows_on`). `None` when the page can't say,
+/// as for a frame nested in another renderer's, whose `<iframe>` is in that renderer's document.
 fn on_viewport(browser: &mut Browser, session: &str, target: &str, deadline: Instant) -> Option<bool> {
     let owner = browser
         .call("DOM.getFrameOwner", json!({"frameId": target}), Some(session), deadline)
@@ -108,10 +108,18 @@ fn on_viewport(browser: &mut Browser, session: &str, target: &str, deadline: Ins
         .iter()
         .filter_map(serde_json::Value::as_f64)
         .collect();
+    shows_on(&quad, width, height)
+}
+
+/// Whether a box, `quad`'s corners (x and y by turns, relative to the viewport), shows some of itself on a viewport
+/// `width` by `height`: its overlap with it has width and height. A frame collapsed to no height (a stage squeezed under
+/// its legend) shows nothing, and isn't waited for. `None` without corners.
+fn shows_on(quad: &[f64], width: f64, height: f64) -> Option<bool> {
     let (xs, ys): (Vec<f64>, Vec<f64>) = quad.chunks(2).filter_map(|point| Some((*point.first()?, *point.get(1)?))).unzip();
     let low = |values: &[f64]| values.iter().copied().fold(f64::INFINITY, f64::min);
     let high = |values: &[f64]| values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-    (!xs.is_empty()).then(|| high(&xs) > 0.0 && low(&xs) < width && high(&ys) > 0.0 && low(&ys) < height)
+    let overlap = |low: f64, high: f64, end: f64| high.min(end) - low.max(0.0) > 0.0;
+    (!xs.is_empty()).then(|| overlap(low(&xs), high(&xs), width) && overlap(low(&ys), high(&ys), height))
 }
 
 /// Waits until every frame of the page whose session is `session` shows what it painted (see the module): the page's
@@ -431,5 +439,18 @@ mod tests {
             return;
         };
         assert!(share > MOST, "only {:.0}% of the capture's rows draw a card", share * 100.0);
+    }
+
+    /// A frame shows on the viewport only where it overlaps it with width and height: one collapsed to no height, or
+    /// beside or below it, doesn't.
+    #[test]
+    fn a_frame_shows_only_where_it_overlaps_the_viewport() {
+        let rect = |left: f64, top: f64, right: f64, bottom: f64| [left, top, right, top, right, bottom, left, bottom];
+        assert_eq!(shows_on(&rect(20.0, 20.0, 120.0, 220.0), 1280.0, 800.0), Some(true));
+        assert_eq!(shows_on(&rect(-50.0, -50.0, 10.0, 10.0), 1280.0, 800.0), Some(true));
+        assert_eq!(shows_on(&rect(20.0, 20.0, 120.0, 20.0), 1280.0, 800.0), Some(false));
+        assert_eq!(shows_on(&rect(20.0, 800.0, 120.0, 900.0), 1280.0, 800.0), Some(false));
+        assert_eq!(shows_on(&rect(1280.0, 20.0, 1300.0, 120.0), 1280.0, 800.0), Some(false));
+        assert_eq!(shows_on(&[], 1280.0, 800.0), None);
     }
 }

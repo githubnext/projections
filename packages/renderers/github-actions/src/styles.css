@@ -158,7 +158,8 @@
   gap: var(--projections-space-2);
   max-width: 40rem;
   margin: 0;
-  padding: var(--projections-space-3);
+  /* Below, the card keeps its own inset (the kit's `--pk-card-inset-block`), as after whatever ends a card. */
+  padding: var(--projections-space-3) var(--projections-space-3) 0;
 }
 .gha-event {
   display: grid;

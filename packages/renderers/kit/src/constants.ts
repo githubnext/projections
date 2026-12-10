@@ -480,3 +480,23 @@ export const convergeRadius = 3
 
 /** How far a route's first point may lie from its segment's start and still leave from that port, px (`keepsPort`). */
 export const portTolerance = 0.5
+
+// tolerance.ts
+
+/**
+ * Half a layout unit (half a CSS pixel at scale 1): two positions, widths or offsets closer than this are the same
+ * one, apart from layout's rounding.
+ */
+export const pixelTolerance = 0.5
+/** Float rounding in layout arithmetic: a sum within this of a bound counts as on it. */
+export const layoutEpsilon = 1e-6
+
+// layout/back-edge-ports.ts
+
+/** How finely back-edge port offsets are tried, in layout units. */
+export const portSlotStep = 0.5
+
+// layout/routing/trunk-moves.ts
+
+/** How far apart, in layout units, the places a trunk is tried at step out from where it is. */
+export const trunkMoveStep = 0.5

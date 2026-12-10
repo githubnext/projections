@@ -95,9 +95,9 @@ pub(crate) fn unsupported_lockfile(root: &Path, files: &[String], definition: &V
         None => true,
         Some(scope) => crate::project::resolve(file).is_ok_and(|path| crate::runtime::scope::within(scope, &path)),
     };
-    let visible: std::collections::BTreeSet<&str> = files.iter().map(String::as_str).filter(|file| in_scope(file)).collect();
+    // Only an extractor that reads a lockfile reads at all, a few files each, so each is looked up as it is read.
     extractors::unsupported_lockfile(definition, &|path| {
-        if !visible.contains(path) {
+        if !in_scope(path) || !files.iter().any(|file| file == path) {
             return None;
         }
         projections_extractor_sdk::read_source(&project, path).ok()

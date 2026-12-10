@@ -4,6 +4,8 @@
 export * from './model.js'
 export * from './timeline.js'
 export * from './stages.js'
+export * from './policy/emphasis.js'
+export {emphasisThresholds} from './constants.js'
 export * from './motion.js'
 export * from './layout.js'
 export {boxEdgeTurn, corridorLanes, corridorWidth, type CorridorRun, type EdgeTurn} from './edge-arrows/corridor.js'

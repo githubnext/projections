@@ -8,6 +8,7 @@ import {displayed} from './cards.js'
 import type {Drawing} from './drawing.js'
 import {surfaceMark} from '../../surfaces.js'
 import {captionBaseline} from '../../constants.js'
+import {isDrawn} from '../../policy/emphasis.js'
 
 const changeOrder: readonly ChangeClassification[] = ['added', 'removed', 'modified', 'renamed']
 
@@ -26,7 +27,7 @@ export function BlockTray({block, nodes, drawing}: {block: TransitionBlock; node
   const counts = new Map<ChangeClassification, number>()
   for (const node of members) {
     const change = classifyChange(node)
-    if (change === 'unchanged' || props.emphasis(node) <= 0.01) continue
+    if (change === 'unchanged' || !isDrawn(props.emphasis(node))) continue
     counts.set(change, (counts.get(change) ?? 0) + 1)
   }
   const changes = changeOrder.flatMap(change => {

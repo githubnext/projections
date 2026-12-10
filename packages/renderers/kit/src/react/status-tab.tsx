@@ -6,6 +6,7 @@ import type {StatusChange} from '../svg-status.js'
 import {Icon} from './icons.js'
 import {VariedMarker} from './components.js'
 import {surfaceMark} from '../surfaces.js'
+import {isDrawn} from '../policy/emphasis.js'
 
 /**
  * A pill's or chip's status as a tab hanging off its bottom edge: the icon and
@@ -30,7 +31,7 @@ import {surfaceMark} from '../surfaces.js'
  */
 export function StatusTab({change, emphasis, measure = false}: {change: StatusChange; emphasis: number; measure?: boolean}) {
   const shown = measure ? 1 : emphasis
-  const parts = shown > 0.01 ? statusParts(change) : []
+  const parts = isDrawn(shown) ? statusParts(change) : []
   const varied = variedBeyond(change)
   const room = useRef<HTMLSpanElement>(null)
   const drawn = `${parts.map(part => part.status).join(' ')}${varied ? ' varied' : ''}`

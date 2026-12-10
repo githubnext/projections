@@ -5,6 +5,7 @@ import type {ChangeClassification, StatusPart} from '../../emphasis.js'
 import {cardFooterHeight} from '../../layout.js'
 import {surfaceMark} from '../../surfaces.js'
 import {cardCornerRadius} from '../../constants.js'
+import {isDrawn} from '../../policy/emphasis.js'
 export {cardCornerRadius} from '../../constants.js'
 
 /**
@@ -48,7 +49,7 @@ export function CardChangeMarks({
   footer?: number
   fill?: boolean
 }) {
-  if (emphasis <= 0.01) return null
+  if (!isDrawn(emphasis)) return null
   // Named by its geometry, not by render order (`useId`), so a frame's markup is the same however it was reached. Cards
   // of one size share it: a clip path is in the user space of what uses it, so theirs are the same shape.
   const shape = `pk-card-shape-${[x, y, width, height].map(value => String(Math.round(value * 100) / 100).replaceAll(/[^0-9-]/gu, '_')).join('-')}`

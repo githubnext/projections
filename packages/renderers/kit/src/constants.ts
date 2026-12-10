@@ -34,6 +34,15 @@ export const listPairComparisons = 4000
 /** The least presence (`rowPresence`) a table row or a group's heading is drawn at; at or below it, it is absent. */
 export const tablePresentFrom = 0.01
 
+// policy/emphasis.ts
+
+/**
+ * The emphasis a change needs to be drawn (`isDrawn`, above `drawn`) and to be said to assistive technology
+ * (`isAnnounced`, from `announced`), and the opacity below which a fading item isn't drawn at all (`isShown`, above
+ * `present`).
+ */
+export const emphasisThresholds = {drawn: 0.01, announced: 0.05, present: 0.001} as const
+
 // arrowhead.ts
 
 /**

@@ -1787,6 +1787,16 @@ until the host's own endpoint fade. Earlier steps never pre-tint later
 changes, and an explicit reverse order mirrors it. A change no step places
 shows the host's highlighting unscaled.
 
+### `emphasisThresholds`
+
+```ts
+emphasisThresholds: { announced: 0.05; drawn: 0.01; present: 0.001 }
+```
+
+The emphasis a change needs to be drawn (`isDrawn`, above `drawn`) and to be said to assistive technology
+(`isAnnounced`, from `announced`), and the opacity below which a fading item isn't drawn at all (`isShown`, above
+`present`).
+
 ### `Entity`
 
 ```ts
@@ -2569,6 +2579,15 @@ inwardNormal(point: Point, box: FaceBox): Point
 The inward normal of the face of `box` that `point` lies on (the nearest
 face): down into a top face, right into a left face, and so on.
 
+### `isAnnounced`
+
+```ts
+isAnnounced(emphasis: number): boolean
+```
+
+Whether a change's status is said to assistive technology at this emphasis: from `emphasisThresholds.announced`.
+Below it a mark may still be faintly drawn, but a status that is barely visible isn't read out.
+
 ### `isCardIconName`
 
 ```ts
@@ -2584,6 +2603,15 @@ isChanged(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?
 ```
 
 Whether a row carries a change worth emphasizing.
+
+### `isDrawn`
+
+```ts
+isDrawn(emphasis: number): boolean
+```
+
+Whether a change's mark (its status badge, tint, accent or emphasized stroke) is drawn at this emphasis: above
+`emphasisThresholds.drawn`. Below it a fading mark is left out rather than painted invisibly.
 
 ### `isFold`
 
@@ -2627,6 +2655,15 @@ Whether a word diff keeps too little of its passages to read as runs: less than 
 one's word characters, so both wordings lost most of their words. Then the old passage struck through, followed by
 the new one, reads better than fragments. A passage that only grew or shrank keeps its shorter wording whole, so it
 reads as runs.
+
+### `isShown`
+
+```ts
+isShown(opacity: number): boolean
+```
+
+Whether something fading in or out (a crossfaded glyph, an accent) is drawn at all at this opacity: above
+`emphasisThresholds.present`.
 
 ### `isSortable`
 

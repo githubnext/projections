@@ -4,6 +4,7 @@ import {type EntityChange, keyed} from '@githubnext/projections-renderer-sdk/pre
 import type {TransitionNode} from '../../graph-transition.js'
 import {cardTextMetrics, proseLines, subtitleMetrics} from '../../card-text.js'
 import type {Drawing} from './drawing.js'
+import {isShown} from '../../policy/emphasis.js'
 
 /** The width a card's subtitle may take: its text's room. */
 const subtitleRoom = (cardWidth: number) => cardWidth - 2 * cardTextMetrics.inset
@@ -50,7 +51,7 @@ export function CardSubtitle({node, drawing, baseline}: {node: TransitionNode; d
   const left = -node.width / 2 + cardTextMetrics.inset
   const lines = (entity: Entity | undefined) => subtitleOf(entity, props.subtitle!, node.width, props.textScale)
   const block = (entity: Entity | undefined, opacity: number, key: string) =>
-    opacity > 0.001 ? (
+    isShown(opacity) ? (
       <text key={key} className="node-subtitle" opacity={opacity}>
         {keyed(lines(entity), line => line).map(([lineKey, line], index) => (
           <tspan key={lineKey} x={left} y={baseline + subtitleMetrics.gap + index * subtitleMetrics.line}>

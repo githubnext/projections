@@ -7,6 +7,7 @@ import {cardTextMetrics} from '../../card-text.js'
 import {badgeMetrics, badgeRoom, badgeText, placeBadges, unionBadges, type CardAccent, type CardBadge} from '../../graph-canvas/badges.js'
 import type {Drawing} from './drawing.js'
 import {SvgIcon} from '../icons.js'
+import {isShown} from '../../policy/emphasis.js'
 
 /** A pill path with fully rounded ends. */
 function pill(x: number, y: number, width: number): string {
@@ -95,7 +96,7 @@ export function CardAccentBand({node, drawing}: {node: TransitionNode; drawing: 
   const [before, after] = [node.before, node.after].map(side => (side ? props.accent!(side) : undefined))
   const [left, top, half] = [-node.width / 2, -node.height / 2, stroke / 2]
   const band = (accent: CardAccent | undefined, opacity: number, key: string) =>
-    accent && opacity > 0.001 ? (
+    accent && isShown(opacity) ? (
       <g key={key} opacity={opacity} {...(accent.category === undefined ? {} : {'data-projections-category': accent.category})}>
         <rect
           className="node-accent-rim"

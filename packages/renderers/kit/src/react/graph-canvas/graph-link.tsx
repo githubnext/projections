@@ -11,6 +11,7 @@ import {drawnEdge, edgeEnd, raisedEdges} from '../../graph-canvas/edges.js'
 import type {Point} from '../../edge-arrows.js'
 import {crossedCards, routeMark, surfaceMark, type RouteObstacle} from '../../surfaces.js'
 import {edgeDescription, type Drawing} from './drawing.js'
+import {isDrawn} from '../../policy/emphasis.js'
 
 /** The defaults for optional list and set props: one each, so a default never changes between renders. */
 const none: readonly never[] = []
@@ -89,9 +90,9 @@ function EdgeLine({link}: {link: DrawnLink}) {
     <path
       d={arrow.d}
       data-projections-edge="line"
-      className={`graph-edge ${relationship.confidence === 'inferred' ? 'inferred' : ''} ${emphasis > 0.01 ? `graph-edge-emphasis ${change}` : ''}`}
+      className={`graph-edge ${relationship.confidence === 'inferred' ? 'inferred' : ''} ${isDrawn(emphasis) ? `graph-edge-emphasis ${change}` : ''}`}
       style={paint}
-      strokeDasharray={emphasis > 0.01 && change === 'removed' ? '5 3' : undefined}
+      strokeDasharray={isDrawn(emphasis) && change === 'removed' ? '5 3' : undefined}
     />
   )
 }

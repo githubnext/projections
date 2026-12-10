@@ -25,6 +25,7 @@ import {fieldIsCode} from '../node_modules/.cache/test/signature-view.js'
 import {ApiView} from '../node_modules/.cache/test/view.js'
 import {declarationSections, rowSection} from '../node_modules/.cache/test/sections.js'
 import {nameFit} from '../node_modules/.cache/test/name-fit.js'
+import {DeclarationName} from '../node_modules/.cache/test/name-view.js'
 import {Attributes} from '../node_modules/.cache/test/attributes-view.js'
 import {plain} from '../../kit/test/markup.mjs'
 
@@ -642,6 +643,15 @@ test('a compact name is cut only where wrapping would make a one-line row taller
   assert.equal(nameFit(row(100, 80)), 'wrap')
   // A signature stacked under the name (a narrow frame): the row is already more than a line, so wrap.
   assert.equal(nameFit(row(124, 20)), 'wrap')
+  // Cut to one line, a compact name is a density cut with its whole name as its title; a label's cut isn't one.
+  const name = (qualified, wraps) =>
+    renderToStaticMarkup(createElement(DeclarationName, {label: 'field3', qualified, wraps, select: {}, onClick: noop}))
+  assert.match(
+    name('Pet.field3', false),
+    /data-projections-cut="density"[^>]*title="Pet\.field3"|title="Pet\.field3"[^>]*data-projections-cut="density"/u,
+  )
+  assert.doesNotMatch(name(undefined, false), /data-projections-cut/u)
+  assert.doesNotMatch(name('Pet.field3', true), /data-projections-cut/u)
 })
 
 test('an unchanged row in the diff is drawn exactly as an unchanged comparison draws it', async () => {

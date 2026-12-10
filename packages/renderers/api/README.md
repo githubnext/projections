@@ -34,7 +34,10 @@ in ID order within their section; at most 500 rows are shown, with a notice, but
 every change is always drawn, with the declarations containing it. A
 declaration's qualified name is shown under its label only when it differs from
 the label; in a list of more than 30 rows, rows are compact and a nested
-declaration is named by its qualified name alone, on one line. Declarations that
+declaration is named by its qualified name alone. It wraps (`BreakableText`)
+where its row is taller than a line anyway, its signature wrapping or stacked
+under it; only a row that would otherwise be one line keeps it to one line, cut
+with an ellipsis and marked as a density cut (`name-fit.ts`). Declarations that
 would share a qualified name are told apart by what differs, tried in order and
 added only where it helps: their package (`data.package`, their own or their
 nearest container's, written first: `@scope/pkg · Name`), their parameter types

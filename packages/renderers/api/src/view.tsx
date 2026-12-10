@@ -135,7 +135,8 @@ function Declaration({
             </span>
           )}
           <DeclarationName
-            name={qualified ?? entity.label}
+            label={entity.label}
+            qualified={qualified}
             wraps={wraps}
             select={selectControl(selected)}
             onClick={() => onSelect(row.id)}

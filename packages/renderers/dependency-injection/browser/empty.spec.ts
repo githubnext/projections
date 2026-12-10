@@ -4,7 +4,8 @@ import {harnessInspector} from '@githubnext/projections-renderer-harness/playwri
 
 /**
  * A composition that registers nothing has no canvas: its stage holds its message at the message's own height, in a
- * content-sized phone frame too, and stays mounted, so the same frame then fits a composition it is given.
+ * content-sized phone frame too, and stays mounted, so the same frame then fits a composition it is given, and the
+ * message again after it.
  */
 test('dependency-injection/empty: the message fits its stage, which then fits a composition shown in the same frame', async ({
   page,
@@ -22,4 +23,11 @@ test('dependency-injection/empty: the message fits its stage, which then fits a 
   await stage.measure('settle')
   await expect.poll(async () => Number(await stage.frame.locator('.di-canvas').getAttribute('data-scale'))).toBeGreaterThan(0)
   await expect(stage.frame.locator('[data-zoom]')).toHaveCount(1)
+
+  // And back: the frame a short composition sized grows to the message again.
+  const again = await openStage(page, harnessInspector(), {scenario: 'dependency-injection/empty', reuse: true})
+  await again.measure('settle')
+  await expect(again.frame.locator('[data-zoom]')).toHaveCount(0)
+  const stageAgain = again.frame.locator('.di-scroll')
+  await expect.poll(() => stageAgain.evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1)
 })

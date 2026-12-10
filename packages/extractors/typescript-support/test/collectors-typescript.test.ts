@@ -1379,6 +1379,32 @@ test('a program scoped to entry points keeps the ambient type packages its tscon
     ['Options', 'path', 'open'],
   )
 })
+test('an ambient type package a narrowed program keeps is no API package, even when the root manifest shares a name', async t => {
+  // A monorepo whose root manifest has its main workspace package's name: the installed `@types` package the narrowed
+  // program keeps as a root sits under `node_modules`, which only the root manifest's directory contains.
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: '@acme/core', private: true}),
+      'packages/core/package.json': JSON.stringify({name: '@acme/core', types: './index.ts'}),
+      'packages/core/tsconfig.json': JSON.stringify({
+        compilerOptions: {strict: true, module: 'ESNext', moduleResolution: 'Bundler', skipLibCheck: true, types: ['fixture-node']},
+        include: ['.'],
+      }),
+      'packages/core/index.ts': 'export function open(): FixtureDisposable { return {dispose() {}} }',
+      'node_modules/@types/fixture-node/package.json': '{"name":"@types/fixture-node","types":"index.d.ts"}',
+      'node_modules/@types/fixture-node/index.d.ts': 'interface FixtureDisposable { dispose(): void }',
+    },
+    'typescript-public-api',
+    {tsconfig: 'packages/core/tsconfig.json', entrypoints: {'.': 'packages/core/index.ts'}},
+  )
+  context.files = context.files.filter(file => !file.startsWith('node_modules/'))
+  const state = await collectTypeScript(context)
+  assert.deepEqual(
+    state.entities.map(node => node.label),
+    ['open'],
+  )
+})
 test("`--only` reads one of a group's tsconfigs with the entry points it owns in the group", async t => {
   const options = {compilerOptions: {strict: true, module: 'ESNext', moduleResolution: 'Bundler', skipLibCheck: true, types: []}}
   const context = await fixture(
@@ -2131,6 +2157,48 @@ test('an unresolved type TypeScript reports no error for is named, with where it
       listed,
       '\x60Wanted\x60 (arrow.ts:1), \x60Lost\x60 (base.d.ts:1), \x60Absent\x60 (index.d.ts:3), \x60import("types").Far\x60 (index.d.ts:4)',
     )
+    return true
+  })
+})
+test('a failure says to generate an ungenerated client or a file imported by path, and to install only a missing package', async t => {
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'service', types: './src/index.ts'}),
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: {strict: true, types: [], skipLibCheck: true, module: 'ESNext', moduleResolution: 'Bundler'},
+        include: ['src'],
+      }),
+      'src/index.ts': [
+        'import {PrismaClient} from "@prisma/client";',
+        'import type {Tables} from "./generated/types";',
+        'export const client: PrismaClient = new PrismaClient();',
+        'export type Database = Tables;',
+      ].join('\n'),
+      'src/cache.ts': 'import type {Store} from "not-installed";\nexport type Cache = Store;',
+      // Installed, as `npm ci --ignore-scripts` leaves it: its types re-export a client that isn't generated yet.
+      'node_modules/@prisma/client/package.json': '{"name":"@prisma/client","types":"index.d.ts"}',
+      'node_modules/@prisma/client/index.d.ts': "export * from '.prisma/client/default'",
+    },
+    'typescript-public-api',
+    {tsconfig: 'tsconfig.json', entrypoints: {'.': 'src/index.ts'}},
+  )
+  context.files = context.files.filter(file => !file.startsWith('node_modules/'))
+  await assert.rejects(collectTypeScript(context), (error: HelperFailure) => {
+    assert.ok(error.report, 'a failure report')
+    assert.equal(
+      error.report.failure.summary,
+      'TypeScript reported 2 errors in the sources the public API reads; ' +
+        "the Prisma client isn't generated, so run \x60prisma generate\x60 in a prepare step (\x60.github/projections/environment.json\x60); " +
+        'modules the sources import by path are missing, so generate or build them in a prepare step (\x60.github/projections/environment.json\x60)',
+    )
+    assert.doesNotMatch(error.message, /install the repository's dependencies/u)
+    return true
+  })
+  // A package that isn't installed still says to install the dependencies.
+  context.input.projection.definition.inputs = {tsconfig: 'tsconfig.json', entrypoints: {'.': 'src/cache.ts'}}
+  await assert.rejects(collectTypeScript(context), (error: HelperFailure) => {
+    assert.match(error.report?.failure.summary ?? '', /; some modules didn't resolve, so install the repository's dependencies$/u)
     return true
   })
 })

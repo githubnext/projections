@@ -357,7 +357,7 @@
   },
   "packages/extractors/typescript-support/src/typescript/programs.ts": {
     "constants/no-bare-numbers": {
-      "count": 8
+      "count": 5
     },
     "no-nested-ternary": {
       "count": 2

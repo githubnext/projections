@@ -1,0 +1,6 @@
+---
+section: fixes
+---
+
+- **`typescript-public-api` no longer fails with "Duplicate package name" when the repository root's `package.json` has a workspace package's name** (#PR). Since #742, a program narrowed to entry points keeps the global type packages its tsconfig loads (such as `@types/node`) as roots, and each root was assigned to the package that contains it. Only the root `package.json` contains `node_modules`, so it became an API package too, and when it had the same name as the package being read, every revision failed with "Duplicate package name; package identities must be unique". Those type packages add globals, not API, so they no longer choose API packages.
+- **A `typescript-public-api` failure says to generate what isn't generated, rather than to install dependencies** (#PR). When a module didn't resolve, the failure always said to install the repository's dependencies, even when they were installed and the module was generated output. It now says to run `prisma generate` in a prepare step for Prisma's client (`@prisma/client`, `.prisma/client`), to generate or build a missing module the sources import by path, and to install dependencies only for a package that isn't installed.

@@ -378,6 +378,16 @@ function Card({
 }
 
 /**
+ * What the view says when it draws no cards: that this end of the transition has none, or, when neither end has any,
+ * that nothing is registered at all.
+ */
+function emptyMessage(composed: boolean, comparing: boolean): {title: string; text: string} {
+  if (composed) return {title: 'No registrations at this point', text: 'Move the transition to see the container.'}
+  if (comparing) return {title: 'No registrations', text: 'Neither revision registers a service.'}
+  return {title: 'No registrations', text: 'This composition registers no services.'}
+}
+
+/**
  * The composition: a static union of both revisions in diff mode (see
  * `DiffView`), otherwise the transition at the host's progress.
  */
@@ -453,7 +463,12 @@ function TransitionView({
   // Fills the frame and opens with the whole composition fitted, centred and never magnified, unless that would draw
   // its text below the kit's opening floor: then it opens at the floor, on its root, and scrolls. Zoom enlarges it,
   // keeping the middle (the spine) in view. Both endpoints share the framing and the floor.
-  const floor = useOpeningFloor(scroller, transition)
+  // With nothing registered at either end there is no composition: no canvas to fit, zoom or open at the text floor,
+  // whose measure would find only the empty message's text. The stage stays mounted, so its fit and zoom follow a
+  // populated document shown next in the same frame.
+  const composed = transition.endpoints.units.length > 0
+  const measuredFloor = useOpeningFloor(scroller, transition)
+  const floor = composed ? measuredFloor : 0
   const padding = useCoveredPadding(scroller, bounds, useDiPadding())
   // Zoomed in, a content-sized stage grows to the drawn scale (see `FitOptions.drawnScale`).
   const [drawnScale, setDrawnScale] = useState(0)
@@ -485,18 +500,6 @@ function TransitionView({
   const {zoom, scale} = useStageZoom(scroller, onAction, fit.scale, {floor, start})
   if (drawnScale !== scale) setDrawnScale(scale)
 
-  // With nothing registered at either end there is no composition to fit or zoom: the message takes the canvas's place,
-  // so the opening zoom never measures it against a canvas that isn't drawn.
-  if (!transition.endpoints.units.length) {
-    return (
-      <div className="di-view">
-        <EmptyDomain title="No registrations">
-          {comparing ? 'Neither revision registers a service.' : 'This composition registers no services.'}
-        </EmptyDomain>
-      </div>
-    )
-  }
-
   return (
     <div className="di-view">
       <CapNotice drawn={transition.drawn} total={transition.total} changesLeftOut={transition.changesLeftOut} />
@@ -508,10 +511,10 @@ function TransitionView({
         role="region"
         aria-label="Scrollable dependency composition"
         tabIndex={0}
-        data-zoom={zoom}
+        data-zoom={composed ? zoom : undefined}
       >
         {!units.length ? (
-          <EmptyDomain title="No registrations at this point">Move the transition to see the container.</EmptyDomain>
+          <EmptyDomain title={emptyMessage(composed, comparing).title}>{emptyMessage(composed, comparing).text}</EmptyDomain>
         ) : (
           <svg
             className="di-canvas"

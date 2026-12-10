@@ -14,7 +14,7 @@ interface Presentation {
 
 /**
  * Every way the renderer presents the subject: an extraction as it is; a comparison in the diff, in each held pane and
- * at each end of the animation, as far as its modes go. The diff draws both revisions and each pane or end one, so a
+ * at each end of the animation (when it has no held pane, which draws the same revision), as far as its modes go. The diff draws both revisions and each pane or end one, so a
  * count taken over the wrong revision shows in one of them.
  */
 export function presentations(subject: StageSubject, modes: readonly ComparisonMode[]): Presentation[] {
@@ -28,7 +28,8 @@ export function presentations(subject: StageSubject, modes: readonly ComparisonM
       {where: 'In the After pane', options: {progress: 1, comparisonMode: held, pane: 'after'}},
     )
   }
-  if (modes.includes('animated')) {
+  // The ends of the animation draw the revisions a held pane does: checked only where there is no pane.
+  if (!held && modes.includes('animated')) {
     shown.push(
       {where: 'At Before (progress 0)', options: {progress: 0, comparisonMode: 'animated'}},
       {where: 'At After (progress 1)', options: {progress: 1, comparisonMode: 'animated'}},

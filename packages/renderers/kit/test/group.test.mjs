@@ -67,7 +67,10 @@ test("a counted group's header counts the entries its rows are drawn from, a clo
   assert.match(html({title: 'Declarations', count: {entries: entries.slice(0, 1)}}), /data-projections-count-label="">1<\/span>/u)
   // Cut short, it reads how many it lists of how many it is cut from, and names them; drawn whole, only the count.
   const cut = html({title: 'Workflows', count: {entries, source: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], noun: () => 'workflows'}})
-  assert.match(cut, /data-projections-count="6" data-projections-count-total="8" data-projections-count-source="a b c d e f g h"/u)
+  assert.match(
+    cut,
+    /data-projections-count="6" data-projections-count-total="8" data-projections-count-source="\[&quot;a&quot;,&quot;b&quot;,&quot;c&quot;,&quot;d&quot;,&quot;e&quot;,&quot;f&quot;,&quot;g&quot;,&quot;h&quot;\]"/u,
+  )
   assert.match(cut, /data-projections-count-label="">6 of 8 workflows<\/span>/u)
   assert.match(
     html({title: 'Workflows', count: {entries, source: ['a', 'b', 'c', 'd', 'e', 'f']}}),

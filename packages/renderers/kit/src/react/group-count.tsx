@@ -25,7 +25,7 @@ export function groupCountAttributes(count: GroupCount | undefined): Record<stri
   if (!count) return {}
   return {
     [countedAttribute]: String(listedCount(count.entries)),
-    ...(count.source ? {[countTotalAttribute]: String(count.source.length), [countSourceAttribute]: count.source.join(' ')} : {}),
+    ...(count.source ? {[countTotalAttribute]: String(count.source.length), [countSourceAttribute]: JSON.stringify(count.source)} : {}),
   }
 }
 

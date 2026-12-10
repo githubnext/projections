@@ -774,7 +774,7 @@ test("past the limit a section's header reads how many it lists of how many it h
   const markup = render(props(extractionModel(fixture('large-surface')), {comparing: false, highlighting: 0}))
   assert.match(markup, /data-projections-count="500" data-projections-count-total="600"/u)
   assert.match(markup, /<span class="pk-group-meta pk-label" data-projections-count-label="">500 of 600<\/span>/u)
-  const source = /data-projections-count-source="([^"]*)"/u.exec(markup)?.[1].split(' ')
+  const source = JSON.parse(/data-projections-count-source="([^"]*)"/u.exec(markup)?.[1].replaceAll('&quot;', '"') ?? '[]')
   assert.equal(new Set(source).size, 600)
   // A section drawn whole names nothing it is cut from.
   assert.doesNotMatch(render(props(extractionModel(after), {comparing: false, highlighting: 0})), /data-projections-count-total/u)

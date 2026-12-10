@@ -46,7 +46,7 @@ export function BlockTray({block, nodes, drawing}: {block: TransitionBlock; node
       className={`graph-block${receded ? ' receded' : ''}`}
       data-graph-block={block.key}
       {...surfaceMark('group')}
-      {...{[countedAttribute]: String(members.length), [countOfAttribute]: members.map(node => node.id).join(' ')}}
+      {...{[countedAttribute]: String(members.length), [countOfAttribute]: JSON.stringify(members.map(node => node.id))}}
       opacity={block.opacity}
       role="group"
       aria-label={description.length ? `${words}, ${description.join(', ')}` : words}

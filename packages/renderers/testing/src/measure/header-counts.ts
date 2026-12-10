@@ -24,6 +24,16 @@ function shown(element: Element): boolean {
   return true
 }
 
+/** The IDs an attribute names, as a JSON array of strings (an ID may hold spaces); none if it isn't one. */
+function ids(value: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(value)
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []
+  } catch {
+    return []
+  }
+}
+
 /** How many items one listed element stands for (`data-projections-listed`): 1 unless it says. */
 function stands(element: Element): number {
   const value = Number(element.getAttribute(listed) ?? '1')
@@ -48,7 +58,7 @@ export function headerCounts(): HeaderCount[] {
     let items = 0
     const listedIds: string[] = []
     if (named !== null) {
-      for (const id of named.split(/\s+/u).filter(Boolean)) {
+      for (const id of ids(named)) {
         const drawn = [
           ...document.querySelectorAll(`[data-entity-id="${CSS.escape(id)}"], [data-graph-synthetic="${CSS.escape(id)}"]`),
         ].some(shown)
@@ -74,7 +84,7 @@ export function headerCounts(): HeaderCount[] {
         ...(element.hasAttribute(countTotal)
           ? {
               total: Number(element.getAttribute(countTotal)),
-              source: (element.getAttribute(countSource) ?? '').split(' ').filter(Boolean),
+              source: ids(element.getAttribute(countSource) ?? '[]'),
               listedIds,
             }
           : {}),

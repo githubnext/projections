@@ -1123,7 +1123,7 @@ The attribute of the element in a counted header that shows the count, whose tex
 countOfAttribute: "data-projections-count-of"
 ```
 
-The attribute of a counted element whose items aren't inside it, naming them by ID, space-separated: a graph tray, whose
+The attribute of a counted element whose items aren't inside it, naming them by ID as a JSON array: a graph tray, whose
 cards are drawn over it. The `header-counts` check counts those of them drawn (by `data-entity-id`, or a graph's
 synthetic card's `data-graph-synthetic`).
 
@@ -1133,7 +1133,7 @@ synthetic card's `data-graph-synthetic`).
 countSourceAttribute: "data-projections-count-source"
 ```
 
-The attribute naming, by row ID and space-separated, every item a counted element's list is cut from.
+The attribute naming, by row ID as a JSON array (an ID may hold spaces), every item a counted element's list is cut from.
 
 ### `countText`
 

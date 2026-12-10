@@ -1,7 +1,8 @@
 // The field keys page's script (field-keys.spec.ts bundles it): entity cards in a `CardGrid` in a `Group`, each listing its raw
 // data as `Fields`, as the starter renderer `projections init --renderer custom` scaffolds draws them: data keys as
 // long as an API's (`client_secret_expires_at`) or a policy action (`InstanceModerationNote#destroy?`) beside values,
-// and in the diff a changed value (`ValueChange`).
+// and in the diff a changed value (`ValueChange`); and a model's card whose short names hold chips (`ChangePills`, a
+// `ValueList` of chips).
 // The renderer checks' measures run on the page.
 import {createElement as h} from 'react'
 import {flushSync} from 'react-dom'
@@ -10,7 +11,8 @@ import {clippedContent} from '../../testing/src/measure/overflow.js'
 import {wordBreaks} from '../../testing/src/measure/text-breaks.js'
 import {CardGrid, ContentView, EntityCard, Group} from '../src/react/layout-components.js'
 import {Field, Fields} from '../src/react/fields.js'
-import {ValueChange} from '../src/react/diff-components.js'
+import {ChangePills, ValueChange} from '../src/react/diff-components.js'
+import {ValueList} from '../src/react/facts.js'
 import '../react.css'
 
 declare global {
@@ -20,6 +22,7 @@ declare global {
   var fieldKeysCut: () => string[]
   var fieldKeysStacked: () => Record<string, boolean>
   var showFieldKeysScaled: (scale: number, width: number) => void
+  var showFieldKeysChips: (width: number) => void
   var fieldKeysFirstField: (id: string) => Record<'name' | 'value', {left: number; top: number; bottom: number}>
 }
 
@@ -134,4 +137,47 @@ globalThis.showFieldKeysScaled = (scale, width) => {
   container.style.transform = `scale(${scale})`
   container.style.transformOrigin = '0 0'
   globalThis.showFieldKeys(true, width)
+}
+
+// A model's card at `width`, as a Rails renderer draws one: short names (`callbacks`, `methods`) whose values are chips
+// of snake_case identifiers, added, removed and unchanged.
+const members: [string, 'added' | 'removed' | 'unchanged'][] = [
+  ['notify_on_held_login', 'added'],
+  ['create_own_topic', 'removed'],
+  ['refresh_session_token_after_password_reset', 'added'],
+  ['validate', 'unchanged'],
+]
+globalThis.showFieldKeysChips = width => {
+  const items = members.map(([name, change]) => ({key: name, label: name, change}))
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk', 'data-mode': 'comparison', style: {width}},
+        h(ContentView, {
+          children: h(CardGrid, {
+            label: 'Models',
+            children: h(EntityCard, {
+              id: 'model:Account',
+              label: 'Account',
+              kind: 'Model',
+              selected: false,
+              onSelect: select,
+              emphasis: 0,
+              children: h(Fields, {
+                children: [
+                  h(Field, {key: 'callbacks', name: 'callbacks', children: h(ChangePills, {label: 'Callbacks', items})}),
+                  h(Field, {
+                    key: 'methods',
+                    name: 'methods',
+                    children: h(ValueList, {label: 'Methods', font: 'code', display: 'chips', items}),
+                  }),
+                ],
+              }),
+            }),
+          }),
+        }),
+      ),
+    )
+  })
 }

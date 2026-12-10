@@ -76,6 +76,21 @@ test('a list whose longest name is wider than half the card stacks, and one whos
   expect(value.left).toBeGreaterThan(name.left)
 })
 
+test('a list whose names fit but leave its values a sliver stacks, and keeps two columns once they have room', async ({page: target}) => {
+  await target.setContent(await fieldKeysPage())
+  // A model's card of chips beside `callbacks` and `methods`: at 160px the names overflow half the card; at 220px they
+  // fit, but leave the chips a column of a few characters; at 360px and wider the chips have room.
+  for (const [width, stacked] of [
+    [160, true],
+    [220, true],
+    [360, false],
+    [390, false],
+  ] as const) {
+    await target.evaluate(([size]) => globalThis.showFieldKeysChips(size), [width] as const)
+    expect(await target.evaluate(() => globalThis.fieldKeysStacked()), `at ${width}px`).toEqual({'model:Account': stacked})
+  }
+})
+
 test('a list decides in layout units, so a stage scaled to fit or zoomed stacks the same lists', async ({page: target}) => {
   await target.setContent(await fieldKeysPage())
   await target.evaluate(() => globalThis.showFieldKeys(true, 280))

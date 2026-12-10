@@ -471,6 +471,8 @@
  * wrapping within it. A list with a name too long for that column stacks instead (below).
  */
 .pk .pk-fields {
+  /* The narrowest a value's column may be beside its names (`valuesSqueezed` in `fields.tsx`), in the values' font. */
+  --pk-fields-value-min: 12ch;
   display: grid;
   grid-template-columns: fit-content(50%) minmax(0, 1fr);
   gap: 0 var(--projections-space-2);
@@ -491,9 +493,9 @@
   vertical-align: baseline;
 }
 /*
- * Fields whose longest name doesn't fit on one line in its column (`stacksFields` in `fields.tsx`) stack, the whole list
- * at once: each name on its own line, its value under it, indented by the list's inset, so a value reads as its name's
- * and neither wraps into half the card. A stacked name's box hugs its text, so a change of font resizes it and the
+ * Fields whose longest name doesn't fit on one line in its column, or leaves its values a column narrower than
+ * `--pk-fields-value-min` (`stacksFields` in `fields.tsx`), stack, the whole list at once: each name on its own line,
+ * its value under it, indented by the list's inset, so a value reads as its name's and neither wraps into a sliver. A stacked name's box hugs its text, so a change of font resizes it and the
  * list measures again. While measuring, a name is set at its widest, on one line.
  */
 .pk .pk-fields[data-stacked] {
@@ -507,6 +509,15 @@
 }
 .pk .pk-fields[data-pk-measuring] > .pk-field > dt {
   width: max-content;
+}
+/* The probe `valueMinimum` measures the values' minimum on, set in their font, off the grid and unseen. */
+.pk .pk-fields > .pk-fields-value-min {
+  position: absolute;
+  visibility: hidden;
+  inline-size: var(--pk-fields-value-min);
+}
+.pk .pk-fields[data-value-font='code'] > .pk-fields-value-min {
+  font-family: var(--font-mono);
 }
 .pk .pk-stack {
   display: flex;

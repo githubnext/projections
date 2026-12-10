@@ -89,19 +89,22 @@ is compact: rows sit closer, and a nested declaration is named by its qualified
 name alone instead of its label with the qualified name underneath. That name
 starts from the declaration's package (`dynamic.RequestMirror.DeepCopyInto`, not
 `github.com/traefik/traefik/v3/pkg/config/dynamic.RequestMirror.DeepCopyInto`),
-since the package's own row above it gives the rest. Where a row is taller than
-a line anyway (its signature wraps, or sits under the name in a narrow frame),
-the name wraps too, after `.` and `, ` and before an argument list, so the part
-that tells overloads apart is never hidden. Only a row that would otherwise be
-one line keeps its name to one line, cut at its start
+since the package's own row above it gives the rest. Two packages of the same
+own name are written by as much of their paths as tells them apart
+(`client/dynamic.New`, `server/dynamic.New`). Where a row is taller than a line
+anyway (its signature wraps, or sits under the name in a narrow frame), the name
+wraps too, after `.` and `, ` and before an argument list, so the part that
+tells overloads apart is never hidden. Only a row that would otherwise be one
+line keeps its name to one line, cut at its start
 (`…RequestMirror.DeepCopyInto`) so its end, where names differ, stays. The whole
 name is in the tooltip; the name a screen reader or voice command uses is the
 one the row shows. A path prefix every route shares, such as Rails' optional
 `(/locale/:locale)`, is shown once on the Routes section
 (`Routes under (/locale/:locale)`) instead of on every row. The prefix comes
 from the revision shown (After in the diff), and a removed route outside it
-keeps its whole path. The list caps at 500 declarations with a notice, but
-always draws every change with the declarations containing it, so truncation
+keeps its whole path and says so (`GET /resource0 (not under /api)`), so it
+doesn't read as one under it. The list caps at 500 declarations with a notice,
+but always draws every change with the declarations containing it, so truncation
 only drops unchanged rows.
 
 ## Options

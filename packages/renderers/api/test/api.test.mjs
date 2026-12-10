@@ -26,7 +26,7 @@ import {ApiView} from '../node_modules/.cache/test/view.js'
 import {declarationSections, rowSection} from '../node_modules/.cache/test/sections.js'
 import {nameFit} from '../node_modules/.cache/test/name-fit.js'
 import {DeclarationName} from '../node_modules/.cache/test/name-view.js'
-import {packageName} from '../node_modules/.cache/test/names.js'
+import {packageName, packageNames} from '../node_modules/.cache/test/names.js'
 import {sharedRoutePrefix, withoutRoutePrefix} from '../node_modules/.cache/test/routes.js'
 import {Attributes} from '../node_modules/.cache/test/attributes-view.js'
 import {plain} from '../../kit/test/markup.mjs'
@@ -741,6 +741,28 @@ test('a compact name is named from its package down, and cut at its start so its
   assert.equal(spelled.after.get('Mirror.DeepCopy'), 'dynamic.RequestMirror.DeepCopy')
   assert.equal(packageName('github.com/traefik/traefik/v3'), 'traefik')
   assert.equal(packageName('throttle'), 'throttle')
+  // Packages of the same own name are written by as much of their paths as tells them apart, so their declarations'
+  // names don't read the same.
+  const twins = {
+    ...api([
+      pkg('example.com/client/dynamic'),
+      pkg('example.com/server/dynamic'),
+      {...declaration('client.New', 'func New()'), label: 'New'},
+      {...declaration('server.New', 'func New()'), label: 'New'},
+    ]),
+    relationships: [contains('example.com/client/dynamic', 'client.New'), contains('example.com/server/dynamic', 'server.New')],
+  }
+  const apart = comparisonNames({before: twins, after: twins}, true)
+  assert.equal(apart.after.get('client.New'), 'client/dynamic.New')
+  assert.equal(apart.after.get('server.New'), 'server/dynamic.New')
+  assert.deepEqual(
+    packageNames(['github.com/a/x/v2', 'github.com/b/x/v3', 'github.com/c/y']),
+    new Map([
+      ['github.com/a/x/v2', 'a/x'],
+      ['github.com/b/x/v3', 'b/x'],
+      ['github.com/c/y', 'y'],
+    ]),
+  )
 })
 
 test('a path prefix every route shares is shown once, on whole segments', () => {
@@ -768,15 +790,18 @@ test('a path prefix every route shares is shown once, on whole segments', () => 
 test("a route prefix is the shown revision's, so an unchanged route reads the same whatever the other removes", async () => {
   const route = label => ({...declaration(label, label, 'route'), label})
   const kept = Array.from({length: 32}, (_, index) => route(`GET /api/resource${index}`))
-  const withLegacy = api([...kept, route('GET /legacy')])
+  // `/resource0`, removed, would read as `/api/resource0` does without the prefix.
+  const withLegacy = api([...kept, route('GET /legacy'), route('GET /resource0')])
   const withoutLegacy = api(kept)
   const diff = rowsOf(render(props(await comparison(withLegacy, withoutLegacy), {diff: true})))
   const same = rowsOf(render(props(await comparison(withoutLegacy, withoutLegacy), {diff: true})))
   // After shares `/api`: an unchanged route leaves it out, as an unchanged comparison draws it.
   assert.match(plain(diff['GET /api/resource0']), /^GET \/resource0/u)
   assert.equal(diff['GET /api/resource0'], same['GET /api/resource0'])
-  // The removed route outside it keeps its whole path.
-  assert.match(plain(diff['GET /legacy']), /^GET \/legacy/u)
+  // A removed route outside it keeps its whole path and says so, so it doesn't read as one under it.
+  assert.match(plain(diff['GET /legacy']), /^GET \/legacy \(not under \/api\)/u)
+  assert.match(plain(diff['GET /resource0']), /^GET \/resource0 \(not under \/api\)/u)
+  assert.match(plain(diff['GET /api/resource0']), /^GET \/resource0(?! \(not)/u)
   // The Before pane's routes share nothing, so each keeps its whole path.
   assert.match(
     plain(rowsOf(render(props(await comparison(withLegacy, withoutLegacy), {progress: 0})))['GET /api/resource0']),

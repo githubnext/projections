@@ -1,7 +1,7 @@
 // What a declaration's row is called: its qualified names in the revisions it shows, and in a compact list the one
 // name it is drawn by.
 import type {Entity} from '@githubnext/projections-schemas'
-import {withoutRoutePrefix} from './routes.js'
+import {routeNameUnder} from './routes.js'
 import type {Side} from './signature.js'
 
 /** Each revision's names of its declarations, by ID. */
@@ -30,7 +30,7 @@ function nameIn(names: Names, entity: Entity, side: Side | undefined): string | 
 /**
  * A row's names: its qualified name in each revision it compares (`ids`, Before's then After's); in a compact list,
  * the one it is drawn by (`qualified`) when both revisions name it alike and its label is the same, and that name as
- * the list writes it (`short`): from its package down, without the path prefix its section shows.
+ * the list writes it (`short`): from its package down, without the path prefix its section shows (`routeNameUnder`).
  */
 export function rowNames({entity, previous, side, names, compactNames, compact, routePrefix}: Naming): {
   ids: string[]
@@ -44,5 +44,5 @@ export function rowNames({entity, previous, side, names, compactNames, compact, 
   const alike = ids.every(id => id === ids[0])
   const qualified = compact && !relabelled && alike ? ids[0] : undefined
   if (qualified === undefined) return {ids, qualified, short: undefined}
-  return {ids, qualified, short: withoutRoutePrefix(nameIn(compactNames, entity, side) ?? qualified, routePrefix)}
+  return {ids, qualified, short: routeNameUnder(nameIn(compactNames, entity, side) ?? qualified, routePrefix)}
 }

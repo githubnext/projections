@@ -66,3 +66,14 @@ export function withoutRoutePrefix(name: string, prefix: string | undefined): st
   if (!match || path === undefined || !continues(path, prefix)) return name
   return `${match[1]} ${path.slice(prefix.length) || '/'}`
 }
+
+/**
+ * A route's name in a list that shows `prefix` once, on its section (`withoutRoutePrefix`). A route outside it, which
+ * only the revision the list doesn't show can have (a removed route, in the diff), is whole and says so, so it doesn't
+ * read as one under the prefix: `GET /resource0 (not under /api)` beside `/api/resource0`, which the list writes
+ * `GET /resource0`.
+ */
+export function routeNameUnder(name: string, prefix: string | undefined): string {
+  const relative = withoutRoutePrefix(name, prefix)
+  return relative === name && prefix !== undefined && ROUTE_LABEL.test(name) ? `${name} (not under ${prefix})` : relative
+}

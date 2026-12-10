@@ -309,6 +309,7 @@ function spelledNames(extraction: Extraction, relative = false): {names: Map<str
     if (relationship.kind === 'contains' && labels.has(relationship.from)) parent.set(relationship.to, relationship.from)
   }
   const names = new Map<string, string>()
+  const written = packageNames(extraction.entities.filter(entity => packages.has(entity.id)).map(entity => entity.label))
   for (const {id, label} of extraction.entities) {
     const chain = [label]
     const seen = new Set([id])
@@ -327,7 +328,7 @@ function spelledNames(extraction: Extraction, relative = false): {names: Map<str
     // Relative to its package, the name starts with the package's own name, however its labels spell the path.
     const [rootLabel = ''] = chain
     const shortened = relative && root !== id && packages.has(root) && name.startsWith(rootLabel)
-    names.set(id, shortened ? `${packageName(rootLabel)}${name.slice(rootLabel.length)}` : name)
+    names.set(id, shortened ? `${written.get(rootLabel) ?? packageName(rootLabel)}${name.slice(rootLabel.length)}` : name)
   }
   return {names, parent}
 }
@@ -360,9 +361,32 @@ const MAJOR_VERSION = /^v\d+$/u
  * (`github.com/traefik/traefik/v3` is `traefik`). A name that isn't a path is its own.
  */
 export function packageName(label: string): string {
+  return ownSegments(label).at(-1) ?? label
+}
+
+/** An import path's segments up to its package's own name: without a major-version suffix (`/v3`). */
+function ownSegments(label: string): string[] {
   const segments = label.split('/').filter(segment => segment !== '')
   const last = segments.at(-1)
-  const parent = segments.slice(0, -1).at(-1)
-  const own = last !== undefined && MAJOR_VERSION.test(last) && parent !== undefined ? parent : last
-  return own ?? label
+  return last !== undefined && MAJOR_VERSION.test(last) && segments.length > 1 ? segments.slice(0, -1) : segments
+}
+
+/**
+ * Each of an extraction's packages written as a compact list writes it: its own name (`packageName`), or where another
+ * package has the same own name, as many of its import path's last segments as tell it apart (`client/dynamic` and
+ * `server/dynamic` for `example.com/client/dynamic` and `example.com/server/dynamic`), so its declarations' names don't
+ * read the same as the other's. By label.
+ */
+export function packageNames(labels: readonly string[]): Map<string, string> {
+  const paths = new Map(labels.map(label => [label, ownSegments(label)]))
+  const suffix = (label: string, length: number) => (paths.get(label) ?? []).slice(-length).join('/')
+  const written = new Map<string, string>()
+  // Whether another package's path ends in the same `length` segments as `label`'s.
+  const shared = (label: string, length: number) => labels.some(other => other !== label && suffix(other, length) === suffix(label, length))
+  for (const [label, segments] of paths) {
+    let length = 1
+    while (length < segments.length && shared(label, length)) length++
+    written.set(label, segments.length ? suffix(label, length) : label)
+  }
+  return written
 }

@@ -133,7 +133,7 @@ test('the Definition view and Go to Source… share one model: the file, then ea
   const shape = list => list.map(node => [node.kind, node.label, node.value ?? null, shape(node.children)])
   // The definition file is named by its file; parts by their kind with their value verbatim; no Provenance.
   assert.deepEqual(shape(nodes), [
-    ['definition', 'projection.json', null, []],
+    ['definition', 'cards/projection.json', null, []],
     ['extractor', 'Extractor', 'workspace-dependencies', []],
     ['comparator', 'Comparator', 'tools/cards.comparator.yaml', [['tests', 'cards.comparator.test.yaml', null, []]]],
     [

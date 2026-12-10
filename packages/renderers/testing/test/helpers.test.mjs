@@ -1562,10 +1562,10 @@ test('extraction-status presents the After alone and names status room it reserv
 
 test('card-insets passes equal insets and names a card with more room at its foot, in the extraction and the diff', async () => {
   const loaded = []
-  const insetDriver = cards => ({
+  const insetDriver = (cards, comparisonModes = ['diff']) => ({
     load: async (loadedSubject, {comparisonMode, width}) => {
       loaded.push(`${loadedSubject.mode} ${comparisonMode ?? '-'} ${width ?? 'full'}`)
-      return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
+      return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes}}
     },
     measure: async call => (call === 'cardInsets' ? cards : undefined),
     sleep: () => Promise.resolve(),
@@ -1574,6 +1574,10 @@ test('card-insets passes equal insets and names a card with more room at its foo
   assert.equal((await runChecks(insetDriver(even), subject, {checks: ['card-insets']}))[0].status, 'pass')
   // A comparison's cards are measured alone (its After) and in the diff, where a view's own notes appear.
   assert.deepEqual(loaded.slice(-4), ['extraction - full', 'extraction - 390', 'comparison diff full', 'comparison diff 390'])
+  // A renderer without a diff is measured in its extraction alone.
+  loaded.length = 0
+  assert.equal((await runChecks(insetDriver(even, ['animated']), subject, {checks: ['card-insets']}))[0].status, 'pass')
+  assert.ok(loaded.every(entry => !entry.includes('diff')))
   const footed = [
     {card: 'li.pk-entity-card[data-entity-id="a"]', top: 8, bottom: 38},
     {card: 'li.pk-entity-card[data-entity-id="b"]', top: 8, bottom: 38},

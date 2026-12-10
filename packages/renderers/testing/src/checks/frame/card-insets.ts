@@ -2,20 +2,21 @@
 import type {CardInsets, StageSubject} from '../../types.js'
 import type {CheckDriver} from '../catalog.js'
 import {cardInsetSlack} from '../../constants.js'
-import {limit, type Checks} from '../support.js'
+import {limit, type Checks, type Settings} from '../support.js'
 import {extractionOf} from './status-room.js'
 
 type LoadOptions = Parameters<CheckDriver['load']>[1]
 
 /**
  * Where the check measures a subject's cards, at full width and `phoneWidth`: its single extraction, and, for a
- * comparison, the diff, where a card's status band ends it and a view can add notes of its own (a scope's count of
- * what it leaves out) that the extraction never draws.
+ * comparison whose renderer draws a diff (`modes`), the diff, where a card's status band ends it and a view can add notes
+ * of its own (a scope's count of what it leaves out) that the extraction never draws.
  */
-function views(subject: StageSubject, phoneWidth: number): {where: string; subject: StageSubject; options: LoadOptions}[] {
+function views(subject: StageSubject, {modes, phoneWidth}: Settings): {where: string; subject: StageSubject; options: LoadOptions}[] {
+  const diff = subject.mode === 'comparison' && modes.includes('diff')
   const sides = [
     {where: '', subject: extractionOf(subject), options: {progress: 1}},
-    ...(subject.mode === 'comparison' ? [{where: ' in the diff', subject, options: {progress: 1, comparisonMode: 'diff' as const}}] : []),
+    ...(diff ? [{where: ' in the diff', subject, options: {progress: 1, comparisonMode: 'diff' as const}}] : []),
   ]
   return sides.flatMap(side => [
     {...side, where: `At full width${side.where}`},
@@ -24,9 +25,9 @@ function views(subject: StageSubject, phoneWidth: number): {where: string; subje
 }
 
 export const cardInsetChecks: Pick<Checks, 'card-insets'> = {
-  async 'card-insets'(driver, subject, {phoneWidth}) {
+  async 'card-insets'(driver, subject, settings) {
     const found = new Map<string, {line: string; count: number}>()
-    for (const view of views(subject, phoneWidth)) {
+    for (const view of views(subject, settings)) {
       await driver.load(view.subject, view.options)
       await driver.measure('settle')
       for (const {card, top, bottom} of await driver.measure<CardInsets[]>('cardInsets')) {

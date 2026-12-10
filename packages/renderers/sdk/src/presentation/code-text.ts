@@ -8,7 +8,9 @@ export type CodeShape = 'path' | 'handler' | 'flag' | 'identifier' | 'expression
 
 /** A piece of code found in text: the token and what kind of code it looks like. */
 export interface CodeMatch {
+  /** The token that looks like code, without the punctuation a sentence puts around it. */
   text: string
+  /** What kind of code it looks like, as the check's message names it. */
   shape: CodeShape
 }
 

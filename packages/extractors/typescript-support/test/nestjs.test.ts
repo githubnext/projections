@@ -585,11 +585,11 @@ test('tokens Nest names at random on every boot keep the same IDs, and each dyna
   )
 })
 
-test("a mixin's ID is never another token's in a module that registers it", async t => {
+test("a mixin's ID is never another token's in a module that registers it, nor its dependencies' IDs", async t => {
   // Two mixins declared as Holder, first registered apart, then together beside an ordinary class named Holder.
   const root = await revision(t, {
     files: {
-      'src/holders.module.ts': `import { Injectable, Module, mixin } from '@nestjs/common';
+      'src/holders.module.ts': `import { Inject, Injectable, Module, mixin } from '@nestjs/common';
 @Injectable() export class Holder {}
 const holder = () => mixin(class Holder {});
 const first = holder();
@@ -597,7 +597,16 @@ const second = holder();
 @Module({ providers: [first] }) export class AModule {}
 @Module({ providers: [second] }) export class BModule {}
 @Module({ providers: [Holder, first, second] }) export class CModule {}
-@Module({ imports: [AModule, BModule, CModule] }) export class RootModule {}
+// Two more, each registered by its own module only, so they share an ID, and one consumer injects both.
+const third = holder();
+const fourth = holder();
+@Module({ providers: [third], exports: [third] }) export class DModule {}
+@Module({ providers: [fourth], exports: [fourth] }) export class EModule {}
+@Injectable() export class Consumer { constructor(@Inject(third) readonly a: unknown, @Inject(fourth) readonly b: unknown) {} }
+@Module({ imports: [DModule, EModule], providers: [Consumer] }) export class FModule {}
+class Base {}
+@Module({ providers: [mixin(class extends Base {})] }) export class GModule {}
+@Module({ imports: [AModule, BModule, CModule, FModule, GModule] }) export class RootModule {}
 `,
     },
   })
@@ -609,6 +618,15 @@ const second = holder();
   )
   entity(state, 'service:AModule:class:Holder#1')
   entity(state, 'service:BModule:class:Holder#2')
+  assert.deepEqual(
+    edges(state, 'dependsOn', 'implementation:FModule:class:Consumer').map(edge => [edge.id, edge.to]),
+    [
+      ['implementation:FModule:class:Consumer:dependsOn:constructor:class:Holder', 'service:DModule:class:Holder'],
+      ['implementation:FModule:class:Consumer:dependsOn:constructor:class:Holder#2', 'service:EModule:class:Holder'],
+    ],
+  )
+  // An anonymous mixin that extends a class has no declared name.
+  assert.equal(entity(state, 'service:GModule:class:<mixin>').label, '<mixin>')
 })
 
 /** Libraries installed in the checkout whose modules provide classes named like the fixture application's own. */

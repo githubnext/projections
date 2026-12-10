@@ -12,8 +12,8 @@ const RANDOM_NAME = /^[\da-f]{21}$/u
  * unnamed configuration factory's token `CONFIGURATION(<uuid>)`).
  */
 const RANDOM_PART = /(?<![\da-z])(?:[\da-f]{21}|[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12})(?![\da-z])/gu
-/** The name a class was declared with, from its source text (`class QueueOptionsHolder {`). */
-const DECLARED_CLASS = /^class\s+([\p{ID_Start}$_][\p{ID_Continue}$\u200C\u200D]*)/u
+/** The name a class was declared with, from its source text (`class QueueOptionsHolder {`; none in `class extends Base {`). */
+const DECLARED_CLASS = /^class\s+(?!extends(?![\p{ID_Continue}$\u200C\u200D]))([\p{ID_Start}$_][\p{ID_Continue}$\u200C\u200D]*)/u
 
 /** Whether a token is a class `mixin()` renamed at random. */
 export function isMixin(token: unknown): token is (...args: never[]) => unknown {

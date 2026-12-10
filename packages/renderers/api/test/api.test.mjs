@@ -522,6 +522,30 @@ test('qualified names fall back to the decoded ID where two declarations would s
   assert.equal(readableId('a%3Ab%3A%253Ac'), 'a:b::c')
 })
 
+test('a name a part spells that another declaration already has is told apart too', () => {
+  const method = (id, label, ...types) => ({
+    ...declaration(id, `${label}()`),
+    label,
+    data: {
+      signature: `${label}()`,
+      contract: {signatures: [{parameters: types.map((text, index) => ({name: `p${index}`, type: {text}})), returns: {text: 'void'}}]},
+    },
+  })
+  // Two `use`s told apart by their parameters, one becoming `use(String)`, beside a declaration named `use(String)`.
+  const names = qualifiedNames(
+    api([
+      method('use(A)', 'use', 'System.String'),
+      method('use(B)', 'use', 'System.Int32'),
+      {...declaration('literal', 'use'), label: 'use(String)'},
+    ]),
+  )
+  const spelled = ['use(A)', 'use(B)', 'literal'].map(id => names.get(id))
+  assert.equal(new Set(spelled).size, 3, spelled.join(' / '))
+  assert.equal(names.get('use(B)'), 'use(Int32)')
+  assert.equal(names.get('use(A)'), 'use(System.String)')
+  assert.equal(names.get('literal'), 'use(String)')
+})
+
 test('declarations sharing a name are told apart by what differs: package, then parameters, then ID', () => {
   const contains = (from, to) => ({id: `${from}>${to}`, kind: 'contains', from, to})
   const method = (id, label, ...types) => ({

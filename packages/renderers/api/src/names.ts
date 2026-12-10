@@ -53,27 +53,39 @@ function parameterList(facts: Facts, parts: readonly Part[]): string {
  * The parts each of `ids` needs to be told apart from the others in every revision. `names` gives a declaration's name
  * in each revision with any parts (undefined where it isn't in one). Declarations that share a name in either revision
  * are a group; tried in order, a part is added to a group's declarations only when it tells some of them apart in
- * some revision (fewer share a name), and those still sharing one go on with the parts after it.
+ * some revision (fewer share a name), and those still sharing one go on with the parts after it. A name a part spells
+ * can be one another declaration already has (`use(String)` for one of two `use`s, beside a `use(String)` of its
+ * own), so the names are checked again across all of them, and any that now share one are told apart the same way,
+ * until none do or no part tells them apart. Each round adds parts, never takes one away, so it ends.
  */
 export function partsApart(
   ids: readonly string[],
   names: (id: string, parts: readonly Part[]) => readonly (string | undefined)[],
 ): Map<string, Part[]> {
-  const chosen = new Map<string, Part[]>()
-  const settle = (group: readonly string[], parts: readonly Part[], from: number): void => {
-    const shared = sharing(group, id => names(id, parts))
+  const chosen = new Map<string, Part[]>(ids.map(id => [id, []]))
+  const current = (id: string) => names(id, chosen.get(id) ?? [])
+  // A declaration's parts with `part` added, unless it has it already.
+  const adding = (id: string, part: Part): Part[] => {
+    const own = chosen.get(id) ?? []
+    return own.includes(part) ? own : [...own, part]
+  }
+  const settle = (group: readonly string[], from: number): boolean => {
+    const shared = sharing(group, current)
     for (const [index, part] of PARTS.entries()) {
       if (index < from) continue
-      const tried = [...parts, part]
       // A part that tells none of them apart in any revision is skipped.
-      if (sharing(group, id => names(id, tried)) >= shared) continue
-      for (const id of group) chosen.set(id, tried)
-      for (const still of collisions(group, id => names(id, tried))) settle(still, tried, index + 1)
-      return
+      if (sharing(group, id => names(id, adding(id, part))) >= shared) continue
+      for (const id of group) chosen.set(id, adding(id, part))
+      for (const still of collisions(group, current)) settle(still, index + 1)
+      return true
     }
+    return false
   }
-  for (const id of ids) chosen.set(id, [])
-  for (const group of collisions(ids, id => names(id, []))) settle(group, [], 0)
+  for (let clashes = collisions(ids, current); clashes.length; clashes = collisions(ids, current)) {
+    // Not `some`: every group is settled each round, not only the first that a part tells apart.
+    const settled = clashes.map(group => settle(group, 0))
+    if (!settled.includes(true)) break
+  }
   return chosen
 }
 

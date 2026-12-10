@@ -49,7 +49,7 @@ internal static partial class Composition
             case var any when anyKey is not null && ReferenceEquals(any, anyKey): return "KeyedService.AnyKey";
             case Type type: return $"typeof({TypeLabel(type)})";
             case string text: return JsonSerializer.Serialize(text, KeyJson);
-            case char character: return character is '\'' or '\\' ? $"'\\{character}'" : $"'{character}'";
+            case char character: return $"'{CharEscape(character)}'";
             case bool flag: return flag ? "true" : "false";
             case Enum value: return EnumLabel(value);
             case IFormattable scalar when key.GetType().IsPrimitive || key is decimal or Guid: return scalar.ToString(null, CultureInfo.InvariantCulture);
@@ -68,12 +68,49 @@ internal static partial class Composition
             : string.Join(" | ", names.Split(", ").Select(name => $"{type}.{name}"));
     }
 
-    /// <summary>A type by its short name, with its generic arguments: `Gateway`, `IRepository&lt;Order&gt;`.</summary>
+    /// <summary>
+    /// A type by its short name, with its generic arguments and its element's: `Gateway`,
+    /// `IRepository&lt;Order&gt;`, `List&lt;int&gt;[]`, `IRepository&lt;&gt;` for an open generic.
+    /// </summary>
     private static string TypeLabel(Type type)
     {
+        if (type.IsArray) return $"{TypeLabel(type.GetElementType()!)}[{new string(',', type.GetArrayRank() - 1)}]";
+        if (type.HasElementType) return TypeLabel(type.GetElementType()!) + (type.IsByRef ? "&" : "*");
+        if (Keywords.TryGetValue(type, out var keyword)) return keyword;
         var name = type.Name.Split('`')[0];
-        return type.IsGenericType ? $"{name}<{string.Join(", ", type.GetGenericArguments().Select(TypeLabel))}>" : name;
+        if (!type.IsGenericType) return name;
+        var arguments = type.GetGenericArguments();
+        return type.IsGenericTypeDefinition
+            ? $"{name}<{new string(',', arguments.Length - 1)}>"
+            : $"{name}<{string.Join(", ", arguments.Select(TypeLabel))}>";
     }
+
+    /// <summary>The built-in types C# names by keyword.</summary>
+    private static readonly Dictionary<Type, string> Keywords = new()
+    {
+        [typeof(bool)] = "bool", [typeof(byte)] = "byte", [typeof(sbyte)] = "sbyte", [typeof(char)] = "char",
+        [typeof(short)] = "short", [typeof(ushort)] = "ushort", [typeof(int)] = "int", [typeof(uint)] = "uint",
+        [typeof(long)] = "long", [typeof(ulong)] = "ulong", [typeof(float)] = "float", [typeof(double)] = "double",
+        [typeof(decimal)] = "decimal", [typeof(string)] = "string", [typeof(object)] = "object",
+    };
+
+    /// <summary>A character as a C# character literal writes it: quotes, backslashes and unprintable ones escaped.</summary>
+    private static string CharEscape(char character) => character switch
+    {
+        '\'' => "\\'",
+        '\\' => "\\\\",
+        '\0' => "\\0",
+        '\a' => "\\a",
+        '\b' => "\\b",
+        '\f' => "\\f",
+        '\n' => "\\n",
+        '\r' => "\\r",
+        '\t' => "\\t",
+        '\v' => "\\v",
+        _ when char.IsControl(character) || char.IsSurrogate(character) || char.GetUnicodeCategory(character)
+            is UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator or UnicodeCategory.Format => $"\\u{(int)character:x4}",
+        _ => character.ToString(),
+    };
 
     /// <summary>Every instance field of a composite key, its base types' included.</summary>
     private static IEnumerable<FieldInfo> KeyFields(object key)

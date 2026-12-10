@@ -87,6 +87,9 @@ public static class Composition
         services.AddKeyedSingleton<IMessage, Message>(new Route("y,Name=System.Private.CoreLib:System.String:z", "x"));
         services.AddKeyedSingleton<IMessage, OtherMessage>(new OpaqueKey());
         services.AddKeyedSingleton<IMessage, OtherMessage>(new OpaqueKey());
+        // Keys whose C# form escapes a character, or names an array of a closed generic type.
+        services.AddKeyedSingleton<IMessage, Message>('\n');
+        services.AddKeyedSingleton<IMessage, Message>(typeof(System.Collections.Generic.List<int>[]));
         services.AddKeyedSingleton<IMessage, Message>(new CaseInsensitiveRoute("orders"));
         services.AddSingleton<IMessage>(_ => throw new InvalidOperationException("Do not instantiate factories"));
         services.AddSingleton(new Message());

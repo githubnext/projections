@@ -37,6 +37,23 @@ export function uncalled(): string {
 }
 `
 
+/** A module with comments, types and a class whose fields V8 initializes in functions of its own. */
+const classy = `// A comment, and a type: neither compiles to code.
+export type Kind = 'a' | 'b'
+
+export class Never {
+  field: number = 1
+  static count = 0
+  method(): Kind {
+    return 'a'
+  }
+}
+
+export function direct(): number {
+  return 1
+}
+`
+
 /** A workspace whose test build (with source maps, as the renderers' tsconfig.test.json writes it) one test ran. */
 function measuredWorkspace(): {root: string; recording: string} {
   const root = mkdtempSync(join(tmpdir(), 'tools-coverage-'))
@@ -47,6 +64,9 @@ function measuredWorkspace(): {root: string; recording: string} {
   writeFileSync(join(lib, 'src/used.ts'), used)
   writeFileSync(join(lib, 'src/unused.ts'), 'export function unused(): number {\n  return 1\n}\n')
   writeFileSync(join(lib, 'src/types.ts'), 'export interface Only {\n  types: true\n}\n')
+  // One loaded directly as TypeScript (no build, no source map), the same module unloaded.
+  writeFileSync(join(lib, 'src/direct.ts'), classy)
+  writeFileSync(join(lib, 'src/unloaded-class.ts'), classy)
   const built = ts.transpileModule(used, {
     fileName: 'used.ts',
     compilerOptions: {target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext, sourceMap: true},
@@ -56,7 +76,10 @@ function measuredWorkspace(): {root: string; recording: string} {
   assert.match(map, /"sources":\["\.\.\/\.\.\/\.\.\/src\/used\.ts"\]/u)
   writeFileSync(join(out, 'used.js'), built.outputText.replace(/\/\/# sourceMappingURL=.*$/mu, '//# sourceMappingURL=used.js.map'))
   writeFileSync(join(out, 'used.js.map'), map)
-  writeFileSync(join(lib, 'run.mjs'), "import {called} from './node_modules/.cache/test/used.js'\ncalled({size: 2})\n")
+  writeFileSync(
+    join(lib, 'run.mjs'),
+    "import {called} from './node_modules/.cache/test/used.js'\nimport {direct} from './src/direct.ts'\ncalled({size: 2})\ndirect()\n",
+  )
   const recording = join(root, 'recording')
   const ran = spawnSync(process.execPath, ['run.mjs'], {cwd: lib, env: {...process.env, NODE_V8_COVERAGE: recording}})
   assert.equal(ran.status, 0, ran.stderr.toString())
@@ -75,12 +98,21 @@ test('coverage: maps what ran back to src/, counts unloaded files as uncovered a
   // unused.ts, which nothing loaded: all of it uncovered.
   assert.deepEqual(file('unused.ts')?.functions, {covered: 0, total: 1, pct: 0})
   assert.equal(file('unused.ts')?.lines.covered, 0)
-  assert.equal(result.unloaded, 2)
-  assert.equal(result.files, 3)
+  assert.equal(result.unloaded, 3)
+  assert.equal(result.files, 5)
   assert.equal(result.lcov, 'coverage/lib/lcov.info')
   // types.ts emits no code: nothing to cover.
   const lcov = readFileSync(join(root, result.lcov), 'utf8')
-  assert.match(lcov, /^SF:lib\/src\/used\.ts$/mu)
-  assert.match(lcov, /^SF:lib\/src\/types\.ts\nFNF:0\nFNH:0\nLF:0\n/mu)
-  assert.match(coverageTable([result]), /^\| lib \| [\d.]+% \(\d+\/\d+\) \| [\d.]+% .* \| 33\.3% \(1\/3\) \| 3 \| 2 \|$/mu)
+  // lcov names files relative to the repository, with the platform's separator.
+  assert.match(lcov, /^SF:lib[\\/]src[\\/]used\.ts\r?$/mu)
+  assert.match(lcov, /^SF:lib[\\/]src[\\/]types\.ts\r?\nFNF:0\r?\nFNH:0\r?\nLF:0\r?\n/mu)
+  // Loaded without a source map or not at all, a module counts the same lines and functions: the class's field
+  // initializers, its method and the function, not the comment or the type.
+  const loaded = file('direct.ts')
+  const unloaded = file('unloaded-class.ts')
+  assert.deepEqual(loaded?.functions, {covered: 2, total: 4, pct: 50})
+  assert.deepEqual(unloaded?.functions, {covered: 0, total: 4, pct: 0})
+  assert.equal(loaded.lines.total, unloaded.lines.total)
+  assert.ok(loaded.lines.total < classy.split('\n').length - 4)
+  assert.match(coverageTable([result]), /^\| lib \| [\d.]+% \(\d+\/\d+\) \| [\d.]+% .* \| 27\.3% \(3\/11\) \| 5 \| 3 \|$/mu)
 })

@@ -1,8 +1,8 @@
 // `tools test --coverage`: line, branch and function coverage of a workspace's Node tests. Every Node process the tests
 // start records V8's own block coverage (NODE_V8_COVERAGE names where); this merges what the processes recorded, maps it
 // back to the workspace's src/ through the source maps its builds write, counts the source files no test loaded as
-// uncovered, and writes istanbul's lcov and HTML reports under coverage/ (git ignores it). A line counts only when
-// the build emitted code for it: blank lines, comments, types and imports of types are neither covered nor uncovered.
+// uncovered, and writes istanbul's lcov and HTML reports under coverage/ (git ignores it). A line counts only when it
+// compiles to code: blank lines, comments, types and imports of types are neither covered nor uncovered.
 import {mergeProcessCovs, type ProcessCov} from '@bcoe/v8-coverage'
 import {eachMapping, encodedMap, TraceMap} from '@jridgewell/trace-mapping'
 import libCoverage from 'istanbul-lib-coverage'
@@ -84,12 +84,15 @@ function recorded(directory: string, workspace: string): ProcessCov[] {
     })
 }
 
-/** A function's name as V8 infers it: its own, or the binding or property it is assigned to; '' for a callback. */
+/** A function's name as V8 reports it: its own, its class's for a constructor, or the binding it is assigned to. */
 function functionName(node: ts.Node): string {
   const named = node as ts.Node & {name?: ts.Node}
-  if (named.name && (ts.isIdentifier(named.name) || ts.isPrivateIdentifier(named.name))) return named.name.text
-  if (ts.isConstructorDeclaration(node)) return 'constructor'
+  const own = named.name && (ts.isIdentifier(named.name) || ts.isPrivateIdentifier(named.name)) ? named.name.text : undefined
+  if (own !== undefined && ts.isGetAccessorDeclaration(node)) return `get ${own}`
+  if (own !== undefined && ts.isSetAccessorDeclaration(node)) return `set ${own}`
+  if (own !== undefined) return own
   const parent = node.parent
+  if (ts.isConstructorDeclaration(node)) return ts.isClassLike(parent) && parent.name ? parent.name.text : ''
   if (
     (ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent) || ts.isPropertyDeclaration(parent)) &&
     ts.isIdentifier(parent.name)
@@ -99,50 +102,86 @@ function functionName(node: ts.Node): string {
   return ''
 }
 
+const isStatic = (member: ts.ClassElement) =>
+  ts.isClassStaticBlockDeclaration(member) ||
+  (ts.canHaveModifiers(member) && (ts.getModifiers(member) ?? []).some(modifier => modifier.kind === ts.SyntaxKind.StaticKeyword))
+
+/**
+ * The functions V8 synthesizes for a class's fields: one initializing the instance fields, run by each construction,
+ * and one for the static fields and blocks, run as the class is defined. Each spans the members it runs.
+ */
+function initializers(node: ts.ClassLikeDeclaration, file: ts.SourceFile): {name: string; start: number; end: number}[] {
+  const fields = node.members.filter(member => ts.isPropertyDeclaration(member) || ts.isClassStaticBlockDeclaration(member))
+  return [
+    {name: '<instance_members_initializer>', members: fields.filter(member => !isStatic(member))},
+    {name: '<static_initializer>', members: fields.filter(isStatic)},
+  ].flatMap(({name, members}) => {
+    const [first] = members
+    const last = members.at(-1)
+    return first && last ? [{name, start: first.getStart(file), end: last.end}] : []
+  })
+}
+
 /**
  * The blocks V8 would record for a module loaded but never run: the module and each function in it, none executed. The
  * same shape as a loaded file's uncalled functions, so a file no test loads counts its functions as a loaded one would.
  */
 function unexecuted(code: string): Profiler.FunctionCoverage[] {
   const file = ts.createSourceFile('module.js', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
-  const blocks: Profiler.FunctionCoverage[] = [
-    {functionName: '', isBlockCoverage: true, ranges: [{startOffset: 0, endOffset: code.length, count: 0}]},
-  ]
+  const block = (name: string, startOffset: number, endOffset: number): Profiler.FunctionCoverage => ({
+    functionName: name,
+    isBlockCoverage: true,
+    ranges: [{startOffset, endOffset, count: 0}],
+  })
+  const blocks = [block('', 0, code.length)]
   const visit = (node: ts.Node) => {
-    if (ts.isFunctionLike(node) && 'body' in node && node.body) {
-      blocks.push({
-        functionName: functionName(node),
-        isBlockCoverage: true,
-        ranges: [{startOffset: node.getStart(file), endOffset: node.end, count: 0}],
-      })
+    if (ts.isClassLike(node)) {
+      for (const {name, start, end} of initializers(node, file)) blocks.push(block(name, start, end))
     }
+    if (ts.isFunctionLike(node) && 'body' in node && node.body) blocks.push(block(functionName(node), node.getStart(file), node.end))
     ts.forEachChild(node, visit)
   }
   visit(file)
   return blocks
 }
 
-/** A source file no test loaded: transpiled as the build would, with every line, branch and function uncovered. */
-async function uncovered(path: string, executable: Executable): Promise<libCoverage.CoverageMapData> {
+/** A source file transpiled as the builds do, with its source map naming it by its own file name. */
+interface Transpiled {
+  original: string
+  code: string
+  map: TraceMap
+}
+
+function transpile(path: string): Transpiled {
   const original = readFileSync(path, 'utf8')
-  // Named as the source beside it, so the source map the transpiler writes names the source.
   const output = ts.transpileModule(original, {
     fileName: basename(path),
-    compilerOptions: {
-      target: ts.ScriptTarget.ES2023,
-      module: ts.ModuleKind.ESNext,
-      jsx: ts.JsxEmit.ReactJSX,
-      sourceMap: true,
-    },
+    compilerOptions: {target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX, sourceMap: true},
   })
-  // Named relative to the script beside the source, so the map resolves to the source's own path.
   if (output.sourceMapText === undefined) throw new Error(`TypeScript wrote no source map for ${path}`)
+  return {original, code: output.outputText, map: new TraceMap(output.sourceMapText)}
+}
+
+/** The lines of a source file its compiled code maps back to: none for a module of types alone. */
+function executableLines(transpiled: Transpiled): Set<number> {
+  const lines = new Set<number>()
+  eachMapping(transpiled.map, mapping => {
+    if (mapping.source !== null) lines.add(mapping.originalLine)
+  })
+  return lines
+}
+
+/** A source file no test loaded: every line, branch and function of its compiled code uncovered. */
+async function uncovered(path: string, transpiled: Transpiled): Promise<libCoverage.CoverageMapData> {
+  // The script beside the source, so the source map's file name resolves to the source's own path.
   const script = join(dirname(path), `${basename(path, extname(path))}.coverage.js`)
-  const map = new TraceMap(output.sourceMapText, script)
-  addMapped(executable, map)
-  const converter = v8ToIstanbul(script, 0, {source: output.outputText, originalSource: original, sourceMap: {sourcemap: encodedMap(map)}})
+  const converter = v8ToIstanbul(script, 0, {
+    source: transpiled.code,
+    originalSource: transpiled.original,
+    sourceMap: {sourcemap: encodedMap(transpiled.map)},
+  })
   await converter.load()
-  converter.applyCoverage(unexecuted(output.outputText))
+  converter.applyCoverage(unexecuted(transpiled.code))
   const data = converter.toIstanbul()
   converter.destroy()
   // v8-to-istanbul counts a line no block covers as run (a loaded module's comments and declarations); none of this ran.
@@ -154,36 +193,14 @@ async function uncovered(path: string, executable: Executable): Promise<libCover
   return data
 }
 
-/** The source lines each source file's emitted code maps back to, by absolute path. */
-type Executable = Map<string, Set<number>>
-
-function addMapped(executable: Executable, map: TraceMap) {
-  // A source the code maps nothing back to, such as a module of types alone, has no executable lines.
-  for (const source of map.resolvedSources) if (!executable.has(source)) executable.set(source, new Set())
-  eachMapping(map, mapping => {
-    if (mapping.source === null) return
-    const lines = executable.get(mapping.source) ?? new Set<number>()
-    lines.add(mapping.originalLine)
-    executable.set(mapping.source, lines)
-  })
-}
-
-const MAPPING_URL = /\/\/# sourceMappingURL=(\S+)\s*$/u
-
-/** The source map a built script names, when it names a file beside it. */
-function scriptMap(script: string): TraceMap | undefined {
-  const url = MAPPING_URL.exec(readFileSync(script, 'utf8'))?.[1]
-  if (url === undefined || url.startsWith('data:')) return undefined
-  const path = resolve(dirname(script), url)
-  return existsSync(path) ? new TraceMap(readFileSync(path, 'utf8'), path) : undefined
-}
-
-/** Keeps only the lines (v8-to-istanbul's statements, one a line) the build emitted code for. */
-function executableOnly(data: libCoverage.CoverageMapData, executable: Executable) {
+/**
+ * Keeps only the lines (v8-to-istanbul's statements, one a line) that compile to code, so a file's denominator is the
+ * same whether a test loaded it through a build's source map, loaded it directly or never loaded it.
+ */
+function executableOnly(data: libCoverage.CoverageMapData, lines: (path: string) => Set<number>) {
   for (const [path, file] of Object.entries(data)) {
-    const lines = executable.get(path)
-    if (!lines) continue
-    const kept = new Set(Object.keys(file.statementMap).filter(key => lines.has(file.statementMap[key]?.start.line ?? 0)))
+    const executable = lines(path)
+    const kept = new Set(Object.keys(file.statementMap).filter(key => executable.has(file.statementMap[key]?.start.line ?? 0)))
     file.statementMap = Object.fromEntries(Object.entries(file.statementMap).filter(([key]) => kept.has(key)))
     file.s = Object.fromEntries(Object.entries(file.s).filter(([key]) => kept.has(key)))
   }
@@ -201,25 +218,30 @@ export async function measure(root: string, workspace: string, directory: string
   const real = realpathSync(resolve(root, workspace))
   const src = join(real, 'src')
   const map = libCoverage.createCoverageMap({})
-  const executable: Executable = new Map()
+  const transpiled = new Map<string, Transpiled>()
+  const compiled = (path: string) => {
+    const known = transpiled.get(path)
+    if (known) return known
+    const made = transpile(path)
+    transpiled.set(path, made)
+    return made
+  }
+  const lines = (path: string) => executableLines(compiled(path))
   const merged = mergeProcessCovs(recorded(directory, real))
   for (const script of merged.result) {
-    const path = fileURLToPath(script.url)
-    const sourceMap = scriptMap(path)
-    if (sourceMap) addMapped(executable, sourceMap)
-    const converter = v8ToIstanbul(path, 0, undefined, file => !inside(src, file))
+    const converter = v8ToIstanbul(fileURLToPath(script.url), 0, undefined, file => !inside(src, file))
     await converter.load()
     converter.applyCoverage(script.functions)
     const data = converter.toIstanbul()
     converter.destroy()
-    executableOnly(data, executable)
+    executableOnly(data, lines)
     map.merge(data)
   }
   const loaded = new Set(map.files())
   const unloaded = sources(src).filter(path => !loaded.has(path))
   for (const path of unloaded) {
-    const data = await uncovered(path, executable)
-    executableOnly(data, executable)
+    const data = await uncovered(path, compiled(path))
+    executableOnly(data, lines)
     map.merge(data)
   }
 

@@ -1,10 +1,9 @@
 // Raw data as a key-value list (`Fields`, `Field`): `Facts` whose keys, and by default values, are code.
 import {use, useLayoutEffect, useRef, useState, type ReactNode, type RefObject} from 'react'
-import {identifierAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import {Identifier} from './components.js'
 import type {TextFont} from './type.js'
 import {codeValue, DeclaredValueFontContext, ValueFontContext} from './value-font.js'
-import {declaredFont} from '@githubnext/projections-renderer-sdk/presentation'
+import {declaredFont, identifierAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 
 const hasContent = (value: ReactNode) => value !== undefined && value !== null && value !== false && value !== ''
 

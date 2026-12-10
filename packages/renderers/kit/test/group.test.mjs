@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {createElement} from 'react'
+import {createElement, Fragment} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {Group} from '../dist/react.js'
 import {plain} from './markup.mjs'
@@ -97,6 +97,13 @@ test("a padded group insets its body by the band's inset; a flush one runs the r
   // Words alone have no box for CSS to set in, so the group gives them its padded body, unless it is flush.
   assert.match(html({title: 'Ledger'}, 'GET /v1/orders'), /<\/header><div class="pk-group-body">GET \/v1\/orders<\/div><\/section>$/u)
   assert.match(html({title: 'Ledger', flush: true}, 'GET /v1/orders'), /<\/header>GET \/v1\/orders<\/section>$/u)
+  // So do words interpolated beside a value, or in a fragment, which arrive as arrays.
+  const count = renderToStaticMarkup(createElement(Group, {title: 'Count'}, 'Count: ', 3))
+  assert.match(count, /<\/header><div class="pk-group-body">Count: 3<\/div><\/section>$/u)
+  const fragment = renderToStaticMarkup(
+    createElement(Group, {title: 'Note'}, createElement(Fragment, null, 'held ', createElement('code', null, 'v2'))),
+  )
+  assert.match(fragment, /<\/header><div class="pk-group-body">held <code>v2<\/code><\/div><\/section>$/u)
   const css = readFileSync(new URL('../styles/layout.css', import.meta.url), 'utf8')
   assert.match(
     css,

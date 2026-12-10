@@ -53,9 +53,11 @@ export function mergedEdges(root: Element = document.body): CoveredFrame[] {
       // A band across the frame (a fold, a row) runs edge to edge by design: only its sides meet the frame's.
       const band = sides.every(edge => gap(edge) < mergedEdgeReach)
       const spans = (['top', 'bottom'] as const).every(edge => gap(edge) < mergedEdgeReach)
+      // A box beside the frame's bottom, across it: one wholly to one side (scrolled out of a scroll box) meets none.
+      const across = at.right > box.left && at.left < box.right
       const side = edged.find(
         edge =>
-          (edge !== 'bottom' || !band) &&
+          (edge !== 'bottom' || (!band && across)) &&
           drawsAgainst(innerStyle, edge, spans) &&
           gap(edge) > -overflowSlack &&
           gap(edge) < mergedEdgeReach,

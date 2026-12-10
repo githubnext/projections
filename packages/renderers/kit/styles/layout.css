@@ -136,6 +136,19 @@
   > :not(.pk-entity-card, .pk-group, .pk-table-frame, .pk-fold, .pk-card-grid, .pk-group-body):last-child {
   margin-bottom: var(--projections-space-3);
 }
+/*
+ * Inline content straight in the body (words in `Text` or `Code`, an inline `ValueList`) is a block there: an inline
+ * box's margins set in neither its lines after the first nor anything above and below it. In a stack it is a flex item,
+ * a block already. Text nodes of the body's own are `Group`'s to wrap (`GroupBody`).
+ */
+.pk
+  .pk-group:not(.pk-group-flush)
+  > :is(a, abbr, b, cite, code, em, i, kbd, mark, q, s, samp, small, span, strong, sub, sup, time, u, var) {
+  display: block;
+}
+.pk .pk-group:not(.pk-group-flush) > .pk-value-list[data-layout='inline'] {
+  display: block;
+}
 .pk .pk-content-view > .pk-group + .pk-group {
   margin-top: var(--projections-space-3);
 }

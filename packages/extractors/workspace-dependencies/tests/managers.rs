@@ -694,6 +694,47 @@ fn lockfiles_and_workspace_files_with_a_byte_order_mark_read_as_their_managers_r
     );
 }
 
+/// pnpm matches each workspace pattern against manifests, appending `/package.{json,yaml,json5}` to it
+/// (https://github.com/pnpm/pnpm/blob/v10.33.0/fs/find-packages/src/index.ts#L67-L73), so a `dir/**` pattern selects
+/// `dir` too, as in vite's `playground/**` and `packages/**/__tests__/**`.
+#[test]
+fn pnpm_selects_the_directory_a_globstar_pattern_starts_at() {
+    let root = Scratch::new(
+        "globstar-base",
+        &[
+            ("package.json", r#"{"name":"root","packageManager":"pnpm@10.0.0"}"#),
+            (
+                "pnpm-workspace.yaml",
+                "packages:\n  - packages/*\n  - playground/**\n  - packages/**/__tests__/**\n  - '!packages/vite/src/__tests__/fixtures/**'\n",
+            ),
+            ("packages/vite/package.json", r#"{"name":"vite"}"#),
+            ("packages/vite/src/__tests__/package.json", r#"{"name":"unit"}"#),
+            ("packages/vite/src/__tests__/fixtures/package.json", r#"{"name":"excluded"}"#),
+            ("packages/vite/src/__tests__/fixtures/a/package.json", r#"{"name":"excluded-a"}"#),
+            ("playground/package.json", r#"{"name":"playground"}"#),
+            ("playground/alias/package.json", r#"{"name":"alias"}"#),
+        ],
+    );
+    let extraction = extract(&root.0, json!({})).unwrap();
+    let paths: BTreeSet<&str> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"] == "package")
+        .filter_map(|e| e["data"]["path"].as_str())
+        .collect();
+    assert_eq!(
+        paths,
+        BTreeSet::from([
+            ".",
+            "packages/vite",
+            "packages/vite/src/__tests__",
+            "playground",
+            "playground/alias"
+        ])
+    );
+}
+
 /// A member's identity is its place in the workspace, so another member taking its name (a rename onto it, or a copy
 /// pnpm accepts), or the root's, leaves every other package's entity and relationship IDs as they were.
 #[test]

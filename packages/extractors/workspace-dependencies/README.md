@@ -51,7 +51,13 @@ Workspace patterns select directories containing a `package.json`, never inside
 excludes directories, except under **Yarn classic, which ignores negated
 patterns** (as `yarn workspaces info` shows), so the extractor keeps those
 packages and records the ignored patterns in `metadata.ignoredPatterns`.
-Character classes and extended globs are rejected rather than approximated.
+Character classes and extended globs are rejected rather than approximated. A
+pattern is matched against the member's manifest, as
+[pnpm does](https://github.com/pnpm/pnpm/blob/v10.33.0/fs/find-packages/src/index.ts#L67-L73),
+so `**` matches no directories as well as any: `dir/**` selects `dir` itself
+when it has a `package.json`, as npm, pnpm, Yarn classic and Bun list it. Yarn
+Berry leaves out the directory a pattern's wildcards start from (`dir` in
+`dir/**`, but not `a/x/b` in `a/**/b/**`), as `yarn workspaces list` shows.
 
 Lockfiles are parsed, not resolved by running the package manager: its read-only
 commands either need an installed `node_modules` (`yarn list`, `pnpm list`), may

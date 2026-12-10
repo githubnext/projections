@@ -76,7 +76,7 @@ pub(crate) fn selection(
             None => vec![],
         },
     };
-    patterns::Selection::new(&declared, manager != Manager::YarnClassic)
+    patterns::Selection::new(&declared, manager)
 }
 
 fn pnpm_patterns(read_text: &dyn Fn(&str) -> Result<Option<String>>) -> Result<Vec<String>> {

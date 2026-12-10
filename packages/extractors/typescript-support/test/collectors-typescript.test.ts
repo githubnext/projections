@@ -2201,6 +2201,27 @@ test('a failure says to generate an ungenerated client or a file imported by pat
     assert.match(error.report?.failure.summary ?? '', /; some modules didn't resolve, so install the repository's dependencies$/u)
     return true
   })
+  // A handwritten JavaScript module without declarations resolved: it needs declarations, not generating.
+  context.input.projection.definition.inputs = {tsconfig: 'tsconfig.json', entrypoints: {'.': 'src/old.ts'}}
+  await writeFile(path.join(context.input.repository.root, 'src/legacy.js'), 'export const legacy = 1\n')
+  await writeFile(path.join(context.input.repository.root, 'src/old.ts'), 'export {legacy} from "./legacy.js";\n')
+  context.files.push('src/legacy.js', 'src/old.ts')
+  await assert.rejects(collectTypeScript(context), (error: HelperFailure) => {
+    assert.match(error.report?.failure.summary ?? '', /; modules resolved to JavaScript without type declarations, so /u, error.message)
+    assert.doesNotMatch(error.report?.failure.summary ?? '', /generate|install the repository's dependencies/u)
+    return true
+  })
+  // Once the client is generated, a name it doesn't export is the source's mistake, which no generating fixes.
+  await mkdir(path.join(context.input.repository.root, 'node_modules/.prisma/client'), {recursive: true})
+  await writeFile(
+    path.join(context.input.repository.root, 'node_modules/.prisma/client/default.d.ts'),
+    'export declare class PrismaClien {}',
+  )
+  context.input.projection.definition.inputs = {tsconfig: 'tsconfig.json', entrypoints: {'.': 'src/index.ts'}}
+  await assert.rejects(collectTypeScript(context), (error: HelperFailure) => {
+    assert.doesNotMatch(error.report?.failure.summary ?? '', /Prisma client isn't generated/u)
+    return true
+  })
 })
 test('a namespace that declares types alone is its exports, its imports through an alias and its own types resolving', async t => {
   // An interface extends another namespace's through an import alias (Hono's JSX), and an unexported member that an

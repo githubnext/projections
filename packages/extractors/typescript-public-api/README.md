@@ -61,10 +61,11 @@ package. Without entry points, every file the tsconfig includes is checked. An
 error in an entry point or a file declaring the public API, or an unresolved
 type in a signature, fails extraction and suggests `inputs.entrypoints`. When
 modules don't resolve, the failure says what they need: an install for a package
-that isn't installed, a generating step for a generated client
-(`prisma generate` for `@prisma/client`), and a step that generates or builds a
-file the sources import by path. The failure names each unresolved type and the
-file and line that write it, since TypeScript reports no error for one in a
+that isn't installed, a generating step for a generated client none of whose
+generated output was loaded (`prisma generate` for `@prisma/client`), a step
+that generates or builds a file the sources import by path, and declarations for
+a JavaScript module that has none. The failure names each unresolved type and
+the file and line that write it, since TypeScript reports no error for one in a
 declaration file it skips under `skipLibCheck`. A type is unresolved when the
 checker can't resolve its name or module; without `noImplicitAny`, a name
 imported from a module that resolves to JavaScript without declarations is

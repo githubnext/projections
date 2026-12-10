@@ -212,12 +212,12 @@ function unresolvedText(root: string, items: readonly Unresolved[]): string {
 }
 
 /**
- * Why analysis failed: `errors`, with what to do about them; `scoped` when entry points limit the program; the
+ * Why analysis failed: `errors` of `programs`, with what to do about them; `scoped` when entry points limit the program; the
  * types the public API uses that didn't resolve, which TypeScript may not report (it doesn't check a declaration file
  * under `skipLibCheck`); and, of `errors`, those that fail the API (`fatal`, all of them unless given).
  */
 export function analysisFailure(
-  root: string,
+  {root, programs}: {root: string; programs: readonly ts.Program[]},
   errors: readonly ts.Diagnostic[],
   scoped: boolean,
   unresolvedTypes: readonly Unresolved[] = [],
@@ -226,7 +226,7 @@ export function analysisFailure(
   // Without entry points the program is everything the tsconfig includes, so its tests and scripts fail it too.
   const guidance = [
     'Public API collection requires resolved dependencies and valid types.',
-    ...missingModules(errors).map(({because, action}) => `${because.charAt(0).toUpperCase()}${because.slice(1)}: ${action}.`),
+    ...missingModules(errors, programs).map(({because, action}) => `${because.charAt(0).toUpperCase()}${because.slice(1)}: ${action}.`),
     ...(unresolvedTypes.length
       ? [
           `Types the public API uses didn't resolve: ${unresolvedText(root, unresolvedTypes)}. Install the dependencies that declare them, or fix the names; TypeScript reports no error for them in a declaration file it skips under \`skipLibCheck\`.`,
@@ -240,7 +240,7 @@ export function analysisFailure(
   ].join(' ')
   return new ExtractorFailure(
     // The summary and first error are of what fails the API (`fatal`), not errors elsewhere listed beside them.
-    failureSummary(fatal.length, missingModules(fatal), unresolvedTypes.length),
+    failureSummary(fatal.length, missingModules(fatal, programs), unresolvedTypes.length),
     firstError(root, fatal, unresolvedTypes),
     `TypeScript analysis failed. Fix the project or select \`inputs.tsconfig\` or \`inputs.entrypoints\`. ${guidance}\n${diagnosticText(root, errors)}`,
   )

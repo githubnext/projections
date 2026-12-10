@@ -98,8 +98,10 @@ comparison reads has it, however long your working tree has. Declare a prepare
 step that generates it; the need names the package's script that does, when it
 has one. Without that step, the extraction's failure says so instead of saying
 to install dependencies: it names the generating step for a known generated
-client (`prisma generate` for `@prisma/client`), and a prepare step for a module
-the sources import by path that's missing.
+client whose generated output isn't there (`prisma generate` for
+`@prisma/client`), and a prepare step for a module the sources import by path
+that's missing. A JavaScript module without type declarations needs those
+instead.
 
 Several packages that all extract are proposed together, as one definition
 listing each package's entry points. A package that needs a build or

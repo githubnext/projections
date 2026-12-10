@@ -5,9 +5,10 @@ import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Composition} from './group-page.js'
 
 /**
- * Groups composed from the kit alone, with no CSS of their own: cards stacked in a group's body, and groups stacked in
- * a selectable group's body. Each meets the renderer checks by construction: every item's ring is its own edge, whole
- * over what it holds, and no edge inside a group is drawn against the group's.
+ * Groups composed from the kit alone, with no CSS of their own: cards stacked in a group's body, groups stacked in a
+ * selectable group's body, and bare content (a list, words) straight in one. Each meets the renderer checks by
+ * construction: every item's ring is its own edge, whole over what it holds, no edge inside a group is drawn against
+ * the group's, and no text touches it.
  */
 const kit = fileURLToPath(new URL('../', import.meta.url))
 
@@ -50,6 +51,8 @@ const compositions: Composition[] = [
   'padded-nested',
   'table-then-groups',
   'table-then-direct-groups',
+  'bare-list',
+  'bare-words',
 ]
 
 for (const composition of compositions) {

@@ -13,6 +13,8 @@ import type {TableRow} from '../src/table.js'
 import {DataTable, type DataTableColumn} from '../src/react/data-table.js'
 import {CardGrid, ContentView, EntityCard, Group, Stack} from '../src/react/layout-components.js'
 import {Fold} from '../src/react/fold.js'
+import {ValueList} from '../src/react/facts.js'
+import {Code} from '../src/react/type.js'
 import '../react.css'
 
 export type Composition =
@@ -25,6 +27,8 @@ export type Composition =
   | 'padded-nested'
   | 'table-then-groups'
   | 'table-then-direct-groups'
+  | 'bare-list'
+  | 'bare-words'
 
 declare global {
   var showGroups: (composition: Composition, width: number) => void
@@ -154,6 +158,29 @@ const composed: Record<Composition, () => ReactElement> = {
       title: 'Orders',
       onSelect: select,
       children: [bindingTable(), trailing('Ledger'), trailing('Refunds')],
+    }),
+  // Bare content straight in a group: an inline list of code that wraps at a phone's width, set in from the group's
+  // edge on every line, and words beside code, which the group gives a padded body.
+  'bare-list': () =>
+    h(Group, {
+      id: 'service:Orders',
+      title: 'Orders',
+      onSelect: select,
+      children: h(ValueList, {
+        label: 'Fields',
+        code: true,
+        items: ['createdAt', 'id', 'key', 'lastAccessedAt', 'ref', 'sizeInBytes', 'version', 'workflowName', 'headBranch'].map(name => ({
+          key: name,
+          label: name,
+        })),
+      }),
+    }),
+  'bare-words': () =>
+    h(Group, {
+      id: 'service:Orders',
+      title: 'Orders',
+      onSelect: select,
+      children: ['Serves ', h(Code, {key: 'rpc', children: 'orders.v1.OrderService'}), ' over gRPC and HTTP, behind the gateway'],
     }),
 }
 

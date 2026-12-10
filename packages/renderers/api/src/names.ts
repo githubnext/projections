@@ -99,10 +99,15 @@ function sharing(ids: readonly string[], names: (id: string) => readonly (string
  */
 function collisions(ids: readonly string[], names: (id: string) => readonly (string | undefined)[]): string[][] {
   const root = new Map(ids.map(id => [id, id]))
+  // Every ID passed on the way points at the root after a lookup, so chains across revisions stay short.
   const find = (id: string): string => {
+    const path: string[] = []
     let at = id
-    for (let up = root.get(at); up !== undefined && up !== at; up = root.get(at)) at = up
-    root.set(id, at)
+    for (let up = root.get(at); up !== undefined && up !== at; up = root.get(at)) {
+      path.push(at)
+      at = up
+    }
+    for (const visited of path) root.set(visited, at)
     return at
   }
   const first = new Map<string, string>()

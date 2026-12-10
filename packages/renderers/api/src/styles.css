@@ -97,6 +97,8 @@
 }
 .api-declaration-head .entity-link {
   min-height: 0;
+  /* It shrinks with its column, wrapped or cut, rather than holding the width of its longest unbreakable segment. */
+  min-width: 0;
   flex: 0 1 auto;
 }
 /* A renamed declaration's previous label gives up its room (down to a letter and the arrow) before the current name does. */

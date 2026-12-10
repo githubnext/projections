@@ -335,6 +335,14 @@
   > .pk-relationship-list:last-child:has(> .pk-relationship:last-child > button > .pk-label > :is(div, p, ul, ol, dl, .pk-stack)) {
   margin-bottom: calc(var(--pk-card-inset-block) - var(--projections-space-1));
 }
+/* Above a status footer, which keeps the inset itself, the list gives back that step. */
+.pk
+  .pk-entity-card
+  > .pk-relationship-list:has(+ .pk-entity-card-foot):has(
+    > .pk-relationship:last-child > button > .pk-label > :is(div, p, ul, ol, dl, .pk-stack)
+  ) {
+  margin-bottom: calc(-1 * var(--projections-space-1));
+}
 /* A card with no body ends at its name: the button keeps the inset below it too. */
 .pk .pk-entity-card > .pk-entity-card-select:last-child {
   padding-bottom: var(--pk-card-inset-block);

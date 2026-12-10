@@ -31,3 +31,19 @@ test('dependency-injection/empty: the message fits its stage, which then fits a 
   const stageAgain = again.frame.locator('.di-scroll')
   await expect.poll(() => stageAgain.evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1)
 })
+
+/** The message is never scaled or zoomed: a narrow content-sized frame holds it, and zooming doesn't grow the frame. */
+test('dependency-injection/empty: the message keeps its height in a narrow frame and when zoomed', async ({page}, info) => {
+  test.skip(info.project.name !== 'chromium-mobile', 'A content-sized phone frame; one project runs it.')
+  const stage = await openStage(page, harnessInspector(), {scenario: 'dependency-injection/empty', width: 300})
+  await stage.measure('settle')
+  const scroller = stage.frame.locator('.di-scroll')
+  await expect.poll(() => scroller.evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1)
+  const height = async () => (await stage.iframe.boundingBox())?.height
+  const opened = await height()
+  await stage.action('zoom-in')
+  // A round trip through the renderer: the height it reports with the zoom has reached the host by its next paint.
+  await stage.seek(1)
+  await stage.measure('settle')
+  expect(await height()).toBe(opened)
+})

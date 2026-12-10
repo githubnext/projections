@@ -460,9 +460,11 @@ function TransitionView({
   // Zoomed in, a content-sized stage grows to the drawn scale (see `FitOptions.drawnScale`).
   const [drawnScale, setDrawnScale] = useState(0)
   // With nothing registered at either end there is no composition to zoom or open at the text floor: the stage fits
-  // its message instead, so a content-sized frame takes the message's height, and stays mounted for what comes next.
+  // its message instead, unscaled and unzoomed, so a content-sized frame takes the message's height, and stays mounted
+  // for what comes next.
   const composed = transition.endpoints.units.length > 0
-  const fit = useFitScale(scroller, composed ? bounds : emptyStage, {padding, floor: composed ? floor : 0, drawnScale})
+  const fitting = composed ? {floor, drawnScale} : {floor: 0, drawnScale: 0}
+  const fit = useFitScale(scroller, composed ? bounds : emptyStage, {padding, ...fitting})
   // The padding as drawn (more under a cover once it scrolls): the opening view is placed in it.
   const drawnPadding = useScrolledPadding(padding, drawnScale, fit.scale, {content: bounds.height, view: fit.height})
   // The composition hangs from its root, centred at the top: a view that opens at the text floor opens there, on the

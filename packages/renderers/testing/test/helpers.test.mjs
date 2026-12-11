@@ -161,6 +161,19 @@ test("checks that each read a settled view once share its load, and a read that 
   // and measures it itself.
   assert.equal(viewLoads(shared.loads).length, 3)
   assert.equal(measured.filter(call => call === 'kindLines').length, 3)
+  // A run takes along only the reads of the checks it runs.
+  const focused = fakeDriver(['diff'])
+  const focusedMeasure = focused.driver.measure
+  const reads = new Set()
+  focused.driver.measure = async call => {
+    reads.add(call)
+    return focusedMeasure(call)
+  }
+  await runChecks(focused.driver, subject, {checks: ['kind-lines']})
+  assert.deepEqual(
+    [...reads].filter(call => ['textBreaks', 'subjectIcons', 'labelLines', 'contentTop', 'stageInsets'].includes(call)),
+    [],
+  )
 })
 
 test('a shared presentation is loaded before a check waits on it, and a reload that fails answers nothing', async () => {

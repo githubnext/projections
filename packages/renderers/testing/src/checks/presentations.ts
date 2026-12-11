@@ -1,5 +1,5 @@
 // Presentations the checks share: what an untouched presentation measures is measured once, and loaded only when needed.
-import type {ProbeCall, StageState, StageSubject} from '../types.js'
+import type {CheckId, ProbeCall, StageState, StageSubject} from '../types.js'
 import type {CheckDriver} from './catalog.js'
 
 /**
@@ -56,20 +56,20 @@ const readOnly: ReadonlySet<ProbeCall> = new Set<ProbeCall>([
  * views (the diff, the extraction, each at full and phone width), and on a large document one load costs dozens of
  * times what all of these reads together do. So the first of them taken of a settled, untouched presentation takes the rest
  * with it (`sharingPresentations`), and a later check that only reads one of them there is answered without loading it
- * again.
+ * again. Each is the read of one check (the value), and a run takes along only the reads of the checks it runs.
  */
-const settledReads: ReadonlySet<ProbeCall> = new Set<ProbeCall>([
-  'textBreaks',
-  'kindLines',
-  'subjectIcons',
-  'labelLines',
-  'statusRoom',
-  'cardInsets',
-  'contentTop',
-  'identifiers',
-  'headerCounts',
-  'stageInsets',
-  'labels',
+const settledReads: ReadonlyMap<ProbeCall, CheckId> = new Map<ProbeCall, CheckId>([
+  ['textBreaks', 'text-breaks'],
+  ['kindLines', 'kind-lines'],
+  ['subjectIcons', 'subject-icons'],
+  ['labelLines', 'label-lines'],
+  ['statusRoom', 'extraction-status'],
+  ['cardInsets', 'card-insets'],
+  ['contentTop', 'content-top'],
+  ['identifiers', 'identifiers'],
+  ['headerCounts', 'header-counts'],
+  ['stageInsets', 'stage-insets'],
+  ['labels', 'label-centring'],
 ])
 
 /**
@@ -84,7 +84,7 @@ const snapshots: ReadonlySet<ProbeCall> = new Set<ProbeCall>([
   'statusText',
   // The link routes and how they meet boundaries, which `link-routes` and `link-craft` both read in the same views.
   'routes',
-  ...settledReads,
+  ...settledReads.keys(),
 ])
 
 type LoadOptions = Parameters<CheckDriver['load']>[1]
@@ -115,7 +115,8 @@ interface Known {
  * A presentation loaded into a reused frame (`reuse`) serves only another load that allows reuse; a fresh frame serves
  * either. The same pair of revisions is compared once, so checks that compare a revision with itself share it.
  */
-export function sharingPresentations(driver: CheckDriver): CheckDriver {
+export function sharingPresentations(driver: CheckDriver, checks?: readonly CheckId[]): CheckDriver {
+  const along = [...settledReads].filter(([, check]) => !checks || checks.includes(check)).map(([call]) => call)
   const ids = new WeakMap<object, number>()
   let counted = 0
   const idOf = (value: object) => {
@@ -149,9 +150,9 @@ export function sharingPresentations(driver: CheckDriver): CheckDriver {
     shown = {key, fresh, settled: false}
     return state
   }
-  /** Takes the settled reads (`settledReads`) the shown presentation hasn't answered yet, for the checks that will ask. */
+  /** Takes the settled reads of the run's checks (`along`) the shown presentation hasn't answered yet, for when they ask. */
   const readAlong = async (kept: Map<string, unknown>) => {
-    for (const other of settledReads) {
+    for (const other of along) {
       const key = answerKey(other, undefined)
       if (kept.has(key)) continue
       try {

@@ -143,8 +143,8 @@ pub struct Png {
     /// PROJECTIONS_BROWSER_NO_SANDBOX is 1
     #[arg(long, requires = "image")]
     pub browser_no_sandbox: bool,
-    /// Seconds the renderer may take to finish painting; a PNG out of time shows what it had drawn by then, and warns
-    /// that it does [default: 60, and more for large extractions]
+    /// Seconds the renderer may take to finish painting; a PNG out of time is still saved, showing what it had drawn by
+    /// then, and the command warns that it does and fails [default: 60, and more for large extractions]
     #[arg(long, value_name = "SECONDS", requires = "image")]
     pub timeout: Option<u64>,
 }
@@ -163,7 +163,30 @@ pub(super) fn renderer_revision(runner: &Runner, named: Option<&str>, working_tr
 }
 
 /// Draws `document` with its renderer into the new PNG `png.png`.
-pub(super) async fn draw(png: &Png, document: Value, runner: &Runner, source: DefinitionSource, cancel: Arc<AtomicBool>) -> Result<()> {
+/// What drawing saved: a complete capture (or nothing, without --png), or an image the renderer ran out of time on
+/// (`Snapshot::incomplete`), which the command saves and then fails for (`Drawn::outcome`), once its own output is out.
+#[must_use]
+pub(super) enum Drawn {
+    Complete,
+    Incomplete(PathBuf),
+}
+
+impl Drawn {
+    /// The command's result for what it drew: an incomplete image fails it, so a script or CI job never takes the
+    /// image for a complete capture.
+    pub(super) fn outcome(self) -> Result<()> {
+        match self {
+            Drawn::Complete => Ok(()),
+            Drawn::Incomplete(path) => Err(super::Reported(format!(
+                "{} is not a complete capture: --timeout ran out before the renderer finished painting",
+                path.display()
+            ))
+            .into()),
+        }
+    }
+}
+
+pub(super) async fn draw(png: &Png, document: Value, runner: &Runner, source: DefinitionSource, cancel: Arc<AtomicBool>) -> Result<Drawn> {
     draw_with(png, document, runner, source, None, None, cancel).await
 }
 
@@ -176,7 +199,7 @@ pub(super) async fn draw_with(
     definition_revision: Option<String>,
     renderer_bundle: Option<PathBuf>,
     cancel: Arc<AtomicBool>,
-) -> Result<()> {
+) -> Result<Drawn> {
     let override_revision = definition_revision;
     if let Some(path) = &png.html {
         export_html(
@@ -192,7 +215,7 @@ pub(super) async fn draw_with(
         )?;
     }
     if png.png.is_none() && png.frames.is_none() {
-        return Ok(());
+        return Ok(Drawn::Complete);
     }
     let timeout = png.timeout.map_or_else(|| snapshot::paint_timeout(&document), Duration::from_secs);
     check_drawing(png, document["format"] == "projections.comparison")?;
@@ -245,19 +268,23 @@ pub(super) async fn draw_with(
         }
         write_frames(directory, &recording.frames)?;
         eprintln!("Wrote {} frames to {}", recording.frames.len(), directory.display());
-        return Ok(());
+        return Ok(Drawn::Complete);
     }
     let path = png.png.as_ref().expect("an image output");
     let rendered = snapshot::render(request).await?;
     for notice in &rendered.notices {
         eprintln!("projections: note: {notice}");
     }
-    for warning in &rendered.warnings {
+    for warning in rendered.warnings.iter().chain(&rendered.incomplete) {
         eprintln!("projections: warning: {warning}");
     }
     crate::create_file(path, &rendered.png)?;
+    if rendered.incomplete.is_some() {
+        eprintln!("Wrote {} (incomplete)", path.display());
+        return Ok(Drawn::Incomplete(path.clone()));
+    }
     eprintln!("Wrote {}", path.display());
-    Ok(())
+    Ok(Drawn::Complete)
 }
 
 /// Writes the HTML export of `request` to the new file `path`, saying how large it is.

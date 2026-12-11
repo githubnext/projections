@@ -1415,7 +1415,7 @@ const LATE_RESIZE: &str = "(() => { let seen = innerHeight, until = 0, late = fa
 /// `compare --png` of a no-change comparison of a 40-step chain, taller than the tallest snapshot, drawn by the
 /// built-in graph renderer with `scripts` run before it, and `options` added: the image's width, height and pixels,
 /// and what the CLI noted.
-fn slow_graph_comparison(scripts: &[&str], options: &[&str]) -> (u32, u32, usize, Vec<u8>, String) {
+fn slow_graph_comparison(scripts: &[&str], options: &[&str]) -> (u32, u32, usize, Vec<u8>, String, std::process::ExitStatus) {
     let browser = prerequisites("snapshot of a slowly redrawn graph").expect("checked by the caller");
     let (repo, _, _) = repository();
     let path = repo.path();
@@ -1469,7 +1469,6 @@ fn slow_graph_comparison(scripts: &[&str], options: &[&str]) -> (u32, u32, usize
         &png,
     ];
     let drawn = cli(path, &browser, &[&arguments[..], options].concat());
-    succeeded(&drawn);
     let notes = String::from_utf8_lossy(&drawn.stderr).into_owned();
     let summary = String::from_utf8_lossy(&drawn.stdout);
     assert!(summary.contains("No changes"), "{summary}{notes}");
@@ -1478,7 +1477,7 @@ fn slow_graph_comparison(scripts: &[&str], options: &[&str]) -> (u32, u32, usize
         fs::copy(&png, kept).unwrap();
     }
     let (width, height, channels, data) = pixels(&fs::read(&png).unwrap());
-    (width, height, channels, data, notes)
+    (width, height, channels, data, notes, drawn.status)
 }
 
 /// How far down the image the graph's canvas reaches: the last row showing its background, the colour near the
@@ -1501,7 +1500,8 @@ fn a_card_grown_after_its_renderer_painted_shows_the_drawing_at_its_height() {
     if prerequisites("snapshot of a slowly redrawn graph").is_none() {
         return;
     }
-    let (width, height, channels, data, notes) = slow_graph_comparison(&[SLOW_REDRAW], &[]);
+    let (width, height, channels, data, notes, status) = slow_graph_comparison(&[SLOW_REDRAW], &[]);
+    assert!(status.success(), "{notes}");
     assert_eq!(height, 4096, "{notes}");
     let reach = canvas_reach(width, height, channels, &data);
     assert!(
@@ -1520,7 +1520,8 @@ fn a_card_waits_for_a_paint_at_its_grown_height_after_one_at_the_height_before()
     if prerequisites("snapshot of a slowly redrawn graph").is_none() {
         return;
     }
-    let (width, height, channels, data, notes) = slow_graph_comparison(&[LATE_RESIZE], &[]);
+    let (width, height, channels, data, notes, status) = slow_graph_comparison(&[LATE_RESIZE], &[]);
+    assert!(status.success(), "{notes}");
     let reach = canvas_reach(width, height, channels, &data);
     assert!(
         reach > height - 80,
@@ -1535,16 +1536,23 @@ const STALLED_ONCE_GROWN: &str = "(() => { addEventListener('resize', () => { \
      if (innerHeight > 1000) { const end = performance.now() + 60000; while (performance.now() < end); } }) })();";
 
 /// A renderer that hasn't painted at the page's size when `--timeout` runs out: the image shows what it had drawn by
-/// then, and the CLI warns that it does, rather than saving nothing.
+/// then, rather than nothing, and the CLI warns that it does, marks it incomplete and fails.
 #[test]
 fn a_capture_out_of_time_saves_what_the_renderer_had_drawn() {
     if prerequisites("snapshot of a slowly redrawn graph").is_none() {
         return;
     }
-    let (width, height, channels, data, notes) = slow_graph_comparison(&[STALLED_ONCE_GROWN], &["--timeout", "10"]);
+    let (width, height, channels, data, notes, status) = slow_graph_comparison(&[STALLED_ONCE_GROWN], &["--timeout", "10"]);
     assert!(
         notes.contains("warning: The renderer did not finish painting within 10 s (--timeout)")
             && notes.contains("so the image shows only what it had drawn by then"),
+        "{notes}"
+    );
+    // Saved, but never as a complete capture: it says so where it says it wrote the image, and the command fails.
+    assert_eq!(status.code(), Some(1), "{notes}");
+    assert!(
+        notes.contains("compared.png (incomplete)")
+            && notes.contains("compared.png is not a complete capture: --timeout ran out before the renderer finished painting"),
         "{notes}"
     );
     // The chain's first cards, as the renderer drew them before its frame grew.

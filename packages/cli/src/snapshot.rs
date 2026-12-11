@@ -32,6 +32,7 @@ use crate::headless::{self, Host};
 use crate::runtime::DefinitionSource;
 use crate::service::InspectorOptions;
 
+mod card;
 mod drawn;
 mod height;
 mod hugging;
@@ -108,6 +109,10 @@ pub struct Snapshot {
     pub notices: Vec<String>,
     /// For example that the image draws the content too small to read, or cuts it off at its width.
     pub warnings: Vec<String>,
+    /// Why the image is not a complete capture, when it isn't: the renderer did not finish painting by `--timeout`, so
+    /// it shows the page as it stood (`late::instead`). Never among `warnings`, so a caller can't present the image as
+    /// complete by printing them alone: `--png` saves it and fails, and `check --png` fails its image step.
+    pub incomplete: Option<String>,
 }
 
 /// The default time to paint `document`: a minute, and a second more for every
@@ -226,21 +231,22 @@ pub async fn render_with(request: Request, browsers: &browser::Pool) -> Result<S
     let browsers = browsers.clone();
     let captured = tokio::task::spawn_blocking(move || {
         let (mut browser, page) = open(&options, &browsers)?;
-        let shot = shoot_card(&mut browser, &page.session, &mut options);
+        let shot = card::shoot(&mut browser, &page.session, &mut options);
         browsers.give(browser, page)?;
         shot
     })
     .await;
     host.close().await;
-    let (png, settled, cropped, narrowed) = captured.context("Snapshot capture task failed")??;
-    notices.extend(cropped);
-    if !settled {
+    let card = captured.context("Snapshot capture task failed")??;
+    notices.extend(card.cropped);
+    if !card.settled {
         notices.push(UNSETTLED.to_owned());
     }
     Ok(Snapshot {
-        png,
+        png: card.png,
         notices,
-        warnings: narrowed,
+        warnings: card.warnings,
+        incomplete: card.incomplete,
     })
 }
 
@@ -491,22 +497,6 @@ fn shoot(browser: &mut Browser, session: &str, url: &str, options: &Capture) -> 
     navigate(browser, session, url, deadline)?;
     wait_ready(browser, session, options, deadline)?;
     stable_capture(browser, session, options, deadline)
-}
-
-/// Opens the snapshot page and captures it once it has painted, a hugging card first given the height its content asks
-/// for (`hugging::open`), then as tall as its content when that ran into its top or bottom (`capture_card`), and
-/// captured again as wide as its content when that was cut off and the request lets it (`width::fit`): the PNG, whether
-/// two consecutive captures matched, a notice when the image cuts the content's height off, and warnings when it draws
-/// the content too small to read or cuts it off at its width, top or bottom.
-#[allow(clippy::type_complexity)]
-fn shoot_card(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<(Vec<u8>, bool, Option<String>, Vec<String>)> {
-    let height = options.height;
-    let first = match capture_card(browser, session, options) {
-        Ok(first) => first,
-        Err(error) => return late::instead(browser, session, options, error).map(|(png, warning)| (png, true, None, vec![warning])),
-    };
-    let ((png, settled, cropped, cut), warnings) = width::fit(browser, session, options, height, first, capture_card)?;
-    Ok((png, settled, cropped, warnings.into_iter().chain(cut).collect()))
 }
 
 /// Captures a hugging card (`capture_hugging`), again as tall as its content when that ran into its top or bottom

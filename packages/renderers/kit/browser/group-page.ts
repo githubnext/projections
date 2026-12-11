@@ -27,6 +27,7 @@ export type Composition =
   | 'padded-nested'
   | 'table-then-groups'
   | 'table-then-direct-groups'
+  | 'captioned-table-then-groups'
   | 'bare-list'
   | 'bare-words'
 
@@ -158,6 +159,20 @@ const composed: Record<Composition, () => ReactElement> = {
       title: 'Orders',
       onSelect: select,
       children: [bindingTable(), trailing('Ledger'), trailing('Refunds')],
+    }),
+  // The same, captioned in words beside code: the caption is set in, the table still runs edge to edge.
+  'captioned-table-then-groups': () =>
+    h(Group, {
+      id: 'service:Orders',
+      title: 'Orders',
+      onSelect: select,
+      children: [
+        'Bound by ',
+        h(Code, {key: 'module', children: 'OrdersModule'}),
+        '.',
+        bindingTable(),
+        h(Stack, {key: 'more', gap: 3, children: [trailing('Ledger'), trailing('Refunds')]}),
+      ],
     }),
   // Bare content straight in a group: an inline list of code that wraps at a phone's width, set in from the group's
   // edge on every line, and words beside code, which the group gives a padded body.

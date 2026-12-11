@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createElement, Fragment} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {DataTable, Fold, Group} from '../dist/react.js'
+import {DataTable, Fold, Group, Stack} from '../dist/react.js'
 import {plain} from './markup.mjs'
 
 const noop = () => undefined
@@ -121,6 +121,19 @@ test('bare captions keep their inset without insetting a table or fold in the sa
   assert.match(markup, /class="pk-fold[^"]*".*<div class="pk-group-body">Three runs\.<\/div><\/section>$/u)
   assert.match(html({title: 'Test matrix', padded: true}, children), /<div class="pk-group-body">Runs on .*<div class="pk-table-frame">/u)
   assert.doesNotMatch(html({title: 'Test matrix', flush: true}, children), /pk-group-body/u)
+})
+
+test('a table composed in a stack or element of its own stays outside the caption beside it', () => {
+  const table = createElement(DataTable, {label: 'Runs', columns: [], rows: []})
+  const stacked = createElement(Stack, {gap: 3}, table)
+  const wrapped = createElement('div', {className: 'own'}, table)
+  for (const holder of [stacked, wrapped]) {
+    const markup = html(
+      {title: 'Test matrix'},
+      createElement(Fragment, null, 'Runs on ', createElement('code', null, 'ubuntu'), '.', holder),
+    )
+    assert.match(markup, /<\/header><div class="pk-group-body">Runs on <code>ubuntu<\/code>\.<\/div><div class="(pk-stack|own)/u)
+  }
 })
 
 test("a padded group insets its body by the band's inset; a flush one runs the renderer's rows edge to edge", () => {

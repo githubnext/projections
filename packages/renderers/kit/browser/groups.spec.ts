@@ -51,6 +51,7 @@ const compositions: Composition[] = [
   'padded-nested',
   'table-then-groups',
   'table-then-direct-groups',
+  'captioned-table-then-groups',
   'bare-list',
   'bare-words',
 ]
@@ -90,3 +91,25 @@ for (const composition of ['table-then-groups', 'table-then-direct-groups'] as c
     expect({top: insets?.top, bottom: insets?.bottom, left: insets?.left}).toEqual({top: 12, bottom: 12, left: 12})
   })
 }
+
+test("a caption coming or going beside a group's table keeps the table, and the table stays flush", async ({page: target}) => {
+  await target.setContent(await groupPage())
+  await target.evaluate(() => globalThis.showGroups('table-then-groups', 720))
+  const table = await target.locator('.pk-table-frame').elementHandle()
+  for (const composition of ['captioned-table-then-groups', 'table-then-groups'] as const) {
+    await target.evaluate(shown => globalThis.showGroups(shown, 720), composition)
+    expect(await table.evaluate(frame => frame.isConnected), composition).toBe(true)
+  }
+  await target.evaluate(() => globalThis.showGroups('captioned-table-then-groups', 720))
+  // The table's sides are the group's inner edges, inside its border.
+  const edges = await target.evaluate(() => {
+    const group = document.querySelector('.pk-group')
+    const frame = document.querySelector('.pk-table-frame')?.getBoundingClientRect()
+    if (!group || !frame) return undefined
+    const box = group.getBoundingClientRect()
+    const style = getComputedStyle(group)
+    const inner = [box.left + Number.parseFloat(style.borderLeftWidth), box.right - Number.parseFloat(style.borderRightWidth)]
+    return {inner, frame: [frame.left, frame.right]}
+  })
+  expect(edges?.frame).toEqual(edges?.inner)
+})

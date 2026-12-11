@@ -139,11 +139,16 @@
 /*
  * Inline content straight in the body (words in `Text` or `Code`, an inline `ValueList`) is a block there: an inline
  * box's margins set in neither its lines after the first nor anything above and below it. In a stack it is a flex item,
- * a block already. Text nodes of the body's own are `Group`'s to wrap (`GroupBody`).
+ * a block already. Text nodes of the body's own are `Group`'s to wrap (`GroupBody`). The kit's atomic inline boxes (a
+ * `ValueChange`, a `Chip`, a `Tag`) keep their own flex layout: an atomic box takes its margins whole as it is.
  */
 .pk
   .pk-group:not(.pk-group-flush)
-  > :is(a, abbr, b, cite, code, em, i, kbd, mark, q, s, samp, small, span, strong, sub, sup, time, u, var) {
+  > :is(a, abbr, b, cite, code, em, i, kbd, mark, q, s, samp, small, span, strong, sub, sup, time, u, var):not(
+    .pk-value-change,
+    .pk-chip,
+    .pk-tag
+  ) {
   display: block;
 }
 .pk .pk-group:not(.pk-group-flush) > .pk-value-list[data-layout='inline'] {

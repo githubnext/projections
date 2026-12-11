@@ -190,3 +190,64 @@ test('code in running text (`Code`) breaks only between its words, never inside 
     expect(await target.evaluate(() => globalThis.textBreaks()), `${width}px`).toEqual([])
   }
 })
+
+test('struck code is the size of the code beside it, and its sign the size of an arrived one, in a card or a code fact', async ({
+  page: target,
+}) => {
+  await target.setContent(await valueListPage())
+  for (const facts of [false, true]) {
+    await target.evaluate(shown => globalThis.showValueLists(1, false, shown), facts)
+    await target.evaluate(() => document.fonts.ready)
+    const sizes = await target.evaluate(() => {
+      const size = (selector: string) => {
+        const found = document.querySelector(selector)
+        if (!found) throw new Error(`No ${selector}`)
+        return getComputedStyle(found).fontSize
+      }
+      return {
+        struck: size('del.pk-value-mark > [data-projections-identifier]'),
+        code: size('.pk-value-item > .pk-value-body [data-projections-identifier]'),
+        removedSign: size('del.pk-value-mark > .pk-value-sign'),
+        addedSign: size('ins.pk-value-mark > .pk-value-sign'),
+      }
+    })
+    expect(sizes.struck, `facts ${facts}`).toBe(sizes.code)
+    expect(sizes.removedSign, `facts ${facts}`).toBe(sizes.addedSign)
+  }
+})
+
+test('removed prose with inline code keeps the prose font and size, as added prose does', async ({page: target}) => {
+  await target.setContent(await valueListPage())
+  await target.evaluate(() => globalThis.showProse(400))
+  await target.evaluate(() => document.fonts.ready)
+  const fonts = await target.evaluate(() => {
+    const font = (selector: string) => {
+      const found = document.querySelector(selector)
+      if (!found) throw new Error(`No ${selector}`)
+      const style = getComputedStyle(found)
+      return `${style.fontFamily} ${style.fontSize}`
+    }
+    return {removed: font('del.pk-value-mark'), added: font('ins.pk-value-mark')}
+  })
+  expect(fonts.removed).toBe(fonts.added)
+})
+
+test("a list whose separators are its language's syntax draws them as code, in the items' font and size", async ({page: target}) => {
+  await target.setContent(await valueListPage())
+  await target.addScriptTag({path: probeScript})
+  for (const facts of [false, true]) {
+    await target.evaluate(shown => globalThis.showValueLists(1, false, shown, true), facts)
+    await target.evaluate(() => document.fonts.ready)
+    const fonts = await target.locator('.pk-value-separator').evaluateAll(marks =>
+      marks.map(mark => {
+        const item = mark.parentElement?.closest('[data-projections-identifier]')
+        const [own, code] = [getComputedStyle(mark), getComputedStyle(item ?? mark)]
+        return {family: own.fontFamily === code.fontFamily, size: own.fontSize === code.fontSize, inCode: item !== null}
+      }),
+    )
+    expect(fonts.length, `facts ${facts}`).toBeGreaterThan(10)
+    for (const font of fonts) expect(font, `facts ${facts}`).toEqual({family: true, size: true, inCode: true})
+    expect(await probe(target, 'identifiers'), `facts ${facts}`).toEqual(expect.objectContaining({proportional: []}))
+    expect(await target.evaluate(() => globalThis.textBreaks()), `facts ${facts}`).toEqual([])
+  }
+})

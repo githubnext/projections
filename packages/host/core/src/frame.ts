@@ -15,7 +15,7 @@ import {
 } from '@githubnext/projections-renderer-sdk/protocol'
 import {HeightRequests, MessageGate} from './frame/admission.js'
 import {ProgressFlow} from './frame/progress-flow.js'
-import {initMessage, replay, selectMessage} from './frame/replay.js'
+import {initMessage, marksFor, replay, selectMessage} from './frame/replay.js'
 import {fillStyle, frameElement, frameUrl, nonce, observeFrameSize, observeViewport, viewportOf} from './frame/element.js'
 import {environmentOf, keptEnvironment, outgoing, selectableChange, unselectable} from './frame/environment.js'
 import {FrameLifecycle} from './frame/lifecycle.js'
@@ -167,7 +167,7 @@ export class RendererFrame {
   /** Replaces the annotation markers, if the renderer draws them. */
   annotations(items: AnnotationMark[]): void {
     this.marks = items
-    if (this.capabilities?.annotations) this.send({type: 'annotations', items})
+    if (this.capabilities?.annotations) this.send({type: 'annotations', items: marksFor(items, this.capabilities)})
   }
 
   setOptions(options: RendererOptions): void {

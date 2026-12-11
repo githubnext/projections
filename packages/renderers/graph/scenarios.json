@@ -1869,6 +1869,14 @@
     },
     {
       "renderer": "infrastructure",
+      "id": "route-gates",
+      "title": "Routes gated on public subnets",
+      "description": "A synthetic custom extraction that keeps each route's count and destination at the top of data rather than under values: the internet gateway routes are now created only when public subnets are. Each modified card lists its changed count, old and new.",
+      "before": "fixtures/route-gates-before.json",
+      "after": "fixtures/route-gates-after.json"
+    },
+    {
+      "renderer": "infrastructure",
       "id": "terraform-modules-nat-per-az",
       "title": "Terraform modules: one NAT gateway per availability zone",
       "description": "What a module library's code declares, not a plan: a new variable and local make one NAT gateway per availability zone, the NAT gateway is renamed with a moved block, an output is replaced and the flow-log module gains log retention, which its example passes.",
@@ -1976,6 +1984,14 @@
       "renderer": "dependencies",
       "before": "fixtures/bundler-rails-7.1.3.json",
       "after": "fixtures/bundler-rails-7.1.4.json"
+    },
+    {
+      "id": "composer-monorepo-update",
+      "title": "Composer: a monorepo's packages and a year of updates",
+      "description": "A Composer monorepo, read by composer-dependencies: the application installs its packages/* from a path repository, locked together in its composer.lock. Guzzle, Monolog and their PSR packages move up, each one modified package; PHPUnit crosses a major version and Mockery leaves the dev dependencies; a search package arrives, required by the catalog, with the Meilisearch client and what it needs; and the application now asks for PHP 8.3 and ext-mbstring.",
+      "renderer": "dependencies",
+      "before": "fixtures/composer-storefront-2024.json",
+      "after": "fixtures/composer-storefront-2025.json"
     },
     {
       "id": "bundler-ruby-update",

@@ -46,6 +46,23 @@ export const badgeCountLimit = 99
 /** Space between badges that share a corner (an element's own item's and its aliases', see `entityAliasesAttribute`). */
 export const badgeGap = 4
 
+// interactions/badge-style.ts
+
+/**
+ * A diamond badge's smallest box, in CSS px: square, larger than a round badge's 20px so the turned square inside it
+ * (`badgeDiamondInset`) is larger than that disc and draws the eye, a rule violation's mark.
+ */
+export const badgeDiamondSize = 28
+/**
+ * How far inside its box a diamond badge's square sits, in CSS px: at the smallest box a 20px square, whose diagonal
+ * (28.3px) spans the 28px box once turned 45°. A whole pixel on each side, so the square's own edges are whole.
+ */
+export const badgeDiamondInset = 4
+/** A diamond badge's room on either side of its count, in CSS px: half a digit's height, so a wider count still fits inside its slanted sides. */
+export const badgeDiamondPadding = 5
+/** The diamond's corner radius, in CSS px: slightly rounded, still a diamond. */
+export const badgeDiamondRadius = 3
+
 // interactions/pulse.ts
 
 /** How long the pulse on an item selected in another pane or view lasts, in milliseconds. */
@@ -66,6 +83,13 @@ export const pulseMs = 900
  * 2-6 px.
  */
 export const openingFloorPx = 8
+
+// presentation/code-text.ts
+
+/** The fewest plain words `readsAsProse` reads as a sentence, with a word such as "the" among them. */
+export const proseMinimumWords = 4
+/** As many plain words as `readsAsProse` reads as prose without a sentence's capital, full stop or function word. */
+export const proseCertainWords = 6
 
 // presentation/progress.ts
 
@@ -166,3 +190,21 @@ export const EMPHASIS_RISE = 0.3
 
 /** The most tokens a passage may have to be word-diffed. */
 export const maxTokens = 2000
+
+// presentation/progress.ts
+
+/**
+ * Where a crossfade between two revisions turns: below it a step shows its before side, from it its after side
+ * (`showsAfter`). Every renderer's crossfades turn here, so one revision never shows a mix of sides.
+ */
+export const crossover = 0.5
+
+// schedule.ts
+
+/** The middle of a comparison's progress, around which its steps are centred. */
+export const timelineMiddle = 0.5
+
+// interactions/geometry.ts
+
+/** How far apart, in CSS px, two anchors' edges may be and still be the same anchor: half a pixel. */
+export const anchorTolerance = 0.5

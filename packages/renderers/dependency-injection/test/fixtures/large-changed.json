@@ -637,13 +637,12 @@
         "implementation": "Shop:Shop.AccountsCache",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IAccountsCache:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IAccountsCache:unkeyed:registration:Shop:Shop.AccountsCache",
       "kind": "registration",
-      "label": "IAccountsCache [0]"
+      "label": "IAccountsCache: AccountsCache"
     },
     {
       "confidence": "authoritative",
@@ -662,13 +661,12 @@
         "implementation": "Shop:Shop.CachedAccountsClient",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IAccountsClient:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IAccountsClient:unkeyed:registration:Shop:Shop.CachedAccountsClient",
       "kind": "registration",
-      "label": "IAccountsClient [0]"
+      "label": "IAccountsClient: CachedAccountsClient"
     },
     {
       "confidence": "authoritative",
@@ -687,13 +685,12 @@
         "implementation": "Shop:Shop.AccountsController",
         "keyed": false,
         "lifetime": "Transient",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IAccountsController:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IAccountsController:unkeyed:registration:Shop:Shop.AccountsController",
       "kind": "registration",
-      "label": "IAccountsController [0]"
+      "label": "IAccountsController: AccountsController"
     },
     {
       "confidence": "authoritative",
@@ -712,13 +709,12 @@
         "implementation": "Shop:Shop.AccountsProjection",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IAccountsProjection:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IAccountsProjection:unkeyed:registration:Shop:Shop.AccountsProjection",
       "kind": "registration",
-      "label": "IAccountsProjection [0]"
+      "label": "IAccountsProjection: AccountsProjection"
     },
     {
       "confidence": "authoritative",
@@ -737,13 +733,12 @@
         "implementation": "Shop:Shop.AccountsRepository",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IAccountsRepository:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IAccountsRepository:unkeyed:registration:Shop:Shop.AccountsRepository",
       "kind": "registration",
-      "label": "IAccountsRepository [0]"
+      "label": "IAccountsRepository: AccountsRepository"
     },
     {
       "confidence": "authoritative",
@@ -762,13 +757,12 @@
         "implementation": "Shop:Shop.AccountsRules",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IAccountsRules:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IAccountsRules:unkeyed:registration:Shop:Shop.AccountsRules",
       "kind": "registration",
-      "label": "IAccountsRules [0]"
+      "label": "IAccountsRules: AccountsRules"
     },
     {
       "confidence": "authoritative",
@@ -787,13 +781,12 @@
         "implementation": "Shop:Shop.AccountsService",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IAccountsService:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IAccountsService:unkeyed:registration:Shop:Shop.AccountsService",
       "kind": "registration",
-      "label": "IAccountsService [0]"
+      "label": "IAccountsService: AccountsService"
     },
     {
       "confidence": "authoritative",
@@ -812,13 +805,12 @@
         "implementation": "Shop:Shop.AccountsValidator",
         "keyed": false,
         "lifetime": "Transient",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IAccountsValidator:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IAccountsValidator:unkeyed:registration:Shop:Shop.AccountsValidator",
       "kind": "registration",
-      "label": "IAccountsValidator [0]"
+      "label": "IAccountsValidator: AccountsValidator"
     },
     {
       "confidence": "authoritative",
@@ -837,13 +829,12 @@
         "implementation": "Shop:Shop.BillingCache",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IBillingCache:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IBillingCache:unkeyed:registration:Shop:Shop.BillingCache",
       "kind": "registration",
-      "label": "IBillingCache [0]"
+      "label": "IBillingCache: BillingCache"
     },
     {
       "confidence": "authoritative",
@@ -862,13 +853,12 @@
         "implementation": "Shop:Shop.BillingClient",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IBillingClient:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IBillingClient:unkeyed:registration:Shop:Shop.BillingClient",
       "kind": "registration",
-      "label": "IBillingClient [0]"
+      "label": "IBillingClient: BillingClient"
     },
     {
       "confidence": "authoritative",
@@ -887,13 +877,12 @@
         "implementation": "Shop:Shop.BillingController",
         "keyed": false,
         "lifetime": "Transient",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IBillingController:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IBillingController:unkeyed:registration:Shop:Shop.BillingController",
       "kind": "registration",
-      "label": "IBillingController [0]"
+      "label": "IBillingController: BillingController"
     },
     {
       "confidence": "authoritative",
@@ -912,13 +901,12 @@
         "implementation": "Shop:Shop.BillingProjection",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IBillingProjection:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IBillingProjection:unkeyed:registration:Shop:Shop.BillingProjection",
       "kind": "registration",
-      "label": "IBillingProjection [0]"
+      "label": "IBillingProjection: BillingProjection"
     },
     {
       "confidence": "authoritative",
@@ -937,13 +925,12 @@
         "implementation": "Shop:Shop.BillingRepository",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IBillingRepository:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IBillingRepository:unkeyed:registration:Shop:Shop.BillingRepository",
       "kind": "registration",
-      "label": "IBillingRepository [0]"
+      "label": "IBillingRepository: BillingRepository"
     },
     {
       "confidence": "authoritative",
@@ -962,13 +949,12 @@
         "implementation": "Shop:Shop.BillingRules",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IBillingRules:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IBillingRules:unkeyed:registration:Shop:Shop.BillingRules",
       "kind": "registration",
-      "label": "IBillingRules [0]"
+      "label": "IBillingRules: BillingRules"
     },
     {
       "confidence": "authoritative",
@@ -987,13 +973,12 @@
         "implementation": "Shop:Shop.BillingService",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IBillingService:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IBillingService:unkeyed:registration:Shop:Shop.BillingService",
       "kind": "registration",
-      "label": "IBillingService [0]"
+      "label": "IBillingService: BillingService"
     },
     {
       "confidence": "authoritative",
@@ -1012,13 +997,12 @@
         "implementation": "Shop:Shop.BillingValidator",
         "keyed": false,
         "lifetime": "Transient",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IBillingValidator:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IBillingValidator:unkeyed:registration:Shop:Shop.BillingValidator",
       "kind": "registration",
-      "label": "IBillingValidator [0]"
+      "label": "IBillingValidator: BillingValidator"
     },
     {
       "confidence": "authoritative",
@@ -1037,13 +1021,12 @@
         "implementation": "Shop:Shop.CatalogCache",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ICatalogCache:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ICatalogCache:unkeyed:registration:Shop:Shop.CatalogCache",
       "kind": "registration",
-      "label": "ICatalogCache [0]"
+      "label": "ICatalogCache: CatalogCache"
     },
     {
       "confidence": "authoritative",
@@ -1062,13 +1045,12 @@
         "implementation": "Shop:Shop.CatalogClient",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ICatalogClient:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ICatalogClient:unkeyed:registration:Shop:Shop.CatalogClient",
       "kind": "registration",
-      "label": "ICatalogClient [0]"
+      "label": "ICatalogClient: CatalogClient"
     },
     {
       "confidence": "authoritative",
@@ -1087,13 +1069,12 @@
         "implementation": "Shop:Shop.CatalogController",
         "keyed": false,
         "lifetime": "Transient",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ICatalogController:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ICatalogController:unkeyed:registration:Shop:Shop.CatalogController",
       "kind": "registration",
-      "label": "ICatalogController [0]"
+      "label": "ICatalogController: CatalogController"
     },
     {
       "confidence": "authoritative",
@@ -1112,13 +1093,12 @@
         "implementation": "Shop:Shop.CatalogProjection",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ICatalogProjection:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ICatalogProjection:unkeyed:registration:Shop:Shop.CatalogProjection",
       "kind": "registration",
-      "label": "ICatalogProjection [0]"
+      "label": "ICatalogProjection: CatalogProjection"
     },
     {
       "confidence": "authoritative",
@@ -1137,13 +1117,12 @@
         "implementation": "Shop:Shop.CatalogRepository",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ICatalogRepository:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ICatalogRepository:unkeyed:registration:Shop:Shop.CatalogRepository",
       "kind": "registration",
-      "label": "ICatalogRepository [0]"
+      "label": "ICatalogRepository: CatalogRepository"
     },
     {
       "confidence": "authoritative",
@@ -1162,13 +1141,12 @@
         "implementation": "Shop:Shop.CatalogRules",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ICatalogRules:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ICatalogRules:unkeyed:registration:Shop:Shop.CatalogRules",
       "kind": "registration",
-      "label": "ICatalogRules [0]"
+      "label": "ICatalogRules: CatalogRules"
     },
     {
       "confidence": "authoritative",
@@ -1187,13 +1165,12 @@
         "implementation": "Shop:Shop.CatalogService",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ICatalogService:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ICatalogService:unkeyed:registration:Shop:Shop.CatalogService",
       "kind": "registration",
-      "label": "ICatalogService [0]"
+      "label": "ICatalogService: CatalogService"
     },
     {
       "confidence": "authoritative",
@@ -1212,13 +1189,12 @@
         "implementation": "Shop:Shop.CatalogValidator",
         "keyed": false,
         "lifetime": "Transient",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ICatalogValidator:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ICatalogValidator:unkeyed:registration:Shop:Shop.CatalogValidator",
       "kind": "registration",
-      "label": "ICatalogValidator [0]"
+      "label": "ICatalogValidator: CatalogValidator"
     },
     {
       "confidence": "authoritative",
@@ -1237,13 +1213,12 @@
         "implementation": "Shop:Shop.SystemClock",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IClock:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IClock:unkeyed:registration:Shop:Shop.SystemClock",
       "kind": "registration",
-      "label": "IClock [0]"
+      "label": "IClock: SystemClock"
     },
     {
       "confidence": "authoritative",
@@ -1262,13 +1237,12 @@
         "implementation": "Shop:Shop.InMemoryEventBus",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IEventBus:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IEventBus:unkeyed:registration:Shop:Shop.InMemoryEventBus",
       "kind": "registration",
-      "label": "IEventBus [0]"
+      "label": "IEventBus: InMemoryEventBus"
     },
     {
       "confidence": "authoritative",
@@ -1287,13 +1261,12 @@
         "implementation": "Shop:Shop.HttpGateway",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IHttpGateway:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IHttpGateway:unkeyed:registration:Shop:Shop.HttpGateway",
       "kind": "registration",
-      "label": "IHttpGateway [0]"
+      "label": "IHttpGateway: HttpGateway"
     },
     {
       "confidence": "authoritative",
@@ -1312,13 +1285,12 @@
         "implementation": "Shop:Shop.ConsoleLogSink",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ILogSink:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ILogSink:unkeyed:registration:Shop:Shop.ConsoleLogSink",
       "kind": "registration",
-      "label": "ILogSink [0]"
+      "label": "ILogSink: ConsoleLogSink"
     },
     {
       "confidence": "authoritative",
@@ -1337,13 +1309,12 @@
         "implementation": "Shop:Shop.LoyaltyCache",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ILoyaltyCache:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ILoyaltyCache:unkeyed:registration:Shop:Shop.LoyaltyCache",
       "kind": "registration",
-      "label": "ILoyaltyCache [0]"
+      "label": "ILoyaltyCache: LoyaltyCache"
     },
     {
       "confidence": "authoritative",
@@ -1362,13 +1333,12 @@
         "implementation": "Shop:Shop.LoyaltyClient",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ILoyaltyClient:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ILoyaltyClient:unkeyed:registration:Shop:Shop.LoyaltyClient",
       "kind": "registration",
-      "label": "ILoyaltyClient [0]"
+      "label": "ILoyaltyClient: LoyaltyClient"
     },
     {
       "confidence": "authoritative",
@@ -1387,13 +1357,12 @@
         "implementation": "Shop:Shop.LoyaltyController",
         "keyed": false,
         "lifetime": "Transient",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ILoyaltyController:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ILoyaltyController:unkeyed:registration:Shop:Shop.LoyaltyController",
       "kind": "registration",
-      "label": "ILoyaltyController [0]"
+      "label": "ILoyaltyController: LoyaltyController"
     },
     {
       "confidence": "authoritative",
@@ -1412,13 +1381,12 @@
         "implementation": "Shop:Shop.LoyaltyProjection",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ILoyaltyProjection:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ILoyaltyProjection:unkeyed:registration:Shop:Shop.LoyaltyProjection",
       "kind": "registration",
-      "label": "ILoyaltyProjection [0]"
+      "label": "ILoyaltyProjection: LoyaltyProjection"
     },
     {
       "confidence": "authoritative",
@@ -1437,13 +1405,12 @@
         "implementation": "Shop:Shop.LoyaltyRepository",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ILoyaltyRepository:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ILoyaltyRepository:unkeyed:registration:Shop:Shop.LoyaltyRepository",
       "kind": "registration",
-      "label": "ILoyaltyRepository [0]"
+      "label": "ILoyaltyRepository: LoyaltyRepository"
     },
     {
       "confidence": "authoritative",
@@ -1462,13 +1429,12 @@
         "implementation": "Shop:Shop.LoyaltyRules",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ILoyaltyRules:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ILoyaltyRules:unkeyed:registration:Shop:Shop.LoyaltyRules",
       "kind": "registration",
-      "label": "ILoyaltyRules [0]"
+      "label": "ILoyaltyRules: LoyaltyRules"
     },
     {
       "confidence": "authoritative",
@@ -1487,13 +1453,12 @@
         "implementation": "Shop:Shop.LoyaltyService",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ILoyaltyService:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ILoyaltyService:unkeyed:registration:Shop:Shop.LoyaltyService",
       "kind": "registration",
-      "label": "ILoyaltyService [0]"
+      "label": "ILoyaltyService: LoyaltyService"
     },
     {
       "confidence": "authoritative",
@@ -1512,13 +1477,12 @@
         "implementation": "Shop:Shop.LoyaltyValidator",
         "keyed": false,
         "lifetime": "Transient",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ILoyaltyValidator:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ILoyaltyValidator:unkeyed:registration:Shop:Shop.LoyaltyValidator",
       "kind": "registration",
-      "label": "ILoyaltyValidator [0]"
+      "label": "ILoyaltyValidator: LoyaltyValidator"
     },
     {
       "confidence": "authoritative",
@@ -1537,13 +1501,12 @@
         "implementation": "Shop:Shop.OrdersCache",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IOrdersCache:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IOrdersCache:unkeyed:registration:Shop:Shop.OrdersCache",
       "kind": "registration",
-      "label": "IOrdersCache [0]"
+      "label": "IOrdersCache: OrdersCache"
     },
     {
       "confidence": "authoritative",
@@ -1562,13 +1525,12 @@
         "implementation": "Shop:Shop.OrdersClient",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IOrdersClient:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IOrdersClient:unkeyed:registration:Shop:Shop.OrdersClient",
       "kind": "registration",
-      "label": "IOrdersClient [0]"
+      "label": "IOrdersClient: OrdersClient"
     },
     {
       "confidence": "authoritative",
@@ -1587,13 +1549,12 @@
         "implementation": "Shop:Shop.OrdersController",
         "keyed": false,
         "lifetime": "Transient",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IOrdersController:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IOrdersController:unkeyed:registration:Shop:Shop.OrdersController",
       "kind": "registration",
-      "label": "IOrdersController [0]"
+      "label": "IOrdersController: OrdersController"
     },
     {
       "confidence": "authoritative",
@@ -1612,13 +1573,12 @@
         "implementation": "Shop:Shop.OrdersProjection",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IOrdersProjection:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IOrdersProjection:unkeyed:registration:Shop:Shop.OrdersProjection",
       "kind": "registration",
-      "label": "IOrdersProjection [0]"
+      "label": "IOrdersProjection: OrdersProjection"
     },
     {
       "confidence": "authoritative",
@@ -1637,13 +1597,12 @@
         "implementation": "Shop:Shop.OrdersRepository",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IOrdersRepository:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IOrdersRepository:unkeyed:registration:Shop:Shop.OrdersRepository",
       "kind": "registration",
-      "label": "IOrdersRepository [0]"
+      "label": "IOrdersRepository: OrdersRepository"
     },
     {
       "confidence": "authoritative",
@@ -1662,13 +1621,12 @@
         "implementation": "Shop:Shop.OrdersRules",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IOrdersRules:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IOrdersRules:unkeyed:registration:Shop:Shop.OrdersRules",
       "kind": "registration",
-      "label": "IOrdersRules [0]"
+      "label": "IOrdersRules: OrdersRules"
     },
     {
       "confidence": "authoritative",
@@ -1687,13 +1645,12 @@
         "implementation": "Shop:Shop.OrdersService",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IOrdersService:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IOrdersService:unkeyed:registration:Shop:Shop.OrdersService",
       "kind": "registration",
-      "label": "IOrdersService [0]"
+      "label": "IOrdersService: OrdersService"
     },
     {
       "confidence": "authoritative",
@@ -1712,13 +1669,12 @@
         "implementation": "Shop:Shop.OrdersValidator",
         "keyed": false,
         "lifetime": "Transient",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IOrdersValidator:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IOrdersValidator:unkeyed:registration:Shop:Shop.OrdersValidator",
       "kind": "registration",
-      "label": "IOrdersValidator [0]"
+      "label": "IOrdersValidator: OrdersValidator"
     },
     {
       "confidence": "authoritative",
@@ -1737,13 +1693,12 @@
         "implementation": "Shop:Shop.SearchCache",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ISearchCache:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ISearchCache:unkeyed:registration:Shop:Shop.SearchCache",
       "kind": "registration",
-      "label": "ISearchCache [0]"
+      "label": "ISearchCache: SearchCache"
     },
     {
       "confidence": "authoritative",
@@ -1762,13 +1717,12 @@
         "implementation": "Shop:Shop.SearchClient",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ISearchClient:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ISearchClient:unkeyed:registration:Shop:Shop.SearchClient",
       "kind": "registration",
-      "label": "ISearchClient [0]"
+      "label": "ISearchClient: SearchClient"
     },
     {
       "confidence": "authoritative",
@@ -1787,13 +1741,12 @@
         "implementation": "Shop:Shop.SearchController",
         "keyed": false,
         "lifetime": "Transient",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ISearchController:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ISearchController:unkeyed:registration:Shop:Shop.SearchController",
       "kind": "registration",
-      "label": "ISearchController [0]"
+      "label": "ISearchController: SearchController"
     },
     {
       "confidence": "authoritative",
@@ -1812,13 +1765,12 @@
         "implementation": "Shop:Shop.SearchProjection",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ISearchProjection:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ISearchProjection:unkeyed:registration:Shop:Shop.SearchProjection",
       "kind": "registration",
-      "label": "ISearchProjection [0]"
+      "label": "ISearchProjection: SearchProjection"
     },
     {
       "confidence": "authoritative",
@@ -1837,13 +1789,12 @@
         "implementation": "Shop:Shop.SearchRepository",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ISearchRepository:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ISearchRepository:unkeyed:registration:Shop:Shop.SearchRepository",
       "kind": "registration",
-      "label": "ISearchRepository [0]"
+      "label": "ISearchRepository: SearchRepository"
     },
     {
       "confidence": "authoritative",
@@ -1862,13 +1813,12 @@
         "implementation": "Shop:Shop.SearchRules",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ISearchRules:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ISearchRules:unkeyed:registration:Shop:Shop.SearchRules",
       "kind": "registration",
-      "label": "ISearchRules [0]"
+      "label": "ISearchRules: SearchRules"
     },
     {
       "confidence": "authoritative",
@@ -1887,13 +1837,12 @@
         "implementation": "Shop:Shop.SearchService",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ISearchService:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ISearchService:unkeyed:registration:Shop:Shop.SearchService",
       "kind": "registration",
-      "label": "ISearchService [0]"
+      "label": "ISearchService: SearchService"
     },
     {
       "confidence": "authoritative",
@@ -1912,13 +1861,12 @@
         "implementation": "Shop:Shop.SearchValidator",
         "keyed": false,
         "lifetime": "Transient",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ISearchValidator:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ISearchValidator:unkeyed:registration:Shop:Shop.SearchValidator",
       "kind": "registration",
-      "label": "ISearchValidator [0]"
+      "label": "ISearchValidator: SearchValidator"
     },
     {
       "confidence": "authoritative",
@@ -1937,13 +1885,12 @@
         "implementation": "Shop:Shop.ShippingCache",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IShippingCache:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IShippingCache:unkeyed:registration:Shop:Shop.ShippingCache",
       "kind": "registration",
-      "label": "IShippingCache [0]"
+      "label": "IShippingCache: ShippingCache"
     },
     {
       "confidence": "authoritative",
@@ -1962,13 +1909,12 @@
         "implementation": "Shop:Shop.ShippingClient",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IShippingClient:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IShippingClient:unkeyed:registration:Shop:Shop.ShippingClient",
       "kind": "registration",
-      "label": "IShippingClient [0]"
+      "label": "IShippingClient: ShippingClient"
     },
     {
       "confidence": "authoritative",
@@ -1987,13 +1933,12 @@
         "implementation": "Shop:Shop.ShippingController",
         "keyed": false,
         "lifetime": "Transient",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IShippingController:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IShippingController:unkeyed:registration:Shop:Shop.ShippingController",
       "kind": "registration",
-      "label": "IShippingController [0]"
+      "label": "IShippingController: ShippingController"
     },
     {
       "confidence": "authoritative",
@@ -2012,13 +1957,12 @@
         "implementation": "Shop:Shop.ShippingProjection",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IShippingProjection:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IShippingProjection:unkeyed:registration:Shop:Shop.ShippingProjection",
       "kind": "registration",
-      "label": "IShippingProjection [0]"
+      "label": "IShippingProjection: ShippingProjection"
     },
     {
       "confidence": "authoritative",
@@ -2037,13 +1981,12 @@
         "implementation": "Shop:Shop.ShippingRepository",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IShippingRepository:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IShippingRepository:unkeyed:registration:Shop:Shop.ShippingRepository",
       "kind": "registration",
-      "label": "IShippingRepository [0]"
+      "label": "IShippingRepository: ShippingRepository"
     },
     {
       "confidence": "authoritative",
@@ -2062,13 +2005,12 @@
         "implementation": "Shop:Shop.ShippingRules",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IShippingRules:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IShippingRules:unkeyed:registration:Shop:Shop.ShippingRules",
       "kind": "registration",
-      "label": "IShippingRules [0]"
+      "label": "IShippingRules: ShippingRules"
     },
     {
       "confidence": "authoritative",
@@ -2087,13 +2029,12 @@
         "implementation": "Shop:Shop.ShippingService",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IShippingService:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IShippingService:unkeyed:registration:Shop:Shop.ShippingService",
       "kind": "registration",
-      "label": "IShippingService [0]"
+      "label": "IShippingService: ShippingService"
     },
     {
       "confidence": "authoritative",
@@ -2112,13 +2053,12 @@
         "implementation": "Shop:Shop.ShippingValidator",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IShippingValidator:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IShippingValidator:unkeyed:registration:Shop:Shop.ShippingValidator",
       "kind": "registration",
-      "label": "IShippingValidator [0]"
+      "label": "IShippingValidator: ShippingValidator"
     },
     {
       "confidence": "authoritative",
@@ -2137,13 +2077,12 @@
         "implementation": "Shop:Shop.TenantContext",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ITenantContext:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ITenantContext:unkeyed:registration:Shop:Shop.TenantContext",
       "kind": "registration",
-      "label": "ITenantContext [0]"
+      "label": "ITenantContext: TenantContext"
     },
     {
       "confidence": "authoritative",
@@ -2162,13 +2101,12 @@
         "implementation": "Shop:Shop.ShopDbContext",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ShopDbContext:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ShopDbContext:unkeyed:registration:Shop:Shop.ShopDbContext",
       "kind": "registration",
-      "label": "ShopDbContext [0]"
+      "label": "ShopDbContext: ShopDbContext"
     }
   ],
   "metadata": {
@@ -3431,994 +3369,1118 @@
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IAccountsCache:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IAccountsCache:unkeyed:registration:0\",\"implementation:Shop:Shop.AccountsCache\"]",
+      "from": "service:Shop:Shop.IAccountsCache:unkeyed:registration:Shop:Shop.AccountsCache",
+      "id": "edge:implements:[\"service:Shop:Shop.IAccountsCache:unkeyed:registration:Shop:Shop.AccountsCache\",\"implementation:Shop:Shop.AccountsCache\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.AccountsCache"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IAccountsClient:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IAccountsClient:unkeyed:registration:0\",\"implementation:Shop:Shop.CachedAccountsClient\"]",
+      "from": "service:Shop:Shop.IAccountsClient:unkeyed:registration:Shop:Shop.CachedAccountsClient",
+      "id": "edge:implements:[\"service:Shop:Shop.IAccountsClient:unkeyed:registration:Shop:Shop.CachedAccountsClient\",\"implementation:Shop:Shop.CachedAccountsClient\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.CachedAccountsClient"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IAccountsController:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IAccountsController:unkeyed:registration:0\",\"implementation:Shop:Shop.AccountsController\"]",
+      "from": "service:Shop:Shop.IAccountsController:unkeyed:registration:Shop:Shop.AccountsController",
+      "id": "edge:implements:[\"service:Shop:Shop.IAccountsController:unkeyed:registration:Shop:Shop.AccountsController\",\"implementation:Shop:Shop.AccountsController\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.AccountsController"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IAccountsProjection:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IAccountsProjection:unkeyed:registration:0\",\"implementation:Shop:Shop.AccountsProjection\"]",
+      "from": "service:Shop:Shop.IAccountsProjection:unkeyed:registration:Shop:Shop.AccountsProjection",
+      "id": "edge:implements:[\"service:Shop:Shop.IAccountsProjection:unkeyed:registration:Shop:Shop.AccountsProjection\",\"implementation:Shop:Shop.AccountsProjection\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.AccountsProjection"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IAccountsRepository:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IAccountsRepository:unkeyed:registration:0\",\"implementation:Shop:Shop.AccountsRepository\"]",
+      "from": "service:Shop:Shop.IAccountsRepository:unkeyed:registration:Shop:Shop.AccountsRepository",
+      "id": "edge:implements:[\"service:Shop:Shop.IAccountsRepository:unkeyed:registration:Shop:Shop.AccountsRepository\",\"implementation:Shop:Shop.AccountsRepository\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.AccountsRepository"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IAccountsRules:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IAccountsRules:unkeyed:registration:0\",\"implementation:Shop:Shop.AccountsRules\"]",
+      "from": "service:Shop:Shop.IAccountsRules:unkeyed:registration:Shop:Shop.AccountsRules",
+      "id": "edge:implements:[\"service:Shop:Shop.IAccountsRules:unkeyed:registration:Shop:Shop.AccountsRules\",\"implementation:Shop:Shop.AccountsRules\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.AccountsRules"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IAccountsService:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IAccountsService:unkeyed:registration:0\",\"implementation:Shop:Shop.AccountsService\"]",
+      "from": "service:Shop:Shop.IAccountsService:unkeyed:registration:Shop:Shop.AccountsService",
+      "id": "edge:implements:[\"service:Shop:Shop.IAccountsService:unkeyed:registration:Shop:Shop.AccountsService\",\"implementation:Shop:Shop.AccountsService\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.AccountsService"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IAccountsValidator:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IAccountsValidator:unkeyed:registration:0\",\"implementation:Shop:Shop.AccountsValidator\"]",
+      "from": "service:Shop:Shop.IAccountsValidator:unkeyed:registration:Shop:Shop.AccountsValidator",
+      "id": "edge:implements:[\"service:Shop:Shop.IAccountsValidator:unkeyed:registration:Shop:Shop.AccountsValidator\",\"implementation:Shop:Shop.AccountsValidator\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.AccountsValidator"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IBillingCache:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IBillingCache:unkeyed:registration:0\",\"implementation:Shop:Shop.BillingCache\"]",
+      "from": "service:Shop:Shop.IBillingCache:unkeyed:registration:Shop:Shop.BillingCache",
+      "id": "edge:implements:[\"service:Shop:Shop.IBillingCache:unkeyed:registration:Shop:Shop.BillingCache\",\"implementation:Shop:Shop.BillingCache\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.BillingCache"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IBillingClient:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IBillingClient:unkeyed:registration:0\",\"implementation:Shop:Shop.BillingClient\"]",
+      "from": "service:Shop:Shop.IBillingClient:unkeyed:registration:Shop:Shop.BillingClient",
+      "id": "edge:implements:[\"service:Shop:Shop.IBillingClient:unkeyed:registration:Shop:Shop.BillingClient\",\"implementation:Shop:Shop.BillingClient\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.BillingClient"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IBillingController:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IBillingController:unkeyed:registration:0\",\"implementation:Shop:Shop.BillingController\"]",
+      "from": "service:Shop:Shop.IBillingController:unkeyed:registration:Shop:Shop.BillingController",
+      "id": "edge:implements:[\"service:Shop:Shop.IBillingController:unkeyed:registration:Shop:Shop.BillingController\",\"implementation:Shop:Shop.BillingController\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.BillingController"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IBillingProjection:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IBillingProjection:unkeyed:registration:0\",\"implementation:Shop:Shop.BillingProjection\"]",
+      "from": "service:Shop:Shop.IBillingProjection:unkeyed:registration:Shop:Shop.BillingProjection",
+      "id": "edge:implements:[\"service:Shop:Shop.IBillingProjection:unkeyed:registration:Shop:Shop.BillingProjection\",\"implementation:Shop:Shop.BillingProjection\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.BillingProjection"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IBillingRepository:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IBillingRepository:unkeyed:registration:0\",\"implementation:Shop:Shop.BillingRepository\"]",
+      "from": "service:Shop:Shop.IBillingRepository:unkeyed:registration:Shop:Shop.BillingRepository",
+      "id": "edge:implements:[\"service:Shop:Shop.IBillingRepository:unkeyed:registration:Shop:Shop.BillingRepository\",\"implementation:Shop:Shop.BillingRepository\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.BillingRepository"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IBillingRules:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IBillingRules:unkeyed:registration:0\",\"implementation:Shop:Shop.BillingRules\"]",
+      "from": "service:Shop:Shop.IBillingRules:unkeyed:registration:Shop:Shop.BillingRules",
+      "id": "edge:implements:[\"service:Shop:Shop.IBillingRules:unkeyed:registration:Shop:Shop.BillingRules\",\"implementation:Shop:Shop.BillingRules\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.BillingRules"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IBillingService:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IBillingService:unkeyed:registration:0\",\"implementation:Shop:Shop.BillingService\"]",
+      "from": "service:Shop:Shop.IBillingService:unkeyed:registration:Shop:Shop.BillingService",
+      "id": "edge:implements:[\"service:Shop:Shop.IBillingService:unkeyed:registration:Shop:Shop.BillingService\",\"implementation:Shop:Shop.BillingService\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.BillingService"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IBillingValidator:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IBillingValidator:unkeyed:registration:0\",\"implementation:Shop:Shop.BillingValidator\"]",
+      "from": "service:Shop:Shop.IBillingValidator:unkeyed:registration:Shop:Shop.BillingValidator",
+      "id": "edge:implements:[\"service:Shop:Shop.IBillingValidator:unkeyed:registration:Shop:Shop.BillingValidator\",\"implementation:Shop:Shop.BillingValidator\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.BillingValidator"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ICatalogCache:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ICatalogCache:unkeyed:registration:0\",\"implementation:Shop:Shop.CatalogCache\"]",
+      "from": "service:Shop:Shop.ICatalogCache:unkeyed:registration:Shop:Shop.CatalogCache",
+      "id": "edge:implements:[\"service:Shop:Shop.ICatalogCache:unkeyed:registration:Shop:Shop.CatalogCache\",\"implementation:Shop:Shop.CatalogCache\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.CatalogCache"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ICatalogClient:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ICatalogClient:unkeyed:registration:0\",\"implementation:Shop:Shop.CatalogClient\"]",
+      "from": "service:Shop:Shop.ICatalogClient:unkeyed:registration:Shop:Shop.CatalogClient",
+      "id": "edge:implements:[\"service:Shop:Shop.ICatalogClient:unkeyed:registration:Shop:Shop.CatalogClient\",\"implementation:Shop:Shop.CatalogClient\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.CatalogClient"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ICatalogController:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ICatalogController:unkeyed:registration:0\",\"implementation:Shop:Shop.CatalogController\"]",
+      "from": "service:Shop:Shop.ICatalogController:unkeyed:registration:Shop:Shop.CatalogController",
+      "id": "edge:implements:[\"service:Shop:Shop.ICatalogController:unkeyed:registration:Shop:Shop.CatalogController\",\"implementation:Shop:Shop.CatalogController\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.CatalogController"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ICatalogProjection:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ICatalogProjection:unkeyed:registration:0\",\"implementation:Shop:Shop.CatalogProjection\"]",
+      "from": "service:Shop:Shop.ICatalogProjection:unkeyed:registration:Shop:Shop.CatalogProjection",
+      "id": "edge:implements:[\"service:Shop:Shop.ICatalogProjection:unkeyed:registration:Shop:Shop.CatalogProjection\",\"implementation:Shop:Shop.CatalogProjection\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.CatalogProjection"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ICatalogRepository:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ICatalogRepository:unkeyed:registration:0\",\"implementation:Shop:Shop.CatalogRepository\"]",
+      "from": "service:Shop:Shop.ICatalogRepository:unkeyed:registration:Shop:Shop.CatalogRepository",
+      "id": "edge:implements:[\"service:Shop:Shop.ICatalogRepository:unkeyed:registration:Shop:Shop.CatalogRepository\",\"implementation:Shop:Shop.CatalogRepository\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.CatalogRepository"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ICatalogRules:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ICatalogRules:unkeyed:registration:0\",\"implementation:Shop:Shop.CatalogRules\"]",
+      "from": "service:Shop:Shop.ICatalogRules:unkeyed:registration:Shop:Shop.CatalogRules",
+      "id": "edge:implements:[\"service:Shop:Shop.ICatalogRules:unkeyed:registration:Shop:Shop.CatalogRules\",\"implementation:Shop:Shop.CatalogRules\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.CatalogRules"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ICatalogService:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ICatalogService:unkeyed:registration:0\",\"implementation:Shop:Shop.CatalogService\"]",
+      "from": "service:Shop:Shop.ICatalogService:unkeyed:registration:Shop:Shop.CatalogService",
+      "id": "edge:implements:[\"service:Shop:Shop.ICatalogService:unkeyed:registration:Shop:Shop.CatalogService\",\"implementation:Shop:Shop.CatalogService\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.CatalogService"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ICatalogValidator:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ICatalogValidator:unkeyed:registration:0\",\"implementation:Shop:Shop.CatalogValidator\"]",
+      "from": "service:Shop:Shop.ICatalogValidator:unkeyed:registration:Shop:Shop.CatalogValidator",
+      "id": "edge:implements:[\"service:Shop:Shop.ICatalogValidator:unkeyed:registration:Shop:Shop.CatalogValidator\",\"implementation:Shop:Shop.CatalogValidator\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.CatalogValidator"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IClock:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IClock:unkeyed:registration:0\",\"implementation:Shop:Shop.SystemClock\"]",
+      "from": "service:Shop:Shop.IClock:unkeyed:registration:Shop:Shop.SystemClock",
+      "id": "edge:implements:[\"service:Shop:Shop.IClock:unkeyed:registration:Shop:Shop.SystemClock\",\"implementation:Shop:Shop.SystemClock\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.SystemClock"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IEventBus:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IEventBus:unkeyed:registration:0\",\"implementation:Shop:Shop.InMemoryEventBus\"]",
+      "from": "service:Shop:Shop.IEventBus:unkeyed:registration:Shop:Shop.InMemoryEventBus",
+      "id": "edge:implements:[\"service:Shop:Shop.IEventBus:unkeyed:registration:Shop:Shop.InMemoryEventBus\",\"implementation:Shop:Shop.InMemoryEventBus\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.InMemoryEventBus"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IHttpGateway:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IHttpGateway:unkeyed:registration:0\",\"implementation:Shop:Shop.HttpGateway\"]",
+      "from": "service:Shop:Shop.IHttpGateway:unkeyed:registration:Shop:Shop.HttpGateway",
+      "id": "edge:implements:[\"service:Shop:Shop.IHttpGateway:unkeyed:registration:Shop:Shop.HttpGateway\",\"implementation:Shop:Shop.HttpGateway\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.HttpGateway"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ILogSink:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ILogSink:unkeyed:registration:0\",\"implementation:Shop:Shop.ConsoleLogSink\"]",
+      "from": "service:Shop:Shop.ILogSink:unkeyed:registration:Shop:Shop.ConsoleLogSink",
+      "id": "edge:implements:[\"service:Shop:Shop.ILogSink:unkeyed:registration:Shop:Shop.ConsoleLogSink\",\"implementation:Shop:Shop.ConsoleLogSink\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.ConsoleLogSink"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ILoyaltyCache:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ILoyaltyCache:unkeyed:registration:0\",\"implementation:Shop:Shop.LoyaltyCache\"]",
+      "from": "service:Shop:Shop.ILoyaltyCache:unkeyed:registration:Shop:Shop.LoyaltyCache",
+      "id": "edge:implements:[\"service:Shop:Shop.ILoyaltyCache:unkeyed:registration:Shop:Shop.LoyaltyCache\",\"implementation:Shop:Shop.LoyaltyCache\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.LoyaltyCache"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ILoyaltyClient:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ILoyaltyClient:unkeyed:registration:0\",\"implementation:Shop:Shop.LoyaltyClient\"]",
+      "from": "service:Shop:Shop.ILoyaltyClient:unkeyed:registration:Shop:Shop.LoyaltyClient",
+      "id": "edge:implements:[\"service:Shop:Shop.ILoyaltyClient:unkeyed:registration:Shop:Shop.LoyaltyClient\",\"implementation:Shop:Shop.LoyaltyClient\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.LoyaltyClient"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ILoyaltyController:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ILoyaltyController:unkeyed:registration:0\",\"implementation:Shop:Shop.LoyaltyController\"]",
+      "from": "service:Shop:Shop.ILoyaltyController:unkeyed:registration:Shop:Shop.LoyaltyController",
+      "id": "edge:implements:[\"service:Shop:Shop.ILoyaltyController:unkeyed:registration:Shop:Shop.LoyaltyController\",\"implementation:Shop:Shop.LoyaltyController\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.LoyaltyController"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ILoyaltyProjection:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ILoyaltyProjection:unkeyed:registration:0\",\"implementation:Shop:Shop.LoyaltyProjection\"]",
+      "from": "service:Shop:Shop.ILoyaltyProjection:unkeyed:registration:Shop:Shop.LoyaltyProjection",
+      "id": "edge:implements:[\"service:Shop:Shop.ILoyaltyProjection:unkeyed:registration:Shop:Shop.LoyaltyProjection\",\"implementation:Shop:Shop.LoyaltyProjection\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.LoyaltyProjection"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ILoyaltyRepository:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ILoyaltyRepository:unkeyed:registration:0\",\"implementation:Shop:Shop.LoyaltyRepository\"]",
+      "from": "service:Shop:Shop.ILoyaltyRepository:unkeyed:registration:Shop:Shop.LoyaltyRepository",
+      "id": "edge:implements:[\"service:Shop:Shop.ILoyaltyRepository:unkeyed:registration:Shop:Shop.LoyaltyRepository\",\"implementation:Shop:Shop.LoyaltyRepository\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.LoyaltyRepository"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ILoyaltyRules:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ILoyaltyRules:unkeyed:registration:0\",\"implementation:Shop:Shop.LoyaltyRules\"]",
+      "from": "service:Shop:Shop.ILoyaltyRules:unkeyed:registration:Shop:Shop.LoyaltyRules",
+      "id": "edge:implements:[\"service:Shop:Shop.ILoyaltyRules:unkeyed:registration:Shop:Shop.LoyaltyRules\",\"implementation:Shop:Shop.LoyaltyRules\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.LoyaltyRules"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ILoyaltyService:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ILoyaltyService:unkeyed:registration:0\",\"implementation:Shop:Shop.LoyaltyService\"]",
+      "from": "service:Shop:Shop.ILoyaltyService:unkeyed:registration:Shop:Shop.LoyaltyService",
+      "id": "edge:implements:[\"service:Shop:Shop.ILoyaltyService:unkeyed:registration:Shop:Shop.LoyaltyService\",\"implementation:Shop:Shop.LoyaltyService\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.LoyaltyService"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ILoyaltyValidator:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ILoyaltyValidator:unkeyed:registration:0\",\"implementation:Shop:Shop.LoyaltyValidator\"]",
+      "from": "service:Shop:Shop.ILoyaltyValidator:unkeyed:registration:Shop:Shop.LoyaltyValidator",
+      "id": "edge:implements:[\"service:Shop:Shop.ILoyaltyValidator:unkeyed:registration:Shop:Shop.LoyaltyValidator\",\"implementation:Shop:Shop.LoyaltyValidator\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.LoyaltyValidator"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IOrdersCache:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IOrdersCache:unkeyed:registration:0\",\"implementation:Shop:Shop.OrdersCache\"]",
+      "from": "service:Shop:Shop.IOrdersCache:unkeyed:registration:Shop:Shop.OrdersCache",
+      "id": "edge:implements:[\"service:Shop:Shop.IOrdersCache:unkeyed:registration:Shop:Shop.OrdersCache\",\"implementation:Shop:Shop.OrdersCache\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.OrdersCache"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IOrdersClient:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IOrdersClient:unkeyed:registration:0\",\"implementation:Shop:Shop.OrdersClient\"]",
+      "from": "service:Shop:Shop.IOrdersClient:unkeyed:registration:Shop:Shop.OrdersClient",
+      "id": "edge:implements:[\"service:Shop:Shop.IOrdersClient:unkeyed:registration:Shop:Shop.OrdersClient\",\"implementation:Shop:Shop.OrdersClient\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.OrdersClient"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IOrdersController:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IOrdersController:unkeyed:registration:0\",\"implementation:Shop:Shop.OrdersController\"]",
+      "from": "service:Shop:Shop.IOrdersController:unkeyed:registration:Shop:Shop.OrdersController",
+      "id": "edge:implements:[\"service:Shop:Shop.IOrdersController:unkeyed:registration:Shop:Shop.OrdersController\",\"implementation:Shop:Shop.OrdersController\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.OrdersController"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IOrdersProjection:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IOrdersProjection:unkeyed:registration:0\",\"implementation:Shop:Shop.OrdersProjection\"]",
+      "from": "service:Shop:Shop.IOrdersProjection:unkeyed:registration:Shop:Shop.OrdersProjection",
+      "id": "edge:implements:[\"service:Shop:Shop.IOrdersProjection:unkeyed:registration:Shop:Shop.OrdersProjection\",\"implementation:Shop:Shop.OrdersProjection\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.OrdersProjection"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IOrdersRepository:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IOrdersRepository:unkeyed:registration:0\",\"implementation:Shop:Shop.OrdersRepository\"]",
+      "from": "service:Shop:Shop.IOrdersRepository:unkeyed:registration:Shop:Shop.OrdersRepository",
+      "id": "edge:implements:[\"service:Shop:Shop.IOrdersRepository:unkeyed:registration:Shop:Shop.OrdersRepository\",\"implementation:Shop:Shop.OrdersRepository\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.OrdersRepository"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IOrdersRules:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IOrdersRules:unkeyed:registration:0\",\"implementation:Shop:Shop.OrdersRules\"]",
+      "from": "service:Shop:Shop.IOrdersRules:unkeyed:registration:Shop:Shop.OrdersRules",
+      "id": "edge:implements:[\"service:Shop:Shop.IOrdersRules:unkeyed:registration:Shop:Shop.OrdersRules\",\"implementation:Shop:Shop.OrdersRules\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.OrdersRules"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IOrdersService:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IOrdersService:unkeyed:registration:0\",\"implementation:Shop:Shop.OrdersService\"]",
+      "from": "service:Shop:Shop.IOrdersService:unkeyed:registration:Shop:Shop.OrdersService",
+      "id": "edge:implements:[\"service:Shop:Shop.IOrdersService:unkeyed:registration:Shop:Shop.OrdersService\",\"implementation:Shop:Shop.OrdersService\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.OrdersService"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IOrdersValidator:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IOrdersValidator:unkeyed:registration:0\",\"implementation:Shop:Shop.OrdersValidator\"]",
+      "from": "service:Shop:Shop.IOrdersValidator:unkeyed:registration:Shop:Shop.OrdersValidator",
+      "id": "edge:implements:[\"service:Shop:Shop.IOrdersValidator:unkeyed:registration:Shop:Shop.OrdersValidator\",\"implementation:Shop:Shop.OrdersValidator\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.OrdersValidator"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ISearchCache:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ISearchCache:unkeyed:registration:0\",\"implementation:Shop:Shop.SearchCache\"]",
+      "from": "service:Shop:Shop.ISearchCache:unkeyed:registration:Shop:Shop.SearchCache",
+      "id": "edge:implements:[\"service:Shop:Shop.ISearchCache:unkeyed:registration:Shop:Shop.SearchCache\",\"implementation:Shop:Shop.SearchCache\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.SearchCache"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ISearchClient:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ISearchClient:unkeyed:registration:0\",\"implementation:Shop:Shop.SearchClient\"]",
+      "from": "service:Shop:Shop.ISearchClient:unkeyed:registration:Shop:Shop.SearchClient",
+      "id": "edge:implements:[\"service:Shop:Shop.ISearchClient:unkeyed:registration:Shop:Shop.SearchClient\",\"implementation:Shop:Shop.SearchClient\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.SearchClient"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ISearchController:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ISearchController:unkeyed:registration:0\",\"implementation:Shop:Shop.SearchController\"]",
+      "from": "service:Shop:Shop.ISearchController:unkeyed:registration:Shop:Shop.SearchController",
+      "id": "edge:implements:[\"service:Shop:Shop.ISearchController:unkeyed:registration:Shop:Shop.SearchController\",\"implementation:Shop:Shop.SearchController\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.SearchController"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ISearchProjection:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ISearchProjection:unkeyed:registration:0\",\"implementation:Shop:Shop.SearchProjection\"]",
+      "from": "service:Shop:Shop.ISearchProjection:unkeyed:registration:Shop:Shop.SearchProjection",
+      "id": "edge:implements:[\"service:Shop:Shop.ISearchProjection:unkeyed:registration:Shop:Shop.SearchProjection\",\"implementation:Shop:Shop.SearchProjection\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.SearchProjection"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ISearchRepository:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ISearchRepository:unkeyed:registration:0\",\"implementation:Shop:Shop.SearchRepository\"]",
+      "from": "service:Shop:Shop.ISearchRepository:unkeyed:registration:Shop:Shop.SearchRepository",
+      "id": "edge:implements:[\"service:Shop:Shop.ISearchRepository:unkeyed:registration:Shop:Shop.SearchRepository\",\"implementation:Shop:Shop.SearchRepository\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.SearchRepository"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ISearchRules:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ISearchRules:unkeyed:registration:0\",\"implementation:Shop:Shop.SearchRules\"]",
+      "from": "service:Shop:Shop.ISearchRules:unkeyed:registration:Shop:Shop.SearchRules",
+      "id": "edge:implements:[\"service:Shop:Shop.ISearchRules:unkeyed:registration:Shop:Shop.SearchRules\",\"implementation:Shop:Shop.SearchRules\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.SearchRules"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ISearchService:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ISearchService:unkeyed:registration:0\",\"implementation:Shop:Shop.SearchService\"]",
+      "from": "service:Shop:Shop.ISearchService:unkeyed:registration:Shop:Shop.SearchService",
+      "id": "edge:implements:[\"service:Shop:Shop.ISearchService:unkeyed:registration:Shop:Shop.SearchService\",\"implementation:Shop:Shop.SearchService\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.SearchService"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ISearchValidator:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ISearchValidator:unkeyed:registration:0\",\"implementation:Shop:Shop.SearchValidator\"]",
+      "from": "service:Shop:Shop.ISearchValidator:unkeyed:registration:Shop:Shop.SearchValidator",
+      "id": "edge:implements:[\"service:Shop:Shop.ISearchValidator:unkeyed:registration:Shop:Shop.SearchValidator\",\"implementation:Shop:Shop.SearchValidator\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.SearchValidator"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IShippingCache:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IShippingCache:unkeyed:registration:0\",\"implementation:Shop:Shop.ShippingCache\"]",
+      "from": "service:Shop:Shop.IShippingCache:unkeyed:registration:Shop:Shop.ShippingCache",
+      "id": "edge:implements:[\"service:Shop:Shop.IShippingCache:unkeyed:registration:Shop:Shop.ShippingCache\",\"implementation:Shop:Shop.ShippingCache\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.ShippingCache"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IShippingClient:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IShippingClient:unkeyed:registration:0\",\"implementation:Shop:Shop.ShippingClient\"]",
+      "from": "service:Shop:Shop.IShippingClient:unkeyed:registration:Shop:Shop.ShippingClient",
+      "id": "edge:implements:[\"service:Shop:Shop.IShippingClient:unkeyed:registration:Shop:Shop.ShippingClient\",\"implementation:Shop:Shop.ShippingClient\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.ShippingClient"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IShippingController:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IShippingController:unkeyed:registration:0\",\"implementation:Shop:Shop.ShippingController\"]",
+      "from": "service:Shop:Shop.IShippingController:unkeyed:registration:Shop:Shop.ShippingController",
+      "id": "edge:implements:[\"service:Shop:Shop.IShippingController:unkeyed:registration:Shop:Shop.ShippingController\",\"implementation:Shop:Shop.ShippingController\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.ShippingController"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IShippingProjection:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IShippingProjection:unkeyed:registration:0\",\"implementation:Shop:Shop.ShippingProjection\"]",
+      "from": "service:Shop:Shop.IShippingProjection:unkeyed:registration:Shop:Shop.ShippingProjection",
+      "id": "edge:implements:[\"service:Shop:Shop.IShippingProjection:unkeyed:registration:Shop:Shop.ShippingProjection\",\"implementation:Shop:Shop.ShippingProjection\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.ShippingProjection"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IShippingRepository:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IShippingRepository:unkeyed:registration:0\",\"implementation:Shop:Shop.ShippingRepository\"]",
+      "from": "service:Shop:Shop.IShippingRepository:unkeyed:registration:Shop:Shop.ShippingRepository",
+      "id": "edge:implements:[\"service:Shop:Shop.IShippingRepository:unkeyed:registration:Shop:Shop.ShippingRepository\",\"implementation:Shop:Shop.ShippingRepository\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.ShippingRepository"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IShippingRules:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IShippingRules:unkeyed:registration:0\",\"implementation:Shop:Shop.ShippingRules\"]",
+      "from": "service:Shop:Shop.IShippingRules:unkeyed:registration:Shop:Shop.ShippingRules",
+      "id": "edge:implements:[\"service:Shop:Shop.IShippingRules:unkeyed:registration:Shop:Shop.ShippingRules\",\"implementation:Shop:Shop.ShippingRules\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.ShippingRules"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IShippingService:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IShippingService:unkeyed:registration:0\",\"implementation:Shop:Shop.ShippingService\"]",
+      "from": "service:Shop:Shop.IShippingService:unkeyed:registration:Shop:Shop.ShippingService",
+      "id": "edge:implements:[\"service:Shop:Shop.IShippingService:unkeyed:registration:Shop:Shop.ShippingService\",\"implementation:Shop:Shop.ShippingService\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.ShippingService"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IShippingValidator:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IShippingValidator:unkeyed:registration:0\",\"implementation:Shop:Shop.ShippingValidator\"]",
+      "from": "service:Shop:Shop.IShippingValidator:unkeyed:registration:Shop:Shop.ShippingValidator",
+      "id": "edge:implements:[\"service:Shop:Shop.IShippingValidator:unkeyed:registration:Shop:Shop.ShippingValidator\",\"implementation:Shop:Shop.ShippingValidator\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.ShippingValidator"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ITenantContext:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ITenantContext:unkeyed:registration:0\",\"implementation:Shop:Shop.TenantContext\"]",
+      "from": "service:Shop:Shop.ITenantContext:unkeyed:registration:Shop:Shop.TenantContext",
+      "id": "edge:implements:[\"service:Shop:Shop.ITenantContext:unkeyed:registration:Shop:Shop.TenantContext\",\"implementation:Shop:Shop.TenantContext\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.TenantContext"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ShopDbContext:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ShopDbContext:unkeyed:registration:0\",\"implementation:Shop:Shop.ShopDbContext\"]",
+      "from": "service:Shop:Shop.ShopDbContext:unkeyed:registration:Shop:Shop.ShopDbContext",
+      "id": "edge:implements:[\"service:Shop:Shop.ShopDbContext:unkeyed:registration:Shop:Shop.ShopDbContext\",\"implementation:Shop:Shop.ShopDbContext\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.ShopDbContext"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IAccountsCache:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IAccountsCache:unkeyed\",\"service:Shop:Shop.IAccountsCache:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IAccountsCache:unkeyed\",\"service:Shop:Shop.IAccountsCache:unkeyed:registration:Shop:Shop.AccountsCache\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IAccountsCache:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IAccountsCache:unkeyed:registration:Shop:Shop.AccountsCache"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IAccountsClient:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IAccountsClient:unkeyed\",\"service:Shop:Shop.IAccountsClient:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IAccountsClient:unkeyed\",\"service:Shop:Shop.IAccountsClient:unkeyed:registration:Shop:Shop.CachedAccountsClient\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IAccountsClient:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IAccountsClient:unkeyed:registration:Shop:Shop.CachedAccountsClient"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IAccountsController:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IAccountsController:unkeyed\",\"service:Shop:Shop.IAccountsController:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IAccountsController:unkeyed\",\"service:Shop:Shop.IAccountsController:unkeyed:registration:Shop:Shop.AccountsController\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IAccountsController:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IAccountsController:unkeyed:registration:Shop:Shop.AccountsController"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IAccountsProjection:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IAccountsProjection:unkeyed\",\"service:Shop:Shop.IAccountsProjection:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IAccountsProjection:unkeyed\",\"service:Shop:Shop.IAccountsProjection:unkeyed:registration:Shop:Shop.AccountsProjection\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IAccountsProjection:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IAccountsProjection:unkeyed:registration:Shop:Shop.AccountsProjection"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IAccountsRepository:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IAccountsRepository:unkeyed\",\"service:Shop:Shop.IAccountsRepository:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IAccountsRepository:unkeyed\",\"service:Shop:Shop.IAccountsRepository:unkeyed:registration:Shop:Shop.AccountsRepository\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IAccountsRepository:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IAccountsRepository:unkeyed:registration:Shop:Shop.AccountsRepository"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IAccountsRules:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IAccountsRules:unkeyed\",\"service:Shop:Shop.IAccountsRules:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IAccountsRules:unkeyed\",\"service:Shop:Shop.IAccountsRules:unkeyed:registration:Shop:Shop.AccountsRules\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IAccountsRules:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IAccountsRules:unkeyed:registration:Shop:Shop.AccountsRules"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IAccountsService:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IAccountsService:unkeyed\",\"service:Shop:Shop.IAccountsService:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IAccountsService:unkeyed\",\"service:Shop:Shop.IAccountsService:unkeyed:registration:Shop:Shop.AccountsService\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IAccountsService:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IAccountsService:unkeyed:registration:Shop:Shop.AccountsService"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IAccountsValidator:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IAccountsValidator:unkeyed\",\"service:Shop:Shop.IAccountsValidator:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IAccountsValidator:unkeyed\",\"service:Shop:Shop.IAccountsValidator:unkeyed:registration:Shop:Shop.AccountsValidator\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IAccountsValidator:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IAccountsValidator:unkeyed:registration:Shop:Shop.AccountsValidator"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IBillingCache:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IBillingCache:unkeyed\",\"service:Shop:Shop.IBillingCache:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IBillingCache:unkeyed\",\"service:Shop:Shop.IBillingCache:unkeyed:registration:Shop:Shop.BillingCache\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IBillingCache:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IBillingCache:unkeyed:registration:Shop:Shop.BillingCache"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IBillingClient:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IBillingClient:unkeyed\",\"service:Shop:Shop.IBillingClient:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IBillingClient:unkeyed\",\"service:Shop:Shop.IBillingClient:unkeyed:registration:Shop:Shop.BillingClient\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IBillingClient:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IBillingClient:unkeyed:registration:Shop:Shop.BillingClient"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IBillingController:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IBillingController:unkeyed\",\"service:Shop:Shop.IBillingController:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IBillingController:unkeyed\",\"service:Shop:Shop.IBillingController:unkeyed:registration:Shop:Shop.BillingController\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IBillingController:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IBillingController:unkeyed:registration:Shop:Shop.BillingController"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IBillingProjection:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IBillingProjection:unkeyed\",\"service:Shop:Shop.IBillingProjection:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IBillingProjection:unkeyed\",\"service:Shop:Shop.IBillingProjection:unkeyed:registration:Shop:Shop.BillingProjection\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IBillingProjection:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IBillingProjection:unkeyed:registration:Shop:Shop.BillingProjection"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IBillingRepository:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IBillingRepository:unkeyed\",\"service:Shop:Shop.IBillingRepository:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IBillingRepository:unkeyed\",\"service:Shop:Shop.IBillingRepository:unkeyed:registration:Shop:Shop.BillingRepository\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IBillingRepository:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IBillingRepository:unkeyed:registration:Shop:Shop.BillingRepository"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IBillingRules:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IBillingRules:unkeyed\",\"service:Shop:Shop.IBillingRules:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IBillingRules:unkeyed\",\"service:Shop:Shop.IBillingRules:unkeyed:registration:Shop:Shop.BillingRules\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IBillingRules:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IBillingRules:unkeyed:registration:Shop:Shop.BillingRules"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IBillingService:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IBillingService:unkeyed\",\"service:Shop:Shop.IBillingService:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IBillingService:unkeyed\",\"service:Shop:Shop.IBillingService:unkeyed:registration:Shop:Shop.BillingService\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IBillingService:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IBillingService:unkeyed:registration:Shop:Shop.BillingService"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IBillingValidator:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IBillingValidator:unkeyed\",\"service:Shop:Shop.IBillingValidator:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IBillingValidator:unkeyed\",\"service:Shop:Shop.IBillingValidator:unkeyed:registration:Shop:Shop.BillingValidator\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IBillingValidator:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IBillingValidator:unkeyed:registration:Shop:Shop.BillingValidator"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ICatalogCache:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ICatalogCache:unkeyed\",\"service:Shop:Shop.ICatalogCache:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ICatalogCache:unkeyed\",\"service:Shop:Shop.ICatalogCache:unkeyed:registration:Shop:Shop.CatalogCache\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ICatalogCache:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ICatalogCache:unkeyed:registration:Shop:Shop.CatalogCache"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ICatalogClient:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ICatalogClient:unkeyed\",\"service:Shop:Shop.ICatalogClient:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ICatalogClient:unkeyed\",\"service:Shop:Shop.ICatalogClient:unkeyed:registration:Shop:Shop.CatalogClient\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ICatalogClient:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ICatalogClient:unkeyed:registration:Shop:Shop.CatalogClient"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ICatalogController:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ICatalogController:unkeyed\",\"service:Shop:Shop.ICatalogController:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ICatalogController:unkeyed\",\"service:Shop:Shop.ICatalogController:unkeyed:registration:Shop:Shop.CatalogController\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ICatalogController:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ICatalogController:unkeyed:registration:Shop:Shop.CatalogController"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ICatalogProjection:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ICatalogProjection:unkeyed\",\"service:Shop:Shop.ICatalogProjection:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ICatalogProjection:unkeyed\",\"service:Shop:Shop.ICatalogProjection:unkeyed:registration:Shop:Shop.CatalogProjection\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ICatalogProjection:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ICatalogProjection:unkeyed:registration:Shop:Shop.CatalogProjection"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ICatalogRepository:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ICatalogRepository:unkeyed\",\"service:Shop:Shop.ICatalogRepository:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ICatalogRepository:unkeyed\",\"service:Shop:Shop.ICatalogRepository:unkeyed:registration:Shop:Shop.CatalogRepository\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ICatalogRepository:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ICatalogRepository:unkeyed:registration:Shop:Shop.CatalogRepository"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ICatalogRules:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ICatalogRules:unkeyed\",\"service:Shop:Shop.ICatalogRules:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ICatalogRules:unkeyed\",\"service:Shop:Shop.ICatalogRules:unkeyed:registration:Shop:Shop.CatalogRules\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ICatalogRules:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ICatalogRules:unkeyed:registration:Shop:Shop.CatalogRules"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ICatalogService:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ICatalogService:unkeyed\",\"service:Shop:Shop.ICatalogService:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ICatalogService:unkeyed\",\"service:Shop:Shop.ICatalogService:unkeyed:registration:Shop:Shop.CatalogService\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ICatalogService:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ICatalogService:unkeyed:registration:Shop:Shop.CatalogService"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ICatalogValidator:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ICatalogValidator:unkeyed\",\"service:Shop:Shop.ICatalogValidator:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ICatalogValidator:unkeyed\",\"service:Shop:Shop.ICatalogValidator:unkeyed:registration:Shop:Shop.CatalogValidator\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ICatalogValidator:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ICatalogValidator:unkeyed:registration:Shop:Shop.CatalogValidator"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IClock:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IClock:unkeyed\",\"service:Shop:Shop.IClock:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IClock:unkeyed\",\"service:Shop:Shop.IClock:unkeyed:registration:Shop:Shop.SystemClock\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IClock:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IClock:unkeyed:registration:Shop:Shop.SystemClock"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IEventBus:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IEventBus:unkeyed\",\"service:Shop:Shop.IEventBus:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IEventBus:unkeyed\",\"service:Shop:Shop.IEventBus:unkeyed:registration:Shop:Shop.InMemoryEventBus\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IEventBus:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IEventBus:unkeyed:registration:Shop:Shop.InMemoryEventBus"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IHttpGateway:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IHttpGateway:unkeyed\",\"service:Shop:Shop.IHttpGateway:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IHttpGateway:unkeyed\",\"service:Shop:Shop.IHttpGateway:unkeyed:registration:Shop:Shop.HttpGateway\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IHttpGateway:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IHttpGateway:unkeyed:registration:Shop:Shop.HttpGateway"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ILogSink:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ILogSink:unkeyed\",\"service:Shop:Shop.ILogSink:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ILogSink:unkeyed\",\"service:Shop:Shop.ILogSink:unkeyed:registration:Shop:Shop.ConsoleLogSink\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ILogSink:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ILogSink:unkeyed:registration:Shop:Shop.ConsoleLogSink"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ILoyaltyCache:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ILoyaltyCache:unkeyed\",\"service:Shop:Shop.ILoyaltyCache:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ILoyaltyCache:unkeyed\",\"service:Shop:Shop.ILoyaltyCache:unkeyed:registration:Shop:Shop.LoyaltyCache\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ILoyaltyCache:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ILoyaltyCache:unkeyed:registration:Shop:Shop.LoyaltyCache"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ILoyaltyClient:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ILoyaltyClient:unkeyed\",\"service:Shop:Shop.ILoyaltyClient:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ILoyaltyClient:unkeyed\",\"service:Shop:Shop.ILoyaltyClient:unkeyed:registration:Shop:Shop.LoyaltyClient\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ILoyaltyClient:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ILoyaltyClient:unkeyed:registration:Shop:Shop.LoyaltyClient"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ILoyaltyController:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ILoyaltyController:unkeyed\",\"service:Shop:Shop.ILoyaltyController:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ILoyaltyController:unkeyed\",\"service:Shop:Shop.ILoyaltyController:unkeyed:registration:Shop:Shop.LoyaltyController\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ILoyaltyController:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ILoyaltyController:unkeyed:registration:Shop:Shop.LoyaltyController"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ILoyaltyProjection:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ILoyaltyProjection:unkeyed\",\"service:Shop:Shop.ILoyaltyProjection:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ILoyaltyProjection:unkeyed\",\"service:Shop:Shop.ILoyaltyProjection:unkeyed:registration:Shop:Shop.LoyaltyProjection\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ILoyaltyProjection:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ILoyaltyProjection:unkeyed:registration:Shop:Shop.LoyaltyProjection"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ILoyaltyRepository:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ILoyaltyRepository:unkeyed\",\"service:Shop:Shop.ILoyaltyRepository:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ILoyaltyRepository:unkeyed\",\"service:Shop:Shop.ILoyaltyRepository:unkeyed:registration:Shop:Shop.LoyaltyRepository\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ILoyaltyRepository:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ILoyaltyRepository:unkeyed:registration:Shop:Shop.LoyaltyRepository"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ILoyaltyRules:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ILoyaltyRules:unkeyed\",\"service:Shop:Shop.ILoyaltyRules:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ILoyaltyRules:unkeyed\",\"service:Shop:Shop.ILoyaltyRules:unkeyed:registration:Shop:Shop.LoyaltyRules\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ILoyaltyRules:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ILoyaltyRules:unkeyed:registration:Shop:Shop.LoyaltyRules"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ILoyaltyService:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ILoyaltyService:unkeyed\",\"service:Shop:Shop.ILoyaltyService:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ILoyaltyService:unkeyed\",\"service:Shop:Shop.ILoyaltyService:unkeyed:registration:Shop:Shop.LoyaltyService\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ILoyaltyService:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ILoyaltyService:unkeyed:registration:Shop:Shop.LoyaltyService"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ILoyaltyValidator:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ILoyaltyValidator:unkeyed\",\"service:Shop:Shop.ILoyaltyValidator:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ILoyaltyValidator:unkeyed\",\"service:Shop:Shop.ILoyaltyValidator:unkeyed:registration:Shop:Shop.LoyaltyValidator\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ILoyaltyValidator:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ILoyaltyValidator:unkeyed:registration:Shop:Shop.LoyaltyValidator"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IOrdersCache:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IOrdersCache:unkeyed\",\"service:Shop:Shop.IOrdersCache:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IOrdersCache:unkeyed\",\"service:Shop:Shop.IOrdersCache:unkeyed:registration:Shop:Shop.OrdersCache\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IOrdersCache:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IOrdersCache:unkeyed:registration:Shop:Shop.OrdersCache"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IOrdersClient:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IOrdersClient:unkeyed\",\"service:Shop:Shop.IOrdersClient:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IOrdersClient:unkeyed\",\"service:Shop:Shop.IOrdersClient:unkeyed:registration:Shop:Shop.OrdersClient\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IOrdersClient:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IOrdersClient:unkeyed:registration:Shop:Shop.OrdersClient"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IOrdersController:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IOrdersController:unkeyed\",\"service:Shop:Shop.IOrdersController:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IOrdersController:unkeyed\",\"service:Shop:Shop.IOrdersController:unkeyed:registration:Shop:Shop.OrdersController\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IOrdersController:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IOrdersController:unkeyed:registration:Shop:Shop.OrdersController"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IOrdersProjection:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IOrdersProjection:unkeyed\",\"service:Shop:Shop.IOrdersProjection:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IOrdersProjection:unkeyed\",\"service:Shop:Shop.IOrdersProjection:unkeyed:registration:Shop:Shop.OrdersProjection\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IOrdersProjection:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IOrdersProjection:unkeyed:registration:Shop:Shop.OrdersProjection"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IOrdersRepository:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IOrdersRepository:unkeyed\",\"service:Shop:Shop.IOrdersRepository:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IOrdersRepository:unkeyed\",\"service:Shop:Shop.IOrdersRepository:unkeyed:registration:Shop:Shop.OrdersRepository\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IOrdersRepository:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IOrdersRepository:unkeyed:registration:Shop:Shop.OrdersRepository"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IOrdersRules:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IOrdersRules:unkeyed\",\"service:Shop:Shop.IOrdersRules:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IOrdersRules:unkeyed\",\"service:Shop:Shop.IOrdersRules:unkeyed:registration:Shop:Shop.OrdersRules\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IOrdersRules:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IOrdersRules:unkeyed:registration:Shop:Shop.OrdersRules"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IOrdersService:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IOrdersService:unkeyed\",\"service:Shop:Shop.IOrdersService:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IOrdersService:unkeyed\",\"service:Shop:Shop.IOrdersService:unkeyed:registration:Shop:Shop.OrdersService\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IOrdersService:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IOrdersService:unkeyed:registration:Shop:Shop.OrdersService"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IOrdersValidator:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IOrdersValidator:unkeyed\",\"service:Shop:Shop.IOrdersValidator:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IOrdersValidator:unkeyed\",\"service:Shop:Shop.IOrdersValidator:unkeyed:registration:Shop:Shop.OrdersValidator\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IOrdersValidator:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IOrdersValidator:unkeyed:registration:Shop:Shop.OrdersValidator"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ISearchCache:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ISearchCache:unkeyed\",\"service:Shop:Shop.ISearchCache:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ISearchCache:unkeyed\",\"service:Shop:Shop.ISearchCache:unkeyed:registration:Shop:Shop.SearchCache\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ISearchCache:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ISearchCache:unkeyed:registration:Shop:Shop.SearchCache"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ISearchClient:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ISearchClient:unkeyed\",\"service:Shop:Shop.ISearchClient:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ISearchClient:unkeyed\",\"service:Shop:Shop.ISearchClient:unkeyed:registration:Shop:Shop.SearchClient\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ISearchClient:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ISearchClient:unkeyed:registration:Shop:Shop.SearchClient"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ISearchController:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ISearchController:unkeyed\",\"service:Shop:Shop.ISearchController:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ISearchController:unkeyed\",\"service:Shop:Shop.ISearchController:unkeyed:registration:Shop:Shop.SearchController\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ISearchController:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ISearchController:unkeyed:registration:Shop:Shop.SearchController"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ISearchProjection:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ISearchProjection:unkeyed\",\"service:Shop:Shop.ISearchProjection:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ISearchProjection:unkeyed\",\"service:Shop:Shop.ISearchProjection:unkeyed:registration:Shop:Shop.SearchProjection\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ISearchProjection:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ISearchProjection:unkeyed:registration:Shop:Shop.SearchProjection"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ISearchRepository:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ISearchRepository:unkeyed\",\"service:Shop:Shop.ISearchRepository:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ISearchRepository:unkeyed\",\"service:Shop:Shop.ISearchRepository:unkeyed:registration:Shop:Shop.SearchRepository\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ISearchRepository:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ISearchRepository:unkeyed:registration:Shop:Shop.SearchRepository"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ISearchRules:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ISearchRules:unkeyed\",\"service:Shop:Shop.ISearchRules:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ISearchRules:unkeyed\",\"service:Shop:Shop.ISearchRules:unkeyed:registration:Shop:Shop.SearchRules\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ISearchRules:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ISearchRules:unkeyed:registration:Shop:Shop.SearchRules"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ISearchService:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ISearchService:unkeyed\",\"service:Shop:Shop.ISearchService:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ISearchService:unkeyed\",\"service:Shop:Shop.ISearchService:unkeyed:registration:Shop:Shop.SearchService\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ISearchService:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ISearchService:unkeyed:registration:Shop:Shop.SearchService"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ISearchValidator:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ISearchValidator:unkeyed\",\"service:Shop:Shop.ISearchValidator:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ISearchValidator:unkeyed\",\"service:Shop:Shop.ISearchValidator:unkeyed:registration:Shop:Shop.SearchValidator\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ISearchValidator:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ISearchValidator:unkeyed:registration:Shop:Shop.SearchValidator"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IShippingCache:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IShippingCache:unkeyed\",\"service:Shop:Shop.IShippingCache:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IShippingCache:unkeyed\",\"service:Shop:Shop.IShippingCache:unkeyed:registration:Shop:Shop.ShippingCache\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IShippingCache:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IShippingCache:unkeyed:registration:Shop:Shop.ShippingCache"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IShippingClient:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IShippingClient:unkeyed\",\"service:Shop:Shop.IShippingClient:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IShippingClient:unkeyed\",\"service:Shop:Shop.IShippingClient:unkeyed:registration:Shop:Shop.ShippingClient\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IShippingClient:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IShippingClient:unkeyed:registration:Shop:Shop.ShippingClient"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IShippingController:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IShippingController:unkeyed\",\"service:Shop:Shop.IShippingController:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IShippingController:unkeyed\",\"service:Shop:Shop.IShippingController:unkeyed:registration:Shop:Shop.ShippingController\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IShippingController:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IShippingController:unkeyed:registration:Shop:Shop.ShippingController"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IShippingProjection:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IShippingProjection:unkeyed\",\"service:Shop:Shop.IShippingProjection:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IShippingProjection:unkeyed\",\"service:Shop:Shop.IShippingProjection:unkeyed:registration:Shop:Shop.ShippingProjection\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IShippingProjection:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IShippingProjection:unkeyed:registration:Shop:Shop.ShippingProjection"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IShippingRepository:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IShippingRepository:unkeyed\",\"service:Shop:Shop.IShippingRepository:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IShippingRepository:unkeyed\",\"service:Shop:Shop.IShippingRepository:unkeyed:registration:Shop:Shop.ShippingRepository\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IShippingRepository:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IShippingRepository:unkeyed:registration:Shop:Shop.ShippingRepository"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IShippingRules:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IShippingRules:unkeyed\",\"service:Shop:Shop.IShippingRules:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IShippingRules:unkeyed\",\"service:Shop:Shop.IShippingRules:unkeyed:registration:Shop:Shop.ShippingRules\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IShippingRules:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IShippingRules:unkeyed:registration:Shop:Shop.ShippingRules"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IShippingService:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IShippingService:unkeyed\",\"service:Shop:Shop.IShippingService:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IShippingService:unkeyed\",\"service:Shop:Shop.IShippingService:unkeyed:registration:Shop:Shop.ShippingService\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IShippingService:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IShippingService:unkeyed:registration:Shop:Shop.ShippingService"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IShippingValidator:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IShippingValidator:unkeyed\",\"service:Shop:Shop.IShippingValidator:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IShippingValidator:unkeyed\",\"service:Shop:Shop.IShippingValidator:unkeyed:registration:Shop:Shop.ShippingValidator\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IShippingValidator:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IShippingValidator:unkeyed:registration:Shop:Shop.ShippingValidator"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ITenantContext:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ITenantContext:unkeyed\",\"service:Shop:Shop.ITenantContext:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ITenantContext:unkeyed\",\"service:Shop:Shop.ITenantContext:unkeyed:registration:Shop:Shop.TenantContext\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ITenantContext:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ITenantContext:unkeyed:registration:Shop:Shop.TenantContext"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ShopDbContext:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ShopDbContext:unkeyed\",\"service:Shop:Shop.ShopDbContext:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ShopDbContext:unkeyed\",\"service:Shop:Shop.ShopDbContext:unkeyed:registration:Shop:Shop.ShopDbContext\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ShopDbContext:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ShopDbContext:unkeyed:registration:Shop:Shop.ShopDbContext"
     }
   ],
   "schema": "architecture/v0",

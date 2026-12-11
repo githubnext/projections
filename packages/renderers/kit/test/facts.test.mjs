@@ -82,8 +82,11 @@ test("each value's font is the caller's to choose: words by default, code with f
   assert.doesNotMatch(html(createElement(Fields, null, createElement(Field, {name: 'runsOn'}, 'ubuntu'))), declared)
   assert.doesNotMatch(list({}), declared)
   assert.match(list({font: 'text'}), /<ul class="pk-value-list" data-projections-font="text"/u)
-  // As chips too: each chip's label is in the font declared.
-  assert.match(list({font: 'text', display: 'chips'}), /<span data-projections-font="text">throttle:60<\/span>/u)
+  // As chips too: each chip's label is in the font declared, marked on the label itself, which is still data text.
+  assert.match(
+    list({font: 'text', display: 'chips'}),
+    /<span class="pk-chip-label pk-label" data-projections-font="text"><span class="pk-breakable">throttle:/u,
+  )
   assert.doesNotMatch(list({display: 'chips'}), declared)
   assert.match(html(createElement(Tag, {font: 'code'}, 'scoped')), /data-projections-font="code"/u)
   // A relationship's label and a card's subtitle, too.
@@ -297,7 +300,7 @@ test('a changed card is a change region in every mode: the diff, a transition an
   assert.match(card(added, undefined, 0.5), /class="pk-entity-card pk-frame pk-region"[^>]* data-change="added" style="--emphasis:0.5"/u)
   assert.match(
     card(added, undefined, 0),
-    /^<li class="pk-entity-card pk-frame" data-entity-id="job" data-projections-unit="" data-projections-surface="card" style="--emphasis:0">/u,
+    /^<li class="pk-entity-card pk-frame" data-entity-id="job" data-projections-unit="" data-projections-surface="card" data-projections-listed="1" style="--emphasis:0">/u,
   )
   // A pane never marks the other side's change, and an unchanged card is no region.
   const opening = markup => /^<li[^>]*>/u.exec(markup)[0]

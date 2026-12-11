@@ -1,9 +1,10 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {compareIds, type ComparisonModel, type StagedTimeline, type StepWindows} from '@githubnext/projections-renderer-kit'
+import {compareIds, type ComparisonModel, type StagedTimeline, type StepParts, type StepWindows} from '@githubnext/projections-renderer-kit'
 import {buildModel} from './schema-model.js'
 import type {SchemaLayout, SchemaModel, SchemaState} from './schema.js'
 import {fader} from './fading.js'
+import {presenceStatus} from '@githubnext/projections-renderer-kit/policy'
 
 /** Each stage's state and model, and every row: enum values are rows of their enum's card, added, removed or kept. */
 export function stagedModels(model: ComparisonModel, timeline: StagedTimeline) {
@@ -26,12 +27,39 @@ export function stagedModels(model: ComparisonModel, timeline: StagedTimeline) {
       final = models.at(-1)!.values.has(id)
     rows.set(id, {
       id,
-      status: first && final ? 'unchanged' : first ? 'removed' : final ? 'added' : 'unchanged',
+      status: presenceStatus(first, final),
       ...(first || !final ? {before: entity} : {}),
       ...(final || !first ? {after: entity} : {}),
     })
   }
   return {rows, states, models, owner}
+}
+
+/**
+ * Whether each step adds or removes a row of a card on both of its sides, or a tag. Not every row is an entity (an
+ * enum's values are its data), so a step the comparison calls a restructure can still insert one: it makes room
+ * before the row arrives, and the row leaves before its gap closes, as for an entity.
+ */
+export function drawnParts(models: readonly SchemaModel[]): StepParts[] {
+  const steps: StepParts[] = []
+  let before: SchemaModel | undefined
+  for (const after of models) {
+    if (before) {
+      const parts: StepParts = {}
+      const compare = (a: readonly string[], b: readonly string[]) => {
+        if (b.some(id => !a.includes(id))) parts.adds = true
+        if (a.some(id => !b.includes(id))) parts.removes = true
+      }
+      for (const [card, rows] of before.columns) {
+        const next = after.columns.get(card)
+        if (next) compare(rows, next)
+      }
+      compare(before.others, after.others)
+      steps.push(parts)
+    }
+    before = after
+  }
+  return steps
 }
 
 export const columnKey = (table: string, column: string) => `${table}\u0000${column}`

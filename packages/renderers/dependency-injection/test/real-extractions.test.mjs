@@ -3,11 +3,13 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {stepEmphasis} from '@githubnext/projections-renderer-kit'
+import {rendererSummary, stepEmphasis} from '@githubnext/projections-renderer-kit'
+import {summarySentence} from '@githubnext/projections-renderer-sdk/presentation'
 // `npm test` compiles src/ (without the browser entry) to this cache directory first.
 import {diFacts} from '../node_modules/.cache/test/facts.js'
 import {buildDiModel} from '../node_modules/.cache/test/model.js'
 import {DependencyInjectionRenderer} from '../node_modules/.cache/test/renderer.js'
+import {dependencyInjectionFacts, dependencyInjectionNouns} from '../node_modules/.cache/test/summary.js'
 import {createDiTransition} from '../node_modules/.cache/test/transition.js'
 import {compared, extractionModel, scheduleSteps} from './engine.mjs'
 import {checkTransitionFrame} from './invariants.mjs'
@@ -17,6 +19,12 @@ import {checkTransitionFrame} from './invariants.mjs'
 const load = name => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'))
 const service = (name, key = 'unkeyed') => `service:Shop:Shop.${name}:${key}`
 const noop = () => undefined
+const summaryBase = {
+  projection: {id: 'p', title: 'P', renderer: 'dependency-injection'},
+  theme: {colorMode: 'light', tokens: {}},
+  reducedMotion: false,
+  locale: 'en',
+}
 
 const pairs = {
   'captive-introduced': ['shop', 'shop-captive'],
@@ -31,9 +39,17 @@ const scenario = async name => {
   return (await compared(load(before), load(after))).model
 }
 
-test('a service registered three times is one card: it stacks them and shows the last, which the container resolves', () => {
+test('a service registered three times is one card: it lists them in order, and the last is what a single injection gets', () => {
   const sinks = buildDiModel(load('shop-sinks')).units.find(unit => unit.id === service('IEventSink'))
   assert.deepEqual([sinks.registrations, sinks.implementation, sinks.lifetime], [3, 'WebhookEventSink', 'transient'])
+  assert.deepEqual(
+    sinks.entries.map(entry => [entry.implementation, entry.lifetime, entry.resolved]),
+    [
+      ['AuditEventSink', 'singleton', false],
+      ['MetricsEventSink', 'singleton', false],
+      ['WebhookEventSink', 'transient', true],
+    ],
+  )
 })
 
 test('keyed and open generic registrations are cards of their own, a key each and the generic by its name', () => {
@@ -78,15 +94,22 @@ test('an application that registers nothing draws no cards and says so', () => {
   assert.doesNotMatch(markup, /data-zoom/u)
 })
 
-test('the summary states the lifetimes, implementations and registrations each comparison changed', async () => {
+test('the summary states the lifetimes and implementations each comparison changed, and counts registrations added', async () => {
   const facts = async name => Object.fromEntries(diFacts(await scenario(name)).map(fact => [fact.id, fact.count]))
   assert.deepEqual(await facts('captive-introduced'), {'implementation-changed': 1, 'lifetime-changed': 2})
   assert.deepEqual(await facts('captive-fixed'), {'implementation-changed': 1, 'lifetime-changed': 2})
-  assert.deepEqual(await facts('several-registrations'), {
-    'implementation-changed': 1,
-    'lifetime-changed': 1,
-    'registrations-changed': 1,
-  })
+  // Appending two registrations to IEventSink adds two rows to its card: no implementation or lifetime changed, and
+  // the registrations figure counts them.
+  assert.deepEqual(await facts('several-registrations'), {})
+  const [before, after] = pairs['several-registrations'].map(load)
+  const {model, comparison} = await compared(before, after)
+  const init = {...summaryBase, mode: 'comparison', before, after, comparison, comparisonMode: 'diff'}
+  const summary = rendererSummary(
+    init,
+    dependencyInjectionNouns,
+    dependencyInjectionFacts({init, model, controls: {}, rendererName: 'dependency-injection'}),
+  )
+  assert.equal(summarySentence(summary.items, 'en-US'), '8 services · 10 registrations +2 · 10 implementations +2 · 10 dependencies +2')
   assert.deepEqual(await facts('large-shop'), {'implementation-changed': 1, 'lifetime-changed': 3})
 })
 

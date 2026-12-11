@@ -52,13 +52,6 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
   },
   'dependency-injection/captive-introduced': {'diff-changes': diImplementationSwap, 'nested-accents': diPartUnderChange},
   'dependency-injection/captive-fixed': {'diff-changes': diImplementationSwap, 'nested-accents': diPartUnderChange},
-  'dependency-injection/several-registrations': {
-    'diff-changes':
-      'A stacked card draws the registration the container resolves: an earlier registration that arrived, and its implementation, have no element or alias of their own.',
-    'nested-accents': diPartUnderChange,
-    'pane-marks':
-      "In the After pane a stacked card that gained registrations bands its status modified but keeps its edge neutral, as its registrations' changes are drawn as the card's parts.",
-  },
   'dependency-injection/large-shop': {'diff-changes': diImplementationSwap, 'nested-accents': diPartUnderChange},
   ...Object.fromEntries(databaseScenarios.map(key => [key, {'extraction-status': databaseStatusRoom}])),
   'database/prisma-licensing': {

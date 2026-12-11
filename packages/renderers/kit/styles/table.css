@@ -65,6 +65,8 @@
   --pk-table-line: var(--border);
   --pk-table-edge: var(--divider);
   --pk-table-fill: transparent;
+  /* The row's own surface, under its tint: the card's raised surface, or a stripe's (below). */
+  --pk-table-surface: var(--raised);
   position: relative;
   /* The row's paint is a stacking context its cells sit in, under its ring (see the frozen column). */
   isolation: isolate;
@@ -74,7 +76,7 @@
   border: var(--stroke) solid var(--pk-table-line);
   border-right-color: var(--pk-table-edge);
   border-left: 0;
-  background: linear-gradient(var(--pk-table-fill), var(--pk-table-fill)), var(--raised);
+  background: linear-gradient(var(--pk-table-fill), var(--pk-table-fill)), var(--pk-table-surface);
 }
 .pk .pk-table > .pk-table-row + .pk-table-row {
   margin-top: calc(-1 * var(--stroke));
@@ -82,6 +84,18 @@
 /* The frame's left edge, drawn by each row's first cell (see the frozen column), a fold's included. */
 .pk .pk-table > .pk-table-row > :is(.pk-table-cell, .pk-table-fold-cell, .pk-table-group-cell):first-child {
   box-shadow: inset var(--stroke) 0 0 var(--pk-table-edge);
+}
+/*
+ * Stripes (`striped`, on by default): every other item row on the subtle canvas, counted among item rows alone (not the
+ * heading, a fold or a group's heading), so the pattern holds in any sort. They are styling only, saying nothing about a
+ * row: one in a change's hue keeps the raised surface under its tint, so a stripe never shows through a change's fill.
+ * A row drawn neutral around its changed cells is striped as any other, its value changes on a neutral surface.
+ */
+.pk .pk-table[data-striped] > .pk-table-row:nth-child(even of .pk-table-row:not(.pk-table-head, .pk-table-fold, .pk-table-group)) {
+  --pk-table-surface: var(--canvas);
+}
+.pk .pk-table[data-striped] > .pk-table-row.pk-region[data-change]:not(:has([data-change])) {
+  --pk-table-surface: var(--raised);
 }
 /* The heading row: a quiet band, the frame's top edge and corners, its divider over the first row's line. */
 .pk .pk-table > .pk-table-head {
@@ -323,7 +337,7 @@
   position: sticky;
   z-index: -1;
   left: 0;
-  background: linear-gradient(var(--pk-table-fill), var(--pk-table-fill)), var(--raised);
+  background: linear-gradient(var(--pk-table-fill), var(--pk-table-fill)), var(--pk-table-surface);
   box-shadow:
     inset var(--stroke) 0 0 var(--pk-table-edge),
     inset calc(-1 * var(--stroke)) 0 0 var(--border);
@@ -332,7 +346,7 @@
   position: sticky;
   z-index: -1;
   right: 0;
-  background: linear-gradient(var(--pk-table-fill), var(--pk-table-fill)), var(--raised);
+  background: linear-gradient(var(--pk-table-fill), var(--pk-table-fill)), var(--pk-table-surface);
   box-shadow:
     inset calc(-1 * var(--stroke)) 0 0 var(--pk-table-edge),
     inset var(--stroke) 0 0 var(--border);

@@ -439,3 +439,11 @@ del.api-attribute-change .api-attribute-value,
     box-shadow: inset var(--stroke) 0 0 var(--api-band-rule);
   }
 }
+
+/*
+ * Stripes, as the kit's `DataTable` draws them: every other declaration on the subtle canvas, for following a long
+ * signature across to its status. Styling only; a declaration's change is in its status and its marks.
+ */
+.api-declarations > .api-declaration:nth-child(even of .api-declaration) {
+  background: var(--canvas);
+}

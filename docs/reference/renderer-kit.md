@@ -5589,7 +5589,7 @@ gets the same by giving it the class `pk-stage`.
 ### `DataTable`
 
 ```ts
-DataTable<T>({ label, columns, rows, comparing, diff, progress, rowProgress, emphasis, tone, selectedId, onSelect, sort, changesFirst, onSortChange, locale, frozen, scope, noun, group }: DataTableProps<T>): Element
+DataTable<T>({ label, columns, rows, comparing, diff, progress, rowProgress, emphasis, tone, selectedId, onSelect, sort, changesFirst, onSortChange, locale, frozen, striped, scope, noun, group }: DataTableProps<T>): Element
 ```
 
 A data table: a row per item and a column per property, the first column frozen when it scrolls sideways, every
@@ -5651,6 +5651,7 @@ Props of `DataTable`.
 | `scope` | `scope?: ChangesScope \| undefined` | The Changes scope (`RendererProps.scope`): each run of rows it doesn't show, in the sorted order, folds into one row that opens in place. |
 | `selectedId` | `selectedId?: null \| string` | The host's selection (`RendererProps.selectedId`). |
 | `sort` | `sort?: TableSort` | The sort; the rows' own order when `null` or absent. |
+| `striped` | `striped?: boolean` | Stripe every other row on the subtle canvas, for reading across a long table; on by default. Styling only: a stripe says nothing about a row, and a row in a change's hue keeps its own surface. |
 | `tone` | `tone?: (item: T) => Tone` | A row's tone (`Tone`), from the version it shows: `quiet` mutes a lesser row's text, `flag` sets a flagged row's text semibold. A changed cell's value change keeps its own colors. |
 
 ### `DetailsContext`

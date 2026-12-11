@@ -70,6 +70,13 @@ export function View(props: RendererProps) {
 - **Scrolling** — Tables wider than the frame scroll horizontally in their own
   container with the first column frozen (pass `frozen={false}` to let it scroll
   with the rest).
+- **Stripes** — Every other row is drawn on the subtle canvas (`--canvas`), so a
+  long row is easy to follow across; pass `striped={false}` to draw every row on
+  the raised surface. Rows are counted among item rows alone, so the pattern
+  holds in any sort and around folds and group headings. Stripes carry no
+  meaning: a row in a change's hue (added, removed, renamed) keeps the raised
+  surface under its tint, and a row neutral around its changed cells is striped
+  like any other.
 - **Groups** — When rows belong to groups (the clauses of each grant),
   `group(row)` returns the row's `{key, label}`. Each group gets one heading row
   across the table, above its rows, so no column repeats its name. Groups keep

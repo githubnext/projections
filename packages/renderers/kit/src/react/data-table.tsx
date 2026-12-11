@@ -85,6 +85,11 @@ export interface DataTableProps<T> {
   /** Keep the first column in view when the table scrolls sideways; on by default. */
   frozen?: boolean
   /**
+   * Stripe every other row on the subtle canvas, for reading across a long table; on by default. Styling only: a stripe
+   * says nothing about a row, and a row in a change's hue keeps its own surface.
+   */
+  striped?: boolean
+  /**
    * The Changes scope (`RendererProps.scope`): each run of rows it doesn't show, in the sorted order, folds into one row
    * that opens in place.
    */
@@ -228,6 +233,7 @@ export function DataTable<T>({
   onSortChange,
   locale,
   frozen = true,
+  striped = true,
   scope,
   noun = 'rows',
   group,
@@ -254,6 +260,7 @@ export function DataTable<T>({
           className="pk-table"
           {...surfaceMark('table')}
           data-frozen={frozen ? '' : undefined}
+          data-striped={striped ? '' : undefined}
           style={{gridTemplateColumns: template}}
         >
           <div role="row" className="pk-table-row pk-table-head">

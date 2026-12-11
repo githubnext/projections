@@ -17,6 +17,7 @@ mod document;
 mod entries;
 mod environment;
 mod evidence_files;
+mod executables;
 mod extract;
 mod extractor_output;
 mod files_access;

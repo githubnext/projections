@@ -49,6 +49,12 @@ reused when every part of its key matches:
 - the access mode and container isolation setting
 - for an `environmental` extraction, the hashed environment fingerprint (the
   Projections build's version, `PATH`, and the granted variables' values)
+- each program a built-in extractor runs from a path its inputs name
+  (`goHelperPath`, `terraformPath`, a command's program) that the examined tree
+  doesn't hold, by its file's identity: size, modification time and, on Unix,
+  device, inode and status-change time (creation time on Windows). Replacing a
+  prebuilt helper at the same path is a miss. A program found on `PATH` isn't
+  identified this way; the [toolchain commands](environments.md) identify it
 
 A `pure` extraction is keyed by the tree alone, besides the build, extractor and
 definition. An entry that records another Projections version or extractor

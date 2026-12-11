@@ -352,6 +352,52 @@ fn a_cached_extraction_made_by_another_build_or_identity_version_is_never_served
     assert_eq!(runner.cache_hits(), 1);
 }
 
+/// A stand-in for the Go helper's api mode, at `path`, reporting one interface named `label`.
+fn go_helper(path: &Path, label: &str) {
+    test_support::write_executable(
+        path,
+        &format!(
+            "#!/bin/sh\nprintf '%s' '{{\"protocolVersion\":0,\"schema\":\"api/v0\",\"entities\":[{{\"id\":\"go:example.{label}\",\"kind\":\"interface\",\"label\":\"{label}\",\"data\":{{\"signature\":\"type {label} interface{{}}\"}}}}],\"relationships\":[],\"metadata\":{{\"ecosystem\":\"go\"}}}}'\n"
+        ),
+    );
+}
+
+#[test]
+fn replacing_a_prebuilt_helper_at_the_same_path_misses_the_cache() {
+    let repository = Repository::new("");
+    let cache = tempfile::tempdir().unwrap();
+    let tools = tempfile::tempdir().unwrap();
+    // Outside the repository, as a helper built once for several checkouts is.
+    let helper = tools.path().join("go-helper");
+    go_helper(&helper, "First");
+    fs::write(repository.path().join("go.mod"), "module example.com/m\n\ngo 1.24\n").unwrap();
+    fs::write(
+        repository.path().join(".projections/api.json"),
+        serde_json::to_vec(&json!({"id": "api", "extractor": "go-public-api", "renderer": "api",
+            "inputs": {"goHelperPath": helper}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let head = commit(repository.path());
+    let cached = || repository.runner().with_cache_in(cache.path()).unwrap();
+    let label = |document: &Value| document["extraction"]["entities"][0]["label"].clone();
+
+    let runner = cached();
+    assert_eq!(label(&runner.show("api", &head, None).unwrap()), "First");
+    let runner = cached();
+    assert_eq!(label(&runner.show("api", &head, None).unwrap()), "First");
+    assert_eq!(runner.cache_hits(), 1);
+
+    // The same commit and definition, and a helper of the same size rewritten in place at the same path.
+    go_helper(&helper, "Later");
+    let runner = cached();
+    assert_eq!(label(&runner.show("api", &head, None).unwrap()), "Later");
+    assert_eq!(runner.cache_hits(), 0);
+    let runner = cached();
+    assert_eq!(label(&runner.show("api", &head, None).unwrap()), "Later");
+    assert_eq!(runner.cache_hits(), 1);
+}
+
 #[test]
 fn a_stale_extraction_is_never_cached() {
     let repository = Repository::new("printf x >> file.txt;");

@@ -1,8 +1,9 @@
 import ts from 'typescript'
+import {constructedTag, resourceScope} from './constructors.js'
 import {layerName} from './names.js'
 import {argumentsAsLayers, pipe, unwrapped} from './provision.js'
 import {property, serviceOptions} from './services.js'
-import {declaredTag, layerTypes, layerTypesOf, operation, symbolAt, type LayerTypes} from './types.js'
+import {effectOperation, layerTypes, layerTypesOf, operation, symbolAt, type LayerTypes} from './types.js'
 
 export interface LayerBinding extends LayerTypes {
   /** The Layer expression. */
@@ -35,7 +36,6 @@ export interface LayerReading {
 }
 
 const groupOperations = new Set(['merge', 'mergeAll', 'provide', 'provideMerge'])
-const scopedOperations = new Set(['scoped', 'scopedDiscard', 'scopedContext'])
 
 /**
  * A declaration whose initializer every reference to it stands for: a variable or a static class property. An instance
@@ -49,9 +49,6 @@ export function initialized(node: ts.Node | undefined): node is Initialized {
   }
   return ts.isVariableDeclaration(node) || Boolean(ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Static)
 }
-
-/** The Layer constructors that take the tag they provide first (`Layer.succeed(Database, …)`). */
-const taggedConstructors = new Set(['succeed', 'sync', 'effect', 'scoped'])
 
 /** Bindings read in `from`, moved into `to` (a fresh memo map), with the memo maps nested in them. */
 function rebased(bindings: LayerBinding[], from: string, to: string): LayerBinding[] {
@@ -136,14 +133,6 @@ class LayerReader {
     return last !== undefined && operation(this.checker, last, 'Layer') === 'fresh'
   }
 
-  /** The key of the tag a Layer constructor is given first, directly or curried (`Layer.succeed(Tag)(value)`). */
-  private tagKey(method: string | undefined, call: ts.CallExpression): string | undefined {
-    if (!method || !taggedConstructors.has(method)) return undefined
-    const [tag] = call.arguments
-    const declaration = tag && symbolAt(this.checker, unwrapped(tag))?.valueDeclaration
-    return declaration ? declaredTag(this.checker, declaration)?.key : undefined
-  }
-
   private binding(node: ts.Expression, types: LayerTypes, boundary: string, resource?: string, key?: string): LayerBinding {
     const label = layerName(this.checker, node)
     return {
@@ -197,15 +186,17 @@ class LayerReader {
       return bindings.length ? bindings : leaf()
     }
     const applied = ts.isCallExpression(node.expression) ? node.expression : undefined
-    const method = operation(this.checker, applied?.expression ?? node.expression, 'Layer')
+    const constructor = effectOperation(this.checker, applied?.expression ?? node.expression, 'Layer')
+    const method = constructor?.name
     const args = applied ? [...node.arguments, ...applied.arguments] : node.arguments
     if (method === 'fresh' || (method && groupOperations.has(method))) {
       const children = this.children(args, method === 'fresh' ? this.fresh(boundary, this.identity(node)) : boundary)
       if (children.length) return children
     }
-    const resource = method !== undefined && scopedOperations.has(method) ? `Layer.${method}` : undefined
+    const resource = constructor && resourceScope(this.checker, constructor, args)
+    const key = constructor && constructedTag(this.checker, constructor, applied ?? node)
     // For an opaque factory, only the Layer's typed boundary is known.
-    return [this.binding(node, types, boundary, resource, this.tagKey(method, applied ?? node))]
+    return [this.binding(node, types, boundary, resource, key)]
   }
 
   /**

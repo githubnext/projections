@@ -75,7 +75,7 @@
     {
       "id": "effect-orders",
       "title": "Effect: an order service over a database with a finalizer",
-      "description": "The Orders Layer depends on the Database tag. Its provision at startup supplies the database, whose Layer acquires a scoped resource yet is built once and shared, without hiding the original requirement.",
+      "description": "The Orders Layer depends on the Database tag. Its provision in an exported Effect supplies the database, whose Layer acquires a scoped resource and is built once per run of that Effect, without hiding the original requirement.",
       "extraction": "test/fixtures/effect-orders.json"
     },
     {

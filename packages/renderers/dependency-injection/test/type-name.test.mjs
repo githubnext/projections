@@ -112,6 +112,11 @@ test('Effect tags that would read the same keep the leading parts that tell them
   assert.equal(names.get('Clock'), 'Clock')
   assert.equal(names.get('time/Clock'), 'time/Clock')
   assert.equal(names.get('adobe-mcp/BridgeHealth'), 'BridgeHealth')
+  const empty = effectTagNames(['Cache', '/Cache', 'billing/', 'billing//Cache'])
+  assert.equal(empty.get('Cache'), 'Cache')
+  assert.equal(empty.get('/Cache'), '/Cache')
+  assert.equal(empty.get('billing/'), 'billing/')
+  assert.equal(empty.get('billing//Cache'), 'billing//Cache')
 })
 
 const effectService = (name, token) => ({

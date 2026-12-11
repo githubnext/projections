@@ -1035,7 +1035,7 @@ tokens, but they can't tell whether it reads well:
   between its words and its box grows (up to three lines for a title); cut it
   with an ellipsis only past that, keeping the part that tells it apart (the
   kit's `BreakableText`, `cardLabelLines` and `cutKeepingEnd`; see
-  [wrap before truncating](../guides/renderer-kit-type.md#wrap-before-truncating)).
+  [wrap before truncating](https://github.com/githubnext/projections/blob/main/docs/guides/renderer-kit-type.md#wrap-before-truncating)).
   Never cut text on one line with CSS (`text-overflow: ellipsis`) where its row
   could take another line; `wrap-before-cut` fails it.
 - **An icon says what kind of thing, and only that.** A projection is mostly

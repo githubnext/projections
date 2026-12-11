@@ -1,5 +1,6 @@
 // An HTML element's box as the spacing check sees it: border widths, spacing and corner radii.
 import {px} from '../paint.js'
+import type {HardEdges} from './edges.js'
 
 const sides = ['top', 'right', 'bottom', 'left'] as const
 const corners = ['top-left', 'top-right', 'bottom-right', 'bottom-left'] as const
@@ -25,9 +26,14 @@ export function labelFloor(style: CSSStyleDeclaration): number {
   return floor ? Number(floor[1]) : px(least)
 }
 
-/** Padding, margins and flex or grid gaps, in px; auto and percentage values are layout, not spacing, and left out. */
-export function spacingOf(element: Element, style: CSSStyleDeclaration, box: DOMRect): Record<string, number> {
+/**
+ * Padding, margins and flex or grid gaps, in px; auto and percentage values are layout, not spacing, and left out. So
+ * is spacing with text on one side (`edges.ts`): all of an element's that holds only text, and a container's gaps
+ * when no two of its items draw hard edges.
+ */
+export function spacingOf(element: Element, style: CSSStyleDeclaration, box: DOMRect, edges: HardEdges): Record<string, number> {
   const spacing: Record<string, number> = {}
+  if (!edges.within(element)) return spacing
   // Auto margins and percentages are layout, not spacing: computed values (CSS Typed OM) keep them as written,
   // where getComputedStyle reports the used length.
   const computed = // Firefox has no CSS Typed OM.
@@ -59,7 +65,7 @@ export function spacingOf(element: Element, style: CSSStyleDeclaration, box: DOM
     if (layout(`margin-${side}`) || (centred && (side === 'left' || side === 'right'))) return
     spacing[`margin-${side}`] = margins[at]!
   })
-  if (/flex|grid/u.test(style.display)) {
+  if (/flex|grid/u.test(style.display) && edges.gapsBetween(element)) {
     for (const property of ['row-gap', 'column-gap']) {
       const value = style.getPropertyValue(property)
       if (value.endsWith('px')) spacing[property] = px(value)

@@ -175,9 +175,27 @@ fn expansion(project: &Path, config: &Tsconfig, covered: &[&String], listed: &BT
 static MODULE_SYNTAX: std::sync::LazyLock<Option<regex::Regex>> =
     std::sync::LazyLock::new(|| regex::Regex::new(r"(?m)^\s*(?:import|export)\b").ok());
 
-/// Whether a source is a module: it imports or exports something.
+/// A CommonJS module's syntax, which the compiler reads as making a script a module: an assignment to `module.exports`
+/// or `exports.<name>`, `Object.defineProperty(exports, …)`, or a `require("…")` call.
+static COMMONJS_SYNTAX: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(
+        r#"(?m)(?:^|[^.\w$])(?:(?:module\.)?exports(?:\.[A-Za-z_$][\w$]*|\[[^\]]+\])?\s*=[^=]|Object\.defineProperty\(\s*(?:module\.)?exports\b|require\(\s*['"])"#,
+    )
+    .ok()
+});
+
+/// Whether a source is a module, as the extractor reads one: it imports or exports something, or, as a script, uses
+/// CommonJS.
 fn module(project: &Path, file: &str) -> bool {
-    std::fs::read_to_string(project.join(file)).map_or(true, |text| MODULE_SYNTAX.as_ref().is_none_or(|pattern| pattern.is_match(&text)))
+    std::fs::read_to_string(project.join(file)).map_or(true, |text| {
+        let matches = |syntax: &Option<regex::Regex>| syntax.as_ref().is_none_or(|pattern| pattern.is_match(&text));
+        matches(&MODULE_SYNTAX) || (script(file) && matches(&COMMONJS_SYNTAX))
+    })
+}
+
+/// Whether a file is JavaScript, which may be a CommonJS module.
+fn script(file: &str) -> bool {
+    [".js", ".jsx", ".cjs", ".mjs"].iter().any(|extension| file.ends_with(extension))
 }
 
 fn expanded(

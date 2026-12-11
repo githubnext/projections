@@ -71,7 +71,7 @@ pub(super) fn candidates(
         let mut proposal = candidate(descriptor, EXTRACTOR, basis, adopted(authored), descriptor["template"].clone());
         let mut needs = vec![json!({"kind": "configuration", "message":
             "no package declares its public API (exports, types or typings) beside a tsconfig.json: set inputs.tsconfig, or inputs.entrypoints"})];
-        needs.extend(installed(&project, "", committed));
+        needs.extend(installed(&project, "", committed, &proposal["definition"]));
         proposal["needs"] = json!(needs);
         found.push(proposal);
     }
@@ -173,10 +173,11 @@ fn packages(
             let adopted = super::named::adopted_among(authored, &id, EXTRACTOR, &definition["inputs"]);
             let adopted = adopted.as_str();
             // An adopted package's needs are its definition's: the extractor reads that definition's inputs.
-            let own = authored
+            let own_definition = authored
                 .iter()
                 .find(|item| adopted.is_some_and(|adopted| item["id"] == adopted))
-                .map(|own| &own["inputs"]);
+                .copied();
+            let own = own_definition.map(|own| &own["inputs"]);
             let tsconfig = own
                 .and_then(|inputs| inputs.get("tsconfig"))
                 .unwrap_or(&plan.inputs["tsconfig"])
@@ -186,9 +187,11 @@ fn packages(
                 None => plan,
             };
             let basis = json!({"pattern": "**/package.json", "count": 1, "examples": [manifest], "file": manifest, "project": directory});
+            // The definition the extractor runs with: its prepare steps are the ones that run.
+            let runs = own_definition.cloned().unwrap_or_else(|| definition.clone());
             let mut proposal = candidate(descriptor, &id, basis, adopted, definition);
             let mut needs: Vec<Value> = plan.needs;
-            needs.extend(installed(&project, directory, committed));
+            needs.extend(installed(&project, directory, committed, &runs));
             needs.extend(unbuilt(plan.builds, tsconfig.as_str()));
             needs.extend(generated::ungenerated(&project, tracked, directory, &value, &plan.entries));
             proposal["needs"] = json!(needs);

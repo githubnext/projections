@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use super::{Package, Plan, Program, need, planned, resolve};
+use super::{Package, Plan, Program, module, need, planned, resolve};
 use crate::explore::typescript::{
     choice, entries,
     tsconfig::{self, Tsconfig},
@@ -13,7 +13,7 @@ use crate::explore::typescript::{
 /// A package's plan re-read for the definition that adopts it (`inputs`, its own), which the extractor reads rather
 /// than the proposal: its `inputs.tsconfig`, when it names another, is the program; and its `inputs.entrypoints`, when
 /// it has them, are the entry points in place of the package's exports, so what the exports need goes, and each entry
-/// point it names must instead be committed (a pattern must match a committed source). The proposal's own `inputs`
+/// point it names must instead be committed (a pattern must match a committed module), as must the tsconfig it names. The proposal's own `inputs`
 /// stay, as explore proposes them.
 pub(in crate::explore::typescript) fn adopted(
     project: &Path,
@@ -21,13 +21,28 @@ pub(in crate::explore::typescript) fn adopted(
     listed: &BTreeSet<&str>,
     package: &Package,
     program: &Program,
-    plan: Plan,
+    mut plan: Plan,
     inputs: &Value,
 ) -> Plan {
     let proposed = plan.inputs["tsconfig"].as_str().map(str::to_owned);
-    let own = inputs["tsconfig"].as_str().filter(|path| Some(*path) != proposed.as_deref());
+    let named = inputs["tsconfig"]
+        .as_str()
+        .map(|path| tsconfig::join("", path).unwrap_or_else(|| path.to_owned()));
+    let own = named.as_deref().filter(|path| Some(*path) != proposed.as_deref());
+    // A tsconfig it names that isn't committed, or can't be read, is one the extractor can't load either.
+    let readable = |path: &str| program.listed.contains(path).then(|| Tsconfig::read(project, path)).flatten();
+    if let Some(path) = own
+        && readable(path).is_none()
+    {
+        plan.needs = vec![need(format!(
+            "its definition's inputs.tsconfig {path} isn't a committed tsconfig that can be read: name the package's tsconfig"
+        ))];
+        plan.builds = Vec::new();
+        plan.entries = Vec::new();
+        return plan;
+    }
     let mut plan = match own
-        .and_then(|path| Tsconfig::read(project, path))
+        .and_then(readable)
         .and_then(|config| planned(project, files, listed, package, program, Some(config)))
     {
         Some(replanned) => Plan {
@@ -48,19 +63,27 @@ pub(in crate::explore::typescript) fn adopted(
     for path in entry_paths(entrypoints) {
         let path = tsconfig::join("", path).unwrap_or_else(|| path.to_owned());
         if path.contains('*') {
-            let matched = entries::pattern_matches(&path, program.listed.iter().copied().filter(|file| script_or_source(file)));
+            // As the extractor expands it: only the modules it matches, a script's CommonJS too, never an ambient
+            // declaration (`global.d.ts`), which exports nothing.
+            let candidates = program.listed.iter().copied().filter(|file| script_or_source(file));
+            let matched: Vec<String> = entries::pattern_matches(&path, candidates)
+                .into_iter()
+                .map(|(_, file)| file.to_owned())
+                .filter(|file| module(project, file))
+                .collect();
             if matched.is_empty() {
                 needs.push(need(format!(
-                    "its definition's inputs.entrypoints pattern {path} matches no committed source: name its source files"
+                    "its definition's inputs.entrypoints pattern {path} matches no committed module: name its source files"
                 )));
             }
-            sources.extend(matched.into_iter().map(|(_, file)| file.to_owned()));
-        } else if let Some((file, _)) = resolve(&config, &covered, program.listed, &path) {
-            sources.push(file);
+            sources.extend(matched);
+        } else if program.listed.contains(path.as_str()) {
+            // The extractor reads the file it names, which must be committed; its source stands in for its imports.
+            let source = resolve(&config, &covered, program.listed, &path).map_or_else(|| path.clone(), |(file, _)| file);
+            sources.push(source);
         } else {
             needs.push(need(format!(
-                "its definition's inputs.entrypoints names {path}, which isn't committed, and {} doesn't build it from a source file it includes: name its source file",
-                config.path
+                "its definition's inputs.entrypoints names {path}, which isn't committed: name a committed source file"
             )));
         }
     }

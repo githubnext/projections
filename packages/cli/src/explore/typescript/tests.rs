@@ -1393,7 +1393,7 @@ fn an_adopted_definition_needs_what_its_own_inputs_need_not_what_the_exports_do(
         "{messages:?}"
     );
     assert!(
-        messages[1].contains("pattern packages/x/missing/* matches no committed source"),
+        messages[1].contains("pattern packages/x/missing/* matches no committed module"),
         "{messages:?}"
     );
 }

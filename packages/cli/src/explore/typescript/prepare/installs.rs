@@ -22,19 +22,19 @@ pub(in crate::explore) fn installs(step: &Step, directory: &str, accepts: impl F
         let Some((program, args)) = program_of(&command) else {
             continue;
         };
-        // Each manager's verbs that add packages, its directory options and its other options that take a value.
-        let (adding, directories, valued): (&[&str], &[&str], &[&str]) = match program {
+        // Each manager's verbs that add packages, its directory options and its selectors of workspace packages.
+        let (adding, directories, selecting): (&[&str], &[&str], &[&str]) = match program {
             "npm" => (&["install", "i", "add", "in"], &["--prefix", "-C"], &["--workspace", "-w"]),
-            "pnpm" => (&["add", "install", "i"], &["--dir", "-C"], &["--filter", "-F"]),
+            "pnpm" => (&["add", "install", "i"], &["--dir", "-C"], &["--filter", "-F", "--filter-prod"]),
             "yarn" => (&["add"], &["--cwd"], &[]),
             "bun" => (&["add", "install", "i"], &["--cwd"], &["--filter", "-F"]),
             _ => continue,
         };
-        let parsed = Parsed::of(args, &[directories, valued].concat());
+        let parsed = Parsed::of(args, &[directories, selecting, &["--location"][..]].concat());
         let Some(((_, verb), specs)) = parsed.positional.split_first() else {
             continue;
         };
-        if !adding.contains(&verb.as_str()) || !specs.iter().any(|(_, spec)| accepts(spec)) {
+        if !adding.contains(&verb.as_str()) || !specs.iter().any(|(_, spec)| accepts(spec)) || !local(&parsed, selecting) {
             continue;
         }
         let root = program == "pnpm" && parsed.flags.iter().any(|flag| flag == "--workspace-root" || flag == "-w");
@@ -48,4 +48,17 @@ pub(in crate::explore) fn installs(step: &Step, directory: &str, accepts: impl F
         }
     }
     false
+}
+
+/// Options that leave `node_modules` as it is (`--dry-run`, `--package-lock-only`) or install outside the repository
+/// (`--global`): an install with one supplies no compiler the extractor loads.
+const NOT_LOCAL: [&str; 5] = ["--dry-run", "--package-lock-only", "--lockfile-only", "--global", "-g"];
+
+/// Whether an install puts its packages into the repository's `node_modules` where its directory says: not a dry run,
+/// a lockfile-only or global install, nor one a workspace selector (`--filter`, `--workspace`) sends into packages
+/// this can't name.
+fn local(parsed: &Parsed, selecting: &[&str]) -> bool {
+    !parsed.flags.iter().any(|flag| NOT_LOCAL.contains(&flag.as_str()))
+        && !parsed.values(&["--location"]).iter().any(|location| location == "global")
+        && parsed.values(selecting).is_empty()
 }

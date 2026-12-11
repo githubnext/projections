@@ -28,13 +28,16 @@ export interface ProvisionSite {
   local: boolean
 }
 
-/** Whether a provision's arguments ask for its Layers to be built locally, where its release reads that option. */
-function local(provide: EffectOperation, args: readonly ts.Expression[]): boolean {
-  if (!provide.release.localProvide) return false
-  return args.some(arg => {
-    const option = ts.isObjectLiteralExpression(arg) ? property(arg, 'local') : undefined
-    return option?.initializer.kind === ts.SyntaxKind.TrueKeyword
-  })
+/**
+ * Whether a provision's options (its last argument, after the Layers) ask for its Layers to be built locally, where its
+ * release reads that option: `local` typed as `true`, however it is written (`true`, `true as const`, a `const`).
+ */
+function local(checker: ts.TypeChecker, provide: EffectOperation, args: readonly ts.Expression[]): boolean {
+  const last = args.length > 1 ? args.at(-1) : undefined
+  const options = last && unwrapped(last)
+  if (!provide.release.localProvide || !options || !ts.isObjectLiteralExpression(options)) return false
+  const option = property(options, 'local')
+  return option !== undefined && checker.typeToString(checker.getTypeAtLocation(option.initializer)) === 'true'
 }
 
 /** Explicit provision with Effect.provide, including data-last provide inside pipe. */
@@ -47,7 +50,7 @@ export function provision(checker: ts.TypeChecker, call: ts.CallExpression): Pro
   const add = (site: ts.CallExpression, provide: EffectOperation, args: readonly ts.Expression[]) => {
     const unresolved: ts.Expression[] = []
     const layers = argumentsAsLayers(checker, args, unresolved)
-    if (layers.length || unresolved.length) sites.push({site, layers, unresolved, local: local(provide, args)})
+    if (layers.length || unresolved.length) sites.push({site, layers, unresolved, local: local(checker, provide, args)})
   }
   const direct = provideIn(call.expression)
   const curried = ts.isCallExpression(call.expression) ? provideIn(call.expression.expression) : undefined

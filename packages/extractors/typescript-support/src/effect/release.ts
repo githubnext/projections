@@ -108,21 +108,29 @@ class Packages {
   }
 }
 
-/** The Effect packages of the extraction in progress, which tell a declaration of Effect's from any other. */
-let current: Packages | undefined
+/**
+ * The Effect packages of each source file's extraction, which tell a declaration of Effect's from any other. Keyed by
+ * the source files themselves, so extractions running side by side each read their own.
+ */
+const packagesOf = new WeakMap<ts.SourceFile, Packages>()
+
+/** The installed Effect package that declares `node`, as its extraction found it. */
+const installedAt = (node: ts.Node): Installed | undefined => {
+  const source = node.getSourceFile()
+  return packagesOf.get(source)?.of(source.fileName)
+}
 
 /** The Effect release that declares `node`, when Effect declares it. */
 export function releaseOf(node: ts.Node): Release | undefined {
-  return current?.of(node.getSourceFile().fileName)?.release
+  return installedAt(node)?.release
 }
 
 /** The module of the Effect release that declares `node` (`Layer` for `dist/Layer.d.ts` in Effect 4), if Effect does. */
 export function effectModule(node: ts.Node): {module: string; release: Release} | undefined {
-  const file = path.resolve(node.getSourceFile().fileName)
-  const installed = current?.of(file)
+  const installed = installedAt(node)
   const release = installed?.release
   if (!installed || !release) return undefined
-  const relative = slash(path.relative(installed.directory, file))
+  const relative = slash(path.relative(installed.directory, path.resolve(node.getSourceFile().fileName)))
   const declared = new RegExp(`^${release.declarations}/([^/]+)\\.d\\.ts$`, 'u').exec(relative)
   const source = /^src\/([^/]+)\.ts$/u.exec(relative)
   const module = declared?.[1] ?? source?.[1]
@@ -136,7 +144,9 @@ export function effectModule(node: ts.Node): {module: string; release: Release} 
  */
 export function detectReleases(project: Project): Installed[] {
   const packages = new Packages(project.texts)
-  current = packages
+  for (const program of project.programs) {
+    for (const source of program.getSourceFiles()) packagesOf.set(source, packages)
+  }
   const host: ts.ModuleResolutionHost = {
     fileExists: file => project.texts.has(path.resolve(file)),
     readFile: file => project.texts.get(path.resolve(file)),

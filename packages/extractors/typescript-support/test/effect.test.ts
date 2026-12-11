@@ -219,6 +219,9 @@ test('an exported Effect defers its provision until each evaluation (#903)', asy
     registrations.map(item => [item.label, item.data?.lifetime, item.data?.scope, item.data?.resourceScope]).toSorted(byText),
     [
       ['deferred', 'scoped', 'memoized per run', 'Layer.effect scoped'],
+      ['internal', 'singleton', 'memoized Layer', 'Layer.effect scoped'],
+      ['isolated', 'transient', 'Effect.provide local', 'Layer.effect scoped'],
+      ['named', 'scoped', 'memoized per run', 'Layer.effect scoped'],
       ['startup', 'singleton', 'memoized Layer', 'Layer.effect scoped'],
     ],
   )

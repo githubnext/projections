@@ -75,11 +75,19 @@ function exportedEffect(checker: ts.TypeChecker, node: ts.Node): boolean {
   if (!ts.isVariableDeclaration(node) || !node.initializer) return false
   const statement = node.parent.parent
   return (
-    ts.isVariableStatement(statement) &&
-    ts.isSourceFile(statement.parent) &&
-    Boolean(ts.getModifiers(statement)?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword)) &&
-    isEffect(checker, node.initializer)
+    ts.isVariableStatement(statement) && ts.isSourceFile(statement.parent) && exported(checker, node) && isEffect(checker, node.initializer)
   )
+}
+
+/** Whether its module exports the variable, as declared (`export const`) or by name (`export {x as y}`, `export default x`). */
+function exported(checker: ts.TypeChecker, node: ts.VariableDeclaration): boolean {
+  if (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Export) return true
+  const symbol = checker.getSymbolAtLocation(node.name)
+  const module = checker.getSymbolAtLocation(node.getSourceFile())
+  if (!symbol || !module) return false
+  return checker
+    .getExportsOfModule(module)
+    .some(item => (item.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(item) : item) === symbol)
 }
 
 /** The name a function is declared with: its own, or that of the variable it initializes. */

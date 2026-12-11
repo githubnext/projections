@@ -55,3 +55,45 @@ pub(super) fn past(error: anyhow::Error, options: &Capture, deadline: Instant) -
         readiness::unready(&readiness::Mark::default(), options.width, options.height, options.timeout)
     })
 }
+
+/// What a widening (`width::fit`) that failed with `error` leaves: when it ran out of time (`readiness::Unready`), the
+/// narrower image already `captured`, with its own warning (`drawn`, not the one the wider capture would have had) and
+/// one saying it is the one kept; cancelled, or failing otherwise, the error, and nothing is saved.
+pub(super) fn narrower<T>(error: anyhow::Error, cancelled: bool, captured: T, drawn: Option<String>) -> Result<(T, Vec<String>)> {
+    let unready = error.downcast_ref::<readiness::Unready>().filter(|_| !cancelled);
+    let Some(kept) = unready.map(readiness::Unready::kept) else {
+        return Err(error);
+    };
+    Ok((captured, drawn.into_iter().chain([kept]).collect()))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+
+    /// A widening out of time, its resize past the deadline included, keeps the narrower image with its own warning and
+    /// one saying it was kept; cancelled, or with the page failed, it saves nothing.
+    #[test]
+    fn a_widening_out_of_time_keeps_the_narrower_image() {
+        let late = || readiness::unready(&readiness::Mark::default(), 2560, 800, Duration::from_secs(60));
+        let resize_late = || {
+            readiness::out_of_time(
+                anyhow::anyhow!("The browser did not answer Emulation.setDeviceMetricsOverride in time"),
+                true,
+                late,
+            )
+        };
+        let (image, warnings) = narrower(resize_late(), false, "narrow", Some("drawn small".to_owned())).unwrap();
+        assert_eq!(image, "narrow");
+        assert_eq!(warnings[0], "drawn small");
+        assert!(
+            warnings[1].ends_with("so the image is the narrower one captured before"),
+            "{warnings:?}"
+        );
+        assert!(narrower(resize_late(), true, "narrow", None).is_err());
+        let failed = readiness::PageFailed("The Graph renderer stopped".to_owned());
+        assert!(narrower(failed.into(), false, "narrow", None).is_err());
+    }
+}

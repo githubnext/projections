@@ -26,7 +26,7 @@ use std::{
 use anyhow::{Context, Result};
 use serde_json::json;
 
-use super::{Browser, Capture, MAX_PIXELS, evaluate_string, hugging, navigate, paint, pause, raster, readiness, reuse};
+use super::{Browser, Capture, MAX_PIXELS, evaluate_string, hugging, late, navigate, paint, pause, raster, reuse};
 
 /// The narrowest a fitted snapshot is, in CSS pixels: the width `--png` draws at when the content is narrower.
 pub const NARROWEST: u32 = 1280;
@@ -600,20 +600,13 @@ pub(super) fn fit<T>(
         if !again {
             return Ok((captured, warning.or(drawn).into_iter().collect()));
         }
-        hugging::resize(browser, session, options, deadline)?;
-        captured = match capture(browser, session, options) {
+        // Resizing past the deadline runs out of time as capturing does (`late::past`), and keeps the narrower image too.
+        let wider = hugging::resize(browser, session, options, deadline)
+            .map_err(|error| late::past(error, options, deadline))
+            .and_then(|()| capture(browser, session, options));
+        captured = match wider {
             Ok(wider) => wider,
-            Err(error) => {
-                // Cancelled, nothing is saved, whatever the error says.
-                let unready = error
-                    .downcast_ref::<readiness::Unready>()
-                    .filter(|_| !options.cancel.load(Ordering::SeqCst));
-                let Some(kept) = unready.map(readiness::Unready::kept) else {
-                    return Err(error);
-                };
-                // The image kept is the one before, with its own warning, not the one the wider capture would have had.
-                return Ok((captured, drawn.into_iter().chain([kept]).collect()));
-            }
+            Err(error) => return late::narrower(error, options.cancel.load(Ordering::SeqCst), captured, drawn),
         };
         drawn = warning;
     }

@@ -12,6 +12,7 @@ import {aroundCards, leastOverlap, overlapSpacing} from './around.js'
 import {centredS} from './gap-alignment.js'
 import {boundaryGaps, gapRuns, type GapRun} from './gaps.js'
 import {finishArrow} from './paths.js'
+import {boundarySampleSpacing, boxHandle, cubicPoints, downwardDrop, boxPortInset, portSpread, segmentPoints} from '../constants.js'
 
 /**
  * An arrow from one card to another, around `obstacles`, ending at the base
@@ -202,16 +203,18 @@ function routeWithin(
   }
   const [sourceX, sourceY] = outward(from, sx, sy)
   const [targetX, targetY] = outward(to, ex, ey)
-  const downward = to.y - (from.y + from.height) > 40 && (sourceX !== 0 || targetX !== 0)
+  const downward = to.y - (from.y + from.height) > downwardDrop && (sourceX !== 0 || targetX !== 0)
   const centerFrom = from.x + from.width / 2,
     centerTo = to.x + to.width / 2
-  const spread = (centerTo - centerFrom) * 0.22
+  const spread = (centerTo - centerFrom) * portSpread
   const start =
     ports.start ??
     (downward
-      ? {x: Math.max(from.x + 20, Math.min(from.x + from.width - 20, centerFrom + spread)), y: from.y + from.height}
+      ? {x: Math.max(from.x + boxPortInset, Math.min(from.x + from.width - boxPortInset, centerFrom + spread)), y: from.y + from.height}
       : {x: sx, y: sy})
-  const end = endPort ?? (downward ? {x: Math.max(to.x + 20, Math.min(to.x + to.width - 20, centerTo - spread)), y: to.y} : {x: ex, y: ey})
+  const end =
+    endPort ??
+    (downward ? {x: Math.max(to.x + boxPortInset, Math.min(to.x + to.width - boxPortInset, centerTo - spread)), y: to.y} : {x: ex, y: ey})
   // Each end's direction: out of its port's side, else straight down (into the target from above) when the route runs
   // down, else toward the other card.
   const startDirection = (): readonly [number, number] => {
@@ -224,7 +227,7 @@ function routeWithin(
   }
   const [fromX, fromY] = startDirection()
   const [toX, toY] = endDirection()
-  const handle = Math.min(64, Math.max(18, Math.hypot(end.x - start.x, end.y - start.y) * 0.35))
+  const handle = Math.min(boxHandle.most, Math.max(boxHandle.least, Math.hypot(end.x - start.x, end.y - start.y) * boxHandle.share))
   const control1 = {x: start.x + fromX * handle, y: start.y + fromY * handle}
   const control2 = {x: end.x + toX * handle, y: end.y + toY * handle}
   // Leaving a card's side for the facing side of another card ahead: the kit's one clean S, like every graph route.
@@ -239,11 +242,12 @@ function routeWithin(
   const direct = s
     ? {
         d: splinePath(
-          s
-            .slice(0, -3)
-            .concat(
-              lineSpline(s.at(-4)!, {x: end.x - facing!.x * edgeArrowHeadLength, y: end.y - facing!.y * edgeArrowHeadLength}).slice(1),
-            ),
+          s.slice(0, -segmentPoints).concat(
+            lineSpline(s.at(-cubicPoints)!, {
+              x: end.x - facing!.x * edgeArrowHeadLength,
+              y: end.y - facing!.y * edgeArrowHeadLength,
+            }).slice(1),
+          ),
         ),
         start,
         base: {x: end.x - facing!.x * edgeArrowHeadLength, y: end.y - facing!.y * edgeArrowHeadLength},
@@ -257,7 +261,7 @@ function routeWithin(
   const keeps = (samples: readonly Point[]) => respectsBoundaries(samples, boundaries, own)
   // The route as drawn: the S, or the curve as finished into its straight lead-in.
   const drawn = s ?? finishArrow(start, control1, control2, end).spline
-  const shaft = sampleSpline(drawn, 4)
+  const shaft = sampleSpline(drawn, boundarySampleSpacing)
   const directKeeps = !boundaries.length || keeps(shaft.concat(direct.base))
   // An S that can't lie on every gap's line it crosses is left to the grid search (see `centredS`).
   const sKept = !centred?.deferred
@@ -276,7 +280,7 @@ function routeWithin(
       [tracks[0] ?? 0, tracks[1] ?? 0],
       outset,
       lane,
-      route => keeps(sampleSpline(route, 4)),
+      route => keeps(sampleSpline(route, boundarySampleSpacing)),
     )
     // A corridor whose course passes through a gap between boundaries, down its run or across in its S bends, is left
     // to the centred search below (`gapLegCost`).

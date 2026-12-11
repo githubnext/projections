@@ -16,7 +16,17 @@ import {arrowHeadReach} from '../arrowhead.js'
 import type {Point} from '../edge-arrows.js'
 import {joinSplines, lineSpline, type Spline} from '../splines.js'
 import {add, dot} from './vector.js'
-import {routeRadius, routeTail, shortestStretch} from '../constants.js'
+import {
+  routeRadius,
+  routeTail,
+  shortestStretch,
+  arcHandle,
+  bandStartDivisor,
+  cubicPoints,
+  middleMargin,
+  segmentPoints,
+  straightTolerance,
+} from '../constants.js'
 export {routeRadius, routeTail, shortestStretch} from '../constants.js'
 
 /**
@@ -26,12 +36,12 @@ export {routeRadius, routeTail, shortestStretch} from '../constants.js'
  * direction on both sides.
  */
 export function tidyRoute(route: Spline, shortest = shortestStretch): Spline {
-  if (route.length <= 4) return route
+  if (route.length <= cubicPoints) return route
   const result: Point[] = [route[0]!]
-  for (let index = 0; index + 3 < route.length; index += 3) {
-    const [p0, p1, p2, p3] = route.slice(index, index + 4) as [Point, Point, Point, Point]
+  for (let index = 0; index + segmentPoints < route.length; index += segmentPoints) {
+    const [p0, p1, p2, p3] = route.slice(index, index + cubicPoints) as [Point, Point, Point, Point]
     const span = Math.hypot(p1.x - p0.x, p1.y - p0.y) + Math.hypot(p2.x - p1.x, p2.y - p1.y) + Math.hypot(p3.x - p2.x, p3.y - p2.y)
-    const last = index + 4 >= route.length
+    const last = index + cubicPoints >= route.length
     if (span < shortest && result.length > 1 && !last) continue
     const start = result.at(-1)!
     const shift = {x: start.x - p0.x, y: start.y - p0.y}
@@ -39,7 +49,8 @@ export function tidyRoute(route: Spline, shortest = shortestStretch): Spline {
       // The last sliver: the stretch before it ends where the route must.
       const delta = {x: p3.x - start.x, y: p3.y - start.y}
       result[result.length - 1] = p3
-      result[result.length - 2] = {x: result.at(-2)!.x + delta.x, y: result.at(-2)!.y + delta.y}
+      const handle = result.length - 2
+      result[handle] = {x: result[handle]!.x + delta.x, y: result[handle]!.y + delta.y}
       continue
     }
     result.push({x: p1.x + shift.x, y: p1.y + shift.y}, p2, p3)
@@ -49,7 +60,7 @@ export function tidyRoute(route: Spline, shortest = shortestStretch): Spline {
 
 /** One circular arc of radius `radius` turning by `angle` (≤ 90°), as a cubic, from `start` heading `from` to heading `to`. */
 function arc(start: Point, end: Point, from: Point, to: Point, radius: number, angle: number): Spline {
-  const handle = (4 / 3) * Math.tan(angle / 4) * radius
+  const handle = arcHandle.scale * Math.tan(angle / arcHandle.angleDivisor) * radius
   return [start, add(start, from, handle), add(end, to, -handle), end]
 }
 
@@ -93,14 +104,14 @@ export function sTurn(start: Point, end: Point, axis: Point, options: RouteOptio
   const finish = add(end, axis, lead ? -arrowHeadReach : 0)
   const length = dot({x: finish.x - start.x, y: finish.y - start.y}, axis)
   const across = dot({x: finish.x - start.x, y: finish.y - start.y}, {x: -axis.y, y: axis.x})
-  if (Math.abs(across) < 0.01 && dot({x: end.x - start.x, y: end.y - start.y}, axis) > 0) return null
+  if (Math.abs(across) < straightTolerance && dot({x: end.x - start.x, y: end.y - start.y}, axis) > 0) return null
   if (length < 2) return undefined
-  const [from, to] = options.band ?? [Math.min(routeTail, length / 4), length]
+  const [from, to] = options.band ?? [Math.min(routeTail, length / bandStartDivisor), length]
   const low = Math.max(0, from),
     high = Math.min(length, to)
   if (high - low < 2) return undefined
   // The middle keeps a little room for both turns, however far a track moves it.
-  const margin = Math.min(4, (high - low) / 2)
+  const margin = Math.min(middleMargin, (high - low) / 2)
   let middle = Math.max(low + margin, Math.min(high - margin, (low + high) / 2 + (options.track ?? 0)))
   const largest = options.radius ?? routeRadius
   // A stub of half a unit or less would be absorbed into the turn (`sBend` draws only longer ones): the turn starts or

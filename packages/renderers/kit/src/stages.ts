@@ -3,7 +3,7 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import type {ComparisonModel} from './model.js'
 import {type ScheduledStep, motionWindow, stepProgress} from './timeline.js'
 import {fadeIn, fadeOut, smootherstep, unitProgress} from './motion.js'
-import {fadeRadius, unscheduledWindow} from './constants.js'
+import {fadeRadius, unscheduledWindow, stepWindowShares} from './constants.js'
 import {windowProgress} from '@githubnext/projections-renderer-sdk/timing'
 export {unscheduledWindow} from './constants.js'
 
@@ -63,22 +63,26 @@ export function stepWindows(step: ScheduledStep, rows: ReadonlyMap<string, Entit
   const removes = !!parts.removes || step.kind === 'remove' || step.entities.some(id => !rows.get(id)?.after)
   const adds = !!parts.adds || step.kind === 'add' || step.entities.some(id => !rows.get(id)?.before)
   if (removes && adds) {
+    const {fadeOffset, fadeRadius: fadeShare, moveRadius} = stepWindowShares.restructure
     return {
       step,
-      fadeOut: {time: time - radius * 0.8, radius: radius * 0.2},
-      fadeIn: {time: time + radius * 0.8, radius: radius * 0.2},
-      move: {time, radius: radius * 0.6},
+      fadeOut: {time: time - radius * fadeOffset, radius: radius * fadeShare},
+      fadeIn: {time: time + radius * fadeOffset, radius: radius * fadeShare},
+      move: {time, radius: radius * moveRadius},
       easing: 'restructure',
-      rewire: {time, radius: radius * 0.6},
+      rewire: {time, radius: radius * moveRadius},
     }
   }
+  const oneWay = stepWindowShares.oneWay
   if (removes) {
-    const fade = {time: time - radius * 0.65, radius: radius * 0.35}
-    return {step, fadeOut: fade, fadeIn: fade, move: {time: time + radius * 0.35, radius: radius * 0.65}, easing: 'remove', rewire: fade}
+    const fade = {time: time - radius * oneWay.fadeOffset, radius: radius * oneWay.fadeRadius}
+    const move = {time: time + radius * oneWay.moveOffset, radius: radius * oneWay.moveRadius}
+    return {step, fadeOut: fade, fadeIn: fade, move, easing: 'remove', rewire: fade}
   }
   if (adds) {
-    const fade = {time: time + radius * 0.65, radius: radius * 0.35}
-    return {step, fadeOut: fade, fadeIn: fade, move: {time: time - radius * 0.35, radius: radius * 0.65}, easing: 'add', rewire: fade}
+    const fade = {time: time + radius * oneWay.fadeOffset, radius: radius * oneWay.fadeRadius}
+    const move = {time: time - radius * oneWay.moveOffset, radius: radius * oneWay.moveRadius}
+    return {step, fadeOut: fade, fadeIn: fade, move, easing: 'add', rewire: fade}
   }
   const center = {time, radius: Math.min(fadeRadius, radius)}
   return {step, fadeOut: center, fadeIn: center, move: {time, radius}, easing: 'restructure', rewire: center}

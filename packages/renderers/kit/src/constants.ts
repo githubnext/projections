@@ -690,3 +690,65 @@ export const endsPoints = 3 * segmentPoints + 1
 export const runPoints = 2 * segmentPoints + 1
 /** How far off an arrowhead's axis a run's points may lie and still be on it. */
 export const onAxisTolerance = 0.25
+
+// routes/crossings.ts
+
+/** How near two routes may pass a shared point and not cross there, by default. */
+export const crossingRadius = 3
+/** A route's segment bounds, packed four to a segment: its least and greatest x, then y. */
+export const boundsStride = 4
+export const boundsOffset = {minX: 0, maxX: 1, minY: 2, maxY: 3}
+
+// edge-arrows/flowing.ts
+
+/** A flowing curve needs a route of at least this many corners (its ends and two bends), and passes through its longest lanes, at most this many. */
+export const flowingCorners = 4
+export const flowingLanes = 4
+/** A flowing curve's handles: at its ends, a share of the way to the next point, at most so long; at a lane, a share of the way either side, at most so long or half the lane and a pad. */
+export const flowingHandles = {end: {share: 0.45, most: 64}, lane: {share: 0.7, most: 90, pad: 12}}
+/** How far apart a flowing curve is sampled to check it against the cards. */
+export const flowingSampleStep = 4
+
+// graph-transition/morph.ts
+
+/** Room a gapped bend keeps beyond its two bends while its cards close a gap; past it the bends scale down together. */
+export const bendRoom = 4
+/** How near an arrowhead's reach a route's last segment must be, and how near its axis its handles, to be a straight lead-in. */
+export const leadInTolerance = 0.01
+/** A redrawn route fades out over this first share of the move and in over the same last share. */
+export const redrawFade = 0.35
+
+// stages.ts
+
+/**
+ * A step's windows, as shares of its own: a restructure fades out and in this far from its centre over this much,
+ * moving over the middle share; a step that only removes (or only adds) fades this far before (or after) its centre,
+ * and moves this far after (or before) it, over the rest.
+ */
+export const stepWindowShares = {
+  restructure: {fadeOffset: 0.8, fadeRadius: 0.2, moveRadius: 0.6},
+  oneWay: {fadeOffset: 0.65, fadeRadius: 0.35, moveOffset: 0.35, moveRadius: 0.65},
+}
+
+// edge-arrows/box-edge.ts
+
+/** A target at least this far below its source (and not straight under it) is entered from above, the route running down. */
+export const downwardDrop = 40
+/** How far a downward route's ends lean toward each other, as a share of the distance between the cards' centres, kept this far inside each card's sides. */
+export const portSpread = 0.22
+export const boxPortInset = 20
+/** A box-edge route's handles: a share of the distance between its ends, between these lengths. */
+export const boxHandle = {share: 0.35, least: 18, most: 64}
+/** How far apart a box-edge route is sampled to check it against boundaries. */
+export const boundarySampleSpacing = 4
+
+// routes/s-bend.ts
+
+/** A circular arc of angle θ as one cubic: its handles are `scale` × tan(θ / `angleDivisor`) of the radius long. */
+export const arcHandle = {scale: 4 / 3, angleDivisor: 4}
+/** Ends less than this far apart across are in line: no S is drawn between them. */
+export const straightTolerance = 0.01
+/** An S's band starts at most a quarter of the way along: its length divided by this. */
+export const bandStartDivisor = 4
+/** Room an S's middle keeps from either end of its band, for both turns, at most. */
+export const middleMargin = 4

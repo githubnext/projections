@@ -2,7 +2,7 @@
 import type {Point} from '../edge-arrows.js'
 import type {GraphLayout} from '../layout.js'
 import {arrowHeadReach} from '../arrowhead.js'
-import {layoutEpsilon} from '../constants.js'
+import {layoutEpsilon, bendRoom, cubicPoints, leadInTolerance, redrawFade, runPoints, segmentPoints} from '../constants.js'
 import {smoothstep} from '../motion.js'
 import {gappedBend} from '../routes/s-bend.js'
 import {interpolateSpline, lineSpline, type Spline} from '../splines.js'
@@ -40,7 +40,7 @@ export function directRoute(
   const before = interpolate(p.bend[0], q.bend[0], mix),
     after = interpolate(p.bend[1], q.bend[1], mix)
   // While cards close a gap, the bend keeps its share of the span.
-  const scale = before + after > span - 4 ? Math.max(0, span - 4) / Math.max(layoutEpsilon, before + after) : 1
+  const scale = before + after > span - bendRoom ? Math.max(0, span - bendRoom) / Math.max(layoutEpsilon, before + after) : 1
   return gappedBend(startPoint, endPoint, axis, before * scale, span - after * scale, {track: interpolate(p.track ?? 0, q.track ?? 0, mix)})
 }
 
@@ -51,7 +51,7 @@ export function directRoute(
  */
 export function smoothJoins(route: Spline): Spline {
   const result = [...route]
-  for (let index = 3; index + 1 < result.length; index += 3) {
+  for (let index = segmentPoints; index + 1 < result.length; index += segmentPoints) {
     const joint = result[index]!,
       before = result[index - 1]!,
       after = result[index + 1]!
@@ -60,9 +60,10 @@ export function smoothJoins(route: Spline): Spline {
     if (inLength < layoutEpsilon || outLength < layoutEpsilon) continue
     // A join beside a stretch shorter than a unit has no meaningful tangent of its own: turning a long neighbour's
     // handle onto it would throw that neighbour out of shape, so the short stretch's handle turns onto the long one's.
-    const chord = (from: number) => Math.hypot(result[from + 3]!.x - result[from]!.x, result[from + 3]!.y - result[from]!.y)
-    const shortBefore = chord(index - 3) < 1,
-      shortAfter = index + 3 < result.length && chord(index) < 1
+    const chord = (from: number) =>
+      Math.hypot(result[from + segmentPoints]!.x - result[from]!.x, result[from + segmentPoints]!.y - result[from]!.y)
+    const shortBefore = chord(index - segmentPoints) < 1,
+      shortAfter = index + segmentPoints < result.length && chord(index) < 1
     if (shortBefore && shortAfter) continue
     if (shortBefore) {
       result[index - 1] = {
@@ -98,24 +99,25 @@ export function smoothJoins(route: Spline): Spline {
  */
 export function morphRoute(a: Spline, b: Spline, mix: number): Spline {
   const leadIn = (route: Spline) => {
-    if (route.length < 7) return false
-    const [p, c1, c2, q] = route.slice(-4) as [Point, Point, Point, Point]
+    if (route.length < runPoints) return false
+    const [p, c1, c2, q] = route.slice(-cubicPoints) as [Point, Point, Point, Point]
     const length = Math.hypot(q.x - p.x, q.y - p.y)
-    if (Math.abs(length - arrowHeadReach) > 0.01) return false
-    const straight = (point: Point) => Math.abs((point.x - p.x) * (q.y - p.y) - (point.y - p.y) * (q.x - p.x)) / length < 0.01
+    if (Math.abs(length - arrowHeadReach) > leadInTolerance) return false
+    const straight = (point: Point) => Math.abs((point.x - p.x) * (q.y - p.y) - (point.y - p.y) * (q.x - p.x)) / length < leadInTolerance
     return straight(c1) && straight(c2)
   }
   if (!leadIn(a) || !leadIn(b)) return interpolateSpline(a, b, mix)
-  const body = interpolateSpline(a.slice(0, -3), b.slice(0, -3), mix)
-  const tail = a
-    .slice(-3)
-    .map((point, index) => ({x: interpolate(point.x, b.at(index - 3)!.x, mix), y: interpolate(point.y, b.at(index - 3)!.y, mix)}))
+  const body = interpolateSpline(a.slice(0, -segmentPoints), b.slice(0, -segmentPoints), mix)
+  const tail = a.slice(-segmentPoints).map((point, index) => ({
+    x: interpolate(point.x, b.at(index - segmentPoints)!.x, mix),
+    y: interpolate(point.y, b.at(index - segmentPoints)!.y, mix),
+  }))
   return [...body, ...tail]
 }
 
 /** A redrawn route fades out on its old course, is absent mid-move, and fades in on its new one. */
 export function redrawPresence(mix: number): number {
-  return showsAfter(mix) ? smoothstep(Math.max(0, (mix - 0.65) / 0.35)) : 1 - smoothstep(Math.min(1, mix / 0.35))
+  return showsAfter(mix) ? smoothstep(Math.max(0, (mix - (1 - redrawFade)) / redrawFade)) : 1 - smoothstep(Math.min(1, mix / redrawFade))
 }
 
 /** A straight route between the facing sides of two cards, for a relationship no layout placed. */

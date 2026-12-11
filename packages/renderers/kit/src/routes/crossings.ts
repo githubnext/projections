@@ -3,7 +3,16 @@ import type {Point} from '../edge-arrows.js'
 import {sampleSpline, type Spline} from '../splines.js'
 import {crossingWork} from './crossing-work.js'
 import {contactCrossings, segmentMeeting, type Contact} from './segment-crossing.js'
-import {crossingBoundsMargin, crossingChunk, crossingGroup, pixelTolerance} from '../constants.js'
+import {
+  crossingBoundsMargin,
+  crossingChunk,
+  crossingGroup,
+  pixelTolerance,
+  boundsOffset,
+  boundsStride,
+  crossingRadius,
+  sampleSpacing,
+} from '../constants.js'
 import {samePoint} from '../tolerance.js'
 
 /**
@@ -13,7 +22,7 @@ import {samePoint} from '../tolerance.js'
  * meeting at a point, or running together along a stretch, cross there once
  * if they leave on opposite sides from the ones they came from.
  */
-export function routeCrossings(a: Spline, b: Spline, ignore: readonly Point[] = [], radius = 3): Point[] {
+export function routeCrossings(a: Spline, b: Spline, ignore: readonly Point[] = [], radius = crossingRadius): Point[] {
   return polylineCrossings(samplesOf(a), samplesOf(b), ignore, radius)
 }
 
@@ -21,7 +30,7 @@ export function routeCrossings(a: Spline, b: Spline, ignore: readonly Point[] = 
 const sampled = new WeakMap<Spline, Point[]>()
 function samplesOf(route: Spline): Point[] {
   let value = sampled.get(route)
-  if (!value) sampled.set(route, (value = sampleSpline(route, 3)))
+  if (!value) sampled.set(route, (value = sampleSpline(route, sampleSpacing)))
   return value
 }
 
@@ -89,14 +98,15 @@ function chunksOf(points: readonly Point[]): Chunks {
       ],
     })
   }
-  const bounds = new Float64Array(Math.max(0, 4 * (points.length - 1)))
+  const bounds = new Float64Array(Math.max(0, boundsStride * (points.length - 1)))
   for (let index = 0; index + 1 < points.length; index++) {
     const a = points[index]!,
       b = points[index + 1]!
-    bounds[4 * index] = Math.min(a.x, b.x) - crossingBoundsMargin
-    bounds[4 * index + 1] = Math.max(a.x, b.x) + crossingBoundsMargin
-    bounds[4 * index + 2] = Math.min(a.y, b.y) - crossingBoundsMargin
-    bounds[4 * index + 3] = Math.max(a.y, b.y) + crossingBoundsMargin
+    const at = boundsStride * index
+    bounds[at + boundsOffset.minX] = Math.min(a.x, b.x) - crossingBoundsMargin
+    bounds[at + boundsOffset.maxX] = Math.max(a.x, b.x) + crossingBoundsMargin
+    bounds[at + boundsOffset.minY] = Math.min(a.y, b.y) - crossingBoundsMargin
+    bounds[at + boundsOffset.maxY] = Math.max(a.y, b.y) + crossingBoundsMargin
   }
   value = {bounds, runs, groups, box: all}
   chunked.set(points, value)
@@ -106,12 +116,22 @@ function chunksOf(points: readonly Point[]): Chunks {
 const apart = (a: Box, b: Box) => a[1] < b[0] || b[1] < a[0] || a[3] < b[2] || b[3] < a[2]
 
 /** Where two sampled routes (see `sampleSpline`) cross, as `routeCrossings`. */
-export function polylineCrossings(pa: readonly Point[], pb: readonly Point[], ignore: readonly Point[] = [], radius = 3): Point[] {
+export function polylineCrossings(
+  pa: readonly Point[],
+  pb: readonly Point[],
+  ignore: readonly Point[] = [],
+  radius = crossingRadius,
+): Point[] {
   return crossingsBetween(pa, pb, ignore, radius, false)
 }
 
 /** Whether two sampled routes cross anywhere (see `polylineCrossings`), stopping at the first crossing. */
-export function polylinesCross(pa: readonly Point[], pb: readonly Point[], ignore: readonly Point[] = [], radius = 3): boolean {
+export function polylinesCross(
+  pa: readonly Point[],
+  pb: readonly Point[],
+  ignore: readonly Point[] = [],
+  radius = crossingRadius,
+): boolean {
   return crossingsBetween(pa, pb, ignore, radius, true).length > 0
 }
 
@@ -166,17 +186,24 @@ function crossingsBetween(pa: readonly Point[], pb: readonly Point[], ignore: re
       if (!reach.length) continue
       for (let i = run.from; i < run.to; i++) {
         if (shared(pa, i, headA, tailA)) continue
-        const ax0 = ca.bounds[4 * i]!,
-          ax1 = ca.bounds[4 * i + 1]!,
-          ay0 = ca.bounds[4 * i + 2]!,
-          ay1 = ca.bounds[4 * i + 3]!
+        const at = boundsStride * i
+        const ax0 = ca.bounds[at + boundsOffset.minX]!,
+          ax1 = ca.bounds[at + boundsOffset.maxX]!,
+          ay0 = ca.bounds[at + boundsOffset.minY]!,
+          ay1 = ca.bounds[at + boundsOffset.maxY]!
         if (ax1 < cb.box[0] || ax0 > cb.box[1] || ay1 < cb.box[2] || ay0 > cb.box[3]) continue
         const a1 = pa[i]!,
           a2 = pa[i + 1]!
         for (const {from, to, box} of reach) {
           if (ax1 < box[0] || ax0 > box[1] || ay1 < box[2] || ay0 > box[3]) continue
           for (let j = from; j < to; j++) {
-            if (ax1 < cb.bounds[4 * j]! || cb.bounds[4 * j + 1]! < ax0 || ay1 < cb.bounds[4 * j + 2]! || cb.bounds[4 * j + 3]! < ay0) {
+            const bt = boundsStride * j
+            if (
+              ax1 < cb.bounds[bt + boundsOffset.minX]! ||
+              cb.bounds[bt + boundsOffset.maxX]! < ax0 ||
+              ay1 < cb.bounds[bt + boundsOffset.minY]! ||
+              cb.bounds[bt + boundsOffset.maxY]! < ay0
+            ) {
               continue
             }
             if (shared(pb, j, headB, tailB)) continue
@@ -200,6 +227,6 @@ function crossingsBetween(pa: readonly Point[], pb: readonly Point[], ignore: re
 }
 
 /** Whether two routes cross (see `routeCrossings`). */
-export function routesCross(a: Spline, b: Spline, ignore: readonly Point[] = [], radius = 3): boolean {
+export function routesCross(a: Spline, b: Spline, ignore: readonly Point[] = [], radius = crossingRadius): boolean {
   return polylinesCross(samplesOf(a), samplesOf(b), ignore, radius)
 }

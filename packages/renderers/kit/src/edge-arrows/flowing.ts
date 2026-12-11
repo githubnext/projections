@@ -2,6 +2,7 @@
 import {arrowHeadLength, arrowHeadReach} from '../arrowhead.js'
 import type {ArrowBox, Point} from '../edge-arrows.js'
 import {contains} from './boxes.js'
+import {cubicDegree, flowingCorners, flowingHandles, flowingLanes, flowingSampleStep} from '../constants.js'
 
 export function flowingRoute(
   points: Point[],
@@ -18,8 +19,8 @@ export function flowingRoute(
       after = unique[index + 1]!
     return (point.x - before.x) * (after.y - point.y) !== (point.y - before.y) * (after.x - point.x)
   })
-  if (corners.length < 4) return undefined
-  const lanes = Array.from({length: corners.length - 3}, (_, offset) => {
+  if (corners.length < flowingCorners) return undefined
+  const lanes = Array.from({length: corners.length - flowingCorners + 1}, (_, offset) => {
     const index = offset + 1
     const from = corners[index]!,
       to = corners[index + 1]!
@@ -32,7 +33,7 @@ export function flowingRoute(
     }
   })
     .toSorted((a, b) => b.length - a.length)
-    .slice(0, 4)
+    .slice(0, flowingLanes)
 
   const curveThrough = (chosen: typeof lanes): string | undefined => {
     const ordered = chosen.toSorted((a, b) => a.index - b.index)
@@ -45,13 +46,14 @@ export function flowingRoute(
     const tangents = [startDirection, ...ordered.map(lane => lane.direction), {x: -endDirection.x, y: -endDirection.y}]
     const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y)
     const handles = waypoints.map((point, index) => {
-      if (index === 0) return Math.min(64, distance(point, waypoints[1]!) * 0.45)
-      if (index === waypoints.length - 1) return Math.min(64, distance(waypoints[index - 1]!, point) * 0.45)
+      const {end: endHandle, lane: laneHandle} = flowingHandles
+      if (index === 0) return Math.min(endHandle.most, distance(point, waypoints[1]!) * endHandle.share)
+      if (index === waypoints.length - 1) return Math.min(endHandle.most, distance(waypoints[index - 1]!, point) * endHandle.share)
       return Math.min(
-        90,
-        ordered[index - 1]!.length / 2 + 12,
-        distance(waypoints[index - 1]!, point) * 0.7,
-        distance(point, waypoints[index + 1]!) * 0.7,
+        laneHandle.most,
+        ordered[index - 1]!.length / 2 + laneHandle.pad,
+        distance(waypoints[index - 1]!, point) * laneHandle.share,
+        distance(point, waypoints[index + 1]!) * laneHandle.share,
       )
     })
     const path = [`M${waypoints[0]!.x},${waypoints[0]!.y}`]
@@ -63,13 +65,24 @@ export function flowingRoute(
         arriving = tangents[index + 1]!
       const control1 = {x: start.x + departing.x * handles[index]!, y: start.y + departing.y * handles[index]!}
       const control2 = {x: end.x - arriving.x * handles[index + 1]!, y: end.y - arriving.y * handles[index + 1]!}
-      const count = Math.max(1, Math.ceil((distance(start, control1) + distance(control1, control2) + distance(control2, end)) / 4))
+      const count = Math.max(
+        1,
+        Math.ceil((distance(start, control1) + distance(control1, control2) + distance(control2, end)) / flowingSampleStep),
+      )
       for (let step = 0; step <= count; step++) {
         const t = step / count,
           s = 1 - t
         const point = {
-          x: s ** 3 * start.x + 3 * s ** 2 * t * control1.x + 3 * s * t ** 2 * control2.x + t ** 3 * end.x,
-          y: s ** 3 * start.y + 3 * s ** 2 * t * control1.y + 3 * s * t ** 2 * control2.y + t ** 3 * end.y,
+          x:
+            s ** cubicDegree * start.x +
+            cubicDegree * s ** 2 * t * control1.x +
+            cubicDegree * s * t ** 2 * control2.x +
+            t ** cubicDegree * end.x,
+          y:
+            s ** cubicDegree * start.y +
+            cubicDegree * s ** 2 * t * control1.y +
+            cubicDegree * s * t ** 2 * control2.y +
+            t ** cubicDegree * end.y,
         }
         if (obstacles.some(box => contains(box, point, 2))) return undefined
         samples.push(point)

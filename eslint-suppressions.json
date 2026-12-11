@@ -3392,9 +3392,6 @@
   "packages/renderers/kit/src/edge-arrows/box-edge.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "constants/no-bare-numbers": {
-      "count": 13
     }
   },
   "packages/renderers/kit/src/edge-arrows/corridor.ts": {
@@ -3408,9 +3405,6 @@
   "packages/renderers/kit/src/edge-arrows/flowing.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 24
-    },
-    "constants/no-bare-numbers": {
-      "count": 20
     }
   },
   "packages/renderers/kit/src/edge-arrows/grid.ts": {
@@ -3517,9 +3511,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 20
     }
   },
   "packages/renderers/kit/src/graph-transition/quality.ts": {
@@ -3936,9 +3927,6 @@
   "packages/renderers/kit/src/routes/crossings.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 16
-    },
-    "constants/no-bare-numbers": {
-      "count": 21
     }
   },
   "packages/renderers/kit/src/routes/s-bend.ts": {
@@ -3947,9 +3935,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 13
     }
   },
   "packages/renderers/kit/src/routes/smooth.ts": {
@@ -3994,9 +3979,6 @@
   "packages/renderers/kit/src/stages.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 14
     }
   },
   "packages/renderers/kit/src/summary.ts": {

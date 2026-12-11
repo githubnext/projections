@@ -1,6 +1,7 @@
 // The check that a chip, bar or button centres its text on its capitals (probe call `labels`).
 import type {OffCentreLabel, OffPixelChild} from '../types.js'
 import {limit, primaryMode, type Checks} from './support.js'
+import {pixelPrecision} from '../constants.js'
 
 export const labelChecks: Pick<Checks, 'label-centring' | 'centred-pixels'> = {
   async 'label-centring'(driver, subject, {modes}) {
@@ -14,7 +15,7 @@ export const labelChecks: Pick<Checks, 'label-centring' | 'centred-pixels'> = {
       const fix = trimmed
         ? "its text is in a `pk-label` already, centred in the label's box: give the box equal room above and below it in its surface, and set no text in it larger than the label's own font"
         : "put the text in the kit's `pk-label`"
-      const line = `${element} sets its text ${Math.round(Math.abs(above - below) * 50) / 100}px ${where} of its centre (${above}px above the capitals, ${below}px below the baseline): ${fix}`
+      const line = `${element} sets its text ${Math.round((Math.abs(above - below) / 2) * pixelPrecision) / pixelPrecision}px ${where} of its centre (${above}px above the capitals, ${below}px below the baseline): ${fix}`
       const key = line.replaceAll(/\[data-entity-id="[^"]*"\]/gu, '').replaceAll(/[\d.]+px/gu, '')
       const found = failures.get(key)
       if (found) found.count += 1

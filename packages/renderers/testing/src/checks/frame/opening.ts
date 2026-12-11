@@ -3,7 +3,7 @@ import {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol'
 import type {OpeningCanvas, OpeningMeasurement} from '../../types.js'
 import {Skip, Passed, limit, label, type Checks} from '../support.js'
-import {openingFrame, floorTolerance, floorReach} from '../../constants.js'
+import {openingFrame, floorTolerance, floorReach, openingListed, pixelPrecision} from '../../constants.js'
 
 type Finding = {failure: string} | {note: string}
 
@@ -35,7 +35,7 @@ function changesFinding(canvas: OpeningCanvas, where: string, text: string): Fin
   }
   if (canvas.smallestText !== null && canvas.smallestText / canvas.zoom >= openingFloorPx - floorTolerance) {
     return {
-      failure: `${where}, ${canvas.element} opens zoomed (${canvas.zoom}) although fitted its smallest text would be ${Math.round((canvas.smallestText / canvas.zoom) * 100) / 100}px, at least the ${openingFloorPx}px floor; open fitted.`,
+      failure: `${where}, ${canvas.element} opens zoomed (${canvas.zoom}) although fitted its smallest text would be ${Math.round((canvas.smallestText / canvas.zoom) * pixelPrecision) / pixelPrecision}px, at least the ${openingFloorPx}px floor; open fitted.`,
     }
   }
   if (!inView) {
@@ -55,7 +55,7 @@ function changesFinding(canvas: OpeningCanvas, where: string, text: string): Fin
 function fittedFinding(canvas: OpeningCanvas, where: string, text: string): Finding {
   if (canvas.outside.length) {
     return {
-      failure: `${where}, ${canvas.outside.length === 5 ? 'at least 5' : canvas.outside.length} of ${canvas.entities} entities are outside the visible canvas [${canvas.area.join(', ')}], for example ${canvas.outside[0]}; fit all of the content to the stage (the kit's useFitScale), or open at the ${openingFloorPx}px text floor when the fit is smaller.`,
+      failure: `${where}, ${canvas.outside.length === openingListed ? `at least ${openingListed}` : canvas.outside.length} of ${canvas.entities} entities are outside the visible canvas [${canvas.area.join(', ')}], for example ${canvas.outside[0]}; fit all of the content to the stage (the kit's useFitScale), or open at the ${openingFloorPx}px text floor when the fit is smaller.`,
     }
   }
   return {note: `${where}: fitted, ${canvas.entities} entities in view, ${text}.`}
@@ -73,7 +73,7 @@ function zoomedFinding(canvas: OpeningCanvas, where: string, text: string, openi
   }
   if (canvas.smallestText / canvas.zoom >= openingFloorPx - floorTolerance) {
     return {
-      failure: `${where}, ${canvas.element} opens zoomed (${canvas.zoom}) although fitted its smallest text would be ${Math.round((canvas.smallestText / canvas.zoom) * 100) / 100}px, at least the ${openingFloorPx}px floor; open fitted.`,
+      failure: `${where}, ${canvas.element} opens zoomed (${canvas.zoom}) although fitted its smallest text would be ${Math.round((canvas.smallestText / canvas.zoom) * pixelPrecision) / pixelPrecision}px, at least the ${openingFloorPx}px floor; open fitted.`,
     }
   }
   if (canvas.smallestText > openingFloorPx * floorReach) {
@@ -90,7 +90,7 @@ function zoomedFinding(canvas: OpeningCanvas, where: string, text: string, openi
   }
   if (opening && canvas.cut.length) {
     const cutCount = () => {
-      if (canvas.cut.length === 5) return 'at least 5 entities'
+      if (canvas.cut.length === openingListed) return `at least ${openingListed} entities`
       return canvas.cut.length === 1 ? 'an entity' : `${canvas.cut.length} entities`
     }
     const count = cutCount()
@@ -101,7 +101,7 @@ function zoomedFinding(canvas: OpeningCanvas, where: string, text: string, openi
     }
   }
   return {
-    note: `${where}: at the ${openingFloorPx}px floor (zoom ${canvas.zoom}, fitted text would be ${Math.round((canvas.smallestText / canvas.zoom) * 100) / 100}px), ${opening ? `opens on its ${canvas.start?.inView} (${canvas.start?.element}), ` : ''}${canvas.outside.length ? 'scrolls to the rest' : 'everything in view'}, ${text}.`,
+    note: `${where}: at the ${openingFloorPx}px floor (zoom ${canvas.zoom}, fitted text would be ${Math.round((canvas.smallestText / canvas.zoom) * pixelPrecision) / pixelPrecision}px), ${opening ? `opens on its ${canvas.start?.inView} (${canvas.start?.element}), ` : ''}${canvas.outside.length ? 'scrolls to the rest' : 'everything in view'}, ${text}.`,
   }
 }
 

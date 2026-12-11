@@ -3,7 +3,20 @@ import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol
 import type {StageSubject, StageSurfaceMeasurement, StyledElement, StyleMeasurement, StyleTokens} from '../types.js'
 import type {CheckDriver} from './catalog.js'
 import {Passed, progressModes, limit, type Checks} from './support.js'
-import {textFloor, colorTolerance} from '../constants.js'
+import {
+  textFloor,
+  colorTolerance,
+  channelMax,
+  fadedAlphaSlop,
+  faintAlpha,
+  hexRadix,
+  midway,
+  mixWeight,
+  opaqueAlpha,
+  styleLineLimits,
+  styleSlop,
+  tokenMixSpan,
+} from '../constants.js'
 
 const hairlines = [1, 2]
 const listed = (values: readonly number[]) => [...new Set(values)].toSorted((a, b) => a - b).join(', ')
@@ -20,7 +33,7 @@ function stylePresentations(
   const views: {where: string; progress: number; comparisonMode?: ComparisonMode}[] = []
   if (modes.includes('diff')) views.push({where: 'In diff mode', progress: 1, comparisonMode: 'diff'})
   // Halfway, change emphasis and status are on screen.
-  if (modes.some(mode => progressModes.includes(mode))) views.push({where: 'At progress 0.5', progress: 0.5})
+  if (modes.some(mode => progressModes.includes(mode))) views.push({where: 'At progress 0.5', progress: midway})
   return views
 }
 
@@ -56,7 +69,7 @@ class Findings {
   }
   result(): string[] {
     const lines = [...this.found.values()].map(({line, count}) => (count > 1 ? `${line} (${count} elements like it)` : line))
-    const shown = lines.slice(0, 3 * limit)
+    const shown = lines.slice(0, styleLineLimits * limit)
     return lines.length > shown.length ? [...shown, `… and ${lines.length - shown.length} more.`] : shown
   }
 }
@@ -67,10 +80,10 @@ function rgba(color: string): Rgba | undefined {
   const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})?$/iu.exec(color.trim())
   if (hex) {
     return [
-      Number.parseInt(hex[1]!, 16),
-      Number.parseInt(hex[2]!, 16),
-      Number.parseInt(hex[3]!, 16),
-      hex[4] ? Number.parseInt(hex[4], 16) / 255 : 1,
+      Number.parseInt(hex[1]!, hexRadix),
+      Number.parseInt(hex[2]!, hexRadix),
+      Number.parseInt(hex[3]!, hexRadix),
+      hex[4] ? Number.parseInt(hex[4], hexRadix) / channelMax : 1,
     ]
   }
   const match = /rgba?\(([^)]*)\)/u.exec(color)
@@ -99,7 +112,7 @@ function themeColors(light: StyleTokens, dark: StyleTokens): ThemeColors {
 
 /** Whether a color painted in light and dark mode (either may be missing when the DOM differs) is the theme's. */
 function themed(theme: ThemeColors, light: Rgba | undefined, dark: Rgba | undefined): boolean {
-  if ((!light || light[3] < 0.01) && (!dark || dark[3] < 0.01)) return true
+  if ((!light || light[3] < faintAlpha) && (!dark || dark[3] < faintAlpha)) return true
   const sides: [Rgba | undefined, Map<string, Rgba>][] = [
     [light, theme.light],
     [dark, theme.dark],
@@ -110,26 +123,26 @@ function themed(theme: ThemeColors, light: Rgba | undefined, dark: Rgba | undefi
       sides.every(([color, tokens]) => {
         if (!color) return true
         const token = tokens.get(name)!
-        return distance(color, token) <= colorTolerance && color[3] <= token[3] + 0.02
+        return distance(color, token) <= colorTolerance && color[3] <= token[3] + fadedAlphaSlop
       })
     ) {
       return true
     }
   }
   // One mix of two opaque tokens, in the same proportion in both modes.
-  const opaque = theme.names.filter(name => theme.light.get(name)![3] > 0.99 && theme.dark.get(name)![3] > 0.99)
+  const opaque = theme.names.filter(name => theme.light.get(name)![3] > opaqueAlpha && theme.dark.get(name)![3] > opaqueAlpha)
   const reference = light ?? dark!
   const referenceTokens = light ? theme.light : theme.dark
-  if (reference[3] < 0.99) return false
+  if (reference[3] < opaqueAlpha) return false
   for (let i = 0; i < opaque.length; i++) {
     for (let j = i + 1; j < opaque.length; j++) {
       const a = referenceTokens.get(opaque[i]!)!,
         b = referenceTokens.get(opaque[j]!)!
       const span = distance(a, b)
-      if (span < 8) continue
+      if (span < tokenMixSpan) continue
       const weight =
         ((reference[0] - b[0]) * (a[0] - b[0]) + (reference[1] - b[1]) * (a[1] - b[1]) + (reference[2] - b[2]) * (a[2] - b[2])) / span ** 2
-      if (weight <= 0.02 || weight >= 0.98) continue
+      if (weight <= mixWeight.least || weight >= mixWeight.most) continue
       const ok = sides.every(([color, tokens]) => {
         if (!color) return true
         const x = tokens.get(opaque[i]!)!,
@@ -189,12 +202,12 @@ function typeFailures(measured: StyleMeasurement, where: string, findings: Findi
     const font = element.font
     if (!font) continue
     const text = `${element.element} ("${font.text}")`
-    if (font.size < textFloor - 0.25) {
+    if (font.size < textFloor - styleSlop.size) {
       findings.add(
         `${element.element}|size|${font.size}`,
         `${where}, ${text} is ${font.size}px, below the ${textFloor}px floor; use --projections-font-size-xs or larger.`,
       )
-    } else if (!near(font.size, sizes, 0.25)) {
+    } else if (!near(font.size, sizes, styleSlop.size)) {
       findings.add(
         `${element.element}|size|${font.size}`,
         `${where}, ${text} is ${font.size}px, not on the type scale (${listed(sizes)} px); use --projections-font-size tokens, such as the nearest, ${nearest(font.size, sizes)}px.`,
@@ -206,7 +219,7 @@ function typeFailures(measured: StyleMeasurement, where: string, findings: Findi
         `${where}, ${text} is set in ${font.family}, not the theme's text or monospace font; use --projections-font-family (buttons and inputs need font: inherit).`,
       )
     }
-    if (tokens.fontWeights.length && !near(font.weight, tokens.fontWeights, 0.5)) {
+    if (tokens.fontWeights.length && !near(font.weight, tokens.fontWeights, styleSlop.weight)) {
       findings.add(
         `${element.element}|weight|${font.weight}`,
         `${where}, ${text} has font-weight ${font.weight}, not a weight token (${listed(tokens.fontWeights)}).`,
@@ -224,7 +237,7 @@ function spacingFailures(measured: StyleMeasurement, where: string, findings: Fi
     // One line per value: `padding-top, padding-bottom are 5px`.
     const off = new Map<number, string[]>()
     for (const [property, value] of Object.entries(element.spacing)) {
-      if (near(Math.abs(value), spaces, 0.5)) continue
+      if (near(Math.abs(value), spaces, styleSlop.space)) continue
       off.set(value, [...(off.get(value) ?? []), property])
     }
     for (const [value, properties] of off) {
@@ -234,14 +247,14 @@ function spacingFailures(measured: StyleMeasurement, where: string, findings: Fi
       )
     }
     for (const [corner, value] of Object.entries(element.radii)) {
-      if (value === 'pill' || near(value, radii, 0.5)) continue
+      if (value === 'pill' || near(value, radii, styleSlop.radius)) continue
       findings.add(
         `${element.element}|radius|${value}`,
         `${where}, ${element.element} border-${corner}-radius is ${value}px, not a radius token (${listed(tokens.radii)} px, or one less a 1–2px border, or fully rounded).`,
       )
     }
     for (const [side, value] of Object.entries(element.borders)) {
-      if (near(value, borders, 0.25)) continue
+      if (near(value, borders, styleSlop.border)) continue
       findings.add(
         `${element.element}|border|${value}`,
         `${where}, ${element.element} border-${side}-width is ${value}px, not a border-width token (${listed(borders)} px).`,
@@ -260,7 +273,7 @@ function stageSurfaceFailures(measured: StageSurfaceMeasurement, where: string):
   return measured.samples.flatMap(sample => {
     if (sample.color === 'transparent' || sample.color === 'exempt') return []
     const color = rgba(sample.color)
-    if (!color || (stage && distance(color, stage) <= colorTolerance && color[3] > 0.99)) return []
+    if (!color || (stage && distance(color, stage) <= colorTolerance && color[3] > opaqueAlpha)) return []
     return [
       `${where}, the field at its ${sample.where} (${sample.at}) is ${opaqueText(sample.color)}, painted by ${sample.element}, not the stage (${opaqueText(measured.stage)}): paint it with --projections-color-surface-canvas (the kit's --stage) or leave it transparent, and stand cards and panels on --projections-color-surface-raised.`,
     ]

@@ -3,6 +3,7 @@
 import type {CraftReport, StageSubject} from '../types.js'
 import type {CheckDriver} from './catalog.js'
 import {limit, primaryMode, type Checks, type Settings} from './support.js'
+import {denseChips} from '../constants.js'
 
 const unitName = (unit: string) => unit.replaceAll(/\[data-entity-id="[^"]*"\]/gu, '')
 
@@ -102,7 +103,7 @@ export const craftChecks: Pick<
     const found: {key: string; line: string}[] = []
     for (const {where, report} of await reports(driver, subject, settings, false)) {
       for (const unit of report.units) {
-        const dense = unit.boxes > 6 || (unit.boxes >= 4 && unit.boxes * 15 > unit.text)
+        const dense = unit.boxes > denseChips.many || (unit.boxes >= denseChips.some && unit.boxes * denseChips.textPerChip > unit.text)
         if (!dense) continue
         found.push({
           key: `${where}|${unitName(unit.unit)}`,

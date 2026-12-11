@@ -1,6 +1,7 @@
 // The corners a box draws its edge over its contents at: an overlaid pseudo-element, its own or an ancestor's.
 import {colorAlpha, px} from '../paint.js'
 import {fittedRadii} from '../rings/edges.js'
+import {cssSlop, decimalRadix, faintAlpha} from '../../constants.js'
 
 export type Corner = 'top-left' | 'top-right' | 'bottom-right' | 'bottom-left'
 export const cornerNames: readonly Corner[] = ['top-left', 'top-right', 'bottom-right', 'bottom-left']
@@ -13,7 +14,7 @@ export function cornerRadii(element: Element): Map<Corner, number> {
 }
 
 /** A box's z-index as a number: `auto` is 0. */
-const zIndex = (style: CSSStyleDeclaration) => Number.parseInt(style.zIndex, 10) || 0
+const zIndex = (style: CSSStyleDeclaration) => Number.parseInt(style.zIndex, decimalRadix) || 0
 
 /**
  * Where a fill paints in a frame's stacking context: the z-index of its outermost positioned ancestor inside the frame
@@ -47,25 +48,25 @@ function overlaidCorners(element: Element, width: number, fill: Element): Set<Co
   for (const pseudo of ['::after', '::before']) {
     const overlay = getComputedStyle(element, pseudo)
     if (overlay.content === 'none' || overlay.content === 'normal' || overlay.position !== 'absolute') continue
-    if (Number(overlay.opacity) <= 0.01 || overlay.visibility === 'hidden') continue
+    if (Number(overlay.opacity) <= faintAlpha || overlay.visibility === 'hidden') continue
     const layer = zIndex(overlay)
     if (pseudo === '::after' ? layer < fillLayer : layer <= fillLayer) continue
     const box = element.getBoundingClientRect()
     const drawn = fittedRadii(overlay, box.width + 2 * width, box.height + 2 * width)
     const [top, right, bottom, left] = ['top', 'right', 'bottom', 'left'].map(side => inset(overlay.getPropertyValue(side)))
-    if (left === undefined || right === undefined || left > 0.01 || right > 0.01) continue
+    if (left === undefined || right === undefined || left > cssSlop || right > cssSlop) continue
     for (const corner of cornerNames) {
       const vertical = corner.startsWith('top') ? top : bottom
       const side = corner.startsWith('top') ? 'top' : 'bottom'
-      if (vertical === undefined || vertical > 0.01) continue
+      if (vertical === undefined || vertical > cssSlop) continue
       if (
         overlay.getPropertyValue(`border-${side}-style`) === 'none' ||
-        px(overlay.getPropertyValue(`border-${side}-width`)) < width - 0.01 ||
-        colorAlpha(overlay.getPropertyValue(`border-${side}-color`)) <= 0.01
+        px(overlay.getPropertyValue(`border-${side}-width`)) < width - cssSlop ||
+        colorAlpha(overlay.getPropertyValue(`border-${side}-color`)) <= faintAlpha
       ) {
         continue
       }
-      if (Math.min(...(drawn[cornerNames.indexOf(corner)] ?? [0, 0])) < (radii.get(corner) ?? 0) - 0.01) continue
+      if (Math.min(...(drawn[cornerNames.indexOf(corner)] ?? [0, 0])) < (radii.get(corner) ?? 0) - cssSlop) continue
       covered.add(corner)
     }
   }

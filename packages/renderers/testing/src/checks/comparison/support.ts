@@ -1,6 +1,7 @@
 // What the comparison checks share: how entities look and differ, what each step touches and which entities changed.
 import type {Comparison, Extraction} from '@githubnext/projections-schemas'
 import type {EntitySample, StageSubject} from '../../types.js'
+import {quotedPaint, quotedText} from '../../constants.js'
 
 /** The properties measure/paint.ts paints, in its order, then the element's opacity. */
 const paintNames = [
@@ -35,7 +36,7 @@ export function acrossRevisions(sample: EntitySample): EntitySample {
 }
 
 export function difference(a: EntitySample, b: EntitySample): string {
-  if (a.text !== b.text) return `its text changes from "${a.text.slice(0, 60)}" to "${b.text.slice(0, 60)}"`
+  if (a.text !== b.text) return `its text changes from "${a.text.slice(0, quotedText)}" to "${b.text.slice(0, quotedText)}"`
   if (a.opacity !== b.opacity) return `its opacity changes from ${a.opacity} to ${b.opacity}`
   if (a.box.join(',') !== b.box.join(',')) return `it moves from [${a.box.join(', ')}] to [${b.box.join(', ')}]`
   const left = a.paint.split(';'),
@@ -52,11 +53,11 @@ export function difference(a: EntitySample, b: EntitySample): string {
     const painted = values(extra)
       .flatMap((value, at) => (value && value !== 'none' ? [`${paintNames[at] ?? at}: ${value}`] : []))
       .join(', ')
-    return `its paint changes: it draws ${right.length} painted parts instead of ${left.length}, ${left.length < right.length ? 'adding' : 'dropping'} ${element(extra)} ${shared} (${painted.slice(0, 300)})`
+    return `its paint changes: it draws ${right.length} painted parts instead of ${left.length}, ${left.length < right.length ? 'adding' : 'dropping'} ${element(extra)} ${shared} (${painted.slice(0, quotedPaint)})`
   }
   const [from, to] = [values(left[index]), values(right[index])]
   const changed = from.flatMap((value, at) => (value !== to[at] ? [`${paintNames[at] ?? at}: ${value} → ${to[at]}`] : []))
-  return `its paint changes (${element(left[index])} ${index}: ${changed.join(', ').slice(0, 300)})`
+  return `its paint changes (${element(left[index])} ${index}: ${changed.join(', ').slice(0, quotedPaint)})`
 }
 
 /**

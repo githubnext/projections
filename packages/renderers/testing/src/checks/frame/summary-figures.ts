@@ -2,6 +2,7 @@
 import {summaryDeltas, type SummaryCount} from '@githubnext/projections-renderer-sdk/presentation'
 import type {SummaryCountItem, SummaryFactItem} from '@githubnext/projections-renderer-sdk/protocol'
 import type {StageSubject} from '../../types.js'
+import {namedIds} from '../../constants.js'
 
 /** The IDs the documents have: their entities and relationships, and a comparison's changes. */
 export function knownIds(subject: StageSubject): Set<string> {
@@ -17,7 +18,7 @@ export function factFailures(item: SummaryFactItem, subject: StageSubject, known
   const missing = (item.ids ?? []).filter(id => !known.has(id))
   if (missing.length) {
     failures.push(
-      `The summary fact "${item.id}" names ${missing.length} item${missing.length === 1 ? '' : 's'} neither document has: ${missing.slice(0, 3).join(', ')}.`,
+      `The summary fact "${item.id}" names ${missing.length} item${missing.length === 1 ? '' : 's'} neither document has: ${missing.slice(0, namedIds).join(', ')}.`,
     )
   }
   const changes = summaryDeltas.filter(delta => (item[delta] ?? 0) > 0)

@@ -3,12 +3,13 @@ import {summaryCounts} from '@githubnext/projections-renderer-sdk/presentation'
 import type {StageState} from '../../types.js'
 import {Skip, primaryMode, limit, label, type Checks} from '../support.js'
 import {countFailures, factFailures, knownIds} from './summary-figures.js'
+import {messageWaitMs, scrubSamples} from '../../constants.js'
 
 export const summaryChecks: Pick<Checks, 'summary'> = {
   async summary(driver, subject, {modes}) {
     const mode = primaryMode(subject, modes)
     // The summary describes the whole document: a renderer with a timeline sends the same one at every progress.
-    const progresses = subject.mode === 'comparison' && !mode.comparisonMode ? [0, 0.5, 1] : [1]
+    const progresses = subject.mode === 'comparison' && !mode.comparisonMode ? scrubSamples : [1]
     await driver.load(subject, {progress: progresses[0]!, ...mode})
     const failures: string[] = []
     const seen: [number, string][] = []
@@ -17,7 +18,7 @@ export const summaryChecks: Pick<Checks, 'summary'> = {
       if (progresses.length > 1) await driver.seek(progress)
       await driver.measure('settle')
       // The summary travels beside the paint acknowledgement; give it a moment.
-      await driver.sleep(50)
+      await driver.sleep(messageWaitMs)
       sent = (await driver.state()).summary
       seen.push([progress, JSON.stringify(sent ?? null)])
     }

@@ -4026,95 +4026,49 @@
       "count": 3
     }
   },
-  "packages/renderers/testing/src/checks/accents.ts": {
-    "constants/no-bare-numbers": {
-      "count": 5
-    }
-  },
   "packages/renderers/testing/src/checks/catalog.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "packages/renderers/testing/src/checks/comparison/scales.ts": {
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },
   "packages/renderers/testing/src/checks/comparison/status.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "constants/no-bare-numbers": {
-      "count": 6
     }
   },
   "packages/renderers/testing/src/checks/comparison/steps.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "constants/no-bare-numbers": {
-      "count": 7
     }
   },
   "packages/renderers/testing/src/checks/comparison/support.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 4
-    }
-  },
-  "packages/renderers/testing/src/checks/craft.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/renderers/testing/src/checks/frame/content.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "constants/no-bare-numbers": {
-      "count": 4
     }
   },
   "packages/renderers/testing/src/checks/frame/opening.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 8
     }
   },
   "packages/renderers/testing/src/checks/frame/summary-figures.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    },
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },
   "packages/renderers/testing/src/checks/frame/summary.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/renderers/testing/src/checks/interaction.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    }
-  },
-  "packages/renderers/testing/src/checks/labels.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
-  "packages/renderers/testing/src/checks/runner.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/renderers/testing/src/checks/style.ts": {
@@ -4123,35 +4077,16 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 23
-    }
-  },
-  "packages/renderers/testing/src/checks/support.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/renderers/testing/src/measure/accents.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 8
-    }
-  },
-  "packages/renderers/testing/src/measure/accents/edges.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/testing/src/measure/accents/hues.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "constants/no-bare-numbers": {
-      "count": 11
     }
   },
   "packages/renderers/testing/src/measure/affordances.ts": {
@@ -4184,11 +4119,6 @@
       "count": 1
     }
   },
-  "packages/renderers/testing/src/measure/dashes.ts": {
-    "constants/no-bare-numbers": {
-      "count": 12
-    }
-  },
   "packages/renderers/testing/src/measure/entities.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
@@ -4203,21 +4133,6 @@
     },
     "constants/no-bare-numbers": {
       "count": 4
-    }
-  },
-  "packages/renderers/testing/src/measure/frames.ts": {
-    "constants/no-bare-numbers": {
-      "count": 4
-    }
-  },
-  "packages/renderers/testing/src/measure/frames/overlays.ts": {
-    "constants/no-bare-numbers": {
-      "count": 8
-    }
-  },
-  "packages/renderers/testing/src/measure/frames/sides.ts": {
-    "constants/no-bare-numbers": {
-      "count": 13
     }
   },
   "packages/renderers/testing/src/measure/growing.ts": {
@@ -4256,7 +4171,7 @@
       "count": 2
     },
     "constants/no-bare-numbers": {
-      "count": 11
+      "count": 9
     }
   },
   "packages/renderers/testing/src/measure/overflow.ts": {
@@ -4272,11 +4187,6 @@
   "packages/renderers/testing/src/measure/pane-marks.ts": {
     "constants/no-bare-numbers": {
       "count": 1
-    }
-  },
-  "packages/renderers/testing/src/measure/pixels.ts": {
-    "constants/no-bare-numbers": {
-      "count": 13
     }
   },
   "packages/renderers/testing/src/measure/pseudo.ts": {

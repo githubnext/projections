@@ -1,6 +1,7 @@
 // Shared scales at a comparison's endpoints: a scale taken over both revisions draws each revision's marks at one
 // factor of the sizes an unchanged comparison of that revision draws them at.
 import type {EntitySample} from '../../types.js'
+import {factorDigits} from '../../constants.js'
 
 type Mark = NonNullable<EntitySample['across']>['scaled'][number]
 
@@ -64,7 +65,7 @@ export function scaleFailures(pairs: readonly {key: string; shown: Mark[]; refer
     )
     if (off) {
       failures.push(
-        `At ${at}, "${off.key}" draws a mark on scale "${scale}" ${off.shown}px long where an unchanged comparison draws it ${off.reference}px, but the scale's other marks are ×${factor.toFixed(3)}: a shared scale changes every mark by one factor.`,
+        `At ${at}, "${off.key}" draws a mark on scale "${scale}" ${off.shown}px long where an unchanged comparison draws it ${off.reference}px, but the scale's other marks are ×${factor.toFixed(factorDigits)}: a shared scale changes every mark by one factor.`,
       )
     }
   }

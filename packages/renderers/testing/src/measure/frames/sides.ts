@@ -1,10 +1,11 @@
 // A frame's sides: rows that leave a gap in the edge their neighbours draw.
 import type {CoveredFrame} from '../../types.js'
 import {colorAlpha, describe, px, visible} from '../paint.js'
+import {cssSlop, faintAlpha, fewestRows, rowCellSlack} from '../../constants.js'
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
 
-const transparent = (color: string) => colorAlpha(color) <= 0.01
+const transparent = (color: string) => colorAlpha(color) <= faintAlpha
 
 /**
  * The sides a box's inset shadows draw a sharp, visible edge along: offset toward a side, or spread all round (as a data
@@ -21,11 +22,11 @@ export function shadowSides(style: CSSStyleDeclaration): Set<Side> {
       .split(/\s+/u)
       .filter(part => /^-?[\d.]+px$/u.test(part))
       .map(px)
-    if (blur > 0.01) continue
-    if (x > 0.01 || spread > 0.01) sides.add('left')
-    if (x < -0.01 || spread > 0.01) sides.add('right')
-    if (y > 0.01 || spread > 0.01) sides.add('top')
-    if (y < -0.01 || spread > 0.01) sides.add('bottom')
+    if (blur > cssSlop) continue
+    if (x > cssSlop || spread > cssSlop) sides.add('left')
+    if (x < -cssSlop || spread > cssSlop) sides.add('right')
+    if (y > cssSlop || spread > cssSlop) sides.add('top')
+    if (y < -cssSlop || spread > cssSlop) sides.add('bottom')
   }
   return sides
 }
@@ -58,7 +59,12 @@ function rowDraws(row: Element, side: Side): boolean {
   const box = row.getBoundingClientRect()
   return [...row.children].some(cell => {
     const at = cell.getBoundingClientRect()
-    return Math.abs(inward(at, box, side)) <= 1 && at.height >= box.height - 2.5 && visible(cell) && drawsSide(getComputedStyle(cell), side)
+    return (
+      Math.abs(inward(at, box, side)) <= 1 &&
+      at.height >= box.height - rowCellSlack &&
+      visible(cell) &&
+      drawsSide(getComputedStyle(cell), side)
+    )
   })
 }
 
@@ -93,14 +99,14 @@ function drawnAround(element: Element, side: Side): boolean {
 export function undrawnSides(root: Element = document.body): CoveredFrame[] {
   const found: CoveredFrame[] = []
   for (const parent of root.querySelectorAll('*')) {
-    if (parent instanceof SVGElement || parent.childElementCount < 3 || !visible(parent)) continue
+    if (parent instanceof SVGElement || parent.childElementCount < fewestRows || !visible(parent)) continue
     const box = parent.getBoundingClientRect()
     const rows = [...parent.children].filter(row => {
       if (row instanceof SVGElement || !visible(row)) return false
       const at = row.getBoundingClientRect()
       return at.height > 0 && sides.every(side => Math.abs(inward(at, box, side)) <= 1)
     })
-    if (rows.length < 3) continue
+    if (rows.length < fewestRows) continue
     for (const side of sides) {
       const drawing = rows.filter(row => rowDraws(row, side))
       if (drawing.length < 2 || drawing.length === rows.length || !rounded(parent, side) || drawnAround(parent, side)) continue

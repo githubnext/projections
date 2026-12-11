@@ -240,3 +240,127 @@ export const hashMinLength = 32
 
 /** How many digits of a hash too long for a line the kit shows before its ellipsis: the kit's `hashShownLength`. */
 export const hashShownLength = 12
+
+// Shared by checks and measures
+
+/** An alpha or opacity at or below this paints nothing to see. */
+export const faintAlpha = 0.01
+/** An alpha above this is opaque. */
+export const opaqueAlpha = 0.99
+/** Float noise in a computed CSS length or offset: one within this of zero is none. */
+export const cssSlop = 0.01
+/** Half a CSS px, a client rect's rounding: boxes this far past each other still meet or contain each other. */
+export const pixelSlop = 0.5
+/** Hexadecimal, as `#rrggbbaa` writes a color's channels, and a channel's (and an alpha byte's) largest value. */
+export const hexRadix = 16
+export const channelMax = 255
+/** Decimal, as CSS writes a `z-index`. */
+export const decimalRadix = 10
+/** A whole as a percentage. */
+export const percent = 100
+/** Lengths a failure reports are rounded to hundredths of a CSS px. */
+export const pixelPrecision = 100
+/** Progress a failure reports is rounded to thousandths. */
+export const progressPrecision = 1000
+/** Progress halfway through a comparison: change emphasis and status are on screen. */
+export const midway = 0.5
+/** The progresses an animated comparison is sampled at through its transition, and its start, middle and end. */
+export const animatedSamples = [0, 0.25, 0.5, 0.75, 1]
+export const scrubSamples = [0, 0.5, 1]
+/** ms a legend or summary message, which travels beside the paint acknowledgement, is given to arrive. */
+export const messageWaitMs = 50
+
+// checks/accents.ts
+
+/** The most step ends an accent check visits through an animation, spread across it. */
+export const accentStepSamples = 8
+
+// checks/comparison/scales.ts
+
+/** Decimal places a scale's factor is written to. */
+export const factorDigits = 3
+
+// checks/comparison/status.ts and steps.ts
+
+/** The most step ends a comparison check visits; a longer comparison is sampled evenly (and always its last). */
+export const sampledSteps = 12
+/** The most times a check waits for the frame to reach the height the renderer asked for; one that asks none, this many. */
+export const sizeAttempts = 60
+export const heightlessAttempts = 4
+/** How far either side of a step's end its hold is checked: a `share` (one over it) of the closest steps' spacing, at most `most`. */
+export const holdDelta = {most: 0.003, share: 12}
+/** ms a held frame is watched to see it stays still. */
+export const holdWatchMs = 250
+/** Step progress is rounded to a millionth, so seeking either side of an end lands where it says. */
+export const stepPrecision = 1e6
+
+// checks/comparison/support.ts
+
+/** Characters of an entity's text, and of its paint, a failure quotes. */
+export const quotedText = 60
+export const quotedPaint = 300
+
+// checks/craft.ts
+
+/** A unit is dense with chips past `many` of them, or from `some` when it has less than `textPerChip` characters of text each. */
+export const denseChips = {many: 6, some: 4, textPerChip: 15}
+
+// checks/runner.ts
+
+/** The settings a check run takes by default: how many entities a frame shows at most, and a phone's width, CSS px. */
+export const defaultSettings = {maxEntities: 14, phoneWidth: 390}
+
+// checks/style.ts
+
+/** A style check lists this many times `limit` lines before counting the rest. */
+export const styleLineLimits = 3
+/** How far, CSS px or weight units, a font size, weight, space, radius or border may be from a token and still be it. */
+export const styleSlop = {size: 0.25, weight: 0.5, space: 0.5, radius: 0.5, border: 0.25}
+/** How much more opaque than its token a faded token's color may be. */
+export const fadedAlphaSlop = 0.02
+/** Two tokens closer than this are too alike to tell a mix of them from either. */
+export const tokenMixSpan = 8
+/** A mix of two tokens needs more than `least` of one and less than `most`: nearer either end, it is that token. */
+export const mixWeight = {least: 0.02, most: 0.98}
+
+// checks/support.ts
+
+/** How long `until` waits for its condition, and how often it asks, ms. */
+export const untilTimeoutMs = 1500
+export const untilPollMs = 30
+
+// measure/accents/edges.ts
+
+/** A box whose borders draw at least this many sides in one accent family is ringed in it. */
+export const ringSides = 3
+
+// measure/accents/hues.ts
+
+/** Hue sectors: six of 60 degrees, the green and blue ones starting two and four sectors round from red. */
+export const hueSector = {count: 6, degrees: 60, green: 2, blue: 4}
+/** Degrees in a full turn. */
+export const fullTurnDegrees = 360
+
+// measure/dashes.ts
+
+/** A dashed border's dash is about this many of its widths. */
+export const dashWidths = 3
+
+// measure/frames/sides.ts
+
+/** A cell this much shorter than its row, CSS px, still spans it. */
+export const rowCellSlack = 2.5
+/** A container needs at least this many rows to read as rows. */
+export const fewestRows = 3
+
+// measure/opening.ts and checks/frame/opening.ts
+
+/** The most entities outside the view, or cut short, an opening measure lists. */
+export const openingListed = 5
+
+// measure/pixels.ts
+
+/** How far off a whole pixel, CSS px, a gap may be and still be whole, and two gaps still equal. */
+export const wholePixelSlop = 0.02
+/** Children smaller than this, CSS px, are too small to tell whether they are centred. */
+export const smallestCentred = 4

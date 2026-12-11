@@ -3,6 +3,7 @@ import {ringFocusAttribute} from '@githubnext/projections-renderer-sdk/rings'
 import type {UnremovedDash} from '../types.js'
 import {familyHues, familyOf} from './accents/hues.js'
 import {colorAlpha, describe, effectiveOpacity, px, visible} from './paint.js'
+import {dashWidths, faintAlpha, percent, pixelPrecision} from '../constants.js'
 
 /** The longest dash that still reads as a dot, in CSS px: a dotted line may mean anything. */
 const dotted = 2
@@ -34,8 +35,8 @@ function strokeScale(element: SVGGeometryElement, style: CSSStyleDeclaration): n
   // The largest singular value of the transform's linear part.
   const {a, b, c, d} = matrix
   const sum = a * a + b * b + c * c + d * d
-  const det = a * d - b * c
-  return calibration * Math.sqrt((sum + Math.sqrt(Math.max(0, sum * sum - 4 * det * det))) / 2)
+  const twiceDet = 2 * (a * d - b * c)
+  return calibration * Math.sqrt((sum + Math.sqrt(Math.max(0, sum * sum - twiceDet * twiceDet))) / 2)
 }
 
 /** The longest dash of an SVG stroke's pattern, in its own units, or 0 when it is solid. */
@@ -44,7 +45,7 @@ function longestDash(pattern: string, element: SVGElement): number {
   const values = pattern
     .split(/[\s,]+/u)
     .filter(Boolean)
-    .map(value => (value.endsWith('%') ? (Number.parseFloat(value) / 100) * percentBase(element) : px(value)))
+    .map(value => (value.endsWith('%') ? (Number.parseFloat(value) / percent) * percentBase(element) : px(value)))
   // An odd list repeats, so its dashes are every other value of it doubled.
   const doubled = values.length % 2 ? [...values, ...values] : values
   return Math.max(0, ...doubled.filter((_, index) => index % 2 === 0))
@@ -61,8 +62,8 @@ function dashedEdges(style: CSSStyleDeclaration): {property: string; dash: numbe
     }))
     .concat({property: 'outline', style: style.outlineStyle, width: px(style.outlineWidth), color: style.outlineColor})
   return edges
-    .filter(edge => edge.style === 'dashed' && edge.width > 0 && colorAlpha(edge.color) > 0.01)
-    .map(edge => ({property: edge.property, dash: 3 * edge.width, color: edge.color}))
+    .filter(edge => edge.style === 'dashed' && edge.width > 0 && colorAlpha(edge.color) > faintAlpha)
+    .map(edge => ({property: edge.property, dash: dashWidths * edge.width, color: edge.color}))
 }
 
 /**
@@ -86,7 +87,7 @@ export function unremovedDashes(root: Element = document.body): UnremovedDash[] 
   for (const element of root.querySelectorAll('*')) {
     if (markedRemoved(element) || focusRing(element)) continue
     const opacity = effectiveOpacity(element)
-    if (opacity <= 0.01) continue
+    if (opacity <= faintAlpha) continue
     const style = getComputedStyle(element)
     if (element instanceof SVGGeometryElement) {
       if (!visible(element)) continue
@@ -96,11 +97,11 @@ export function unremovedDashes(root: Element = document.body): UnremovedDash[] 
         dash > dotted &&
         style.stroke !== 'none' &&
         px(style.strokeWidth) > 0 &&
-        Number(style.strokeOpacity) > 0.01 &&
-        colorAlpha(style.stroke) > 0.01 &&
+        Number(style.strokeOpacity) > faintAlpha &&
+        colorAlpha(style.stroke) > faintAlpha &&
         !removedHue(style.stroke)
       ) {
-        found.push({element: describe(element), property: 'stroke', dash: Math.round(dash * 100) / 100})
+        found.push({element: describe(element), property: 'stroke', dash: Math.round(dash * pixelPrecision) / pixelPrecision})
       }
       continue
     }
@@ -112,10 +113,14 @@ export function unremovedDashes(root: Element = document.body): UnremovedDash[] 
       const own = pseudo ? getComputedStyle(element, pseudo) : style
       if (!pseudo && !sized) continue
       if (pseudo && (own.content === 'none' || own.content === 'normal' || own.display === 'none')) continue
-      if (own.visibility === 'hidden' || (pseudo && opacity * Number(own.opacity) <= 0.01)) continue
+      if (own.visibility === 'hidden' || (pseudo && opacity * Number(own.opacity) <= faintAlpha)) continue
       for (const edge of dashedEdges(own)) {
         if (removedHue(edge.color)) continue
-        found.push({element: `${describe(element)}${pseudo}`, property: edge.property, dash: Math.round(edge.dash * 100) / 100})
+        found.push({
+          element: `${describe(element)}${pseudo}`,
+          property: edge.property,
+          dash: Math.round(edge.dash * pixelPrecision) / pixelPrecision,
+        })
       }
     }
   }

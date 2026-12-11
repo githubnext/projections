@@ -5,8 +5,9 @@ import {colorAlpha, describe, px, visible} from './paint.js'
 import {drawsSide, undrawnSides, type Side} from './frames/sides.js'
 import {mergedEdges} from './frames/merged.js'
 import {unpaddedText} from './frames/padding.js'
+import {decimalRadix, faintAlpha, pixelSlop} from '../constants.js'
 
-const transparent = (color: string) => colorAlpha(color) <= 0.01
+const transparent = (color: string) => colorAlpha(color) <= faintAlpha
 
 /** Whether an element paints a surface: a background color or image, or replaced content (a renderer's frame, an image). */
 const paints = (element: Element, style: CSSStyleDeclaration) =>
@@ -42,7 +43,7 @@ function underOutline(fill: Element, frame: Element, frameStyle: CSSStyleDeclara
     const style = getComputedStyle(element)
     if (style.position === 'static') continue
     // Positioned: over the outline unless in a layer below the frame's own paint.
-    return (Number.parseInt(style.zIndex, 10) || 0) < 0 && (frameStyle.isolation === 'isolate' || frameStyle.zIndex !== 'auto')
+    return (Number.parseInt(style.zIndex, decimalRadix) || 0) < 0 && (frameStyle.isolation === 'isolate' || frameStyle.zIndex !== 'auto')
   }
   return true
 }
@@ -74,8 +75,8 @@ export function coveredFrames(root: Element = document.body): CoveredFrame[] {
         const {x, y} = cornerPoint(box, corner)
         return (
           (radii.get(corner) ?? 0) > edge.width &&
-          Math.abs((corner.endsWith('left') ? inner.left : inner.right) - x) <= edge.width + 0.5 &&
-          Math.abs((corner.startsWith('top') ? inner.top : inner.bottom) - y) <= edge.width + 0.5 &&
+          Math.abs((corner.endsWith('left') ? inner.left : inner.right) - x) <= edge.width + pixelSlop &&
+          Math.abs((corner.startsWith('top') ? inner.top : inner.bottom) - y) <= edge.width + pixelSlop &&
           !(edge.by === 'border' && cornerOverlaid(element, corner, edge.width, fill)) &&
           !drawsEdge(fillStyle, corner)
         )

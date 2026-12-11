@@ -2,6 +2,7 @@
 import type {AccentFamily} from '../../types.js'
 import {normalizeColors, px} from '../paint.js'
 import {familyOf} from './hues.js'
+import {ringSides} from '../../constants.js'
 
 /**
  * The hues an element's own edge is drawn in, all the way round: a border of one hue on every side it draws (three at
@@ -19,7 +20,7 @@ export function edgeHues(element: Element, style: CSSStyleDeclaration, hues: Map
   const sides = ['top', 'right', 'bottom', 'left']
     .filter(side => style.getPropertyValue(`border-${side}-style`) !== 'none' && px(style.getPropertyValue(`border-${side}-width`)) > 0)
     .map(side => familyOf(style.getPropertyValue(`border-${side}-color`), hues))
-  if (sides.length >= 3 && sides[0] !== undefined && sides.every(side => side === sides[0])) found.push(sides[0])
+  if (sides.length >= ringSides && sides[0] !== undefined && sides.every(side => side === sides[0])) found.push(sides[0])
   for (const shadow of style.boxShadow === 'none' ? [] : normalizeColors(style.boxShadow).split(/,(?![^(]*\))/u)) {
     const color = /rgba?\([^)]*\)|#[0-9a-f]{6,8}\b/iu.exec(shadow)?.[0] ?? ''
     const [x = 0, y = 0, , spread = 0] = shadow

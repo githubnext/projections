@@ -1,7 +1,7 @@
 // The hue families of the theme's change and accent colors, and the hued paints of an element (probe call `accents`).
 import type {AccentFamily} from '../../types.js'
 import {normalizeColors, px} from '../paint.js'
-import {leastChroma, hueTolerance} from '../../constants.js'
+import {leastChroma, hueTolerance, channelMax, fullTurnDegrees, hexRadix, hueSector} from '../../constants.js'
 
 type Rgba = [number, number, number, number]
 /** One hued paint: its family and the property that paints it. */
@@ -15,10 +15,10 @@ function rgba(color: string): Rgba | undefined {
   const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})?$/iu.exec(color.trim())
   if (hex) {
     return [
-      Number.parseInt(hex[1]!, 16),
-      Number.parseInt(hex[2]!, 16),
-      Number.parseInt(hex[3]!, 16),
-      hex[4] ? Number.parseInt(hex[4], 16) / 255 : 1,
+      Number.parseInt(hex[1]!, hexRadix),
+      Number.parseInt(hex[2]!, hexRadix),
+      Number.parseInt(hex[3]!, hexRadix),
+      hex[4] ? Number.parseInt(hex[4], hexRadix) / channelMax : 1,
     ]
   }
   const match = /rgba?\(([^)]*)\)/u.exec(color)
@@ -39,14 +39,14 @@ function hue(color: Rgba): number | undefined {
   if (chroma * a < leastChroma) return undefined
   // The hue's sector (six of them, of 60 degrees) and where in it, from whichever channel is largest.
   const sector = () => {
-    if (max === r) return ((g - b) / chroma) % 6
-    return max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4
+    if (max === r) return ((g - b) / chroma) % hueSector.count
+    return max === g ? (b - r) / chroma + hueSector.green : (r - g) / chroma + hueSector.blue
   }
   const h = sector()
-  return (h * 60 + 360) % 360
+  return (h * hueSector.degrees + fullTurnDegrees) % fullTurnDegrees
 }
 
-const hueDistance = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b))
+const hueDistance = (a: number, b: number) => Math.min(Math.abs(a - b), fullTurnDegrees - Math.abs(a - b))
 
 /** Each family's hue in this document, from its emphasis token. */
 export function familyHues(): Map<AccentFamily, number> {

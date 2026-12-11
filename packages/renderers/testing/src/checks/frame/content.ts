@@ -3,6 +3,7 @@ import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol
 import type {ContentTop, IdentifierMeasurement, OverflowMeasurement, StageSubject} from '../../types.js'
 import type {CheckDriver} from '../catalog.js'
 import {Skip, progressModes, primaryMode, limit, label, type Checks} from '../support.js'
+import {messageWaitMs, pixelSlop, scrubSamples} from '../../constants.js'
 
 type ContentCheck = 'legend' | 'phone-overflow' | 'stage-overflow' | 'relationships' | 'content-top' | 'identifiers'
 
@@ -10,7 +11,7 @@ export const contentChecks: Pick<Checks, ContentCheck> = {
   async legend(driver, subject, {modes}) {
     const mode = primaryMode(subject, modes)
     // A renderer presented as a diff has no progress to scrub.
-    const progresses = subject.mode === 'comparison' && !mode.comparisonMode ? [0, 0.5, 1] : [1]
+    const progresses = subject.mode === 'comparison' && !mode.comparisonMode ? scrubSamples : [1]
     await driver.load(subject, {progress: progresses[0]!, ...mode})
     const failures: string[] = []
     const sent: [number, string][] = []
@@ -18,7 +19,7 @@ export const contentChecks: Pick<Checks, ContentCheck> = {
       if (progresses.length > 1) await driver.seek(progress)
       await driver.measure('settle')
       // The legend message travels beside the paint acknowledgement; give it a moment.
-      await driver.sleep(50)
+      await driver.sleep(messageWaitMs)
       const found = await driver.measure<string[]>('legends')
       if (found.length) {
         failures.push(
@@ -80,7 +81,7 @@ export const contentChecks: Pick<Checks, ContentCheck> = {
       await driver.load(subject, {progress: 1, ...primaryMode(subject, modes), ...(width !== undefined && width !== 0 ? {width} : {})})
       await driver.measure('settle')
       const top = await driver.measure<ContentTop>('contentTop')
-      if (Number.isFinite(top.top) && top.top > top.allowance + 0.5) {
+      if (Number.isFinite(top.top) && top.top > top.allowance + pixelSlop) {
         failures.push(
           `${width !== undefined && width !== 0 ? `At ${width}px` : 'At full width'}, the content starts ${top.top}px below the frame top (${top.element}); keep it within the stage padding, ${top.allowance}px.`,
         )
@@ -159,7 +160,7 @@ async function overflowAt(
 /** The progresses a frame is measured at: the animation's start, middle and end, or a two-pane mode's endpoints. */
 function overflowProgresses(subject: StageSubject, modes: readonly ComparisonMode[]): number[] {
   if (subject.mode !== 'comparison') return [1]
-  if (modes.includes('animated')) return [0, 0.5, 1]
+  if (modes.includes('animated')) return scrubSamples
   if (modes.some(mode => progressModes.includes(mode))) return [0, 1]
   return []
 }

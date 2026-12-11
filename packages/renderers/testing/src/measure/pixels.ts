@@ -2,9 +2,9 @@
 import type {OffPixelChild} from '../types.js'
 import {innerEdges} from './labels.js'
 import {colorAlpha, describe, effectiveOpacity, px} from './paint.js'
-import {wholePixelLargest, widestGap} from '../constants.js'
+import {wholePixelLargest, widestGap, cssSlop, faintAlpha, pixelPrecision, smallestCentred, wholePixelSlop} from '../constants.js'
 
-const whole = (value: number) => Math.abs(value - Math.round(value)) <= 0.02
+const whole = (value: number) => Math.abs(value - Math.round(value)) <= wholePixelSlop
 
 const replaced = 'img, canvas, video, iframe'
 
@@ -16,13 +16,13 @@ function painted(element: Element): boolean {
   if (!(element instanceof HTMLElement)) return false
   const style = getComputedStyle(element)
   const boxless = ['none', 'contents'].includes(style.display) || (style.display === 'inline' && !element.matches(replaced))
-  if (style.visibility === 'hidden' || boxless || effectiveOpacity(element) <= 0.01) return false
-  if (colorAlpha(style.backgroundColor) > 0.01 || style.backgroundImage !== 'none' || element.matches(replaced)) return true
+  if (style.visibility === 'hidden' || boxless || effectiveOpacity(element) <= faintAlpha) return false
+  if (colorAlpha(style.backgroundColor) > faintAlpha || style.backgroundImage !== 'none' || element.matches(replaced)) return true
   return ['top', 'right', 'bottom', 'left'].some(
     side =>
       style.getPropertyValue(`border-${side}-style`) !== 'none' &&
       px(style.getPropertyValue(`border-${side}-width`)) > 0 &&
-      colorAlpha(style.getPropertyValue(`border-${side}-color`)) > 0.01,
+      colorAlpha(style.getPropertyValue(`border-${side}-color`)) > faintAlpha,
   )
 }
 
@@ -51,9 +51,9 @@ function innerSides(surface: HTMLElement, box: DOMRect): {left: number; right: n
  * a taller neighbour beside a box at the start (flex and grid centre an odd leftover at equal half pixels).
  */
 function centredGaps(before: number, after: number, room: number, inCell: boolean): [number, number] | undefined {
-  if (room > wholePixelLargest || before <= 0.01 || after <= 0.01 || before > widestGap || after > widestGap) return undefined
+  if (room > wholePixelLargest || before <= cssSlop || after <= cssSlop || before > widestGap || after > widestGap) return undefined
   const apart = Math.abs(before - after)
-  return apart <= 0.02 || (inCell && Math.abs(apart - 1) <= 0.02) ? [before, after] : undefined
+  return apart <= wholePixelSlop || (inCell && Math.abs(apart - 1) <= wholePixelSlop) ? [before, after] : undefined
 }
 
 /** Whether `holder`, or a box between it and `child`, is a table cell. */
@@ -94,7 +94,7 @@ export function offPixelChildren(root: Element = document.body): OffPixelChild[]
     if (!holder || holder === root) continue
     const inner = child.getBoundingClientRect()
     const outer = holder.getBoundingClientRect()
-    if (inner.width < 4 || inner.height < 4) continue
+    if (inner.width < smallestCentred || inner.height < smallestCentred) continue
     const edges = innerEdges(holder, outer)
     const {left, right} = innerSides(holder, outer)
     const inCell = cellBetween(child, holder)
@@ -122,8 +122,8 @@ export function offPixelChildren(root: Element = document.body): OffPixelChild[]
       ],
     ] as const
     for (const [axis, around] of gaps) {
-      if (!around || (whole(around[0]) && whole(around[1]) && Math.abs(around[0] - around[1]) <= 0.02)) continue
-      const round = (gap: number) => Math.round(gap * 100) / 100
+      if (!around || (whole(around[0]) && whole(around[1]) && Math.abs(around[0] - around[1]) <= wholePixelSlop)) continue
+      const round = (gap: number) => Math.round(gap * pixelPrecision) / pixelPrecision
       found.push({element: describe(child), holder: describe(holder), axis, before: round(around[0]), after: round(around[1])})
     }
   }

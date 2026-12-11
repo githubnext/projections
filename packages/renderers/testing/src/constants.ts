@@ -138,7 +138,7 @@ export const insetSlop = 0.25
 
 // measure/styles/edges.ts
 
-/** The least alpha a fill, border or shadow needs to draw a hard edge: fainter, it's a wash with no edge to see. */
+/** The least alpha a fill, border, outline or shadow needs to draw a hard edge: fainter, it's a wash with no edge to see. */
 export const hardEdgeAlpha = 0.01
 /** How many of a flex or grid container's items must draw hard edges for its gaps to fall between two of them. */
 export const hardEdgedItems = 2

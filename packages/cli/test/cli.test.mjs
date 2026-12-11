@@ -165,6 +165,7 @@ test('extractor list/init work without execution; invalid flags, duplicate outpu
       'tetragon-policies',
       'dotnet-public-api',
       'dotnet-di',
+      'effect-di',
       'nestjs-di',
       'spring-di',
       'openrewrite-data-tables',

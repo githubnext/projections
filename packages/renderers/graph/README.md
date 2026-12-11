@@ -21,11 +21,17 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   members (`data.workspaceMember`, as `workspace-dependencies` and
   `cargo-dependencies` write them), NuGet projects and target frameworks, Python
   projects (`python-dependencies`), or the `project` entities of
-  `bundler-dependencies`, `go-dependencies` and `mix-dependencies`: what each
-  one pulls in, directly and transitively. It replaces the former list renderer
+  `bundler-dependencies`, `go-dependencies`, `mix-dependencies` and
+  `composer-dependencies` (whose `replaces` relationships link a split
+  monorepo's root to the packages it replaces): what each one pulls in, directly
+  and transitively. It replaces the former list renderer
   (`@githubnext/projections-renderer-dependencies`), which only repeated the
   flat package list GitHub's dependency review already shows. See
   [Dependency graphs](#dependency-graphs).
+- `graph`, `graph-horizontal`, `dag` and `architecture` set a card's label in
+  sans when it reads as words ("Refresh upcoming and missing episodes") and in
+  monospace otherwise (`TmdbRefreshUpcomingEpisodes`), by the rule the
+  `code-font` check holds text to (the SDK's `readsAsProse`).
 - `graph`, `graph-horizontal`, `dag` and `architecture` show facts from `data`
   when asked, through controls a definition presets in
   `presentation.rendererOptions`: **Subtitle** (`subtitle`, a `/data/<field>`

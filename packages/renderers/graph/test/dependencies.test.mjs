@@ -675,6 +675,21 @@ async function dependencyTransition(from, to) {
   return {schedule: view.schedule, transition: await createGraphTransition(view.model, view.schedule, {orientation: 'horizontal'})}
 }
 
+test('routes out of one card drawn differently keep their own ports when one is untangled around the cards', async () => {
+  // The Composer monorepo's diff, its cards as tall as the diff draws them: billing's modified dependency on
+  // moneyphp/money runs straight on, its unchanged one on support turns back, and untangling the routes into support
+  // once sent that one along ELK's course, from the middle of billing's face, hiding the modified route's first leg.
+  const model = await compare(fixture('composer-storefront-2024'), fixture('composer-storefront-2025'))
+  const view = dependencyView(model, scheduleSteps(model), new Set(), 'primary', model)
+  const tall = {'project:.': 136, 'package:monolog%2Fmonolog': 100, 'package:guzzlehttp%2Fguzzle': 88, 'package:phpunit%2Fphpunit': 100}
+  const heights = new Map(view.model.entities.map(row => [row.id, tall[row.id] ?? 60]))
+  const transition = await createGraphTransition(view.model, view.schedule, {orientation: 'horizontal', footer: true, diffOnly: {heights}})
+  const leaving = transition.diff.edges.filter(edge => edge.fromId === 'project:packages%2Fbilling')
+  const start = edge => `${edge.points[0].x},${edge.points[0].y}`
+  assert.equal(leaving.length, 2)
+  assert.notEqual(start(leaving[0]), start(leaving[1]), leaving.map(start).join(' and '))
+})
+
 test('while scrubbing a dependency graph, no visible relationship passes through a visible card', async () => {
   const frames = Array.from({length: 201}, (_, index) => index / 200)
   for (const [from, to] of [

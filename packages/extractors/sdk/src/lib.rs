@@ -2,6 +2,7 @@
 //! repository paths and extraction values. Every built-in extractor is written
 //! with this crate and nothing else from Projections; see the README.
 
+pub mod apart;
 mod context;
 mod descriptor;
 mod entry;
@@ -27,6 +28,11 @@ pub use paths::{
     repository_files, repository_path, slashed, windows_reason, without_bom,
 };
 pub use process::{DEFAULT_STDOUT, Failure, MAX_STDERR, MAX_STDOUT, Output, TooMuchOutput, spawn, spawn_bounded, tool_failure};
+/// Token estimates, from the reference estimator: `estimate_tokens(text, version, family)`, the versions it ships and
+/// the newest of them. [`Context::estimate_tokens`] takes the version from the definition's `tokens`.
+pub use projections_tokens::{
+    Estimate as TokenEstimate, TokensError, estimate as estimate_tokens, latest as latest_token_estimator, versions as token_estimators,
+};
 pub use report::{Diagnostic, Failed, MAX_WARNINGS, fail, failure_report, read_failure_report, take_warnings};
 pub use source::{FileEntry, within};
 pub use values::{

@@ -104,3 +104,46 @@ for (const key of ['dependency-injection/orders', 'graph/service-platform', 'gra
     for (const color of used) expect(report.changeColors, `badge color ${color}`).not.toContain(color)
   })
 }
+
+// A relationship's line can turn aside to its target, so a corner of its box can lie beside its source, on another
+// relationship: its badge sits where its arrowhead starts instead.
+test("a relationship's annotation badge sits at its target end, never at a corner of its line's box", async ({page}) => {
+  test.slow()
+  await page.goto(harnessInspector().page({scenario: 'graph/service-platform', annotate: '', mode: 'animated'}))
+  await expect(page.locator('.ph')).toHaveAttribute('data-renderer-status', 'ready')
+  await page.getByRole('slider', {name: 'Transition'}).fill('100')
+  await expect(page.locator('.ph')).toHaveAttribute('data-rendered-progress', '1')
+  const frame = page.frameLocator('iframe.ph-frame')
+  await expect(frame.locator('[data-projections-annotation]:not([hidden])').first()).toBeVisible()
+  const links = await frame.locator('body').evaluate(async () => {
+    await new Promise(resolve => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(resolve)
+      })
+    })
+    return [...document.querySelectorAll<SVGGElement>('g.graph-link[data-entity-id]')].flatMap(link => {
+      const id = link.dataset.entityId ?? ''
+      const badge = document.querySelector(`[data-projections-annotation="${CSS.escape(id)}"]:not([hidden])`)
+      const matrix = link.getScreenCTM()
+      const [x = 0, y = 0] = (link.dataset.end ?? '').split(',').map(Number)
+      if (!badge || !matrix) return []
+      const tip = new DOMPoint(x, y).matrixTransform(matrix)
+      const box = badge.getBoundingClientRect()
+      const line = link.getBoundingClientRect()
+      const size = Math.hypot(box.width, box.height)
+      return [
+        {
+          id,
+          // How far the badge's centre is from the arrow's tip, against its own size.
+          fromTip: Math.hypot(box.x + box.width / 2 - tip.x, box.y + box.height / 2 - tip.y),
+          size,
+          // Whether the corner of its line's box a badge used to straddle is away from its tip.
+          strays: Math.hypot(line.right - tip.x, line.bottom - tip.y) > size,
+        },
+      ]
+    })
+  })
+  // Among them, one turning aside to its target (here, left as it falls): its box's bottom right corner is far from its tip.
+  expect(links.some(link => link.strays)).toBe(true)
+  for (const link of links) expect(link.fromTip, link.id).toBeLessThanOrEqual(link.size)
+})

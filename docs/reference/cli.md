@@ -23,6 +23,7 @@ These apply to every command.
 | [`projections init`](#projections-init) | Scaffold a projection, or add a part to one, and the agent skill. |
 | [`projections check`](#projections-check) | Verify projections end to end: extraction, comparison and renderer checks. |
 | [`projections enforce`](#projections-enforce) | Enforce projections' structural rules on one revision: rules files beside their definitions. |
+| [`projections migrate`](#projections-migrate) | Move projections in the deprecated flat layout into their own folders. |
 | [`projections doctor`](#projections-doctor) | Show what this checkout needs to run its projections, running nothing. |
 | [`projections prepare`](#projections-prepare) | Run the environment's prepare steps: in the working tree, or in the workspace for a commit. |
 | [`projections workspace`](#projections-workspace) | List or remove the workspaces Projections keeps for this repository. |
@@ -51,6 +52,7 @@ These apply to every command.
 | [`projections extractor list`](#projections-extractor-list) | The built-in extractors: what each reads and whether it runs repository code. |
 | [`projections extractor view`](#projections-extractor-view) | One built-in extractor: its inputs, schema, renderer and definition template. |
 | [`projections validate`](#projections-validate) | Validate a saved extraction, comparison or scenarios document. |
+| [`projections tokens`](#projections-tokens) | Estimate how many tokens a language model counts in a text. |
 | [`projections help`](#projections-help) | Help for a command, or a topic: `projections help authoring`, `projections help agents [NAME]`. |
 | [`projections licenses`](#projections-licenses) | The license and third-party notices of this executable. |
 
@@ -110,7 +112,7 @@ projections init [OPTIONS] [ID]
 | `--input <NAME=VALUE>` | With --extractor, set one of its inputs: NAME=VALUE, VALUE being JSON or else a string (for example workflowPath=.github/workflows/release.yml). Repeatable. |
 | `--command <ARGV_JSON>` | Use this existing program as the extractor: a JSON argv array, for example '["ruby","tools/flags.rb"]'. Its program, and any path it names in the projection's own directory, become extractor.sources. |
 | `--renderer <NAME\|custom>` | A built-in renderer name (for example graph, dag, database; projections help authoring lists them), or `custom` to scaffold one. |
-| `--comparator <custom>` | Scaffold a custom comparator: a starter comparator file (<ID>.comparator.yaml) and its tests. One of `custom`. |
+| `--comparator <custom>` | Scaffold a custom comparator: a starter comparator file (<ID>/comparator.yaml) and its tests. One of `custom`. |
 | `--definition-directory <DEFINITION_DIRECTORY>` | Where the definition goes. One of `.github/projections`, `.projections`. Default: `.github/projections`. |
 | `--skills-dir <DIR>` | The skills directory the agent skill goes in, relative to the repository root. Default: the one holding it, else whichever of .agents/skills, .claude/skills and .github/skills holds the repository's own skills, else .agents/skills. |
 | `--claude <HOW>` | Also put the skill where Claude Code reads it, .claude/skills: a symlink, or a copy on Windows (or with copy). One of: `auto` — A relative symlink to the skill, or a copy on Windows; `link` — A relative symlink to the skill; `copy` — A copy, which later runs of init keep in sync (for checkouts without symlinks). |
@@ -180,6 +182,19 @@ projections enforce [OPTIONS] [REVISION]
 | `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
 | `--workspace <STRATEGY>` | Where a toolchain extractor examines a commit that isn't checked out. Default: the user configuration, the environment file's, else automatic. One of: `fresh` — A temporary full copy per run; `worktree` — A persistent linked Git worktree Projections owns, reused and kept prepared; `clone` — A worktree seeded with a copy-on-write clone of the checkout; `sparse` — A worktree holding only the definition's scope; `none` — No copies: only the cache, CI artifacts and in-place extraction. |
 | `--regenerate` | Generate generated values (such as model-written summaries) again instead of reusing the generation store's text for an equal basis. |
+
+## `projections migrate`
+
+Move projections in the deprecated flat layout into their own folders.
+
+```sh
+projections migrate [OPTIONS]
+```
+
+| Argument | Description |
+|---|---|
+| `--dry-run` | Print what would move, changing nothing. |
+| `--json` | Print the result as JSON. |
 
 ## `projections doctor`
 
@@ -697,6 +712,22 @@ projections validate [OPTIONS] <FILE>
 | `--comparator <FILE>` | The custom comparator file a comparison names, to reproduce it exactly. |
 | `--json` | Print the result as JSON. |
 | `--quiet` | Print nothing; the exit status says whether it is valid. |
+
+## `projections tokens`
+
+Estimate how many tokens a language model counts in a text.
+
+```sh
+projections tokens [OPTIONS] [FILE]
+```
+
+| Argument | Description |
+|---|---|
+| `<FILE>` | The text's file, or - for standard input. Default: `-`. |
+| `--estimator <VERSION>` | The token estimator version. Default: the newest. |
+| `--family <FAMILY>` | The tokenizer family: typical, o200k, cl100k, claude or gemini. Default: the version's, typical. |
+| `--all` | Estimate for every family. |
+| `--json` | Print the estimates as JSON. |
 
 ## `projections help`
 

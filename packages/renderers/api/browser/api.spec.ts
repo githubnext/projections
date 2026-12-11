@@ -282,6 +282,55 @@ test('a long list draws each nested row on one line, closer together', async ({p
   expect(long).toBeLessThan(short * 0.75)
 })
 
+test('a compact name wraps where its row has room, and is a density cut only where wrapping would grow a one-line row', async ({page}) => {
+  const prefix = 'Aspire.Hosting.Redis.RedisBuilderExtensions'
+  const long = (name: string) => `${prefix}.${name}(IResourceBuilder<RedisCommanderResource>, Int32?, CancellationToken)`
+  const tall = Array.from({length: 6}, (_, index) => `System.Int32? port${index}`).join(', ')
+  const surface = extraction('api/v0', [
+    {id: 'tall', kind: 'method', label: long('WithHostPort'), data: {signature: `public static void WithHostPort(${tall}, ${tall})`}},
+    {id: 'flat', kind: 'method', label: long('WithDataVolume'), data: {signature: 'void WithDataVolume()'}},
+    ...Array.from({length: 35}, (_, index) => declaration(`filler${index}`, `filler${index}(): void`)),
+  ])
+  await page.setViewportSize({width: 1280, height: 900})
+  const renderer = await openRenderer(page, {renderer: 'api', extraction: surface})
+  const name = (id: string) => renderer.frame.locator(`[data-entity-id="${id}"] .entity-link`)
+  const lines = (id: string) =>
+    name(id).evaluate(button => Math.round(button.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(button).lineHeight)))
+  await expect(name('tall')).toBeVisible()
+  // Beside a signature of several lines, the name wraps whole: no cut, on more than one line.
+  await expect(name('tall')).not.toHaveAttribute('data-projections-cut')
+  expect(await lines('tall')).toBeGreaterThan(1)
+  expect(await name('tall').evaluate(button => button.scrollWidth <= button.clientWidth)).toBe(true)
+  // Beside a one-line signature, wrapping would grow the row: one line, cut on purpose, whole in its title.
+  await expect(name('flat')).toHaveAttribute('data-projections-cut', 'density')
+  await expect(name('flat')).toHaveAttribute('title', long('WithDataVolume'))
+  expect(await lines('flat')).toBe(1)
+  // The cut is the button's own ellipsis, where its room ends: its text is one run, no long segment clipped on its own.
+  expect(
+    await name('flat').evaluate(
+      button =>
+        button.scrollWidth > button.clientWidth &&
+        button.querySelector('.pk-unbreakable-text') !== null &&
+        [...button.querySelectorAll('.pk-unbreakable-text')].every(segment => getComputedStyle(segment).display === 'inline'),
+    ),
+  ).toBe(true)
+  // Stacked under its name in a narrow frame, a row is more than a line anyway: the name wraps.
+  await page.setViewportSize({width: 390, height: 900})
+  await expect(name('flat')).not.toHaveAttribute('data-projections-cut')
+  expect(await lines('flat')).toBeGreaterThan(1)
+  // Wide again, it is one line again.
+  await page.setViewportSize({width: 1280, height: 900})
+  await expect(name('flat')).toHaveAttribute('data-projections-cut', 'density')
+  // Drawn at a host's scale (a stage zoomed to fit its frame), rows are measured in their own pixels: nothing flips.
+  await renderer.frame.locator('body').evaluate(body => {
+    body.style.transform = 'scale(0.5)'
+    body.style.transformOrigin = '0 0'
+  })
+  await page.setViewportSize({width: 1240, height: 900})
+  await expect(name('tall')).not.toHaveAttribute('data-projections-cut')
+  await expect(name('flat')).toHaveAttribute('data-projections-cut', 'density')
+})
+
 test("a focus on a declaration past the list's limit opens on the declaration that contains it", async ({page}) => {
   const name = (index: number) => `fn${String(index).padStart(3, '0')}`
   const declarations = Array.from({length: 600}, (_, index) => declaration(name(index), `${name(index)}(): void`))
@@ -614,5 +663,52 @@ test("a changed signature's runs read in source order, with each insert in place
         expect(read, `${where}, ${view}, ${width}px`).toBe(now.replaceAll(/\s/gu, ''))
       }
     }
+  }
+})
+
+/**
+ * A string-literal union, as a schema's enum writes it, gaining members: at a desktop's and a phone's width, each run
+ * the diff marks is a whole member or its separator, never part of an unchanged member, and, at every width its row
+ * narrows to, a member's text wraps only between its words, never inside a code such as `4C8P`.
+ */
+test("a union's added members are marked whole, and its members wrap between their words", async ({page}) => {
+  const [was, now] = [fixture('union-members-before'), fixture('union-members-after')]
+  for (const width of [1280, 390]) {
+    const renderer = await openRenderer(page, {renderer: 'api', before: was, after: now, comparisonMode: 'diff', width})
+    const row = (id: string) => renderer.frame.locator(`[data-entity-id="${id}"] .api-signature`)
+    const runs = await row('schema:HarnessRequest profile')
+      .locator('ins')
+      .evaluateAll(marks => marks.map(mark => mark.textContent.trim()))
+    expect(runs, `${width}px`).toEqual(['"trunk-3c8p"', '|', '"trunk-3c12p"', '|', '"trunk-4c12p"', '|'])
+    // Every line break across the label union as its row narrows: the two characters either side of each.
+    const inside = await row('schema:Harness profile').evaluate(pre => {
+      const found = new Set<string>()
+      const word = /[\p{L}\p{N}]/u
+      for (let room = pre.clientWidth; room >= pre.clientWidth / 4; room -= 8) {
+        pre.style.maxWidth = `${room}px`
+        const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT)
+        let last: {text: string; top: number; height: number} | undefined
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.textContent ?? ''
+          for (let index = 0; index < text.length; index++) {
+            const range = document.createRange()
+            range.setStart(node, index)
+            range.setEnd(node, index + 1)
+            const box = range.getBoundingClientRect()
+            const character = text.charAt(index)
+            if (!box.width || !character.trim()) {
+              last = undefined
+              continue
+            }
+            if (last && box.top > last.top + last.height / 2 && word.test(last.text) && word.test(character)) {
+              found.add(`${last.text}|${character}`)
+            }
+            last = {text: character, top: box.top, height: box.height}
+          }
+        }
+      }
+      return [...found]
+    })
+    expect(inside, `${width}px: breaks inside a word`).toEqual([])
   }
 })

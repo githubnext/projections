@@ -35,14 +35,14 @@ test.beforeAll(async () => {
   write('package.json', {name: 'root', private: true, workspaces: ['packages/*']})
   write('packages/a/package.json', {name: 'a', version: '1.0.0'})
   write('packages/b/package.json', {name: 'b', version: '1.0.0'})
-  write('.github/projections/packages.json', {
+  write('.github/projections/packages/projection.json', {
     id: 'packages',
     title: 'Package map',
     extractor: 'workspace-dependencies',
     renderer: 'dependencies',
   })
   // Its extractor is missing: its failure's diagnostics name files, which the page must not show.
-  write('.github/projections/broken.json', {
+  write('.github/projections/broken/projection.json', {
     id: 'broken',
     title: 'Broken map',
     extractor: {command: ['node', 'tools/missing-extractor.mjs']},
@@ -225,6 +225,56 @@ test('errors are plain words, and the page names no files', async ({page}) => {
     .poll(async () => (await state()).page?.summary?.failures?.[0], {timeout: 10_000})
     .toMatchObject({ref: 'working-tree', message: expect.stringContaining('Cannot find module')})
   expect((await control('control/show', {projection: 'packages', choice: 'last-commit'})).status).toBe(200)
+})
+
+test('an item selected in the viewer opens its card, with the rules it breaks and without the files that say so', async ({page}) => {
+  // Rules in the working tree, enforced on the working tree the viewer shows: b may not use a, and does.
+  const rules = '.github/projections/packages.rules.yaml'
+  write(
+    rules,
+    [
+      'format: projections.rules',
+      'version: 0',
+      'selectors:',
+      '  entities:',
+      '    a: {description: Package a., kind: package, name: a}',
+      '    b: {description: Package b., kind: package, name: b}',
+      'rules:',
+      '  - id: b-never-uses-a',
+      '    description: Package b never depends on package a.',
+      '    enforcement: required',
+      '    never:',
+      '      select: {from: b, to: a}',
+      '      reach: direct',
+      '',
+    ].join('\n'),
+  )
+  try {
+    await page.goto(url)
+    expect((await control('control/show', {projection: 'packages', choice: 'now', entity: 'workspace:./packages/b'})).status).toBe(200)
+    // Its marker in the renderer is a diamond: a square box, its count upright on a square turned 45° behind it.
+    const badge = page
+      .locator('iframe.ph-frame')
+      .first()
+      .contentFrame()
+      .locator('[data-projections-annotation][data-tone="attention"]:not([hidden])')
+      .first()
+    await expect(badge).toHaveAttribute('data-shape', 'diamond', {timeout: 30_000})
+    const drawn = await badge.evaluate(element => {
+      const box = element.getBoundingClientRect()
+      return {width: box.width, height: box.height, turned: getComputedStyle(element, '::after').transform}
+    })
+    expect(drawn.width).toBe(drawn.height)
+    expect(drawn.turned).toMatch(/^matrix\(0\.707/u)
+    const card = page.locator('[data-detail-card]')
+    await expect(card.locator('.ph-details-rules')).toContainText('b-never-uses-a', {timeout: 30_000})
+    // Where in the code is the agent's to read: the page names no files.
+    await expect(card).not.toContainText('Where in the code')
+    await expect(card).not.toContainText('package.json')
+  } finally {
+    rmSync(join(repository, rules))
+    expect((await control('control/show', {projection: 'packages', choice: 'last-commit'})).status).toBe(200)
+  }
 })
 
 test("in the Copilot app's canvas, the page follows the app's theme tokens and color mode", async ({page}) => {

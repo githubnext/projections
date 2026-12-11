@@ -96,7 +96,12 @@ generated code that `.gitignore` leaves out (a Prisma client from
 `prisma generate`), the proposal needs it generated: no revision a sweep or
 comparison reads has it, however long your working tree has. Declare a prepare
 step that generates it; the need names the package's script that does, when it
-has one.
+has one. Without that step, the extraction's failure says so instead of saying
+to install dependencies: it names the generating step for a known generated
+client whose generated output isn't there (`prisma generate` for
+`@prisma/client`), and a prepare step for a module the sources import by path
+that's missing. A JavaScript module without type declarations needs those
+instead.
 
 Several packages that all extract are proposed together, as one definition
 listing each package's entry points. A package that needs a build or
@@ -125,10 +130,11 @@ A grouped definition (several packages in `inputs.tsconfigs`) is sized from your
 working tree, but an older revision may need far more memory for the same
 packages, for example when its tsconfigs' `paths` reach a large app. When the
 group runs out of memory at a revision, that revision alone is read one package
-at a time and the results merged into one extraction, with the same IDs, since
-each declaration's ID carries its package. Its `metadata.limitations` says so.
-Revisions where the group fits stay one extraction. If one package runs out of
-memory on its own, the error names its tsconfig.
+at a time, with a fresh timeout of the same size, and the results merged into
+one extraction, with the same IDs, since each declaration's ID carries its
+package. Its `metadata.limitations` says so. Revisions where the group fits stay
+one extraction. If one package runs out of memory on its own, the error names
+its tsconfig, and so does one that runs out of time.
 
 ## What it reads
 
@@ -169,9 +175,11 @@ memory on its own, the error names its tsconfig.
   in a package selects only that package. Entry points add to the tsconfig's
   ambient `.d.ts` files instead of replacing them, and the program keeps the
   global type packages the whole tsconfig loads, such as an `@types/node` that
-  only a test file references, as `tsc -p` compiles it. Imports of referenced
-  projects read their sources without a build; a solution tsconfig
-  (`"files": []` with `references`) covers those projects.
+  only a test file references, as `tsc -p` compiles it. They add globals only,
+  so they belong to no package: a root `package.json` that has a workspace
+  package's name doesn't collide with it. Imports of referenced projects read
+  their sources without a build; a solution tsconfig (`"files": []` with
+  `references`) covers those projects.
 - **The compiler.** Uses your repository's installed `typescript` package (5.x
   or 6.x, or an npm alias to one such as
   `"typescript": "npm:@typescript/typescript6@^6"`; TypeScript 7 projects also
@@ -299,7 +307,8 @@ The default comparator tells you _that_ a declaration changed. To see what that
 change means for consumers, use the `api-compatibility` comparator file shipped
 with Projections. Copy
 [`api-compatibility.comparator.yaml`](../../../packages/comparators/api-compatibility/api-compatibility.comparator.yaml)
-into your repository and reference it in your definition:
+into the projection's folder as `comparator.yaml` and reference it in your
+definition:
 
 ```json
 {
@@ -307,7 +316,7 @@ into your repository and reference it in your definition:
   "title": "Public API",
   "extractor": "typescript-public-api",
   "renderer": "api",
-  "comparator": ".github/projections/api-compatibility.comparator.yaml"
+  "comparator": ".github/projections/api/comparator.yaml"
 }
 ```
 

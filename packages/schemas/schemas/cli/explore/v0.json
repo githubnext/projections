@@ -103,6 +103,10 @@
                   "project": {"description": "The package's directory.", "type": "string"}
                 }
               }
+            },
+            "reason": {
+              "description": "Why the extractor applies, when explore checked more than a file matching: `python-public-api`’s `a library: pyproject.toml declares a [project] and publishes the package …`.",
+              "type": "string"
             }
           }
         },

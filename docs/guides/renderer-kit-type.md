@@ -81,14 +81,24 @@ in `Code` (or `Identifier` for a name). The older `code` prop of `ValueChange`,
 `ValueList`, `Tag` and a `MatrixGrid` axis still works, but `font` replaces it.
 
 The `code-font` check reports code set in sans and prose set in monospace
-([renderer checks](../../packages/renderers/testing/README.md#craft-notes)).
+([renderer checks](../../packages/renderers/testing/README.md#craft-notes)). A
+font you give (`font`, or a list's `valueFont`) is declared: the check takes it
+at its word, so a `Field` set to `font="text"` for a message that quotes a
+version or a module path isn't flagged.
 
 ## Facts and value lists
 
 `Facts` and `Fact` render a key-value list with muted UI-font labels ("Runs on")
 in an aligned column. `meta` adds a muted note after a value ("and 8 run steps")
 instead of a separate row, and `change` marks an added or removed row. `Fields`
-and `Field` are the same list with `labelFont="code"` for raw data keys.
+and `Field` are the same list with `labelFont="code"` for raw data keys. While
+every key fits on one line in a column half the list's width, and leaves its
+values a column at least 12 characters wide, keys and values sit side by side;
+once one doesn't (`InstanceModerationNote#destroy?` in a narrow card, or chips
+beside `callbacks` in a card 220 px wide), the whole list stacks, each key on
+its own line and its value indented under it, so neither wraps into a sliver.
+The decision reads only the keys and the list's width, never a value, so a
+comparison never moves a key.
 
 `ValueList` renders a list of values as text, separated by commas (or
 `separator="dot"`) and wrapping between items, or stacked one per line
@@ -158,6 +168,22 @@ survive, measured against the shorter of the two) as one `modified` item, so a
 two-word edit isn't a struck paragraph followed by a new one. A removed item
 nothing rewords comes before the added items of its stretch. Keys are stable for
 the same lists.
+
+## Details of a selection
+
+The host's detail card and docked details show an item's raw `data` unless the
+renderer describes it. Give `details(row, context)` in the mount options (or the
+view's `options`) to describe the selected row in your own words: return
+sections of passages, lines and fields (`DetailsSection`), or nothing for the
+host's own. Build them from both sides of the row with `sidesOf(row, pick)` and
+`detailLines` (a list of prose lines, with added, removed and reworded lines
+paired as `listDiff` pairs them), `detailPassage` (a passage, reworded as a word
+diff) and `detailField` (a named value, old → new). An item added or removed
+whole lists its details unmarked: the item already says its change. The shell
+sends them for the selection whenever the selection, the document or the
+controls change (a part's selection is described by its row), so keep clause
+text, prompts and settings out of the overview and in the details. See the
+[frame protocol](../contracts/renderer-frames.md) for the `details` message.
 
 ## Quiet text pieces
 

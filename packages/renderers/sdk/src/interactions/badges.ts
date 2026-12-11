@@ -6,6 +6,7 @@ import {badgeStyle} from './badge-style.js'
 import {clipRect} from './geometry.js'
 import {annotationName, itemName} from './names.js'
 import {badgeCountLimit, badgeGap} from '../constants.js'
+import type {BadgeAnchor} from './entities.js'
 
 interface Badge {
   button: HTMLButtonElement
@@ -19,8 +20,6 @@ export interface BadgeOverlayOptions {
   document: Document
   /** The host's marks, by item; the badges follow them on `update`. */
   marks: ReadonlyMap<string, AnnotationMark>
-  /** The renderer's elements for an item, in document order. */
-  elementsOf: (id: string) => Element[]
   /** The item an event target belongs to in the renderer, if any. */
   entityOf: (target: EventTarget | null) => string | null
   /** The person activated the badge of an annotated item. */
@@ -35,7 +34,7 @@ export interface BadgeOverlay {
   /** Adds, updates and removes badges to match the marks. */
   update: () => void
   /** Shows the badges of the items visible at `annotated`, positioned on them, and hides the rest. */
-  place: (annotated: Map<string, AnchorRect>) => void
+  place: (annotated: Map<string, BadgeAnchor>) => void
   /** Releases the overlay, its listeners' targets and its stylesheet. */
   dispose: () => void
 }
@@ -103,7 +102,7 @@ const badgeId = (target: EventTarget | null) =>
 
 /** The annotation badges for one controller, in an overlay it creates on first use. */
 export function createBadgeOverlay(options: BadgeOverlayOptions): BadgeOverlay {
-  const {view, document, marks, elementsOf} = options
+  const {view, document, marks} = options
   const badges = new Map<string, Badge>()
   const scope = `projections-annotations-${Math.random().toString(36).slice(2, 10)}`
   let overlay: HTMLDivElement | null = null
@@ -155,13 +154,15 @@ export function createBadgeOverlay(options: BadgeOverlayOptions): BadgeOverlay {
     return badge
   }
 
-  /** Names each shown badge from its mark and its item's accessible name, when either changed. */
-  function name(shown: [Badge, AnchorRect][]) {
-    for (const [badge] of shown) {
-      const element = elementsOf(badge.mark.id)[0] ?? null
+  /**
+   * Names each shown badge from its mark and the accessible name of the item's element it sits on (a rewired
+   * relationship's other route names its own ends), when either changed.
+   */
+  function name(shown: [Badge, BadgeAnchor][]) {
+    for (const [badge, {element}] of shown) {
       if (badge.named === element && badge.button.hasAttribute('aria-label')) continue
       badge.named = element
-      const label = annotationName(badge.mark, element ? itemName(element) : undefined)
+      const label = annotationName(badge.mark, itemName(element))
       badge.button.setAttribute('aria-label', label)
       badge.button.title = label
     }
@@ -183,6 +184,7 @@ export function createBadgeOverlay(options: BadgeOverlayOptions): BadgeOverlay {
         badge.mark = mark
         badge.named = null
         button.dataset.tone = mark.tone ?? 'neutral'
+        button.dataset.shape = mark.shape ?? 'round'
         const count = countText(mark)
         if (button.textContent !== count) button.textContent = count
         toggle(button, 'data-dot', !count)
@@ -191,24 +193,23 @@ export function createBadgeOverlay(options: BadgeOverlayOptions): BadgeOverlay {
       }
     },
     place(annotated) {
-      const shown: [Badge, AnchorRect][] = []
+      const shown: [Badge, BadgeAnchor][] = []
       for (const [id, badge] of badges) {
-        const rect = annotated.get(id)
-        if (showBadge(badge, rect)) shown.push([badge, rect])
+        const anchor = annotated.get(id)
+        showBadge(badge, anchor?.rect)
+        if (anchor) shown.push([badge, anchor])
       }
       // Write names first and read sizes after, so layout is computed once.
       name(shown)
       // Straddle the item's corner (top-left unless the renderer names another, so it doesn't cover the kit's change
       // markers at the top right), and stay inside the item's clipping containers and the viewport.
-      const spots = shown.map(([badge, rect]): BadgeSpot => {
-        const element = elementsOf(badge.mark.id)[0]
-        return {
-          rect,
-          size: {width: badge.button.offsetWidth, height: badge.button.offsetHeight},
-          corner: cornerOf(element),
-          bounds: (element ? clipRect(view, element) : null) ?? {x: 0, y: 0, width: view.innerWidth, height: view.innerHeight},
-        }
-      })
+      // Each takes its corner and clipping from the element its point is in (a rewired relationship's other route).
+      const spots = shown.map(([badge, {rect, element}]): BadgeSpot => ({
+        rect,
+        size: {width: badge.button.offsetWidth, height: badge.button.offsetHeight},
+        corner: cornerOf(element),
+        bounds: clipRect(view, element) ?? {x: 0, y: 0, width: view.innerWidth, height: view.innerHeight},
+      }))
       badgePositions(spots).forEach((position, index) => {
         const button = shown[index]?.[0].button
         const left = `${position.left}px`,

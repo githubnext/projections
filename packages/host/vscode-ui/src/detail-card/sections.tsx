@@ -15,17 +15,36 @@ function Section({id, heading, children}: {id: string; heading: string; children
   )
 }
 
-/** What changed (or, in one extraction, the properties): the change and its tags, the summary, and field by field. */
+/**
+ * The item's raw fields: the section's body, or, where the renderer describes the item itself (`described`), a closed
+ * disclosure that names how many there are.
+ */
+function AllFields({described, count, children}: {described: boolean; count: number; children: ReactNode}) {
+  if (!described) return children
+  return (
+    <details className="phv-all-fields">
+      <summary className="phv-muted">All fields ({count})</summary>
+      {children}
+    </details>
+  )
+}
+
+/**
+ * What changed (or, in one extraction, the properties): the change and its tags, the summary, and field by field.
+ * Where the renderer describes the item itself (`described`, its `details`), its raw fields are a disclosure away.
+ */
 export function ChangesSection({
   id,
   details,
   comparing,
   field,
+  described = false,
 }: {
   id: string
   details: RowDetails
   comparing: boolean
   field: (change: FieldChange) => ReactNode
+  described?: boolean
 }) {
   const changed = details.parts.length > 0 || details.fields.length > 0
   return (
@@ -51,9 +70,11 @@ export function ChangesSection({
       )}
       <GeneratedList generated={details.generated} />
       {details.fields.length > 0 ? (
-        <ul className="phv-properties phv-fields" aria-label="Fields">
-          {details.fields.map(field)}
-        </ul>
+        <AllFields described={described} count={details.fields.length}>
+          <ul className="phv-properties phv-fields" aria-label="Fields">
+            {details.fields.map(field)}
+          </ul>
+        </AllFields>
       ) : (
         comparing &&
         !(changed && (details.varied.length || details.generated.length)) && (

@@ -171,25 +171,32 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
         };
         let result = (|| -> anyhow::Result<()> {
             let root = runner.repository_root()?;
-            let projections = match requested {
-                Some(ids) => ids,
+            // A candidate explore already knows can't run yet isn't extracted, unless requested by name.
+            // Needs and adoption as they are now, not as an explore session's snapshot found them: a need met since (an
+            // install run) no longer blocks. A swept candidate's row carries its needs, which a failure may come from.
+            let current = crate::explore::candidates(&runner, &root)?;
+            let (projections, unmet) = match requested {
+                Some(ids) => (ids, Vec::new()),
                 None => {
-                    let candidates = match &candidates {
-                        Some(candidates) => candidates.clone(),
-                        None => crate::explore::candidates(&runner, &root)?,
-                    };
-                    let mut projections = crate::sweep::projections(&runner, &candidates)?;
-                    // Of each extractor's per-project candidates, those the recent changes touched most, as
-                    // `explore --sweep` tries them: a workspace's many crates are proposed, not all swept.
+                    let candidates = candidates.as_ref().unwrap_or(&current);
+                    let (mut projections, unmet) = crate::sweep::needs::split(&current, crate::sweep::projections(&runner, candidates)?);
+                    // Of each extractor's per-project candidates that can run, those the recent changes touched most,
+                    // as `explore --sweep` tries them: a workspace's many crates are proposed, not all swept.
                     if last > 0 {
+                        let runnable: Vec<Value> = candidates
+                            .iter()
+                            .filter(|candidate| !unmet.iter().any(|row| row["projection"] == candidate["id"]))
+                            .cloned()
+                            .collect();
                         let pool = crate::sweep::sample::pool(&runner, &root, last, None)?;
-                        let capped = crate::explore::cap::select(&candidates, &pool.project_files());
+                        let capped = crate::explore::cap::select(&runnable, &pool.project_files());
                         projections.retain(|id| !capped.ids().contains(&id.as_str()));
                         update(&|sweep| sweep.not_swept = capped.not_swept.clone());
                     }
-                    projections
+                    (projections, unmet)
                 }
             };
+            update(&|sweep| sweep.rows.extend(unmet.iter().cloned()));
             let mut changes = if last == 0 {
                 Vec::new()
             } else {
@@ -233,7 +240,10 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
                     reuse: None,
                     sampling: None,
                 },
-                &|row| update(&|sweep| sweep.rows.push(row.clone())),
+                &|row| {
+                    let row = crate::sweep::needs::annotate(&current, row);
+                    update(&|sweep| sweep.rows.push(row.clone()))
+                },
                 &|cell| {
                     let key = crate::sweep::cell_key(&cell.value);
                     update(&|sweep| {

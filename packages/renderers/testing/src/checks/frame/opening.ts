@@ -3,16 +3,7 @@ import {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol'
 import type {OpeningCanvas, OpeningMeasurement} from '../../types.js'
 import {Skip, Passed, limit, label, type Checks} from '../support.js'
-
-/** The frame a zoomable renderer must open fitted in: about a VS Code tab at full width, and a phone. */
-const openingFrame = {height: 650, phoneHeight: 700}
-/** Rounding slack in a measured text size, CSS px. */
-const floorTolerance = 0.05
-/**
- * How far above the floor a canvas opened at it may draw its smallest visible text: the floor also counts text that
- * fades in later (a status tab, say), which can be a little smaller than what is drawn as it opens.
- */
-const floorReach = 1.25
+import {openingFrame, floorTolerance, floorReach} from '../../constants.js'
 
 type Finding = {failure: string} | {note: string}
 

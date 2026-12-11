@@ -8,13 +8,12 @@ import {elkOptions, hintedPlaces, rootPadding} from './placement.js'
 import type {ElkInput} from './elk-input.js'
 import {loopRooms} from './self-loops.js'
 import type {WrapCells} from './wraps.js'
+import {emptyBoundaryHeight} from '../constants.js'
 
 let engine: ReturnType<typeof createLayoutEngine> | undefined
 
 /** A boundary's padding round its children: its heading above them, its status footer below. */
 const boundaryPadding = '[top=52,left=24,bottom=24,right=24]'
-/** An empty boundary's height: its heading band and its footer. */
-const emptyBoundaryHeight = 52 + 24
 
 /**
  * One ELK run. `order` keeps a reference layout's layers and in-layer order. `ports` gives every card one port in

@@ -21,13 +21,16 @@ use std::{
 pub use crate::skill::authoring_guide;
 pub use package::{
     CHECKOUT_TARBALL, PackageSource, RENDERER_PACKAGE, RENDERER_PACKAGES_VARIABLE, VENDOR_DIRECTORY, file_specifier,
-    machine_specific_dependency, packages_directory_set, release_tarball, renderer_package_problems, renderer_package_version, sdk_source,
+    machine_specific_dependency, packages_directory_set, release_tarball, renderer_package_problems, renderer_package_version,
     source_checkout, unreleased_sdk, version_mismatch,
 };
 #[cfg(test)]
 use package::{checkout_for, local_tarball};
 use parts::Draft;
 
+pub use matching_sdk::{Install, LocalSdk, MatchingSdk, SHIPPED_PACKAGES, matching_sdk, this_matching_sdk};
+
+mod matching_sdk;
 mod package;
 mod parts;
 mod sources;
@@ -271,6 +274,40 @@ fn skill(root: &Path, options: &crate::skill::install::Options, report: &mut Rep
     Ok(())
 }
 
+/// Where projection `id`'s definition is: the one file that defines it in
+/// either of the project's definition directories, in either layout (a flat
+/// one, deprecated, gets the parts added where it is), else a new folder's
+/// `projection.json` in `directory`. More than one is an error.
+fn definition_file(root: &Path, directory: &str, id: &str) -> Result<String> {
+    let mut found = Vec::new();
+    for candidate in crate::project::directories() {
+        let folder = crate::layout::folder_definition(&candidate, id);
+        let flat = crate::layout::flat_definition(&candidate, id);
+        if exists(root, &folder) {
+            found.push((folder.clone(), None));
+        }
+        // The environment file is never a definition, whatever the ID.
+        if exists(root, &flat) && crate::layout::classify(&format!("{id}.json")).is_some() {
+            found.push((flat, Some(folder)));
+        }
+    }
+    match found.as_slice() {
+        [] => Ok(crate::layout::folder_definition(directory, id)),
+        [(path, None)] => Ok(path.clone()),
+        [(flat, Some(folder))] => {
+            eprintln!("{}", crate::layout::flat_warning(flat, folder));
+            Ok(flat.clone())
+        }
+        [..] => {
+            let paths: Vec<&str> = found.iter().map(|(path, _)| path.as_str()).collect();
+            bail!(
+                "Projection {id} is defined more than once, in {}: keep its folder's projection.json and delete the others",
+                paths.join(" and ")
+            )
+        }
+    }
+}
+
 fn read_definition(path: &Path) -> Result<Value> {
     let raw = fs::read_to_string(path).with_context(|| format!("Cannot read {}", path.display()))?;
     let definition = artifact::parse(&raw)?;
@@ -302,14 +339,9 @@ pub fn init(options: Options) -> Result<Report> {
         skill(root, &options.skills, &mut report)?;
         return Ok(report);
     };
-    ensure!(
-        format!("{id}.json") != crate::environment::FILE,
-        "{} is the environment file, not a definition; choose another projection ID",
-        crate::environment::FILE
-    );
     let directory = &options.definition_directory;
     let component = format!("{directory}/{id}");
-    let definition_path = format!("{directory}/{id}.json");
+    let definition_path = definition_file(root, directory, id)?;
     let existing = exists(root, &definition_path);
     let mut definition = if existing {
         ensure!(
@@ -349,6 +381,11 @@ pub fn init(options: Options) -> Result<Report> {
     };
     if let Some(extractor) = options.extractor.or_else(|| (!existing).then_some(Extractor::Starter(None))) {
         draft.extractor(extractor)?;
+    }
+    // A new custom extractor's definition names the newest token estimator, so any estimates it makes are pinned from
+    // the start; a built-in extractor estimates none.
+    if !existing && draft.definition["extractor"].is_object() {
+        draft.definition["tokens"] = json!({"estimator": projections_tokens::latest()});
     }
     let renderer = options
         .renderer
@@ -439,7 +476,7 @@ pub fn parts_prompt(id: &str, renderer: Option<&str>, comparator: bool) -> Strin
     }
     if comparator {
         parts.push(
-            format!("write its custom comparator (the new {id}.comparator.yaml) so a change is described as <how changes should be matched or explained>, with cases in {id}.comparator.test.yaml that state that intended output"),
+            "write its custom comparator (the new comparator.yaml in its folder) so a change is described as <how changes should be matched or explained>, with cases in comparator.test.yaml beside it that state that intended output".to_owned(),
         );
     }
     if parts.is_empty() {

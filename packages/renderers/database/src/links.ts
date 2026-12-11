@@ -10,10 +10,8 @@ import {
   type SchemaPoint,
 } from './schema.js'
 import type {FrameLink} from './frame.js'
-
-export const selfLoop = 20
-/** Room along a gap below which a link's S fades (fully gone at half of it): a table moving into a gap never bends a link backwards. */
-export const turnRoom = 32
+import {selfLoop, rowPortInset} from './constants.js'
+export {selfLoop, turnRoom} from './constants.js'
 
 /**
  * Where a link leaves its dependent row and enters its principal row (or a
@@ -58,9 +56,6 @@ export function linkEnds(
     ],
   }
 }
-
-/** Least distance from a link's port to its row's top or bottom, when several links meet one row on one side. */
-const rowPortInset = 6
 
 /** One end of a link, for `linkPortOffsets`. */
 export interface LinkEnd {

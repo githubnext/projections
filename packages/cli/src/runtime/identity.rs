@@ -35,9 +35,9 @@ impl Runner {
 
     /// The working tree's current identity for projection `id`, which a result
     /// of it can be compared with to tell whether it is out of date:
-    /// `{"tree", "definitionDigest"}`, and the scope's identity and the
-    /// declared build outputs (`{path, sha256}` each) where it has them. It
-    /// runs nothing.
+    /// `{"tree", "definitionDigest"}`, and the scope's identity, the declared
+    /// build outputs and the configuration files (`{path, sha256}` each) where
+    /// it has them. It runs nothing.
     pub fn working_identity(&self, id: &str) -> Result<Value> {
         let revision = self.capture("working-tree")?;
         let definition = self.definition(&revision, id)?;
@@ -54,6 +54,10 @@ impl Runner {
         // Build outputs aren't in the tree: rebuilding them leaves it as it was.
         if !super::build_outputs::declared(&definition).is_empty() {
             identity["buildOutputs"] = json!(super::build_outputs::current(&self.repository_root()?, &definition)?);
+        }
+        // Configuration files shape a result without being in its scope: editing one leaves the scope's identity as it was.
+        if !super::configuration::declared(&definition).is_empty() {
+            identity["configuration"] = self.configuration_record(&revision, &definition)?["files"].take();
         }
         Ok(identity)
     }
@@ -115,7 +119,7 @@ impl Runner {
     /// What a toolchain extraction of `examined` would use as dependencies, for
     /// the cache key: the prepare steps' keys at a commit when they run
     /// (trusted), the runner's own install of its Node packages when it runs
-    /// (trusted, and a lockfile governing the extraction differs), else the
+    /// (trusted, and a lockfile governing the extraction, which concerns it, differs: as placement decides), else the
     /// working tree's lockfiles it borrows. The steps come from the environment
     /// file in `program` (the definition revision).
     pub(super) fn dependencies(&self, examined: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<Value> {
@@ -147,14 +151,15 @@ impl Runner {
             return Ok(json!({"prepared": prepared}));
         }
         if self.trust
-            && let Some(install) = self.node_install(examined, definition, &self.borrowed_lockfiles(examined)?)
+            && let Some(install) = self.node_install(examined, definition, &self.borrowed_lockfiles_for(examined, definition)?)
         {
             let keys = self.prepare_keys(examined, &install.environment)?;
             return Ok(json!({"installed": keys}));
         }
         let root = self.repository_root()?;
         let lockfiles = self.working_lockfiles()?;
-        let ids = crate::environment::blobs(self, &root, &lockfiles.iter().collect::<Vec<_>>())?;
+        // What the run reads through them: a linked lockfile's target's content, not its link.
+        let ids = crate::environment::contents(self, &root, &lockfiles.iter().collect::<Vec<_>>())?;
         Ok(json!({"borrowed": ids}))
     }
 
@@ -183,14 +188,29 @@ impl Runner {
             }
         }
         let paths = revision.scope(definition).unwrap_or_default();
-        // Every path's object in one Git process, however many a glob matched: `<object> <type> <size>`, or `missing`.
-        let queries: String = paths.iter().map(|path| format!("{tree}:{path}\n")).collect();
+        // A file's blob is the one the commit's tree lists. Asking Git for it would read the blob, which a partial
+        // clone fetches from the remote, one request at a time, before anything has fetched them in one.
+        let listed = |path: &str| {
+            revision.tree.as_ref()?;
+            revision.entries.get(path).and_then(|(_, blob)| blob.as_deref())
+        };
+        // Every other path's object (a directory's tree, or none) in one Git process, however many a glob matched:
+        // `<object> <type> <size>`, or `missing`.
+        let queries: String = paths
+            .iter()
+            .filter(|path| listed(path).is_none())
+            .map(|path| format!("{tree}:{path}\n"))
+            .collect();
         let found = self.git(&root, &["cat-file", "--batch-check"], Some(queries.as_bytes()), super::MAX_BYTES)?;
         let found = String::from_utf8_lossy(&found);
-        for (path, line) in paths.iter().zip(found.lines()) {
-            let object = match line.split_once(' ') {
-                Some((object, kind)) if !kind.ends_with("missing") => object,
-                _ => "absent",
+        let mut found = found.lines();
+        for path in &paths {
+            let object = match listed(path) {
+                Some(blob) => blob,
+                None => match found.next().and_then(|line| line.split_once(' ')) {
+                    Some((object, kind)) if !kind.ends_with("missing") => object,
+                    _ => "absent",
+                },
             };
             hasher.update(path.as_bytes());
             hasher.update(b"=");

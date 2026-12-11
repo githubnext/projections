@@ -12,8 +12,9 @@
 //! too, which makes that scale too small, so the page is also opened at the first width asking its renderers to fit the
 //! content whole (`fitted`): content drawn otherwise there was cut off. With an explicit width, a warning says so;
 //! without one (`Capture::fit_width`), the page is opened again, fresh, as wide as the content at its own size, up to
-//! the largest page (`raster::largest_page`), and a page wider than the image may be (`widest`) is drawn at a lower
-//! density so the image is that wide: the content scaled down rather than cut off, with a warning below `READABLE`.
+//! the largest page (`raster::largest_page`), and a page wider than the image may be (`widest`) is captured scaled down
+//! so the image is that wide (`Capture::zoom`; the page itself is always drawn at the image's density, see
+//! `hugging::metrics`): the content scaled down rather than cut off, with a warning below `READABLE`.
 //! Content that fills even the largest page, where its renderer opens at its smallest readable text and cuts off the
 //! rest, is opened fitted to it.
 
@@ -146,7 +147,7 @@ pub(super) fn measure(browser: &mut Browser, session: &str, options: &Capture, d
     paint::settle(browser, session, deadline)?;
     let shot = browser.call(
         "Page.captureScreenshot",
-        json!({"format": "png", "fromSurface": true, "captureBeyondViewport": false}),
+        hugging::viewport_capture(options),
         Some(session),
         deadline,
     )?;
@@ -275,16 +276,13 @@ pub(super) fn steady(browser: &mut Browser, session: &str, options: &Capture, de
     Ok(last)
 }
 
-/// How much smaller than the image's density a probe (`measure_at`) draws its page: not at all. A page drawn at a lower
-/// density (`Capture::zoom`, `Emulation.setDeviceMetricsOverride`'s `deviceScaleFactor` below the browser's) reaches
-/// the renderers' frames, each in a process of its own, inconsistently: on CI's macOS runners a renderer's frame now and
-/// then took the page's density as its own and laid itself out at its frame's size divided by it (49,990 by 500 CSS px in a
-/// frame 19,996 by 200 at 0.4), so it never painted at its frame's size and the probe waited out its timeout. The probe
-/// needs no lower density: its page is at most the largest page (`raster::largest_page`), `MAX_PIXELS` device pixels
-/// wide at the image's density, as wide as any capture may be.
+/// The zoom a probe (`measure_at`) takes its page at: none. It is measured from a capture at the page's own density
+/// (`measure`), and grows as tall as the largest page allows, not as an image scaled down could
+/// (`hugging::tallest_page`); its page is at most the largest page (`raster::largest_page`), `MAX_PIXELS` device pixels
+/// wide, as wide as any capture may be.
 const PROBE_ZOOM: f64 = 1.0;
 
-/// Opens the page afresh `width` wide, drawn at the image's density (`PROBE_ZOOM`), and as tall as its renderers ask
+/// Opens the page afresh `width` wide, unzoomed (`PROBE_ZOOM`), and as tall as its renderers ask
 /// for there, up to the tallest page, whatever height the image may have: a renderer fits its content to both of its
 /// frame's sides, so a frame shorter than the content draws it smaller, and its width measured there is less than its
 /// own. Measures the content there (`steady`).
@@ -526,7 +524,7 @@ fn widen(
     options.url = url;
     let widest = widest(options.scale);
     options.zoom = (f64::from(widest) / f64::from(options.width)).min(1.0);
-    // The page keeps its layout and draws at a lower density, so `height` stays what the image may be; a card that may
+    // The page keeps its layout and its capture is scaled down, so `height` stays what the image may be; a card that may
     // grow opens as tall as it grew to here (`reopened_height`), rather than growing there again.
     options.height = reuse::reopened_page_height(options, height, grown, largest);
     let warning = too_small(options.zoom, fills).then(|| {

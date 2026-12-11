@@ -24,6 +24,11 @@ export interface DetailCardProps {
   renderDetails?: ((selection: ProjectionSelection, projection: ProjectionController) => ReactNode) | undefined
   /** Annotation markers on the item and its fields (default true). */
   annotations?: boolean
+  /**
+   * Where in the code the item is, its evidence (default true). A page that names no files, such as the viewer's,
+   * leaves it out: the agent reads it instead.
+   */
+  evidence?: boolean
   /** Containers narrower than this show the card as a bottom sheet (default 640). */
   sheetBelow?: number
 }

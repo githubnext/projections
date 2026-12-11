@@ -271,7 +271,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--projections-space-1);
-  padding: var(--projections-space-2) var(--projections-space-3) 0;
+  padding: var(--pk-card-inset-block) var(--projections-space-3) 0;
   border: 0;
   border-radius: calc(var(--projections-radius-sm) - var(--projections-border-width))
     calc(var(--projections-radius-sm) - var(--projections-border-width)) 0 0;
@@ -318,8 +318,24 @@
   margin-top: var(--projections-space-2);
   padding-inline: var(--projections-space-3);
 }
-.pk .pk-entity-card > :is(.pk-facts:not(.pk-fields), .pk-chips, .pk-value-list):last-child {
-  margin-bottom: var(--projections-space-3);
+.pk .pk-entity-card > :is(.pk-facts, .pk-chips, .pk-value-list):last-child {
+  margin-bottom: var(--pk-card-inset-block);
+}
+/*
+ * Relationships that end a card keep its inset below their last line. A row drawn on several lines pads its words by a
+ * step inside its tint (`space-1`, below), so after one the list keeps the rest.
+ */
+.pk .pk-entity-card > .pk-relationship-list:last-child {
+  margin-bottom: var(--pk-card-inset-block);
+}
+.pk
+  .pk-entity-card
+  > .pk-relationship-list:last-child:has(> .pk-relationship:last-child > button > .pk-label > :is(div, p, ul, ol, dl, .pk-stack)) {
+  margin-bottom: calc(var(--pk-card-inset-block) - var(--projections-space-1));
+}
+/* A card with no body ends at its name: the button keeps the inset below it too. */
+.pk .pk-entity-card > .pk-entity-card-select:last-child {
+  padding-bottom: var(--pk-card-inset-block);
 }
 .pk .pk-entity-card-id {
   color: var(--muted);
@@ -334,7 +350,13 @@
  * rule fade with `--emphasis`, so at either endpoint nothing shows and nothing moves. A card that holds changes
  * (`pk-holds-changes`, or changed parts inside it) keeps a neutral band, as its edge is neutral. Words too long for the band end in an ellipsis.
  */
+/*
+ * A card's content sits as far from its bottom edge as from its top (`--pk-card-inset-block`, the `card-insets` check):
+ * its select button pads its top by it, and whatever ends the card keeps it below: facts, chips or a value list, or the
+ * button itself in a card with no body. In a comparison the footer band ends the card, with the same gap above it.
+ */
 .pk .pk-entity-card {
+  --pk-card-inset-block: var(--projections-space-2);
   --pk-frame-radius: var(--projections-radius-sm);
   --pk-band-fill: transparent;
   --pk-band-edge: transparent;
@@ -376,7 +398,7 @@
 }
 .pk .pk-entity-card > .pk-entity-card-foot {
   margin-top: auto;
-  padding-top: var(--projections-space-2);
+  padding-top: var(--pk-card-inset-block);
 }
 .pk .pk-entity-card-foot > .pk-change-footer {
   --pk-band-ink: color-mix(in srgb, var(--pk-band-fill) calc(var(--emphasis, 0) * 100%), transparent);
@@ -445,11 +467,12 @@
   text-box: none;
 }
 /*
- * Fields (`Fields`): names in a column of their own, at most half the list's width, so a name as long as an API's key
- * (`client_secret_expires_at`) wraps between its words (`Identifier`) instead of pushing its value past the card's edge;
- * the values take the rest and wrap within it.
+ * Fields (`Fields`): names in a column of their own, at most half the list's width, the values taking the rest and
+ * wrapping within it. A list with a name too long for that column stacks instead (below).
  */
 .pk .pk-fields {
+  /* The narrowest a value's column may be beside its names (`valuesSqueezed` in `fields.tsx`), in the values' font. */
+  --pk-fields-value-min: 12ch;
   display: grid;
   grid-template-columns: fit-content(50%) minmax(0, 1fr);
   gap: 0 var(--projections-space-2);
@@ -468,6 +491,30 @@
 }
 .pk .pk-field > dd .pk-value-change {
   vertical-align: baseline;
+}
+/*
+ * Fields whose longest name doesn't fit on one line in its column, or leaves its values a column narrower than
+ * `--pk-fields-value-min` (`stacksFields` in `fields.tsx`), stack, the whole list at once: each name on its own line,
+ * its value under it, indented by the list's inset, so a value reads as its name's and neither wraps into a sliver. A stacked name's box hugs its text, so a change of font resizes it and the
+ * list measures again. While measuring, a name is set at its widest, on one line.
+ */
+.pk .pk-fields[data-stacked] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pk .pk-fields[data-stacked] > .pk-field > dt {
+  justify-self: start;
+}
+.pk .pk-fields[data-stacked] > .pk-field > dd {
+  padding-inline-start: var(--projections-space-3);
+}
+.pk .pk-fields[data-pk-measuring] > .pk-field > dt {
+  width: max-content;
+}
+/* The probe `valueMinimum` measures the values' minimum on (code values' font is its identifier mark's), off the grid and unseen. */
+.pk .pk-fields > .pk-fields-value-min {
+  position: absolute;
+  visibility: hidden;
+  inline-size: var(--pk-fields-value-min);
 }
 .pk .pk-stack {
   display: flex;

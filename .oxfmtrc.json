@@ -20,6 +20,7 @@
     "**/snapshots/*.json",
     "packages/comparators/rules/language.json",
     "packages/tokens/weights/**",
+    "packages/sdk/src/extractor/constants/token-weights.generated.ts",
     "package-lock.json",
     "eslint-suppressions.json",
     "**/notices/**",

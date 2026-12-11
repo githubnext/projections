@@ -1,0 +1,2 @@
+class TOMLDecodeError(ValueError):
+    pass

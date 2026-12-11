@@ -272,10 +272,13 @@ what broke and where), or skipped:
   elements. A container that displays changes inside it stays neutral.
 - **Every modification shows what changed** — In diff mode, an item that is
   modified shows its old and new value (the kit's `ValueChange`), or the members
-  its list gained and lost, rather than only being marked modified. The kit's
-  value components mark what they draw (`data-projections-changed-value`), as
-  `<del>` and `<ins>` do; a part drawn apart from the item it is about names it
-  with the SDK's `changedValueOf(ids)`.
+  its list gained and lost, rather than only being marked modified. This holds
+  for each field a person reads that changed, not only those the renderer
+  usually lists: list any other changed `data` field by name (`fieldChanges`)
+  rather than draw a `Modified` item with nothing changed on it. The kit's value
+  components mark what they draw (`data-projections-changed-value`), as `<del>`
+  and `<ins>` do; a part drawn apart from the item it is about names it with the
+  SDK's `changedValueOf(ids)`.
 - **Dashes mean removed** — A dashed line or border marks something removed, and
   nothing else. For any other meaning (a grouping boundary, a view, a fold, an
   optional link) draw it dotted: dashes no longer than 2 px, or CSS `dotted`.
@@ -320,7 +323,8 @@ what broke and where), or skipped:
   (`data-projections-wrap`), as the kit's cards do. HTML identifiers: put them
   in the kit's `Identifier` or `BreakableText`, which adds a break opportunity
   where a line may break. The kit's `ValueList` items are checked too, their
-  separators with them: a comma alone on a line breaks before it.
+  separators with them: a comma alone on a line breaks before it. So are its
+  chips' labels, each on its own: a list of chips may wrap between two pills.
 - **Kind labels cut at their end, after their note** — A card's kind label
   (`data-projections-kind`) outranks its note (`data-projections-kind-note`):
   the note gives way first, and a kind still too long is cut at its end, never
@@ -501,9 +505,9 @@ with its line and column; if the resulting comparison is invalid, it shows the
 Engine's diagnostics.
 
 In VS Code, clicking **Configure…** on the Definition view's Comparator row
-lists every `*.comparator.yaml` file in your repository. Open tabs pick up your
-edits right away (click **Refresh** to see the updated comparison), and you can
-return to the committed version at any time with **Show committed** or by
-discarding your edits.
+lists every comparator file (`comparator.yaml` or `*.comparator.yaml`) in your
+repository. Open tabs pick up your edits right away (click **Refresh** to see
+the updated comparison), and you can return to the committed version at any time
+with **Show committed** or by discarding your edits.
 
 ---

@@ -69,8 +69,13 @@ bundle without its page or manifest stops the run rather than being drawn by a
 stand-in, and a filter that matches nothing is an error. Frames whose bytes
 differ by no more than two levels in any channel (Chromium's raster varies that
 much where it composites the gallery's nested frames) are listed as `noisy` and
-count as unchanged. A refactor meant to draw nothing differently should report
-no changed, added or removed frames.
+count as unchanged. So is a frame whose only changed pixels are the anti-aliased
+rounded corners of its nested frames, where the clip varies up to four levels
+from one browser launch to the next even though each run draws it the same every
+time: `scripts/nested-corners.mjs` is that rule. The capture records each
+rounded nested frame's box (`nestedFrames` in its manifest), and the rule
+applies only when both sides recorded the same boxes. A refactor meant to draw
+nothing differently should report no changed, added or removed frames.
 
 `--filter database/` draws one renderer's scenarios, and `--no-build` draws what
 is already built. The script runs on its own too:

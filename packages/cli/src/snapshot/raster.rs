@@ -1,8 +1,7 @@
 //! The raster bound: the largest page a snapshot lays out. Every renderer draws in a frame Chrome isolates in its own
-//! process, which rasterizes at the browser's density (`--scale`, `--force-device-scale-factor`) whatever density the
-//! page is drawn at: `Emulation.setDeviceMetricsOverride`, which draws a page wider than the image smaller
-//! (`Capture::zoom`), reaches the page's own frame only. So a renderer's frame costs its CSS size at the browser's
-//! density to rasterize, however small the image draws it. A page 15,420 CSS px square drawn into a 4000 px image had
+//! process, which rasterizes at the browser's density (`--scale`, `--force-device-scale-factor`), the density the page
+//! is drawn at (`hugging::metrics`), however small the image draws it: a page wider than the image is scaled down in
+//! its capture (`Capture::zoom`). So a renderer's frame costs its CSS size at the browser's density to rasterize. A page 15,420 CSS px square drawn into a 4000 px image had
 //! its renderer rasterize about 240 million pixels, sixty times the image's: each opening of the page took about 15 s,
 //! and Chrome rasterized only about half of such a frame within its tile memory, drawing the stage's background where
 //! the rest was. The page is laid out at most `MAX_PIXELS` device pixels on a side at the browser's

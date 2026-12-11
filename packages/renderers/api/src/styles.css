@@ -52,7 +52,8 @@
   border-bottom: var(--projections-border-width) solid var(--border);
 }
 /*
- * A long list (more rows than `compactRows`) is compact: a nested declaration's name is one line (its qualified name),
+ * A long list (more rows than `compactRows`) is compact: a nested declaration is named by its qualified name alone,
+ * wrapped where its row has room and cut to one line where wrapping would make a one-line row taller (`name-fit.ts`),
  * and rows are closer together, so hundreds of operations or properties stay scannable.
  */
 .api-declarations[data-density='compact'] > .api-declaration {
@@ -96,7 +97,26 @@
 }
 .api-declaration-head .entity-link {
   min-height: 0;
+  /* It shrinks with its column, wrapped or cut, rather than holding the width of its longest unbreakable segment. */
+  min-width: 0;
   flex: 0 1 auto;
+}
+/*
+ * A compact name cut to keep its one-line row one line (`useNameCuts` marks it a density cut): one line, cut with an
+ * ellipsis as the kit's `pk-truncate` cuts, its long segments run with the rest so the ellipsis falls where its room
+ * ends.
+ */
+.api-declaration-head .api-compact-name[data-projections-cut='density'] {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+.api-declaration-head .api-compact-name[data-projections-cut='density'] :is(.pk-unbreakable, .pk-unbreakable-text) {
+  display: inline;
+  overflow: visible;
 }
 /* A renamed declaration's previous label gives up its room (down to a letter and the arrow) before the current name does. */
 .api-declaration-head .api-previous-label {
@@ -249,12 +269,17 @@ del.api-attribute-change .api-attribute-value,
   text-indent: 0;
   /*
    * A part that wraps inside sits on its first line and grows down, as text does: on its last line it would grow up past
-   * the signature's first line, which the label trims to its capitals, so its row wouldn't grow with it. The last part
-   * keeps its last line on the signature's, past which the label trims its end.
+   * the signature's first line, which the label trims to its capitals, so its row wouldn't grow with it. So it hangs from
+   * its line's top, where its first line is the line's own (a part is set in the signature's font and line height).
+   * Aligned by its first baseline instead (`baseline-source: first`), WebKit, which has no `baseline-source`, would align
+   * it by its last, and would add a 64th of a pixel every few lines of parts, so a long signature's height (a label's,
+   * `label-lines`) would not be a whole number of pixels. The last part keeps its last line on the signature's, past
+   * which the label trims its end.
    */
-  baseline-source: first;
+  vertical-align: top;
 }
 .api-part:not(:has(~ .api-part)) {
+  vertical-align: baseline;
   baseline-source: last;
 }
 /*

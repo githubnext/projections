@@ -14,9 +14,8 @@ import {SvgIcon} from '../icons.js'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 import {isMassFold} from '../../mass-fold.js'
 import {surfaceMark} from '../../surfaces.js'
-
-/** The expander a card that opens or closes a group draws in its top-right corner: its size and inset. */
-export const expanderMetrics = {size: 14, inset: 10}
+import {expanderMetrics} from '../../constants.js'
+export {expanderMetrics} from '../../constants.js'
 
 export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Drawing}) {
   const {props, inset, label, mark, select, receded} = drawing

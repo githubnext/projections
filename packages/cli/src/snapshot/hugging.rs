@@ -3,7 +3,7 @@
 //! the request lets it (`grow`), and the page is opened again at that height (`open`); otherwise the image cuts the
 //! content off, and says so. `--frames` keeps every frame the viewport's size. Past the tallest snapshot, it names what
 //! opens on less of the content: `--entity ID`, and `--focus changes` only where that opens on something else (see
-//! `focusable`). A page drawn smaller to fit the image's width (`Capture::zoom`, see `width`) grows to what the image's
+//! `focusable`). A page captured smaller to fit the image's width (`Capture::zoom`, see `width`) grows to what the image's
 //! height allows at that size.
 
 use std::time::Instant;
@@ -18,22 +18,38 @@ pub(super) fn tallest(scale: f64) -> u32 {
     ((MAX_PIXELS / scale).floor() as u32).min(4096)
 }
 
-/// The tallest page a card grows to, in CSS pixels: `tallest`, more when the page is drawn smaller (`Capture::zoom`),
+/// The tallest page a card grows to, in CSS pixels: `tallest`, more when the page is captured smaller (`Capture::zoom`),
 /// so the image is at most `tallest`, and at most the largest page its renderers' frames rasterize
 /// (`raster::largest_page`).
 pub(super) fn tallest_page(options: &Capture) -> u32 {
     ((f64::from(tallest(options.scale)) / options.zoom).floor() as u32).min(raster::largest_page(options.scale))
 }
 
-/// Sizes the page to `options`: its width and height, drawn at the image's density times its zoom.
+/// The page's metrics, `Emulation.setDeviceMetricsOverride`'s, for a page `width` by `height` CSS px at the image's
+/// density `scale` (the browser's own, `--force-device-scale-factor`). The density rule: the page is always drawn at the
+/// browser's density, never lower, whatever its zoom (`Capture::zoom`), which scales its capture instead
+/// (`capture_clip`). A page drawn at a lower density reached the renderers' frames, each in a process of its own,
+/// inconsistently: on CI's macOS runners a renderer's frame now and then took the page's density as its own and laid
+/// itself out at its frame's size divided by it (16,769 by 409 CSS px in a frame 8,188 by 199 at 0.488), so it never
+/// painted at its frame's size, or rasterized four times the pixels, and the capture waited out its timeout.
+fn metrics(width: u32, height: u32, scale: f64) -> Value {
+    json!({
+        "width": width, "height": height, "deviceScaleFactor": scale, "mobile": false,
+        "screenWidth": width, "screenHeight": height,
+    })
+}
+
+/// A capture's clip: `width` by `height` CSS px from the page's top left, scaled by its `zoom` (`Capture::zoom`), so a
+/// page wider than the image may be is captured that wide (see `metrics`).
+fn capture_clip(width: u32, height: f64, zoom: f64) -> Value {
+    json!({"x": 0, "y": 0, "width": width, "height": height, "scale": zoom})
+}
+
+/// Sizes the page to `options`: its width and height, at the image's density (`metrics`).
 pub(super) fn resize(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<()> {
     browser.call(
         "Emulation.setDeviceMetricsOverride",
-        json!({
-            "width": options.width, "height": options.height,
-            "deviceScaleFactor": options.scale * options.zoom, "mobile": false,
-            "screenWidth": options.width, "screenHeight": options.height,
-        }),
+        metrics(options.width, options.height, options.scale),
         Some(session),
         deadline,
     )?;
@@ -171,7 +187,7 @@ fn fit(browser: &mut Browser, session: &str, options: &mut Capture, growing: boo
     if short < 1.0 || !(options.grow || needed > tallest_page) {
         return Ok(None);
     }
-    // In the image's pixels, which a page drawn smaller (`Capture::zoom`) has fewer of than its own.
+    // In the image's pixels, which a page captured smaller (`Capture::zoom`) has fewer of than its own.
     let image = |page: u32| (f64::from(page) * options.zoom).round() as u32;
     Ok(Some(Cropped {
         needed: image(needed),
@@ -210,10 +226,19 @@ pub(super) fn hug(options: &mut Capture, hug: bool) {
     }
 }
 
-/// The screenshot's parameters: the whole viewport, or for a hugging card its height from the top (with the pixel of
-/// room below its edge that the page keeps), at most the viewport's.
-pub(super) fn capture_parameters(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<Value> {
+/// A screenshot of the whole viewport, scaled by the page's zoom (`capture_clip`).
+pub(super) fn viewport_capture(options: &Capture) -> Value {
     let mut parameters = json!({"format": "png", "fromSurface": true, "captureBeyondViewport": false});
+    if options.zoom < 1.0 {
+        parameters["clip"] = capture_clip(options.width, f64::from(options.height), options.zoom);
+    }
+    parameters
+}
+
+/// The screenshot's parameters: the whole viewport (`viewport_capture`), or for a hugging card its height from the top
+/// (with the pixel of room below its edge that the page keeps), at most the viewport's, scaled by the page's zoom.
+pub(super) fn capture_parameters(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<Value> {
+    let mut parameters = viewport_capture(options);
     if !options.hug {
         return Ok(parameters);
     }
@@ -225,7 +250,136 @@ pub(super) fn capture_parameters(browser: &mut Browser, session: &str, options: 
     )?;
     if let Ok(bottom) = bottom.parse::<f64>() {
         let height = f64::from(options.height).min((bottom + 1.0).ceil()).max(1.0);
-        parameters["clip"] = json!({"x": 0, "y": 0, "width": options.width, "height": height, "scale": 1});
+        parameters["clip"] = capture_clip(options.width, height, options.zoom);
     }
     Ok(parameters)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::browser::{self, LaunchOptions, Pool, Sandbox, Transport};
+    use std::{
+        sync::{Arc, atomic::AtomicBool},
+        thread,
+        time::Duration,
+    };
+
+    /// The page's width and height, CSS px: as wide as the largest page at `--scale 1`.
+    const PAGE: [u32; 2] = [8192, 400];
+    /// The image's width, px: the widest image (`width::WIDEST_IMAGE`), which the page is captured scaled down to.
+    const IMAGE: u32 = 4000;
+    /// The frame's background, `#efeee9`, and how many levels a channel differs from it for a pixel to count as drawn.
+    const BACKGROUND: [u8; 3] = [0xef, 0xee, 0xe9];
+    const DRAWN: u8 = 24;
+
+    /// A page whose sandboxed frame (out of process, as a renderer's is) draws a card at its right end once it knows
+    /// its size, and tells the page its viewport and density, as a renderer reports the size it painted at.
+    fn page() -> String {
+        let frame = "<body style='margin:0;background:#efeee9'><script>\
+            requestAnimationFrame(() => requestAnimationFrame(() => {\
+              document.body.innerHTML = `<div style='position:absolute;right:16px;top:16px;width:200px;height:100px;background:#0969da'></div>`;\
+              requestAnimationFrame(() => requestAnimationFrame(() =>\
+                parent.postMessage({width: innerWidth, density: devicePixelRatio}, '*')));\
+            }));\
+            </script></body>";
+        let page = format!(
+            "<body style='margin:0'><iframe sandbox='allow-scripts' \
+             style='border:0;display:block;width:100vw;height:100vh' srcdoc=\"{frame}\"></iframe><script>\
+             addEventListener('message', event => {{ window.painted = {{...event.data, page: devicePixelRatio, \
+             frame: document.querySelector('iframe').clientWidth}} }})</script></body>"
+        );
+        format!("data:text/html;base64,{}", browser::base64_encode(page.as_bytes()))
+    }
+
+    /// The decoded capture's width, and whether its rightmost tenth draws the frame's card.
+    fn card_at_right(png: &[u8]) -> (u32, bool) {
+        let mut decoder = png::Decoder::new(png);
+        decoder.set_transformations(png::Transformations::EXPAND);
+        let mut reader = decoder.read_info().unwrap();
+        let mut buffer = vec![0; reader.output_buffer_size()];
+        let frame = reader.next_frame(&mut buffer).unwrap();
+        let (width, height, channels) = (frame.width as usize, frame.height as usize, frame.color_type.samples());
+        let drawn = (0..height).any(|y| {
+            (width - width / 10..width).any(|x| {
+                let at = (y * width + x) * channels;
+                buffer[at..at + 3].iter().zip(BACKGROUND).any(|(a, b)| a.abs_diff(b) > DRAWN)
+            })
+        });
+        (frame.width, drawn)
+    }
+
+    /// The density rule (`metrics`): a page wider than the image is drawn at the browser's density, its renderer's
+    /// out-of-process frame laid out at the frame's own size, and captured scaled down to the image's width
+    /// (`capture_clip`), its frame's drawing included.
+    #[test]
+    fn a_page_wider_than_the_image_is_drawn_at_the_browser_density_and_captured_smaller() {
+        let executable = match browser::find(None) {
+            Ok(executable) => executable,
+            Err(error) => {
+                assert!(std::env::var_os("CI").is_none(), "{error}");
+                eprintln!("skipping: {error}");
+                return;
+            }
+        };
+        let pool = Pool::single_use();
+        let mut browser = pool
+            .take(LaunchOptions {
+                executable: &executable,
+                transport: Transport::default(),
+                width: PAGE[0],
+                height: PAGE[1],
+                scale: 1.0,
+                sandbox: Sandbox::from_environment(),
+                startup: Duration::from_secs(60),
+                cancel: Arc::new(AtomicBool::new(false)),
+            })
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(60);
+        let page_session = browser.open_page(deadline).unwrap();
+        let session = page_session.session.clone();
+        browser
+            .call(
+                "Emulation.setDeviceMetricsOverride",
+                metrics(PAGE[0], PAGE[1], 1.0),
+                Some(&session),
+                deadline,
+            )
+            .unwrap();
+        browser
+            .call("Page.navigate", json!({"url": page()}), Some(&session), deadline)
+            .unwrap();
+        let painted = || json!({"expression": "JSON.stringify(window.painted ?? null)", "returnByValue": true});
+        let report = loop {
+            let text = browser.call("Runtime.evaluate", painted(), Some(&session), deadline).unwrap()["result"]["value"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned();
+            let report: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+            if !report.is_null() {
+                break report;
+            }
+            assert!(Instant::now() < deadline, "the frame never painted");
+            thread::sleep(Duration::from_millis(20));
+        };
+        let zoom = f64::from(IMAGE) / f64::from(PAGE[0]);
+        let mut parameters = json!({"format": "png", "fromSurface": true, "captureBeyondViewport": false});
+        parameters["clip"] = capture_clip(PAGE[0], f64::from(PAGE[1]), zoom);
+        let shot = browser
+            .call("Page.captureScreenshot", parameters, Some(&session), deadline)
+            .unwrap();
+        let png = browser::base64_decode(shot["data"].as_str().unwrap()).unwrap();
+        let _ = pool.give(browser, page_session);
+        assert_eq!(report["page"], 1.0, "the page is drawn at the browser's density: {report}");
+        assert_eq!(report["density"], 1.0, "so is the renderer's frame: {report}");
+        assert_eq!(
+            report["width"], report["frame"],
+            "the renderer's frame lays out at its own size: {report}"
+        );
+        assert_eq!(
+            card_at_right(&png),
+            (IMAGE, true),
+            "captured {IMAGE} px wide, the frame's card at its right end"
+        );
+    }
 }

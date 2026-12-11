@@ -299,10 +299,19 @@ pub struct Recorded {
     pub version: String,
 }
 
+/// The token estimator a file's `tokens()` calls estimate with (`tokens`): a version, which never changes, and
+/// optionally one of its families.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TokenSettings {
+    pub estimator: String,
+    pub family: Option<String>,
+}
+
 /// A structural rules file, read and checked.
 #[derive(Debug, Default)]
 pub struct RulesFile {
     pub recorded_with: Option<Recorded>,
+    pub tokens: Option<TokenSettings>,
     pub entity_selectors: Vec<Named<EntitySelector>>,
     pub relationship_selectors: Vec<Named<RelationshipSelector>>,
     pub tables: Vec<Table>,

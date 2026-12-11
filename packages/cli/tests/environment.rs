@@ -300,6 +300,37 @@ fn cargo_proposal() -> Value {
     json!({"id":"cargo","renderer":"dependencies","extractor":"cargo-dependencies","inputs":{"metadataPath":"cargo-metadata.json"}})
 }
 
+/// Sweeps `projections` over the last commits of the repository at `root` (its two changes), with the cargo proposal
+/// as a trial, in worktree workspaces cached in `cache`: the rows and the cells.
+fn sweep_proposal(root: &Path, cache: &Path, trust: bool, projections: &[&str]) -> (Vec<Value>, Vec<Value>) {
+    let runner = Runner::new(root.into(), trust)
+        .with_executable(env!("CARGO_BIN_EXE_projections"))
+        .with_cache_base(cache)
+        .with_workspace(Some(Strategy::Worktree))
+        .with_trials(vec![cargo_proposal()])
+        .unwrap();
+    let changes = projections_cli::sweep::changes(&runner, root, 20, None).unwrap();
+    assert_eq!(changes.len(), 2);
+    let rows = std::sync::Mutex::new(Vec::new());
+    let cells = std::sync::Mutex::new(Vec::new());
+    projections_cli::sweep::run(
+        &runner,
+        projections_cli::sweep::Request {
+            projections: projections.iter().map(|&id| id.to_owned()).collect(),
+            changes,
+            cache: &projections_cli::sweep::Cache::default(),
+            concurrency: 1,
+            stop_on_timeouts: false,
+            reuse: None,
+            sampling: None,
+        },
+        &|row| rows.lock().unwrap().push(row),
+        &|cell| cells.lock().unwrap().push(cell.value),
+    )
+    .unwrap();
+    (rows.into_inner().unwrap(), cells.into_inner().unwrap())
+}
+
 #[test]
 fn an_untrusted_sweep_runs_no_repository_code_and_skips_what_needs_it() {
     let root = tempfile::tempdir().unwrap();
@@ -307,34 +338,7 @@ fn an_untrusted_sweep_runs_no_repository_code_and_skips_what_needs_it() {
     let records = tempfile::tempdir().unwrap();
     let (ran, probed) = (records.path().join("ran"), records.path().join("probed"));
     let [first, second, _] = proposal_repository(root.path(), &ran, &probed);
-    let sweep = |trust: bool| {
-        let runner = Runner::new(root.path().into(), trust)
-            .with_executable(env!("CARGO_BIN_EXE_projections"))
-            .with_cache_base(cache.path())
-            .with_workspace(Some(Strategy::Worktree))
-            .with_trials(vec![cargo_proposal()])
-            .unwrap();
-        let changes = projections_cli::sweep::changes(&runner, root.path(), 20, None).unwrap();
-        assert_eq!(changes.len(), 2);
-        let rows = std::sync::Mutex::new(Vec::new());
-        let cells = std::sync::Mutex::new(Vec::new());
-        projections_cli::sweep::run(
-            &runner,
-            projections_cli::sweep::Request {
-                projections: vec!["cargo".into(), "probe".into()],
-                changes,
-                cache: &projections_cli::sweep::Cache::default(),
-                concurrency: 1,
-                stop_on_timeouts: false,
-                reuse: None,
-                sampling: None,
-            },
-            &|row| rows.lock().unwrap().push(row),
-            &|cell| cells.lock().unwrap().push(cell.value),
-        )
-        .unwrap();
-        (rows.into_inner().unwrap(), cells.into_inner().unwrap())
-    };
+    let sweep = |trust: bool| sweep_proposal(root.path(), cache.path(), trust, &["cargo", "probe"]);
     // Untrusted, neither a prepare step nor an extractor command runs: the proposal whose prepare steps run
     // repository code is skipped, as the projection whose extractor runs it is, each saying to pass --trust.
     let (rows, cells) = sweep(false);
@@ -359,6 +363,109 @@ fn an_untrusted_sweep_runs_no_repository_code_and_skips_what_needs_it() {
         .unwrap();
     assert_eq!(predating["status"], "unchanged", "{predating}");
     assert!(ran.exists() && probed.exists());
+}
+
+#[test]
+fn a_trusted_sweep_prepares_the_clean_head_for_a_proposal_as_for_every_other_commit() {
+    let root = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let records = tempfile::tempdir().unwrap();
+    let ran = records.path().join("ran");
+    let [_, second, third] = proposal_repository(root.path(), &ran, &records.path().join("probed"));
+    // The checkout is clean at its HEAD, and nobody prepared it: its cargo metadata is still the committed placeholder.
+    assert_eq!(git(root.path(), &["status", "--porcelain"]), "");
+    let (rows, cells) = sweep_proposal(root.path(), cache.path(), true, &["cargo"]);
+    assert!(rows.iter().all(|row| row["status"] == "ready"), "{rows:?}");
+    // HEAD isn't read in place from the unprepared checkout, which would fail: its workspace is prepared, as every
+    // other commit's is.
+    let head = cells
+        .iter()
+        .find(|cell| cell["before"] == second.as_str() && cell["after"] == third.as_str())
+        .unwrap();
+    assert_eq!(head["status"], "unchanged", "{head}");
+    assert_eq!(
+        fs::read_to_string(&ran).unwrap().lines().count(),
+        3,
+        "each revision is prepared once"
+    );
+    // The checkout itself is left as it was.
+    assert_eq!(git(root.path(), &["status", "--porcelain"]), "");
+}
+
+#[test]
+fn a_clean_head_whose_working_tree_is_prepared_is_read_in_place() {
+    let repository = Repository::new(INSTALL, true);
+    let path = repository.path();
+    // An earlier step the probe doesn't select, which never runs: only the steps a definition selects need be current.
+    fs::write(
+        path.join(".projections/environment.json"),
+        serde_json::to_vec(&json!({"format":"projections.environment","version":0,"prepare":[
+            {"id":"other","run":["/bin/sh","-c","exit 1"],"key":["src.txt"]},
+            {"id":"install","run":["/bin/sh","-c",INSTALL],"key":["deps.lock"]}]}))
+        .unwrap(),
+    )
+    .unwrap();
+    let mut probe: Value = serde_json::from_slice(&fs::read(path.join(".projections/probe.json")).unwrap()).unwrap();
+    probe["execution"]["prepare"] = json!(["install"]);
+    fs::write(path.join(".projections/probe.json"), serde_json::to_vec(&probe).unwrap()).unwrap();
+    commit(path);
+    let runner = repository.runner(true);
+    let install = environment::Options {
+        force: false,
+        steps: vec!["install".into()],
+    };
+    runner.prepare_environment(None, &install).unwrap();
+    let document = runner.show("probe", "HEAD", None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["source"], "local-in-place", "{document}");
+    assert_eq!(runs(path), 1, "prepared once, in the working tree");
+    // Another worktree of the repository, clean at the same commit, holds nothing the first one prepared.
+    let linked = tempfile::tempdir().unwrap();
+    let worktree = linked.path().join("linked");
+    git(
+        path,
+        &["worktree", "add", "--quiet", "--detach", &worktree.to_string_lossy(), "HEAD"],
+    );
+    let document = Runner::new(worktree.clone(), true)
+        .with_executable(env!("CARGO_BIN_EXE_projections"))
+        .with_cache_base(repository.cache.path())
+        .with_workspace(Some(Strategy::Worktree))
+        .with_variables(BTreeMap::from([(
+            "PROBE".to_owned(),
+            repository.requests.path().join("request.json").to_string_lossy().into_owned(),
+        )]))
+        .show("probe", "HEAD", None)
+        .unwrap();
+    let execution = &document["provenance"]["execution"];
+    assert_eq!(
+        (&execution["source"], &execution["prepared"][0]["id"]),
+        (&json!("local-workspace"), &json!("install")),
+        "{execution}"
+    );
+    assert_eq!(runs(&worktree), 0, "nothing ran in the linked worktree");
+}
+
+#[test]
+fn a_symbolic_link_keys_a_step_alike_in_the_checkout_and_its_commit() {
+    let repository = Repository::new(INSTALL, false);
+    let path = repository.path();
+    // Key files reached through links, to a file and to a directory, which a commit stores as their target paths.
+    fs::create_dir_all(path.join("locks")).unwrap();
+    fs::write(path.join("locks/deps.lock"), "one").unwrap();
+    std::os::unix::fs::symlink("locks/deps.lock", path.join("linked.lock")).unwrap();
+    std::os::unix::fs::symlink("locks", path.join("linked")).unwrap();
+    fs::write(
+        path.join(".projections/environment.json"),
+        serde_json::to_vec(&json!({"format":"projections.environment","version":0,"prepare":[
+            {"id":"install","run":["/bin/sh","-c",INSTALL],"key":["deps.lock","linked.lock","linked"]}]}))
+        .unwrap(),
+    )
+    .unwrap();
+    commit(path);
+    let runner = repository.runner(true);
+    runner.prepare_environment(None, &environment::Options::default()).unwrap();
+    // Prepared in the working tree with the commit's keys, its clean HEAD is read in place.
+    let document = runner.show("probe", "HEAD", None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["source"], "local-in-place", "{document}");
 }
 
 #[test]
@@ -553,7 +660,8 @@ fn a_command_built_on_an_approximate_upstream_is_approximate_and_never_reused() 
     let first = commit(path);
     fs::write(path.join("src.txt"), "second").unwrap();
     commit(path);
-    fs::write(path.join("package-lock.json"), r#"{"changed": true}"#).unwrap();
+    // Cargo's lockfile: a package-lock.json can't pin what `cargo-dependencies` reads.
+    fs::write(path.join("Cargo.lock"), "# changed").unwrap();
     let runner = repository.runner(true).with_workspace(Some(Strategy::Worktree));
     let document = runner.show("probe", &first, None).unwrap();
     assert_eq!(document["provenance"]["execution"]["fidelity"], "approximate", "{document}");
@@ -825,6 +933,115 @@ fn without_an_environment_borrowed_dependencies_are_labelled_approximate() {
 }
 
 #[test]
+fn a_borrowed_lockfile_reached_through_a_link_keys_the_extraction_by_what_it_holds() {
+    let repository = Repository::new(INSTALL, false);
+    let path = repository.path();
+    fs::remove_file(path.join("package-lock.json")).unwrap();
+    fs::write(path.join("selected.lock"), "{}").unwrap();
+    std::os::unix::fs::symlink("selected.lock", path.join("package-lock.json")).unwrap();
+    let first = commit(path);
+    fs::write(path.join("src.txt"), "second").unwrap();
+    commit(path);
+    let runner = repository.runner(true).with_cache_in(repository.cache.path()).unwrap();
+    let request = repository.requests.path().join("request.json");
+    let ran = |runner: &Runner| {
+        let _ = fs::remove_file(&request);
+        runner.show("probe", &first, None).unwrap();
+        request.exists()
+    };
+    assert!(ran(&runner), "extracted the first time");
+    // A linked lockfile can't be compared by its link: the commit's borrowed dependencies are approximate.
+    let document = runner.show("probe", &first, None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "approximate", "{document}");
+    assert!(
+        document["provenance"]["limitations"].to_string().contains("package-lock.json"),
+        "{document}"
+    );
+    assert!(!ran(&runner), "reused while the borrowed dependencies are the same");
+    // The link is unchanged, but what it points to, which the run reads, isn't: the extraction runs again.
+    fs::write(path.join("selected.lock"), r#"{"v":2}"#).unwrap();
+    assert!(ran(&runner), "reused though the borrowed lockfile changed");
+}
+
+#[test]
+fn a_lockfile_that_cant_pin_what_an_extractor_reads_is_never_its_failures_reason() {
+    // The trial's repro: a failing command extractor (a .NET build's error), and, only in the working tree, the
+    // lockfile of a custom renderer's package under the definition directory.
+    let repository = Repository::new(INSTALL, false);
+    let path = repository.path();
+    fs::write(
+        path.join(".projections/failing.json"),
+        serde_json::to_vec(
+            &json!({"id": "failing", "renderer": "graph", "extractor": {"command": ["/bin/sh", "-c",
+            "echo 'src/Foo.cs(54,34): error CS0103: The name Strings does not exist' >&2; exit 1"]}}),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let first = commit(path);
+    fs::write(path.join("src.txt"), "second").unwrap();
+    commit(path);
+    fs::create_dir_all(path.join(".projections/surface/renderer")).unwrap();
+    fs::write(path.join(".projections/surface/renderer/package-lock.json"), "{}").unwrap();
+    let runner = repository.runner(true).with_workspace(Some(Strategy::Worktree));
+    let error = format!("{:#}", runner.show("failing", &first, None).unwrap_err());
+    assert!(!error.contains("lockfiles differ"), "{error}");
+    // Nor is the extraction of that commit approximate for it.
+    let document = runner.show("probe", &first, None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "exact", "{document}");
+    // A lockfile that may pin what it reads still is: the repository's own, which a shell command could read.
+    fs::write(path.join("package-lock.json"), r#"{"v":2}"#).unwrap();
+    let error = format!("{:#}", runner.show("failing", &first, None).unwrap_err());
+    assert!(
+        error.contains("lockfiles differ from the working tree's (package-lock.json)"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_run_borrowing_a_renderers_packages_is_keyed_by_the_working_trees_lockfiles() {
+    // A Node command reading a custom renderer's directory, whose lockfile the commit has too: placement never installs
+    // Projections' own packages, so the run borrows the working tree's, and its cached result is keyed by them.
+    let repository = Repository::new(INSTALL, false);
+    let path = repository.path();
+    let runs = repository.requests.path().join("runs");
+    fs::create_dir_all(path.join(".projections/surface/renderer")).unwrap();
+    fs::write(path.join(".projections/surface/renderer/package.json"), "{}").unwrap();
+    fs::write(path.join(".projections/surface/renderer/package-lock.json"), r#"{"v":1}"#).unwrap();
+    let script = format!(
+        "require('fs').appendFileSync({}, 'run\\n'); process.stdout.write({})",
+        serde_json::to_string(&runs).unwrap(),
+        serde_json::to_string(EXTRACTION).unwrap()
+    );
+    fs::write(
+        path.join(".projections/surface.json"),
+        serde_json::to_vec(
+            &json!({"id": "surface", "renderer": "graph", "extractor": {"command": ["node", "-e", script]},
+            "inputs": {"package": ".projections/surface/renderer/package.json"}}),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let first = commit(path);
+    fs::write(path.join("src.txt"), "second").unwrap();
+    commit(path);
+    fs::write(path.join(".projections/surface/renderer/package-lock.json"), r#"{"v":2}"#).unwrap();
+    let runner = repository
+        .runner(true)
+        .with_workspace(Some(Strategy::Worktree))
+        .with_cache_in(repository.cache.path())
+        .unwrap();
+    let count = || fs::read_to_string(&runs).map(|text| text.lines().count()).unwrap_or(0);
+    runner.show("surface", &first, None).unwrap();
+    runner.show("surface", &first, None).unwrap();
+    assert_eq!(count(), 1, "reused while what it borrowed is the same");
+    // The working tree's packages it borrowed changed: never the earlier result.
+    fs::write(path.join(".projections/surface/renderer/package-lock.json"), r#"{"v":3}"#).unwrap();
+    runner.show("surface", &first, None).unwrap();
+    assert_eq!(count(), 2, "extracted again");
+}
+
+#[test]
 fn the_strategies_fall_back_and_explain_themselves() {
     let repository = Repository::new(INSTALL, false);
     let first = git(repository.path(), &["rev-parse", "HEAD"]);
@@ -952,8 +1169,8 @@ fn files_are_the_revisions_own_in_every_workspace_mode_with_or_without_prepare()
         "package-lock.json",
         "src.txt"
     ]);
-    // The clean HEAD, in place: nothing is prepared.
-    repository.runner(true).show("probe", "HEAD", None).unwrap();
+    // The clean HEAD, read in place as it is (--in-place): nothing is prepared.
+    repository.runner(true).with_in_place(true).show("probe", "HEAD", None).unwrap();
     let probe = repository.request();
     assert_eq!((&probe["mode"], &probe["listed"]), (&json!("in-place"), &json!(true)), "{probe}");
     assert_eq!(probe["files"], own);

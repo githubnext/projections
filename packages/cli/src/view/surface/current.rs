@@ -237,17 +237,13 @@ fn definition_line(shared: &Shared, projection: &str, definition: &Value) -> Str
 /// The repository-relative file that defines `projection`, as VS Code finds it.
 fn definition_file(root: &std::path::Path, projection: &str) -> Option<String> {
     crate::project::directories().into_iter().find_map(|directory| {
-        let mut files: Vec<_> = std::fs::read_dir(root.join(&directory))
-            .ok()?
-            .filter_map(Result::ok)
-            .map(|entry| entry.path())
-            .filter(|path| path.extension().is_some_and(|extension| extension == "json"))
-            .collect();
-        files.sort();
-        files.into_iter().find_map(|path| {
-            let value: Value = serde_json::from_slice(&std::fs::read(&path).ok()?).ok()?;
-            (value["id"] == projection).then(|| format!("{directory}/{}", path.file_name().unwrap_or_default().to_string_lossy()))
-        })
+        crate::layout::definition_files_on_disk(root, &directory)
+            .into_iter()
+            .find_map(|(path, _)| {
+                let value: Value = serde_json::from_slice(&std::fs::read(&path).ok()?).ok()?;
+                let relative = path.strip_prefix(root).ok()?.to_string_lossy().replace('\\', "/");
+                (value["id"] == projection).then_some(relative)
+            })
     })
 }
 
@@ -278,6 +274,17 @@ fn revisions(
     }
 }
 
+/// What the page tells its reader about a failed build ([`BuildState::shown_to_reader`]).
+fn page_says(build: &BuildState, bundled: bool) -> &'static str {
+    if !build.shown_to_reader(bundled) {
+        "Nothing ran, so the page shows the renderer's bundle as it is and says nothing of the build."
+    } else if bundled {
+        "The page shows the renderer's last bundle, which may not have the latest sources, and says only that the renderer didn't rebuild."
+    } else {
+        "The page says only that the renderer didn't build."
+    }
+}
+
 /// The shown projection's custom renderer build.
 fn build_line(build: &BuildState, bundled: bool) -> String {
     let how = format!(
@@ -291,11 +298,7 @@ fn build_line(build: &BuildState, bundled: bool) -> String {
         Phase::Failed => format!(
             "Renderer build: failed ({how}): {}. {}",
             build.error.as_deref().unwrap_or("see its output").trim_end_matches('.'),
-            if bundled {
-                "The page shows the renderer's last bundle, which may not have the latest sources, and says only that the renderer didn't rebuild."
-            } else {
-                "The page says only that the renderer didn't build."
-            }
+            page_says(build, bundled)
         ),
         Phase::Untrusted => format!(
             "Renderer build: saving its sources would rebuild it ({how}), which runs repository code: the viewer runs without --trust. {}",

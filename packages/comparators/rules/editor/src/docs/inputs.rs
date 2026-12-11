@@ -19,6 +19,7 @@ pub const PARAMS: &[(&str, &[&str])] = &[
     ("generated.only", &["change", "parts"]),
     ("prose.code", &["text"]),
     ("prose.escape", &["text"]),
+    ("prose.number", &["number"]),
 ];
 
 /// What each input is.

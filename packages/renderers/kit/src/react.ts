@@ -1,7 +1,14 @@
 // The renderer kit's React entry: the renderer shell (`mountRenderer`), the graph canvas, presentation and layout
 // components, and the hooks. React and react-dom are peer dependencies. Everything framework-free is the kit's main
 // entry (src/index.ts), which a React renderer imports beside this one.
-export {type RendererExtraction, type RendererProps, type MountOptions, type ViewOptions} from './react/shell/props.js'
+export {
+  type DetailsContext,
+  type DetailsOf,
+  type RendererExtraction,
+  type RendererProps,
+  type MountOptions,
+  type ViewOptions,
+} from './react/shell/props.js'
 export {mountRenderer, useControlActions} from './react/shell/mount.js'
 export {KitRenderer} from './react/shell/kit-renderer.js'
 export {
@@ -19,6 +26,9 @@ export {
   useSelectable,
   HeldPane,
   useHeldPane,
+  Comparing,
+  useComparing,
+  statusRoomFor,
   useDiffEmphasis,
 } from './react/shell/frame.js'
 export * from './react/select-control.js'
@@ -38,11 +48,14 @@ export {ProseDiff} from './react/prose-diff.js'
 export * from './react/fields.js'
 export * from './react/matrix-grid.js'
 export * from './react/icons.js'
+export {CardIconGlyph} from './react/graph-canvas/card-icon.js'
 export {Fold, useFolds} from './react/fold.js'
+export {useScopeKept} from './react/shell/scope.js'
 export {useMassFolds, type MassFolding} from './react/mass-folds.js'
 export {IdentifierText} from './react/identifiers.js'
 export {BreakableText} from './react/breakable.js'
 export * from './react/layout-components.js'
+export type {GroupCount} from './react/group-count.js'
 export * from './react/type.js'
 export {SlantedHeading, useSlantedHeadings} from './react/slanted-headings.js'
 export {DataTable, useTableProps} from './react/data-table.js'

@@ -209,6 +209,51 @@
             ],
           })
         }
+        // Its own details of the selection: it selects `payments`, then describes each selection the host sends it, an
+        // invalid report first (a line's old wording without a rewording), which the host drops. `checkout` it has
+        // nothing of its own for.
+        if (probe === 'details') {
+          const describe = id =>
+            post({
+              type: 'details',
+              id,
+              sections:
+                id === 'payments'
+                  ? [
+                      {
+                        title: 'Policy',
+                        items: [
+                          {
+                            type: 'passage',
+                            text: 'Retries a declined charge before `fail()`.',
+                            before: 'Retries a charge before `fail()`.',
+                          },
+                          {type: 'line', text: 'Charges the saved card'},
+                          {
+                            type: 'line',
+                            text: 'Asks before charging more than `$500`',
+                            change: 'modified',
+                            before: 'Asks before charging more',
+                          },
+                          {type: 'line', text: 'Emails a receipt', change: 'added'},
+                          {type: 'line', text: 'Logs the card number', change: 'removed'},
+                        ],
+                      },
+                      {
+                        title: 'Settings',
+                        items: [{type: 'field', label: 'Retries', value: '3', font: 'code', change: 'modified', before: '2'}],
+                      },
+                    ]
+                  : [],
+            })
+          addEventListener('message', event => {
+            if (event.source !== parent || !event.data || event.data.channel !== channel) return
+            if (event.data.type === 'select' && event.data.id) describe(event.data.id)
+          })
+          post({type: 'details', id: 'payments', sections: [{items: [{type: 'line', text: 'Broken', before: 'Was'}]}]})
+          post({type: 'select', id: 'payments'})
+          describe('payments')
+        }
         if (probe === 'oscillate')
           for (let index = 0; index < 20; index++) setTimeout(() => post({type: 'height', px: index % 2 ? 700 : 500}), index * 50)
         if (probe === 'navigate')

@@ -17,6 +17,7 @@ const flags = [
   'changesScope',
   'context',
   'annotations',
+  'annotationShapes',
   'properties',
 ] as const
 

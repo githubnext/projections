@@ -10,6 +10,7 @@
 //! the group and the compiler is the group's.
 
 use anyhow::{Result, anyhow, bail};
+use projections_extractor_sdk::apart::{announce_part, retry_apart};
 use projections_extractor_typescript_support::is_out_of_memory;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -17,21 +18,27 @@ use std::collections::BTreeMap;
 /// What a merged extraction says about how it was read.
 const READ_APART: &str = "Its packages ran out of memory read together at this revision, so each was read alone and the results merged; declarations are the same either way.";
 
-/// The extraction of `request`, run by `run` (all of it, or only one of its tsconfigs). When a grouped request runs out
-/// of heap, each of its tsconfigs is run alone and their extractions merged; one that runs out of heap alone fails,
+/// The extraction of `request`, run by `run` (all of it, or only one of its tsconfigs). A grouped request (two or more
+/// tsconfigs) that runs out of heap fails asking the runner to run it again reading apart
+/// ([`projections_extractor_sdk::apart`]), which gives that run a fresh timeout of the same size. Run so (`apart`), each
+/// tsconfig is read alone, announced on stderr, and the extractions merged; one that runs out of heap alone fails,
 /// naming it.
-pub fn collect_grouped(request: &Value, mut run: impl FnMut(Option<&str>) -> Result<Value>) -> Result<Value> {
-    let error = match run(None) {
-        Ok(extraction) => return Ok(extraction),
-        Err(error) => error,
-    };
+pub fn collect_grouped(request: &Value, apart: bool, mut run: impl FnMut(Option<&str>) -> Result<Value>) -> Result<Value> {
     let tsconfigs = grouped(request);
-    if !is_out_of_memory(&error) || tsconfigs.len() < 2 {
-        return Err(error);
-    }
     let count = tsconfigs.len();
+    if !apart || count < 2 {
+        return run(None).map_err(|error| {
+            if count < 2 || !is_out_of_memory(&error) {
+                return error;
+            }
+            retry_apart(format!(
+                "The TypeScript program ran out of memory reading its {count} packages together, so they are read again one at a time"
+            ))
+        });
+    }
     let mut extractions = Vec::with_capacity(count);
-    for tsconfig in tsconfigs {
+    for (index, tsconfig) in tsconfigs.into_iter().enumerate() {
+        announce_part(tsconfig, index + 1, count);
         let extraction = run(Some(tsconfig)).map_err(|error| {
             if is_out_of_memory(&error) {
                 anyhow!(
@@ -140,8 +147,18 @@ fn merge(extractions: Vec<Value>) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use projections_extractor_sdk::Failed;
+    use projections_extractor_sdk::apart::asks_to_read_apart;
     use projections_extractor_typescript_support::OutOfMemory;
     use std::cell::RefCell;
+
+    /// What the runner does: runs it, and runs it again reading apart when it asks to.
+    fn collect(request: &Value, mut run: impl FnMut(Option<&str>) -> Result<Value>) -> Result<Value> {
+        match collect_grouped(request, false, &mut run) {
+            Err(error) if error.downcast_ref::<Failed>().is_some_and(asks_to_read_apart) => collect_grouped(request, true, run),
+            other => other,
+        }
+    }
 
     fn request(inputs: Value) -> Value {
         json!({"projection": {"definition": {"id": "api", "extractor": "typescript-public-api", "inputs": inputs}}})
@@ -158,10 +175,33 @@ mod tests {
     }
 
     #[test]
+    fn a_group_out_of_memory_asks_the_runner_to_read_it_apart_with_a_fresh_budget() {
+        let grouped = request(json!({"tsconfigs": ["packages/a/tsconfig.json", "packages/b/tsconfig.json"]}));
+        let error = collect_grouped(&grouped, false, |_| Err(anyhow::Error::new(OutOfMemory))).unwrap_err();
+        let failed = error.downcast_ref::<Failed>().unwrap();
+        assert!(asks_to_read_apart(failed), "{error:#}");
+        assert!(failed.summary.contains("reading its 2 packages together"), "{error:#}");
+        // Run again reading apart, it never tries the group, which already ran out of memory.
+        let runs = RefCell::new(Vec::new());
+        collect_grouped(&grouped, true, |only| {
+            runs.borrow_mut().push(only.map(str::to_owned));
+            Ok(extraction(&[], "checker"))
+        })
+        .unwrap();
+        assert_eq!(
+            *runs.borrow(),
+            [
+                Some("packages/a/tsconfig.json".to_owned()),
+                Some("packages/b/tsconfig.json".to_owned())
+            ]
+        );
+    }
+
+    #[test]
     fn a_group_that_fits_is_one_extraction() {
         let grouped = request(json!({"tsconfigs": ["packages/a/tsconfig.json", "packages/b/tsconfig.json"]}));
         let runs = RefCell::new(Vec::new());
-        let result = collect_grouped(&grouped, |only| {
+        let result = collect(&grouped, |only| {
             runs.borrow_mut().push(only.map(str::to_owned));
             Ok(extraction(&["ts-api:a:.:x"], "checker"))
         })
@@ -177,7 +217,7 @@ mod tests {
             "entrypoints": [{".": "packages/a/src/index.ts", "./b": "packages/b/src/index.ts"}],
         }));
         let runs = RefCell::new(Vec::new());
-        let result = collect_grouped(&grouped, |only| {
+        let result = collect(&grouped, |only| {
             runs.borrow_mut().push(only.map(str::to_owned));
             match only {
                 None => Err(anyhow::Error::new(OutOfMemory)),
@@ -216,7 +256,7 @@ mod tests {
             json!({"protocolVersion": 0, "schema": "api/v0", "relationships": [],
                 "entities": [{"id": "ts-api:@acme/sdk:.:Client", "kind": "export", "data": {"signature": signature}}]})
         };
-        let error = collect_grouped(&grouped, |only| match only {
+        let error = collect(&grouped, |only| match only {
             None => Err(anyhow::Error::new(OutOfMemory)),
             Some("packages/a/tsconfig.json") => Ok(client("class Client")),
             Some(_) => Ok(client("class Client<T>")),
@@ -236,14 +276,14 @@ mod tests {
                 "entities": [{"id": id, "kind": "export"}],
                 "metadata": {"packages": [{"name": "example", "directory": directory}]}})
         };
-        let error = collect_grouped(&grouped, |only| match only {
+        let error = collect(&grouped, |only| match only {
             None => Err(anyhow::Error::new(OutOfMemory)),
             Some("packages/a/tsconfig.json") => Ok(read("ts-api:example:.:one", "packages/a", "first")),
             Some(_) => Ok(read("ts-api:example:.:two", "packages/b", "second")),
         })
         .unwrap_err();
         assert!(format!("{error:#}").contains("two named example"), "{error:#}");
-        let merged = collect_grouped(&grouped, |only| match only {
+        let merged = collect(&grouped, |only| match only {
             None => Err(anyhow::Error::new(OutOfMemory)),
             Some("packages/a/tsconfig.json") => Ok(read("ts-api:example:.:one", "packages/a", "first")),
             Some(_) => Ok(read("ts-api:other:.:two", "packages/a", "second")),
@@ -256,7 +296,7 @@ mod tests {
     #[test]
     fn a_tsconfig_out_of_memory_alone_is_named() {
         let grouped = request(json!({"tsconfigs": ["packages/a/tsconfig.json", "packages/big/tsconfig.json"]}));
-        let error = collect_grouped(&grouped, |only| match only {
+        let error = collect(&grouped, |only| match only {
             Some("packages/a/tsconfig.json") => Ok(extraction(&["ts-api:a:.:x"], "checker")),
             _ => Err(anyhow::Error::new(OutOfMemory)),
         })
@@ -272,7 +312,7 @@ mod tests {
     fn only_running_out_of_memory_in_a_group_splits_it() {
         let grouped = request(json!({"tsconfigs": ["packages/a/tsconfig.json", "packages/b/tsconfig.json"]}));
         let runs = RefCell::new(0);
-        let failed = collect_grouped(&grouped, |_| {
+        let failed = collect(&grouped, |_| {
             *runs.borrow_mut() += 1;
             Err(anyhow!("TypeScript analysis failed"))
         });
@@ -280,7 +320,7 @@ mod tests {
         assert_eq!(*runs.borrow(), 1);
         // One tsconfig has nothing to split.
         let single = request(json!({"tsconfigs": ["packages/a/tsconfig.json"]}));
-        let error = collect_grouped(&single, |_| Err(anyhow::Error::new(OutOfMemory))).unwrap_err();
+        let error = collect(&single, |_| Err(anyhow::Error::new(OutOfMemory))).unwrap_err();
         assert!(is_out_of_memory(&error));
     }
 }

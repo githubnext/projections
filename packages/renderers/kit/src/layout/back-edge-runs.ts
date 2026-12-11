@@ -4,17 +4,13 @@ import type {Point} from '../edge-arrows.js'
 import {routeRadius, routeTail} from '../routes/s-bend.js'
 import {sampleSpline} from '../splines.js'
 import type {CycleRouting, Frame, Span} from './cycle-frame.js'
+import {laneSpacing, runClearance, headingBand} from '../constants.js'
+export {laneSpacing} from '../constants.js'
 
 /** How far a back edge's run lies past the face it leaves: a forward route's tail stub and full turn. */
 export const leaveDepth = routeTail + routeRadius
 /** How far a back edge's run lies past the face it enters: a full turn and its arrowhead's lead-in, as between layers. */
 export const enterDepth = routeRadius + arrowHeadReach + 2
-/** Space between a back edge's runs or lanes and another route beside it. */
-export const laneSpacing = 8
-/** Space a back edge's run keeps from a card it passes. */
-const runClearance = 10
-/** A boundary's heading band (see `boundaryPadding`), which back edges keep clear of. */
-const headingBand = 52
 
 /** What back edges keep clear of: cards and boundaries' headings, and every route's course. */
 export interface Obstacles {

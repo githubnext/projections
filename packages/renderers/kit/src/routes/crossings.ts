@@ -3,6 +3,8 @@ import type {Point} from '../edge-arrows.js'
 import {sampleSpline, type Spline} from '../splines.js'
 import {crossingWork} from './crossing-work.js'
 import {contactCrossings, segmentMeeting, type Contact} from './segment-crossing.js'
+import {crossingBoundsMargin, crossingChunk, crossingGroup, pixelTolerance} from '../constants.js'
+import {samePoint} from '../tolerance.js'
 
 /**
  * Where two routes cross: their sampled courses pass from one side of each
@@ -31,12 +33,12 @@ function segmentDistance(point: Point, a: Point, b: Point): number {
   return Math.hypot(point.x - (a.x + dx * t), point.y - (a.y + dy * t))
 }
 
-/** A sampled route's segments in runs of `chunk`, each with its bounds, and the bounds of the whole. */
+/** A sampled route's segments in runs of `crossingChunk`, each with its bounds, and the bounds of the whole. */
 interface Chunks {
   /** Each segment's bounds (from sample `i` to `i + 1`), four numbers apiece: left, right, top, bottom. */
   bounds: Float64Array
   runs: Run[]
-  /** The runs in groups of `group`, with the bounds of each group: long routes are mostly far from each other. */
+  /** The runs in groups of `crossingGroup`, with the bounds of each group: long routes are mostly far from each other. */
   groups: {runs: Run[]; box: Box}[]
   box: Box
 }
@@ -46,10 +48,6 @@ interface Run {
   box: Box
 }
 type Box = [left: number, right: number, top: number, bottom: number]
-const chunk = 16
-const group = 8
-// Bounds are widened by a hair: samples along one line (a track two routes share) differ by rounding, and must still meet.
-const margin = 1e-6
 // Routes are tested against each other many times while routing settles: their chunks are kept while they live.
 const chunked = new WeakMap<readonly Point[], Chunks>()
 
@@ -58,8 +56,8 @@ function chunksOf(points: readonly Point[]): Chunks {
   if (value) return value
   const runs: Run[] = []
   const all: Box = [Infinity, -Infinity, Infinity, -Infinity]
-  for (let from = 0; from + 1 < points.length; from += chunk) {
-    const to = Math.min(points.length - 1, from + chunk)
+  for (let from = 0; from + 1 < points.length; from += crossingChunk) {
+    const to = Math.min(points.length - 1, from + crossingChunk)
     const box: Box = [Infinity, -Infinity, Infinity, -Infinity]
     for (let index = from; index <= to; index++) {
       const point = points[index]!
@@ -68,10 +66,10 @@ function chunksOf(points: readonly Point[]): Chunks {
       if (point.y < box[2]) box[2] = point.y
       if (point.y > box[3]) box[3] = point.y
     }
-    box[0] -= margin
-    box[1] += margin
-    box[2] -= margin
-    box[3] += margin
+    box[0] -= crossingBoundsMargin
+    box[1] += crossingBoundsMargin
+    box[2] -= crossingBoundsMargin
+    box[3] += crossingBoundsMargin
     runs.push({from, to, box})
     all[0] = Math.min(all[0], box[0])
     all[1] = Math.max(all[1], box[1])
@@ -79,8 +77,8 @@ function chunksOf(points: readonly Point[]): Chunks {
     all[3] = Math.max(all[3], box[3])
   }
   const groups: Chunks['groups'] = []
-  for (let index = 0; index < runs.length; index += group) {
-    const members = runs.slice(index, index + group)
+  for (let index = 0; index < runs.length; index += crossingGroup) {
+    const members = runs.slice(index, index + crossingGroup)
     groups.push({
       runs: members,
       box: [
@@ -95,10 +93,10 @@ function chunksOf(points: readonly Point[]): Chunks {
   for (let index = 0; index + 1 < points.length; index++) {
     const a = points[index]!,
       b = points[index + 1]!
-    bounds[4 * index] = Math.min(a.x, b.x) - margin
-    bounds[4 * index + 1] = Math.max(a.x, b.x) + margin
-    bounds[4 * index + 2] = Math.min(a.y, b.y) - margin
-    bounds[4 * index + 3] = Math.max(a.y, b.y) + margin
+    bounds[4 * index] = Math.min(a.x, b.x) - crossingBoundsMargin
+    bounds[4 * index + 1] = Math.max(a.x, b.x) + crossingBoundsMargin
+    bounds[4 * index + 2] = Math.min(a.y, b.y) - crossingBoundsMargin
+    bounds[4 * index + 3] = Math.max(a.y, b.y) + crossingBoundsMargin
   }
   value = {bounds, runs, groups, box: all}
   chunked.set(points, value)
@@ -136,9 +134,9 @@ function crossingsBetween(pa: readonly Point[], pb: readonly Point[], ignore: re
       const point = at(a, count)
       while (j + 1 < b.length && distance(at(b, j + 1), point) <= distance(at(b, j), point)) j++
       if (
-        distance(at(b, j), point) >= 0.5 &&
-        (j + 1 >= b.length || segmentDistance(point, at(b, j), at(b, j + 1)) >= 0.5) &&
-        (j === 0 || segmentDistance(point, at(b, j - 1), at(b, j)) >= 0.5)
+        distance(at(b, j), point) >= pixelTolerance &&
+        (j + 1 >= b.length || segmentDistance(point, at(b, j), at(b, j + 1)) >= pixelTolerance) &&
+        (j === 0 || segmentDistance(point, at(b, j - 1), at(b, j)) >= pixelTolerance)
       ) {
         break
       }
@@ -146,7 +144,7 @@ function crossingsBetween(pa: readonly Point[], pb: readonly Point[], ignore: re
     }
     return count
   }
-  const same = (p?: Point, q?: Point) => !!p && !!q && Math.hypot(p.x - q.x, p.y - q.y) < 0.5
+  const same = (p?: Point, q?: Point) => !!p && !!q && samePoint(p, q)
   const [headA, headB] = same(pa[0], pb[0]) ? [together(pa, pb, false), together(pb, pa, false)] : [0, 0]
   const [tailA, tailB] = same(pa.at(-1), pb.at(-1)) ? [together(pa, pb, true), together(pb, pa, true)] : [0, 0]
   const shared = (list: readonly Point[], index: number, head: number, tail: number) => index < head || index + 1 >= list.length - tail

@@ -1448,6 +1448,7 @@ dependencies = [
  "projections-extractor-go-support",
  "projections-extractor-sdk",
  "projections-rules-yaml",
+ "projections-tokens",
  "rand 0.9.5",
  "regex",
  "serde",
@@ -1481,6 +1482,7 @@ dependencies = [
  "projections-comparator-runtime",
  "projections-engine",
  "projections-rules-yaml",
+ "projections-tokens",
  "proptest",
  "serde_json",
  "sha2",
@@ -1581,12 +1583,14 @@ dependencies = [
  "projections-extractor-cargo-dependencies",
  "projections-extractor-code-statistics",
  "projections-extractor-command-output",
+ "projections-extractor-composer-dependencies",
  "projections-extractor-django-migrations",
  "projections-extractor-django-schema",
  "projections-extractor-dotnet-di",
  "projections-extractor-dotnet-public-api",
  "projections-extractor-ecto-schema",
  "projections-extractor-efcore-schema",
+ "projections-extractor-effect-di",
  "projections-extractor-github-actions-jobs",
  "projections-extractor-github-agentic-workflows",
  "projections-extractor-go-dependencies",
@@ -1601,6 +1605,7 @@ dependencies = [
  "projections-extractor-phoenix-routes",
  "projections-extractor-prisma-schema",
  "projections-extractor-python-dependencies",
+ "projections-extractor-python-public-api",
  "projections-extractor-rails-routes",
  "projections-extractor-rails-schema",
  "projections-extractor-renderer-scenarios",
@@ -1640,6 +1645,16 @@ dependencies = [
  "projections-extractor-sdk",
  "regex",
  "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-composer-dependencies"
+version = "0.4.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -1712,6 +1727,16 @@ dependencies = [
  "anyhow",
  "projections-extractor-dotnet-support",
  "projections-extractor-sdk",
+ "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-effect-di"
+version = "0.4.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "projections-extractor-typescript-support",
  "serde_json",
 ]
 
@@ -1876,6 +1901,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-python-public-api"
+version = "0.4.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "projections-extractor-rails-routes"
 version = "0.4.0"
 dependencies = [
@@ -1956,6 +1991,7 @@ dependencies = [
  "anyhow",
  "libc",
  "projections-engine",
+ "projections-tokens",
  "regex",
  "serde_json",
  "tempfile",

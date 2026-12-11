@@ -9,15 +9,21 @@ namespace Fixture;
 public interface IMessage { string Text { get; } }
 public sealed class Message : IMessage { public string Text => "hello"; }
 public sealed class OtherMessage : IMessage { public string Text => "other"; }
+public sealed class InsertedMessage : IMessage { public string Text => "inserted"; }
 public interface IRepository<T> where T : class { }
 public sealed class Repository<T> : IRepository<T> where T : class { }
 public interface IClock { }
 public sealed class SystemClock : IClock { }
 public interface IGreeter { }
+public interface IAudit { }
+public sealed class Audit : IAudit { }
 public sealed class Greeter : IGreeter
 {
     public Greeter() { }
     public Greeter(IMessage message, IEnumerable<IMessage> all, IClock clock,
+        [FromKeyedServices("blue")] IMessage blue, IRepository<Customer> repository, string? banner = null) { }
+    // Chosen once IAudit is registered: a parameter inserted before every other one.
+    public Greeter(IAudit audit, IMessage message, IEnumerable<IMessage> all, IClock clock,
         [FromKeyedServices("blue")] IMessage blue, IRepository<Customer> repository, string? banner = null) { }
 }
 public enum Status : byte { Ready = 1, Done = 2 }
@@ -73,6 +79,10 @@ public static class Composition
         var services = new ServiceCollection();
         if (Variant(input) == "lifetime") services.AddScoped<IMessage, Message>();
         else services.AddSingleton<IMessage, Message>();
+        // A registration inserted in the middle of a service's registrations shifts no other one's identity.
+        if (Variant(input) == "inserted") services.AddTransient<IMessage, InsertedMessage>();
+        services.AddTransient<IMessage, OtherMessage>();
+        // The same binding registered again is its second occurrence.
         services.AddTransient<IMessage, OtherMessage>();
         services.AddKeyedSingleton<IMessage, Message>("blue");
         services.AddKeyedTransient<IMessage>("factory", (_, _) => throw new InvalidOperationException("Do not instantiate factories"));
@@ -83,11 +93,15 @@ public static class Composition
         services.AddKeyedSingleton<IMessage, OtherMessage>(new OpaqueKey());
         services.AddKeyedSingleton<IMessage, OtherMessage>(new OpaqueKey());
         services.AddKeyedSingleton<IMessage, Message>(new CaseInsensitiveRoute("orders"));
+        // Closed generic factories are told apart by their type arguments, not their occurrence.
+        services.AddTransient<IMessage>(Build<Message>);
+        services.AddTransient<IMessage>(Build<OtherMessage>);
         services.AddSingleton<IMessage>(_ => throw new InvalidOperationException("Do not instantiate factories"));
         services.AddSingleton(new Message());
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IGreeter, Greeter>();
+        if (Variant(input) == "audit") services.AddSingleton<IAudit, Audit>();
         return services;
     }
 
@@ -102,6 +116,8 @@ public static class Composition
         using var context = new ApplicationContext(Variant(input));
         return context.GetService<IDesignTimeModel>().Model;
     }
+
+    private static IMessage Build<T>(IServiceProvider _) where T : IMessage, new() => new T();
 
     public static IServiceCollection ParameterlessServices() => new ServiceCollection().AddSingleton<IMessage, Message>();
 

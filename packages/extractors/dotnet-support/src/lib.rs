@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+mod failure;
 mod output;
 mod toolchain;
 pub use output::{abridged, said_in_full, without_credentials};
@@ -197,6 +198,8 @@ pub fn collect(cx: &Context, contract: &Contract) -> Result<Value> {
         "quiet",
     ];
     if let Some(project) = project {
+        // The project as the definition names it, for a failure that names no other.
+        let project_name = input(d, "project", None)?.to_owned();
         dotnet.use_packages(cx, project.parent().unwrap_or(root), &scratch.0)?;
         let mut argv = vec![
             "build".into(),
@@ -245,7 +248,7 @@ pub fn collect(cx: &Context, contract: &Contract) -> Result<Value> {
                     }
                 }
             }
-            output => output.map_err(abridged)?,
+            output => output.map_err(|error| failure::build(cx, &project_name, error))?,
         };
         if to_file {
             let size = fs::symlink_metadata(&build)

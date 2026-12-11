@@ -125,6 +125,7 @@ are rounded to hundredths of a pixel.
 | `aspect` | `aspect: (ratio: number) => void` | Reports the shape (width / height) of the content the renderer fits to its stage, over the whole transition, so a host can arrange held panes for the larger fitted scale. Clamped to `rendererLimits.aspect`. |
 | `channel` | `readonly channel: string` | The frame's channel nonce, from the URL fragment. |
 | `declareOptions` | `declareOptions: (controls: Array<RendererControl>) => void` | Replaces the controls the host draws for this renderer (initially those in `capabilities.controls`). Throws if a declaration is invalid. |
+| `details` | `details: (details: RendererDetails) => void` | Gives the host the renderer's own presentation of a selected item (`RendererDetails`), which it shows in its details of the item instead of its raw data. Send it for the selection whenever the selection, the document or the options change what it says; no sections says the renderer has nothing of its own for the item. Text is cut to its limits and items past what fits one message dropped (`fittingDetails`). Hosts before it ignore it. |
 | `dispose` | `dispose: () => void` | Stops listening for host messages. |
 | `drawn` | `drawn: (size: DrawnSize) => void` | Tells the host how much the renderer draws now (`DrawnSize`): what it lays out after its folds and the Changes scope, and how much of that is drawn as a change. Required: call it for every document before acknowledging its first paint (`rendered`), and again whenever it changes; a picture that draws nothing says `{items: 0, changes: 0}`. Counts are rounded to whole numbers, none negative, with no more `changes` than `items`. |
 | `error` | `error: (message: string) => void` | Reports a rendering failure. The host shows it and keeps its own views available. |
@@ -220,6 +221,16 @@ annotationAnchors: readonly ["top-left", "top-right", "bottom-left", "bottom-rig
 
 The corners an annotation badge can straddle, the values of `annotationAnchorAttribute`.
 
+### `annotationAtAttribute`
+
+```ts
+annotationAtAttribute: "data-projections-annotation-at"
+```
+
+Marks the element inside an item whose box its annotation badge straddles, in place of the item's own box: for an
+item whose box is a poor place for it, such as a relationship's line, the corners of whose box can lie on other
+relationships. The corner is still the item's (`annotationAnchorAttribute`).
+
 ### `annotationAttribute`
 
 ```ts
@@ -298,7 +309,7 @@ Attribute the controller sets on every element of the entity the host says is ho
 ### `interactionCapabilities`
 
 ```ts
-interactionCapabilities: { anchors: true; annotations: true; filter: true; hover: true; scrollSync: true }
+interactionCapabilities: { anchors: true; annotationShapes: true; annotations: true; filter: true; hover: true; scrollSync: true }
 ```
 
 Capabilities a renderer using `connectInteractions` can declare.
@@ -495,6 +506,35 @@ What a Changes scope shows: the changes it is about and the unchanged items that
 | `context` | `context: ReadonlySet<string>` | The unchanged rows shown to read them: their relationships' endpoints and the items that contain them. |
 | `shown` | `shown: ReadonlySet<string>` | Both: every row the scope shows. |
 
+### `codeIn`
+
+```ts
+codeIn(text: string): CodeMatch | undefined
+```
+
+The first piece of `text` that looks like code, or nothing when it reads as words.
+
+### `CodeMatch`
+
+```ts
+interface CodeMatch
+```
+
+A piece of code found in text: the token and what kind of code it looks like.
+
+| Member | Signature | Description |
+|---|---|---|
+| `shape` | `shape: CodeShape` | What kind of code it looks like, as the check's message names it. |
+| `text` | `text: string` | The token that looks like code, without the punctuation a sentence puts around it. |
+
+### `CodeShape`
+
+```ts
+type CodeShape = "expression" | "flag" | "handler" | "identifier" | "path" | "version"
+```
+
+The kinds of code `codeIn` recognizes, each named in the check's message.
+
 ### `CodeStatisticsMeasure`
 
 ```ts
@@ -591,6 +631,24 @@ plays and shapes settle between steps while progress keeps moving. Pairs
 built by hand, without steps, change together in one step. Relationships
 never outlive their endpoints. Never infers identity or computes semantic
 changes. Report `stepEnds(frame.schedule, direction)` to the host.
+
+### `declaredFont`
+
+```ts
+declaredFont(font: "code" | "text" | undefined): Record<string, string>
+```
+
+The attribute a declared font marks its element with (`declaredFontAttribute`), or none when it isn't declared.
+
+### `declaredFontAttribute`
+
+```ts
+declaredFontAttribute: "data-projections-font"
+```
+
+Marks an element whose font its renderer declared (`font="text"` or `font="code"` on a kit component), with that
+font: the renderer says what the text is, words or code, so the `code-font` check doesn't second-guess it there (a
+message set in words that quotes `v0.32.0` is still words).
 
 ### `defaultCodeStatisticsOptions`
 
@@ -1121,6 +1179,34 @@ to the presented rows that show them, including further split parts and
 merged sources. A validated comparison places every change; anything left
 over still animates, in a final step.
 
+### `proseWordDiff`
+
+```ts
+proseWordDiff(before: string, after: string): Array<ProseWordRun> | undefined
+```
+
+A word diff of two passages of protocol prose (inline code in backtick spans, as `proseSpans` reads them), as runs
+in reading order, or `undefined` when either is too long to compare. Each code span is one token, compared whole and
+with its font, so code that became words (or words code) is a change; the text between them is compared word by word.
+Changes separated only by spaces gather into one, removed then added (`gatherRuns`), and an added run that would
+touch the removed text it replaces says it needs a space before it (`spaced`). Runs carry their text without
+backticks, for a host to set code in its code font.
+
+### `ProseWordRun`
+
+```ts
+interface ProseWordRun extends WordRun
+```
+
+One run of a prose word diff (`proseWordDiff`): its words, or one inline code span, and whether it is code.
+
+| Member | Signature | Description |
+|---|---|---|
+| `code` | `code: boolean` | Whether the run is inline code (a backtick span of the prose, its backticks gone), set in the code font. |
+| `op` | `op: "added" \| "removed" \| "same"` | `same` for text both passages have, `removed` for text only `before` has, `added` for text only `after` has. |
+| `spaced` | `spaced?: true` | Set on the first added run of a change that replaces removed text when neither has a space between them: draw a space before it, outside its mark, so the new words don't run into the old ones. |
+| `text` | `text: string` | The run's text, never empty: the `same` and `removed` runs spell `before`, the `same` and `added` runs `after`. |
+
 ### `Quantity`
 
 ```ts
@@ -1210,6 +1296,18 @@ changes need no reading part: an arrival fades in already emphasized and
 stays so through the hold after its step until the host's endpoint fade, and
 a change that stays is emphasized as it changes. This is the one place
 reading time is decided; renderers never add their own.
+
+### `readsAsProse`
+
+```ts
+readsAsProse(text: string): boolean
+```
+
+Whether `text` reads as prose: a sentence of at least four plain words (letters only, capitalized at most at the
+start, so no camelCase, acronyms, numbers or symbols) with a word such as "the" or "of" among them, starting with a
+capital or ending in a full stop; or at least six plain words. No code is among them, and no bracket, brace or `=`,
+so a command (`bundle exec rails server`), a type (`timestamp with time zone`), a query (`SELECT id FROM users`) or
+an expression (`name in (api, web)`) is not prose.
 
 ### `regenerated`
 
@@ -1903,7 +2001,25 @@ of comments or findings. `id` is the item's selection ID.
 | `count` | `count?: number` | A number to show, for example how many comments. |
 | `id` | `id: string` | The annotated item's selection ID, never empty. |
 | `label` | `label?: string` | Short accessible description, for example `2 comments`. |
+| `shape` | `shape?: "diamond" \| "round"` | `diamond` for a structural rule violation, which a marker draws apart from others; `round` by default. |
 | `tone` | `tone?: "attention" \| "done" \| "neutral" \| "subtle"` | `attention` for something unresolved, `done` for something resolved. |
+
+### `AnnotationShape`
+
+```ts
+type AnnotationShape = "diamond" | "round"
+```
+
+One of `annotationShapes`.
+
+### `annotationShapes`
+
+```ts
+annotationShapes: readonly ["round", "diamond"]
+```
+
+Marker shapes: `round` (the default, for example comments) and `diamond`, a square turned 45° that a structural
+rule violation takes so it stands apart from the embedder's own markers.
 
 ### `AnnotationTone`
 
@@ -2056,6 +2172,86 @@ describeAccepts(accepts: Array<RendererAccepts>): string
 ```
 
 `accepts` in words: `` `database/v0` `` or `` `architecture/v0` with `dependency-injection/v0` ``.
+
+### `DetailsChange`
+
+```ts
+type DetailsChange = "added" | "modified" | "removed"
+```
+
+How an item of a renderer's details changed in a comparison: its sign and hue, as the renderer's own marks are.
+
+### `DetailsField`
+
+```ts
+interface DetailsField
+```
+
+A named value: a model, a threshold, a grader's setting. A value that arrived, left or changed says so with `change`;
+a changed one (`modified`) carries its old value in `before`, which hosts show struck through before the new one.
+
+| Member | Signature | Description |
+|---|---|---|
+| `before` | `before?: string` | A changed value's old value (only with `change: 'modified'`). |
+| `change` | `change?: DetailsChange` | How the value changed; absent for one both sides have alike. |
+| `font` | `font?: "code" \| "text"` | `code` sets the value in the code font (an identifier, a path, a version); `text` (the default) in words. |
+| `label` | `label: string` | What the value is, in words (at most `rendererLimits.detailsLabel` characters). |
+| `type` | `type: "field"` | A named value. |
+| `value` | `value: string` | The value as its side has it: After's, or Before's for a removed field. |
+
+### `DetailsItem`
+
+```ts
+type DetailsItem = DetailsField | DetailsLine | DetailsPassage
+```
+
+One item of a details section. Hosts skip an item of a `type` they don't know, so new types stay additive.
+
+### `DetailsLine`
+
+```ts
+interface DetailsLine
+```
+
+One line of a list (consecutive lines are one list), in protocol prose: an item of a rule's clauses, an example. A
+line that arrived, left or was reworded says so with `change`; a reworded one (`modified`) carries its old wording in
+`before`, which hosts show as a word diff, so a rewording reads as one line changed rather than one removed and one
+added.
+
+| Member | Signature | Description |
+|---|---|---|
+| `before` | `before?: string` | A reworded line's old wording (only with `change: 'modified'`). |
+| `change` | `change?: DetailsChange` | How the line changed; absent for a line both sides have alike. |
+| `text` | `text: string` | The line as its side has it: After's, or Before's for a removed line. |
+| `type` | `type: "line"` | A line of a list. |
+
+### `DetailsPassage`
+
+```ts
+interface DetailsPassage
+```
+
+A passage of protocol prose (inline code in backtick spans, never HTML): a prompt, a clause, a description. With
+`before`, Before's wording of a passage that changed, which hosts show as a word diff of the two.
+
+| Member | Signature | Description |
+|---|---|---|
+| `before` | `before?: string` | Before's wording, when it differs from `text`. |
+| `text` | `text: string` | The passage, as After (or the extraction) has it. |
+| `type` | `type: "passage"` | A passage. |
+
+### `DetailsSection`
+
+```ts
+interface DetailsSection
+```
+
+A titled group of a renderer's details: a rule's clauses, its examples, its grader.
+
+| Member | Signature | Description |
+|---|---|---|
+| `items` | `items: Array<DetailsItem>` | Its passages, lines and fields, in order (at most `rendererLimits.detailsItems`). |
+| `title` | `title?: string` | The section's heading (at most `rendererLimits.detailsLabel` characters); hosts draw untitled sections as one. |
 
 ### `drawnRemedy`
 
@@ -2434,6 +2630,19 @@ Validates control declarations strictly: unique IDs, at most
 `rendererLimits.controls` controls and `rendererLimits.choices` choices each,
 known types and icons, defaults that are valid values.
 
+### `parseDetails`
+
+```ts
+parseDetails(value: Record<string, unknown>): RendererDetails | undefined
+```
+
+Validates a renderer's details strictly: a non-empty selection `id`, and at most `rendererLimits.detailsSections`
+sections, each with an optional title and at most `rendererLimits.detailsItems` items. A passage has its `text` and
+optional `before`; a line its `text`, optional `change` and, only when modified, `before`; a field its `label`,
+`value`, optional `font`, `change` and, only when modified, `before`. Text is at most `rendererLimits.textLength`
+characters, titles and labels non-blank and at most `rendererLimits.detailsLabel`. An item of an unknown `type` is
+dropped and the rest kept, so later types stay additive; anything else invalid refuses the whole message.
+
 ### `parseHostMessage`
 
 ```ts
@@ -2546,6 +2755,7 @@ declared capability to its contract. Optional flags default to off, except `draw
 |---|---|---|
 | `anchors` | `anchors?: boolean` | Whether the renderer reports where the selected and hovered entities are (`anchor`). |
 | `annotations` | `annotations?: boolean` | Whether the renderer draws the host's `annotations` and reports `annotation` when one is activated. |
+| `annotationShapes` | `annotationShapes?: boolean` | Whether the renderer accepts and draws an annotation mark's `shape`. Hosts send `shape` only to renderers that declare it: an older renderer's strict parser rejects a field it doesn't know, and with it every marker. |
 | `changeHighlighting` | `changeHighlighting: "none" \| "supported"` | Whether the renderer visibly emphasizes changes using `highlighting`. |
 | `changesScope` | `changesScope?: boolean` | Whether the renderer honors the Changes scope (the `filter`'s `scope`): it folds or leaves out what the scope doesn't show. Hosts open a comparison on Changes, offer the scope and say what it hides only for a renderer that declares it (with `filter`); without it, the renderer shows everything and the host opens on All. Kit renderers that pass `MountOptions.scope` declare it. |
 | `comparisonModes` | `comparisonModes?: Array<"animated" \| "diff" \| "side-by-side" \| "swipe">` | Comparison modes the renderer supports. Hosts show them in canonical order and open in the first: diff when it is supported, else side by side (`defaultComparisonMode`); the declared order doesn't matter. Without it, `defaultComparisonModes`. The same list belongs in the bundle's `renderer.json`, so a host can offer the right modes before the frame loads. |
@@ -2591,6 +2801,22 @@ A setting the host draws for the renderer. By `type`:
 
 `parseControls` validates a list strictly and `controlValues` reads the values.
 
+### `RendererDetails`
+
+```ts
+interface RendererDetails
+```
+
+A renderer's own presentation of one selected item (`id`, a selection ID), for the host's details of it: the prose,
+lists and values the drawing keeps out of the overview, in the renderer's words and with its changes, instead of the
+item's raw `data`. Hosts draw it in their own design system while that item is selected; no sections says the
+renderer has nothing of its own to show for it, and hosts show their own details.
+
+| Member | Signature | Description |
+|---|---|---|
+| `id` | `id: string` | The selection ID the details describe (a comparison row's ID, or an extraction item's). |
+| `sections` | `sections: Array<DetailsSection>` | Its sections, in order (at most `rendererLimits.detailsSections`). |
+
 ### `RendererDocument`
 
 ```ts
@@ -2603,7 +2829,7 @@ host would load it into its own frame, or why the host can't supply it. Exactly 
 ### `RendererEnvelope`
 
 ```ts
-type RendererEnvelope = Envelope & { capabilities: RendererCapabilities; type: "ready" } | Envelope & { context: Array<string>; type: "scope" } | Envelope & { controls: Array<RendererControl>; type: "controls" } | Envelope & { ends: Array<number>; slots?: number; type: "steps" } | Envelope & { generation?: number; progress: number; size?: FrameSize; type: "rendered" } | Envelope & { id: null | string; path?: string; type: "select" } | Envelope & { id: null | string; type: "hover" } | Envelope & { id: string; rect: AnchorRect | null; type: "anchor" } | Envelope & { id: string; type: "annotation" } | Envelope & { id: string; type: "control"; value: ControlValue } | Envelope & { line?: number; path: string; type: "open" } | Envelope & { message: string; type: "error" } | Envelope & { px: number; type: "height" } | Envelope & { ratio: number; type: "aspect" } | Envelope & { renderer: string; type: "document-request" } | Envelope & { type: "drawn" } & DrawnSize | Envelope & { type: "legend" } & RendererLegend | Envelope & { type: "summary" } & RendererSummary | Envelope & { type: "viewport" } & ScrollPosition
+type RendererEnvelope = Envelope & { capabilities: RendererCapabilities; type: "ready" } | Envelope & { context: Array<string>; type: "scope" } | Envelope & { controls: Array<RendererControl>; type: "controls" } | Envelope & { ends: Array<number>; slots?: number; type: "steps" } | Envelope & { generation?: number; progress: number; size?: FrameSize; type: "rendered" } | Envelope & { id: null | string; path?: string; type: "select" } | Envelope & { id: null | string; type: "hover" } | Envelope & { id: string; rect: AnchorRect | null; type: "anchor" } | Envelope & { id: string; type: "annotation" } | Envelope & { id: string; type: "control"; value: ControlValue } | Envelope & { line?: number; path: string; type: "open" } | Envelope & { message: string; type: "error" } | Envelope & { px: number; type: "height" } | Envelope & { ratio: number; type: "aspect" } | Envelope & { renderer: string; type: "document-request" } | Envelope & { type: "details" } & RendererDetails | Envelope & { type: "drawn" } & DrawnSize | Envelope & { type: "legend" } & RendererLegend | Envelope & { type: "summary" } & RendererSummary | Envelope & { type: "viewport" } & ScrollPosition
 ```
 
 A renderer message as posted to the host: the message with the protocol version and channel.
@@ -2682,7 +2908,7 @@ A renderer's legend: an optional title and its items; no items clears it.
 ### `rendererLimits`
 
 ```ts
-rendererLimits: { annotationCount: 1000000; annotationLabel: 64; annotations: 10000; aspect: { max: 100; min: 0.01 }; choices: 50; controls: 32; documentTimeoutMs: 10000; filterIds: 20000; legendItems: 24; legendLabel: 64; maxCoordinate: 1000000; maxHeight: 20000; messageBytes: number; messagesPerSecond: 240; minHeight: 120; paceStepMs: { max: 5000; min: 300 }; readyTimeoutMs: 10000; steps: 1000; summaryDescription: 256; summaryFactIds: 1000; summaryItems: 32; summaryKind: 256; summaryNoun: 64; textLength: 4096; themeTokens: 256; tokenLength: 512 }
+rendererLimits: { annotationCount: 1000000; annotationLabel: 64; annotations: 10000; aspect: { max: 100; min: 0.01 }; choices: 50; controls: 32; detailsItems: 200; detailsLabel: 80; detailsSections: 16; documentTimeoutMs: 10000; filterIds: 20000; legendItems: 24; legendLabel: 64; maxCoordinate: 1000000; maxHeight: 20000; messageBytes: number; messagesPerSecond: 240; minHeight: 120; paceStepMs: { max: 5000; min: 300 }; readyTimeoutMs: 10000; steps: 1000; summaryDescription: 256; summaryFactIds: 1000; summaryItems: 32; summaryKind: 256; summaryNoun: 64; textLength: 4096; themeTokens: 256; tokenLength: 512 }
 ```
 
 Bounds the host enforces on renderer-to-host messages.
@@ -2708,7 +2934,7 @@ Manifest each renderer bundle ships as `renderer.json` beside its `index.html`.
 ### `RendererMessage`
 
 ```ts
-type RendererMessage = { capabilities: RendererCapabilities; type: "ready" } | { context: Array<string>; type: "scope" } | { controls: Array<RendererControl>; type: "controls" } | { ends: Array<number>; slots?: number; type: "steps" } | { generation?: number; progress: number; size?: FrameSize; type: "rendered" } | { id: null | string; path?: string; type: "select" } | { id: null | string; type: "hover" } | { id: string; rect: AnchorRect | null; type: "anchor" } | { id: string; type: "annotation" } | { id: string; type: "control"; value: ControlValue } | { line?: number; path: string; type: "open" } | { message: string; type: "error" } | { px: number; type: "height" } | { ratio: number; type: "aspect" } | { renderer: string; type: "document-request" } | { type: "drawn" } & DrawnSize | { type: "legend" } & RendererLegend | { type: "summary" } & RendererSummary | { type: "viewport" } & ScrollPosition
+type RendererMessage = { capabilities: RendererCapabilities; type: "ready" } | { context: Array<string>; type: "scope" } | { controls: Array<RendererControl>; type: "controls" } | { ends: Array<number>; slots?: number; type: "steps" } | { generation?: number; progress: number; size?: FrameSize; type: "rendered" } | { id: null | string; path?: string; type: "select" } | { id: null | string; type: "hover" } | { id: string; rect: AnchorRect | null; type: "anchor" } | { id: string; type: "annotation" } | { id: string; type: "control"; value: ControlValue } | { line?: number; path: string; type: "open" } | { message: string; type: "error" } | { px: number; type: "height" } | { ratio: number; type: "aspect" } | { renderer: string; type: "document-request" } | { type: "details" } & RendererDetails | { type: "drawn" } & DrawnSize | { type: "legend" } & RendererLegend | { type: "summary" } & RendererSummary | { type: "viewport" } & ScrollPosition
 ```
 
 Every message a renderer sends its host, without its envelope (`RendererEnvelope`), as `parseRendererMessage`

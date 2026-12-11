@@ -55,22 +55,28 @@ they import is parsed and checked. A tsconfig's tests and scripts, whose
 dependencies may not be installed, are left out. The ambient type packages the
 tsconfig's whole program loads stay, whatever loaded them (an `@types/node` only
 a test file references, say), as `tsc -p` compiles the sources with them: they
-add globals, never declarations of the API. Without entry points, every file the
-tsconfig includes is checked. An error in an entry point or a file declaring the
-public API, or an unresolved type in a signature, fails extraction and suggests
-`inputs.entrypoints`. The failure names each unresolved type and the file and
-line that write it, since TypeScript reports no error for one in a declaration
-file it skips under `skipLibCheck`. A type is unresolved when the checker can't
-resolve its name or module; without `noImplicitAny`, a name imported from a
-module that resolves to JavaScript without declarations is `any`, as TypeScript
-types it, and so is an inferred type that indexes a type with no index signature
-for the key, which TypeScript reports only under `noImplicitAny` (TS7053). Other
-errors don't reach the API's types; they are printed as a warning and listed in
-`metadata.limitations`. When `inputs.tsconfig` is omitted, each entry point is
-checked under the nearest `tsconfig.json` above it only, so its `paths` and
-`baseUrl` apply, or under the default options if there is none. A tsconfig
-inside a package selects only that package's API, even if it includes sources
-from another package.
+add globals, never declarations of the API, and no package owns them, so a root
+`package.json` with a workspace package's name doesn't collide with that
+package. Without entry points, every file the tsconfig includes is checked. An
+error in an entry point or a file declaring the public API, or an unresolved
+type in a signature, fails extraction and suggests `inputs.entrypoints`. When
+modules don't resolve, the failure says what they need: an install for a package
+that isn't installed, a generating step for a generated client none of whose
+generated output was loaded (`prisma generate` for `@prisma/client`), a step
+that generates or builds a file the sources import by path, and declarations for
+a JavaScript module that has none. The failure names each unresolved type and
+the file and line that write it, since TypeScript reports no error for one in a
+declaration file it skips under `skipLibCheck`. A type is unresolved when the
+checker can't resolve its name or module; without `noImplicitAny`, a name
+imported from a module that resolves to JavaScript without declarations is
+`any`, as TypeScript types it, and so is an inferred type that indexes a type
+with no index signature for the key, which TypeScript reports only under
+`noImplicitAny` (TS7053). Other errors don't reach the API's types; they are
+printed as a warning and listed in `metadata.limitations`. When
+`inputs.tsconfig` is omitted, each entry point is checked under the nearest
+`tsconfig.json` above it only, so its `paths` and `baseUrl` apply, or under the
+default options if there is none. A tsconfig inside a package selects only that
+package's API, even if it includes sources from another package.
 
 Project references resolve like an editor: imports read a referenced project's
 source files without built declarations, and a `composite` project does not have
@@ -170,12 +176,15 @@ divergent interpretations of the same source. Project-reference builds are not
 run.
 
 A grouped definition (`inputs.tsconfigs` with several packages, as
-`projections explore` proposes) that runs out of Node's heap at a revision is
-read again one tsconfig at a time (the Node helper's `--only <tsconfig>`), from
-the group's own request. Every selected tsconfig is still parsed, so the
-compiler, the owners of entry points (the nearest selected tsconfig above their
-sources, else the first), adoption and the API packages chosen are the group's;
-only the programs that tsconfig is the origin of are built, for the items of
+`projections explore` proposes) that runs out of Node's heap at a revision asks
+the runner to run it again reading apart, with a fresh timeout of the same size
+([reading apart](../../../docs/contracts/extractors.md#reading-apart)), and is
+then read one tsconfig at a time (the Node helper's `--only <tsconfig>`), each
+announced on stderr so a timeout names the one it was reading, from the group's
+own request. Every selected tsconfig is still parsed, so the compiler, the
+owners of entry points (the nearest selected tsconfig above their sources, else
+the first), adoption and the API packages chosen are the group's; only the
+programs that tsconfig is the origin of are built, for the items of
 `inputs.entrypoints` it owns. The extractions are merged, every entity and
 relationship once, with a limitation saying so. A tsconfig that holds none of
 the group's API adds nothing; a package that runs out of heap alone fails with

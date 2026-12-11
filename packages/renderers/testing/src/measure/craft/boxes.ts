@@ -2,11 +2,8 @@
 import {familyOf, type familyHues} from '../accents/hues.js'
 import {colorAlpha, describe, px} from '../paint.js'
 import {changeMark, shown} from './shared.js'
+import {touchingGap, facingOverlap} from '../../constants.js'
 
-/** Closer than this, in CSS px, two boxes touch. */
-const touchingGap = 1.5
-/** Box sides must overlap by more than this, in CSS px, to face each other. */
-const facing = 4
 /** What isn't a value box although it may look like one: table cells and controls (what they hold still counts). */
 const notAValue = 'td, th, [role="cell"], [role="gridcell"], [role="columnheader"], [role="rowheader"], input, select, textarea'
 /** What holds no value boxes: status words, badges and icons. */
@@ -92,7 +89,7 @@ export function touching(boxes: readonly Box[]): {a: string; b: string; gap: num
       // A value change's two pills stand together by design, though each is still checked against other boxes.
       const change = first.element.closest('.pk-value-change')
       if (change && change === second.element.closest('.pk-value-change')) continue
-      const gap = across > facing ? sideways : along > facing ? upright : Number.POSITIVE_INFINITY
+      const gap = across > facingOverlap ? sideways : along > facingOverlap ? upright : Number.POSITIVE_INFINITY
       if (gap < touchingGap) {
         pairs.push({a: describe(first.element), b: describe(second.element), gap: Math.round(gap * 10) / 10})
       }

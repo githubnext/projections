@@ -291,9 +291,21 @@
                     "required": ["projection", "status"],
                     "properties": {
                       "projection": {"type": "string"},
-                      "status": {"enum": ["ready", "trust", "failed"]},
+                      "status": {"enum": ["ready", "trust", "failed", "blocked"]},
                       "requiresTrust": {"type": "boolean"},
-                      "error": {"type": "string"}
+                      "error": {"type": "string"},
+                      "needs": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": ["kind", "message"],
+                          "properties": {
+                            "kind": {"type": "string"},
+                            "message": {"type": "string"},
+                            "blocking": {"type": "boolean"}
+                          }
+                        }
+                      }
                     }
                   }
                 },

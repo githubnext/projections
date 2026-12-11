@@ -17,8 +17,8 @@ format.
 
 ## Write a rule
 
-Rules live beside the projection they judge, in
-`.github/projections/<id>.rules.yaml`. For the built-in `workspace-dependencies`
+Rules live in the folder of the projection they judge, in
+`.github/projections/<id>/rules.yaml`. For the built-in `workspace-dependencies`
 projection of an npm workspace:
 
 ```yaml
@@ -65,8 +65,8 @@ rules:
 
 ## Test it
 
-Rule tests live in `.github/projections/<id>.rules.test.yaml`. Each case is one
-small extraction and what each rule must find in it:
+Rule tests live beside them, in `.github/projections/<id>/rules.test.yaml`. Each
+case is one small extraction and what each rule must find in it:
 
 ```yaml
 format: projections.rule-tests
@@ -132,7 +132,7 @@ records one. A violation whose items cite no file, such as a Django model label,
 is at its rule in the rules file.
 
 ```text
-✗ workspace-dependencies (.github/projections/workspace-dependencies.rules.yaml): fail
+✗ workspace-dependencies (.github/projections/workspace-dependencies/rules.yaml): fail
   ✗ ui-never-reaches-db [required] violation: 1 unexcepted, 0 excepted of 2 selected
       ✗ `ui` reaches `db` through `ui` → `api` → `db`: `ui` never reaches `data` (ui-never-reaches-db).
         at packages/ui/package.json
@@ -159,14 +159,17 @@ shows (the working tree's rules for the working tree). Each item a violation
 names gets a marker, muted when an exception accepts every violation on it; the
 summary bar counts the violations ("2 rule violations"), a toggle that shows
 only the items that break a rule, and beside it opens the whole verification:
-violations that belong to no single item, such as a cycle, and rules that
-couldn't judge the extraction, with what they lacked. An item's details list the
-rules it breaks with their messages, and an excepted violation's reason. Stale
-or loose exceptions, and exceptions recorded against another extractor, fail or
-warn the rules though nothing violates them: the summary bar says so ("1
-exception to update") and the panel says what to change. Editing the rules file
-enforces it again on the extractions shown. A rules file that can't be enforced
-never keeps the extraction from showing: a notice says why (in
+every violation with its rule and message, each with the items it names to show
+(a relationship by what it joins), the violations that belong to no single item,
+such as a cycle, and rules that couldn't judge the extraction, with what they
+lacked. Selecting an item, or its marker, opens its details (in
+`projections view`, a card beside it; in the Inspector, its Details panel),
+which list the rules it breaks with their messages, and an excepted violation's
+reason. Stale or loose exceptions, and exceptions recorded against another
+extractor, fail or warn the rules though nothing violates them: the summary bar
+says so ("1 exception to update") and the panel says what to change. Editing the
+rules file enforces it again on the extractions shown. A rules file that can't
+be enforced never keeps the extraction from showing: a notice says why (in
 `projections view`, that it couldn't be; `projections enforce` says why).
 
 ## Record existing debt

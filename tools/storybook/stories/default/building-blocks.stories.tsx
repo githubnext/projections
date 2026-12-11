@@ -11,6 +11,7 @@ import {
   PlayButton,
   Playback,
   RendererControls,
+  RendererDetailSections,
   ScopedRoot,
   SettingsMenu,
   ShowAs,
@@ -24,6 +25,7 @@ import {
   type ViewKind,
 } from '@githubnext/projections-host/ui'
 import {WithProjection} from '../../src/controller.js'
+import {sampleRendererDetails} from '../../src/renderer-details.js'
 import {withDefaultFrame} from '../../src/default-frame.js'
 import {themeOf} from '../../src/theme.js'
 import {preparedLoader, sampleAnnotations, scenarioArgTypes, scenarioFixture, type Loaded, type ScenarioArgs} from '../../src/stories.js'
@@ -65,6 +67,20 @@ export const Table: Story = {
         />
       )}
     </WithProjection>
+  ),
+}
+
+/**
+ * A renderer's own details of the selection (`ProjectionController.rendererDetails`, from its `details` message), as
+ * the detail card and the docked details draw them: a reworded passage as a word diff, clauses as lines with their
+ * changes, and named values.
+ */
+export const RendererDetails: Story = {
+  name: 'RendererDetailSections',
+  render: () => (
+    <aside className="pj:flex pj:w-80 pj:flex-col pj:rounded-lg pj:border pj:border-divider pj:bg-surface-raised pj:text-sm">
+      <RendererDetailSections sections={sampleRendererDetails} id="sample" />
+    </aside>
   ),
 }
 

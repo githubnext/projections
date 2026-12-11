@@ -16,19 +16,8 @@ import {arrowHeadReach} from '../arrowhead.js'
 import type {Point} from '../edge-arrows.js'
 import {joinSplines, lineSpline, type Spline} from '../splines.js'
 import {add, dot} from './vector.js'
-
-/**
- * The largest radius of a route's turns, in drawing units (CSS px at a zoom of 1): wide enough to read as one
- * drafted S, tight enough that layers stay close (see `layerGap`).
- */
-export const routeRadius = 20
-/** Shortest straight stub leaving a source before a route turns. */
-export const routeTail = 8
-/**
- * Shortest stretch a route draws, in drawing units: a shorter stub, run or span (the slivers floating-point joins
- * leave) has no direction to read, so it is absorbed into its neighbour.
- */
-export const shortestStretch = 0.5
+import {routeRadius, routeTail, shortestStretch} from '../constants.js'
+export {routeRadius, routeTail, shortestStretch} from '../constants.js'
 
 /**
  * A route without stretches shorter than half a unit (the slivers floating-point

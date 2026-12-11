@@ -54,9 +54,16 @@ never overwrites existing files:
 <!-- prettier-ignore -->
 | File | What it is |
 |---|---|
-| `.github/projections/service-map.json` | The definition: title, extractor command and renderer (`graph` unless `--renderer` names another) |
+| `.github/projections/service-map/projection.json` | The definition: title, extractor command and renderer (`graph` unless `--renderer` names another) |
 | `.github/projections/service-map/extract.mjs` | A starter extractor in your project's toolchain: Node for `package.json`; Python (`extract.py`) for `pyproject.toml`, `requirements.txt`, `setup.py` or `Pipfile`; Go (`extract.go`) for `go.mod`; Swift (`extract.swift`) for `Package.swift`. `--language` chooses, and `--command` uses a program you already have, in any language |
 | `.agents/skills/projections/SKILL.md` | The skill a coding agent loads to build and verify a projection here, updated by every run of `init`. `--claude` adds it for Claude Code; [agent skills](agent-skills.md) says which agents read which directory |
+
+Each projection is a folder named for its ID; its rules, a custom comparator and
+a custom renderer go in it too (see
+[a projection's folder](../contracts/definitions.md#a-projections-folder)). A
+repository set up before this layout keeps `service-map.json` and its sibling
+files directly in `.github/projections/`, which still works for one release with
+a warning: `projections migrate` moves them into their folders.
 
 Out of the box, the starter maps your top-level directories so you can verify
 the whole loop before writing custom logic:
@@ -221,8 +228,18 @@ projection code to both sides:
 
 ```sh
 projections compare v1..v2 -p service-map --trust --definition-revision working-tree
-projections check -p service-map --trust
 ```
+
+While editing the definition, extractor, or comparator, run the checks that do
+not need a browser:
+
+```sh
+projections check -p service-map --trust --no-render
+```
+
+Run `projections check -p service-map --trust` before committing to include the
+renderer checks. When working on a renderer, use `--scenario working-tree` to
+check the current revision without running every saved scenario.
 
 Save any revision pairs worth revisiting in `.projections-bookmarks.json` (see
 [bookmarks](../runner/commands.md)), then run `projections bookmark run` to

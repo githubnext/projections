@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 51)
+  assert.equal(allChecks.length, 53)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -1560,24 +1560,143 @@ test('extraction-status presents the After alone and names status room it reserv
   assert.match(failing.details[1], /^At 390px/u)
 })
 
-test('card-insets passes equal insets and names a card with more room at its foot', async () => {
-  const insetDriver = cards => ({
-    load: async () => ({status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}),
+test('card-insets passes equal insets and names a card with more room at its foot, in the extraction and the diff', async () => {
+  const loaded = []
+  const insetDriver = (cards, comparisonModes = ['diff']) => ({
+    load: async (loadedSubject, {comparisonMode, width}) => {
+      loaded.push(`${loadedSubject.mode} ${comparisonMode ?? '-'} ${width ?? 'full'}`)
+      return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes}}
+    },
     measure: async call => (call === 'cardInsets' ? cards : undefined),
     sleep: () => Promise.resolve(),
   })
   const even = [{card: 'li.pk-entity-card[data-entity-id="a"]', top: 8, bottom: 8.5}]
   assert.equal((await runChecks(insetDriver(even), subject, {checks: ['card-insets']}))[0].status, 'pass')
+  // A comparison's cards are measured alone (its After) and in the diff, where a view's own notes appear.
+  assert.deepEqual(loaded.slice(-4), ['extraction - full', 'extraction - 390', 'comparison diff full', 'comparison diff 390'])
+  // A renderer without a diff is measured in its extraction alone.
+  loaded.length = 0
+  assert.equal((await runChecks(insetDriver(even, ['animated']), subject, {checks: ['card-insets']}))[0].status, 'pass')
+  assert.ok(loaded.every(entry => !entry.includes('diff')))
   const footed = [
     {card: 'li.pk-entity-card[data-entity-id="a"]', top: 8, bottom: 38},
     {card: 'li.pk-entity-card[data-entity-id="b"]', top: 8, bottom: 38},
   ]
   const [failing] = await runChecks(insetDriver(footed), subject, {checks: ['card-insets']})
   assert.equal(failing.status, 'fail')
-  assert.equal(failing.details.length, 2)
+  assert.equal(failing.details.length, 4)
   assert.match(
     failing.details[0],
-    /^At full width, li\.pk-entity-card\[data-entity-id="a"\]'s content is 8px below its top edge but 38px above its bottom: .* \(2 like it\)$/u,
+    /^At full width, li\.pk-entity-card\[data-entity-id="a"\]'s content is 8px below its top edge but 38px above its bottom .* \(2 like it\)$/u,
+  )
+  assert.match(failing.details[2], /^At full width in the diff, /u)
+})
+
+test('header-counts holds a counted header to the rows it lists in the diff and each pane, and skips without one', async () => {
+  const countDriver = headers => {
+    const loaded = []
+    return {
+      loaded,
+      load: async (_, options) => {
+        loaded.push(options.pane ?? options.comparisonMode ?? 'extraction')
+        return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff', 'side-by-side']}}
+      },
+      measure: async call => (call === 'headerCounts' ? headers(loaded.at(-1)) : undefined),
+      sleep: () => Promise.resolve(),
+    }
+  }
+  const section = (count, listed) => ({element: 'section.pk-group', title: 'Declarations', count, label: String(count), listed})
+  const matching = countDriver(() => [section(6, 6)])
+  assert.equal((await runChecks(matching, subject, {checks: ['header-counts']}))[0].status, 'pass')
+  assert.deepEqual(matching.loaded.slice(1), ['diff', 'before', 'after'])
+  // The diff lists both revisions' rows while the header counts After's.
+  const [failing] = await runChecks(
+    countDriver(where => [section(4, where === 'diff' ? 6 : 4)]),
+    subject,
+    {checks: ['header-counts']},
+  )
+  assert.equal(failing.status, 'fail')
+  assert.deepEqual(failing.details.length, 1)
+  assert.match(failing.details[0], /^In the diff, "Declarations" \(section\.pk-group\) counts 4 but visibly lists 6: /u)
+  const [mislabelled] = await runChecks(
+    countDriver(() => [{...section(6, 6), label: '4'}]),
+    subject,
+    {checks: ['header-counts']},
+  )
+  assert.match(mislabelled.details[0], /declares a count of 6 but its label reads "4"/u)
+  assert.equal(
+    (
+      await runChecks(
+        countDriver(() => []),
+        subject,
+        {checks: ['header-counts']},
+      )
+    )[0].status,
+    'skip',
+  )
+  // A renderer that counts nothing in the diff isn't loaded again for its panes.
+  const none = countDriver(() => [])
+  await runChecks(none, subject, {checks: ['header-counts']})
+  assert.deepEqual(none.loaded.slice(1), ['diff'])
+  // A list cut short reads "1 of 2", of the items it names, each one the documents have, its rows among them.
+  const cut = {...section(1, 1), label: '1 of 2', total: 2, source: ['a', 'b'], listedIds: ['a']}
+  assert.equal(
+    (
+      await runChecks(
+        countDriver(() => [cut]),
+        subject,
+        {checks: ['header-counts']},
+      )
+    )[0].status,
+    'pass',
+  )
+  const [wrong] = await runChecks(
+    countDriver(() => [{...cut, label: '1', total: 3, source: ['a', 'b', 'ghost'], listedIds: ['a', 'stray']}]),
+    subject,
+    {checks: ['header-counts']},
+  )
+  assert.equal(wrong.status, 'fail')
+  const details = wrong.details.join('\n')
+  assert.match(details, /neither document has: ghost/u)
+  assert.match(details, /not among the items it is cut from: stray/u)
+  assert.match(details, /declares a count of "1 of 3" but its label reads "1"/u)
+})
+
+test('scope-hidden fails an item drawn beyond the Changes scope that the renderer does not report, and passes once it does', async () => {
+  // b is unchanged, between two changes, a lone row a list keeps drawn; the Changes scope here shows only the changes.
+  const ids = ['a', 'b', 'c']
+  const comparison = {
+    mode: 'comparison',
+    before: extraction(['b']),
+    after: extraction(ids),
+    comparison: {
+      protocolVersion: 0,
+      changes: ['a', 'c'].map(id => ({id, collection: 'entities', before: [], after: [id], status: 'added', correspondence: 'exact'})),
+      steps: [{changes: ['a', 'c']}],
+    },
+  }
+  const scopeDriver = reported => {
+    const filters = []
+    return {
+      filters,
+      load: async (_, options) => {
+        filters.push(options.filter)
+        return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff'], changesScope: true}}
+      },
+      state: async () => ({status: 'ready', ...(reported ? {scopeContext: reported} : {})}),
+      measure: async call => (call === 'entities' ? ids : undefined),
+      sleep: () => Promise.resolve(),
+    }
+  }
+  const silent = scopeDriver(undefined)
+  const [failing] = await runChecks(silent, comparison, {checks: ['scope-hidden']})
+  assert.equal(failing.status, 'fail')
+  assert.match(failing.details[0], /^In the diff, in the Changes scope, the renderer draws 1 item .* hidden: b\./u)
+  assert.equal(silent.filters.at(-1).changesOnly, true)
+  assert.equal((await runChecks(scopeDriver(['b']), comparison, {checks: ['scope-hidden']}))[0].status, 'pass')
+  assert.equal(
+    (await runChecks(scopeDriver(undefined), {mode: 'extraction', extraction: subject.after}, {checks: ['scope-hidden']}))[0].status,
+    'skip',
   )
 })
 
@@ -1600,6 +1719,43 @@ test('a measurement the renderer document never answers leaves its check inconcl
   const [another] = await runChecks({...driver, measure: () => Promise.reject(copied)}, subject, {checks: ['stage-overflow']})
   assert.equal(another.status, 'inconclusive')
   assert.deepEqual(events, ['loaded number', 'start stage-overflow'])
+})
+
+test('neutral-endpoints lists a unit drawn in a form both revisions share as exempt, with its reason, and fails any other', async () => {
+  const sample = (paint, unionForm) => ({
+    key: 'b',
+    id: 'b',
+    box: [0, 0, 10, 10],
+    opacity: 1,
+    paint,
+    text: 'b',
+    parts: [],
+    categories: {},
+    ...(unionForm ? {unionForm} : {}),
+  })
+  // The comparison draws b taller at its endpoints than an unchanged comparison does.
+  const endpointDriver = unionForm => {
+    let unchanged = false
+    return {
+      async load(loaded) {
+        unchanged = loaded.comparison !== subject.comparison
+        return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['animated']}}
+      },
+      async compare() {
+        return {protocolVersion: 0, changes: [], steps: []}
+      },
+      async measure(call) {
+        return call === 'samples' ? [sample(unchanged ? 'rect:short' : 'rect:tall', unionForm)] : undefined
+      },
+      sleep: () => Promise.resolve(),
+    }
+  }
+  const [exempt] = await runChecks(endpointDriver('rows of both revisions'), subject, {checks: ['neutral-endpoints']})
+  assert.equal(exempt.status, 'pass', exempt.details.join('\n'))
+  assert.match(exempt.details[0], /^Exempt \(union form: rows of both revisions\) "b" at Before \(progress 0\): /u)
+  const [emphasized] = await runChecks(endpointDriver(undefined), subject, {checks: ['neutral-endpoints']})
+  assert.equal(emphasized.status, 'fail')
+  assert.match(emphasized.details[0], /"b" is emphasized/u)
 })
 
 test("a built-in renderer's own craft isn't checked against a definition, unless the run names it", () => {
@@ -1659,4 +1815,36 @@ test('stage-frame names an edge around the stage, a nested scroller and a tall i
   assert.equal(selected.status, 'fail')
   assert.equal(selected.details.length, 1)
   assert.match(selected.details[0], /^With "card:a" selected, body .* draws an edge along both sides of the frame/u)
+})
+
+test('ring probes measure each state and settle once after clearing the final selection', async () => {
+  const {driver} = fakeDriver(['diff'], {drawn: ['a'], capabilities: {hover: true}})
+  const calls = []
+  const measure = driver.measure
+  let hovered
+  driver.hover = id => {
+    hovered = id
+    calls.push(['hover', id])
+  }
+  driver.select = id => calls.push(['select', id])
+  driver.measure = async (call, args) => {
+    if (call === 'hovered') return [hovered]
+    if (['ringNeutral', 'rings', 'ringFocus', 'settle'].includes(call)) calls.push([call, args])
+    return measure(call, args)
+  }
+
+  const [result] = await runChecks(driver, subject, {checks: ['rings']})
+  assert.equal(result.status, 'pass')
+  assert.deepEqual(calls, [
+    ['ringNeutral', 'a'],
+    ['hover', 'a'],
+    ['rings', {id: 'a', state: 'hover'}],
+    ['hover', null],
+    ['ringFocus', 'a'],
+    ['ringNeutral', 'a'],
+    ['select', 'a'],
+    ['rings', {id: 'a', state: 'selected'}],
+    ['select', null],
+    ['settle', undefined],
+  ])
 })

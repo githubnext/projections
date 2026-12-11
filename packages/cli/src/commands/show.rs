@@ -11,7 +11,7 @@ use anyhow::{Context, Result, bail};
 use clap::Args;
 use serde_json::{Value, json};
 
-use super::image::{Png, draw, draw_with, ready_to_draw, renderer_revision};
+use super::image::{Drawn, Png, draw, draw_with, ready_to_draw, renderer_revision};
 use super::{Definition, Execution, batch_failed, install_cancellation, install_cancellation_for, output, present, reported, write_sarif};
 use crate::{
     artifact, help_text, render,
@@ -269,14 +269,16 @@ async fn present_and_draw(
     png: &Png,
     text: impl FnOnce(&Value) -> String,
     notices: &[String],
-    draw: impl AsyncFnOnce(Value) -> Result<()>,
+    draw: impl AsyncFnOnce(Value) -> Result<Drawn>,
 ) -> Result<()> {
+    // The document is out whatever the image came to; an incomplete one fails the command after it (`Drawn::outcome`).
     if png.draws() && format.json && format.output.is_none() {
-        draw(document.clone()).await?;
-        return present(&document, format, || text(&document), notices);
+        let drawn = draw(document.clone()).await?;
+        present(&document, format, || text(&document), notices)?;
+        return drawn.outcome();
     }
     present(&document, format, || text(&document), notices)?;
-    draw(document).await
+    draw(document).await?.outcome()
 }
 
 pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
@@ -318,6 +320,7 @@ pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
     if let Some(notice) = candidate {
         compared.notices.insert(0, notice);
         artifact::set_notices(&mut compared.document, &compared.notices);
+        compared.notices = artifact::notices(&compared.document);
     }
     let notices = compared.notices;
     present_and_draw(
@@ -378,6 +381,8 @@ async fn compare_saved(directory: &Path, args: &Compare, before_file: &Path) -> 
     let mut notices = artifact::notices(&value);
     notices.insert(0, format!("Compared saved extractions: before is {was}, after is {now}."));
     artifact::set_notices(&mut value, &notices);
+    // Its attribution notices, as `compare <range>` says them beside a JSON document; the rest name the files.
+    let said = artifact::ordered_notices(&value, &[], artifact::MAX_NOTICES);
     let cancel = Arc::new(AtomicBool::new(false));
     install_cancellation_for(cancel.clone())?;
     present_and_draw(
@@ -385,7 +390,7 @@ async fn compare_saved(directory: &Path, args: &Compare, before_file: &Path) -> 
         &args.format,
         &args.png,
         |value| render::comparison_of(value, &[], Some((&was, &now))),
-        &[],
+        &said,
         async |value| draw(&args.png, value, &runner, DefinitionSource::Base, cancel).await,
     )
     .await

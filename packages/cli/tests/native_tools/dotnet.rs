@@ -473,34 +473,65 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
         .iter()
         .filter(|node| node["kind"] == "registration")
         .collect();
-    assert_eq!(registrations.len(), 12);
+    assert_eq!(registrations.len(), 19);
+    let registration_ids: Vec<_> = registrations.iter().filter_map(|node| node["id"].as_str()).collect();
+    assert!(
+        registration_ids
+            .iter()
+            .any(|id| id.ends_with(":unkeyed:registration:Fixture:Fixture.OtherMessage#2")),
+        "a registration is identified by its binding, and a binding registered again by its occurrence: {registration_ids:?}"
+    );
+    for closed in ["Fixture.Message", "Fixture.OtherMessage"] {
+        assert!(
+            registration_ids
+                .iter()
+                .any(|id| id.contains(":registration:factory:") && id.contains(&format!("::Build<Fixture:{closed}>("))),
+            "a closed generic factory is identified by its type arguments: {registration_ids:?}"
+        );
+    }
     assert_eq!(
         registrations
             .iter()
             .filter(|node| node["data"]["registrationKind"] == "factory")
             .count(),
-        2
+        4
     );
     assert_eq!(
         registrations
             .iter()
             .filter(|node| node["data"]["keyed"].as_bool().unwrap_or(false) || node["data"]["keyed"].is_string())
             .count(),
-        5
+        9
     );
-    let routes: Vec<_> = items(&di, "entities")
+    let services: Vec<_> = items(&di, "entities").iter().filter(|node| node["kind"] == "service").collect();
+    let routes: Vec<_> = services
         .iter()
-        .filter(|node| node["kind"] == "service")
-        .filter_map(|node| node["data"]["key"].as_str())
-        .filter(|key| key.starts_with("Fixture:Fixture.Route"))
+        .filter_map(|node| node["id"].as_str())
+        .filter(|id| id.contains(":Fixture:Fixture.Route{"))
         .collect();
     assert!(
-        routes.contains(
-            &r#"Fixture:Fixture.Route{"Instance":"System.Private.CoreLib:System.String:primary","Name":"System.Private.CoreLib:System.String:orders"}"#
-        ),
+        routes.iter().any(|id| id.ends_with(
+            r#":Fixture:Fixture.Route{"Instance":"System.Private.CoreLib:System.String:primary","Name":"System.Private.CoreLib:System.String:orders"}"#
+        )),
         "a record key is identified by its fields: {routes:?}"
     );
     assert_eq!(routes.len(), 3, "unequal keys never share an identity: {routes:?}");
+    let keys: Vec<_> = services.iter().filter_map(|node| node["data"]["key"].as_str()).collect();
+    assert!(keys.contains(&r#""blue""#), "a string key reads as C# writes it: {keys:?}");
+    assert!(
+        keys.contains(&r#"Route { Instance = "primary", Name = "orders" }"#),
+        "a record key reads as C# writes it, field by field: {keys:?}"
+    );
+    assert!(keys.contains(&r"'\n'"), "a character key is escaped as C# writes it: {keys:?}");
+    assert!(keys.contains(&"42L"), "a number key keeps its type's suffix: {keys:?}");
+    assert!(
+        keys.contains(&"typeof(List<int>[])"),
+        "a type key keeps its generic arguments and array rank: {keys:?}"
+    );
+    assert!(
+        keys.contains(&"typeof(Dictionary<string, int>.KeyCollection)"),
+        "a nested type key names the type that declares it, with its own arguments: {keys:?}"
+    );
     assert_eq!(
         di["metadata"]["unidentifiedKeyedRegistrations"],
         json!([
@@ -592,6 +623,22 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
         relationships("added")
     );
     assert!(modified_entities(&insertion, &audit).is_empty());
+    let inserted = collect("dotnet-di", json!({"factoryMethod":"Services","variant":"inserted"})).unwrap();
+    let registration = compare(&di, &inserted);
+    assert!(
+        modified_entities(&registration, &inserted).is_empty(),
+        "a registration inserted in the middle shifts no other registration's identity"
+    );
+    assert_eq!(
+        registration["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|change| change["collection"] == "entities" && change["status"] == "added")
+            .count(),
+        2,
+        "the inserted registration and its implementation are the only entities added"
+    );
     let asynchronous = collect("dotnet-di", json!({"factoryMethod":"AsyncServices"})).unwrap();
     assert_eq!(canonical(&di), canonical(&asynchronous));
     let parameterless = collect("dotnet-di", json!({"factoryMethod":"ParameterlessServices"})).unwrap();

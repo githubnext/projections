@@ -4,7 +4,6 @@ import {
   cardBorderOutset,
   emphasisInset,
   classifyChange,
-  contentStart,
   describeChange,
   textPill,
   type ScrollStart,
@@ -39,6 +38,7 @@ import {
   advance,
   useDiPadding,
   CapNotice,
+  emptyMessage,
   halfWidth,
   headerHeight,
   kindBaseline,
@@ -54,11 +54,17 @@ import {
   truncate,
   unitDescription,
 } from './card.js'
-import {DiffView, unitStatusParts} from './diff.js'
+import {DiffView} from './diff.js'
+import {transitionStatusParts} from './transition-status.js'
 import {LifetimePill, useTextAdvances} from './lifetime-pill.js'
-import {unitFacets} from './facets.js'
 import {transitionDrawn} from './drawn.js'
+import {FoldCards, ModuleFrames} from './module-cards.js'
+import {transitionFraming, transitionStart} from './transition-framing.js'
+import {frameRouting} from './module-frames.js'
+import {useOpenModules} from './open-modules.js'
+import {ListingCard} from './listing-card.js'
 import type {accepts} from './accepts.js'
+import {emptyStage} from './constants.js'
 
 export {diLegend} from './card.js'
 export {diUnitLimit} from './constants.js'
@@ -159,7 +165,7 @@ function Crossfade({
   )
 }
 
-function Card({
+function OneRegistrationCard({
   frame,
   height,
   emphasis,
@@ -189,8 +195,8 @@ function Card({
   const besideName = (most: number) =>
     Math.max(6, Math.min(most, Math.floor((rightX - textX - textGap - longest * advance.implementation) / advance.key)))
   const key = unit.key ? truncate(unit.key, besideName(10)) : undefined
-  const named = !key && unit.registrations <= 1 && unit.note ? truncate(unit.note, besideName(16)) : undefined
-  const note = key ? `key ${key}` : unit.registrations > 1 ? `×${unit.registrations}` : (named ?? '')
+  const named = !key && unit.note ? truncate(unit.note, besideName(16)) : undefined
+  const note = key ? `key ${key}` : (named ?? '')
   const lifetimes = sides.map(side => lifetimeLabelOf(side, side.lifetime)) as [string, string]
   const widest = lifetimes[0].length >= lifetimes[1].length ? lifetimes[0] : lifetimes[1]
   const selectedPart = (id?: string) => !!id && id === selectedId
@@ -228,8 +234,7 @@ function Card({
     ? advanceOf(lifetimes[0]) + (advanceOf(lifetimes[1]) - advanceOf(lifetimes[0])) * frame.local
     : advanceOf(lifetimes[frame.local <= 0 ? 0 : 1])
   // A modified card says what changed about it, as its diff card does: "Lifetime changed".
-  const status =
-    frame.before && frame.after ? unitStatusParts({...frame, facets: unitFacets(frame.before, frame.after), dependencies: []}) : undefined
+  const status = transitionStatusParts(frame)
   return (
     <g
       transform={`translate(${frame.x} ${frame.y})`}
@@ -244,9 +249,6 @@ function Card({
           <rect className="di-card-clip" x={-halfWidth} y={top} width={diMetrics.width} height={height} rx={cardCornerRadius} />
         </clipPath>
       </defs>
-      {unit.registrations > 1 && (
-        <rect className="di-card-stack" x={-halfWidth + 6} y={top + 6} width={diMetrics.width} height={height} rx={cardCornerRadius} />
-      )}
       <rect
         className="di-card-surface"
         data-projections-edge=""
@@ -377,6 +379,14 @@ function Card({
   )
 }
 
+/** A transition card: one that lists its registrations (`ListingCard`), or a one-registration card. */
+function Card(props: Parameters<typeof OneRegistrationCard>[0] & {emphasize: RendererProps<typeof accepts>['emphasis']}) {
+  const {frame} = props
+  // A modified card says what changed in its rows, as its diff card does: "Registration added".
+  const status = transitionStatusParts(frame)
+  return frame.listing ? <ListingCard {...props} listing={frame.listing} status={status} /> : <OneRegistrationCard {...props} />
+}
+
 /**
  * The composition: a static union of both revisions in diff mode (see
  * `DiffView`), otherwise the transition at the host's progress.
@@ -397,7 +407,11 @@ function TransitionView({
   reportLegend,
   onAction,
 }: RendererProps<typeof accepts>) {
-  const transition = useMemo(() => createDiTransition(model, schedule, diCardHeight(comparing)), [model, schedule, comparing])
+  const scroller = useRef<HTMLDivElement>(null)
+  // Opening or folding a module keeps the view on it: its scale holds and its control stays in place.
+  const modules = useOpenModules(model, scroller)
+  const {open, openFold, foldAgain} = modules
+  const transition = useMemo(() => createDiTransition(model, schedule, diCardHeight(comparing), open), [model, schedule, comparing, open])
   const legend = useMemo(
     () => diLegend(transition.runtimeResolution, transition.aliases),
     [transition.runtimeResolution, transition.aliases],
@@ -409,23 +423,25 @@ function TransitionView({
   // revision shows: a route never changes while scrubbing and never crosses a
   // card that fades in later. Both revisions also reserve ports, so a lone
   // arrow keeps its centered attachment whichever stage is showing.
-  const scroller = useRef<HTMLDivElement>(null)
   // Arrowheads stop on the outer edge of their target card's border.
   const borders = useBorderWidths(scroller)
   const outset = cardBorderOutset(borders)
-  const routes = useMemo(
+  // Framing covers both endpoints, so the composition never zooms nor its modules' frames resize while scrubbing.
+  const {frames, bounds} = useMemo(() => transitionFraming(transition, open), [transition, open])
+  // Arrows keep out of the frames of modules they neither leave nor reach.
+  const boxes = useMemo(
     () =>
-      routeLinks(
-        new Map(
-          transition.endpoints.units.map(unit => [
-            unit.id,
-            {x: unit.x - halfWidth, y: unit.y - transition.height / 2, width: diMetrics.width, height: transition.height},
-          ]),
-        ),
-        transition.endpoints.links,
-        outset,
+      new Map(
+        transition.endpoints.units.map(unit => [
+          unit.id,
+          {x: unit.x - unit.width / 2, y: unit.y - transition.height / 2, width: unit.width, height: unit.height},
+        ]),
       ),
-    [transition, outset],
+    [transition],
+  )
+  const routes = useMemo(
+    () => routeLinks(boxes, transition.endpoints.links, outset, ...frameRouting(frames, transition.groups, boxes)),
+    [boxes, transition, outset, frames],
   )
   // At most `diUnitLimit` units, chosen before the layout (`diCap`).
   const units = frame.units
@@ -439,17 +455,6 @@ function TransitionView({
     frame.units.filter(unit => selectedId !== null && unitParts(unit.unit).includes(selectedId)).map(unit => unit.id),
   )
 
-  // Framing covers both endpoints, so the composition never zooms while scrubbing.
-  const bounds = useMemo(() => {
-    const points = transition.endpoints.units
-    if (!points.length) return {x: 0, y: 0, width: 960, height: 420}
-    const xs = points.map(unit => unit.x)
-    const ys = points.map(unit => unit.y)
-    const x = Math.min(...xs) - halfWidth - 28
-    const y = Math.min(...ys) - transition.height / 2 - 28
-    return {x, y, width: Math.max(...xs) + halfWidth + 28 - x, height: Math.max(...ys) + transition.height / 2 + 28 - y}
-  }, [transition])
-
   // Fills the frame and opens with the whole composition fitted, centred and never magnified, unless that would draw
   // its text below the kit's opening floor: then it opens at the floor, on its root, and scrolls. Zoom enlarges it,
   // keeping the middle (the spine) in view. Both endpoints share the framing and the floor.
@@ -457,7 +462,12 @@ function TransitionView({
   const padding = useCoveredPadding(scroller, bounds, useDiPadding())
   // Zoomed in, a content-sized stage grows to the drawn scale (see `FitOptions.drawnScale`).
   const [drawnScale, setDrawnScale] = useState(0)
-  const fit = useFitScale(scroller, bounds, {padding, floor, drawnScale})
+  // With nothing registered at either end there is no composition to zoom or open at the text floor: the stage fits
+  // its message instead, unscaled and unzoomed, so a content-sized frame takes the message's height, and stays mounted
+  // for what comes next.
+  const composed = transition.endpoints.units.length > 0
+  const fitting = composed ? {floor, drawnScale} : {floor: 0, drawnScale: 0}
+  const fit = useFitScale(scroller, composed ? bounds : emptyStage, {padding, ...fitting})
   // The padding as drawn (more under a cover once it scrolls): the opening view is placed in it.
   const drawnPadding = useScrolledPadding(padding, drawnScale, fit.scale, {content: bounds.height, view: fit.height})
   // The composition hangs from its root, centred at the top: a view that opens at the text floor opens there, on the
@@ -467,22 +477,11 @@ function TransitionView({
     drawn.current = units
   })
   const start = useMemo(
-    (): ScrollStart => view =>
-      contentStart(
-        drawn.current.map(unit => ({
-          x: unit.x - halfWidth,
-          y: unit.y - transition.height / 2,
-          width: diMetrics.width,
-          height: transition.height,
-        })),
-        bounds,
-        drawnPadding,
-        12,
-        'centre',
-      )(view),
-    [bounds, transition, drawnPadding],
+    (): ScrollStart => view => transitionStart(drawn.current, transition, frames, bounds, drawnPadding)(view),
+    [bounds, transition, drawnPadding, frames],
   )
-  const {zoom, scale} = useStageZoom(scroller, onAction, fit.scale, {floor, start})
+  const {zoom, scale} = useStageZoom(scroller, onAction, fit.scale, {floor, start, ...(modules.hold ? {hold: modules.hold} : {})})
+  modules.usePlace(scale)
   if (drawnScale !== scale) setDrawnScale(scale)
 
   return (
@@ -496,10 +495,10 @@ function TransitionView({
         role="region"
         aria-label="Scrollable dependency composition"
         tabIndex={0}
-        data-zoom={zoom}
+        data-zoom={composed ? zoom : undefined}
       >
         {!units.length ? (
-          <EmptyDomain title="No registrations at this point">Move the transition to see the container.</EmptyDomain>
+          <EmptyDomain title={emptyMessage(composed, comparing).title}>{emptyMessage(composed, comparing).text}</EmptyDomain>
         ) : (
           <svg
             className="di-canvas"
@@ -509,19 +508,24 @@ function TransitionView({
             data-scale={scale}
             style={{width: bounds.width * scale, height: bounds.height * scale, visibility: scale ? undefined : 'hidden'}}
           >
-            {units.map((unit, index) => (
-              <Card
-                key={unit.id}
-                frame={unit}
-                height={transition.height}
-                selectedId={selectedId}
-                onSelect={onSelect}
-                clipId={`${markerId}-card-${index}`}
-                inset={emphasisInset(borders)}
-                tintInset={emphasisInset(borders) + borders.strong / 2}
-                emphasis={emphasize(unit, transition.stepRow(unit.id))}
-              />
-            ))}
+            <ModuleFrames frames={frames} onFold={foldAgain} />
+            <FoldCards units={units} folds={transition.folds} open={open} top={unit => unit.y - transition.height / 2} onOpen={openFold} />
+            {units
+              .filter(unit => !transition.folds.has(unit.id))
+              .map((unit, index) => (
+                <Card
+                  key={unit.id}
+                  frame={unit}
+                  height={transition.height}
+                  selectedId={selectedId}
+                  onSelect={onSelect}
+                  clipId={`${markerId}-card-${index}`}
+                  inset={emphasisInset(borders)}
+                  tintInset={emphasisInset(borders) + borders.strong / 2}
+                  emphasis={emphasize(unit, transition.stepRow(unit.id))}
+                  emphasize={emphasize}
+                />
+              ))}
             {links.map(link => (
               <LinkView
                 key={link.key}

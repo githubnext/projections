@@ -1,11 +1,11 @@
 // A job card: its kind above its name, a line that sums it up (its runs, its policy, its timeout), its facts in one
 // list whose names share a column (what it calls, runs on, its steps, what every run shares, how each run is named,
-// its condition, environment, container and services), then its matrix's runs.
+// its condition, whether it continues on error, environment, container and services), then its matrix's runs.
 import type {ReactNode} from 'react'
-import {classifyChange, isChanged} from '@githubnext/projections-renderer-kit'
+import {classifyChange, isChanged, isDrawn} from '@githubnext/projections-renderer-kit'
 import {EntityCard, Facts as FactList} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
-import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {contextAttribute, identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {entries, hasExpression, jobData, revision, shortRef, type JobData} from './model.js'
 import {matrixView, type MatrixView} from './grid.js'
 import {runnerKey} from './runs.js'
@@ -149,6 +149,7 @@ function Facts({
         <Template text={text} />
       ))}
       {single('If', job => job.condition, spelled)}
+      {single('Continue on error', job => job.continueOnError, spelled)}
       {single('Environment', job => job.environment, spelled)}
       {single('Container', job => job.container, spelled)}
       {list('Services', serviceItems)}
@@ -166,7 +167,24 @@ function jobKey(id: string): string {
   }
 }
 
-const kind = (job: JobData) => (job.uses !== undefined ? 'Reusable workflow' : job.matrix ? 'Matrix job' : 'Job')
+/**
+ * The needs of a job the Changes scope draws no card for, counted rather than drawn (`hiddenNeeds`): a note about the
+ * view around the card (`contextAttribute`), not the job's change, so it reads the same at either end of a comparison.
+ */
+function HiddenNeeds({count}: {count: number | undefined}) {
+  if (count === undefined || count === 0) return null
+  return (
+    <p className="gha-note gha-hidden-needs" {...{[contextAttribute]: ''}}>
+      + {plural(count, 'more need', 'more needs')}, jobs not shown
+    </p>
+  )
+}
+
+/** What a job is: a call to a reusable workflow, a matrix of runs, or a job. */
+function kind(job: JobData): string {
+  if (job.uses !== undefined) return 'Reusable workflow'
+  return job.matrix ? 'Matrix job' : 'Job'
+}
 
 /** One job: its kind and name, what sums it up, its facts, and its matrix's runs. */
 export function JobCard({row, frame}: {row: EntityChange<Entity>; frame: Frame}) {
@@ -204,10 +222,11 @@ export function JobCard({row, frame}: {row: EntityChange<Entity>; frame: Frame})
       {...(frame.comparing && (frame.side !== 'diff' || isChanged(row)) ? {change: row, emphasis: strength} : {})}
       {...(mark ? {mark} : {})}
       // A modified job says what changed inside it; while it shows, the card stays neutral so change colors never nest.
-      holdsChanges={changed && row.status === 'modified' && (frame.side === 'diff' || strength > 0.01)}
+      holdsChanges={changed && row.status === 'modified' && (frame.side === 'diff' || isDrawn(strength))}
       joinsChanges={frame.joined?.has(row.id)}
     >
       <Facts before={before} after={after} view={view} frame={frame} strength={marked} />
+      <HiddenNeeds count={frame.hiddenNeeds?.get(row.id)} />
       {view?.kind === 'grid' && <Runs view={view} frame={frame} job={key} />}
     </EntityCard>
   )

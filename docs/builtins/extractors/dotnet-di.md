@@ -80,7 +80,8 @@ project:
 
 Each `ServiceDescriptor` becomes a `service` (its type and key), a
 `registration` (its lifetime, its position among registrations for that service,
-and whether it is backed by a type, factory, or instance), and an
+and whether it is backed by a type, factory, or instance; a factory's `factory`
+names it as C# does, `Setup.Create<Order>` or `lambda in Setup.AddCore`), and an
 `implementation` (the concrete type it constructs). Constructor dependencies are
 recorded as `dependsOn` relationships from each implementation to the services
 it injects, computed using the container's own rule (the greediest public
@@ -90,7 +91,10 @@ adding a constructor parameter adds one dependency rather than changing every
 later one. `IEnumerable<T>` parameters, open generics, and `[FromKeyedServices]`
 resolve the same way the container resolves them. The snapshot is complete and
 includes host and framework registrations. Entity IDs use the assembly and full
-type name, so renaming or moving a class appears as a removal and an addition.
+type name, so renaming or moving a class appears as a removal and an addition. A
+keyed service's ID holds its key's identity, and its `key` the key as C# writes
+it: `"paypal"`, `PaymentKind.Card`, `typeof(Gateway)` or
+`Route { Name = "orders" }`.
 
 ## Options
 
@@ -122,18 +126,23 @@ dotted for transient—and arrows trace constructor dependencies:
   card while leaving downstream dependents untouched.
 - **Added, removed, or rewired dependencies** are listed right on the card by
   target (`− IPricing + IPriceCalculator`).
-- **Multiple registrations** for the same service stack with a `×n` badge, where
-  the last registration is the one resolved for single injections.
+- **Multiple registrations** for the same service are listed in order on its
+  card, each with its own change. The last, which a single injection resolves,
+  says `For single injection`; when a constructed service injects them all (an
+  `IEnumerable<T>` parameter), the card says so under its heading
+  (`All injected by GenericWebHostService`). A consumer the extractor doesn't
+  construct (such as the options pipeline's open generic `OptionsFactory<T>`)
+  isn't recorded. Appending a registration (such as another
+  `IConfigureOptions<T>`) adds a row rather than reading as a swap.
 
 The summary bar tallies the container composition
 (`10 services +2 −1 · 11 registrations +2 −1 ~1 · 11 implementations +2 −1 · 10 dependencies +3 −2`)
 and highlights what changed on cards present in both revisions—such as
-`1 lifetime changed` or shifts in implementations, service types, and
-registration counts. Clicking any count filters the graph to those cards.
-Comparisons open in Diff mode and also support Side by side, Animated, and Swipe
-views. The graph fits the frame automatically unless text would shrink below 8
-px, in which case large containers open at a readable size near the root with
-pan and zoom controls.
+`1 lifetime changed` or shifts in implementations and service types. Clicking
+any count filters the graph to those cards. Comparisons open in Diff mode and
+also support Side by side, Animated, and Swipe views. The graph fits the frame
+automatically unless text would shrink below 8 px, in which case large
+containers open at a readable size near the root with pan and zoom controls.
 
 ## Start from this definition
 
@@ -174,8 +183,12 @@ pan and zoom controls.
   custom object keys fail extraction.
 - Pre-built hosts (`BuildWebHost`) cannot be intercepted—use a factory adapter
   instead. Decorators and interception proxies are not modeled.
-- Compiler-generated lambda names shift when lambdas are reordered, so prefer
-  named factory methods if diff stability matters.
+- A lambda factory is identified by the member that registers it and its
+  occurrence there for its service (`lambda in Setup.AddCore`, then
+  `lambda in Setup.AddCore #2`), never by the names its compiler makes up, so
+  recompiling unchanged code changes nothing. Inserting a lambda for the same
+  service before another in the same member still renumbers the later one;
+  prefer named factory methods where that matters.
 - Startup code runs once per revision. With minimal hosting, anything your entry
   point runs before building the host (such as opening a database connection)
   will execute during extraction.

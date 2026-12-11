@@ -298,12 +298,12 @@ step's motion (0 for unchanged rows), which you can use for label crossfades and
 before/after selection.
 
 Renderers with custom layouts get the same choreography from
-`createStagedTimeline(model, schedule, {include})`. It exposes `stages` (active
-and settled rows after each step), `at(progress) → {from, to, mix}`,
-`presence(id, progress)`, `local(id, progress)`,
-`rowPresence(id, progress) → {size, opacity}` (fading out before collapsing on
-removal, opening before fading in on addition), `version(row, stage)`, and
-`relationships(stage)`.
+`createStagedTimeline(model, schedule, {include, parts})` (`parts`: per step,
+`{adds?, removes?}` for drawn rows that aren't entities, so they wait for room).
+It exposes `stages`, `at(progress) → {from, to, mix}`, `presence(id, progress)`,
+`local(id, progress)`, `rowPresence(id, progress) → {size, opacity}` (fading out
+before collapsing on removal, opening before fading in on addition),
+`version(row, stage)`, and `relationships(stage)`.
 
 For easing and sub-window timing, the kit exports `stepWindows`, `moveEasing`,
 `ease`, `easeWithin`, `smootherstep`, `smoothstep`, `settle`, `fadeIn`,
@@ -359,20 +359,20 @@ Building a solid diff mode takes seven steps:
    the union plain. Always pair color with words (an accessible name, status
    footer, or `sr-only` text). Style removed relationships as dashed in the
    removed hue and added ones in the added hue (`edgePaint`).
-5. **Show inline field diffs verbatim.**
+5. **Show every changed field verbatim, never only `Modified`.**
    - `ValueChange({before, after, layout})` shows a changed attribute: the old
      value struck through, then the new one, as `stacked` or `inline` pills or
      as text. Long strings are cut at a word from where they differ, whole in
-     the tooltip; two lists show the members gained and lost. `SvgValueChange`
-     is the SVG equivalent; `changes-shown` fails an item only marked modified.
+     the tooltip; two lists show the members gained and lost (`SvgValueChange`
+     in SVG; `changes-shown` fails an item only marked modified).
    - `ChangePills({items, label, onSelect?, selectedId?})` renders changed list
      items as `+` / `−` / `~` chips (`Chip`), worded, beside plain unchanged
      ones. Pills with an `entityId` are selectable parts.
    - `fieldChanges(before, after, {fields})` and
-     `fieldLines(row, {fields, exclude, object})` extract differing fields
-     (`formatValue` formats values as extracted; `sameValue` compares
-     structurally). With `object`, diffs drill down to changed leaves
-     (`leafChanges`: `properties.hardwareProfile.vmSize`,
+     `fieldLines(row, {fields, exclude, object})` extract differing fields,
+     those you don't usually list too (`formatValue` formats values as
+     extracted; `sameValue` compares structurally). With `object`, diffs drill
+     down to changed leaves (`leafChanges`: `properties.hardwareProfile.vmSize`,
      `ingress[0].from_port`) instead of printing whole objects twice.
    - Wrap long values instead of truncating them: `wrapText(text, chars)` and,
      in HTML, `BreakableText` break only between words (`textBreaks`), and cut a

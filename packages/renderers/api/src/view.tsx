@@ -1,8 +1,20 @@
-import {useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode} from 'react'
+import {useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, stripeAttribute, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererControl, RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
-import {changeMark, foldList, isChanged, listCap, statusParts, type ChangesScope, type Folded} from '@githubnext/projections-renderer-kit'
+import {
+  changeMark,
+  type ChangesScope,
+  type Folded,
+  foldList,
+  isAnnounced,
+  isChanged,
+  isDrawn,
+  keptBeyondScope,
+  listCap,
+  listedMark,
+  statusParts,
+} from '@githubnext/projections-renderer-kit'
 import {
   BreakableText,
   ChangeFooter,
@@ -14,16 +26,23 @@ import {
   Prose,
   type RendererProps,
   useDrawnItem,
+  useScopeKept,
   useSelectControl,
 } from '@githubnext/projections-renderer-kit/react'
 import {comparisonNames, comparisonRows, compactRows, declarationLimit, declarationNoun, limitEntries, revisionRows} from './model.js'
 import {apiSection, declarationSections, rowSection, sectionOrder, type SectionId} from './sections.js'
+import {sectionCount} from './section-count.js'
+import {sharedRoutePrefix} from './routes.js'
+import {rowNames, type Names} from './row-names.js'
 import {breakingFirst, compatibilityOf, reasonText, type Compatibility} from './compatibility.js'
 import type {Side} from './signature.js'
 import {CompatibilityFooter, CompatibilityNotices} from './compatibility-view.js'
 import {Attributes} from './attributes-view.js'
 import {DataChanges, DiffSignature, RevisionSignature} from './signature-view.js'
 import type {accepts} from './accepts.js'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
+import {useNameCuts} from './name-fit.js'
+import {DeclarationName} from './name-view.js'
 
 /** Offered when the comparison is classified: list only its breaking changes. */
 export const apiControls = [
@@ -35,6 +54,17 @@ export const apiControls = [
     default: false,
   },
 ] as const satisfies RendererControl[]
+
+/** A section's title, with the path prefix its routes share when its compact rows leave it out: `Routes under /api`. */
+function sectionTitle(title: string, prefix: string | undefined): ReactNode {
+  if (prefix === undefined) return title
+  // The group gives a text title its tooltip; this one gives its own, so a prefix the band cuts stays readable.
+  return (
+    <span title={`${title} under ${prefix}`}>
+      {title} under <Identifier>{prefix}</Identifier>
+    </span>
+  )
+}
 
 /** The declaration's qualified name, when it says more than its label: `old → new` when it changed. */
 function Identity({ids, labels}: {ids: string[]; labels: string[]}) {
@@ -73,6 +103,8 @@ function Declaration({
   compatibility,
   diff,
   names,
+  compactNames,
+  routePrefix,
   compact,
   side,
   children,
@@ -87,8 +119,15 @@ function Declaration({
   compatibility: Compatibility | undefined
   diff: boolean
   /** Qualified names of each revision's declarations, by ID. */
-  names: {before: ReadonlyMap<string, string>; after: ReadonlyMap<string, string>}
-  /** In a compact list a nested declaration is named by its qualified name alone, on one line. */
+  names: Names
+  /** Each revision's names as a compact list writes them: from a declaration's package down (`comparisonNames`). */
+  compactNames: Names
+  /** The path prefix its section shows once, which a compact route's name leaves out (`sharedRoutePrefix`). */
+  routePrefix: string | undefined
+  /**
+   * In a compact list a nested declaration is named by its qualified name alone, on one line, from its package down
+   * and cut at its start when it doesn't fit, its whole name in the tooltip.
+   */
   compact: boolean
   /** The revision a pane shows, whose names it uses; none in the diff. */
   side?: Side | undefined
@@ -100,15 +139,13 @@ function Declaration({
   const classified = compatibility?.changes.get(row.id)
   const relabelled = previous && previous.label !== entity.label
   const shown = previous ? [previous, entity] : [entity]
-  const nameOf = (item: Entity) => (side ? names[side].get(item.id) : (names.after.get(item.id) ?? names.before.get(item.id))) ?? item.id
-  const ids = previous ? [names.before.get(previous.id) ?? previous.id, names.after.get(entity.id) ?? entity.id] : [nameOf(entity)]
-  // Its qualified name in place of its label, when it names the declaration in both revisions alike.
-  const qualified = compact && !relabelled && ids.every(id => id === ids[0]) ? ids[0] : undefined
+  const {ids, qualified, short} = rowNames({entity, previous, side, names, compactNames, compact, routePrefix})
   return (
     <section
       className={`api-declaration${selected ? ' selected' : ''}`}
       data-entity-id={row.id}
       {...{[stripeAttribute]: ''}}
+      {...listedMark()}
       {...(diff ? changeMark(row) : {})}
     >
       <div className="api-declaration-name">
@@ -122,16 +159,13 @@ function Declaration({
               <span aria-hidden="true"> →</span>
             </span>
           )}
-          <button
-            type="button"
-            className="entity-link pk-truncate"
-            {...identifier}
-            title={qualified ?? entity.label}
-            {...selectControl(selected)}
+          <DeclarationName
+            label={entity.label}
+            qualified={qualified}
+            shown={short}
+            select={selectControl(selected)}
             onClick={() => onSelect(row.id)}
-          >
-            {qualified ?? entity.label}
-          </button>
+          />
         </span>
         {!qualified && <Identity ids={ids} labels={shown.map(item => item.label)} />}
       </div>
@@ -141,8 +175,8 @@ function Declaration({
           <p
             className="api-compatibility-reason"
             data-compatibility={classified.level}
-            style={{visibility: emphasis > 0.01 ? 'visible' : 'hidden', opacity: Math.min(1, emphasis)}}
-            aria-hidden={emphasis < 0.05}
+            style={{visibility: isDrawn(emphasis) ? 'visible' : 'hidden', opacity: Math.min(1, emphasis)}}
+            aria-hidden={!isAnnounced(emphasis)}
           >
             <Prose>{reasonText(classified)}</Prose>
           </p>
@@ -217,7 +251,7 @@ export function ApiView(props: RendererProps<typeof accepts>) {
     declareControls,
     scope,
   } = props
-  const side: Side = comparing && progress < 0.5 ? 'before' : 'after'
+  const side: Side = comparing && !showsAfter(progress) ? 'before' : 'after'
   const compatibility = useMemo(() => (init.mode === 'comparison' ? compatibilityOf(init.comparison.metadata) : undefined), [init])
   useEffect(() => declareControls(compatibility ? apiControls : []), [compatibility, declareControls])
   const breakingOnly = Boolean(compatibility && controls.breakingOnly === true)
@@ -250,9 +284,20 @@ export function ApiView(props: RendererProps<typeof accepts>) {
   const {expand, collapse} = folded
   // The limit counts what is drawn: declarations outside a fold, and an opened fold's run.
   const {entries, drawn} = useMemo(() => limitEntries(folded.entries, declarationLimit, row => cap.kept.has(row.id)), [folded.entries, cap])
+  // A lone declaration kept between two the scope shows is drawn, so the host doesn't count it hidden.
+  const kept = useMemo(() => (scope ? keptBeyondScope(entries, row => row.id, scope.shown) : []), [entries, scope])
+  useScopeKept(scope, kept)
   // In scope but past the limit, or opened beyond it: what the notice counts as not drawn.
   const total = shownScope ? folded.entries.filter(entry => entry.type === 'item').length + (scopeTotal - rows.length) : all.length
   const names = useMemo(() => comparisonNames(model), [model])
+  const compactNames = useMemo(() => comparisonNames(model, true), [model])
+  // The path prefix every route of the revision shown shares (After in the diff, as the summary bar counts), which a
+  // compact list shows once on its Routes section. Taken from that revision alone, an unchanged route reads the same
+  // whatever the other adds or removes; a removed route outside the prefix keeps its whole path (`withoutRoutePrefix`).
+  const routePrefix = useMemo(
+    () => sharedRoutePrefix(model[side].entities.filter(entity => sections[side].get(entity.id) === 'routes')),
+    [model, sections, side],
+  )
   // The definition's words for its kinds, as the summary bar counts them (`presentation.kinds.<kind>.noun`).
   const kinds = (init.projection as RendererProjection | undefined)?.kinds
   const noun = (items: readonly EntityChange<Entity>[], count: number) =>
@@ -265,26 +310,34 @@ export function ApiView(props: RendererProps<typeof accepts>) {
   const parts = Math.max(1, ...rows.map(row => statusParts(row).length))
   const style = comparing ? ({'--pk-status-width': parts > 1 ? '21ch' : '11ch'} as CSSProperties) : undefined
   const compact = entries.filter(entry => entry.type === 'item').length > compactRows
+  const root = useRef<HTMLDivElement>(null)
+  // A compact name wraps where its row has room, and is cut only where wrapping would make a one-line row taller:
+  // measured again whenever what the list draws changes.
+  const drawnRows = useMemo(() => ({entries, side}), [entries, side])
+  useNameCuts(root, compact, drawnRows)
   const sectionOfEntry = (entry: Folded<EntityChange<Entity>>): SectionId => {
     const first = entry.type === 'item' ? entry.item : entry.items[0]
     return first ? sectionOf(first) : 'declarations'
   }
-  // The drawn entries, section by section, each section with what it lists: every row of it, folded or not.
+  // The drawn entries, section by section. Each header counts the rows its section lists (kit `listedCount`): a pane's
+  // revision's declarations, or in the diff both revisions', a removed declaration too, each folded one counted; and past
+  // the limit, of how many the section holds.
   const groups = sectionOrder.flatMap(id => {
     const inSection = entries.filter(entry => sectionOfEntry(entry) === id)
     if (!inSection.length) return []
-    const listed = all.filter(row => sectionOf(row) === id)
     // Its title says what the section holds in what is shown (a pane's revision, or both in the diff), whatever
     // **Breaking only** leaves of it.
     const entities = model.entities
       .filter(row => (diff || row[side]) && sectionOf(row) === id)
       .flatMap(row => (diff ? (row.after ?? row.before) : row[side]) ?? [])
-    // As the summary bar counts them: the declarations of the revision shown (After in the diff).
-    const count = listed.filter(row => row[side]).length
-    // The definition's noun for what it lists, when it has one: the section's title already says the rest.
-    const named = noun(listed, count)
-    const meta = `${count.toLocaleString(props.locale)}${/^declarations?$/u.test(named) ? '' : ` ${named}`}`
-    return [{section: apiSection(id, entities), entries: inSection, meta}]
+    const count = sectionCount(
+      inSection,
+      all.filter(row => sectionOf(row) === id),
+      props.locale,
+      noun,
+    )
+    const prefix = compact && id === 'routes' ? routePrefix : undefined
+    return [{section: apiSection(id, entities), entries: inSection, count, prefix}]
   })
   const notices = (compatibility?.notices.length ?? 0) > 0 || total > drawn
   const row = (entry: Folded<EntityChange<Entity>>) => {
@@ -300,7 +353,19 @@ export function ApiView(props: RendererProps<typeof accepts>) {
       )
     }
     const item = entry.item
-    const common = {row: item, comparing, selected: selectedId === item.id, onSelect, compatibility, diff, names, compact}
+    const prefix = sectionOf(item) === 'routes' ? routePrefix : undefined
+    const common = {
+      row: item,
+      comparing,
+      selected: selectedId === item.id,
+      onSelect,
+      compatibility,
+      diff,
+      names,
+      compactNames,
+      routePrefix: prefix,
+      compact,
+    }
     if (diff) {
       return (
         <Declaration
@@ -330,7 +395,13 @@ export function ApiView(props: RendererProps<typeof accepts>) {
     )
   }
   return (
-    <div className="api-view pk-stage" data-highlighting={highlighting > 0 ? 'on' : 'off'} style={style} data-projections-content="">
+    <div
+      ref={root}
+      className="api-view pk-stage"
+      data-highlighting={highlighting > 0 ? 'on' : 'off'}
+      style={style}
+      data-projections-content=""
+    >
       {notices && (
         <div className="api-panel pk-frame">
           {compatibility && <CompatibilityNotices compatibility={compatibility} />}
@@ -349,8 +420,15 @@ export function ApiView(props: RendererProps<typeof accepts>) {
       ) : (
         // A section per kind of declaration, led by its subject. Without a classification, a comparison's status is a
         // column beside the signature, not a line under it.
-        groups.map(({section, entries: sectionEntries, meta}) => (
-          <Group key={section.id} title={section.title} icon={section.icon} meta={meta} className="api-section">
+        groups.map(({section, entries: sectionEntries, count, prefix}) => (
+          <Group
+            key={section.id}
+            title={sectionTitle(section.title, prefix)}
+            icon={section.icon}
+            count={count}
+            className="api-section"
+            flush
+          >
             <div
               className="api-declarations"
               {...(comparing && !compatibility ? {'data-status-column': ''} : {})}

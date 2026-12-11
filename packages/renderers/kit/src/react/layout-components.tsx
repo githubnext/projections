@@ -13,6 +13,8 @@ import {KindLine} from './kind-line.js'
 import {ChangeFooter, ChangeStatus, Identifier, NameLine} from './components.js'
 import {changeMark} from '../diff/model.js'
 import {surfaceMark} from '../surfaces.js'
+import {listedMark} from '../counts.js'
+import {GroupCountLabel, groupCountAttributes, type GroupCount} from './group-count.js'
 import {Icon} from './icons.js'
 import {cardMemberMark} from './changed-value.js'
 import {statusRoomFor, useComparing, useHeldPane, useSelectable} from './shell/frame.js'
@@ -21,7 +23,9 @@ import {mixedChange, type ChangeClassification} from '../emphasis.js'
 import {cardMarks} from './card-marks.js'
 import {GridBand, GridFoldCard, GridFoldsProvider, useGridFolds, useGridSlot} from './grid-folds.js'
 import {DrawnContext, useDrawnCard, useDrawnGroup} from './drawn-report.js'
+import {flushClass, GroupBody} from './group-body.js'
 import type {TextFont} from './type.js'
+import {titleClass} from './card-title.js'
 
 interface StatusChange {
   status: Status
@@ -62,6 +66,15 @@ export interface GroupProps {
   /** Secondary text after the title, muted: a qualifier such as a source or a kind. */
   meta?: ReactNode
   /**
+   * How many items the group lists, shown muted after the title (before any `meta`), counted from the entries its rows
+   * are drawn from (`listedCount`): each item once and each closed fold's items, so the count always matches the rows.
+   * `noun` words it (`6 workflows`); without one, or when it gives nothing, the count stands alone. Mark each row drawn
+   * from them `listedMark()` (the kit's `EntityCard` and `Fold` mark themselves): the `header-counts` check holds the
+   * count to the rows it visibly lists. A list cut short by a limit passes the row IDs it is cut from (`source`), and
+   * the header reads `500 of 600`.
+   */
+  count?: GroupCount | undefined
+  /**
    * In a comparison, the change of the item the group presents: stated in words at the header's end, in a cell of
    * `--pk-status-width` that every group reserves, so status fading in or out never moves the title.
    */
@@ -87,13 +100,19 @@ export interface GroupProps {
   /** Inline style, such as custom properties the body reads. */
   style?: CSSProperties
   /**
-   * Inset the body by the kit's standard inset, the header band's own, so prose, chips or a list line up with the title.
-   * By default the body is flush with the group's sides, as a table's rows are.
+   * Inset the body as one block by the kit's standard inset, the header band's own, so prose, chips or a list line up
+   * with the title.
    */
   padded?: boolean
   /**
-   * The body: a table, list or rows, which reach the group's sides under its header band; a card grid, and cards or
-   * groups straight in it or stacked, keep its inset.
+   * The body is the renderer's own rows, which pad their cells and reach the group's sides under its header band, as a
+   * kit table's do. By default only a kit table or fold runs edge to edge, and other content keeps the band's inset.
+   */
+  flush?: boolean
+  /**
+   * The body. A kit table (`DataTable`) or fold reaches the group's sides under its header band; cards and groups
+   * straight in it or stacked keep the band's inset from its edge, and so does anything else (a card grid, a matrix,
+   * prose), unless the group is `flush`.
    */
   children: ReactNode
 }
@@ -104,17 +123,19 @@ export interface GroupProps {
  * `actions` and, in a comparison, the item's `change` in words at its end; a group marked removed in the diff strikes
  * its title through. With `id` the group presents a selectable item, ringed by the SDK over its own edge, and its title
  * is the button that selects it.
- * The body is flush with the group's sides, so a table's rows run edge to edge, under the group's paint so its ring
- * stays whole over them; the group clips them to its corners. `padded` insets it instead, by the header band's inset,
- * for content that isn't a table. Cards and groups in the body, straight in it or stacked (`Stack`), keep that inset
- * from the group's edge, as a card grid does, so their edges and rings never lie against the group's: a group may hold
- * groups (a chart's components, a service's methods) and cards without CSS of its own.
+ * A table in the body is flush with the group's sides, so its rows run edge to edge, under the group's paint so its
+ * ring stays whole over them; the group clips them to its corners. Folds run across it too. Everything else keeps the
+ * header band's inset from the group's edge: cards and groups, straight in the body or stacked (`Stack`), so their edges
+ * and rings never lie against the group's, and bare content (a matrix, a list, words), so it never touches it. A group
+ * may hold groups (a chart's components, a service's methods), cards and content without CSS of its own. `padded`
+ * insets the body as one block instead; `flush` runs a renderer's own rows, which pad their cells, edge to edge.
  */
 export function Group({
   title,
   titleFont = 'text',
   icon,
   meta,
+  count,
   change: given,
   emphasis = 0,
   mark,
@@ -127,6 +148,7 @@ export function Group({
   className,
   style,
   padded = false,
+  flush = false,
   children,
 }: GroupProps) {
   const change = statusRoomFor(given, useComparing())
@@ -141,9 +163,10 @@ export function Group({
   const selectable = useSelectable()
   return (
     <section
-      className={join('pk-group', holdsChanges && 'pk-holds-changes', className)}
+      className={join('pk-group', flushClass(flush), holdsChanges && 'pk-holds-changes', className)}
       aria-labelledby={heading}
       data-entity-id={id}
+      {...groupCountAttributes(count)}
       {...surfaceMark('group')}
       {...marks}
       style={style}
@@ -165,12 +188,15 @@ export function Group({
               {title}
             </span>
           )}
+          <GroupCountLabel count={count} />
           {meta !== undefined && <span className="pk-group-meta pk-label">{meta}</span>}
         </Heading>
         {actions !== undefined && <div className="pk-group-actions">{actions}</div>}
         {change && <ChangeStatus className="pk-group-status" change={change} emphasis={emphasis} />}
       </header>
-      {padded ? <div className="pk-group-body">{children}</div> : children}
+      <GroupBody padded={padded} flush={flush}>
+        {children}
+      </GroupBody>
     </section>
   )
 }
@@ -288,10 +314,7 @@ export function EntityCard({
   const style = {'--emphasis': emphasis, ...(presence < 1 ? {opacity: presence, visibility: presence > 0 ? 'visible' : 'hidden'} : {})}
   const name = (
     <NameLine>
-      <span
-        className={join('pk-entity-card-label pk-type-title', mark !== undefined && 'pk-diff-text')}
-        {...(titleFont === 'code' ? identifierAttributes : {})}
-      >
+      <span className={titleClass(titleFont, mark !== undefined)} {...(titleFont === 'code' ? identifierAttributes : {})}>
         {breakable(label)}
       </span>
     </NameLine>
@@ -316,6 +339,7 @@ export function EntityCard({
       data-entity-id={id}
       data-projections-unit=""
       {...surfaceMark('card')}
+      {...listedMark()}
       {...place?.slot}
       hidden={folded}
       data-status={mark === undefined && change && region !== undefined ? (change.renamed ? 'renamed' : change.status) : undefined}

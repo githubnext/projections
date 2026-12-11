@@ -1,6 +1,14 @@
 import type {ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
-import {classifyChange, describeChange, isChanged, statusGlyphs, statusParts} from '@githubnext/projections-renderer-kit'
+import {
+  classifyChange,
+  describeChange,
+  isAnnounced,
+  isChanged,
+  isDrawn,
+  statusGlyphs,
+  statusParts,
+} from '@githubnext/projections-renderer-kit'
 import {Icon, ValueChange, useDrawnItem, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import {interpretationIcons, interpretationText, type Item} from './model.js'
 import {warnings} from './prose.js'
@@ -26,7 +34,7 @@ export function Head({frame, cells, status, as: Tag = 'li'}: {frame: Frame; cell
       ))}
       {frame.comparing && (
         <span className="rp-cell rp-status pk-label">
-          <span style={status > 0.01 ? {opacity: Math.min(1, status)} : {opacity: 0, visibility: 'hidden'}}>Change</span>
+          <span style={isDrawn(status) ? {opacity: Math.min(1, status)} : {opacity: 0, visibility: 'hidden'}}>Change</span>
         </span>
       )}
     </Tag>
@@ -47,10 +55,10 @@ export function Status({item, strength, inherited}: {item: Item; strength: numbe
   const parts = statusParts(item.row)
   if (!parts.length) return <span className="rp-cell rp-status" />
   if (inherited) {
-    return <span className="rp-cell rp-status">{strength > 0.01 && <span className="sr-only">{describeChange(item.row)}</span>}</span>
+    return <span className="rp-cell rp-status">{isDrawn(strength) && <span className="sr-only">{describeChange(item.row)}</span>}</span>
   }
   const words = item.interpretations.filter(name => interpretationText[name])
-  const shown = strength > 0.01
+  const shown = isDrawn(strength)
   const sentence = [describeChange(item.row), ...words.map(name => continuing(interpretationText[name]!))].join(', ')
   return (
     <span className="rp-cell rp-status" data-change-footer="">
@@ -72,7 +80,7 @@ export function Status({item, strength, inherited}: {item: Item; strength: numbe
           </span>
         ))}
       </span>
-      {strength >= 0.05 && <span className="sr-only">{sentence}</span>}
+      {isAnnounced(strength) && <span className="sr-only">{sentence}</span>}
     </span>
   )
 }
@@ -88,6 +96,11 @@ export function Sign({item, frame, strength}: {item: Item; frame: Frame; strengt
   )
 }
 
+/** The element a warning's text is, by its change: struck through when resolved, inserted when new. */
+const warningTags = {removed: 'del', added: 'ins'} as const
+/** What a warning is called, by its change. */
+const warningLabels = {removed: 'Resolved', added: 'New warning'} as const
+
 /**
  * The warnings that hold for the presented revision. In the diff (`was`, the item's Before), a warning the change
  * brought is marked new, and one it resolved follows, struck through: what changed in the item's findings.
@@ -98,12 +111,12 @@ export function Warnings({entity, was}: {entity: Entity; was?: Entity | undefine
   const resolved = before?.filter(note => !notes.includes(note)) ?? []
   if (!notes.length && !resolved.length) return null
   const warning = (note: string, change: 'added' | 'removed' | undefined) => {
-    const Text = change === 'removed' ? 'del' : change === 'added' ? 'ins' : 'span'
+    const Text = change ? warningTags[change] : 'span'
     return (
       <span key={`${change ?? ''}:${note}`} className="rp-warning" data-warning-change={change}>
         <span className="rp-warning-label">
           <Icon name="warning" className="rp-icon" />
-          <span className="pk-label">{change === 'removed' ? 'Resolved' : change === 'added' ? 'New warning' : 'Warning'}</span>
+          <span className="pk-label">{change ? warningLabels[change] : 'Warning'}</span>
         </span>
         <Text className="pk-label rp-warning-text">
           <Prose>{note}</Prose>

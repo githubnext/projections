@@ -164,9 +164,10 @@ renderers.
 5. Respect `reducedMotion`, the theme tokens (`--projections-color-fg` and the
    rest of `themeTokenNames`; `token` in TSX) and keyboard access. Every painted
    color, font size, spacing, radius and border width is a token: the `palette`,
-   `type-scale` and `spacing` checks fail on anything else, and the build's
-   style lint flags it in CSS. Keep everything focusable inside your document;
-   the host handles focus entering and leaving the frame.
+   `type-scale` and `spacing` checks fail on anything else (spacing with text on
+   one side excepted: text has no hard edge to keep on whole pixels), and the
+   build's style lint flags it in CSS. Keep everything focusable inside your
+   document; the host handles focus entering and leaving the frame.
 6. Never insert document text as HTML. Extractions describe untrusted code.
 7. Put `data-entity-id="<selection ID>"` on every element that presents an
    entity or relationship, and call `connectInteractions(client, root)` from
@@ -189,9 +190,12 @@ renderers.
    frame of the union of both revisions, laid out once in your renderer's own
    form, with every change marked in place (added in the added hue, removed kept
    where it was, dashed or struck through, modified with its old value struck
-   through beside the new one). Change hues never stack: no change hue is drawn
-   on another's fill, so a modified item keeps its amber edge and status band
-   around a neutral body that holds the red and green of what changed. The kit's
+   through beside the new one). A modified item always shows what changed: each
+   field a person reads that changed, including any your renderer doesn't
+   usually list, never only a `Modified` word. Change hues never stack: no change
+   hue is drawn on another's fill, so a modified item keeps its amber edge and
+   status band around a neutral body that holds the red and green of what
+   changed. The kit's
    [diff mode](../../docs/guides/renderer-kit.md#diff-mode) gives you the union
    (`diffModel`), the standard `data-change` marks and their styles, and the
    value-change and +/− pill components; the built-in graph, DAG, architecture,

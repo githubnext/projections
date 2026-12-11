@@ -1,4 +1,5 @@
 // The kit's sizes, thresholds and limits, each named and documented once (docs/maintainers/linting.md#rules-of-our-own).
+import type {Window} from './stages.js'
 
 /**
  * The least share of a passage's word characters a word diff must keep for `proseDiff` to draw it as runs: below it,
@@ -30,6 +31,31 @@ export const proseDiffMaxTokens = 2000
  * it, the items left are drawn removed and added, so two long unrelated lists never take seconds to draw.
  */
 export const listPairComparisons = 4000
+
+/**
+ * How much crossing work one routing pass spends polishing its routes, in samples walked (`crossingWork.walked`: both
+ * routes' samples for each pair whose bounds meet): a corridor between cards, tracks ordered to cross least,
+ * converging routes untangled, trunks swapped and hidden lines moved off. Each weighs a route against the others it
+ * may cross, so around hubs hundreds of long routes share (a module every example calls, a variable every resource
+ * reads) the work grows with the square of their routes, and a graph of thousands of relationships took minutes.
+ * Past it, the routes not yet built take one S where it is clear and ELK's course elsewhere, runs sharing a gap still
+ * take tracks of their own in the rule's order, and the gap still grows for them: every route is drawn, with less
+ * polish. The heaviest graphs the kit lays out in full (a monorepo's 592 imports, a hub-heavy module graph) walk at
+ * most about half of it.
+ */
+export const routePolishSamples = 300_000_000
+
+/** Sample spacing, in layout units, of the routes `separateBundles` counts crossings of. */
+export const bundleSampleSpacing = 8
+
+/** How near, in layout units, a crossing of bundled routes may come to a point they share before it counts. */
+export const bundleCrossingRadius = 6
+
+/** The cell, in layout units, crossings of bundled routes are counted in: crossings this close are one place. */
+export const bundleCrossingCell = 4
+
+/** How many crossings elsewhere one crossing of routes into or out of one card outweighs when bundles are ordered. */
+export const convergingCrossingWeight = 1000
 
 /** The least presence (`rowPresence`) a table row or a group's heading is drawn at; at or below it, it is absent. */
 export const tablePresentFrom = 0.01
@@ -164,6 +190,8 @@ export const focusMargin = 24
 
 /** How long the cards take to move to the new view, ms. */
 export const viewChangeMs = 420
+/** The least mix a view change's frame draws: its first frame is already under way, never exactly at its start. */
+export const firstFrameMix = 1e-6
 
 // graph-transition/collisions.ts
 
@@ -232,6 +260,11 @@ export const cardFooterHeight = 18
 export const layerGapGrowth = 60
 /** How many times a layout grows its layer gap: a grown gap can move routes so that they need a little more. */
 export const layerGapAttempts = 3
+/**
+ * Above this many cards, a growth of the layer gap that leaves crowding as it was stops the growing (see
+ * `layOutFitting`). A small graph's next growth may still relieve it, and costs little to try.
+ */
+export const unrelievedGrowthLimit = 80
 /** Space a route keeps from a card it passes (ELK `spacing.edgeNode`). */
 export const edgeNodeSpacing = 20
 /**
@@ -468,3 +501,65 @@ export const floorTolerancePx = 0.05
  * out between `fade.from` and `fade.to` CSS px apart, before it is dense enough to be noise.
  */
 export const dotGridSpacing = {units: 16, fade: {from: 10, to: 5}}
+
+/**
+ * How near a shared point two routes converging on one card may pass without crossing there (`routesCross`'s
+ * `radius`), px: two routes from one source part from one port, so they may run close for longer than routes from two.
+ */
+export const convergeSharedSourceRadius = 6
+
+/** How near a shared point two routes from different sources may pass without crossing there, px (see above). */
+export const convergeRadius = 3
+
+/** How far a route's first point may lie from its segment's start and still leave from that port, px (`keepsPort`). */
+export const portTolerance = 0.5
+
+// tolerance.ts
+
+/**
+ * Half a layout unit (half a CSS pixel at scale 1): two positions, widths or offsets closer than this are the same
+ * one, apart from layout's rounding.
+ */
+export const pixelTolerance = 0.5
+/** Float rounding in layout arithmetic: a sum within this of a bound counts as on it. */
+export const layoutEpsilon = 1e-6
+/**
+ * Float rounding in quantities near one: a segment's parameter, a turn's cross product of unit vectors, a palette score.
+ * A difference within this is rounding, not a real one.
+ */
+export const roundingEpsilon = 1e-9
+
+// layout/back-edge-ports.ts
+
+/** How finely back-edge port offsets are tried, in layout units. */
+export const portSlotStep = 0.5
+
+// layout/routing/trunk-moves.ts
+
+/** How far apart, in layout units, the places a trunk is tried at step out from where it is. */
+export const trunkMoveStep = 0.5
+
+// splines.ts
+
+/** The parameter halfway along a cubic segment, where `splitSpline` cuts it in two. */
+export const curveMiddle = 0.5
+
+// graph-transition/crossing.ts
+
+/** The sharpest turn, in degrees, a morph may make at a joint between its curves and still read as one smooth line. */
+export const smoothKinkDegrees = 0.5
+
+// stages.ts
+
+/** Window for rows a comparison does not place in any step. */
+export const unscheduledWindow: Window = {time: 0.5, radius: 0.16}
+
+// react/zoom.ts
+
+/** The fraction of a view's extent at its middle: where a view with nothing to scroll keeps its centre. */
+export const viewCentre = 0.5
+
+// react/graph-canvas/graph-link.tsx
+
+/** The least opacity at which a card is an obstacle that routes keep clear of: drawn more than half in. */
+export const obstacleOpacity = 0.5

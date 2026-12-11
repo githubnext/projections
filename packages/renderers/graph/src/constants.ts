@@ -21,9 +21,19 @@ export const oneRevisionCollapseAbove = 60
  */
 export const packageLabelLines = 3
 
+/**
+ * The longest package name a summary card's note names before its count (`stringio: +15 dependents`), in characters:
+ * about what the note's line holds beside its kind on the narrowest card. A longer name
+ * (`@opentelemetry/instrumentation-http`) would run past the card's edge, where a diff card doesn't cut the note, so the
+ * note says the count alone (`+15 dependents`); the fold's card names its packages when it opens.
+ */
+export const reachNoteNameLimit = 16
+
 // facts/fields.ts
 
 /** Choice values longer than this aren't offered (the protocol's limit), so neither are fields with longer pointers. */
 export const choiceLength = 64
 /** Most fields offered per control, within the protocol's 50 choices beside `none` and `kind`. */
 export const fieldLimit = 40
+/** Hex digits of a Git commit a package card shows, as Git abbreviates one. */
+export const shortCommitLength = 12

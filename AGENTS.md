@@ -51,6 +51,11 @@ that runs the same commands from anywhere, using the checkout you are in.
   `no changelog` label instead.
 - Run `npm ci` only in a fresh checkout or when `tools doctor` says
   `node_modules` doesn't match the lockfile.
+- Built-in renderers follow the same rules as custom ones: the
+  [renderer guide](packages/renderers/README.md) and the "Visual craft" list in
+  [create a projection](docs/agents/create-projection.md#visual-craft). That
+  includes the standing rule that a modified item shows what changed in it (each
+  changed field's old and new value), never only that it changed.
 - Model a lifecycle (anything with more than two states, a timer, a poll or a
   result that comes back later) as an explicit state machine with
   `@githubnext/projections-machine`, not with boolean refs, effect timers or

@@ -3,8 +3,8 @@ package main
 // The api mode: every exported package-level declaration of the matched
 // packages as api/v0, with the facts apidiff's compatibility rules inspect in
 // the language-neutral terms of packages/schemas/src/domains.ts; the Go-only ones are in
-// the contract's `native` (see the README). Internal and main packages aren't
-// importable, so they are skipped.
+// the contract's `native` (see the README). Internal and main packages and
+// test-only directories aren't importable, so they are skipped.
 
 import (
 	"fmt"
@@ -47,9 +47,19 @@ type apiBuilder struct {
 	sizes64       types.Sizes
 }
 
-// importable reports whether other modules can import the package.
+// testOnly reports whether the package is a directory of only _test.go files,
+// whose tests are in the package or in an external `x_test` one. `go list ./...`
+// matches such a directory but compiles none of its files, so go/types checks
+// no files and leaves the package unnamed: there is nothing to import.
+func testOnly(pkg *types.Package) bool {
+	return pkg.Name() == ""
+}
+
+// importable reports whether other modules can import the package: not a
+// test-only directory, a `main` package or one under `internal/`. External test
+// packages are never loaded, since `go list` without `-test` doesn't compile them.
 func importable(pkg *types.Package) bool {
-	if pkg.Name() == "main" {
+	if testOnly(pkg) || pkg.Name() == "main" {
 		return false
 	}
 	for _, segment := range strings.Split(pkg.Path(), "/") {

@@ -1,16 +1,18 @@
 // Routes converging on one card never cross: they turn early or late, swap trunks, take another way, or swap ports.
+import {convergeRadius, convergeSharedSourceRadius, staggerBudget, staggerLimit} from '../../constants.js'
 import {routeRadius} from '../../routes/s-bend.js'
 import {routeCrossings, routesCross} from '../../routes/crossings.js'
 import {trackSpacing} from '../../routes/tracks.js'
 import type {Point} from '../../edge-arrows.js'
 import type {RoutingContext, Segment} from './context.js'
 import {build} from './build.js'
+import {keepsPort} from './kept-ports.js'
 import {assign, byLeaving} from './ports.js'
 import {swapTrunks} from './trunk-swaps.js'
-import {staggerBudget, staggerLimit} from '../../constants.js'
 
 export function untangleConverging(ctx: RoutingContext): void {
   for (const [target, list] of ctx.incoming) {
+    if (!ctx.polishing()) return
     if (list.length < 2) continue
     // Ports in the order the routes come from (where they leave their sources), as `assign` placed them first.
     const ordered = byLeaving(ctx, list)
@@ -23,6 +25,7 @@ export function untangleConverging(ctx: RoutingContext): void {
       for (let i = 0; i < ordered.length; i++) {
         // Once the staggers are spent, only neighbouring ports can change places: farther pairs need no test.
         for (let j = i + 1; j < (staggers > 0 ? ordered.length : Math.min(ordered.length, i + 2)); j++) {
+          if (!ctx.polishing()) return
           const [a, b] = [ordered[i], ordered[j]]
           if (!a || !b || !crosses(a, b)) continue
           // Keep the order they come from: turn one before the other, or route one another way.
@@ -55,13 +58,16 @@ export function untangleConverging(ctx: RoutingContext): void {
 const ignored = (a: Segment, b: Segment): Point[] =>
   [a.end, b.end, ...(a.from === b.from ? [a.start] : [])].filter((point): point is Point => point !== undefined)
 
+/** How near their shared points two routes may pass without crossing there: farther for two from one source. */
+const radius = (a: Segment, b: Segment): number => (a.from === b.from ? convergeSharedSourceRadius : convergeRadius)
+
 function crosses(a: Segment, b: Segment): boolean {
-  return !!a.route && !!b.route && routesCross(a.route, b.route, ignored(a, b), a.from === b.from ? 6 : 3)
+  return !!a.route && !!b.route && routesCross(a.route, b.route, ignored(a, b), radius(a, b))
 }
 
 /** How often two routes into one card cross. */
 function crossings(a: Segment, b: Segment): number {
-  return a.route && b.route ? routeCrossings(a.route, b.route, ignored(a, b), a.from === b.from ? 6 : 3).length : 0
+  return a.route && b.route ? routeCrossings(a.route, b.route, ignored(a, b), radius(a, b)).length : 0
 }
 
 /** One route's turns moved early or late in its band, keeping the widest turns the band allows, then tighter ones. */
@@ -69,7 +75,7 @@ function stagger(ctx: RoutingContext, a: Segment, b: Segment): boolean {
   // A move that untangles the pair but crosses another route sharing an end with either is no move.
   const others = () => ctx.crossingsOf(a) + ctx.crossingsOf(b) - 2 * Number(crosses(a, b))
   const before = others()
-  const fixed = () => !crosses(a, b) && others() <= before
+  const fixed = () => !crosses(a, b) && others() <= before && keepsPort(ctx, a) && keepsPort(ctx, b)
   for (const segment of [a, b]) if (shift(ctx, segment, segment === a ? b : a, fixed)) return true
   // Or their trunks change places, so the routes leaving each port the same way still turn together.
   if (a.band && b.band && swapTrunks(ctx, a, b) && fixed()) return true

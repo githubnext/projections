@@ -48,6 +48,15 @@
       "after": "fixtures/python-after.json"
     },
     {
+      "id": "typescript-payments-compatibility",
+      "title": "Payments gateway (TypeScript)",
+      "group": "Compatibility",
+      "description": "A payments package's real checker extraction, classified by assignability: a constant and a function are removed, two functions are added, and two gain an optional parameter. Six classified declarations in one section, as the hosted site's carousel shows them.",
+      "before": "fixtures/payments-before.json",
+      "after": "fixtures/payments-after.json",
+      "comparator": "../../comparators/api-compatibility/api-compatibility.comparator.yaml"
+    },
+    {
       "id": "http-client-major-release",
       "title": "HTTP client 2.0",
       "description": "A major release removes token handling and an enum, widens several signatures, renames fetchJson to getJson, and adds streaming and retry types.",
@@ -292,6 +301,27 @@
       "description": "List operations that take three dozen filters each, so their signatures wrap onto several lines before their response, beside short retrieve operations: each changes its count of lookups, and half gain a filter. Every row is as tall as its signature.",
       "before": "fixtures/long-operations-before.json",
       "after": "fixtures/long-operations-after.json"
+    },
+    {
+      "id": "dotnet-overloads",
+      "title": "Redis hosting overloads (.NET)",
+      "description": "An Aspire-style .NET library whose extension methods and constructors are overloaded, one entity per overload, with more than 30 declarations so the list is compact: AddRedis's two overloads, WithHostPort's three (one added) and RedisResource's two constructors share their names, and each is told apart by its parameter types.",
+      "before": "fixtures/aspire-redis-before.json",
+      "after": "fixtures/aspire-redis-after.json"
+    },
+    {
+      "id": "go-long-import-paths",
+      "title": "Long import paths (Go)",
+      "description": "A Go package with a long import path, like traefik's config/dynamic, whose types each have DeepCopy and DeepCopyInto, with more than 30 declarations so the list is compact: each row is named from its package down (dynamic.RequestMirror.DeepCopyInto), the package row giving the rest, and a name too long for its column is cut at its start so its end, where names differ, stays.",
+      "before": "fixtures/go-long-paths-before.json",
+      "after": "fixtures/go-long-paths-after.json"
+    },
+    {
+      "id": "rails-locale-routes",
+      "title": "Routes under a locale scope (Rails)",
+      "description": "Rails routes all under an optional (/locale/:locale) scope, as Forem's are, more than 30 of them so the list is compact: the prefix every route shares is shown once on the Routes section, and each row names the rest of its path.",
+      "before": "fixtures/rails-locale-before.json",
+      "after": "fixtures/rails-locale-after.json"
     },
     {
       "id": "http-client-surface",

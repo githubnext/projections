@@ -40,6 +40,7 @@ Built-in extractors that use it by default:
 | Built-in extractor                                                          | Its default `renderer` |
 | --------------------------------------------------------------------------- | ---------------------- |
 | [`workspace-dependencies`](../extractors/workspace-dependencies.md)         | `dependencies`         |
+| [`go-request-flows`](../extractors/go-request-flows.md)                     | `architecture`         |
 | [`cargo-dependencies`](../extractors/cargo-dependencies.md)                 | `dependencies`         |
 | [`swift-package-dependencies`](../extractors/swift-package-dependencies.md) | `dependencies`         |
 | [`xcode-modules`](../extractors/xcode-modules.md)                           | `dependencies`         |
@@ -48,6 +49,7 @@ Built-in extractors that use it by default:
 | [`bundler-dependencies`](../extractors/bundler-dependencies.md)             | `dependencies`         |
 | [`go-dependencies`](../extractors/go-dependencies.md)                       | `dependencies`         |
 | [`mix-dependencies`](../extractors/mix-dependencies.md)                     | `dependencies`         |
+| [`composer-dependencies`](../extractors/composer-dependencies.md)           | `dependencies`         |
 | [`terraform-infrastructure`](../extractors/terraform-infrastructure.md)     | `infrastructure`       |
 | [`terraform-modules`](../extractors/terraform-modules.md)                   | `infrastructure`       |
 | [`azure-what-if`](../extractors/azure-what-if.md)                           | `infrastructure`       |
@@ -130,7 +132,9 @@ project or external service, a window for an executable, a container, a cylinder
 for a database, database server, cache or storage, a radio tower for a broker,
 queue, topic or subscription, and a gear for a parameter or connection string (a
 key for a secret parameter). A card's data can name another through the **Icon**
-control.
+control. A resource an `#if` branch adds says when it applies under its name
+(`when !UsePostgreSQL && UseSqlServer`), unless the **Subtitle** control names
+another field.
 
 Single revisions with up to 60 components render fully expanded; larger graphs
 open at the 8 px text floor on the top row so you can scroll without clicking
@@ -469,8 +473,10 @@ inside the `invoicing` module along with its new dependencies.
   [`nuget-dependencies`](../extractors/nuget-dependencies.md),
   [`python-dependencies`](../extractors/python-dependencies.md),
   [`bundler-dependencies`](../extractors/bundler-dependencies.md),
-  [`go-dependencies`](../extractors/go-dependencies.md) and
-  [`mix-dependencies`](../extractors/mix-dependencies.md) (`dependencies`);
+  [`go-dependencies`](../extractors/go-dependencies.md),
+  [`mix-dependencies`](../extractors/mix-dependencies.md) and
+  [`composer-dependencies`](../extractors/composer-dependencies.md)
+  (`dependencies`);
   [`terraform-infrastructure`](../extractors/terraform-infrastructure.md),
   [`terraform-modules`](../extractors/terraform-modules.md) and
   [`azure-what-if`](../extractors/azure-what-if.md) (`infrastructure`);
@@ -517,10 +523,11 @@ instead.
 **In VS Code**, select **+ New Projection…** in the Projections view, choose
 **Write a custom extractor, renderer or comparator** › **Custom renderer**, and
 pick the built-in extractor it draws. VS Code scaffolds the definition
-(`.github/projections/<id>.json`) and a TypeScript, Vite, and React renderer
-package built on the renderer kit (`.github/projections/<id>/renderer`), then
-opens both the definition and the projection tab. You can also choose **Ask an
-agent to write it** and describe what you want shown.
+(`.github/projections/<id>/projection.json`) and a TypeScript, Vite, and React
+renderer package built on the renderer kit
+(`.github/projections/<id>/renderer`), then opens both the definition and the
+projection tab. You can also choose **Ask an agent to write it** and describe
+what you want shown.
 
 **With the CLI**:
 

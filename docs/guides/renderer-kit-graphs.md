@@ -277,7 +277,9 @@ align on their entry edge. Cards in a layer also share a uniform depth
 that layer (or the widest in left-to-right), giving the layer shared top and
 bottom edges. Transitions take these band depths from the union layout (single
 extractions use their own) so cards never resize while scrubbing; graphs with
-boundaries keep their individual sizes.
+boundaries keep their individual sizes, and so does the diff (`bandsLayers`),
+where a card grown for its field lines would leave the unchanged cards beside it
+tall and empty: they still start at the layer's top (or left) edge.
 
 Across layers, cards snap onto a shared column grid (`snapToGrid`) with column
 lines spaced `nodeSpacing` beyond the standard card width starting from the root
@@ -391,6 +393,14 @@ arrive straight takes it at the center. `GraphLayout.ports` stores each edge's
 ports and, for a single S, its band and track (`RoutePorts`), while `tidyRoute`
 strips floating-point slivers. Diff mode renders its union layout with the same
 routing pipeline.
+
+That polish has a budget (`routePolishSamples`): each routing pass weighs routes
+against the others they may cross only until it has walked that many route
+samples testing for crossings. Around hubs hundreds of long routes share, that
+work grows with the square of their routes; past the budget, routes not yet
+built take one S where it is clear and ELK's course elsewhere, runs sharing a
+gap still take tracks of their own in the rule's order, and the polishing passes
+stop. Every route is still drawn, and ordinary graphs stay well within it.
 
 **Splines and transition morphing.** The spline utilities—`splinePath`,
 `interpolateSpline`, `withSegments`, `followEndpoints`, `arrowEnding`,

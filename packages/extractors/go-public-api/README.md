@@ -20,7 +20,7 @@ changes from them; see
   "extractor": "go-public-api",
   "renderer": "api",
   "inputs": { "patterns": ["./..."] },
-  "comparator": ".github/projections/api-compatibility.comparator.yaml",
+  "comparator": ".github/projections/api/comparator.yaml",
   "execution": {
     "timeoutMs": 300000,
     "environment": ["HOME", "GOCACHE", "GOMODCACHE"]
@@ -58,11 +58,18 @@ its `declaration` and, as `term`, Go's kind of object (`const`, `var`, `func`,
 <!-- prettier-ignore -->
 | Entity kind | Declarations | Contract facts | `native` |
 |---|---|---|---|
-| `package` | Each importable matched package (`internal` and `main` packages are skipped) | — | — |
+| `package` | Each importable matched package (`internal` and `main` packages, and test-only directories, are skipped) | — | — |
 | `constant`, `variable`, `function` | Exported package-level objects | `type` (parameter names omitted), `value` (exact) | — |
 | `type` | Exported type names: `declaration` `struct`, `interface`, `alias` or `type` | `type` (an alias's aliased type), `underlying`, `typeParameters`, `sealed` (interfaces with unexported methods), `supertypes` (the package's exported interfaces the type or its pointer implements) | `comparable`, `underlying` (the kind), `numeric` (family and size on 32- and 64-bit), `channel` |
 | `method` | A type's exported method set, or an interface's methods | `type`, `abstract` (an interface's) | `receiver` (`value`: in both method sets; `pointer`: the pointer's only), `promoted` |
 | `field` | Every exported field a selector reaches, including promoted ones | `type` | `embedded`, `promoted` |
+
+A directory that holds only `_test.go` files is no package: `go list ./...`
+matches it, but nothing can import it, whether its tests are in the package or
+in an external `x_test` one. Its exported test helpers aren't API, and neither
+are an external test package's beside a real package (`go list` doesn't compile
+tests). `tests/fixtures/test-only` holds both, and
+`native_go_public_api_skips_test_only_directories` checks them.
 
 IDs use the import path: `go:example.com/ledger.Ledger`, methods and fields
 `go:example.com/ledger.Ledger.Len`. Types of other packages are written with

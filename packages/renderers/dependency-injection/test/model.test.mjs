@@ -5,6 +5,7 @@ import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 // `npm test` compiles src/ (without the browser entry) to this cache directory first.
 import {buildDiModel} from '../node_modules/.cache/test/model.js'
+import {unnamedFactory} from '../node_modules/.cache/test/constants.js'
 import {createDiTransition} from '../node_modules/.cache/test/transition.js'
 import {layoutDiModel} from '../node_modules/.cache/test/layout.js'
 import {lifetimeBlocks, lifetimeMark, lifetimePattern, markSpan} from '../node_modules/.cache/test/lifetime-mark.js'
@@ -357,7 +358,8 @@ test('endpoints render with no change emphasis, and the midpoint marks what chan
   assert.match(mid, /node-emphasis modified/u)
   assert.match(mid, /node-footer-band added/u)
   // Changed cards state their status as text (an icon and a word) in the reserved footer band, saying what changed
-  // about a modified card; every card keeps the same box.
+  // about a modified card; every card keeps the same box, but the one listing IValidator's two registrations, which is
+  // taller (with its collection line, OrderService injecting them all), the same at every moment.
   assert.match(
     mid,
     /class="pk-svg-status"[^>]*><g class="pk-status-part added"[^>]*><g class="pk-svg-icon" data-icon="added" aria-hidden="true"><\/g><text[^>]*>Added<\/text>/u,
@@ -368,7 +370,10 @@ test('endpoints render with no change emphasis, and the midpoint marks what chan
   )
   const surfaces = html =>
     new Set([...html.matchAll(/<rect class="di-card-surface" data-projections-edge="" ([^>]*?)\/?>/gu)].map(match => match[1]))
-  assert.deepEqual([...surfaces(mid)], [`x="-132" y="-37" width="264" height="74" rx="6"`])
+  assert.deepEqual([...surfaces(mid)].toSorted(), [
+    `x="-132" y="-37" width="264" height="126" rx="6"`,
+    `x="-132" y="-37" width="264" height="74" rx="6"`,
+  ])
   assert.deepEqual(
     surfaces(mid),
     surfaces(renderToStaticMarkup(createElement(DependencyInjectionRenderer, props(stepEnds(scheduleSteps(model)).at(-1), 0)))),
@@ -534,4 +539,57 @@ test('a name shown only to tell lookalike cards apart never marks the card chang
   const clock = createDiTransition(model, scheduleSteps(model))(1).units.find(unit => unit.id === 'service:systemClock')
   assert.equal(clock.unit.note, 'systemClock', 'the second Clock bean makes the name worth showing')
   assert.equal(clock.status, 'unchanged')
+})
+
+test('a factory registration reads as its factory, and several from one service read apart', () => {
+  // As dotnet-di writes them: no implementation entity, and the factory as its source names it.
+  const service = (name, key = 'unkeyed') => ({id: `service:App:${name}:${key}`, kind: 'service', label: name, data: {type: name, key}})
+  const factory = (name, binds, data) => ({
+    id: `service:App:${name}:unkeyed:registration:factory:${binds}`,
+    kind: 'registration',
+    label: name,
+    data: {lifetime: 'Singleton', registrationKind: 'factory', ...data},
+  })
+  const registrations = [
+    factory('IClock', 'App.Setup::CreateClock()', {factory: 'Setup.CreateClock'}),
+    factory('IGreeting', 'App.Setup::AddCore:lambda', {factory: 'lambda in Setup.AddCore'}),
+    factory('IGreeting', 'App.Setup::AddCore:lambda#2', {factory: 'lambda in Setup.AddCore #2', lifetime: 'Scoped'}),
+    // An extractor that declares no factory name.
+    factory('IAudit', 'anonymous', {}),
+  ]
+  const link = (registration, ordinal) => ({
+    id: `link:${registration.id}`,
+    kind: 'registration',
+    from: registration.id.split(':registration:')[0],
+    to: registration.id,
+    data: {ordinal},
+  })
+  const model = buildDiModel({
+    entities: [service('IClock'), service('IGreeting'), service('IAudit'), ...registrations],
+    relationships: registrations.map(link),
+  })
+  const unit = name => model.units.find(candidate => candidate.id === `service:App:${name}:unkeyed`)
+  assert.deepEqual(
+    [unit('IClock').contract, unit('IClock').implementation],
+    ['IClock', 'Setup.CreateClock'],
+    'a factory is not its service registered as its own type',
+  )
+  assert.deepEqual(
+    unit('IGreeting').entries.map(entry => entry.implementation),
+    ['lambda in Setup.AddCore', 'lambda in Setup.AddCore #2'],
+  )
+  assert.equal(unit('IGreeting').contract, 'IGreeting')
+  assert.deepEqual([unit('IAudit').contract, unit('IAudit').implementation], ['IAudit', unnamedFactory])
+  const clock = {
+    protocolVersion: 0,
+    schema: 'architecture/v0',
+    entities: [service('IClock'), registrations[0]],
+    relationships: [link(registrations[0], 0)],
+  }
+  const html = renderToStaticMarkup(
+    createElement(DependencyInjectionRenderer, {...rendererProps(extractionModel(clock), []), comparing: false}),
+  )
+  assert.doesNotMatch(html, /Self-registered/u)
+  assert.match(html, /<text class="node-kind di-contract"[^>]*>IClock</u)
+  assert.match(html, /<text class="node-label di-implementation"[^>]*>Setup.CreateClock</u)
 })

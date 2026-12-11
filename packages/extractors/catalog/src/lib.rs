@@ -31,10 +31,12 @@ type Collect = fn(&Context) -> Result<Value>;
 const IDENTITY_VERSIONS: &[(&str, &str)] = &[
     // 0.3.4 (#440): every non-local package is `cargo:<name>:<source>@<line>`.
     ("cargo-dependencies", "2"),
-    // 0.4.1 (#784): a dependency is its requested token and occurrence (`dependsOn:constructor:class:Repository#2`),
-    // not its parameter position. Version 2: a package's class token is `class:<name>@<package>`; only kept
-    // application classes fall back to their file.
-    ("nestjs-di", "3"),
+    // 0.4.1 (#863): a token Nest makes up on every boot is named by what doesn't change: a `mixin()` class by its
+    // declared name (`class:QueueOptionsHolder`), a random part of a string token by its module
+    // (`CONFIGURABLE_MODULE_OPTIONS[QueueModule]`). Version 3 (#784): a dependency is its requested token and
+    // occurrence (`dependsOn:constructor:class:Repository#2`), not its parameter position. Version 2: a package's
+    // class token is `class:<name>@<package>`; only kept application classes fall back to their file.
+    ("nestjs-di", "4"),
     // 0.4.1 (#784): a dependency is its requested type and occurrence (`dependsOn:constructor:com.example.Repository#2`),
     // not its parameter position.
     ("spring-di", "2"),
@@ -538,7 +540,7 @@ mod tests {
             assert!(version.parse::<u32>().is_ok_and(|number| number > 1), "{id}: {version}");
         }
         assert_eq!(identity_version("cargo-dependencies"), "2");
-        assert_eq!(identity_version("nestjs-di"), "3");
+        assert_eq!(identity_version("nestjs-di"), "4");
         assert_eq!(identity_version("spring-di"), "2");
         assert_eq!(identity_version("dotnet-di"), "2");
         assert_eq!(identity_version("workspace-dependencies"), "1");

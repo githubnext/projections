@@ -2,6 +2,7 @@ import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {Children, Fragment, isValidElement, type ReactNode} from 'react'
 import {joinedRuns} from '../separator-runs.js'
 import {isOpaqueHash, textBreaks, textSegments} from '../wrap.js'
+import {hashLead} from '../hash.js'
 import {longSegment} from '../constants.js'
 import {useTokenFit} from './token-fit.js'
 
@@ -51,7 +52,12 @@ function Unbreakable({
   const start = segment.indexOf(word)
   // A hash is whole on its line, or cut at a stable length where no line holds it (`pk-hash`, the hash rule).
   // What follows it in its box (a list's separator) has room beside it, cut or whole.
-  const length: Record<string, string> = {'--pk-hash-length': `${word.length}ch`, '--pk-hash-suffix': `${suffixLength}ch`}
+  // Its digits are counted after any bracket or quote it opens with, which a cut hash still shows (`--pk-hash-lead`).
+  const length: Record<string, string> = {
+    '--pk-hash-length': `${word.length}ch`,
+    '--pk-hash-lead': `${hashLead(word)}ch`,
+    '--pk-hash-suffix': `${suffixLength}ch`,
+  }
   const hash = isOpaqueHash(word) ? {className: 'pk-unbreakable pk-hash', style: length} : {className: 'pk-unbreakable'}
   return (
     <>

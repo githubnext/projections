@@ -1,6 +1,6 @@
 // What the `textCuts` measures share: the text held to one line by design, density cuts, break opportunities and cut
 // marks.
-import {hashMinLength} from '../../constants.js'
+import {hashMinLength, hashShownLength} from '../../constants.js'
 
 // The SDK's `wrapAttribute`, `kindAttribute` and `kindNoteAttribute`, spelled out: the probe imports nothing from the SDK.
 export const wrapAttribute = 'data-projections-wrap'
@@ -129,6 +129,17 @@ export function breakOpportunities(text: string): number[] {
  * brackets (`{…}`, a collapsed object), a `… and 3 more` or a bare `…`.
  */
 export const cutMark = /[\p{L}\p{N}_./\-,:]…|…[\p{L}\p{N}_./\-,:]/u
+
+/** A hash too long for a line, as the kit's hash rule cuts it: any bracket or quote it opens with, its first digits, `…`. */
+const hashCutLine = new RegExp(`^[^\\p{L}\\p{N}]*[0-9a-f]{${hashShownLength}}…$`, 'iu')
+
+/**
+ * Whether a line is a hash cut at its stable start (the kit's hash rule): never broken inside, it could not have wrapped,
+ * though its digits in mixed case (`aAbB…`), shorter than a hash once cut, read as a camelCase name.
+ */
+export function hashCut(shown: string): boolean {
+  return hashCutLine.test(shown.trim())
+}
 
 /**
  * Whether cut text could have wrapped instead: any part of it either side of its ellipsis (the start of an end cut, the

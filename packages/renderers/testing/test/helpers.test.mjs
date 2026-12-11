@@ -1059,7 +1059,7 @@ test('text-breaks, kind-lines and label-lines read every view, counting like fin
 })
 
 test("wrap-before-cut's break opportunities are the kit's, and a middle cut is read on both sides", async () => {
-  const {breakOpportunities, couldWrap} = await import('../dist/src/measure/text-cuts/shared.js')
+  const {breakOpportunities, couldWrap, hashCut} = await import('../dist/src/measure/text-cuts/shared.js')
   // As the kit's `textBreaks` (its wrap tests): an acronym's end and a word after digits, no break inside a version's
   // number or before a closing bracket.
   assert.deepEqual(breakOpportunities('HTTPServer'), [4])
@@ -1075,6 +1075,14 @@ test("wrap-before-cut's break opportunities are the kit's, and a middle cut is r
   // A middle cut (`cutKeepingEnd`) could wrap where its end could, though its start is one word.
   assert.equal(couldWrap('Refresh…missing episodes'), true)
   assert.equal(couldWrap('Supercalifragilistic…'), false)
+  // A hash cut at its stable start (the kit's hash rule, in SVG) is cut on purpose, though its first digits in mixed
+  // case read as a camelCase name; so is one in brackets. A shorter or longer cut, or one in a word, is not.
+  const shown = 'aAbB'.repeat(3)
+  assert.equal(hashCut(`${shown}…`), true)
+  assert.equal(hashCut(`[${shown}…`), true)
+  assert.equal(hashCut('aAbB…'), false)
+  assert.equal(hashCut(`${shown}aA…`), false)
+  assert.equal(hashCut(`x${shown}…`), false)
 })
 
 test('wrap-before-cut reads every view and says how to wrap a cut title', async () => {

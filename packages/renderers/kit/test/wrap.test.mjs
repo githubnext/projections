@@ -166,6 +166,10 @@ test('the hash rule: a digest is one token, cut only past a whole line, at a sta
   assert.deepEqual(wrapText(mixed, 30), [`${mixed.slice(0, 12)}…`])
   // Only a whole run: the same digits after a letter are part of a name, and break as one.
   assert.ok(textSegments(`x${mixed}`).length > 1)
+  // An opening bracket or quote before it, as `hashRuns` reads it: still a hash, its 12 digits shown after it.
+  assert.equal(isOpaqueHash(`[${mixed}]`), true)
+  assert.equal(isOpaqueHash(`"${digest}"`), true)
+  assert.deepEqual(wrapText(`[${mixed}]`, 30), [`[${mixed.slice(0, 12)}…`])
 })
 
 test('the token rule: a line breaks between tokens where one fits, inside a token only where it alone is too long', () => {

@@ -46,6 +46,12 @@ test("a change's side that starts past what both share is an excerpt, which the 
   }
   // A value cut only at its end is no excerpt: its ellipsis hides text, not a start both share.
   assert.doesNotMatch(html(createElement(ValueChange, {before: `x ${before}`, after: 'y', limit: 30})), /data-projections-excerpt/u)
+  // So is each member of a list's change cut against the other it would read alike with.
+  const [was, now] = ['common.namespace.shared.component.old.Member', 'common.namespace.shared.component.new.Member']
+  for (const variant of ['pills', 'text']) {
+    const markup = html(createElement(ValueChange, {before: [was], after: [now], limit: 30, variant}))
+    assert.equal(markup.match(/data-projections-excerpt=""/gu)?.length, 2, variant)
+  }
 })
 
 test('a value change marks what it draws as a changed value, cut to its limit with the whole in its tooltip', () => {

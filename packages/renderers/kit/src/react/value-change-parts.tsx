@@ -65,18 +65,18 @@ function byCut(texts: Iterable<string>, cuts: ReadonlyMap<string, Cut>): string[
 /**
  * Each member's text cut to `limit` as `cut` cuts it, except members whose cuts would read alike though they differ (a
  * long name changed only at its end): each of those is cut against the one it shares the longest start with
- * (`cutChange`), so it shows where it differs from it; any that still read alike are shown whole.
+ * (`cutBoth`), so it shows where it differs from it, an excerpt where it starts past what they share; any that still
+ * read alike are shown whole.
  */
 function memberCuts(texts: readonly string[], limit: number | false): Map<string, Cut> {
   const cuts = new Map(texts.map(text => [text, cut(text, limit)]))
   if (limit === false) return cuts
-  const whole = (text: string, shown: string): Cut => (shown === text ? {shown} : {shown, whole: text})
   for (const group of byCut(new Set(texts), cuts)) {
     if (group.length < 2) continue
     for (const text of group) {
       const others = group.filter(other => other !== text)
       const nearest = others.reduce((best, other) => (sharedStart(text, other) > sharedStart(text, best) ? other : best))
-      cuts.set(text, whole(text, cutChange(nearest, text, limit)[1]))
+      cuts.set(text, cutBoth(nearest, text, limit)[1])
     }
   }
   for (const group of byCut(cuts.keys(), cuts)) if (group.length > 1) for (const text of group) cuts.set(text, {shown: text})
@@ -102,9 +102,17 @@ export function MemberChange({
   const cuts = memberCuts([...members.removed, ...members.added], limit)
   const member = (text: string, change: 'added' | 'removed', key: string) => {
     const Tag = change === 'removed' ? 'del' : 'ins'
-    const {shown, whole} = cuts.get(text) ?? cut(text, limit)
+    const side = cuts.get(text) ?? cut(text, limit)
+    const {shown, whole} = side
     return (
-      <Tag key={key} className={pill ? 'pk-change-pill' : 'pk-value-mark'} data-change={change} {...changedValue} title={whole}>
+      <Tag
+        key={key}
+        className={pill ? 'pk-change-pill' : 'pk-value-mark'}
+        data-change={change}
+        {...changedValue}
+        title={whole}
+        {...excerptMark(side)}
+      >
         <span className="sr-only">{change === 'removed' ? 'removed ' : 'added '}</span>
         {!pill && (
           <span className="pk-value-sign" aria-hidden="true">

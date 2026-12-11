@@ -2,10 +2,18 @@
 import {hashMinLength, hashShownLength} from './constants.js'
 
 /**
- * A run of hexadecimal digits as long as a hash, with anything but a letter or digit after it: a separator (`…f5d24b,`)
- * or a closing bracket or quote (`…f5d24b)`), which `hashRuns` ends it before too.
+ * A run of hexadecimal digits as long as a hash, with anything but a letter or digit either side of it: an opening
+ * bracket or quote before it (`[6c41…`), and a separator (`…f5d24b,`) or a closing bracket or quote (`…f5d24b)`) after
+ * it, which `hashRuns` starts and ends it inside too.
  */
-const hashRun = new RegExp(`^[0-9a-f]{${hashMinLength},}[^\\p{L}\\p{N}]*$`, 'iu')
+const hashRun = new RegExp(`^[^\\p{L}\\p{N}]*[0-9a-f]{${hashMinLength},}[^\\p{L}\\p{N}]*$`, 'iu')
+/** What comes before a hash's digits in its segment: an opening bracket or quote. */
+const hashLeadRun = /^[^\p{L}\p{N}]*/u
+
+/** How many characters of a hash's segment (`isOpaqueHash`) come before its digits, which a cut hash still shows. */
+export function hashLead(segment: string): number {
+  return hashLeadRun.exec(segment.trim())?.[0].length ?? 0
+}
 
 /**
  * The hash rule: whether a segment of text (`textSegments`) is an opaque hash (a SHA-256 digest, a Git commit), at
@@ -66,10 +74,11 @@ function nextBreak(breaks: readonly number[], start: number): number | undefined
 
 /**
  * The line a word longer than a whole line (`room` characters) starts at `start`: cut with an ellipsis where the line
- * ends, or, a hash, at a stable start (`hashShownLength` digits, the hash rule).
+ * ends, or, a hash, at a stable start (`hashShownLength` digits after any bracket or quote it opens with, the hash
+ * rule).
  */
 export function cutToken(text: string, breaks: readonly number[], start: number, room: number): string {
   const segment = text.slice(start, nextBreak(breaks, start) ?? text.length)
-  const shown = isOpaqueHash(segment) ? Math.min(hashShownLength, room - 1) : room - 1
+  const shown = isOpaqueHash(segment) ? Math.min(hashLead(segment) + hashShownLength, room - 1) : room - 1
   return `${text.slice(start, start + Math.max(1, shown))}…`
 }

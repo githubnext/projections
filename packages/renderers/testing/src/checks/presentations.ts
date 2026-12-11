@@ -61,6 +61,7 @@ const readOnly: ReadonlySet<ProbeCall> = new Set<ProbeCall>([
  */
 const settledReads: ReadonlyMap<ProbeCall, CheckId> = new Map<ProbeCall, CheckId>([
   ['textBreaks', 'text-breaks'],
+  ['textCuts', 'wrap-before-cut'],
   ['kindLines', 'kind-lines'],
   ['subjectIcons', 'subject-icons'],
   ['labelLines', 'label-lines'],

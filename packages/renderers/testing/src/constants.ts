@@ -237,3 +237,6 @@ export const gridTrackSlack = 0.5
  * `hashMinLength` (an MD5 is 32, a Git commit 40 and a SHA-256 digest 64).
  */
 export const hashMinLength = 32
+
+/** How many digits of a hash too long for a line the kit shows before its ellipsis: the kit's `hashShownLength`. */
+export const hashShownLength = 12

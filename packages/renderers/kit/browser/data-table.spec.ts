@@ -69,6 +69,16 @@ const modes: TableMode[] = [
   {diff: false, progress: 1, emphasis: 0, headed: true},
 ]
 
+/**
+ * Whether a mode draws a changed cell's pills in a row short enough to be centred (`centredRoom`): any that shows a
+ * change, but one of columns that wrap (`listed`), whose every changed row holds a list wrapped onto lines of its own,
+ * as tall as its lines, so none is centred (the probe's `pixels` still measures it).
+ */
+function centresPills(mode: TableMode): boolean {
+  if (mode.listed) return false
+  return mode.diff || mode.emphasis > 0
+}
+
 test('a DataTable in a Group, and Tags, centre their labels on their capitals, set them in from their regions, and edges are drawn over corners', async ({
   page: target,
 }) => {
@@ -128,7 +138,7 @@ test('a DataTable in a Group, and Tags, centre their labels on their capitals, s
         return [{row: row.getAttribute('data-entity-id'), above: pill.getBoundingClientRect().top - inner}]
       })
     }, centredRoom)
-    if (mode.diff || mode.emphasis > 0) expect(pills.length, JSON.stringify(mode)).toBeGreaterThan(0)
+    if (centresPills(mode)) expect(pills.length, JSON.stringify(mode)).toBeGreaterThan(0)
     for (const {row, above} of pills) {
       expect(Math.abs(above - Math.round(above)), `${row} ${above}px ${JSON.stringify(mode)}`).toBeLessThan(0.02)
     }

@@ -3,7 +3,8 @@
 // Whole pixels and the space scale keep hard edges (borders, fills, shadows, icons and images) crisp and aligned: a
 // fraction of a pixel between two of them blurs or misaligns one. Text has no such edge (its glyphs' shapes and side
 // bearings, not a box, are where it starts), so spacing with text on one side may be any length, `em` included: between
-// an icon and its words, between words, or around text in a box that paints nothing.
+// an icon and its words, between words, or around text in a box that paints nothing. An empty box that paints nothing
+// isn't text, and a label trimmed to its capitals keeps its inset held, as that sizes the pill or band around it.
 import {colorAlpha, px} from '../paint.js'
 import {hardEdgeAlpha, hardEdgedItems} from '../../constants.js'
 
@@ -30,8 +31,9 @@ function drawsEdge(element: Element, style: CSSStyleDeclaration): boolean {
 /** Which elements draw a hard edge, themselves or anything in them, remembered for one measurement's walk. */
 export class HardEdges {
   private readonly known = new Map<Element, boolean>()
+  private readonly texts = new Map<Element, boolean>()
 
-  /** Whether it, or anything in it, draws a hard edge; an element that doesn't holds only text (or nothing). */
+  /** Whether it, or anything in it, draws a hard edge. */
   within(element: Element): boolean {
     const known = this.known.get(element)
     if (known !== undefined) return known
@@ -41,6 +43,27 @@ export class HardEdges {
       ((style.visibility !== 'hidden' && drawsEdge(element, style)) || [...element.children].some(child => this.within(child)))
     this.known.set(element, hard)
     return hard
+  }
+
+  /** Whether it shows text: a text node with more than white space, in it or anything in it shown. */
+  private holdsText(element: Element): boolean {
+    const known = this.texts.get(element)
+    if (known !== undefined) return known
+    const text =
+      getComputedStyle(element).display !== 'none' &&
+      [...element.childNodes].some(node =>
+        node instanceof Element ? this.holdsText(node) : node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== '',
+      )
+    this.texts.set(element, text)
+    return text
+  }
+
+  /**
+   * Whether all its spacing sits beside text: it holds text and no hard edge. An empty element that paints nothing
+   * isn't text: its spacing may sit between two hard edges, and is held to the scale.
+   */
+  besideText(element: Element): boolean {
+    return !this.within(element) && this.holdsText(element)
   }
 
   /**

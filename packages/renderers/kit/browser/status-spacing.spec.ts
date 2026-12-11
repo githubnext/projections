@@ -98,6 +98,8 @@ body { font: 14px sans-serif; }
 <span class="padded-words" style="padding: 0 0.2em">Arrange</span>
 <div class="boxes" style="display: flex; gap: 0.2em"><span class="boxed"></span><span class="boxed"></span></div>
 <div class="padded-box" style="border: 1px solid #000; padding: 0.2em">Arrange</div>
+<div class="boxed"></div><div class="spacer" style="margin-top: 0.2em"></div><div class="boxed"></div>
+<span style="display: inline-block; background: #ddd"><span class="trimmed-label" style="display: inline-block; line-height: 16px; min-height: 22px; padding: 3px 0; text-box-trim: trim-both; text-box-edge: cap alphabetic">Arrange</span></span>
 </body></html>`
 
 test('the spacing check lets spacing beside text off whole pixels, and holds spacing between hard edges to them', async ({
@@ -109,7 +111,10 @@ test('the spacing check lets spacing beside text off whole pixels, and holds spa
   const of = (name: string) => offScale(measured, element => element.includes(`.${name}`))
   // Text has no hard edge: an icon beside its words, words beside words, words in a box that paints nothing.
   expect([...of('icon-words'), ...of('words-words'), ...of('padded-words')]).toEqual([])
-  // Two bordered boxes 2.8px apart, and a bordered box's 2.8px padding, still fail.
+  // Two bordered boxes 2.8px apart, a bordered box's 2.8px padding, an empty spacer's 2.8px margin between two boxes,
+  // and a trimmed label's 3px inset, which sizes the pill around it, still fail.
   expect(of('boxes')).toEqual(['div.boxes row-gap 2.8px', 'div.boxes column-gap 2.8px'])
   expect(of('padded-box')).toEqual(['top', 'right', 'bottom', 'left'].map(side => `div.padded-box padding-${side} 2.8px`))
+  expect(of('spacer')).toEqual(['div.spacer margin-top 2.8px'])
+  expect(of('trimmed-label')).toEqual(['span.trimmed-label padding-top 3px', 'span.trimmed-label padding-bottom 3px'])
 })

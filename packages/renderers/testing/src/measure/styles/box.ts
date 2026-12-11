@@ -26,14 +26,17 @@ export function labelFloor(style: CSSStyleDeclaration): number {
   return floor ? Number(floor[1]) : px(least)
 }
 
+/** Its block padding alone: top and bottom. */
+const blockPadding = (spacing: Record<string, number>): Record<string, number> =>
+  Object.fromEntries(['padding-top', 'padding-bottom'].flatMap(side => (spacing[side] === undefined ? [] : [[side, spacing[side]]])))
+
 /**
  * Padding, margins and flex or grid gaps, in px; auto and percentage values are layout, not spacing, and left out. So
- * is spacing with text on one side (`edges.ts`): all of an element's that holds only text, and a container's gaps
- * when no two of its items draw hard edges.
+ * is spacing with text on one side (`edges.ts`): all of an element's that holds text and no hard edge, but a trimmed
+ * label's inset, which sizes the box around it, and a container's gaps when no two of its items draw hard edges.
  */
 export function spacingOf(element: Element, style: CSSStyleDeclaration, box: DOMRect, edges: HardEdges): Record<string, number> {
   const spacing: Record<string, number> = {}
-  if (!edges.within(element)) return spacing
   // Auto margins and percentages are layout, not spacing: computed values (CSS Typed OM) keep them as written,
   // where getComputedStyle reports the used length.
   const computed = // Firefox has no CSS Typed OM.
@@ -47,11 +50,14 @@ export function spacingOf(element: Element, style: CSSStyleDeclaration, box: DOM
   // padded to centre its text in that: the padding is the font's, and only the inset is spacing.
   const lineHeight = px(style.lineHeight)
   const least = labelFloor(style)
-  if (style.getPropertyValue('text-box-trim') === 'trim-both' && lineHeight > 0 && least >= lineHeight - 1 / 64) {
+  const trimmed = style.getPropertyValue('text-box-trim') === 'trim-both' && lineHeight > 0 && least >= lineHeight - 1 / 64
+  if (trimmed) {
     // Its line box is rounded up to a whole pixel.
     const inset = Math.round(((least - Math.ceil(lineHeight - 1 / 64)) / 2) * 64) / 64
     for (const side of ['top', 'bottom'] as const) if (spacing[`padding-${side}`] !== undefined) spacing[`padding-${side}`] = inset
   }
+  // Text has no hard edge: only a trimmed label's inset, which makes the pill or band around it whole, is held.
+  if (edges.besideText(element)) return trimmed ? blockPadding(spacing) : {}
   const margins = sides.map(side => px(style.getPropertyValue(`margin-${side}`)))
   const [, right, , left] = margins
   // Without Typed OM, equal side margins on a narrower block are taken as auto centring.

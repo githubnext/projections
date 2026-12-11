@@ -192,6 +192,35 @@ fn native_go_public_api_reads_a_module_below_the_root() {
     assert_eq!(extraction["relationships"], json!([]));
 }
 
+/// A directory of only `_test.go` files can't be imported, so it is no package of the API, whether its tests are
+/// in-package (`ledgertest`) or external (`integration`, `package integration_test`); nor are an external test
+/// package's declarations beside a real package (`ledger_test.go`).
+#[test]
+fn native_go_public_api_skips_test_only_directories() {
+    if !selected(&["PROJECTIONS_NATIVE_ECOSYSTEMS", "PROJECTIONS_NATIVE_GO"]) {
+        return;
+    }
+    let scratch = Scratch::new();
+    let root = &scratch.0.join("repository");
+    copy(&fixtures("go-public-api").join("test-only"), root, &[]);
+    let d = definition(
+        "go-public-api",
+        json!({"goPath": tool("PROJECTIONS_GO", "go")}),
+        json!({"timeoutMs":300000,"environment":["HOME","GOCACHE","GOMODCACHE"],"network":false}),
+    );
+    let extraction = collect(root, &d, true).unwrap();
+    let mut ids: Vec<&str> = items(&extraction, "entities")
+        .iter()
+        .map(|entity| entity["id"].as_str().unwrap())
+        .collect();
+    ids.sort_unstable();
+    assert_eq!(
+        ids,
+        ["go:example.com/ledger", "go:example.com/ledger.Ledger", "go:example.com/ledger.New"],
+        "{extraction}"
+    );
+}
+
 /// apidiff, pinned: the Go team's compatibility checker, run with `go run` only
 /// when `PROJECTIONS_APIDIFF=1` allows downloading it.
 const APIDIFF: &str = "golang.org/x/exp/cmd/apidiff@v0.0.0-20261014143641-f0251eb4aa3e";

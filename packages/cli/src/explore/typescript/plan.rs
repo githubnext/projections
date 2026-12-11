@@ -198,13 +198,10 @@ fn script(file: &str) -> bool {
     [".js", ".jsx", ".cjs", ".mjs"].iter().any(|extension| file.ends_with(extension))
 }
 
-fn expanded(
-    config: &Tsconfig,
-    covered: &[&String],
-    listed: &BTreeSet<&str>,
-    export: &Export,
-    modules: &dyn Fn(Vec<(String, String)>) -> Vec<(String, String)>,
-) -> Expansion {
+/// Keeps the subpaths, each with its file, whose file is a module.
+type ModuleFilter<'a> = dyn Fn(Vec<(String, String)>) -> Vec<(String, String)> + 'a;
+
+fn expanded(config: &Tsconfig, covered: &[&String], listed: &BTreeSet<&str>, export: &Export, modules: &ModuleFilter) -> Expansion {
     for target in &export.targets {
         let subpaths = modules(entries::expand(&export.subpath, target, covered.iter().map(|file| file.as_str())));
         if !subpaths.is_empty() {

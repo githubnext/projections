@@ -75,6 +75,13 @@ export const kindNoteAttribute = 'data-projections-kind-note'
  */
 export const contextAttribute = 'data-projections-context'
 /**
+ * Marks an item whose surface alternates with its place in a list: a striped table's row, drawn on one surface or
+ * another as every other row is. Its place differs between views of one revision as what they show differs, so the
+ * renderer checks that compare an item across views (neutral endpoints, unchanged items neutral in the diff) read its
+ * surface, wherever it or its parts paint it, as the stripe it is rather than as emphasis. Its other paint still counts.
+ */
+export const stripeAttribute = 'data-projections-stripe'
+/**
  * Marks an element whose font its renderer declared (`font="text"` or `font="code"` on a kit component), with that
  * font: the renderer says what the text is, words or code, so the `code-font` check doesn't second-guess it there (a
  * message set in words that quotes `v0.32.0` is still words).

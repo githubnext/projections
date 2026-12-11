@@ -105,7 +105,8 @@ const categoricalColors = (style: CSSStyleDeclaration) =>
  * by a shared scale (`data-projections-scale`) or a list in the union's order (`data-projections-order`) is read
  * again as it compares across revisions (`across`): each mark's sizes by scale, its size-bearing paint without its
  * lengths, and the list's items in a canonical order; so is one holding text about the view around it
- * (`data-projections-context`), which that reading leaves out. The plain reading keeps the order, paint and context
+ * (`data-projections-context`), which that reading leaves out, and a striped item (`data-projections-stripe`), whose
+ * surface it reads as `stripe`: its own background, and any part's opaque background the same as its own. The plain reading keeps the order, paint and context
  * as drawn, for comparisons within one revision.
  */
 export type {ScaledMark} from './ordered.js'
@@ -117,7 +118,7 @@ export interface AcrossRevisions {
   scaled: ScaledMark[]
 }
 
-const marked = '[data-projections-scale], [data-projections-order], [data-projections-context]'
+const marked = '[data-projections-scale], [data-projections-order], [data-projections-context], [data-projections-stripe]'
 
 export function paintOf(
   element: Element,
@@ -147,6 +148,14 @@ function read(
   let sink: Sink = {paint: [], text: [], scaled: []}
   const sample = sink
   const categories: Record<string, string> = {}
+  // A striped item's surface follows its place in its list, which differs between views of one revision: across them
+  // it reads as the stripe, on the item and wherever a part paints the same surface (a frozen cell over it).
+  const stripe =
+    acrossRevisions && element.hasAttribute('data-projections-stripe')
+      ? normalizeColors(getComputedStyle(element).getPropertyValue('background-color'))
+      : undefined
+  const striped = (node: Element, value: string) =>
+    stripe !== undefined && (node === element || (value === stripe && colorAlpha(value) > 0))
   const visit = (node: Element, root: boolean) => {
     const {paint, text} = sink
     // A nested entity is read as its own. What describes the view around the item rather than the item (the SDK's
@@ -203,21 +212,20 @@ function read(
         return taken.paint
       }
       if (category !== null) categories[category] = categoricalColors(style)
-      const line = (name: string, painted: CSSStyleDeclaration, alpha: number) =>
-        `${name}:${paintProperties
-          .map(property =>
-            categorical(property)
-              ? `category(${category})`
-              : property === 'text-decoration'
-                ? decoration(painted)
-                : scaled(property, normalizeColors(painted.getPropertyValue(property))),
-          )
-          .join('|')}|${alpha.toFixed(2)}`
+      const valueOf = (property: string, painted: CSSStyleDeclaration, own: boolean) => {
+        if (categorical(property)) return `category(${category})`
+        if (property === 'text-decoration') return decoration(painted)
+        const value = normalizeColors(painted.getPropertyValue(property))
+        if (own && property === 'background-color' && striped(node, value)) return 'stripe'
+        return scaled(property, value)
+      }
+      const line = (name: string, painted: CSSStyleDeclaration, alpha: number, own = true) =>
+        `${name}:${paintProperties.map(property => valueOf(property, painted, own)).join('|')}|${alpha.toFixed(2)}`
       paint.push(line(node.tagName, style, opacity))
       // What it draws in its `::before` and `::after` (an overlaid edge, a stripe, a marker) is its paint too.
       if (!(node instanceof SVGElement)) {
         for (const {pseudo, painted, alpha, generated} of pseudoPaints(node, opacity)) {
-          paint.push(line(`${node.tagName}-${pseudo}`, painted, alpha))
+          paint.push(line(`${node.tagName}-${pseudo}`, painted, alpha, false))
           if (category !== null) categories[`${category}::${pseudo}`] = categoricalColors(painted)
           if (generated) text.push(generated)
         }

@@ -5059,14 +5059,6 @@
       "count": 1
     }
   },
-  "packages/renderers/testing/src/measure/accents.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 8
-    }
-  },
   "packages/renderers/testing/src/measure/accents/edges.ts": {
     "constants/no-bare-numbers": {
       "count": 1
@@ -5202,9 +5194,6 @@
   "packages/renderers/testing/src/measure/paint.ts": {
     "constants/no-bare-numbers": {
       "count": 4
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/renderers/testing/src/measure/pane-marks.ts": {

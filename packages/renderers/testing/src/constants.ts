@@ -98,6 +98,10 @@ export const namedItems = 5
 export const leastChroma = 10
 /** How far, in degrees of hue, a color may be from an accent family's hue and still be that family's. */
 export const hueTolerance = 30
+/** The least alpha or opacity at which a background, fill or pseudo-element counts as painted. */
+export const paintedAlpha = 0.01
+/** How far, in CSS px, one box may stick out of another and still count as inside it: half a pixel of rounding. */
+export const insideSlack = 0.5
 
 // measure/craft/boxes.ts
 

@@ -65,6 +65,8 @@
   --pk-table-line: var(--border);
   --pk-table-edge: var(--divider);
   --pk-table-fill: transparent;
+  /* The row's own surface, under its tint: the card's raised surface, or a stripe's (below). */
+  --pk-table-surface: var(--raised);
   position: relative;
   /* The row's paint is a stacking context its cells sit in, under its ring (see the frozen column). */
   isolation: isolate;
@@ -74,7 +76,7 @@
   border: var(--stroke) solid var(--pk-table-line);
   border-right-color: var(--pk-table-edge);
   border-left: 0;
-  background: linear-gradient(var(--pk-table-fill), var(--pk-table-fill)), var(--raised);
+  background: linear-gradient(var(--pk-table-fill), var(--pk-table-fill)), var(--pk-table-surface);
 }
 .pk .pk-table > .pk-table-row + .pk-table-row {
   margin-top: calc(-1 * var(--stroke));
@@ -82,6 +84,20 @@
 /* The frame's left edge, drawn by each row's first cell (see the frozen column), a fold's included. */
 .pk .pk-table > .pk-table-row > :is(.pk-table-cell, .pk-table-fold-cell, .pk-table-group-cell):first-child {
   box-shadow: inset var(--stroke) 0 0 var(--pk-table-edge);
+}
+/*
+ * Stripes (`striped`, on by default): every other item row on the subtle canvas (`data-stripe`, which `DataTable` sets
+ * on every other row in the order drawn, counted among item rows alone). They are styling only, saying nothing about a
+ * row: one in a change's hue keeps the raised surface under its tint, so a stripe never shows through a change's fill.
+ * Where the last row is on a stripe, the frame's foot under its rounded corners is too, so they edge one surface.
+ */
+.pk .pk-table > .pk-table-row[data-stripe] {
+  --pk-table-surface: var(--canvas);
+}
+.pk .pk-table-scroll:has(> .pk-table > .pk-table-row[data-stripe]:last-child) {
+  /* Twice the radius: the corner's curve, and its ring's, reach that far up the last row. */
+  --pk-table-foot: calc(2 * var(--projections-radius));
+  background: linear-gradient(to top, var(--canvas) var(--pk-table-foot), transparent var(--pk-table-foot)), var(--raised);
 }
 /* The heading row: a quiet band, the frame's top edge and corners, its divider over the first row's line. */
 .pk .pk-table > .pk-table-head {
@@ -150,6 +166,21 @@
       )
   ) {
   z-index: 6;
+}
+/*
+ * While ringed (the SDK's hover or selection ring, or keyboard focus), a row's ring is its edge. A modified row around
+ * its changed cells keeps its hue on its edge at rest (nesting.css), but under its ring that edge, which the ring's own
+ * curve doesn't follow at a frame's corner, gives way to the neutral one, so no amber shows beside the ring.
+ */
+.pk
+  .pk-table
+  > .pk-table-row.pk-region[data-change]:has([data-change]):is(
+    [data-projections-ring-hover],
+    [data-projections-ring-selected],
+    :focus-visible,
+    :has(:focus-visible)
+  ) {
+  --pk-region-edge: var(--border-emphasis);
 }
 /*
  * A fold (the Changes scope's `Fold`) is a row like the others: one cell across the table, its line the row's top line,
@@ -323,7 +354,7 @@
   position: sticky;
   z-index: -1;
   left: 0;
-  background: linear-gradient(var(--pk-table-fill), var(--pk-table-fill)), var(--raised);
+  background: linear-gradient(var(--pk-table-fill), var(--pk-table-fill)), var(--pk-table-surface);
   box-shadow:
     inset var(--stroke) 0 0 var(--pk-table-edge),
     inset calc(-1 * var(--stroke)) 0 0 var(--border);
@@ -332,7 +363,7 @@
   position: sticky;
   z-index: -1;
   right: 0;
-  background: linear-gradient(var(--pk-table-fill), var(--pk-table-fill)), var(--raised);
+  background: linear-gradient(var(--pk-table-fill), var(--pk-table-fill)), var(--pk-table-surface);
   box-shadow:
     inset calc(-1 * var(--stroke)) 0 0 var(--pk-table-edge),
     inset var(--stroke) 0 0 var(--border);

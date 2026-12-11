@@ -1,7 +1,7 @@
 // One row of a `DataTable`: a selectable unit, its cells in the version the frame shows (both in the diff), its
 // changed cells as value changes and, in a comparison, its change in words.
 import type {ReactNode} from 'react'
-import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
+import {identifier as identifierAttributes, stripeAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import {shownSide} from '@githubnext/projections-renderer-sdk/crossover'
 import {changeMark} from '../diff/model.js'
 import {isChanged} from '../emphasis.js'
@@ -29,6 +29,18 @@ function formatted(value: TableValue, locale: string | undefined): string | unde
   return value
 }
 
+/** Whether a row's cell is a change: only a changed row's are, as an unchanged one may differ within a volatile value's tolerance. */
+function cellDiffers<T>(row: TableRow<T>, column: DataTableColumn<T>): boolean {
+  return (
+    isChanged(row) &&
+    row.before !== undefined &&
+    row.after !== undefined &&
+    (column.changed
+      ? column.changed(row.before, row.after)
+      : column.value !== undefined && !Object.is(column.value(row.before), column.value(row.after)))
+  )
+}
+
 export function Row<T>({
   row,
   columns,
@@ -40,6 +52,8 @@ export function Row<T>({
   selected,
   onSelect,
   locale,
+  striped,
+  stripe,
 }: {
   row: TableRow<T>
   columns: readonly DataTableColumn<T>[]
@@ -51,6 +65,10 @@ export function Row<T>({
   selected: boolean
   onSelect: ((id: string) => void) | undefined
   locale: string | undefined
+  /** The table stripes its rows (`DataTableProps.striped`): this row's surface follows its place. */
+  striped: boolean
+  /** This row falls on a stripe (every other row of a striped table). */
+  stripe: boolean
 }) {
   const changed = isChanged(row)
   // The diff marks every change, its hue following emphasis; the progress modes mark one only while it is emphasized.
@@ -62,6 +80,10 @@ export function Row<T>({
   // A row absent from the revision shown (wholly faded out) isn't drawn.
   useDrawnItem(changed, presence > 0)
   const struck = marked && row.status === 'removed'
+  // A row in a change's hue keeps the raised surface under its tint, so a stripe never shows through a change's fill; one
+  // drawn neutral around its changed cells is striped as any other.
+  const hued = marked && !columns.some(column => cellDiffers(row, column))
+  const onStripe = stripe && !hued
   const style = {'--emphasis': emphasis, ...(presence < 1 ? {opacity: Math.max(0, presence)} : {})}
   // A row absent from the revision shown keeps its slot but is out of the tab order and the accessibility tree.
   const absent = absentAt(presence)
@@ -71,6 +93,8 @@ export function Row<T>({
       className={join('pk-table-row', marked && 'pk-region', selected && 'selected')}
       data-entity-id={row.id}
       data-projections-unit=""
+      {...(striped ? {[stripeAttribute]: ''} : {})}
+      {...(onStripe ? {'data-stripe': ''} : {})}
       {...(marked ? changeMark(row) : {})}
       {...(absent ? {inert: true, 'aria-hidden': true} : {})}
       style={style}
@@ -98,14 +122,7 @@ export function Row<T>({
             {toned(version, true)}
           </ValuePill>
         )
-        // Only a changed row's cells are changes: an unchanged one may still differ within a volatile value's tolerance.
-        const differs =
-          changed &&
-          row.before !== undefined &&
-          row.after !== undefined &&
-          (column.changed
-            ? column.changed(row.before, row.after)
-            : column.value !== undefined && !Object.is(column.value(row.before), column.value(row.after)))
+        const differs = cellDiffers(row, column)
         let content: ReactNode
         if (differs && diff) {
           content = <CellChange row={row} column={column} toned={toned} />

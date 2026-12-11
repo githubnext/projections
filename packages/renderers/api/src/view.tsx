@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
-import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {identifier, stripeAttribute, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererControl, RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
 import {
   changeMark,
@@ -144,6 +144,7 @@ function Declaration({
     <section
       className={`api-declaration${selected ? ' selected' : ''}`}
       data-entity-id={row.id}
+      {...{[stripeAttribute]: ''}}
       {...listedMark()}
       {...(diff ? changeMark(row) : {})}
     >

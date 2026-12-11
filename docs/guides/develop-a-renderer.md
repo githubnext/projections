@@ -256,7 +256,11 @@ what broke and where), or skipped:
   rather than the item, such as a count of what else the view shows, differs
   between views of one revision: mark it `data-projections-context` (the SDK's
   `contextAttribute`, or the kit's `KindLineText.context` for a card's kind-line
-  note) and the checks that compare an item across views leave it out.
+  note) and the checks that compare an item across views leave it out. An item
+  whose surface alternates with its place in a list (a striped table's row) is
+  marked `data-projections-stripe` (the SDK's `stripeAttribute`; `DataTable`
+  marks its rows): those checks read that surface as the stripe, wherever the
+  item or its parts paint it, and compare the rest of its paint.
 - **Each pane marks its own side's changes** — In side by side (and swipe),
   Before marks only its removals and changes and After only its additions and
   changes, and a changed card's border, band and tint share its change's hue, as
@@ -268,8 +272,11 @@ what broke and where), or skipped:
   in that step or an earlier one may be emphasized.
 - **Affordances inside their unit** — Hover and selection rings must stay within
   their card or row. Nested parts should be tinted rather than outlined.
-- **No change colors inside change colors** — Color only the innermost changed
-  elements. A container that displays changes inside it stays neutral.
+- **Change hues never stack** — Green, red, amber and violet are never drawn
+  directly on one another: what one change hue paints sits on a neutral surface
+  or a tint of its own hue. A modified item that displays changes inside it
+  keeps its amber edge and status band and a neutral body; other containers that
+  display changes stay neutral.
 - **Every modification shows what changed** — In diff mode, an item that is
   modified shows its old and new value (the kit's `ValueChange`), or the members
   its list gained and lost, rather than only being marked modified. This holds

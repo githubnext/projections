@@ -6,7 +6,7 @@ import {diCardText, inlineChange} from './diff-text.js'
 import {entryLifetime, facetNouns, lifetimeLabel, linkKind, unitFacets, type DiFacetChange, type DiLinkKind} from './facets.js'
 import type {DiUnit} from './model.js'
 import type {DiLinkFrame} from './transition.js'
-import {diUnion} from './union.js'
+import {diUnion, type DiUnion} from './union.js'
 import {
   implementationChange,
   listsRegistrations,
@@ -18,6 +18,8 @@ import {
 } from './registrations.js'
 import {collectionNotes} from './collection.js'
 import {listingNote, registrationsText, type RegistrationRowText, type RegistrationsText} from './registration-text.js'
+import {foldCard, foldCount} from './fold-card.js'
+import type {DiFold} from './modules.js'
 
 /** `text` with its first letter capitalized, unless it starts with a name written in lowercase (see `sentenceCase`). */
 export const capitalize = sentenceCase
@@ -45,8 +47,10 @@ export interface DiDiffUnit {
   x: number
   /** The card's centre without its change lines: the top is `y - diMetrics.height / 2`, as in the transition. */
   y: number
-  /** The card's full height: its body (taller when its text wraps), its change lines and its footer. */
+  /** The card's full height: its body (taller when its text wraps), its change lines and its footer; a fold's one line. */
   height: number
+  /** The card's width: every card's (`diMetrics.width`), or a fold's (`foldCard`). */
+  width: number
   /** Whether its layer wraps into rows (see `DiPosition.wrapped`). */
   wrapped: boolean
   facets: DiFacetChange[]
@@ -65,6 +69,15 @@ export interface DiListing {
    */
   rows: {row: RegistrationRow; implementation?: RowChange | undefined; lifetime: DiSpan[]; text: RegistrationRowText}[]
   layout: RegistrationsText
+}
+
+/** A card's changed links in reading order: removed before added, then by name, then by key. */
+const changeOrder = {removed: 0, added: 1} as const
+function compareChanges(
+  x: {change: keyof typeof changeOrder; name: string; key: string},
+  y: {change: keyof typeof changeOrder; name: string; key: string},
+): number {
+  return changeOrder[x.change] - changeOrder[y.change] || compareIds(x.name, y.name) || compareIds(x.key, y.key)
 }
 
 /**
@@ -131,6 +144,11 @@ export interface DiDiff {
   total: number
   /** How many changed units are left out (`diCap`). */
   changesLeftOut: number
+  /** How many units the cards drawn stand for, a folded module's card all of its units (`DiUnion.represented`). */
+  represented: number
+  /** Each folded module's card, by its ID, and each open module's units drawn (`foldModules`). */
+  folds: DiUnion['folds']
+  groups: DiUnion['groups']
   links: DiLinkFrame[]
   runtimeResolution: boolean
   aliases: boolean
@@ -148,8 +166,13 @@ export interface DiDiff {
  * so nothing overlaps. A rewired link is drawn twice: its old route removed, its new
  * one added.
  */
-export function createDiDiff(model: ComparisonModel<DependencyInjectionExtraction>): DiDiff {
-  const {before, after, ids, total, changesLeftOut, positions, statuses, links, oneSided, entityRows} = diUnion(model)
+export function createDiDiff(
+  model: ComparisonModel<DependencyInjectionExtraction>,
+  /** The folded modules the person opened, by their cards' IDs (`foldModules`). */
+  open: ReadonlySet<string> = new Set(),
+): DiDiff {
+  const union = diUnion(model, undefined, undefined, open)
+  const {before, after, ids, total, changesLeftOut, positions, statuses, links, oneSided, entityRows} = union
   // The links one revision alone has, by the unit they leave: what each card lists it gained or lost.
   const rewired = new Map<string, typeof oneSided>()
   for (const item of oneSided) rewired.set(item.link.from, [...(rewired.get(item.link.from) ?? []), item])
@@ -157,7 +180,7 @@ export function createDiDiff(model: ComparisonModel<DependencyInjectionExtractio
     const unit = (after.get(id) ?? before.get(id))!
     return unit.contract ?? unit.implementation
   }
-  const units = ids.map((id): Omit<DiDiffUnit, 'x' | 'y' | 'height' | 'wrapped'> & {height: number} => {
+  const units = ids.map((id): Omit<DiDiffUnit, 'x' | 'y' | 'wrapped'> => {
     const a = before.get(id),
       b = after.get(id)
     const {status, renamed} = statuses.get(id)!
@@ -173,9 +196,7 @@ export function createDiDiff(model: ComparisonModel<DependencyInjectionExtractio
               to: item.link.to,
               name: shownName(item.link.to),
             }))
-            .toSorted((x, y) =>
-              x.change === y.change ? compareIds(x.name, y.name) || compareIds(x.key, y.key) : x.change === 'removed' ? -1 : 1,
-            )
+            .toSorted(compareChanges)
         : []
     const unit = (b ?? a)!
     const lifetimeFacet = facets.find(facet => facet.facet === 'lifetime')
@@ -204,7 +225,7 @@ export function createDiDiff(model: ComparisonModel<DependencyInjectionExtractio
       dependencies,
       text,
       listing,
-      height: listing?.layout.height ?? text.height,
+      ...foldSize(union.folds.get(id), listing?.layout.height ?? text.height),
     }
   })
   // Each layer moves down by the extra height of the tallest card above it.
@@ -249,9 +270,29 @@ export function createDiDiff(model: ComparisonModel<DependencyInjectionExtractio
     units: placed,
     total,
     changesLeftOut,
+    represented: union.represented,
+    folds: union.folds,
+    groups: union.groups,
     links: frames,
     runtimeResolution: frames.some(link => link.resolution),
     aliases: frames.some(link => link.alias),
     row: id => entityRows.get(id),
   }
+}
+
+/** A card's size: a fold's one line (`foldCard`), or every card's width and `height`. */
+function foldSize(fold: DiFold | undefined, height: number): {width: number; height: number} {
+  if (!fold) return {width: diMetrics.width, height}
+  const {width, height: line} = foldCard(foldCount(fold.registrations))
+  return {width, height: line}
+}
+
+/** Each card's box as diff mode draws and routes it: top-anchored where its row starts, as wide and tall as it is. */
+export function diffCardBoxes(diff: Pick<DiDiff, 'units'>): Map<string, {x: number; y: number; width: number; height: number}> {
+  return new Map(
+    diff.units.map(unit => [
+      unit.id,
+      {x: unit.x - unit.width / 2, y: unit.y - diMetrics.height / 2, width: unit.width, height: unit.height},
+    ]),
+  )
 }

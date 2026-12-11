@@ -17,6 +17,8 @@ export interface Release {
    * built from an effect that requires `Scope` acquires a resource with a finalizer.
    */
   scopeClosing: ReadonlySet<string>
+  /** The Layer constructors that take the tag they provide first (`Layer.succeed(Database, …)`). */
+  taggedConstructors: ReadonlySet<string>
   /** Whether `Effect.provide` takes `{local: true}` to build its Layers in a memo map of their own. */
   localProvide: boolean
 }
@@ -32,6 +34,7 @@ const releases: Readonly<Record<string, Omit<Release, 'major'>>> = {
     valueTags: new Set(['GenericTag']),
     scopedConstructors: new Set(['scoped', 'scopedDiscard', 'scopedContext']),
     scopeClosing: new Set(),
+    taggedConstructors: new Set(['succeed', 'sync', 'effect', 'scoped']),
     localProvide: false,
   },
   '4': {
@@ -39,6 +42,7 @@ const releases: Readonly<Record<string, Omit<Release, 'major'>>> = {
     valueTags: new Set(['Service']),
     scopedConstructors: new Set(),
     scopeClosing: new Set(['effect', 'effectContext', 'effectDiscard']),
+    taggedConstructors: new Set(['succeed', 'sync', 'effect']),
     localProvide: true,
   },
 }

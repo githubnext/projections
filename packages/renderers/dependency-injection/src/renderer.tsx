@@ -4,7 +4,6 @@ import {
   cardBorderOutset,
   emphasisInset,
   classifyChange,
-  contentStart,
   describeChange,
   textPill,
   type ScrollStart,
@@ -28,6 +27,7 @@ import {
 import {unitParts, type DiUnit} from './model.js'
 import {createDiTransition, type DiUnitFrame} from './transition.js'
 import {diCardHeight, diMetrics, selfRegistered} from './geometry.js'
+import {selectedZoneOf, zonePaths, type ZoneName} from './zones.js'
 import {markSpan} from './lifetime-mark.js'
 import {
   LifetimeMark,
@@ -39,8 +39,8 @@ import {
   advance,
   useDiPadding,
   CapNotice,
+  emptyMessage,
   halfWidth,
-  headerHeight,
   kindBaseline,
   labelBaseline,
   lifetimeDescription,
@@ -58,44 +58,21 @@ import {DiffView} from './diff.js'
 import {transitionStatusParts} from './transition-status.js'
 import {LifetimePill, useTextAdvances} from './lifetime-pill.js'
 import {transitionDrawn} from './drawn.js'
+import {FoldCards, ModuleFrames} from './module-cards.js'
+import {transitionFraming, transitionStart} from './transition-framing.js'
+import {frameRouting} from './module-frames.js'
+import {useOpenModules} from './open-modules.js'
 import {ListingCard} from './listing-card.js'
 import type {accepts} from './accepts.js'
+import {emptyStage} from './constants.js'
 
 export {diLegend} from './card.js'
 export {diUnitLimit} from './constants.js'
 
 export {lifetimeNames} from './facets.js'
 
-type ZoneName = 'registration' | 'contract' | 'implementation' | 'whole'
-
 /** The lifetime label's width in card units: a scope name is code, in the monospace font. */
 const lifetimeWidth = (unit: DiUnit) => lifetimeLabelOf(unit, unit.lifetime).length * (unit.scope ? advance.key : advance.lifetime)
-
-/**
- * The card's parts, which partition it: the kind line's row is the contract's, but for the lifetime at its right,
- * which is the registration's; the rest is the implementation's (all of it but the lifetime when the implementation
- * is registered as its own type). Each is a path, for its hit area and its tint, drawn under the text and clipped to
- * the card's rounded shape, so it never outlines or overflows the card. A tint is kept `inset` inside the card's
- * sides, within its edge, so the edge stays the card's largest shape and its ring is never covered.
- */
-function zonePaths(registration: number | undefined, cardHeight: number, inset = 0): Record<ZoneName, string> {
-  const top = -cardHeight / 2
-  const [left, right, bottom] = [-halfWidth + inset, halfWidth - inset, top + cardHeight - inset]
-  const rect = (x: number, y: number, width: number, height: number) => {
-    const [x0, y0] = [Math.max(x, left), Math.max(y, top + inset)]
-    const [x1, y1] = [Math.min(x + width, right), Math.min(y + height, bottom)]
-    return x1 > x0 && y1 > y0 ? `M${x0} ${y0}H${x1}V${y1}H${x0}Z` : ''
-  }
-  const lifetime = registration ?? 0
-  return {
-    registration: rect(halfWidth - lifetime, top, lifetime, headerHeight),
-    contract: rect(-halfWidth, top, diMetrics.width - lifetime, headerHeight),
-    implementation: rect(-halfWidth, top + headerHeight, diMetrics.width, cardHeight - headerHeight),
-    whole:
-      rect(-halfWidth, top, diMetrics.width - lifetime, headerHeight) +
-      rect(-halfWidth, top + headerHeight, diMetrics.width, cardHeight - headerHeight),
-  }
-}
 
 function Zone({
   id,
@@ -160,6 +137,12 @@ function Crossfade({
   )
 }
 
+/** Which lifetime labels a card draws: both while they crossfade, else the one its progress has reached. */
+function drawnLabels(crossfading: boolean, local: number): 'both' | 'before' | 'after' {
+  if (crossfading) return 'both'
+  return local <= 0 ? 'before' : 'after'
+}
+
 function OneRegistrationCard({
   frame,
   height,
@@ -201,13 +184,7 @@ function OneRegistrationCard({
   const zones = zonePaths(registration, height)
   const tints = zonePaths(registration, height, tintInset)
   const implementationZone: ZoneName = unit.contract ? 'implementation' : 'whole'
-  const selectedZone: ZoneName | undefined = selectedPart(unit.registrationId)
-    ? 'registration'
-    : selectedPart(unit.serviceId) && unit.contract
-      ? 'contract'
-      : selectedPart(unit.implementationId) || selectedPart(unit.serviceId)
-        ? implementationZone
-        : undefined
+  const selectedZone = selectedZoneOf(unit, selectedPart, implementationZone)
   const tinted: ZoneName[] = [
     ...(unit.registrationId ? ['registration' as const] : []),
     ...(unit.contract && unit.serviceId ? ['contract' as const] : []),
@@ -218,7 +195,7 @@ function OneRegistrationCard({
   // endpoint's) are measured whenever they change, so a seek straight from one endpoint to the other measures the new one.
   const labels = useRef<SVGGElement>(null)
   const crossfading = lifetimes[0] !== lifetimes[1] && frame.local > 0 && frame.local < 1
-  const drawn = crossfading ? 'both' : frame.local <= 0 ? 'before' : 'after'
+  const drawn = drawnLabels(crossfading, frame.local)
   const advanceOf = useTextAdvances(
     labels,
     '.di-lifetime-label',
@@ -334,10 +311,8 @@ function OneRegistrationCard({
             <>
               key <tspan {...identifier}>{key}</tspan>
             </>
-          ) : named ? (
-            <tspan {...identifier}>{named}</tspan>
           ) : (
-            note
+            <tspan {...identifier}>{named}</tspan>
           )}
         </text>
       )}
@@ -402,7 +377,11 @@ function TransitionView({
   reportLegend,
   onAction,
 }: RendererProps<typeof accepts>) {
-  const transition = useMemo(() => createDiTransition(model, schedule, diCardHeight(comparing)), [model, schedule, comparing])
+  const scroller = useRef<HTMLDivElement>(null)
+  // Opening or folding a module keeps the view on it: its scale holds and its control stays in place.
+  const modules = useOpenModules(model, scroller)
+  const {open, openFold, foldAgain} = modules
+  const transition = useMemo(() => createDiTransition(model, schedule, diCardHeight(comparing), open), [model, schedule, comparing, open])
   const legend = useMemo(
     () => diLegend(transition.runtimeResolution, transition.aliases),
     [transition.runtimeResolution, transition.aliases],
@@ -414,23 +393,25 @@ function TransitionView({
   // revision shows: a route never changes while scrubbing and never crosses a
   // card that fades in later. Both revisions also reserve ports, so a lone
   // arrow keeps its centered attachment whichever stage is showing.
-  const scroller = useRef<HTMLDivElement>(null)
   // Arrowheads stop on the outer edge of their target card's border.
   const borders = useBorderWidths(scroller)
   const outset = cardBorderOutset(borders)
-  const routes = useMemo(
+  // Framing covers both endpoints, so the composition never zooms nor its modules' frames resize while scrubbing.
+  const {frames, bounds} = useMemo(() => transitionFraming(transition, open), [transition, open])
+  // Arrows keep out of the frames of modules they neither leave nor reach.
+  const boxes = useMemo(
     () =>
-      routeLinks(
-        new Map(
-          transition.endpoints.units.map(unit => [
-            unit.id,
-            {x: unit.x - halfWidth, y: unit.y - transition.height / 2, width: diMetrics.width, height: unit.height},
-          ]),
-        ),
-        transition.endpoints.links,
-        outset,
+      new Map(
+        transition.endpoints.units.map(unit => [
+          unit.id,
+          {x: unit.x - unit.width / 2, y: unit.y - transition.height / 2, width: unit.width, height: unit.height},
+        ]),
       ),
-    [transition, outset],
+    [transition],
+  )
+  const routes = useMemo(
+    () => routeLinks(boxes, transition.endpoints.links, outset, ...frameRouting(frames, transition.groups, boxes)),
+    [boxes, transition, outset, frames],
   )
   // At most `diUnitLimit` units, chosen before the layout (`diCap`).
   const units = frame.units
@@ -444,18 +425,6 @@ function TransitionView({
     frame.units.filter(unit => selectedId !== null && unitParts(unit.unit).includes(selectedId)).map(unit => unit.id),
   )
 
-  // Framing covers both endpoints, so the composition never zooms while scrubbing.
-  const bounds = useMemo(() => {
-    const points = transition.endpoints.units
-    if (!points.length) return {x: 0, y: 0, width: 960, height: 420}
-    const xs = points.map(unit => unit.x)
-    const tops = points.map(unit => unit.y - transition.height / 2)
-    const x = Math.min(...xs) - halfWidth - 28
-    const y = Math.min(...tops) - 28
-    const bottom = Math.max(...points.map((unit, index) => (tops[index] ?? 0) + unit.height)) + 28
-    return {x, y, width: Math.max(...xs) + halfWidth + 28 - x, height: bottom - y}
-  }, [transition])
-
   // Fills the frame and opens with the whole composition fitted, centred and never magnified, unless that would draw
   // its text below the kit's opening floor: then it opens at the floor, on its root, and scrolls. Zoom enlarges it,
   // keeping the middle (the spine) in view. Both endpoints share the framing and the floor.
@@ -463,7 +432,12 @@ function TransitionView({
   const padding = useCoveredPadding(scroller, bounds, useDiPadding())
   // Zoomed in, a content-sized stage grows to the drawn scale (see `FitOptions.drawnScale`).
   const [drawnScale, setDrawnScale] = useState(0)
-  const fit = useFitScale(scroller, bounds, {padding, floor, drawnScale})
+  // With nothing registered at either end there is no composition to zoom or open at the text floor: the stage fits
+  // its message instead, unscaled and unzoomed, so a content-sized frame takes the message's height, and stays mounted
+  // for what comes next.
+  const composed = transition.endpoints.units.length > 0
+  const fitting = composed ? {floor, drawnScale} : {floor: 0, drawnScale: 0}
+  const fit = useFitScale(scroller, composed ? bounds : emptyStage, {padding, ...fitting})
   // The padding as drawn (more under a cover once it scrolls): the opening view is placed in it.
   const drawnPadding = useScrolledPadding(padding, drawnScale, fit.scale, {content: bounds.height, view: fit.height})
   // The composition hangs from its root, centred at the top: a view that opens at the text floor opens there, on the
@@ -473,22 +447,11 @@ function TransitionView({
     drawn.current = units
   })
   const start = useMemo(
-    (): ScrollStart => view =>
-      contentStart(
-        drawn.current.map(unit => ({
-          x: unit.x - halfWidth,
-          y: unit.y - transition.height / 2,
-          width: diMetrics.width,
-          height: unit.height,
-        })),
-        bounds,
-        drawnPadding,
-        12,
-        'centre',
-      )(view),
-    [bounds, transition, drawnPadding],
+    (): ScrollStart => view => transitionStart(drawn.current, transition, frames, bounds, drawnPadding)(view),
+    [bounds, transition, drawnPadding, frames],
   )
-  const {zoom, scale} = useStageZoom(scroller, onAction, fit.scale, {floor, start})
+  const {zoom, scale} = useStageZoom(scroller, onAction, fit.scale, {floor, start, ...(modules.hold ? {hold: modules.hold} : {})})
+  modules.usePlace(scale)
   if (drawnScale !== scale) setDrawnScale(scale)
 
   return (
@@ -502,10 +465,10 @@ function TransitionView({
         role="region"
         aria-label="Scrollable dependency composition"
         tabIndex={0}
-        data-zoom={zoom}
+        data-zoom={composed ? zoom : undefined}
       >
         {!units.length ? (
-          <EmptyDomain title="No registrations at this point">Move the transition to see the container.</EmptyDomain>
+          <EmptyDomain title={emptyMessage(composed, comparing).title}>{emptyMessage(composed, comparing).text}</EmptyDomain>
         ) : (
           <svg
             className="di-canvas"
@@ -515,20 +478,24 @@ function TransitionView({
             data-scale={scale}
             style={{width: bounds.width * scale, height: bounds.height * scale, visibility: scale ? undefined : 'hidden'}}
           >
-            {units.map((unit, index) => (
-              <Card
-                key={unit.id}
-                frame={unit}
-                height={transition.height}
-                selectedId={selectedId}
-                onSelect={onSelect}
-                clipId={`${markerId}-card-${index}`}
-                inset={emphasisInset(borders)}
-                tintInset={emphasisInset(borders) + borders.strong / 2}
-                emphasis={emphasize(unit, transition.stepRow(unit.id))}
-                emphasize={emphasize}
-              />
-            ))}
+            <ModuleFrames frames={frames} onFold={foldAgain} />
+            <FoldCards units={units} folds={transition.folds} open={open} top={unit => unit.y - transition.height / 2} onOpen={openFold} />
+            {units
+              .filter(unit => !transition.folds.has(unit.id))
+              .map((unit, index) => (
+                <Card
+                  key={unit.id}
+                  frame={unit}
+                  height={transition.height}
+                  selectedId={selectedId}
+                  onSelect={onSelect}
+                  clipId={`${markerId}-card-${index}`}
+                  inset={emphasisInset(borders)}
+                  tintInset={emphasisInset(borders) + borders.strong / 2}
+                  emphasis={emphasize(unit, transition.stepRow(unit.id))}
+                  emphasize={emphasize}
+                />
+              ))}
             {links.map(link => (
               <LinkView
                 key={link.key}

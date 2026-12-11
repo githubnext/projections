@@ -1,17 +1,9 @@
 import ts from 'typescript'
+import {constructedTag, resourceScope} from './constructors.js'
 import {layerName} from './names.js'
 import {argumentsAsLayers, pipe, unwrapped} from './provision.js'
 import {property, serviceOptions} from './services.js'
-import {
-  effectOperation,
-  layerTypes,
-  layerTypesOf,
-  operation,
-  requiresScope,
-  symbolAt,
-  type EffectOperation,
-  type LayerTypes,
-} from './types.js'
+import {effectOperation, layerTypes, layerTypesOf, operation, symbolAt, type LayerTypes} from './types.js'
 
 export interface LayerBinding extends LayerTypes {
   /** The Layer expression. */
@@ -27,25 +19,36 @@ export interface LayerBinding extends LayerTypes {
    */
   resource: string | undefined
   /**
-   * The memo map Effect builds it in: `''` for the provision's own, and a nested path for each `Layer.fresh`, which
-   * builds what it wraps in a memo map of its own.
+   * The memo map Effect builds it in: `''` for the provision's own, and a nested path for each build of a `Layer.fresh`,
+   * which builds what it wraps in a memo map of its own every time it is reached.
    */
   boundary: string
   /** What Effect memoizes the Layer by within a memo map: the Layer value itself, here its declaration or expression. */
   identity: string
+  /** The key of the tag it is constructed with (`Layer.succeed(Primary, …)`), since tags can share a service type. */
+  key?: string
+}
+
+/** The Layers a provision builds, and the values composed into them that didn't resolve at all. */
+export interface LayerReading {
+  bindings: LayerBinding[]
+  unresolved: ts.Expression[]
 }
 
 const groupOperations = new Set(['merge', 'mergeAll', 'provide', 'provideMerge'])
 
-/** A declaration whose initializer a reference to it stands for: a variable or a class property. */
-type Initialized = (ts.VariableDeclaration | ts.PropertyDeclaration) & {initializer: ts.Expression}
+/**
+ * A declaration whose initializer every reference to it stands for: a variable or a static class property. An instance
+ * property's initializer makes a new Layer for each instance, so a reference to it is a value of its own.
+ */
+export type Initialized = (ts.VariableDeclaration | ts.PropertyDeclaration) & {initializer: ts.Expression}
 
-function initialized(node: ts.Node | undefined): node is Initialized {
-  return node !== undefined && (ts.isVariableDeclaration(node) || ts.isPropertyDeclaration(node)) && node.initializer !== undefined
+export function initialized(node: ts.Node | undefined): node is Initialized {
+  if (node === undefined || !(ts.isVariableDeclaration(node) || ts.isPropertyDeclaration(node)) || node.initializer === undefined) {
+    return false
+  }
+  return ts.isVariableDeclaration(node) || Boolean(ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Static)
 }
-
-/** The memo map `Layer.fresh` opens inside `boundary`, one per fresh Layer value. */
-const fresh = (boundary: string, identity: string): string => `${boundary}/${identity}`
 
 /** Bindings read in `from`, moved into `to` (a fresh memo map), with the memo maps nested in them. */
 function rebased(bindings: LayerBinding[], from: string, to: string): LayerBinding[] {
@@ -72,6 +75,12 @@ class Identities {
 class LayerReader {
   private readonly active = new Set<ts.Node>()
   private readonly identities = new Identities()
+  /** What each Layer value read in a memo map holds, by memo map and identity: Effect builds it there once. */
+  private readonly built = new Map<string, LayerBinding[]>()
+  /** How many fresh builds have been read, to tell each apart. */
+  private builds = 0
+  /** Values composed into a Layer whose type didn't resolve at all, so whether they are Layers is unknown. */
+  readonly unresolved: ts.Expression[] = []
 
   private readonly checker: ts.TypeChecker
   private readonly references: Set<ts.Node>
@@ -110,7 +119,21 @@ class LayerReader {
     return this.identities.of(symbol ?? node)
   }
 
-  private binding(node: ts.Expression, types: LayerTypes, boundary: string, resource?: string): LayerBinding {
+  /** The memo map a fresh Layer opens inside `boundary` each time it is built: Effect never memoizes a fresh Layer. */
+  private fresh(boundary: string, identity: string): string {
+    this.builds += 1
+    return `${boundary}/${identity}#${this.builds}`
+  }
+
+  /** Whether the value is a fresh Layer itself (`Layer.fresh(…)`, `….pipe(Layer.fresh)`), not one composed of it. */
+  private isFresh(node: ts.Expression): boolean {
+    if (!ts.isCallExpression(node)) return false
+    const piped = pipe(this.checker, node)
+    const last = piped ? piped.steps.at(-1) : node.expression
+    return last !== undefined && operation(this.checker, last, 'Layer') === 'fresh'
+  }
+
+  private binding(node: ts.Expression, types: LayerTypes, boundary: string, resource?: string, key?: string): LayerBinding {
     const label = layerName(this.checker, node)
     return {
       node,
@@ -121,12 +144,25 @@ class LayerReader {
       resource,
       boundary,
       identity: this.identity(node),
+      ...(key === undefined ? {} : {key}),
     }
   }
 
+  /**
+   * The Layers a value holds. Effect memoizes every Layer value it reaches in a memo map, so one read again there is
+   * the same build; a fresh Layer is the exception, built again each time it is reached.
+   */
   private readValue(node: ts.Expression, boundary: string): LayerBinding[] {
     const types = layerTypes(this.checker, node)
     if (!types) return []
+    if (this.isFresh(node)) return this.compose(node, types, boundary)
+    const memo = `${boundary}\0${this.identity(node)}`
+    const known = this.built.get(memo) ?? this.compose(node, types, boundary)
+    this.built.set(memo, known)
+    return [...known]
+  }
+
+  private compose(node: ts.Expression, types: LayerTypes, boundary: string): LayerBinding[] {
     const service = this.serviceLayer(node, types, boundary)
     if (service) return service
     const leaf = (resource?: string): LayerBinding[] => [this.binding(node, types, boundary, resource)]
@@ -136,7 +172,7 @@ class LayerReader {
       let bindings = this.read(piped.receiver, boundary)
       for (const [index, step] of piped.steps.entries()) {
         if (operation(this.checker, step, 'Layer') === 'fresh') {
-          bindings = rebased(bindings, boundary, fresh(boundary, `${this.identity(node)}.${index}`))
+          bindings = rebased(bindings, boundary, this.fresh(boundary, `${this.identity(node)}.${index}`))
         } else if (ts.isCallExpression(step)) {
           const method = operation(this.checker, step.expression, 'Layer')
           if (!method || !groupOperations.has(method)) return leaf()
@@ -154,22 +190,13 @@ class LayerReader {
     const method = constructor?.name
     const args = applied ? [...node.arguments, ...applied.arguments] : node.arguments
     if (method === 'fresh' || (method && groupOperations.has(method))) {
-      const children = this.children(args, method === 'fresh' ? fresh(boundary, this.identity(node)) : boundary)
+      const children = this.children(args, method === 'fresh' ? this.fresh(boundary, this.identity(node)) : boundary)
       if (children.length) return children
     }
+    const resource = constructor && resourceScope(this.checker, constructor, args)
+    const key = constructor && constructedTag(this.checker, constructor, applied ?? node)
     // For an opaque factory, only the Layer's typed boundary is known.
-    return leaf(constructor && this.resource(constructor, args))
-  }
-
-  /**
-   * The resource scope a Layer constructor ties what it acquires to: a scoped constructor by its name (`Layer.scoped`,
-   * Effect 3), or one that closes its effect's scope (`Layer.effect`, Effect 4) given an effect that requires `Scope`.
-   */
-  private resource(constructor: EffectOperation, args: readonly ts.Expression[]): string | undefined {
-    const {name, release} = constructor
-    if (release.scopedConstructors.has(name)) return `Layer.${name}`
-    if (release.scopeClosing.has(name) && args.some(arg => requiresScope(this.checker, arg))) return `Layer.${name} scoped`
-    return undefined
+    return [this.binding(node, types, boundary, resource, key)]
   }
 
   /**
@@ -213,12 +240,13 @@ class LayerReader {
   }
 
   private children(args: readonly ts.Expression[], boundary: string): LayerBinding[] {
-    return argumentsAsLayers(this.checker, args).flatMap(arg => this.read(arg, boundary))
+    return argumentsAsLayers(this.checker, args, this.unresolved).flatMap(arg => this.read(arg, boundary))
   }
 }
 
 /** The Layers one provision builds together, in one memo map: what it provides, read through its composition. */
-export function layerBindings(checker: ts.TypeChecker, expressions: readonly ts.Expression[], references: Set<ts.Node>): LayerBinding[] {
+export function layerBindings(checker: ts.TypeChecker, expressions: readonly ts.Expression[], references: Set<ts.Node>): LayerReading {
   const reader = new LayerReader(checker, references)
-  return expressions.flatMap(expression => reader.read(expression))
+  const bindings = expressions.flatMap(expression => reader.read(expression))
+  return {bindings, unresolved: reader.unresolved}
 }

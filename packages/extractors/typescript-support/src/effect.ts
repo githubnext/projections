@@ -2,7 +2,7 @@ import path from 'node:path'
 import ts from 'typescript'
 import {selectTypeScript} from './compiler.js'
 import {requireEffect, unresolvedWarnings, type Unresolved} from './effect/diagnostics.js'
-import {layerBindings, type LayerBinding} from './effect/layers.js'
+import {initialized, layerBindings, type Initialized, type LayerBinding} from './effect/layers.js'
 import {provision} from './effect/provision.js'
 import {detectReleases} from './effect/release.js'
 import {enclosingName} from './effect/names.js'
@@ -21,6 +21,8 @@ interface Root {
   node: ts.Node
   checker: ts.TypeChecker
   bindings: LayerBinding[]
+  /** Values composed into its Layers that didn't resolve at all. */
+  composed: ts.Expression[]
   /** Whether the provision builds its Layers apart from any its program already built (`{local: true}`). */
   local: boolean
 }
@@ -35,11 +37,7 @@ export async function collectEffect(context: ExtractorContext): Promise<Warned<E
   detectReleases(project)
   const graph = new EffectGraph(project)
   const sites = new Sites()
-  const declarations: {
-    node: ts.VariableDeclaration | ts.PropertyDeclaration
-    initializer: ts.Expression
-    checker: ts.TypeChecker
-  }[] = []
+  const declarations: {node: Initialized; checker: ts.TypeChecker}[] = []
   const supplied = new Set<ts.Node>()
   const roots: Root[] = []
   const unresolved: Unresolved[] = []
@@ -49,17 +47,11 @@ export async function collectEffect(context: ExtractorContext): Promise<Warned<E
       if (ts.isIdentifier(node)) sites.note(node, checker)
       const tag = declaredTag(checker, node)
       if (tag) graph.declare(checker, tag)
-      if ((ts.isVariableDeclaration(node) || ts.isPropertyDeclaration(node)) && node.initializer && layerTypes(checker, node.initializer)) {
-        declarations.push({node, initializer: node.initializer, checker})
-      }
+      if (initialized(node) && layerTypes(checker, node.initializer)) declarations.push({node, checker})
       if (ts.isCallExpression(node)) {
         for (const {site, layers, unresolved: values, local} of provision(checker, node)) {
-          roots.push({
-            node: site,
-            checker,
-            bindings: layerBindings(checker, layers, supplied),
-            local,
-          })
+          const {bindings, unresolved: composed} = layerBindings(checker, layers, supplied)
+          roots.push({node: site, checker, bindings, composed, local})
           for (const value of values) {
             unresolved.push({
               node: value,
@@ -74,17 +66,24 @@ export async function collectEffect(context: ExtractorContext): Promise<Warned<E
     visit(source)
   }
   // A named Layer can also be an entry point, even when this project never calls Effect.provide on it.
-  const groups = declarations.map(({node, initializer, checker}) => {
+  const groups = declarations.map(({node, checker}) => {
     const references = new Set<ts.Node>()
-    const bindings = layerBindings(checker, [initializer], references)
-    return {node, checker, bindings, references, local: false}
+    const {bindings, unresolved: composed} = layerBindings(checker, [node.initializer], references)
+    return {node, checker, bindings, composed, references, local: false}
   })
   const referenced = new Set(groups.flatMap(group => [...group.references]))
   for (const group of groups) {
     if (!supplied.has(group.node) && !referenced.has(group.node)) roots.push(group)
   }
-  for (const {node, checker, bindings, local} of roots) {
+  for (const {node, checker, bindings, composed, local} of roots) {
     graph.add(node, bindings, sites.runs(node, checker), local)
+    for (const value of composed) {
+      unresolved.push({
+        node: value,
+        subject: `the value ${code(value.getText())} composed into a Layer`,
+        types: [],
+      })
+    }
     for (const binding of bindings) {
       if (!binding.unresolved.length) continue
       const types = binding.unresolved.map(type => binding.checker.typeToString(type))
@@ -130,8 +129,11 @@ class EffectGraph {
   readonly entities = new Map<string, Entity>()
   readonly relationships: Relationship[] = []
   private readonly sites = new Map<string, number>()
-  /** The keys of tags declared apart from their service type (`Context.GenericTag`), by that type's symbol. */
-  private readonly keys = new Map<ts.Symbol, string>()
+  /**
+   * The keys of tags declared apart from their service type (`Context.GenericTag`), by that type's symbol, for a Layer
+   * whose tag isn't visible. `undefined` when tags with different keys share the type, so the type alone can't tell.
+   */
+  private readonly keys = new Map<ts.Symbol, string | undefined>()
 
   private readonly project: Project
 
@@ -146,16 +148,22 @@ class EffectGraph {
   /** A tag declared in the project, a service whether or not any Layer provides it. */
   declare(checker: ts.TypeChecker, tag: {service: ts.Type; key: string; node: ts.Node}): void {
     const symbol = tag.service.aliasSymbol ?? tag.service.getSymbol()
-    if (symbol && classKey(checker, tag.service) === undefined) this.keys.set(symbol, tag.key)
-    this.service(checker, tag.service, tag.node)
+    if (symbol && classKey(checker, tag.service) === undefined) {
+      const shared = this.keys.has(symbol) && this.keys.get(symbol) !== tag.key
+      this.keys.set(symbol, shared ? undefined : tag.key)
+    }
+    this.service(checker, tag.service, tag.node, tag.key)
   }
 
-  /** A service, keyed by its tag's identifier where that resolves, else by the type and the module declaring it. */
-  private service(checker: ts.TypeChecker, type: ts.Type, site: ts.Node): string {
+  /**
+   * A service, keyed by its tag's identifier where that resolves (`tag`, when the tag itself is known), else by the type
+   * and the module declaring it.
+   */
+  private service(checker: ts.TypeChecker, type: ts.Type, site: ts.Node, tag?: string): string {
     const symbol = type.aliasSymbol ?? type.getSymbol()
     const declaration = symbol?.declarations?.[0]
     const label = symbol?.getName() ?? checker.typeToString(type)
-    const key = classKey(checker, type) ?? (symbol && this.keys.get(symbol))
+    const key = tag ?? classKey(checker, type) ?? (symbol && this.keys.get(symbol))
     const file = declaration ? this.file(declaration) : this.file(site)
     const external = file.startsWith('../') || path.isAbsolute(file) || file.split('/').includes('node_modules')
     const service = key === undefined ? id('service', origin(file), label) : id('service', key)
@@ -202,7 +210,7 @@ class EffectGraph {
     ordinals: Map<string, number>,
     occurrences: Map<string, number>,
   ): void {
-    const {checker, declaration, label, outputs, requirements, resource} = binding
+    const {checker, declaration, label, outputs, requirements, resource, key} = binding
     // Each provision builds its own instance of a Layer, so its implementation is per provision too.
     const written = `${this.file(declaration)}\0${label}`
     const occurrence = (occurrences.get(written) ?? 0) + 1
@@ -218,7 +226,8 @@ class EffectGraph {
     const {lifetime, scope} = lifetimeOf(binding, runs, local)
     const [module, name] = site
     for (const type of outputs) {
-      const service = this.service(checker, type, node)
+      // A constructor's tag provides its one output.
+      const service = this.service(checker, type, node, outputs.length === 1 ? key : undefined)
       const ordinal = (ordinals.get(service) ?? 0) + 1
       ordinals.set(service, ordinal)
       // Where it is provided, not what implements it: swapping the implementation keeps the registration.

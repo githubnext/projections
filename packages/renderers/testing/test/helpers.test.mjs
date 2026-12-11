@@ -136,6 +136,46 @@ test('checks share a presentation they only read, and load it again once one act
   assert.equal(diffLoads(acted.loads).length, 2)
 })
 
+test("checks that each read a settled view once share its load, and a read that fails is left to the check's own", async () => {
+  const checks = ['text-breaks', 'kind-lines', 'content-top', 'stage-insets']
+  const viewLoads = loads => loads.filter(load => load.comparisonMode === 'diff')
+  const separately = []
+  for (const id of checks) {
+    const {driver} = fakeDriver(['diff'])
+    separately.push(...(await runChecks(driver, subject, {checks: [id]})))
+  }
+  const shared = fakeDriver(['diff'])
+  const failing = new Set(['kindLines'])
+  const measure = shared.driver.measure
+  const measured = []
+  shared.driver.measure = async call => {
+    measured.push(call)
+    if (failing.delete(call)) throw new Error('Not answered')
+    return measure(call)
+  }
+  const together = await runChecks(shared.driver, subject, {checks})
+  const findings = results => results.map(({durationMs: _, ...result}) => result)
+  assert.deepEqual(findings(together), findings(separately))
+  // text-breaks loads the diff at full and phone width and takes every settled read of each, and the other checks read
+  // theirs from those loads, except kind-lines at full width: taking it along failed there, so it loads that view again
+  // and measures it itself.
+  assert.equal(viewLoads(shared.loads).length, 3)
+  assert.equal(measured.filter(call => call === 'kindLines').length, 3)
+  // A run takes along only the reads of the checks it runs.
+  const focused = fakeDriver(['diff'])
+  const focusedMeasure = focused.driver.measure
+  const reads = new Set()
+  focused.driver.measure = async call => {
+    reads.add(call)
+    return focusedMeasure(call)
+  }
+  await runChecks(focused.driver, subject, {checks: ['kind-lines']})
+  assert.deepEqual(
+    [...reads].filter(call => ['textBreaks', 'subjectIcons', 'labelLines', 'contentTop', 'stageInsets'].includes(call)),
+    [],
+  )
+})
+
 test('a shared presentation is loaded before a check waits on it, and a reload that fails answers nothing', async () => {
   const events = []
   const logged = fakeDriver(['diff'])
@@ -1560,25 +1600,36 @@ test('extraction-status presents the After alone and names status room it reserv
   assert.match(failing.details[1], /^At 390px/u)
 })
 
-test('card-insets passes equal insets and names a card with more room at its foot', async () => {
-  const insetDriver = cards => ({
-    load: async () => ({status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}),
+test('card-insets passes equal insets and names a card with more room at its foot, in the extraction and the diff', async () => {
+  const loaded = []
+  const insetDriver = (cards, comparisonModes = ['diff']) => ({
+    load: async (loadedSubject, {comparisonMode, width}) => {
+      loaded.push(`${loadedSubject.mode} ${comparisonMode ?? '-'} ${width ?? 'full'}`)
+      return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes}}
+    },
     measure: async call => (call === 'cardInsets' ? cards : undefined),
     sleep: () => Promise.resolve(),
   })
   const even = [{card: 'li.pk-entity-card[data-entity-id="a"]', top: 8, bottom: 8.5}]
   assert.equal((await runChecks(insetDriver(even), subject, {checks: ['card-insets']}))[0].status, 'pass')
+  // A comparison's cards are measured alone (its After) and in the diff, where a view's own notes appear.
+  assert.deepEqual(loaded.slice(-4), ['extraction - full', 'extraction - 390', 'comparison diff full', 'comparison diff 390'])
+  // A renderer without a diff is measured in its extraction alone.
+  loaded.length = 0
+  assert.equal((await runChecks(insetDriver(even, ['animated']), subject, {checks: ['card-insets']}))[0].status, 'pass')
+  assert.ok(loaded.every(entry => !entry.includes('diff')))
   const footed = [
     {card: 'li.pk-entity-card[data-entity-id="a"]', top: 8, bottom: 38},
     {card: 'li.pk-entity-card[data-entity-id="b"]', top: 8, bottom: 38},
   ]
   const [failing] = await runChecks(insetDriver(footed), subject, {checks: ['card-insets']})
   assert.equal(failing.status, 'fail')
-  assert.equal(failing.details.length, 2)
+  assert.equal(failing.details.length, 4)
   assert.match(
     failing.details[0],
-    /^At full width, li\.pk-entity-card\[data-entity-id="a"\]'s content is 8px below its top edge but 38px above its bottom: .* \(2 like it\)$/u,
+    /^At full width, li\.pk-entity-card\[data-entity-id="a"\]'s content is 8px below its top edge but 38px above its bottom .* \(2 like it\)$/u,
   )
+  assert.match(failing.details[2], /^At full width in the diff, /u)
 })
 
 test('header-counts holds a counted header to the rows it lists in the diff and each pane, and skips without one', async () => {
@@ -1804,4 +1855,36 @@ test('stage-frame names an edge around the stage, a nested scroller and a tall i
   assert.equal(selected.status, 'fail')
   assert.equal(selected.details.length, 1)
   assert.match(selected.details[0], /^With "card:a" selected, body .* draws an edge along both sides of the frame/u)
+})
+
+test('ring probes measure each state and settle once after clearing the final selection', async () => {
+  const {driver} = fakeDriver(['diff'], {drawn: ['a'], capabilities: {hover: true}})
+  const calls = []
+  const measure = driver.measure
+  let hovered
+  driver.hover = id => {
+    hovered = id
+    calls.push(['hover', id])
+  }
+  driver.select = id => calls.push(['select', id])
+  driver.measure = async (call, args) => {
+    if (call === 'hovered') return [hovered]
+    if (['ringNeutral', 'rings', 'ringFocus', 'settle'].includes(call)) calls.push([call, args])
+    return measure(call, args)
+  }
+
+  const [result] = await runChecks(driver, subject, {checks: ['rings']})
+  assert.equal(result.status, 'pass')
+  assert.deepEqual(calls, [
+    ['ringNeutral', 'a'],
+    ['hover', 'a'],
+    ['rings', {id: 'a', state: 'hover'}],
+    ['hover', null],
+    ['ringFocus', 'a'],
+    ['ringNeutral', 'a'],
+    ['select', 'a'],
+    ['rings', {id: 'a', state: 'selected'}],
+    ['select', null],
+    ['settle', undefined],
+  ])
 })

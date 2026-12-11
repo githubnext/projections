@@ -12,10 +12,21 @@ import {endSnap} from './constants.js'
 import {diCardHeight, diMetrics} from './geometry.js'
 import {lifetimePattern, markSpan, morphPattern, type LifetimePattern} from './lifetime-mark.js'
 import type {DiUnit, Lifetime} from './model.js'
-import {diUnion} from './union.js'
+import {diUnion, type DiUnion} from './union.js'
 import type {RegistrationsText} from './registration-text.js'
 import {listingOffsets, rowFrames, transitionListing, type DiRowFrame} from './listing-transition.js'
+import {foldCard, foldCount} from './fold-card.js'
 import {crossfaded} from '@githubnext/projections-renderer-sdk/crossover'
+
+/**
+ * How present something is at this local progress, from the revisions it is in: in both, wholly; only in the earlier,
+ * fading out; only in the later (or neither), fading in.
+ */
+export function presenceOpacity(inBefore: boolean, inAfter: boolean, local: number): number {
+  if (inBefore && inAfter) return 1
+  if (inBefore) return 1 - local
+  return local
+}
 
 /** A crossfade's progress, settled exactly at 0 or 1 when rounding leaves it within `endSnap` of that end. */
 export function snapToEnds(progress: number): number {
@@ -39,8 +50,13 @@ export interface DiUnitFrame {
   lifetime: Lifetime
   /** The lifetime mark's blocks, morphing from Before's lifetime to After's over the unit's step (`lifetimePattern`). */
   pattern: LifetimePattern
-  /** The card's height: the transition's (`DiTransition.height`), or taller for a card that lists registrations. */
+  /**
+   * The card's height: the transition's (`DiTransition.height`), taller for a card that lists registrations, or a fold's
+   * one line (`foldCard`).
+   */
   height: number
+  /** The card's width: every card's (`diMetrics.width`), or a fold's (`foldCard`). */
+  width: number
   /** A card that lists its registrations (`listsRegistrations`): its layout and each row as it is now. */
   listing?: {layout: RegistrationsText; rows: DiRowFrame[]} | undefined
 }
@@ -77,6 +93,9 @@ export interface DiTransition {
   total: number
   /** How many changed units are left out (`diCap`). */
   changesLeftOut: number
+  /** Each folded module's card, by its ID, and each open module's units drawn (`foldModules`). */
+  folds: DiUnion['folds']
+  groups: DiUnion['groups']
   /** Whether either revision resolves a service at run time rather than by constructor injection. */
   runtimeResolution: boolean
   /** Whether either revision has an alias registration. */
@@ -107,18 +126,11 @@ export function createDiTransition(
   schedule: readonly ScheduledStep[] = [],
   /** Every card's height: a comparison's reserves the status footer (see `diCardHeight`). */
   height: number = diMetrics.height,
+  /** The folded modules the person opened, by their cards' IDs (`foldModules`). */
+  open: ReadonlySet<string> = new Set(),
 ): DiTransition {
-  const {
-    before: beforeUnits,
-    after: afterUnits,
-    ids,
-    total,
-    changesLeftOut,
-    positions,
-    statuses,
-    links: union,
-    entityRows,
-  } = diUnion(model, height)
+  const composed = diUnion(model, height, undefined, open)
+  const {before: beforeUnits, after: afterUnits, ids, total, changesLeftOut, positions, statuses, links: union, entityRows} = composed
   const stepOf = new Map<string, ScheduledStep>()
   for (const step of schedule) for (const id of [...step.entities, ...step.relationships]) stepOf.set(id, step)
   // The part whose step brings, takes or changes each unit (its emphasis follows the same step).
@@ -177,6 +189,8 @@ export function createDiTransition(
         const position = positions.get(id)!
         const {status, renamed} = statuses.get(id)!
         const listing = listings.get(id)
+        const fold = composed.folds.get(id)
+        const size = fold && foldCard(foldCount(fold.registrations))
         return {
           id,
           before: a,
@@ -186,7 +200,8 @@ export function createDiTransition(
           renamed,
           x: position.x,
           y: position.y + (offsets[position.depth] ?? 0),
-          height: listing?.layout.height ?? height,
+          height: size?.height ?? listing?.layout.height ?? height,
+          width: size?.width ?? diMetrics.width,
           listing: listing
             ? {
                 layout: listing.layout,
@@ -196,7 +211,7 @@ export function createDiTransition(
                 }),
               }
             : undefined,
-          opacity: a ? (b ? 1 : 1 - local) : local,
+          opacity: presenceOpacity(!!a, !!b, local),
           // Only a unit in both revisions that a step changes crossfades; it is settled exactly outside its window.
           local: a && b && stepOf.has(unitPart.get(id)!) ? snapToEnds(local) : 1,
           lifetime: unit.lifetime,
@@ -220,7 +235,7 @@ export function createDiTransition(
           to: {x: to.x, y: to.y - height / 2},
           status,
           // A relationship never outlives, or precedes, either of its cards, and one leaving with its card fades once, with it.
-          opacity: Math.min(side === 'both' ? 1 : side === 'before' ? 1 - local : local, from.opacity, to.opacity),
+          opacity: Math.min(presenceOpacity(side !== 'after', side !== 'before', local), from.opacity, to.opacity),
           parameter: link.parameter,
           collection: link.collection,
           optional: link.optional,
@@ -239,9 +254,11 @@ export function createDiTransition(
     linkStepRow: (key: string) => linkRow.get(key) ?? key,
     height,
     endpoints: {units: [...start.units, ...end.units], links: [...endpointLinks.values()]},
-    drawn: ids.length,
+    drawn: composed.represented,
     total,
     changesLeftOut,
+    folds: composed.folds,
+    groups: composed.groups,
     runtimeResolution: [...endpointLinks.values()].some(link => link.resolution),
     aliases: [...endpointLinks.values()].some(link => link.alias),
   })

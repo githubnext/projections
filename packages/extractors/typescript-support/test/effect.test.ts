@@ -337,3 +337,42 @@ test('Effect 4: a Layer whose tag did not resolve is reported where TypeScript s
     },
   ])
 })
+
+test('Effect registrations follow tag and Layer identity as Effect builds them', async () => {
+  const extraction = await extract('effect-identity', ['app.ts'])
+  assert.equal(extraction.warnings, undefined)
+  // Each provision is in an exported Effect, built each time it runs, so its Layers are scoped to that run (#903).
+  assert.deepEqual(wiring(extraction).registrations, [
+    // A bootstrap called twice runs its provision on each call.
+    'bootstrap: orders/Database <- DatabaseLive (scoped)',
+    // The fresh Layer inside `Composed` is built once with it; the Layer beside it is the provision's own.
+    'composedTwice: config/Host <- HostLive (scoped)',
+    'composedTwice: orders/Database <- DatabaseLive (transient)',
+    // A fresh Layer reached twice is built twice.
+    'freshTwice #2: orders/Database <- DatabaseLive (transient)',
+    'freshTwice: orders/Database <- DatabaseLive (transient)',
+    // Instances of one class hold Layers of their own.
+    'instances #2: orders/Database <- second.live (scoped)',
+    'instances: orders/Database <- first.live (scoped)',
+    // Each tag keys its own service, though two share a type and one names a primitive.
+    'mail: config/Host <- HostLive (scoped)',
+    'mail: mail/Primary <- PrimaryLive (scoped)',
+    'mail: mail/Secondary <- SecondaryLive (scoped)',
+    'pipedTwice #2: orders/Database <- DatabaseLive (transient)',
+    'pipedTwice: orders/Database <- DatabaseLive (transient)',
+  ])
+})
+
+test('A value composed into a Layer that did not resolve is reported beside what did', async () => {
+  const extraction = await extract('effect-unresolved-composition', ['app.ts'])
+  assert.deepEqual(wiring(extraction).registrations, ['serve: orders/Database <- DatabaseLive (scoped)'])
+  assert.deepEqual(extraction.warnings, [
+    {
+      path: 'app.ts',
+      line: 13,
+      code: 'TS2304',
+      message:
+        "The services of the value `MissingLayer` composed into a Layer didn't resolve, so the graph leaves out what it provides or requires. First: Cannot find name 'MissingLayer'.",
+    },
+  ])
+})

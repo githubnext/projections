@@ -64,7 +64,9 @@ pub(super) fn prepare(
         }
     };
     let start = directory(&selected);
-    let mut needs: Vec<Value> = super::typescript::installed(&project, &start, committed).into_iter().collect();
+    let mut needs: Vec<Value> = super::typescript::installed(&project, &start, committed, adopted.unwrap_or(&*definition))
+        .into_iter()
+        .collect();
     if super::typescript::package(&project, &start, EFFECT).is_none() {
         needs.push(json!({"kind":"install", "message": format!(
             "the project's Effect declarations are not installed: run {}",

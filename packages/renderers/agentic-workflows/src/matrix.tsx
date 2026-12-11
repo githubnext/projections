@@ -35,10 +35,15 @@ function cell(item: WorkflowItem, category: MatrixCategory, column: Column, fram
   }
   const [before, after] = [has('before'), has('after')]
   const both = item.before !== undefined && item.after !== undefined
-  if (frame.side === 'diff') return both && before !== after ? (after ? 'added' : 'removed') : after || before ? 'present' : 'absent'
+  const differs = both && before !== after
+  if (frame.side === 'diff') {
+    if (differs) return after ? 'added' : 'removed'
+    return after || before ? 'present' : 'absent'
+  }
   const own = frame.side === 'before' ? before : after
   if (!own) return 'absent'
-  return both && before !== after && isDrawn(frame.strength(item.row)) ? (frame.side === 'after' ? 'added' : 'removed') : 'present'
+  if (differs && isDrawn(frame.strength(item.row))) return frame.side === 'after' ? 'added' : 'removed'
+  return 'present'
 }
 
 const glyphs: Record<Cell, string> = {present: '●', added: '+', removed: '−', absent: ''}
@@ -197,7 +202,7 @@ export function Matrix({view, frame}: {view: AgenticModel; frame: Frame}) {
   const table = useRef<HTMLTableElement>(null)
   useSlantedHeadings(table)
   return (
-    <Group title="Capabilities" icon="agent" className="aw-matrix-panel">
+    <Group title="Capabilities" icon="agent" className="aw-matrix-panel" flush>
       <div className="aw-matrix-scroll">
         <table className="aw-matrix" ref={table}>
           <thead>

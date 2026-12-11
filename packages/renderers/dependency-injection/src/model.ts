@@ -1,4 +1,4 @@
-import {isKind, type DependencyInjectionExtraction} from '@githubnext/projections-schemas'
+import {isKind, type DependencyInjectionExtraction, type Entity} from '@githubnext/projections-schemas'
 import {compareIds} from '@githubnext/projections-renderer-kit'
 import {
   conventionalName,
@@ -11,8 +11,30 @@ import {
   text,
   typeOf,
 } from './composition.js'
+import {anonymousEffectTag, anonymousEffectTags, effectTagNames} from './effect-tags.js'
+import {unnamedFactory} from './constants.js'
+
+/** A service's shown type: an anonymous Effect service's name from `tagNames`, otherwise its type's short name. */
+function shownType(entity: Entity | undefined, fallback: string, tagNames: ReadonlyMap<string, string>): string {
+  const tag = anonymousEffectTag(entity)
+  if (tag) return tagNames.get(tag) ?? effectTagNames([tag]).get(tag) ?? tag
+  return shortName(typeOf(entity) ?? fallback)
+}
 
 export type Lifetime = 'singleton' | 'scoped' | 'transient' | 'unknown'
+
+/**
+ * Rule "a factory reads as its factory": a registration that declares itself a factory (`registrationKind: 'factory'`)
+ * and has no implementation type reads as the factory its extraction names (`data.factory`, as written), or as
+ * `unnamedFactory` when it names none, never as its service registered as its own type. A factory with an
+ * implementation (a NestJS `useFactory` function, an Effect layer) reads as that implementation, as any registration
+ * does. Every registration's factory is named apart where its extractor tells them apart (dotnet-di's `#2`), so a
+ * service's factory rows read apart too.
+ */
+function factoryOf(registration: Entity | undefined): string | undefined {
+  if (text(registration?.data?.registrationKind) !== 'factory') return undefined
+  return text(registration?.data?.factory) ?? unnamedFactory
+}
 
 /**
  * One registration of a service, as its card lists it when the service has several (see `listsRegistrations`): what it
@@ -103,7 +125,11 @@ export interface DiModel {
  * an extractor that labels its relationships differently still resolves.
  * IDs are the extraction's own entity and relationship IDs.
  */
-export function buildDiModel(state: Pick<DependencyInjectionExtraction, 'entities' | 'relationships'>): DiModel {
+export function buildDiModel(
+  state: Pick<DependencyInjectionExtraction, 'entities' | 'relationships'>,
+  /** How anonymous Effect services read (`effectTagNames`); a comparison passes both revisions' so a name holds across them. */
+  tagNames: ReadonlyMap<string, string> = effectTagNames(anonymousEffectTags(state.entities)),
+): DiModel {
   const {nodes, registrations, places, links: listedBy, implementations, aliases, dependencies} = indexComposition(state)
   const units: DiUnit[] = []
   const unitOfImplementation = new Map<string, string>()
@@ -127,10 +153,12 @@ export function buildDiModel(state: Pick<DependencyInjectionExtraction, 'entitie
     const implementationId = registration ? implementations.get(registration.id) : undefined
     const implementation = implementationId ? nodes.get(implementationId) : undefined
     const alias = registration ? aliases.get(registration.id) : undefined
-    const aliasOf = alias ? shortName(typeOf(nodes.get(alias.to)) ?? alias.to) : undefined
+    const aliasOf = alias ? shownType(nodes.get(alias.to), alias.to, tagNames) : undefined
     const implementationType = typeOf(implementation) ?? registration?.data.implementation
+    const factory = implementationType === undefined ? factoryOf(registration) : undefined
     const contractType = typeOf(service)
-    const selfRegistered = !implementationType || implementationType === contractType
+    const serviceName = shownType(service, service.label, tagNames)
+    const selfRegistered = !factory && (!implementationType || implementationType === contractType)
     const parts = [service.id]
     for (const id of registrationIds) {
       claimed.add(id)
@@ -158,6 +186,7 @@ export function buildDiModel(state: Pick<DependencyInjectionExtraction, 'entitie
       if (!entry) return []
       const entryImplementationId = implementations.get(id)
       const entryAlias = aliases.get(id)
+      const entryAliasOf = entryAlias ? shownType(nodes.get(entryAlias.to), entryAlias.to, tagNames) : undefined
       const entryLifetime = lifetimeOf(entry.data.lifetime)
       const entryDeclared = entry.data.declaredLifetime === undefined ? undefined : lifetimeOf(entry.data.declaredLifetime)
       const entryType = typeOf(entryImplementationId ? nodes.get(entryImplementationId) : undefined) ?? entry.data.implementation
@@ -166,28 +195,26 @@ export function buildDiModel(state: Pick<DependencyInjectionExtraction, 'entitie
           id,
           link: listedBy.get(id),
           implementationId: entryImplementationId,
-          implementation: entryAlias
-            ? shortName(typeOf(nodes.get(entryAlias.to)) ?? entryAlias.to)
-            : shortName(entryType ?? contractType ?? service.label),
+          implementation: entryAliasOf ?? (entryType === undefined ? (factoryOf(entry) ?? serviceName) : shortName(entryType)),
           lifetime: entryLifetime,
           scope: scopeOf(entry.data.scope, entryLifetime),
           declaredLifetime: entryDeclared !== entryLifetime ? entryDeclared : undefined,
-          aliasOf: entryAlias ? shortName(typeOf(nodes.get(entryAlias.to)) ?? entryAlias.to) : undefined,
+          aliasOf: entryAliasOf,
           resolved: index === registrationIds.length - 1,
         },
       ]
     })
     const entries = listed.map((entry, position): DiRegistration => ({...entry, position, count: listed.length}))
     const name = text(service.data.name)
-    const shownContract = selfRegistered ? undefined : shortName(contractType ?? service.label)
-    const shownImplementation = aliasOf ?? shortName(implementationType ?? contractType ?? service.label)
+    const shownContract = selfRegistered ? undefined : serviceName
+    const shownImplementation = aliasOf ?? factory ?? (implementationType === undefined ? serviceName : shortName(implementationType))
     units.push({
       id: service.id,
       serviceId: service.id,
       registrationId: registration?.id,
       implementationId,
-      contract: aliasOf ? shortName(contractType ?? service.label) : shownContract,
-      service: shortName(contractType ?? service.label),
+      contract: aliasOf ? serviceName : shownContract,
+      service: serviceName,
       implementation: shownImplementation,
       lifetime,
       scope: scopeOf(registration?.data.scope, lifetime),

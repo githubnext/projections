@@ -272,10 +272,13 @@ what broke and where), or skipped:
   elements. A container that displays changes inside it stays neutral.
 - **Every modification shows what changed** — In diff mode, an item that is
   modified shows its old and new value (the kit's `ValueChange`), or the members
-  its list gained and lost, rather than only being marked modified. The kit's
-  value components mark what they draw (`data-projections-changed-value`), as
-  `<del>` and `<ins>` do; a part drawn apart from the item it is about names it
-  with the SDK's `changedValueOf(ids)`.
+  its list gained and lost, rather than only being marked modified. This holds
+  for each field a person reads that changed, not only those the renderer
+  usually lists: list any other changed `data` field by name (`fieldChanges`)
+  rather than draw a `Modified` item with nothing changed on it. The kit's value
+  components mark what they draw (`data-projections-changed-value`), as `<del>`
+  and `<ins>` do; a part drawn apart from the item it is about names it with the
+  SDK's `changedValueOf(ids)`.
 - **Dashes mean removed** — A dashed line or border marks something removed, and
   nothing else. For any other meaning (a grouping boundary, a view, a fold, an
   optional link) draw it dotted: dashes no longer than 2 px, or CSS `dotted`.

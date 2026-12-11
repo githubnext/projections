@@ -6,6 +6,7 @@ import type {TransitionNode} from '../../graph-transition.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {SvgIcon} from '../icons.js'
 import {capMiddle} from '../../constants.js'
+import {isShown} from '../../policy/emphasis.js'
 
 /**
  * One icon, drawn in `currentColor` (the muted text color, `.node-icon`), its glyph's left edge at `x` and its middle on
@@ -63,7 +64,7 @@ export function CardIcon(props: {
   return (
     <>
       {before && node.local < 0.999 && <CardIconGlyph key="before" name={before} x={x} baseline={baseline} opacity={1 - node.local} />}
-      {after && node.local > 0.001 && <CardIconGlyph key="after" name={after} x={x} baseline={baseline} opacity={node.local} />}
+      {after && isShown(node.local) && <CardIconGlyph key="after" name={after} x={x} baseline={baseline} opacity={node.local} />}
     </>
   )
 }

@@ -221,6 +221,16 @@ annotationAnchors: readonly ["top-left", "top-right", "bottom-left", "bottom-rig
 
 The corners an annotation badge can straddle, the values of `annotationAnchorAttribute`.
 
+### `annotationAtAttribute`
+
+```ts
+annotationAtAttribute: "data-projections-annotation-at"
+```
+
+Marks the element inside an item whose box its annotation badge straddles, in place of the item's own box: for an
+item whose box is a poor place for it, such as a relationship's line, the corners of whose box can lie on other
+relationships. The corner is still the item's (`annotationAnchorAttribute`).
+
 ### `annotationAttribute`
 
 ```ts
@@ -299,7 +309,7 @@ Attribute the controller sets on every element of the entity the host says is ho
 ### `interactionCapabilities`
 
 ```ts
-interactionCapabilities: { anchors: true; annotations: true; filter: true; hover: true; scrollSync: true }
+interactionCapabilities: { anchors: true; annotationShapes: true; annotations: true; filter: true; hover: true; scrollSync: true }
 ```
 
 Capabilities a renderer using `connectInteractions` can declare.
@@ -496,6 +506,35 @@ What a Changes scope shows: the changes it is about and the unchanged items that
 | `context` | `context: ReadonlySet<string>` | The unchanged rows shown to read them: their relationships' endpoints and the items that contain them. |
 | `shown` | `shown: ReadonlySet<string>` | Both: every row the scope shows. |
 
+### `codeIn`
+
+```ts
+codeIn(text: string): CodeMatch | undefined
+```
+
+The first piece of `text` that looks like code, or nothing when it reads as words.
+
+### `CodeMatch`
+
+```ts
+interface CodeMatch
+```
+
+A piece of code found in text: the token and what kind of code it looks like.
+
+| Member | Signature | Description |
+|---|---|---|
+| `shape` | `shape: CodeShape` | What kind of code it looks like, as the check's message names it. |
+| `text` | `text: string` | The token that looks like code, without the punctuation a sentence puts around it. |
+
+### `CodeShape`
+
+```ts
+type CodeShape = "expression" | "flag" | "handler" | "identifier" | "path" | "version"
+```
+
+The kinds of code `codeIn` recognizes, each named in the check's message.
+
 ### `CodeStatisticsMeasure`
 
 ```ts
@@ -592,6 +631,24 @@ plays and shapes settle between steps while progress keeps moving. Pairs
 built by hand, without steps, change together in one step. Relationships
 never outlive their endpoints. Never infers identity or computes semantic
 changes. Report `stepEnds(frame.schedule, direction)` to the host.
+
+### `declaredFont`
+
+```ts
+declaredFont(font: "code" | "text" | undefined): Record<string, string>
+```
+
+The attribute a declared font marks its element with (`declaredFontAttribute`), or none when it isn't declared.
+
+### `declaredFontAttribute`
+
+```ts
+declaredFontAttribute: "data-projections-font"
+```
+
+Marks an element whose font its renderer declared (`font="text"` or `font="code"` on a kit component), with that
+font: the renderer says what the text is, words or code, so the `code-font` check doesn't second-guess it there (a
+message set in words that quotes `v0.32.0` is still words).
 
 ### `defaultCodeStatisticsOptions`
 
@@ -1239,6 +1296,18 @@ changes need no reading part: an arrival fades in already emphasized and
 stays so through the hold after its step until the host's endpoint fade, and
 a change that stays is emphasized as it changes. This is the one place
 reading time is decided; renderers never add their own.
+
+### `readsAsProse`
+
+```ts
+readsAsProse(text: string): boolean
+```
+
+Whether `text` reads as prose: a sentence of at least four plain words (letters only, capitalized at most at the
+start, so no camelCase, acronyms, numbers or symbols) with a word such as "the" or "of" among them, starting with a
+capital or ending in a full stop; or at least six plain words. No code is among them, and no bracket, brace or `=`,
+so a command (`bundle exec rails server`), a type (`timestamp with time zone`), a query (`SELECT id FROM users`) or
+an expression (`name in (api, web)`) is not prose.
 
 ### `regenerated`
 
@@ -1932,7 +2001,25 @@ of comments or findings. `id` is the item's selection ID.
 | `count` | `count?: number` | A number to show, for example how many comments. |
 | `id` | `id: string` | The annotated item's selection ID, never empty. |
 | `label` | `label?: string` | Short accessible description, for example `2 comments`. |
+| `shape` | `shape?: "diamond" \| "round"` | `diamond` for a structural rule violation, which a marker draws apart from others; `round` by default. |
 | `tone` | `tone?: "attention" \| "done" \| "neutral" \| "subtle"` | `attention` for something unresolved, `done` for something resolved. |
+
+### `AnnotationShape`
+
+```ts
+type AnnotationShape = "diamond" | "round"
+```
+
+One of `annotationShapes`.
+
+### `annotationShapes`
+
+```ts
+annotationShapes: readonly ["round", "diamond"]
+```
+
+Marker shapes: `round` (the default, for example comments) and `diamond`, a square turned 45° that a structural
+rule violation takes so it stands apart from the embedder's own markers.
 
 ### `AnnotationTone`
 
@@ -2668,6 +2755,7 @@ declared capability to its contract. Optional flags default to off, except `draw
 |---|---|---|
 | `anchors` | `anchors?: boolean` | Whether the renderer reports where the selected and hovered entities are (`anchor`). |
 | `annotations` | `annotations?: boolean` | Whether the renderer draws the host's `annotations` and reports `annotation` when one is activated. |
+| `annotationShapes` | `annotationShapes?: boolean` | Whether the renderer accepts and draws an annotation mark's `shape`. Hosts send `shape` only to renderers that declare it: an older renderer's strict parser rejects a field it doesn't know, and with it every marker. |
 | `changeHighlighting` | `changeHighlighting: "none" \| "supported"` | Whether the renderer visibly emphasizes changes using `highlighting`. |
 | `changesScope` | `changesScope?: boolean` | Whether the renderer honors the Changes scope (the `filter`'s `scope`): it folds or leaves out what the scope doesn't show. Hosts open a comparison on Changes, offer the scope and say what it hides only for a renderer that declares it (with `filter`); without it, the renderer shows everything and the host opens on All. Kit renderers that pass `MountOptions.scope` declare it. |
 | `comparisonModes` | `comparisonModes?: Array<"animated" \| "diff" \| "side-by-side" \| "swipe">` | Comparison modes the renderer supports. Hosts show them in canonical order and open in the first: diff when it is supported, else side by side (`defaultComparisonMode`); the declared order doesn't matter. Without it, `defaultComparisonModes`. The same list belongs in the bundle's `renderer.json`, so a host can offer the right modes before the frame loads. |

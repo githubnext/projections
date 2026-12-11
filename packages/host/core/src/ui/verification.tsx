@@ -1,9 +1,9 @@
-import {useId} from 'react'
+import {useId, useMemo, useState} from 'react'
 import {exceptionAdvice} from '@githubnext/projections-schemas'
 import {ListChecks, ShieldAlert, ShieldCheck} from 'lucide-react'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ProjectionController} from '../projection.js'
-import type {Row} from '../model.js'
+import {rowTitles, type Row} from '../model.js'
 import {sameSummaryFilter} from '../summary.js'
 import {
   enforcementWords,
@@ -11,12 +11,14 @@ import {
   verificationPasses,
   verificationSentence,
   verificationStatus,
+  violationItemsOf,
   violationsFilter,
   violationsText,
   type ExceptionProblem,
   type RuleViolation,
   type UnjudgedRule,
   type VerificationView,
+  type ViolationItem,
 } from '../verification.js'
 import {Popover, PopoverContent, PopoverTrigger} from './components/popover.js'
 import {Prose} from './prose.js'
@@ -28,8 +30,48 @@ const subheading = 'pj:text-xs pj:font-semibold pj:text-muted-foreground'
 /** A violation's standing in words, so it never rests on its muted colour alone. */
 const standing = (violation: RuleViolation) => (violation.excepted ? 'Excepted' : violation.level === 'advisory' ? 'Advisory' : 'Required')
 
-/** Rule violations, each its rule, its standing and its message; an excepted one muted, with its exception's reason. */
-export function ViolationList({violations, label}: {violations: readonly RuleViolation[]; label: string}) {
+/** Showing a violation's items from a list of violations (`ViolationList`): which they are, and what showing one does. */
+export interface ViolationShowing {
+  items: (violation: RuleViolation) => readonly ViolationItem[]
+  onShow: (item: ViolationItem) => void
+}
+
+/** The items a violation names, each a button that shows it (selects it, opening its details). */
+function ViolationItems({violation, showing}: {violation: RuleViolation; showing: ViolationShowing}) {
+  const items = showing.items(violation)
+  if (!items.length) return null
+  return (
+    <span className="ph-violation-items pj:flex pj:min-w-0 pj:flex-wrap pj:gap-1">
+      {items.map(item => (
+        <button
+          key={item.rowId}
+          type="button"
+          className="pj:max-w-full pj:truncate pj:rounded-sm pj:border pj:border-border pj:px-1.5 pj:py-0.5 pj:font-mono pj:text-[11px] pj:text-foreground pj:transition-colors pj:hover:bg-muted pj:focus-visible:outline-hidden pj:focus-visible:ring-1 pj:focus-visible:ring-ring"
+          aria-label={`Show ${item.label}`}
+          title={`Show ${item.label}`}
+          data-violation-item={item.rowId}
+          onClick={() => showing.onShow(item)}
+        >
+          {item.label}
+        </button>
+      ))}
+    </span>
+  )
+}
+
+/**
+ * Rule violations, each its rule, its standing and its message; an excepted one muted, with its exception's reason;
+ * with `showing`, the items it names, each shown on request.
+ */
+export function ViolationList({
+  violations,
+  label,
+  showing,
+}: {
+  violations: readonly RuleViolation[]
+  label: string
+  showing?: ViolationShowing | undefined
+}) {
   return (
     <ul className="ph-rule-violations pj:flex pj:min-w-0 pj:flex-col pj:gap-2 pj:text-xs" aria-label={label}>
       {keyed(violations, violation => `${violation.rule}:${violation.message}`).map(([key, violation]) => (
@@ -52,6 +94,7 @@ export function ViolationList({violations, label}: {violations: readonly RuleVio
               <Prose>{violation.rejected}</Prose>
             </span>
           )}
+          {showing && <ViolationItems violation={violation} showing={showing} />}
         </li>
       ))}
     </ul>
@@ -68,7 +111,7 @@ export function RuleViolations({projection: p, row, className}: {projection: Pro
       <h4 id={id} className={subheading}>
         Structural rules it breaks
       </h4>
-      <ViolationList violations={violations} label={`Rules ${row.label} breaks`} />
+      <ViolationList violations={violations} label={`Rules ${rowTitles(p.subject)(row)} breaks`} />
     </section>
   )
 }
@@ -136,11 +179,13 @@ function ExceptionsSection({verification: v}: {verification: VerificationView}) 
 }
 
 /**
- * The verification as a whole: its enforcement and counts in words, the violations that belong to no single item
- * (a cycle through several, a disagreement among them), the rules that couldn't judge the extraction, with what
- * they lacked, and the exceptions to update.
+ * The verification as a whole: its enforcement and counts in words, every violation with its rule and message (those
+ * of items first, each with the items it names to show with `showing`, then those that belong to no single item: a
+ * cycle through several, a disagreement among them), the rules that couldn't judge the extraction, with what they
+ * lacked, and the exceptions to update.
  */
-export function VerificationPanel({verification: v}: {verification: VerificationView}) {
+export function VerificationPanel({verification: v, showing}: {verification: VerificationView; showing?: ViolationShowing | undefined}) {
+  const itemsId = useId()
   const documentId = useId()
   const unjudgedId = useId()
   return (
@@ -149,12 +194,20 @@ export function VerificationPanel({verification: v}: {verification: Verification
         <p className="pj:font-semibold pj:text-foreground">Structural rules: {enforcementWords[v.enforcement]}</p>
         <p className="pj:text-muted-foreground">{verificationSentence(v)}</p>
       </div>
+      {v.itemViolations.length > 0 && (
+        <section aria-labelledby={itemsId} className="pj:flex pj:flex-col pj:gap-1.5" data-item-violations="">
+          <h4 id={itemsId} className={subheading}>
+            Violations
+          </h4>
+          <ViolationList violations={v.itemViolations} label="Violations" showing={showing} />
+        </section>
+      )}
       {v.documentViolations.length > 0 && (
         <section aria-labelledby={documentId} className="pj:flex pj:flex-col pj:gap-1.5" data-document-violations="">
           <h4 id={documentId} className={subheading}>
             Across several items
           </h4>
-          <ViolationList violations={v.documentViolations} label="Violations across several items" />
+          <ViolationList violations={v.documentViolations} label="Violations across several items" showing={showing} />
         </section>
       )}
       {v.unjudged.length > 0 && (
@@ -173,6 +226,8 @@ export function VerificationPanel({verification: v}: {verification: Verification
     </div>
   )
 }
+
+const noItems = (): ViolationItem[] => []
 
 /** Whether the figure shows the violations toggle: with violating items, or while its filter is on. */
 function figureShown(p: ProjectionController) {
@@ -198,10 +253,25 @@ export function verificationFitKey(p: ProjectionController): string {
  * then it stays, pressed, so the filter can be turned off.
  */
 export function VerificationFigure({projection: p}: {projection: ProjectionController}) {
+  const [open, setOpen] = useState(false)
+  // The panel's items, indexed once while it is open (`violationItemsOf`).
+  const items = useMemo(() => (open ? violationItemsOf(p.subject, p.rows) : noItems), [open, p.subject, p.rows])
   const v = p.verification
   if (!v) return null
   const {pressed, filterable} = figureShown(p)
   const status = verificationStatus(v)
+  // Showing an item from the panel selects it and opens its details, even if closed on it before, and closes the panel
+  // so they aren't covered. Where nothing can be selected, the panel offers none.
+  const showing: ViolationShowing | undefined = p.selectable
+    ? {
+        items,
+        onShow: item => {
+          setOpen(false)
+          p.selectTarget(item.target)
+          p.revealDetails()
+        },
+      }
+    : undefined
   return (
     <span data-summary-fixed="" data-verification={v.enforcement} className="pj:flex pj:shrink-0 pj:items-center">
       {filterable && (
@@ -217,7 +287,7 @@ export function VerificationFigure({projection: p}: {projection: ProjectionContr
           <span className="ph-cap">{violationsText(v.violations)}</span>
         </button>
       )}
-      <Popover>
+      <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button
             type="button"
@@ -242,7 +312,7 @@ export function VerificationFigure({projection: p}: {projection: ProjectionContr
           aria-label="Structural rules"
           className="ph-verification-popover pj:max-h-(--radix-popover-content-available-height) pj:w-auto pj:max-w-[calc(100vw-1rem)] pj:overflow-y-auto pj:p-1"
         >
-          <VerificationPanel verification={v} />
+          <VerificationPanel verification={v} showing={showing} />
         </PopoverContent>
       </Popover>
     </span>

@@ -22,6 +22,7 @@ import {Icon, SvgIcon} from './icons.js'
 import {svgIcon, svgIconGap, svgPartGap, svgWordAdvance, type StatusChange} from '../svg-status.js'
 import {useDrawnPart} from './drawn-report.js'
 import {nothingDrawn} from '../drawn.js'
+import {isAnnounced, isDrawn} from '../policy/emphasis.js'
 
 /**
  * Change badges, faded by emphasis. At zero emphasis they render nothing, so
@@ -42,12 +43,12 @@ export function Badge({
   return (
     <>
       {renamed && (
-        <span className="badge renamed" style={{opacity: emphasis}} aria-hidden={emphasis < 0.05}>
+        <span className="badge renamed" style={{opacity: emphasis}} aria-hidden={!isAnnounced(emphasis)}>
           <span className="pk-label">{statusLabels.renamed}</span>
         </span>
       )}
       {(!renamed || status !== 'unchanged') && (
-        <span className={`badge ${status}`} style={{opacity: emphasis}} aria-hidden={emphasis < 0.05}>
+        <span className={`badge ${status}`} style={{opacity: emphasis}} aria-hidden={!isAnnounced(emphasis)}>
           <span className="pk-label">{statusLabels[status]}</span>
         </span>
       )}
@@ -65,7 +66,7 @@ export function Badge({
  * other change, so an item that varied only within tolerance stays unchanged.
  */
 export function VariedMarker({emphasis = 1, change}: {emphasis?: number; change?: StatusChange}) {
-  if (emphasis <= 0.01 || (change && !variedBeyond(change))) return null
+  if (!isDrawn(emphasis) || (change && !variedBeyond(change))) return null
   return (
     <span
       className="pk-varied"
@@ -74,7 +75,7 @@ export function VariedMarker({emphasis = 1, change}: {emphasis?: number; change?
       aria-label={variedBeyondLabel}
       title={variedBeyondLabel}
       style={{opacity: Math.min(1, emphasis)}}
-      aria-hidden={emphasis < 0.05 || undefined}
+      aria-hidden={!isAnnounced(emphasis) || undefined}
     >
       <Icon name="varied" />
     </span>
@@ -88,10 +89,10 @@ export function VariedMarker({emphasis = 1, change}: {emphasis?: number; change?
  * own box (`.pk-status-word`), which a footer strip can end in an ellipsis.
  */
 function StatusText({change, emphasis, boxed = false}: {change: StatusChange; emphasis: number; boxed?: boolean}) {
-  const parts = emphasis > 0.01 ? statusParts(change) : []
+  const parts = isDrawn(emphasis) ? statusParts(change) : []
   if (!parts.length) return null
   return (
-    <span className="pk-status-text" style={{opacity: Math.min(1, emphasis)}} aria-hidden={emphasis < 0.05}>
+    <span className="pk-status-text" style={{opacity: Math.min(1, emphasis)}} aria-hidden={!isAnnounced(emphasis)}>
       {parts.map(part => (
         <span key={part.status} className={`pk-status-part ${part.status}`} data-change-status={part.status}>
           <Icon name={part.icon} />
@@ -159,12 +160,12 @@ export function ChangeGlyph({
   description?: string | undefined
   className?: string
 }) {
-  const parts = emphasis > 0.01 ? statusParts(change) : []
+  const parts = isDrawn(emphasis) ? statusParts(change) : []
   const words = parts.length ? (description ?? parts.map(part => part.label).join(', ')) : undefined
   return (
     <span className={`pk-change-glyph${className ? ` ${className}` : ''}`} data-change-footer="" title={words} {...surfaceMark('status')}>
       {words && (
-        <span className="pk-status-text" style={{opacity: Math.min(1, emphasis)}} aria-hidden={emphasis < 0.05}>
+        <span className="pk-status-text" style={{opacity: Math.min(1, emphasis)}} aria-hidden={!isAnnounced(emphasis)}>
           {parts.slice(-1).map(part => (
             <span key={part.status} className={`pk-status-part ${part.status}`} data-change-status={part.status} aria-hidden="true">
               <Icon name={part.icon} />
@@ -272,7 +273,7 @@ export function SvgChangeStatus({
   /** The line is a footer band of its own (a boundary's bottom padding), marked so for the renderer checks (`surfaceMark`). */
   band?: boolean
 }) {
-  const parts = emphasis > 0.01 ? (worded ?? statusParts(change)) : []
+  const parts = isDrawn(emphasis) ? (worded ?? statusParts(change)) : []
   const word = useRef<SVGTextElement | null>(null)
   // The font the words are drawn in, read once painted (and kept for the next status); until then words are
   // estimated at the label metrics' average advance.
@@ -309,7 +310,12 @@ export function SvgChangeStatus({
   }
   const cut = words.some((text, index) => text !== parts[index]!.label)
   return (
-    <g className="pk-svg-status" opacity={Math.min(1, emphasis)} aria-hidden={emphasis < 0.05} {...(band ? surfaceMark('band') : {})}>
+    <g
+      className="pk-svg-status"
+      opacity={Math.min(1, emphasis)}
+      aria-hidden={!isAnnounced(emphasis)}
+      {...(band ? surfaceMark('band') : {})}
+    >
       {cut && <title>{parts.map(part => part.label).join(', ')}</title>}
       {words.map((text, index) => {
         const part = parts[index]!

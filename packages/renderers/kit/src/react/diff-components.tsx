@@ -5,6 +5,7 @@ import {formatValue, listMembers, type ListMembers} from '../diff/lines.js'
 import {cutChange} from '../cut.js'
 import {cutBoth, MemberChange, scalarList, type Scalar} from './value-change-parts.js'
 import {breakable} from './breakable.js'
+import {CodeValue} from './code-value.js'
 import {Chip} from './chip.js'
 import {Chips} from './chips.js'
 import {useHeldPane} from './shell/frame.js'
@@ -104,12 +105,12 @@ export function ValueChange({
     )
   }
   if (variant === 'text') {
-    const text = (value: ReactNode, whole: string | undefined) =>
-      has(value) ? (
-        <span {...label} title={whole}>
-          {breakable(value)}
-        </span>
-      ) : undefined
+    // Each side as text: code whole (`CodeValue`) or words, with its whole value as its title where it is cut.
+    const text = (value: ReactNode, whole: string | undefined) => {
+      if (!has(value)) return undefined
+      if (isCode) return <CodeValue title={whole}>{breakable(value)}</CodeValue>
+      return <span title={whole}>{breakable(value)}</span>
+    }
     return (
       <ValueText before={text(was.shown, was.whole)} after={text(now.shown, now.whole)} {...(className !== undefined ? {className} : {})} />
     )

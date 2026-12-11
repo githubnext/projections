@@ -27,6 +27,8 @@ optional peers.
 | `/notices` | Third-party notices from a bundle's module graph, including data vendored under `vendor/<name>/` (Node, build time) |
 | `/languages` | GitHub Linguist languages and colors: `languageOfPath`, `languageNamed`, `languageColor`, `linguistRelease` |
 | `/presentation` | Deterministic presentation helpers: `presentComparison`, `createFrame`, `filterFrame`, `presence`, `diffEmphasis`, quantities, `viewerReducer`, the summary bar's counts and words (`summaryItems`, `summaryCounts`, `humanizeKind`, `summarySentence`), and a comparison's review in words (`reviewSentence`) |
+| `/crossover` | Internal to the SDK and the renderer kit: where every crossfade turns from a row's before side to its after side (`showsAfter`, `crossfaded`, `shownSide`, `comparisonSide`). Not part of `@githubnext/projections-sdk` |
+| `/order` | Internal to the SDK and the renderer kit: the code-unit order IDs and keys sort by (`compareIds`, which the kit exports). Not part of `@githubnext/projections-sdk` |
 | `.` | `/protocol`, `/client`, `/interactions`, `/rings` and `/presentation` together |
 
 See [packages/renderers/README.md](../README.md) for the package layout and a
@@ -274,20 +276,27 @@ entity and relationship elements carry their selection ID in `data-entity-id`
   right. A renderer can choose another corner per item, or for a container of
   items, with `annotationAnchorAttribute`
   (`data-projections-annotation-anchor="top-left|top-right|bottom-left|bottom-right"`).
-  Badges stay inside the item's clipping containers and the viewport, and follow
-  the item on the same scroll, resize and DOM-change schedule as anchors; it is
-  hidden while the entity isn't visible or is filtered out. It shows the `count`
-  (`99+` above 99) or a dot, its accessible name is
-  `annotationName(mark, itemName)` (the `label`, or `2 annotations`, or
-  `Annotation`, then `on <item>`), and it takes its colors from `tone`, never
-  from change tokens: `neutral` is `--projections-color-fg-muted` on
-  `--projections-color-bg-subtle` with a `--projections-color-border` outline;
-  `attention` is `--projections-color-fg-on-emphasis` on
-  `--projections-color-accent-emphasis`; `done` is muted without an outline;
-  `subtle` has a dashed outline on `--projections-color-bg`. Focus shows a
-  `--projections-color-focus` ring. Clicking it, or Enter or Space while it has
-  focus, selects the entity (through `select`, default `client.select`) and
-  reports `annotation`.
+  Where an item's own box is a poor place for its badge, such as a
+  relationship's line, whose box's corners can lie on other relationships, it
+  marks the element inside it whose box the badge straddles instead with
+  `annotationAtAttribute` (`data-projections-annotation-at`), for example a
+  small mark where its arrowhead starts. Badges stay inside the item's clipping
+  containers and the viewport, and follow the item on the same scroll, resize
+  and DOM-change schedule as anchors; it is hidden while the entity isn't
+  visible or is filtered out. It shows the `count` (`99+` above 99) or a dot,
+  its accessible name is `annotationName(mark, itemName)` (the `label`, or
+  `2 annotations`, or `Annotation`, then `on <item>`), and it takes its colors
+  from `tone`, never from change tokens: `neutral` is
+  `--projections-color-fg-muted` on `--projections-color-bg-subtle` with a
+  `--projections-color-border` outline; `attention` is
+  `--projections-color-fg-on-emphasis` on `--projections-color-accent-emphasis`;
+  `done` is muted without an outline; `subtle` has a dashed outline on
+  `--projections-color-bg`. A `diamond` mark (a structural rule violation) is a
+  square turned 45° with slightly rounded corners, in the same tone, its count
+  upright inside it, in a square box at least 28px across that grows with the
+  count. Focus shows a `--projections-color-focus` ring. Clicking it, or Enter
+  or Space while it has focus, selects the entity (through `select`, default
+  `client.select`) and reports `annotation`.
 - Anchors also cover annotated entities while they are visible (at most 200, in
   document order), at a bounded rate (40 per second, bursts of 80) that stays
   within the host's message budget; one that scrolls out of view or loses its

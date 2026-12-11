@@ -937,6 +937,8 @@ test('annotation reports and annotations marks validate strictly', () => {
       {id: 'c', tone: 'done'},
       {id: 'd', tone: 'neutral'},
       {id: 'e', tone: 'subtle'},
+      {id: 'f', tone: 'attention', shape: 'diamond'},
+      {id: 'g', shape: 'round'},
     ],
     [{id: 'a', label: 'x'.repeat(rendererLimits.annotationLabel)}],
     Array.from({length: rendererLimits.annotations}, (_, index) => ({id: `i${index}`})),
@@ -964,6 +966,7 @@ test('annotation reports and annotations marks validate strictly', () => {
     [{id: 'a', label: 2}],
     [{id: 'a', tone: 'danger'}],
     [{id: 'a', tone: null}],
+    [{id: 'a', shape: 'star'}],
     [{id: 'a', author: 'mona'}],
     [{id: 'a', body: 'Looks wrong'}],
     Array.from({length: rendererLimits.annotations + 1}, (_, index) => ({id: `i${index}`})),
@@ -1485,6 +1488,57 @@ test('badges at one corner of one item sit side by side, kept inside a clipped i
   // Cut off at the right: both pull back inside, still apart.
   const [first, second] = badgePositions([spot(743, 5), spot(743, 5)])
   assert.deepEqual([first.left, second.left], [704, 728])
+})
+
+test("an annotation badge's point is measured however small it gets as a renderer zooms out, unless clipped away", async () => {
+  const {visibleMark, visibleRect} = await import('../dist/interactions/geometry.js')
+  const view = {innerWidth: 800, innerHeight: 600, getComputedStyle: () => ({overflowX: 'visible', overflowY: 'visible'})}
+  const mark = (left, top, size, laidOut = true) => ({
+    ownerDocument: {documentElement: {}},
+    parentElement: null,
+    getClientRects: () => (laidOut ? [{}] : []),
+    getBoundingClientRect: () => ({left, top, right: left + size, bottom: top + size, width: size, height: size}),
+  })
+  // A 2px point at a quarter scale is half a pixel: too small for an item, still where the badge goes.
+  assert.equal(visibleRect(view, mark(100, 200, 0.5)), null)
+  assert.deepEqual(visibleMark(view, mark(100, 200, 0.5)), {x: 100, y: 200, width: 0.5, height: 0.5})
+  assert.equal(visibleMark(view, mark(900, 200, 0.5)), null)
+  assert.equal(visibleMark(view, mark(100, 200, 0.5, false)), null)
+})
+
+test("a rewired relationship's badge goes on the route whose point shows, its host anchor on the first route", async () => {
+  const {annotatedRects} = await import('../dist/interactions/entities.js')
+  const view = {innerWidth: 800, innerHeight: 600, getComputedStyle: () => ({overflowX: 'visible', overflowY: 'visible'})}
+  const box = (left, top, size) => ({left, top, right: left + size, bottom: top + size, width: size, height: size})
+  const node = (rect, extra = {}) => ({
+    ownerDocument: {documentElement: {}},
+    parentElement: null,
+    getClientRects: () => [{}],
+    getBoundingClientRect: () => rect,
+    ...extra,
+  })
+  const route = (shaft, point) => {
+    const marks = []
+    const element = node(shaft, {
+      getAttribute: name => (name === 'data-entity-id' ? 'a->b' : null),
+      querySelectorAll: () => marks,
+    })
+    marks.push(node(point, {closest: () => element}))
+    return element
+  }
+  // The first route's shaft shows, its point is scrolled out of view; the second shows both.
+  const routes = [route(box(100, 100, 300), box(900, 100, 2)), route(box(100, 300, 200), box(250, 350, 2))]
+  const entities = {root: {querySelectorAll: () => routes}, attribute: 'data-entity-id', excluded: () => false}
+  const {anchors, badges} = annotatedRects(
+    entities,
+    view,
+    () => true,
+    () => true,
+    new Map(),
+  )
+  assert.deepEqual(anchors.get('a->b'), {x: 100, y: 100, width: 300, height: 300})
+  // The badge takes its corner and clipping from the route its point is in.
+  assert.deepEqual(badges.get('a->b'), {rect: {x: 250, y: 350, width: 2, height: 2}, element: routes[1]})
 })
 
 test('a read-only view marks the document root, from init and environment alike, and only from them', async () => {

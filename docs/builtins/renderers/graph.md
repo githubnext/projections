@@ -48,6 +48,7 @@ Built-in extractors that use it by default:
 | [`bundler-dependencies`](../extractors/bundler-dependencies.md)             | `dependencies`         |
 | [`go-dependencies`](../extractors/go-dependencies.md)                       | `dependencies`         |
 | [`mix-dependencies`](../extractors/mix-dependencies.md)                     | `dependencies`         |
+| [`composer-dependencies`](../extractors/composer-dependencies.md)           | `dependencies`         |
 | [`terraform-infrastructure`](../extractors/terraform-infrastructure.md)     | `infrastructure`       |
 | [`terraform-modules`](../extractors/terraform-modules.md)                   | `infrastructure`       |
 | [`azure-what-if`](../extractors/azure-what-if.md)                           | `infrastructure`       |
@@ -377,8 +378,13 @@ Animated, and Swipe. Set `presentation.mode` to open in another mode.
   the rest. In `infrastructure`, changed resource cards instead list
   attribute-level diffs (down to paths like
   `properties.hardwareProfile.vmSize`), putting changes that force replacement
-  first and apply-time values last. Added badges appear in the added color and
-  removed badges are struck through.
+  first and apply-time values last, then any other `data` field of the resource
+  that changed (a `count` or `destination` an extractor keeps at the top of
+  `data`). The plan's own fields (`action`, the replacement's order, reason and
+  paths, ARM's `changedProperties`) and the resource's `address` are left to the
+  status words and label, and a field that repeats an attribute of the same name
+  (a module call's `version`) shows once, as the attribute. Added badges appear
+  in the added color and removed badges are struck through.
 
 Change marks follow the host's highlighting toggle, so Before, After, and
 unhighlighted views render plain.
@@ -464,8 +470,10 @@ inside the `invoicing` module along with its new dependencies.
   [`nuget-dependencies`](../extractors/nuget-dependencies.md),
   [`python-dependencies`](../extractors/python-dependencies.md),
   [`bundler-dependencies`](../extractors/bundler-dependencies.md),
-  [`go-dependencies`](../extractors/go-dependencies.md) and
-  [`mix-dependencies`](../extractors/mix-dependencies.md) (`dependencies`);
+  [`go-dependencies`](../extractors/go-dependencies.md),
+  [`mix-dependencies`](../extractors/mix-dependencies.md) and
+  [`composer-dependencies`](../extractors/composer-dependencies.md)
+  (`dependencies`);
   [`terraform-infrastructure`](../extractors/terraform-infrastructure.md),
   [`terraform-modules`](../extractors/terraform-modules.md) and
   [`azure-what-if`](../extractors/azure-what-if.md) (`infrastructure`);

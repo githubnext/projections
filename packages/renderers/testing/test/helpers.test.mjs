@@ -3,7 +3,7 @@ import {mkdtempSync, mkdirSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {test} from 'node:test'
-import {allChecks, checkTitles, ProbeUnanswered, runChecks} from '../dist/src/index.js'
+import {allChecks, checkTitles, ProbeUnanswered, runChecks, selectedChecks} from '../dist/src/index.js'
 import {checkFailures, connectInspector, samples, scenarioKeys} from '../dist/playwright/index.js'
 import {StageRecord, bounded} from '../dist/playwright/bounded.js'
 
@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 50)
+  assert.equal(allChecks.length, 52)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -1581,6 +1581,72 @@ test('card-insets passes equal insets and names a card with more room at its foo
   )
 })
 
+test('header-counts holds a counted header to the rows it lists in the diff and each pane, and skips without one', async () => {
+  const countDriver = headers => {
+    const loaded = []
+    return {
+      loaded,
+      load: async (_, options) => {
+        loaded.push(options.pane ?? options.comparisonMode ?? 'extraction')
+        return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff', 'side-by-side']}}
+      },
+      measure: async call => (call === 'headerCounts' ? headers(loaded.at(-1)) : undefined),
+      sleep: () => Promise.resolve(),
+    }
+  }
+  const section = (count, listed) => ({element: 'section.pk-group', title: 'Declarations', count, label: String(count), listed})
+  const matching = countDriver(() => [section(6, 6)])
+  assert.equal((await runChecks(matching, subject, {checks: ['header-counts']}))[0].status, 'pass')
+  assert.deepEqual(matching.loaded.slice(1), ['diff', 'before', 'after'])
+  // The diff lists both revisions' rows while the header counts After's.
+  const [failing] = await runChecks(
+    countDriver(where => [section(4, where === 'diff' ? 6 : 4)]),
+    subject,
+    {checks: ['header-counts']},
+  )
+  assert.equal(failing.status, 'fail')
+  assert.deepEqual(failing.details.length, 1)
+  assert.match(failing.details[0], /^In the diff, "Declarations" \(section\.pk-group\) counts 4 but visibly lists 6: /u)
+  const [mislabelled] = await runChecks(
+    countDriver(() => [{...section(6, 6), label: '4'}]),
+    subject,
+    {checks: ['header-counts']},
+  )
+  assert.match(mislabelled.details[0], /declares a count of 6 but its label reads "4"/u)
+  assert.equal(
+    (
+      await runChecks(
+        countDriver(() => []),
+        subject,
+        {checks: ['header-counts']},
+      )
+    )[0].status,
+    'skip',
+  )
+  // A list cut short reads "1 of 2", of the items it names, each one the documents have, its rows among them.
+  const cut = {...section(1, 1), label: '1 of 2', total: 2, source: ['a', 'b'], listedIds: ['a']}
+  assert.equal(
+    (
+      await runChecks(
+        countDriver(() => [cut]),
+        subject,
+        {checks: ['header-counts']},
+      )
+    )[0].status,
+    'pass',
+  )
+  const [wrong] = await runChecks(
+    countDriver(() => [{...cut, label: '1', total: 3, source: ['a', 'b', 'ghost'], listedIds: ['a', 'stray']}]),
+    subject,
+    {checks: ['header-counts']},
+  )
+  assert.equal(wrong.status, 'fail')
+  const details = wrong.details.join('\n')
+  assert.match(details, /neither document has: ghost/u)
+  assert.match(details, /not among the items it is cut from: stray/u)
+  assert.match(details, /declares a count of "1 of 3" but its label reads "1"/u)
+})
+
 test('a measurement the renderer document never answers leaves its check inconclusive, not failed', async () => {
   const {driver} = fakeDriver(['diff'])
   const unanswered = {
@@ -1600,4 +1666,63 @@ test('a measurement the renderer document never answers leaves its check inconcl
   const [another] = await runChecks({...driver, measure: () => Promise.reject(copied)}, subject, {checks: ['stage-overflow']})
   assert.equal(another.status, 'inconclusive')
   assert.deepEqual(events, ['loaded number', 'start stage-overflow'])
+})
+
+test("a built-in renderer's own craft isn't checked against a definition, unless the run names it", () => {
+  // `projections check` of a definition that names a built-in renderer: code-font is the built-in harness's to run.
+  assert.ok(!selectedChecks({builtInRenderer: true}).includes('code-font'))
+  assert.equal(selectedChecks({builtInRenderer: true}).length, allChecks.length - 1)
+  assert.deepEqual(selectedChecks({}), allChecks)
+  // The harness names it, and so does `projections check --only code-font`.
+  assert.deepEqual(selectedChecks({builtInRenderer: true, checks: ['code-font']}), ['code-font'])
+})
+
+test('stage-frame names an edge around the stage, a nested scroller and a tall item revealed past its start', async () => {
+  const frameDriver = ({framing = [], scrollers = [], target = null, tall = true, top = 12, selectedFraming = framing}) => {
+    const selections = []
+    return {
+      selections,
+      load: async () => ({status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}),
+      measure: async call => {
+        if (call === 'stageFrame') return {framing: selections.at(-1) ? selectedFraming : framing, scrollers}
+        if (call === 'revealTarget') return target && {id: target, tall}
+        if (call === 'revealed') return {top, allowance: 12}
+        return undefined
+      },
+      select: id => void selections.push(id),
+      sleep: () => Promise.resolve(),
+    }
+  }
+  const [clean] = await runChecks(frameDriver({}), subject, {checks: ['stage-frame']})
+  assert.equal(clean.status, 'pass')
+  const framed = frameDriver({
+    framing: ['main.view (its border, 0px and 0px from the frame’s sides)'],
+    scrollers: ['div.panel (650px tall, scrolling 4000px)'],
+  })
+  const [boxed] = await runChecks(framed, subject, {checks: ['stage-frame']})
+  assert.equal(boxed.status, 'fail')
+  assert.match(boxed.details[0], /^At rest, main\.view .* draws an edge along both sides of the frame/u)
+  assert.match(boxed.details[1], /^At rest, div\.panel .* scrolls vertically inside the document/u)
+  // Revealed from its start: passes, and the selection is cleared again.
+  const fits = frameDriver({target: 'grant:a', top: 12})
+  assert.equal((await runChecks(fits, subject, {checks: ['stage-frame']}))[0].status, 'pass')
+  assert.deepEqual(fits.selections, ['grant:a', null])
+  // Centred, with its start above the frame: only its sides would show.
+  const [centred] = await runChecks(frameDriver({target: 'grant:a', top: -807}), subject, {checks: ['stage-frame']})
+  assert.equal(centred.status, 'fail')
+  assert.match(
+    centred.details[0],
+    /selecting "grant:a" \(taller than the frame\) from the host leaves its start -807px from the frame top/u,
+  )
+  // A unit that fits is still selected, so a stage-wide ring drawn only on selection fails, wherever it was revealed.
+  const ringed = frameDriver({
+    target: 'card:a',
+    tall: false,
+    top: 400,
+    selectedFraming: ['body (its outline, 0px and 0px from the frame’s sides)'],
+  })
+  const [selected] = await runChecks(ringed, subject, {checks: ['stage-frame']})
+  assert.equal(selected.status, 'fail')
+  assert.equal(selected.details.length, 1)
+  assert.match(selected.details[0], /^With "card:a" selected, body .* draws an edge along both sides of the frame/u)
 })

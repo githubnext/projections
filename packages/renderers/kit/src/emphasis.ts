@@ -1,7 +1,9 @@
 import type {ChangeStatus, Entity, Relationship} from '@githubnext/projections-schemas'
 import {type EntityChange, type ScheduledStep, diffEmphasis, emphasisRise} from '@githubnext/projections-renderer-sdk/presentation'
+import {crossfaded, showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import {unitProgress} from './motion.js'
 import type {IconName} from '@githubnext/projections-renderer-sdk/protocol'
+import {isDrawn} from './policy/emphasis.js'
 export {graphEdgeWeight} from './constants.js'
 
 /** Identity change and content change are orthogonal; presentation folds them into one label. */
@@ -136,16 +138,13 @@ export function edgePaint(
   weight: number,
   base = 'var(--edge)',
 ): {stroke: string; strokeWidth: string} {
-  if (emphasis <= 0.01) return {stroke: base, strokeWidth: `calc(var(--stroke) * ${weight})`}
+  if (!isDrawn(emphasis)) return {stroke: base, strokeWidth: `calc(var(--stroke) * ${weight})`}
   const strength = Math.round(emphasis * 100)
   return {
     stroke: `color-mix(in srgb, ${base} ${100 - strength}%, ${edgeColors[classifyChange(change)]} ${strength}%)`,
     strokeWidth: `calc(var(--stroke) * ${weight} + (var(--stroke-strong) - var(--stroke)) * ${Math.round(emphasis * 1000) / 1000})`,
   }
 }
-
-/** Whether a row's change has passed its halfway point, where a viewer reads After instead of Before. */
-const pastHalfway = (progress: number) => progress >= 0.5
 
 /**
  * The version of a row a viewer should read at this point: before until halfway, then after. A row that exists on one
@@ -154,7 +153,7 @@ const pastHalfway = (progress: number) => progress >= 0.5
  * instead, which gives nothing where the row doesn't exist yet or any more.
  */
 export function current<T>(change: EntityChange<T>, progress: number): T {
-  return (pastHalfway(progress) ? (change.after ?? change.before) : (change.before ?? change.after))!
+  return crossfaded(change, progress)!
 }
 
 /**
@@ -164,7 +163,7 @@ export function current<T>(change: EntityChange<T>, progress: number): T {
  * so Before lists only what Before has. An item that fades with `presence()` takes `current` instead.
  */
 export function present<T>(change: EntityChange<T>, progress: number): T | undefined {
-  return pastHalfway(progress) ? change.after : change.before
+  return showsAfter(progress) ? change.after : change.before
 }
 
 /** Linear presence for renderers without staged timing: arrivals fade in, departures out. */

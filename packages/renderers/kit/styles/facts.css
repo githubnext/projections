@@ -84,17 +84,20 @@
 }
 /*
  * List punctuation in the prose font: a list's separator (`ValueSeparator`) joins its items as the list presents them,
- * not as their source writes them, so it is drawn in the UI font at the size of the prose around the code, even where it
- * sits inside a code item's last word (`separatorInside`), whose monospace a pixel smaller it would otherwise take. A separator that
- * is part of the value as source code (a language's own literal syntax) would be code, but a `ValueList` can't yet say
- * so: its items are separate values. It sits on the baseline of the word it ends (text.css) with a line only as tall as
- * its font, so the prose font's ascent and descent never make a line of a code list taller than the code's.
+ * not as their source writes them, so it is drawn in the UI font at the size of the prose around the code, even where
+ * it sits inside a code item's last word (`separatorInside`), whose monospace a pixel smaller it would otherwise take.
+ * A separator that is part of the value as source code (a language's own literal syntax: `ValueList`'s
+ * `separatorFont="code"`) is code instead, marked as an identifier, so the kit's code font is its own. It sits on the
+ * baseline of the word it ends (text.css) with a line only as tall as its font, so the prose font's ascent and descent
+ * never make a line of a code list taller than the code's.
  */
-.pk .pk-value-separator {
+.pk .pk-value-separator:not([data-projections-identifier]) {
   font-family: var(--projections-font-family);
+}
+.pk .pk-value-separator {
   line-height: 1;
 }
-.pk :where([data-projections-identifier]:not(svg *)) .pk-value-separator {
+.pk :where([data-projections-identifier]:not(svg *)) .pk-value-separator:not([data-projections-identifier]) {
   font-size: calc(1em + 1px);
 }
 .pk .pk-value-list[data-separator='none'] > .pk-value-item:not(:last-child) {
@@ -173,6 +176,30 @@
   white-space: nowrap;
   /* Only as tall as its font, so its monospace glyph never makes the item's line taller. */
   line-height: 1;
+}
+/*
+ * One straight strike over code. A line-through sits where the font of the box that declares it puts it, and a word
+ * set whole (`pk-unbreakable`, an atomic box the mark's line can't reach) declares its own, in the font it is set in:
+ * the code font, a pixel smaller than the text around it (text.css). So a mark striking a value that is code whole
+ * (`CodeValue`, `pk-code-value`) is set in the code font at the code size, and both lines sit at one height across
+ * the value. Its code keeps its size (it is the mark's), and its sign the size of the text around the mark. Prose with
+ * inline code in it isn't code whole, and keeps its font. Inside code already (a list that is a code fact's value, or
+ * in a `pk-type-code` box), the code is the size of the text around it (text.css, type.css), and so are the mark and
+ * its sign.
+ */
+.pk del.pk-value-mark:has(> .pk-code-value) {
+  font-family: var(--font-mono);
+  font-size: calc(1em - 1px);
+}
+.pk del.pk-value-mark > .pk-code-value {
+  font-size: inherit;
+}
+.pk del.pk-value-mark:has(> .pk-code-value) > .pk-value-sign {
+  font-size: calc(1em + 1px);
+}
+.pk :is([data-projections-identifier], .pk-type-code) del.pk-value-mark:has(> .pk-code-value),
+.pk :is([data-projections-identifier], .pk-type-code) del.pk-value-mark:has(> .pk-code-value) > .pk-value-sign {
+  font-size: inherit;
 }
 /* A sign stays when highlighting is off, muted, as a chip's does, so a change never rests on its hue and strike alone. */
 .pk .pk-value-sign {

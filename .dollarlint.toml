@@ -174,6 +174,11 @@ schema = "https://schemas.projections.githubnext.com/definition/v0.json"
 file = "examples/polyglot/.projections/*/projection.json"
 schema = "https://schemas.projections.githubnext.com/definition/v0.json"
 
+# Saved extractions, as `projections show --output` writes them: the saved comparison example's inputs.
+[[schemas.associations]]
+file = "examples/saved-comparison/*.json"
+schema = "https://schemas.projections.githubnext.com/extraction-document/v0.json"
+
 # Renderer scenarios.
 [[schemas.associations]]
 file = "scenarios.json"
@@ -317,6 +322,10 @@ schema = "./packages/schemas/internal/conformance.json"
 [[schemas.associations]]
 file = "packages/schemas/fixtures/extractor-helpers.json"
 schema = "./packages/schemas/internal/extractor-helpers.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/attribution-notices.json"
+schema = "./packages/schemas/internal/attribution-notices.json"
 
 [[schemas.associations]]
 file = "packages/schemas/fixtures/token-estimates.json"

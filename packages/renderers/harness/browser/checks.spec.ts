@@ -65,20 +65,6 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
       'With no registrations the view draws its empty-state message, not a canvas, and at phone width opens that message zoomed past the text floor.',
   },
   ...Object.fromEntries(databaseScenarios.map(key => [key, {'extraction-status': databaseStatusRoom}])),
-  'dependency-injection/forwarded-headers': {
-    // Extractors number a service's registrations by position: inserting ProxyHeadersStartupFilter shifts
-    // ForwardedHeadersStartupFilter from registration:1 to registration:2, which the default comparator pairs by ID, as
-    // a modified registration:1 (a new implementation) and an added registration:2. The card matches registrations by
-    // implementation (decision 2026-12-08-di-multiple-registrations), so it shows one added row and the shifted one
-    // unchanged, as they are, and these checks, which take the comparison's pairing, see registration:2 unmarked.
-    'diff-changes':
-      'registration:2, shifted by position, is drawn unchanged, as it is: the comparison pairs registrations by positional ID.',
-    'status-text': 'registration:2, shifted by position, states no status: the comparison pairs registrations by positional ID.',
-    'changes-shown':
-      "registration:1's implementation change is the shift: its row shows ProxyHeadersStartupFilter added, as the card matches registrations by implementation.",
-    'neutral-endpoints':
-      'A card that lists registrations in either revision lists them in both, room kept for every row, so it never changes form or size while scrubbing: at Before, IConfigureOptions<ForwardedHeadersOptions> lists its one registration where Before alone draws a one-registration card.',
-  },
   'database/prisma-licensing': {
     'neutral-endpoints':
       'Every stage shares one card width, from the ranks of all of them: the arriving Refund table adds a rank, so at Before the cards are narrower than Before alone draws them and User.currentLicenseId wraps.',

@@ -146,6 +146,8 @@ export function createTextSizer(
   // under it.
   const wrapped = (role: TextRole, text: string, room: number) => wrapText(text, room, piece => width(role, piece))
   const lines = (role: TextRole, text: string, room: number) => wrapped(role, text, room).length
+  /** The row's status column and the gap before it: every line of a row, its change lines too, keeps clear of it. */
+  const statusColumn = chrome.rowGap + chrome.glyph + chrome.rowPadRight
   const rowChrome = 2 * chrome.edge + chrome.rowPadLeft + chrome.marker + chrome.rowGap + chrome.rowGap + chrome.glyph + chrome.rowPadRight
   /** A header's padding, its subject icon and the card's edges, across. */
   const headerChrome = 2 * (chrome.edge + chrome.headerPad) + chrome.headerIcon
@@ -156,8 +158,8 @@ export function createTextSizer(
     if (row.kind === 'column') return width('column', row.name) + chrome.rowGap + width('type', row.type)
     if (row.kind === 'key') return width('key', row.text) + (row.name ? chrome.rowGap + width('key', row.name) : 0)
     if (row.kind === 'value') return width('value', row.text)
-    // A change line has no key marker or glyph cell.
-    const cells = chrome.marker + 2 * chrome.rowGap + chrome.glyph
+    // A change line has no key marker, but keeps clear of the row's status column, which spans all its lines.
+    const cells = chrome.marker + chrome.rowGap
     if (row.list !== undefined) return width('kind', row.word) + chrome.rowGap + width('type', row.list) - cells
     return (
       width('kind', row.word) +
@@ -188,8 +190,8 @@ export function createTextSizer(
     header: cardWidth - headerChrome,
     'header-pill': cardWidth - headerChrome - chrome.pillPad,
     row: cardWidth - rowChrome,
-    pill: cardWidth - 2 * chrome.edge - chrome.rowPadLeft - chrome.rowPadRight - chrome.pillPad,
-    value: cardWidth - 2 * chrome.edge - chrome.rowPadLeft - chrome.rowPadRight,
+    pill: cardWidth - 2 * chrome.edge - chrome.rowPadLeft - statusColumn - chrome.pillPad,
+    value: cardWidth - 2 * chrome.edge - chrome.rowPadLeft - statusColumn,
   })
   const cache = new Map<string, number>()
   const cached = (key: string, compute: () => number) => {

@@ -159,6 +159,9 @@
 }
 :is(.database-column, .database-measure-row) {
   --key-width: calc(var(--projections-font-size-xs) * 1.75);
+  /* The status glyph's cell, two characters of the mono font, in whole pixels; and the status column it is the start of. */
+  --database-glyph-cell: 14px;
+  --database-status-column: calc(var(--database-glyph-cell) + var(--projections-space-3));
   position: absolute;
   left: 0;
   right: 0;
@@ -366,7 +369,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2ch;
+  width: var(--database-glyph-cell);
   font-family: var(--font-mono);
   font-size: var(--projections-font-size-xs);
   line-height: 1;
@@ -598,4 +601,45 @@
 }
 .pk header .database-change-values.pk-value-change {
   justify-content: flex-start;
+}
+/*
+ * A changed row's status is a column at its end, as a kit card's status footer is a band at its foot: the row's full
+ * height under its top rule, its change lines' too, out to the card's edge, ruled off from the row in the change's edge
+ * (dashed when removed) and filled with the status's tint, its icon centred. It is the glyph's cell and the row's end
+ * padding (`--database-status-column`); every line of the row keeps clear of it (text.ts counts it), change lines by
+ * padding their end. The icon is placed on whole pixels, whatever the row's height.
+ */
+.database-column:not(.database-mass-fold-row) .database-glyph > .pk-status-text {
+  --database-box-fill: var(--pk-change-highlight);
+  --database-box-rule: var(--pk-region-edge);
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--database-status-column);
+  border-left: var(--projections-border-width) solid var(--database-box-rule);
+  background: var(--database-box-fill);
+}
+.database-column:not(.database-mass-fold-row) .database-glyph > .pk-status-text > .pk-status-part {
+  --database-icon: calc(round(nearest, 1em, 2px) + 1px);
+  position: absolute;
+  top: round(down, calc((100% - var(--database-icon)) / 2), 1px);
+  left: round(down, calc((100% - var(--database-icon)) / 2), 1px);
+  display: flex;
+  width: var(--database-icon);
+  height: var(--database-icon);
+}
+.database-table > [data-last] .database-glyph > .pk-status-text {
+  border-bottom-right-radius: var(--pk-group-inner-radius);
+}
+.database-column > .database-change-line {
+  padding-right: calc(var(--database-status-column) + var(--projections-space-2));
+}
+.database-glyph > .pk-status-text:has(> .pk-status-part.removed) {
+  border-left-style: dashed;
+}
+/* A modified row holding changes is drawn neutral (nesting.css), all but its band: its status column is that band. */
+.database-column:is([data-change='modified'], [data-status='modified']) .database-glyph > .pk-status-text:has(> .pk-status-part.modified) {
+  --database-box-fill: var(--pk-band-fill, var(--pk-change-highlight));
+  --database-box-rule: var(--pk-band-edge, var(--pk-region-edge));
 }

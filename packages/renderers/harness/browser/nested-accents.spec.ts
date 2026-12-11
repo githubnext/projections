@@ -26,7 +26,7 @@ const cases = [
   },
   {
     key: 'api/http-client-major-release',
-    what: "a modified declaration's status band beside its added fragments",
+    what: 'a modified declaration around its added fragments',
     restore: '.pk .api-declaration[data-change="modified"] { background-color: var(--amber-soft) !important }',
   },
 ]

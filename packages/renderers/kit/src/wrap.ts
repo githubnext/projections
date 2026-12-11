@@ -1,4 +1,4 @@
-import {layoutEpsilon} from './constants.js'
+import {layoutEpsilon, wrapSearchLimits} from './constants.js'
 import {cutToken, outsideHashes} from './hash.js'
 
 export {isOpaqueHash} from './hash.js'
@@ -119,7 +119,7 @@ function breakSets(widths: readonly number[], gap: number, count: number, limit:
     }
   }
   // The search is exhaustive; keep it to rows a renderer actually wraps.
-  if (widths.length > 40 || count > 6) return undefined
+  if (widths.length > wrapSearchLimits.items || count > wrapSearchLimits.lines) return undefined
   visit(0, [])
   return heavy ?? any
 }

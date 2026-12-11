@@ -1,6 +1,4 @@
 import type {Entity} from '@githubnext/projections-schemas'
-import {cardTextMetrics} from '../card-text.js'
-import {changedValueLines} from '../constants.js'
 import type {FieldLine} from '../diff/lines.js'
 import type {StatusPart} from '../emphasis.js'
 
@@ -108,29 +106,4 @@ export interface DiffCardInput {
   width?: number | undefined
 }
 
-/**
- * Card geometry in card units: text runs from `textLeft` (`fileTextLeft` on a file card, after its icon) to
- * `textInset` before the card's right side. Advances are at the type scale's default size (12): `textScale` scales them.
- */
-export const diffCardMetrics = {
-  textLeft: cardTextMetrics.inset,
-  textInset: cardTextMetrics.inset,
-  fileTextLeft: cardTextMetrics.fileInset,
-  /** Advance of one character at the card's text size (12px), rounded up so text never needs more room than reserved. */
-  charWidth: cardTextMetrics.monoAdvance,
-  firstBaseline: cardTextMetrics.firstBaseline,
-  line: 14,
-  /** Extra space above the label, and above the field changes. */
-  labelGap: 6,
-  fieldsGap: 6,
-  fieldGap: 2,
-  /** Space under the last line, above the footer. */
-  bottom: 15,
-  fieldLineLimit: 3,
-  /** Advance of one character of human text (a kind line in words), narrower than the monospace one. */
-  proseCharWidth: cardTextMetrics.proseAdvance,
-  /** A field value longer than this many lines is left to the detail panel: the card says so instead of showing part of it. */
-  valueLineLimit: 6,
-  /** The most lines a changed field value's old and new sides take together (see `changedValueLines`). */
-  changedValueLines,
-} as const
+export {diffCardMetrics} from '../constants.js'

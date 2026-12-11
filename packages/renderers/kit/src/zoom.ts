@@ -1,6 +1,6 @@
 import {defineControls} from '@githubnext/projections-renderer-sdk/protocol'
 import {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
-import {zoomLimits, floorTolerancePx, dotGridSpacing} from './constants.js'
+import {zoomLimits, floorTolerancePx, dotGridSpacing, thousandths, zoomPrecision} from './constants.js'
 export {zoomLimits, dotGridSpacing} from './constants.js'
 
 /**
@@ -21,7 +21,7 @@ export function maxZoom(fit: number): number {
 
 /** `value` within 1 (fitted) and `maxZoom(fit)`, rounded to a millionth so stepping back lands exactly. */
 export function clampZoom(value: number, fit: number): number {
-  return Math.round(Math.min(maxZoom(fit), Math.max(1, value)) * 1e6) / 1e6
+  return Math.round(Math.min(maxZoom(fit), Math.max(1, value)) * zoomPrecision) / zoomPrecision
 }
 
 /**
@@ -121,5 +121,5 @@ export function dotGrid(scale: number, origin: {x: number; y: number}, spacing =
   }
   const opacity = gridOpacity()
   const phase = (offset: number) => (step > 0 ? ((offset % step) + step) % step : 0)
-  return {spacing: step, x: phase(origin.x), y: phase(origin.y), opacity: Math.round(opacity * 1000) / 1000}
+  return {spacing: step, x: phase(origin.x), y: phase(origin.y), opacity: Math.round(opacity * thousandths) / thousandths}
 }

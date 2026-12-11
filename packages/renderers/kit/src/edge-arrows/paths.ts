@@ -2,9 +2,10 @@
 import {arrowHeadLength as edgeArrowHeadLength, arrowHeadReach} from '../arrowhead.js'
 import type {Point} from '../edge-arrows.js'
 import {lineSpline, type Spline} from '../splines.js'
-import {minimumHandle} from './constants.js'
+import {minimumHandle, roundCornerRadius} from './constants.js'
+import {preciseArcHandle} from '../constants.js'
 
-export function roundedRoute(course: Point[], end: Point, maxRadius = 36): string {
+export function roundedRoute(course: Point[], end: Point, maxRadius = roundCornerRadius): string {
   const distinct = course.filter((point, index) => !index || point.x !== course[index - 1]!.x || point.y !== course[index - 1]!.y)
   const points = distinct.filter((point, index) => {
     if (!index || index === distinct.length - 1) return true
@@ -26,7 +27,7 @@ export function roundedRoute(course: Point[], end: Point, maxRadius = 36): strin
     const outgoing = {x: (after.x - corner.x) / outLength, y: (after.y - corner.y) / outLength}
     const entry = {x: corner.x - incoming.x * radius, y: corner.y - incoming.y * radius}
     const exit = {x: corner.x + outgoing.x * radius, y: corner.y + outgoing.y * radius}
-    const handle = radius * 0.55228475
+    const handle = radius * preciseArcHandle
     path.push(`L${entry.x},${entry.y}`)
     path.push(
       `C${entry.x + incoming.x * handle},${entry.y + incoming.y * handle} ${exit.x - outgoing.x * handle},${exit.y - outgoing.y * handle} ${exit.x},${exit.y}`,

@@ -7,7 +7,7 @@ import {smoothRoute} from '../routes/smooth.js'
 import {trackSpacing} from '../routes/tracks.js'
 import {lineSpline, sampleSpline, splinePath, type Spline} from '../splines.js'
 import {anyInside, clearance} from './boxes.js'
-import {pixelTolerance} from '../constants.js'
+import {pixelTolerance, bandStartDivisor, corridorSampleSpacing, cubicPoints, segmentPoints} from '../constants.js'
 
 /**
  * Where a downward arrow's S turns: in the gap right below its source (up to
@@ -20,7 +20,7 @@ function firstBand(start: Point, end: Point, cards: readonly ArrowBox[], outset:
   // Measured to where a head into the next row would stop, so every arrow from one card turns in the same place.
   const high = next - outset - arrowHeadReach - start.y
   return Number.isFinite(high) && high < span - pixelTolerance && high > routeTail + 2 * routeRadius
-    ? [Math.min(routeTail, span / 4), high]
+    ? [Math.min(routeTail, span / bandStartDivisor), high]
     : undefined
 }
 
@@ -38,7 +38,7 @@ export function boxEdgeTurn(
 ): {band: readonly [number, number]} | undefined {
   if (end.y - start.y <= arrowHeadReach) return undefined
   const span = end.y - arrowHeadReach - start.y
-  return {band: firstBand(start, end, cards, outset) ?? [Math.min(routeTail, span / 4), span]}
+  return {band: firstBand(start, end, cards, outset) ?? [Math.min(routeTail, span / bandStartDivisor), span]}
 }
 
 /** One S a downward `boxEdge` arrow turns on, as `routeTracks` takes it. */
@@ -87,7 +87,7 @@ export function corridorRoute(
   const next = Math.min(...cards.map(box => box.y).filter(y => y > start.y + 1))
   const above = Math.max(...cards.map(box => box.y + box.height).filter(y => y < end.y - 1))
   if (!Number.isFinite(next) || !Number.isFinite(above)) return undefined
-  const upperBand = [Math.min(routeTail, span / 4), next - outset - arrowHeadReach - start.y] as const
+  const upperBand = [Math.min(routeTail, span / bandStartDivisor), next - outset - arrowHeadReach - start.y] as const
   const lowerBand = [above - start.y, span] as const
   const first = start.y + (upperBand[0] + upperBand[1]) / 2 + fitTrack(upperBand, tracks[0]),
     last = start.y + (lowerBand[0] + lowerBand[1]) / 2 + fitTrack(lowerBand, tracks[1])
@@ -110,7 +110,7 @@ export function corridorRoute(
     const course = [start, {x: start.x, y: first}, {x, y: first}, {x, y: last}, {x: end.x, y: last}, end]
     const route = smoothRoute(course, axis)
     if (!route) continue
-    if (anyInside(sampleSpline(route, 4), obstacles, 1)) continue
+    if (anyInside(sampleSpline(route, corridorSampleSpacing), obstacles, 1)) continue
     if (!accepts(route)) continue
     const base = {x: end.x, y: end.y - headLength}
     const turns: EdgeTurn[] = [
@@ -119,7 +119,14 @@ export function corridorRoute(
       {start: {x, y: above}, end, axis, lead: true, band: [0, span - (above - start.y)]},
     ]
     const corridor: CorridorRun = {start, end, x: middle, low, high, top: first, bottom: last}
-    return {d: splinePath(route.slice(0, -3).concat(lineSpline(route.at(-4)!, base).slice(1))), start, base, end, turns, corridor}
+    return {
+      d: splinePath(route.slice(0, -segmentPoints).concat(lineSpline(route.at(-cubicPoints)!, base).slice(1))),
+      start,
+      base,
+      end,
+      turns,
+      corridor,
+    }
   }
   return undefined
 }

@@ -2,7 +2,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {cardTextMetrics, cardTextWidth, cardWidthRange, cutText, type CardTextStyle} from '../card-text.js'
-import {pillMetrics, badgeMetrics} from '../constants.js'
+import {pillMetrics, badgeMetrics, badgeWidthGrowth, cardWidthStep} from '../constants.js'
 export {pillMetrics, badgeMetrics} from '../constants.js'
 
 /**
@@ -97,7 +97,7 @@ export function placeBadges(values: readonly CardBadge[], room: number, textScal
 }
 
 /** The widest a badge makes a graph's cards: half again the card range's most. */
-const badgeWidthLimit = Math.round(cardWidthRange.max * 1.5)
+const badgeWidthLimit = Math.round(cardWidthRange.max * badgeWidthGrowth)
 
 /**
  * The card width the widest single badge needs, so one badge never ends in an ellipsis: at least the card range's
@@ -117,7 +117,7 @@ export function badgeCardWidth(
     }
   }
   if (!widest) return cardWidthRange.min
-  return Math.min(badgeWidthLimit, Math.ceil((widest + 2 * cardTextMetrics.inset) / 4) * 4)
+  return Math.min(badgeWidthLimit, Math.ceil((widest + 2 * cardTextMetrics.inset) / cardWidthStep) * cardWidthStep)
 }
 
 /** Both revisions' badges in one list: the after revision's, then those only the before revision has. */

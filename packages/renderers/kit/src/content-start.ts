@@ -1,5 +1,5 @@
 // Where content that overflows its opening view starts: its top row, with no card cut at the view's left edge.
-import {cutCardMargin, pixelTolerance} from './constants.js'
+import {cutCardMargin, pixelTolerance, contentMargin} from './constants.js'
 
 /** A box in content units, by its top-left corner. */
 export interface ContentBox {
@@ -50,7 +50,7 @@ export function contentStart(
   boxes: readonly ContentBox[],
   bounds: ContentBox,
   inset: number | {x: number; y: number; top?: number} = 0,
-  margin = 12,
+  margin = contentMargin,
   align: 'left' | 'centre' | 'top-left' = 'left',
   clear = 0,
 ): (view: {scale: number; width?: number; height?: number}) => {left: number; top: number} {

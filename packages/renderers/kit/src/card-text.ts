@@ -5,7 +5,7 @@ import {statusParts, type StatusPart} from './emphasis.js'
 import {cardIconRoom, hasIcon} from './card-icons.js'
 import {wrapCut, wrapText} from './wrap.js'
 import {cutKeepingEnd} from './cut.js'
-import {cardTextMetrics, cardWidthRange, subtitleMetrics, kindLineLength, titleLines} from './constants.js'
+import {cardTextMetrics, cardWidthRange, subtitleMetrics, kindLineLength, titleLines, cardWidthStep} from './constants.js'
 export {cardTextMetrics, cardWidthRange, subtitleMetrics, kindLineLength, titleLines} from './constants.js'
 
 /** A card's kind line, the small text above its label (see `GraphCanvasProps.kindLine` and `entityKindLine`). */
@@ -264,7 +264,7 @@ export function graphCardWidth(row: EntityChange<Entity>, text: GraphCardText = 
     need = Math.max(need, 2 * m.inset + svgStatusWidth(parts, row, scale))
   }
   // An icon takes room of its own: the widest card is that much wider, so its text keeps the room it had.
-  return Math.min(cardWidthRange.max + Math.ceil(iconRoom), Math.max(cardWidthRange.min, Math.ceil(need / 4) * 4))
+  return Math.min(cardWidthRange.max + Math.ceil(iconRoom), Math.max(cardWidthRange.min, Math.ceil(need / cardWidthStep) * cardWidthStep))
 }
 
 /** The one width a graph's cards share: the widest any of its rows' text needs (see `graphCardWidth`). */

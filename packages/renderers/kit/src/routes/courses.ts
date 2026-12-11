@@ -1,7 +1,7 @@
 // Where two routes run on one course: one drawn over the other hides it there.
 import type {Point} from '../edge-arrows.js'
 import {sampleSpline, type Spline} from '../splines.js'
-import {hidingLength} from '../constants.js'
+import {hidingLength, cellPacking} from '../constants.js'
 export {hidingLength} from '../constants.js'
 
 /** How near, in layout units, two strokes run to read as one line: within a stroke's width of each other. */
@@ -21,7 +21,7 @@ export interface CourseIndex<K> {
 }
 
 // Cells by number, not string: lookups are the index's inner loop. Layouts stay well within ±2^20 cells.
-const cellKey = (column: number, row: number) => (column + 0x100000) * 0x200000 + (row + 0x100000)
+const cellKey = (column: number, row: number) => (column + cellPacking.offset) * cellPacking.stride + (row + cellPacking.offset)
 const cellOf = (x: number, y: number) => cellKey(Math.floor(x / touching), Math.floor(y / touching))
 
 interface Entry<K> {

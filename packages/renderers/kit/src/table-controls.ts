@@ -2,6 +2,7 @@
 // agents read and set; a heading's activation sets them too (`useTableProps`).
 import {defineControls, type ControlValue, type RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import {isSortable, type SortableColumn, type TableSort} from './table.js'
+import {sortColumnLimit, sortLabelLength} from './constants.js'
 
 const columnIdPattern = /^[A-Za-z0-9][\w.-]{0,47}$/u
 
@@ -46,7 +47,7 @@ const shorten = (text: string, max: number) => (text.length > max ? `${text.slic
 export function tableSortControls<T>(options: TableSortControlsOptions<T>): RendererControl[] {
   const id = options.id ?? 'sort'
   const group = options.group ?? {id: 'sort', label: 'Sort'}
-  const sortable = options.columns.filter(isSortable).slice(0, 24)
+  const sortable = options.columns.filter(isSortable).slice(0, sortColumnLimit)
   for (const column of sortable) {
     if (!columnIdPattern.test(column.id)) throw new Error(`Column ID "${column.id}" can't name a sort: use letters, digits, _ . -`)
   }
@@ -54,8 +55,8 @@ export function tableSortControls<T>(options: TableSortControlsOptions<T>): Rend
   const choices = [
     {value: 'none', label: 'Original order'},
     ...sortable.flatMap(column => [
-      {value: tableSortValue({column: column.id, direction: 'ascending'}), label: shorten(`${column.label}, ascending`, 80)},
-      {value: tableSortValue({column: column.id, direction: 'descending'}), label: shorten(`${column.label}, descending`, 80)},
+      {value: tableSortValue({column: column.id, direction: 'ascending'}), label: shorten(`${column.label}, ascending`, sortLabelLength)},
+      {value: tableSortValue({column: column.id, direction: 'descending'}), label: shorten(`${column.label}, descending`, sortLabelLength)},
     ]),
   ]
   return defineControls([

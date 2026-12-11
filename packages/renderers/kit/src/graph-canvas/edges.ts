@@ -3,10 +3,11 @@ import {cardBorderOutset} from '../border.js'
 import type {ArrowBox, Point} from '../edge-arrows.js'
 import type {TransitionBlock, TransitionEdge, TransitionNode} from '../graph-transition.js'
 import {arrowEnding, splinePath} from '../splines.js'
+import {cardEntryScale, followedEndPoints} from '../constants.js'
 
 /** A card's box at its current presence: entering and leaving cards scale from 90%. */
 export function cardBox(node: Pick<TransitionNode, 'x' | 'y' | 'width' | 'height' | 'opacity'>): ArrowBox {
-  const scale = 0.9 + node.opacity * 0.1
+  const scale = cardEntryScale.from + node.opacity * cardEntryScale.growth
   return {
     x: node.x - (node.width / 2) * scale,
     y: node.y - (node.height / 2) * scale,
@@ -39,14 +40,14 @@ export function drawnEdge(
   // Entering and leaving cards scale about their centre; the route's ends (and their tangents) follow the faces.
   // The arrowhead's straight lead-in (the last segment) and the handle before it move together, so the run stays straight.
   const follow = (index: number, moved: readonly number[], node: TransitionNode) => {
-    const scale = 0.9 + node.opacity * 0.1,
+    const scale = cardEntryScale.from + node.opacity * cardEntryScale.growth,
       point = points[index]!
     const shift = {x: (node.x - point.x) * (1 - scale), y: (node.y - point.y) * (1 - scale)}
     for (const at of moved) points[at] = {x: points[at]!.x + shift.x, y: points[at]!.y + shift.y}
   }
   const last = points.length - 1
   follow(0, [0, 1], from)
-  follow(last, last >= 5 ? [last, last - 1, last - 2, last - 3, last - 4] : [last, last - 1], to)
+  follow(last, last >= followedEndPoints ? Array.from({length: followedEndPoints}, (_, step) => last - step) : [last, last - 1], to)
   const {shaft, tip, base, head, direction} = arrowEnding(points, cardBox(to), outset)
   const [start = base] = shaft
   return {d: splinePath(shaft), start, tip, base, head, direction}

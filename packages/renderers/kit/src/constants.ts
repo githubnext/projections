@@ -892,3 +892,155 @@ export const morphSampleSpacing = 4
 export const turnAllowance = 5
 /** How much longer, in layout units, a morph's slanted run may be than either end's before it is redrawn instead. */
 export const slantAllowance = 12
+
+// Shared by cards, badges and their measures
+
+/** Card widths are whole multiples of this, so a card's text grows it a step at a time rather than a unit. */
+export const cardWidthStep = 4
+/** A whole as a percentage, for CSS percentages (a `color-mix` share, a `vh` length). */
+export const percent = 100
+/** Thousandths: what a stroke's emphasised width and a grid's opacity are rounded to, so they compare and print stably. */
+export const thousandths = 1000
+
+// arrowhead.ts
+
+/**
+ * An equilateral triangle: its height is √3 / 2 of its side, so its half-base is its height over √3; shrinking it by r
+ * on every side shortens its height by `insetHeight` × r.
+ */
+export const equilateral = {sqrt3: Math.sqrt(3), insetHeight: 3}
+/** The side of `arrowheadPath`'s arrowhead, by default. */
+export const arrowheadSide = 7
+
+// content-start.ts
+
+/** The CSS px content keeps from a view's edges where it opens, by default (`contentStart`). */
+export const contentMargin = 12
+
+// diff-card/lines.ts
+
+/** Characters a changed value's excerpt keeps either side of the change: a `share` (one over it) of its budget, at most `most`. */
+export const excerptContext = {most: 12, share: 4}
+/** A changed value's excerpt shrinks by this factor until it fits its lines, down to `excerptLeast` characters. */
+export const excerptShrink = 0.75
+export const excerptLeast = 4
+
+// diff-card/metrics.ts
+
+/**
+ * Card geometry in card units: text runs from `textLeft` (`fileTextLeft` on a file card, after its icon) to
+ * `textInset` before the card's right side. Advances are at the type scale's default size (12): `textScale` scales them.
+ */
+export const diffCardMetrics = {
+  textLeft: cardTextMetrics.inset,
+  textInset: cardTextMetrics.inset,
+  fileTextLeft: cardTextMetrics.fileInset,
+  /** Advance of one character at the card's text size (12px), rounded up so text never needs more room than reserved. */
+  charWidth: cardTextMetrics.monoAdvance,
+  firstBaseline: cardTextMetrics.firstBaseline,
+  line: 14,
+  /** Extra space above the label, and above the field changes. */
+  labelGap: 6,
+  fieldsGap: 6,
+  fieldGap: 2,
+  /** Space under the last line, above the footer. */
+  bottom: 15,
+  fieldLineLimit: 3,
+  /** Advance of one character of human text (a kind line in words), narrower than the monospace one. */
+  proseCharWidth: cardTextMetrics.proseAdvance,
+  /** A field value longer than this many lines is left to the detail panel: the card says so instead of showing part of it. */
+  valueLineLimit: 6,
+  /** The most lines a changed field value's old and new sides take together (see `changedValueLines`). */
+  changedValueLines,
+} as const
+
+// edge-arrows/corridor.ts
+
+/** How far apart a corridor route is sampled to check it against the cards it passes. */
+export const corridorSampleSpacing = 4
+
+// edge-arrows/paths.ts
+
+/** A quarter circle's cubic handles as a share of its radius, to eight places (`quarterArcHandle` rounds it to four). */
+export const preciseArcHandle = 0.55228475
+
+// fit.ts
+
+/** The CSS px a fitted drawing keeps from its stage's sides, by default. */
+export const fitPaddingDefault = 16
+/** A stage cover's rectangle is four numbers: its x, y, width and height. */
+export const coverRectFields = 4
+/** The most rounds that raise a fitted drawing's top and bottom clear of the host's covers; each only raises, so they settle within it. */
+export const coverSettleRounds = 4
+
+// graph-canvas/badges.ts
+
+/** The widest a badge makes a graph's cards, as a multiple of the card range's most: half again. */
+export const badgeWidthGrowth = 1.5
+
+// graph-canvas/edges.ts
+
+/** Entering and leaving cards scale from `from` of their size, growing by `growth` of it as they fade in. */
+export const cardEntryScale = {from: 0.9, growth: 0.1}
+/**
+ * The points at a route's end that follow its target card as it scales: the arrowhead's straight lead-in (its last
+ * segment) and the handle before it, so the run stays straight.
+ */
+export const followedEndPoints = 5
+
+// graph-canvas/view-change.ts
+
+/**
+ * When cards and relationships fade in a change of view, as shares of it: leaving cards fade out until `cards`, and
+ * arriving ones fade in after it; arriving relationships fade in after `edges`, leaving ones fade out before its mirror.
+ */
+export const viewChangeFades = {cards: 0.45, edges: 0.6}
+
+// motion.ts
+
+/** Easing polynomials' coefficients: smoothstep t²(3 − 2t), settle t²(6 − 8t + 3t²) and smootherstep t³(t(6t − 15) + 10). */
+export const smoothstepTerms = {constant: 3, linear: 2}
+export const settleTerms = {constant: 6, linear: 8, square: 3}
+export const smootherstepTerms = {square: 6, linear: 15, constant: 10}
+
+// routes/turns.ts
+
+/** Runs turning less than this many degrees in all are the imperceptible bends of a nearly straight stretch (`inflections`). */
+export const inflectionDegrees = 3
+
+// summary.ts
+
+/** Room a summary message keeps for its envelope, within the protocol's message limit, in bytes. */
+export const summaryEnvelope = 512
+
+// surfaces.ts
+
+/** How far apart a route is sampled to find the cards it crosses: well under a card's height, so one it passes through has samples inside. */
+export const crossedSampleSpacing = 8
+
+// svg-status.ts
+
+/**
+ * Icon size, gap after an icon, gap between parts of an SVG status line, and the estimated advance of a status
+ * word's character at the type scale's default size (12), in user units.
+ */
+export const svgIcon = 12,
+  svgIconGap = 2.5,
+  svgPartGap = 10,
+  svgWordAdvance = 6.5
+
+// table-controls.ts
+
+/** The most columns a table's sort control offers, and the longest a sort choice's label reads before it is cut short. */
+export const sortColumnLimit = 24
+export const sortLabelLength = 80
+
+// wrap.ts
+
+/** The exhaustive wrap search runs only on rows a renderer actually wraps: at most this many items, into at most this many lines. */
+export const wrapSearchLimits = {items: 40, lines: 6}
+
+// zoom.ts
+
+/** Zoom levels are rounded to a millionth, so stepping back lands exactly. */
+export const zoomPrecision = 1e6

@@ -1,3 +1,5 @@
+import {settleTerms, smootherstepTerms, smoothstepTerms} from './constants.js'
+
 /** Clamps progress to [0, 1], rejecting nonfinite values rather than guessing. */
 export function unitProgress(value: number): number {
   if (!Number.isFinite(value)) throw new RangeError('Progress must be a finite number')
@@ -7,13 +9,13 @@ export function unitProgress(value: number): number {
 /** Cubic smoothstep of `value` clamped to [0, 1]: eases in and out, with zero speed at either end. `ramp` uses it. */
 export function smoothstep(value: number): number {
   const t = Math.max(0, Math.min(1, value))
-  return t * t * (3 - 2 * t)
+  return t * t * (smoothstepTerms.constant - smoothstepTerms.linear * t)
 }
 
 /** Ease that settles without overshoot: fast departure, gentle arrival. */
 export function settle(value: number): number {
   const t = Math.max(0, Math.min(1, value))
-  return t * t * (6 - 8 * t + 3 * t * t)
+  return t * t * (settleTerms.constant - settleTerms.linear * t + settleTerms.square * t * t)
 }
 
 /**
@@ -22,7 +24,7 @@ export function settle(value: number): number {
  */
 export function smootherstep(value: number): number {
   const t = Math.max(0, Math.min(1, value))
-  return t * t * t * (t * (6 * t - 15) + 10)
+  return t * t * t * (t * (smootherstepTerms.square * t - smootherstepTerms.linear) + smootherstepTerms.constant)
 }
 
 /**

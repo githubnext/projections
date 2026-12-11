@@ -5,6 +5,7 @@ import {wrapCut, wrapText} from '../wrap.js'
 import {diffCardMetrics, type DiffCardLine, type DiffCardSpan} from './metrics.js'
 import {markOf, shownFields} from './of.js'
 import {transitionArrow, transitionOnOneLine} from './transition.js'
+import {cardTextMetrics, excerptContext, excerptLeast, excerptShrink} from '../constants.js'
 
 /** A diff card's text as it is laid out, line by line: each line's baseline follows the one before. */
 export interface CardLines {
@@ -96,7 +97,8 @@ export function writeKindLine(card: CardLines, kind: KindLine): void {
   const last = kindLines.at(-1)!
   const kindWidth = (text: string) => text.length * (kind.identifier ? card.mono : card.prose)
   // The kind line's last line, `note` and a gap, then `extra` monospace characters at the right.
-  const fits = (note: string, extra: number) => kindWidth(last) + note.length * card.prose + (extra ? 8 + extra * card.mono : 0) <= width
+  const fits = (note: string, extra: number) =>
+    kindWidth(last) + note.length * card.prose + (extra ? cardTextMetrics.detailGap + extra * card.mono : 0) <= width
   // A kind cut short is the more important label: its note goes on a line of its own.
   const placed = notePlacement(kind, fits, wrapCut(kind.kind, kindLines))
   kindLines.forEach((part, index) => {
@@ -209,7 +211,7 @@ function changedExcerpt(before: string, after: string, budget: number): [string,
   while (start < shortest && was[start] === now[start]) start++
   let end = 0
   while (end < shortest - start && was[was.length - 1 - end] === now[now.length - 1 - end]) end++
-  const context = Math.min(12, Math.floor(budget / 4))
+  const context = Math.min(excerptContext.most, Math.floor(budget / excerptContext.share))
   const cut = (characters: string[]) => {
     const from = Math.max(0, start - context)
     const to = Math.min(characters.length, characters.length - end + context)
@@ -305,7 +307,11 @@ function writeFieldValue(card: CardLines, field: FieldLine, index: number): void
   // then, each side getting half the lines less the arrow before the new value, smaller excerpts until it fits (text
   // that wraps early at its separators needs them).
   const most = card.room * Math.floor(limit / 2) - 2
-  for (let budget = Number.POSITIVE_INFINITY; lines.length > limit && budget > 4; budget = Math.min(most, Math.floor(budget * 0.75))) {
+  for (
+    let budget = Number.POSITIVE_INFINITY;
+    lines.length > limit && budget > excerptLeast;
+    budget = Math.min(most, Math.floor(budget * excerptShrink))
+  ) {
     ;[before, after] = changedExcerpt(values.before, values.after, budget)
     card.cut.length = cut
     lines = changeLines(card, before, after, card.room)

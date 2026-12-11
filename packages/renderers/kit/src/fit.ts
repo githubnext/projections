@@ -1,4 +1,4 @@
-import {contentMinimumCap, coverGap, pixelTolerance} from './constants.js'
+import {contentMinimumCap, coverGap, pixelTolerance, coverRectFields, coverSettleRounds, fitPaddingDefault, percent} from './constants.js'
 export {contentMinimumCap, coverGap} from './constants.js'
 
 /** How `useFitScale` fits content to its stage. */
@@ -39,12 +39,12 @@ export interface FitPadding {
 }
 
 /** `padding` across and down. */
-export function fitPadding(padding: number | FitPadding = 16): FitPadding {
+export function fitPadding(padding: number | FitPadding = fitPaddingDefault): FitPadding {
   return typeof padding === 'number' ? {x: padding, y: padding} : padding
 }
 
 /** The space `padding` keeps above the content and the space it keeps above and below together, CSS px. */
-export function fitPaddingDown(padding: number | FitPadding = 16): {top: number; total: number} {
+export function fitPaddingDown(padding: number | FitPadding = fitPaddingDefault): {top: number; total: number} {
   const {y, top = y} = fitPadding(padding)
   return {top, total: top + y}
 }
@@ -67,7 +67,7 @@ export interface Fit {
 export function fitScale(
   size: {width: number; height: number},
   stage: {width: number; height: number},
-  {padding = 16, maxScale = 1}: Pick<FitOptions, 'padding' | 'maxScale'> = {},
+  {padding = fitPaddingDefault, maxScale = 1}: Pick<FitOptions, 'padding' | 'maxScale'> = {},
 ): {scale: number; widthFirst: number} {
   const {x} = fitPadding(padding)
   const across = Math.max(0, stage.width - 2 * x) / size.width
@@ -88,7 +88,7 @@ export function contentHeightCap(token: string | undefined, viewport: {height: n
   if (!match) return undefined
   const value = Number(match[1])
   if (match[2] === 'px') return Math.max(contentMinimumCap, Math.round(value))
-  return viewport && viewport.height > 0 ? Math.max(contentMinimumCap, Math.round((viewport.height * value) / 100)) : undefined
+  return viewport && viewport.height > 0 ? Math.max(contentMinimumCap, Math.round((viewport.height * value) / percent)) : undefined
 }
 
 /** A rectangle of the frame the host overlays (its `stage-cover` theme token), CSS px from the frame's top left. */
@@ -112,7 +112,7 @@ export function parseStageCover(token: string | undefined): CoverRect[] | undefi
   const rects: CoverRect[] = []
   for (const part of token.split(',')) {
     const numbers = part.trim().split(/\s+/u).map(Number)
-    if (numbers.length !== 4 || numbers.some(value => !Number.isFinite(value))) continue
+    if (numbers.length !== coverRectFields || numbers.some(value => !Number.isFinite(value))) continue
     const [x, y, width, height] = numbers as [number, number, number, number]
     if (width > 0 && height > 0) rects.push({x, y, width, height})
   }
@@ -123,7 +123,7 @@ export function parseStageCover(token: string | undefined): CoverRect[] | undefi
  * Where a fitted drawing lies before any cover moves it, and the cover's rectangles at the stage's top and at its foot:
  * those above and below its middle, or with the host's `insets`, those within its top inset and all the others.
  */
-function uncoveredFit({cover, view, origin = {x: 0, y: 0}, size, padding = 16, maxScale = 1, insets}: CoveredFitInput): {
+function uncoveredFit({cover, view, origin = {x: 0, y: 0}, size, padding = fitPaddingDefault, maxScale = 1, insets}: CoveredFitInput): {
   left: number
   width: number
   top: number
@@ -224,7 +224,7 @@ export function coveredBottom(input: CoveredFitInput): number {
 export function coveredPadding(input: CoveredFitInput): {top: number; y: number} {
   const base = fitPadding(input.padding)
   let padding = {...base, top: base.top ?? base.y}
-  for (let step = 0; step < 4; step++) {
+  for (let step = 0; step < coverSettleRounds; step++) {
     const next = {...padding, top: coveredTop({...input, padding}), y: coveredBottom({...input, padding})}
     if (next.top === padding.top && next.y === padding.y) break
     padding = next

@@ -5,6 +5,7 @@ import {unitProgress} from './motion.js'
 import type {IconName} from '@githubnext/projections-renderer-sdk/protocol'
 import {isDrawn} from './policy/emphasis.js'
 import {presenceOpacity} from './policy/presence.js'
+import {percent, thousandths} from './constants.js'
 export {graphEdgeWeight} from './constants.js'
 
 /** Identity change and content change are orthogonal; presentation folds them into one label. */
@@ -137,10 +138,10 @@ export function edgePaint(
   base = 'var(--edge)',
 ): {stroke: string; strokeWidth: string} {
   if (!isDrawn(emphasis)) return {stroke: base, strokeWidth: `calc(var(--stroke) * ${weight})`}
-  const strength = Math.round(emphasis * 100)
+  const strength = Math.round(emphasis * percent)
   return {
-    stroke: `color-mix(in srgb, ${base} ${100 - strength}%, ${edgeColors[classifyChange(change)]} ${strength}%)`,
-    strokeWidth: `calc(var(--stroke) * ${weight} + (var(--stroke-strong) - var(--stroke)) * ${Math.round(emphasis * 1000) / 1000})`,
+    stroke: `color-mix(in srgb, ${base} ${percent - strength}%, ${edgeColors[classifyChange(change)]} ${strength}%)`,
+    strokeWidth: `calc(var(--stroke) * ${weight} + (var(--stroke-strong) - var(--stroke)) * ${Math.round(emphasis * thousandths) / thousandths})`,
   }
 }
 

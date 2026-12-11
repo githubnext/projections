@@ -1,6 +1,6 @@
 // How a route turns: its largest turn and its inflections.
 import {sampleSpline, type Spline} from '../splines.js'
-import {layoutEpsilon, roundingEpsilon} from '../constants.js'
+import {layoutEpsilon, roundingEpsilon, halfTurnDegrees, inflectionDegrees} from '../constants.js'
 
 /** Consecutive same-way turns of a route followed as fine samples, in radians (signed). */
 function turnRuns(route: Spline): number[] {
@@ -32,7 +32,7 @@ function turnRuns(route: Spline): number[] {
  * facing sides never needs more than 90.
  */
 export function largestTurn(route: Spline): number {
-  return Math.max(0, ...turnRuns(route).map(run => (Math.abs(run) * 180) / Math.PI))
+  return Math.max(0, ...turnRuns(route).map(run => (Math.abs(run) * halfTurnDegrees) / Math.PI))
 }
 
 /**
@@ -42,9 +42,9 @@ export function largestTurn(route: Spline): number {
  * imperceptible bends of a nearly straight stretch) are ignored, and the
  * count is how often the remaining runs change sign. One clean S has one.
  */
-export function inflections(route: Spline, threshold = 3): number {
+export function inflections(route: Spline, threshold = inflectionDegrees): number {
   const runs = turnRuns(route)
-  const significant = runs.filter(run => Math.abs(run) >= (threshold * Math.PI) / 180)
+  const significant = runs.filter(run => Math.abs(run) >= (threshold * Math.PI) / halfTurnDegrees)
   let count = 0
   for (let index = 1; index < significant.length; index++) {
     if (Math.sign(significant[index]!) !== Math.sign(significant[index - 1]!)) count++

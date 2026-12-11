@@ -2,6 +2,7 @@
 import type {ChangeStatus} from '@githubnext/projections-schemas'
 import {variedBeyond, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {StatusPart} from './emphasis.js'
+import {svgIcon, svgIconGap, svgPartGap, svgWordAdvance} from './constants.js'
 
 /** A row's change, as a status line shows it. */
 export interface StatusChange {
@@ -10,14 +11,7 @@ export interface StatusChange {
   varied?: EntityChange<unknown>['varied'] | undefined
 }
 
-/**
- * Icon size, gap after an icon, gap between parts of an SVG status line, and the estimated advance of a status
- * word's character at the type scale's default size (12), in user units.
- */
-export const svgIcon = 12,
-  svgIconGap = 2.5,
-  svgPartGap = 10,
-  svgWordAdvance = 6.5
+export {svgIcon, svgIconGap, svgPartGap, svgWordAdvance} from './constants.js'
 
 /**
  * The width an SVG status line (`SvgChangeStatus`) takes with its words estimated rather than measured: per part an

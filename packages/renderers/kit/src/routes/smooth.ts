@@ -4,16 +4,20 @@ import type {Point} from '../edge-arrows.js'
 import {joinSplines, lineSpline, type Spline} from '../splines.js'
 import {routeRadius, sBend, tidyRoute, type RouteOptions} from './s-bend.js'
 import {add, frame} from './vector.js'
-import {pixelTolerance} from '../constants.js'
+import {pixelTolerance, lastButOne, routeTolerance} from '../constants.js'
 
 /** A polyline without repeated points and with collinear runs merged. */
 export function cleanPolyline(polyline: readonly Point[]): Point[] {
   const points: Point[] = []
   for (const point of polyline) {
     const last = points.at(-1)
-    if (last && Math.hypot(point.x - last.x, point.y - last.y) < 0.01) continue
-    const previous = points.at(-2)
-    if (previous && last && Math.abs((last.x - previous.x) * (point.y - last.y) - (last.y - previous.y) * (point.x - last.x)) < 0.01) {
+    if (last && Math.hypot(point.x - last.x, point.y - last.y) < routeTolerance) continue
+    const previous = points.at(lastButOne)
+    if (
+      previous &&
+      last &&
+      Math.abs((last.x - previous.x) * (point.y - last.y) - (last.y - previous.y) * (point.x - last.x)) < routeTolerance
+    ) {
       points[points.length - 1] = point
     } else points.push(point)
   }
@@ -33,8 +37,8 @@ export function smoothRoute(polyline: readonly Point[], axis: Point, options: Ro
   const f = frame(axis)
   const points = cleanPolyline(polyline)
   if (points.length < 2) return undefined
-  const isAlong = (a: Point, b: Point) => Math.abs(f.across(b) - f.across(a)) < 0.01 && f.along(b) - f.along(a) > 0.01
-  const isAcross = (a: Point, b: Point) => Math.abs(f.along(b) - f.along(a)) < 0.01
+  const isAlong = (a: Point, b: Point) => Math.abs(f.across(b) - f.across(a)) < routeTolerance && f.along(b) - f.along(a) > routeTolerance
+  const isAcross = (a: Point, b: Point) => Math.abs(f.along(b) - f.along(a)) < routeTolerance
   // Legs alternate along, across, along, …, along.
   if (points.length % 2) return undefined
   for (let index = 0; index + 1 < points.length; index++) {

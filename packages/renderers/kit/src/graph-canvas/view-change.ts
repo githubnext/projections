@@ -5,6 +5,7 @@ import type {GraphFrame, TransitionEdge, TransitionNode} from '../graph-transiti
 import {interpolate, morphRoute} from '../graph-transition/morph.js'
 import {smoothstep} from '../motion.js'
 import {isShown} from '../policy/emphasis.js'
+import {viewChangeFades} from '../constants.js'
 export {viewChangeMs} from '../constants.js'
 
 /** A frame moved by `offset`, in layout units. */
@@ -31,8 +32,8 @@ export function morphFrames(from: GraphFrame, to: GraphFrame, mix: number): Grap
   if (mix >= 1) return to
   const before = new Map(from.nodes.map(node => [node.id, node]))
   const after = new Set(to.nodes.map(node => node.id))
-  const arriving = within(mix, 0.45, 1),
-    leaving = 1 - within(mix, 0, 0.45)
+  const arriving = within(mix, viewChangeFades.cards, 1),
+    leaving = 1 - within(mix, 0, viewChangeFades.cards)
   const nodes: TransitionNode[] = [
     ...to.nodes.map(node => {
       const was = before.get(node.id)
@@ -56,9 +57,11 @@ export function morphFrames(from: GraphFrame, to: GraphFrame, mix: number): Grap
       const was = edgesBefore.get(edge.key)
       return was !== undefined && was.points.length > 0 && edge.points.length > 0
         ? {...edge, points: morphRoute(was.points, edge.points, mix), opacity: interpolate(was.opacity, edge.opacity, mix)}
-        : {...edge, opacity: edge.opacity * within(mix, 0.6, 1)}
+        : {...edge, opacity: edge.opacity * within(mix, viewChangeFades.edges, 1)}
     }),
-    ...from.edges.filter(edge => !edgesAfter.has(edge.key)).map(edge => ({...edge, opacity: edge.opacity * within(1 - mix, 0.6, 1)})),
+    ...from.edges
+      .filter(edge => !edgesAfter.has(edge.key))
+      .map(edge => ({...edge, opacity: edge.opacity * within(1 - mix, viewChangeFades.edges, 1)})),
   ].filter(edge => isShown(edge.opacity) && drawn.has(edge.fromId) && drawn.has(edge.toId))
   const was = new Map(from.blocks.map(block => [block.key, block]))
   const kept = new Set(to.blocks.map(block => block.key))

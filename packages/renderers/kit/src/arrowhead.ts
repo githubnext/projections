@@ -1,5 +1,5 @@
 import type {Point} from './edge-arrows.js'
-import {arrowHeadLength, arrowHeadCornerRadius} from './constants.js'
+import {arrowHeadLength, arrowHeadCornerRadius, arrowheadSide, equilateral, hexRadix, pathPrecision} from './constants.js'
 export {arrowHeadLength, arrowHeadCornerRadius} from './constants.js'
 
 /**
@@ -30,7 +30,7 @@ export interface ArrowHead {
   path: string
 }
 
-const format = (value: number) => Math.round(value * 100) / 100
+const format = (value: number) => Math.round(value * pathPrecision) / pathPrecision
 
 /** The head at `tip`, pointing along `direction` (normalized here). */
 export function arrowHead(tip: Point, direction: Point): ArrowHead {
@@ -39,8 +39,8 @@ export function arrowHead(tip: Point, direction: Point): ArrowHead {
   const r = arrowHeadCornerRadius
   // A round join's outer edge is `r` beyond its vertex, so the inner tip sits `r` short of the visible one, and the
   // inner outline is the full equilateral triangle shrunk by `r` on every side (its height by `3r`).
-  const height = arrowHeadLength + r - 3 * r
-  const halfBase = height / Math.sqrt(3)
+  const height = arrowHeadLength + r - equilateral.insetHeight * r
+  const halfBase = height / equilateral.sqrt3
   const innerTip = {x: tip.x - d.x * r, y: tip.y - d.y * r}
   const innerBase = {x: innerTip.x - d.x * height, y: innerTip.y - d.y * height}
   const side = {x: -d.y * halfBase, y: d.x * halfBase}
@@ -65,8 +65,8 @@ export function arrowHeadStyle(color: string): {fill: string; stroke: string; st
  * stroke it in one color with `stroke-linejoin: round` (the kit's
  * `.pk-arrowhead`); `size` is the side length.
  */
-export function arrowheadPath(x: number, y: number, angle: number, size = 7): string {
-  const height = (size * Math.sqrt(3)) / 2
+export function arrowheadPath(x: number, y: number, angle: number, size = arrowheadSide): string {
+  const height = (size * equilateral.sqrt3) / 2
   const back = {x: x - Math.cos(angle) * height, y: y - Math.sin(angle) * height}
   const half = size / 2
   const nx = -Math.sin(angle) * half,
@@ -77,5 +77,5 @@ export function arrowheadPath(x: number, y: number, angle: number, size = 7): st
 
 /** A document-unique marker ID for an arbitrary key, safe in `url(#…)`. */
 export function edgeMarkerId(prefix: string, key: string): string {
-  return `${prefix}-${Array.from(key, character => character.codePointAt(0)!.toString(16)).join('-')}`
+  return `${prefix}-${Array.from(key, character => character.codePointAt(0)!.toString(hexRadix)).join('-')}`
 }

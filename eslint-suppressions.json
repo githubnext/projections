@@ -3325,9 +3325,6 @@
   "packages/renderers/kit/src/arrowhead.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 7
     }
   },
   "packages/renderers/kit/src/card-icons.ts": {
@@ -3338,35 +3335,16 @@
   "packages/renderers/kit/src/card-text.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
-  "packages/renderers/kit/src/content-start.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/kit/src/diff-card/lines.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "constants/no-bare-numbers": {
-      "count": 5
-    }
-  },
-  "packages/renderers/kit/src/diff-card/metrics.ts": {
-    "constants/no-bare-numbers": {
-      "count": 6
     }
   },
   "packages/renderers/kit/src/diff-card/text.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/renderers/kit/src/diff/fields.ts": {
@@ -3397,9 +3375,6 @@
   "packages/renderers/kit/src/edge-arrows/corridor.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "constants/no-bare-numbers": {
-      "count": 6
     }
   },
   "packages/renderers/kit/src/edge-arrows/flowing.ts": {
@@ -3415,17 +3390,11 @@
   "packages/renderers/kit/src/edge-arrows/paths.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 9
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/renderers/kit/src/emphasis.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 4
     }
   },
   "packages/renderers/kit/src/engine/browser.ts": {
@@ -3436,30 +3405,16 @@
   "packages/renderers/kit/src/fit.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 7
     }
   },
   "packages/renderers/kit/src/graph-canvas/badges.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/renderers/kit/src/graph-canvas/edges.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "constants/no-bare-numbers": {
-      "count": 7
-    }
-  },
-  "packages/renderers/kit/src/graph-canvas/view-change.ts": {
-    "constants/no-bare-numbers": {
-      "count": 4
     }
   },
   "packages/renderers/kit/src/graph-transition/bands.ts": {
@@ -3637,11 +3592,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    }
-  },
-  "packages/renderers/kit/src/motion.ts": {
-    "constants/no-bare-numbers": {
-      "count": 7
     }
   },
   "packages/renderers/kit/src/palette.ts": {
@@ -3829,11 +3779,6 @@
       "count": 5
     }
   },
-  "packages/renderers/kit/src/routes/courses.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
   "packages/renderers/kit/src/routes/crossings.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 16
@@ -3850,9 +3795,6 @@
   "packages/renderers/kit/src/routes/smooth.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 17
-    },
-    "constants/no-bare-numbers": {
-      "count": 6
     }
   },
   "packages/renderers/kit/src/routes/tracks.ts": {
@@ -3863,9 +3805,6 @@
   "packages/renderers/kit/src/routes/turns.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/renderers/kit/src/scope-parts.ts": {
@@ -3894,24 +3833,6 @@
   "packages/renderers/kit/src/summary.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
-  "packages/renderers/kit/src/surfaces.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
-  "packages/renderers/kit/src/svg-status.ts": {
-    "constants/no-bare-numbers": {
-      "count": 4
-    }
-  },
-  "packages/renderers/kit/src/table-controls.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/renderers/kit/src/table.ts": {
@@ -3925,14 +3846,6 @@
   "packages/renderers/kit/src/wrap.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
-  "packages/renderers/kit/src/zoom.ts": {
-    "constants/no-bare-numbers": {
-      "count": 4
     }
   },
   "packages/renderers/runtime-policy/browser/runtime-policy.spec.ts": {

@@ -178,12 +178,23 @@ impl Drawn {
         match self {
             Drawn::Complete => Ok(()),
             Drawn::Incomplete(path) => Err(super::Reported(format!(
-                "{} is not a complete capture: --timeout ran out before the renderer finished painting",
+                "{} is not a complete capture: the renderer did not finish painting in time",
                 path.display()
             ))
             .into()),
         }
     }
+}
+
+/// Writes an image to `path`, saying it did, and that it is incomplete when it isn't a `complete` capture.
+pub(super) fn save(path: &Path, png: &[u8], complete: bool) -> Result<Drawn> {
+    crate::create_file(path, png)?;
+    if complete {
+        eprintln!("Wrote {}", path.display());
+        return Ok(Drawn::Complete);
+    }
+    eprintln!("Wrote {} (incomplete)", path.display());
+    Ok(Drawn::Incomplete(path.to_path_buf()))
 }
 
 pub(super) async fn draw(png: &Png, document: Value, runner: &Runner, source: DefinitionSource, cancel: Arc<AtomicBool>) -> Result<Drawn> {
@@ -278,13 +289,7 @@ pub(super) async fn draw_with(
     for warning in rendered.warnings.iter().chain(&rendered.incomplete) {
         eprintln!("projections: warning: {warning}");
     }
-    crate::create_file(path, &rendered.png)?;
-    if rendered.incomplete.is_some() {
-        eprintln!("Wrote {} (incomplete)", path.display());
-        return Ok(Drawn::Incomplete(path.clone()));
-    }
-    eprintln!("Wrote {}", path.display());
-    Ok(Drawn::Complete)
+    save(path, &rendered.png, rendered.incomplete.is_none())
 }
 
 /// Writes the HTML export of `request` to the new file `path`, saying how large it is.

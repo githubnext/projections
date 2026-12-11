@@ -1552,7 +1552,7 @@ fn a_capture_out_of_time_saves_what_the_renderer_had_drawn() {
     assert_eq!(status.code(), Some(1), "{notes}");
     assert!(
         notes.contains("compared.png (incomplete)")
-            && notes.contains("compared.png is not a complete capture: --timeout ran out before the renderer finished painting"),
+            && notes.contains("compared.png is not a complete capture: the renderer did not finish painting in time"),
         "{notes}"
     );
     // The chain's first cards, as the renderer drew them before its frame grew.

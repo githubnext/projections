@@ -46,6 +46,8 @@ export async function ringNeutral(id: string): Promise<void> {
 }
 
 export async function ringFailures(target: {id: string; state: RingState}, only?: Element): Promise<string[]> {
+  // Selection reaches the renderer asynchronously. Give it a frame to start its transition before finishing it.
+  if (target.state === 'selected') await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
   await still()
   return measuredRingFailures(target, only)
 }

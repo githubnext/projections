@@ -1805,3 +1805,35 @@ test('stage-frame names an edge around the stage, a nested scroller and a tall i
   assert.equal(selected.details.length, 1)
   assert.match(selected.details[0], /^With "card:a" selected, body .* draws an edge along both sides of the frame/u)
 })
+
+test('ring probes measure each state and settle once after clearing the final selection', async () => {
+  const {driver} = fakeDriver(['diff'], {drawn: ['a'], capabilities: {hover: true}})
+  const calls = []
+  const measure = driver.measure
+  let hovered
+  driver.hover = id => {
+    hovered = id
+    calls.push(['hover', id])
+  }
+  driver.select = id => calls.push(['select', id])
+  driver.measure = async (call, args) => {
+    if (call === 'hovered') return [hovered]
+    if (['ringNeutral', 'rings', 'ringFocus', 'settle'].includes(call)) calls.push([call, args])
+    return measure(call, args)
+  }
+
+  const [result] = await runChecks(driver, subject, {checks: ['rings']})
+  assert.equal(result.status, 'pass')
+  assert.deepEqual(calls, [
+    ['ringNeutral', 'a'],
+    ['hover', 'a'],
+    ['rings', {id: 'a', state: 'hover'}],
+    ['hover', null],
+    ['ringFocus', 'a'],
+    ['ringNeutral', 'a'],
+    ['select', 'a'],
+    ['rings', {id: 'a', state: 'selected'}],
+    ['select', null],
+    ['settle', undefined],
+  ])
+})

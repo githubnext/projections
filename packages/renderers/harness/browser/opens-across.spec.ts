@@ -33,6 +33,7 @@ const opensAcrossFrom: Record<string, StageWidth | 'pans'> = {
   'dependency-injection/captive-fixed': 1280,
   'dependency-injection/captive-introduced': 1280,
   'dependency-injection/cycle': 'pans',
+  'dependency-injection/grouped-modules': 'pans',
   'dependency-injection/keyed-generic': 1280,
   'dependency-injection/large-shop': 'pans',
   'dependency-injection/long-names': 1280,

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createElement, Fragment} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {Group} from '../dist/react.js'
+import {DataTable, Fold, Group} from '../dist/react.js'
 import {plain} from './markup.mjs'
 
 const noop = () => undefined
@@ -85,6 +85,17 @@ test('a group that presents an item is its unit, and its title is the button tha
   )
   // Without onSelect the title is not a button.
   assert.doesNotMatch(html({title: 'Policies', id: 'policies'}), /<button/u)
+})
+
+test('bare captions keep their inset without insetting a table or fold in the same group', () => {
+  const table = createElement(DataTable, {label: 'Runs', columns: [], rows: []})
+  const fold = createElement(Fold, {noun: 'runs', count: 3, onToggle: noop})
+  const children = createElement(Fragment, null, 'Runs on ', createElement('code', null, 'ubuntu-latest'), '.', table, fold, 'Three runs.')
+  const markup = html({title: 'Test matrix'}, children)
+  assert.match(markup, /<\/header><div class="pk-group-body">Runs on <code>ubuntu-latest<\/code>\.<\/div><div class="pk-table-frame">/u)
+  assert.match(markup, /class="pk-fold[^"]*".*<div class="pk-group-body">Three runs\.<\/div><\/section>$/u)
+  assert.match(html({title: 'Test matrix', padded: true}, children), /<div class="pk-group-body">Runs on .*<div class="pk-table-frame">/u)
+  assert.doesNotMatch(html({title: 'Test matrix', flush: true}, children), /pk-group-body/u)
 })
 
 test("a padded group insets its body by the band's inset; a flush one runs the renderer's rows edge to edge", () => {

@@ -306,7 +306,8 @@ accept token scale steps rather than raw lengths or colors—this is how
   standard container for a titled table, list, or card set. A kit table
   (`DataTable`) or `Fold` in the body runs edge to edge; everything else (cards,
   card grids, nested groups, a `MatrixGrid`, prose) keeps the band's inset from
-  the group's edge, so nothing touches it. Set `titleFont="code"` for code
+  the group's edge, so nothing touches it. Bare captions beside a table or fold
+  get their own padded body. Set `titleFont="code"` for code
   identifiers (a command, kind, or path) in monospace while keeping prose titles
   in the UI font. `icon` places a muted subject icon (`file`, `table`, any of
   `subjectIconNames`) before the title, centered on its capitals—use icons on

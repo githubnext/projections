@@ -137,13 +137,12 @@
         "implementation": "Shop:Shop.CheckoutController",
         "keyed": false,
         "lifetime": "Transient",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.CheckoutController:unkeyed:registration:0",
+      "id": "service:Shop:Shop.CheckoutController:unkeyed:registration:Shop:Shop.CheckoutController",
       "kind": "registration",
-      "label": "CheckoutController [0]"
+      "label": "CheckoutController: CheckoutController"
     },
     {
       "confidence": "authoritative",
@@ -162,13 +161,12 @@
         "implementation": "Shop:Shop.SystemClock",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IClock:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IClock:unkeyed:registration:Shop:Shop.SystemClock",
       "kind": "registration",
-      "label": "IClock [0]"
+      "label": "IClock: SystemClock"
     },
     {
       "confidence": "authoritative",
@@ -187,13 +185,12 @@
         "implementation": "Shop:Shop.SmtpEmailSender",
         "keyed": false,
         "lifetime": "Transient",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IEmailSender:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IEmailSender:unkeyed:registration:Shop:Shop.SmtpEmailSender",
       "kind": "registration",
-      "label": "IEmailSender [0]"
+      "label": "IEmailSender: SmtpEmailSender"
     },
     {
       "confidence": "authoritative",
@@ -212,13 +209,12 @@
         "implementation": "Shop:Shop.AuditEventSink",
         "keyed": false,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IEventSink:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IEventSink:unkeyed:registration:Shop:Shop.AuditEventSink",
       "kind": "registration",
-      "label": "IEventSink [0]"
+      "label": "IEventSink: AuditEventSink"
     },
     {
       "confidence": "authoritative",
@@ -237,13 +233,12 @@
         "implementation": "Shop:Shop.SqlOrderRepository",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IOrderRepository:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IOrderRepository:unkeyed:registration:Shop:Shop.SqlOrderRepository",
       "kind": "registration",
-      "label": "IOrderRepository [0]"
+      "label": "IOrderRepository: SqlOrderRepository"
     },
     {
       "confidence": "authoritative",
@@ -262,13 +257,12 @@
         "implementation": "Shop:Shop.OrderService",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IOrderService:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IOrderService:unkeyed:registration:Shop:Shop.OrderService",
       "kind": "registration",
-      "label": "IOrderService [0]"
+      "label": "IOrderService: OrderService"
     },
     {
       "confidence": "authoritative",
@@ -287,13 +281,12 @@
         "implementation": "Shop:Shop.PayPalPaymentGateway",
         "keyed": true,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:paypal:registration:0",
+      "id": "service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:paypal:registration:Shop:Shop.PayPalPaymentGateway",
       "kind": "registration",
-      "label": "IPaymentGateway [0]"
+      "label": "IPaymentGateway: PayPalPaymentGateway"
     },
     {
       "confidence": "authoritative",
@@ -312,13 +305,12 @@
         "implementation": "Shop:Shop.StripePaymentGateway",
         "keyed": true,
         "lifetime": "Singleton",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:stripe:registration:0",
+      "id": "service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:stripe:registration:Shop:Shop.StripePaymentGateway",
       "kind": "registration",
-      "label": "IPaymentGateway [0]"
+      "label": "IPaymentGateway: StripePaymentGateway"
     },
     {
       "confidence": "authoritative",
@@ -337,13 +329,12 @@
         "implementation": "Shop:Shop.PricingService",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IPricingService:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IPricingService:unkeyed:registration:Shop:Shop.PricingService",
       "kind": "registration",
-      "label": "IPricingService [0]"
+      "label": "IPricingService: PricingService"
     },
     {
       "confidence": "authoritative",
@@ -362,13 +353,12 @@
         "implementation": "Shop:Shop.EfRepository`1",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.IRepository`1:unkeyed:registration:0",
+      "id": "service:Shop:Shop.IRepository`1:unkeyed:registration:Shop:Shop.EfRepository`1",
       "kind": "registration",
-      "label": "IRepository`1 [0]"
+      "label": "IRepository`1: EfRepository`1"
     },
     {
       "confidence": "authoritative",
@@ -387,13 +377,12 @@
         "implementation": "Shop:Shop.OrdersController",
         "keyed": false,
         "lifetime": "Transient",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.OrdersController:unkeyed:registration:0",
+      "id": "service:Shop:Shop.OrdersController:unkeyed:registration:Shop:Shop.OrdersController",
       "kind": "registration",
-      "label": "OrdersController [0]"
+      "label": "OrdersController: OrdersController"
     },
     {
       "confidence": "authoritative",
@@ -412,13 +401,12 @@
         "implementation": "Shop:Shop.ShopDbContext",
         "keyed": false,
         "lifetime": "Scoped",
-        "ordinal": 0,
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Shop:Shop.ShopDbContext:unkeyed:registration:0",
+      "id": "service:Shop:Shop.ShopDbContext:unkeyed:registration:Shop:Shop.ShopDbContext",
       "kind": "registration",
-      "label": "ShopDbContext [0]"
+      "label": "ShopDbContext: ShopDbContext"
     }
   ],
   "metadata": {
@@ -589,194 +577,218 @@
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.CheckoutController:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.CheckoutController:unkeyed:registration:0\",\"implementation:Shop:Shop.CheckoutController\"]",
+      "from": "service:Shop:Shop.CheckoutController:unkeyed:registration:Shop:Shop.CheckoutController",
+      "id": "edge:implements:[\"service:Shop:Shop.CheckoutController:unkeyed:registration:Shop:Shop.CheckoutController\",\"implementation:Shop:Shop.CheckoutController\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.CheckoutController"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IClock:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IClock:unkeyed:registration:0\",\"implementation:Shop:Shop.SystemClock\"]",
+      "from": "service:Shop:Shop.IClock:unkeyed:registration:Shop:Shop.SystemClock",
+      "id": "edge:implements:[\"service:Shop:Shop.IClock:unkeyed:registration:Shop:Shop.SystemClock\",\"implementation:Shop:Shop.SystemClock\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.SystemClock"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IEmailSender:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IEmailSender:unkeyed:registration:0\",\"implementation:Shop:Shop.SmtpEmailSender\"]",
+      "from": "service:Shop:Shop.IEmailSender:unkeyed:registration:Shop:Shop.SmtpEmailSender",
+      "id": "edge:implements:[\"service:Shop:Shop.IEmailSender:unkeyed:registration:Shop:Shop.SmtpEmailSender\",\"implementation:Shop:Shop.SmtpEmailSender\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.SmtpEmailSender"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IEventSink:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IEventSink:unkeyed:registration:0\",\"implementation:Shop:Shop.AuditEventSink\"]",
+      "from": "service:Shop:Shop.IEventSink:unkeyed:registration:Shop:Shop.AuditEventSink",
+      "id": "edge:implements:[\"service:Shop:Shop.IEventSink:unkeyed:registration:Shop:Shop.AuditEventSink\",\"implementation:Shop:Shop.AuditEventSink\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.AuditEventSink"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IOrderRepository:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IOrderRepository:unkeyed:registration:0\",\"implementation:Shop:Shop.SqlOrderRepository\"]",
+      "from": "service:Shop:Shop.IOrderRepository:unkeyed:registration:Shop:Shop.SqlOrderRepository",
+      "id": "edge:implements:[\"service:Shop:Shop.IOrderRepository:unkeyed:registration:Shop:Shop.SqlOrderRepository\",\"implementation:Shop:Shop.SqlOrderRepository\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.SqlOrderRepository"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IOrderService:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IOrderService:unkeyed:registration:0\",\"implementation:Shop:Shop.OrderService\"]",
+      "from": "service:Shop:Shop.IOrderService:unkeyed:registration:Shop:Shop.OrderService",
+      "id": "edge:implements:[\"service:Shop:Shop.IOrderService:unkeyed:registration:Shop:Shop.OrderService\",\"implementation:Shop:Shop.OrderService\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.OrderService"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:paypal:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:paypal:registration:0\",\"implementation:Shop:Shop.PayPalPaymentGateway\"]",
+      "from": "service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:paypal:registration:Shop:Shop.PayPalPaymentGateway",
+      "id": "edge:implements:[\"service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:paypal:registration:Shop:Shop.PayPalPaymentGateway\",\"implementation:Shop:Shop.PayPalPaymentGateway\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.PayPalPaymentGateway"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:stripe:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:stripe:registration:0\",\"implementation:Shop:Shop.StripePaymentGateway\"]",
+      "from": "service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:stripe:registration:Shop:Shop.StripePaymentGateway",
+      "id": "edge:implements:[\"service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:stripe:registration:Shop:Shop.StripePaymentGateway\",\"implementation:Shop:Shop.StripePaymentGateway\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.StripePaymentGateway"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IPricingService:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IPricingService:unkeyed:registration:0\",\"implementation:Shop:Shop.PricingService\"]",
+      "from": "service:Shop:Shop.IPricingService:unkeyed:registration:Shop:Shop.PricingService",
+      "id": "edge:implements:[\"service:Shop:Shop.IPricingService:unkeyed:registration:Shop:Shop.PricingService\",\"implementation:Shop:Shop.PricingService\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.PricingService"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.IRepository`1:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.IRepository\\u00601:unkeyed:registration:0\",\"implementation:Shop:Shop.EfRepository\\u00601\"]",
+      "from": "service:Shop:Shop.IRepository`1:unkeyed:registration:Shop:Shop.EfRepository`1",
+      "id": "edge:implements:[\"service:Shop:Shop.IRepository\\u00601:unkeyed:registration:Shop:Shop.EfRepository\\u00601\",\"implementation:Shop:Shop.EfRepository\\u00601\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.EfRepository`1"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.OrdersController:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.OrdersController:unkeyed:registration:0\",\"implementation:Shop:Shop.OrdersController\"]",
+      "from": "service:Shop:Shop.OrdersController:unkeyed:registration:Shop:Shop.OrdersController",
+      "id": "edge:implements:[\"service:Shop:Shop.OrdersController:unkeyed:registration:Shop:Shop.OrdersController\",\"implementation:Shop:Shop.OrdersController\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.OrdersController"
     },
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Shop:Shop.ShopDbContext:unkeyed:registration:0",
-      "id": "edge:implements:[\"service:Shop:Shop.ShopDbContext:unkeyed:registration:0\",\"implementation:Shop:Shop.ShopDbContext\"]",
+      "from": "service:Shop:Shop.ShopDbContext:unkeyed:registration:Shop:Shop.ShopDbContext",
+      "id": "edge:implements:[\"service:Shop:Shop.ShopDbContext:unkeyed:registration:Shop:Shop.ShopDbContext\",\"implementation:Shop:Shop.ShopDbContext\"]",
       "kind": "implements",
       "to": "implementation:Shop:Shop.ShopDbContext"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.CheckoutController:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.CheckoutController:unkeyed\",\"service:Shop:Shop.CheckoutController:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.CheckoutController:unkeyed\",\"service:Shop:Shop.CheckoutController:unkeyed:registration:Shop:Shop.CheckoutController\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.CheckoutController:unkeyed:registration:0"
+      "to": "service:Shop:Shop.CheckoutController:unkeyed:registration:Shop:Shop.CheckoutController"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IClock:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IClock:unkeyed\",\"service:Shop:Shop.IClock:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IClock:unkeyed\",\"service:Shop:Shop.IClock:unkeyed:registration:Shop:Shop.SystemClock\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IClock:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IClock:unkeyed:registration:Shop:Shop.SystemClock"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IEmailSender:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IEmailSender:unkeyed\",\"service:Shop:Shop.IEmailSender:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IEmailSender:unkeyed\",\"service:Shop:Shop.IEmailSender:unkeyed:registration:Shop:Shop.SmtpEmailSender\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IEmailSender:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IEmailSender:unkeyed:registration:Shop:Shop.SmtpEmailSender"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IEventSink:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IEventSink:unkeyed\",\"service:Shop:Shop.IEventSink:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IEventSink:unkeyed\",\"service:Shop:Shop.IEventSink:unkeyed:registration:Shop:Shop.AuditEventSink\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IEventSink:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IEventSink:unkeyed:registration:Shop:Shop.AuditEventSink"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IOrderRepository:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IOrderRepository:unkeyed\",\"service:Shop:Shop.IOrderRepository:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IOrderRepository:unkeyed\",\"service:Shop:Shop.IOrderRepository:unkeyed:registration:Shop:Shop.SqlOrderRepository\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IOrderRepository:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IOrderRepository:unkeyed:registration:Shop:Shop.SqlOrderRepository"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IOrderService:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IOrderService:unkeyed\",\"service:Shop:Shop.IOrderService:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IOrderService:unkeyed\",\"service:Shop:Shop.IOrderService:unkeyed:registration:Shop:Shop.OrderService\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IOrderService:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IOrderService:unkeyed:registration:Shop:Shop.OrderService"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:paypal",
-      "id": "edge:registration:[\"service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:paypal\",\"service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:paypal:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:paypal\",\"service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:paypal:registration:Shop:Shop.PayPalPaymentGateway\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:paypal:registration:0"
+      "to": "service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:paypal:registration:Shop:Shop.PayPalPaymentGateway"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:stripe",
-      "id": "edge:registration:[\"service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:stripe\",\"service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:stripe:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:stripe\",\"service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:stripe:registration:Shop:Shop.StripePaymentGateway\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:stripe:registration:0"
+      "to": "service:Shop:Shop.IPaymentGateway:System.Private.CoreLib:System.String:stripe:registration:Shop:Shop.StripePaymentGateway"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IPricingService:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IPricingService:unkeyed\",\"service:Shop:Shop.IPricingService:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IPricingService:unkeyed\",\"service:Shop:Shop.IPricingService:unkeyed:registration:Shop:Shop.PricingService\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IPricingService:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IPricingService:unkeyed:registration:Shop:Shop.PricingService"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.IRepository`1:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.IRepository\\u00601:unkeyed\",\"service:Shop:Shop.IRepository\\u00601:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.IRepository\\u00601:unkeyed\",\"service:Shop:Shop.IRepository\\u00601:unkeyed:registration:Shop:Shop.EfRepository\\u00601\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.IRepository`1:unkeyed:registration:0"
+      "to": "service:Shop:Shop.IRepository`1:unkeyed:registration:Shop:Shop.EfRepository`1"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.OrdersController:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.OrdersController:unkeyed\",\"service:Shop:Shop.OrdersController:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.OrdersController:unkeyed\",\"service:Shop:Shop.OrdersController:unkeyed:registration:Shop:Shop.OrdersController\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.OrdersController:unkeyed:registration:0"
+      "to": "service:Shop:Shop.OrdersController:unkeyed:registration:Shop:Shop.OrdersController"
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Shop:Shop.ShopDbContext:unkeyed",
-      "id": "edge:registration:[\"service:Shop:Shop.ShopDbContext:unkeyed\",\"service:Shop:Shop.ShopDbContext:unkeyed:registration:0\"]",
+      "id": "edge:registration:[\"service:Shop:Shop.ShopDbContext:unkeyed\",\"service:Shop:Shop.ShopDbContext:unkeyed:registration:Shop:Shop.ShopDbContext\"]",
       "kind": "registration",
-      "to": "service:Shop:Shop.ShopDbContext:unkeyed:registration:0"
+      "to": "service:Shop:Shop.ShopDbContext:unkeyed:registration:Shop:Shop.ShopDbContext"
     }
   ],
   "schema": "architecture/v0",

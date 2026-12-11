@@ -216,13 +216,18 @@ the structure that explains a change and summarizes the rest:
   and arrive and leave in the step of the package that owns them, so they look
   changed at either endpoint only when folded churn changes their count.
 - **Edges:** a shared package (`debug`, required by five others) would pull an
-  edge from each of its dependents across the graph, so each shown package keeps
-  the edge from the package that first pulls it in (its primary path,
-  breadth-first from the roots in ID order) and every dependency added or
-  removed; its other dependents are counted on its kind line ("Package · +3
-  dependents"). Only unchanged edges and version-range updates are left out, and
-  the package's own card shows its new version, so no change is hidden. The
-  host-drawn **Every dependency** toggle draws them all again.
+  edge from each of its dependents across the graph, so in All each shown
+  package keeps the edge from the package that first pulls it in (its primary
+  path, breadth-first from the roots in ID order) and every dependency added or
+  removed. Only unchanged edges and version-range updates are left out, and the
+  package's own card shows its new version, so no change is hidden. The
+  host-drawn **Every dependency** toggle draws them all again. The Changes scope
+  draws every edge between two cards it draws: it already chose which packages
+  to draw. A package's kind line counts its dependents that aren't visibly
+  connected to it ("Package · +3 dependents"): those not drawn as cards (folded
+  into a summary card, or left out of the Changes scope) and, in All, those
+  drawn as cards whose edges primary paths leave out. A dependent whose edge is
+  drawn is never counted.
 - **Focus:** selecting a package brings forward everything that depends on it
   and everything it depends on, drawn edge or not, and recedes the rest; the
   footer says how many ("3 packages depend on debug; it depends on 1 package").

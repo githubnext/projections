@@ -712,7 +712,7 @@ test('while scrubbing a dependency graph, no visible relationship passes through
   }
 })
 
-test('primary paths: each package keeps the edge that pulls it in and every added or removed dependency; the rest are counted on its card', async () => {
+test('primary paths: each package keeps the edge that pulls it in and every added or removed dependency; a card counts the dependents not connected to it', async () => {
   for (const [beforeFixture, afterFixture] of [
     ['npm-workspace-v1', 'npm-workspace-v2'],
     ['npm-workspace-v2', 'npm-workspace-v3'],
@@ -729,20 +729,28 @@ test('primary paths: each package keeps the edge that pulls it in and every adde
     const dropped = every.model.relationships.filter(row => !kept.has(row.id))
     // Never a structural change: what's left out is unchanged or a version-range update.
     for (const row of dropped) assert.ok(row.status === 'unchanged' || row.status === 'modified', `${row.id} is ${row.status}`)
-    // Each left-out edge is counted on its package, and the counts are exactly those left out.
     const pairs = row =>
       ['before', 'after']
         .filter(side => row[side])
         .map(side => ({from: model.entityRow[side].get(row[side].from), to: model.entityRow[side].get(row[side].to)}))
+    // A card counts the dependents not connected to it: those it doesn't draw as cards, whichever edges are drawn, and
+    // those whose edges primary paths leave out. Never one whose edge is drawn.
     const drawn = new Set(primary.model.relationships.flatMap(row => pairs(row).map(({from, to}) => `${from}>${to}`)))
-    const targets = new Map()
+    const expected = new Map([...every.hiddenDependents].map(([id, dependents]) => [id, new Set(dependents)]))
     for (const row of dropped) {
-      for (const {from: source, to: id} of pairs(row)) {
-        if (!drawn.has(`${source}>${id}`)) targets.set(id, new Set([...(targets.get(id) ?? []), source]))
+      for (const {from, to} of pairs(row)) {
+        if (!drawn.has(`${from}>${to}`)) expected.set(to, new Set([...(expected.get(to) ?? []), from]))
       }
     }
-    for (const [id, sources] of targets) assert.deepEqual(new Set(primary.otherDependents.get(id)), sources, id)
-    assert.equal(primary.otherDependents.size, targets.size)
+    assert.deepEqual(new Map([...primary.hiddenDependents].map(([id, dependents]) => [id, new Set(dependents)])), expected)
+    const cards = new Set(ids(primary))
+    for (const [id, dependents] of every.hiddenDependents) {
+      assert.ok(cards.has(id), id)
+      for (const from of dependents) assert.ok(!cards.has(every.folded.get(from) ?? from), `${id} counts ${from}, a card`)
+    }
+    for (const [id, dependents] of primary.hiddenDependents) {
+      for (const from of dependents) assert.ok(!drawn.has(`${from}>${id}`), `${id} counts ${from}, whose edge is drawn`)
+    }
     // Every shown package but the roots still has a drawn edge into it.
     const into = new Set(primary.model.relationships.flatMap(row => pairs(row).map(({to}) => to)))
     for (const row of primary.model.entities) {
@@ -769,7 +777,7 @@ test("primary paths keep a package's edges when leaving them out would leave it 
     view.model.relationships.map(row => row.id).toSorted(),
     relationships.map(row => row.id),
   )
-  assert.equal(view.otherDependents.size, 0, 'no package counts a dependent whose edge is drawn')
+  assert.equal(view.hiddenDependents.size, 0, 'no package counts a dependent whose edge is drawn')
   // Each revision on its own: an edge the second member gains (or loses) in one revision never stands in for the edge
   // it needs in the other.
   const graph = edges => ({
@@ -789,7 +797,7 @@ test("primary paths keep a package's edges when leaving them out would leave it 
       compared.model.relationships.some(row => row.id === 'workspace:b>package:shared'),
       'the edge the second member needs where it has no other is kept',
     )
-    assert.equal(compared.otherDependents.size, 0)
+    assert.equal(compared.hiddenDependents.size, 0)
   }
 })
 
@@ -933,6 +941,105 @@ test('the Changes scope of a shared package bump draws the path to the fold that
   assert.equal(dependencyView(model, scheduleSteps(model), new Set(), 'primary').reach.size, 0)
 })
 
+/**
+ * A comparison of two synthetic dependency graphs, with each changed row its own step, and the dependency view of its
+ * Changes scope (as the kit's shell narrows it, with the renderer's context) and of All.
+ */
+function sharedChildViews(before, after) {
+  const changed = (id, collection) => {
+    const [a, b] = [before, after].map(graph => JSON.stringify(graph[collection].find(row => row.id === id)))
+    return a !== b
+  }
+  const changes = ['entities', 'relationships'].flatMap(collection =>
+    after[collection]
+      .filter(row => changed(row.id, collection))
+      .map(row => ({id: row.id, collection, before: [row.id], after: [row.id], status: 'modified', correspondence: 'exact'})),
+  )
+  const model = comparisonModel(before, after, {protocolVersion: 0, changes, steps: changes.map(change => ({changes: [change.id]}))})
+  const scope = changesScope(model, {query: '', changesOnly: true, ids: null})
+  const scoped = scopedModel(model, new Set([...scope.shown, ...dependencyContext(model, scope.changes)])).model
+  const pairs = view => view.model.relationships.map(row => `${(row.after ?? row.before).from}>${(row.after ?? row.before).to}`).toSorted()
+  return {
+    changes: dependencyView(scoped, scheduleSteps(scoped), new Set(), 'primary', model),
+    all: dependencyView(model, scheduleSteps(model), new Set(), 'primary'),
+    pairs,
+  }
+}
+
+test('the Changes scope draws the edge from each drawn dependent of a shared package, and counts only those it leaves out', async () => {
+  // As a Composer bump of brick/math that the framework, its database and its validation components each widen their
+  // constraint for: each is drawn for its own change, and once drew no edge to math, which said `+2 dependents`.
+  const project = {id: 'project:app', kind: 'project', label: 'app'}
+  const pkg = id => ({id: `pkg:${id}`, kind: 'external-package', label: id, data: {version: '1.0.0'}})
+  const requires = (from, to, constraint) => ({id: `${from}>${to}`, kind: 'depends-on', from, to, data: {constraint}})
+  const [database, validation, other, math] = ['database', 'validation', 'other', 'math'].map(pkg)
+  const graph = constraint => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [project, database, validation, other, math],
+    relationships: [
+      ...[database, validation, other].map(item => requires(project.id, item.id, '^1')),
+      ...[project, database, validation].map(item => requires(item.id, math.id, constraint)),
+      // A dependent of math with no change of its own, which the Changes scope leaves out.
+      requires(other.id, math.id, '^0.20'),
+    ],
+  })
+  const {changes, all, pairs} = sharedChildViews(graph('^0.20'), graph('^0.20 || ^1.0'))
+  assert.deepEqual(changes.model.entities.map(row => row.id).toSorted(), ['pkg:database', 'pkg:math', 'pkg:validation', 'project:app'])
+  // Both ends drawn, so the edge is: every changed constraint, from each component that widens it.
+  assert.deepEqual(pairs(changes), [
+    'pkg:database>pkg:math',
+    'pkg:validation>pkg:math',
+    'project:app>pkg:database',
+    'project:app>pkg:math',
+    'project:app>pkg:validation',
+  ])
+  // The card counts only the dependent it leaves out.
+  assert.deepEqual([...changes.hiddenDependents], [['pkg:math', ['pkg:other']]])
+  // All keeps primary paths (the Every dependency toggle draws the rest): math counts the drawn dependents whose edges
+  // it leaves out, so none reads as unrelated to it.
+  for (const from of ['database', 'other', 'validation']) assert.ok(!pairs(all).includes(`pkg:${from}>pkg:math`), from)
+  assert.deepEqual([...all.hiddenDependents], [['pkg:math', ['pkg:database', 'pkg:other', 'pkg:validation']]])
+  // The edges it now draws route around the cards while the comparison plays, not only at its ends.
+  const transition = await createGraphTransition(changes.model, changes.schedule, {orientation: 'horizontal'})
+  assert.deepEqual(
+    crossings(
+      transition,
+      Array.from({length: 101}, (_, index) => index / 100),
+    ),
+    [],
+  )
+})
+
+test("a shared package's unchanged second parent keeps its edge in the Changes scope, and All counts it with the dependents it folds", () => {
+  // As a Python bump of virtualenv that pre-commit uses: pre-commit is drawn for its own bump, but its unchanged
+  // dependency on virtualenv isn't on virtualenv's primary path.
+  const project = {id: 'project:app', kind: 'project', label: 'app'}
+  const pkg = (id, version) => ({id: `pkg:${id}`, kind: 'external-package', label: id, data: {version}})
+  const uses = (from, to) => ({id: `${from}>${to}`, kind: 'depends-on', from, to})
+  const graph = version => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [project, pkg('build', '1.0.0'), pkg('pre-commit', version), pkg('tool', '1.0.0'), pkg('virtualenv', version)],
+    relationships: [
+      ...['build', 'pre-commit', 'virtualenv'].map(id => uses(project.id, `pkg:${id}`)),
+      uses('pkg:build', 'pkg:virtualenv'),
+      uses('pkg:pre-commit', 'pkg:virtualenv'),
+      // A transitive package, folded into build's summary card, that uses virtualenv too.
+      uses('pkg:build', 'pkg:tool'),
+      uses('pkg:tool', 'pkg:virtualenv'),
+    ],
+  })
+  const {changes, all, pairs} = sharedChildViews(graph('20.0.0'), graph('21.0.0'))
+  assert.deepEqual(changes.model.entities.map(row => row.id).toSorted(), ['pkg:pre-commit', 'pkg:virtualenv', 'project:app'])
+  assert.ok(pairs(changes).includes('pkg:pre-commit>pkg:virtualenv'), pairs(changes).join(', '))
+  assert.deepEqual([...changes.hiddenDependents], [['pkg:virtualenv', ['pkg:build', 'pkg:tool']]])
+  // All draws build and pre-commit without their edges to virtualenv, and folds tool into build's summary: all three
+  // are counted.
+  assert.ok(!pairs(all).includes('pkg:pre-commit>pkg:virtualenv'))
+  assert.deepEqual([...all.hiddenDependents], [['pkg:virtualenv', ['pkg:build', 'pkg:pre-commit', 'pkg:tool']]])
+})
+
 test("a changed package's path keeps its NuGet framework's project, and one no root reaches keeps its dependents", () => {
   const entity = (id, kind, label = id) => ({id, kind, label, data: {version: '1.0.0'}})
   const relate = (kind, from, to) => ({id: `${kind}:${from}>${to}`, kind, from, to})
@@ -970,6 +1077,10 @@ test("a changed package's path keeps its NuGet framework's project, and one no r
   // No root reaches it, so it never folds: it keeps everything that depends on it.
   const unreached = [...dependencyContext(model, new Set(['ref:Native']))].filter(id => !id.includes('>')).toSorted()
   assert.deepEqual(unreached, ['ref:Core', 'ref:Host'])
+  // The project folded onto its framework's card is connected to it: the card counts no dependent.
+  const {changes} = sharedChildViews(graph('1.0.0'), graph('1.0.1'))
+  assert.equal(changes.folded.get('project:App'), 'target:net9.0')
+  assert.deepEqual([...changes.hiddenDependents], [])
 })
 
 test("a fold's note names its changed package when the name fits, and counts alone when it doesn't", () => {

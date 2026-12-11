@@ -100,20 +100,21 @@ export function DependencyGraph(props: RendererProps) {
       expanded: open,
     }
   }
-  // A package with dependents beyond the one its path comes from says how many on its kind line. The count is of what
-  // this view shows, so it is context, not the package's change (see `KindLineText.context`).
+  // A package with dependents the view doesn't visibly connect to it (folded into a summary, left out of the Changes
+  // scope, or drawn without the edge, as All's primary paths leave out) says how many on its kind line. The count is of
+  // what this view shows, so it is context, not the package's change (see `KindLineText.context`).
   // A summary card counting a changed package that direct dependencies left out of the Changes scope also reach says
   // how many: `stringio: +15 dependents`.
   const kindLine = useMemo(
     () => (entity: Entity) => {
       const reached = view.reach.get(entity.id)
       if (reached) return {...entityKindLine(entity.kind), note: reachNote(reached, locale), context: true}
-      const others = view.otherDependents.get(entity.id)?.length
+      const others = view.hiddenDependents.get(entity.id)?.length
       return others !== undefined && others !== 0
         ? {...entityKindLine(entity.kind), note: `+${countText(others, 'dependent', 'dependents', locale)}`, context: true}
         : undefined
     },
-    [view.otherDependents, view.reach, locale],
+    [view.hiddenDependents, view.reach, locale],
   )
   // Selecting a package brings forward what depends on it and what it depends on, every edge counted.
   const focus = useMemo(() => {

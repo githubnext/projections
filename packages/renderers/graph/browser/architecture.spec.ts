@@ -379,3 +379,14 @@ test('an Aspire resource from an #if branch says when it applies; one from no br
   await expect(subtitle('src/AppHost:AppDb [else]')).toHaveText('when !UseSqlServer')
   await expect(subtitle('src/AppHost:web')).toHaveCount(0)
 })
+
+test('in the diff, an Aspire card whose condition changed lists it once, not again as when it applies', async ({page}) => {
+  const before = fixture('aspire-branches-before'),
+    after = fixture('aspire-branches-after')
+  const renderer = await openRenderer(page, {renderer: 'architecture', before, after, comparisonMode: 'diff'})
+  const card = (id: string) => renderer.frame.locator(`.graph-node[data-entity-id="${id}"]`)
+  await expect(card('src/AppHost:dbserver [UseSqlServer]')).toContainText('UseSqlServer')
+  await expect(card('src/AppHost:dbserver [UseSqlServer]').locator('.node-subtitle')).toHaveCount(0)
+  // A removed resource's condition is listed nowhere else.
+  await expect(card('src/AppHost:dbserver [UsePostgreSQL]').locator('.node-subtitle')).toHaveText('when UsePostgreSQL')
+})

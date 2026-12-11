@@ -191,7 +191,8 @@ resource gets its branch's test even when no other branch adds its name, and a
 sibling's test is never part of it, so deleting or adding a branch leaves the
 others' IDs alone: their full conditions change, so they read as modified.
 Wrapping an existing resource in a new `#if` gives it a new ID, since it is now
-that branch's.
+that branch's. In the diff, a card whose condition changed lists
+`condition old → new` instead of `when …`.
 
 Anything the source can't resolve without running it is listed in
 `metadata.unresolved` with its file and line, rather than guessed: a resource

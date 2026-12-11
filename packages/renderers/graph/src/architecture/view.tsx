@@ -6,6 +6,7 @@ import {defineControls, type SubjectIconName} from '@githubnext/projections-rend
 import {FactGraph} from '../fact-graph.js'
 import {drawnKinds, withRelationships} from '../facts.js'
 import {architectureBoundaryKinds, architectureView, isSynthetic} from './collapse.js'
+import {aspireSubtitle} from './conditions.js'
 import {replacement} from './replacement.js'
 
 /**
@@ -51,16 +52,6 @@ const aspireIcons: Readonly<Record<string, SubjectIconName>> = {
 function aspireIcon(entity: Entity): SubjectIconName | undefined {
   if (entity.kind === 'parameter' && entity.data?.secret === true) return 'credential'
   return Object.hasOwn(aspireIcons, entity.kind) ? aspireIcons[entity.kind] : undefined
-}
-
-/**
- * When an Aspire resource applies: the full condition of the conditional compilation branch that adds it
- * (`data.condition`, `when !UsePostgreSQL && UseSqlServer`), for every conditional resource, since its ID names only
- * its branch's own test (`db [UseSqlServer]`). A resource no undecided branch adds has none.
- */
-function aspireCondition(entity: Entity): string | undefined {
-  const condition = entity.data?.condition
-  return typeof condition === 'string' && condition.trim() ? `when ${condition}` : undefined
 }
 
 /** For an architecture large enough to collapse its unchanged boundaries, whether to show them all. */
@@ -148,6 +139,9 @@ export function ArchitectureRenderer(props: RendererProps) {
     },
     [view.cards, view.model, model, aspire],
   )
+  // An Aspire resource's card says when it applies, unless the diff lists its condition's change (`aspireSubtitle`).
+  const diff = props.diff && props.comparing
+  const kindSubtitle = useMemo(() => (aspire ? aspireSubtitle(model, diff) : undefined), [aspire, model, diff])
   const syntheticAction = (entity: Entity) => {
     const card = view.cards.get(entity.id)
     if (!card) return undefined
@@ -173,7 +167,7 @@ export function ArchitectureRenderer(props: RendererProps) {
         compound={architectureBoundaryKinds}
         kindLine={kindLine}
         kindIcon={kindIcon}
-        kindSubtitle={aspire ? aspireCondition : undefined}
+        kindSubtitle={kindSubtitle}
         prose={entity => (entity.kind === 'collapse' || entity.kind === 'unchanged') && isSynthetic(entity.id)}
         synthetic={isSynthetic}
         syntheticAction={syntheticAction}

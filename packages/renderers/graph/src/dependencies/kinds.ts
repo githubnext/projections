@@ -54,6 +54,15 @@ export function summaryOwner(id: string): string {
   return id.slice(transitivePrefix.length)
 }
 
+/**
+ * The compact summary rule: a summary card that counts no change (an unchanged one) is drawn compact, as one quiet line
+ * (`GraphCanvasProps.compact`), and says what it counts as `31 transitive packages`, open or closed, having no kind line
+ * to say it. A changed one (added, removed or modified) keeps its full card, whose status band says how it changed.
+ */
+export function isCompactSummary(row: Pick<EntityChange<Entity>, 'id' | 'status'>): boolean {
+  return isTransitiveSummary(row.id) && row.status === 'unchanged'
+}
+
 /** Whether a summary card collapses its expanded owner's packages rather than showing them. */
 export function isCollapseCard(entity: Entity): boolean {
   return entity.data?.expanded === true

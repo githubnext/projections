@@ -8,12 +8,12 @@ import {
   stepEmphasis,
   type StatusPart,
 } from '@githubnext/projections-renderer-kit'
-import {GraphCanvas, graphCanvasControls, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {GraphCanvas, graphCanvasControls, type GraphAnchor, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import {dependencyView, type DependencyView, type FoldReach} from './model.js'
-import {isCollapseCard, isRootEntity, isTransitiveSummary, kindIcon, summaryOwner} from './kinds.js'
+import {isCollapseCard, isCompactSummary, isRootEntity, isTransitiveSummary, kindIcon, summaryOwner} from './kinds.js'
 import {declaredRangeKey, shownVersionOf, versionStatus} from './versions.js'
 import {foldedFramework} from './fold.js'
 import {rootChanges} from './project-data.js'
@@ -55,6 +55,8 @@ export function DependencyGraph(props: RendererProps) {
   useEffect(() => declareControls(dependencyControls), [declareControls])
   const whole = props.scope?.all ?? model
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
+  // The summary card last activated: it keeps its place on screen while the packages it opens or folds move around it.
+  const [anchor, setAnchor] = useState<GraphAnchor>()
   const all = props.controls.transitive === true
   const paths = props.controls.paths === true ? 'all' : 'primary'
   const view = useMemo(
@@ -87,6 +89,7 @@ export function DependencyGraph(props: RendererProps) {
       return
     }
     const owner = summaryOwner(id)
+    setAnchor({from: id, to: id})
     if (!expanded.has(owner)) {
       setExpanded(new Set([...expanded, owner]))
       return
@@ -109,6 +112,11 @@ export function DependencyGraph(props: RendererProps) {
       expanded: open,
     }
   }
+  // Summary cards that count no change are drawn compact, one line (`isCompactSummary`).
+  const compact = useMemo(() => {
+    const ids = new Set(view.model.entities.filter(row => isCompactSummary(row)).map(row => row.id))
+    return (id: string) => ids.has(id)
+  }, [view.model])
   // A package with dependents beyond the one its path comes from says how many on its kind line. The count is of what
   // this view shows, so it is context, not the package's change (see `KindLineText.context`).
   // A summary card counting a changed package that direct dependencies left out of the Changes scope also reach says
@@ -162,6 +170,8 @@ export function DependencyGraph(props: RendererProps) {
       changedFields={packageFields}
       labelLines={packageLabelLines}
       prose={entity => entity.kind === 'transitive'}
+      compact={compact}
+      anchor={anchor}
       synthetic={id => id.startsWith('transitive')}
       syntheticAction={syntheticAction}
       source={model}

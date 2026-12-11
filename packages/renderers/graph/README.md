@@ -81,7 +81,7 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   conditional resource's `data.condition` is its subtitle, `when <condition>`
   (`kindSubtitle`), where the **Subtitle** control's field gives none; in the
   diff, a modified card whose condition changed lists `condition old → new`
-  instead (`src/architecture/conditions.ts`).
+  first among its changes instead (`src/architecture/conditions.ts`).
 - `infrastructure` presents
   [the infrastructure model](../../../docs/models/infrastructure-model.md)
   (`terraform-infrastructure`, `terraform-modules`, `azure-what-if`) as a

@@ -29,9 +29,14 @@ export function FactGraph(
      * names none through the **Subtitle** control. Pass a stable function.
      */
     kindSubtitle?: ((entity: Entity) => string | undefined) | undefined
+    /**
+     * The data fields a modified card lists before its other changes in the diff, so its line limit never hides them (an
+     * Aspire resource's `condition`, which its card then doesn't repeat as its subtitle).
+     */
+    leadingFields?: readonly string[] | undefined
   },
 ) {
-  const {document, extraControls, kindIcon, kindSubtitle, ...canvas} = props
+  const {document, extraControls, kindIcon, kindSubtitle, leadingFields, ...canvas} = props
   const {rendererName, declareControls, controls, colorMode} = canvas
   const model = document ?? canvas.model
   const fields = useMemo(() => factFields(model), [model])
@@ -64,8 +69,8 @@ export function FactGraph(
   // Diff mode: a modified card's changed data fields, except those the card itself marks as changed.
   const changedFields = useMemo(() => {
     const pointers = [sizeBy, badges, labels, highlights, tags].map(pointerField).filter((field): field is string => field !== undefined)
-    return (row: EntityChange<Entity>) => cardChanges(row, pointers, locale)
-  }, [sizeBy, badges, labels, highlights, tags, locale])
+    return (row: EntityChange<Entity>) => cardChanges(row, pointers, locale, leadingFields)
+  }, [sizeBy, badges, labels, highlights, tags, locale, leadingFields])
   // Only the chosen kind of relationship is drawn; a presentation that derives its model (architecture) limits it first.
   const graph = useMemo(() => withRelationships(canvas.model, shown), [canvas.model, shown])
   useLegend(props.reportLegend, facts.legend)

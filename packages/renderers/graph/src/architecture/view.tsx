@@ -6,7 +6,7 @@ import {defineControls, type SubjectIconName} from '@githubnext/projections-rend
 import {FactGraph} from '../fact-graph.js'
 import {drawnKinds, withRelationships} from '../facts.js'
 import {architectureBoundaryKinds, architectureView, isSynthetic} from './collapse.js'
-import {aspireSubtitle} from './conditions.js'
+import {aspireSubtitle, conditionFields} from './conditions.js'
 import {replacement} from './replacement.js'
 
 /**
@@ -168,6 +168,7 @@ export function ArchitectureRenderer(props: RendererProps) {
         kindLine={kindLine}
         kindIcon={kindIcon}
         kindSubtitle={kindSubtitle}
+        leadingFields={aspire ? conditionFields : undefined}
         prose={entity => (entity.kind === 'collapse' || entity.kind === 'unchanged') && isSynthetic(entity.id)}
         synthetic={isSynthetic}
         syntheticAction={syntheticAction}

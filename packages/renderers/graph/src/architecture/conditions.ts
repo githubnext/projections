@@ -13,10 +13,13 @@ export function aspireCondition(entity: Entity): string | undefined {
   return typeof condition === 'string' && condition.trim() ? `when ${condition}` : undefined
 }
 
+/** The data field a modified Aspire card lists first in the diff, so its line limit never hides a condition change. */
+export const conditionFields: readonly string[] = ['condition']
+
 /**
  * Whether the diff lists a card's condition change itself: a modified resource whose `data.condition` changed (a
- * sibling branch deleted) shows `condition UseSqlServer → !UsePostgreSQL && UseSqlServer` with its other field changes,
- * so a `when …` line would only repeat the After value.
+ * sibling branch deleted) shows `condition !UsePostgreSQL && UseSqlServer → UseSqlServer` first among its field changes
+ * (`conditionFields`), so a `when …` line would only repeat the After value.
  */
 export function conditionListed(row: EntityChange<Entity>): boolean {
   return row.status === 'modified' && row.before?.data?.condition !== row.after?.data?.condition

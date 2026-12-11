@@ -7,8 +7,10 @@ import {layoutDiGroups} from './group-layout.js'
 import {layoutDiModel, type DiPosition} from './layout.js'
 import {foldId, foldModules, unitModule, type DiFold} from './modules.js'
 import {folded, foldLinksDown, foldUnit, keepOpened, registrationsOf} from './union-folds.js'
+import {anonymousEffectTags, effectTagNames} from './effect-tags.js'
 import {buildDiModel, type DiLink, type DiModel, type DiUnit} from './model.js'
 import {diMetrics} from './geometry.js'
+import {linkKind} from './facets.js'
 
 /** What a unit shows of its own parts. The note is left out: it can depend on which other cards a revision has. */
 function signature(unit: DiUnit): string {
@@ -122,8 +124,10 @@ export function diComposition(model: ComparisonModel<DependencyInjectionExtracti
       })),
     }
   }
-  const beforeModel = canonical('before', buildDiModel(model.before))
-  const afterModel = canonical('after', buildDiModel(model.after))
+  // Effect tags are told apart across both revisions, so a service reads the same on each side.
+  const tagNames = effectTagNames(anonymousEffectTags([...model.before.entities, ...model.after.entities]))
+  const beforeModel = canonical('before', buildDiModel(model.before, tagNames))
+  const afterModel = canonical('after', buildDiModel(model.after, tagNames))
   const beforeUnits = new Map(beforeModel.units.map(unit => [unit.id, unit]))
   const afterUnits = new Map(afterModel.units.map(unit => [unit.id, unit]))
   const every = [...new Set([...beforeUnits.keys(), ...afterUnits.keys()])].toSorted(compareIds)
@@ -140,8 +144,7 @@ export function diComposition(model: ComparisonModel<DependencyInjectionExtracti
 
   // Duplicates a revision draws over each other (two folded implementations injecting the same
   // parameter) show once, as the row that sorts first.
-  const visual = (link: DiLink) =>
-    `${link.from}→${link.to}:${link.parameter ?? ''}:${link.alias ? 'alias' : link.resolution ? 'runtime' : 'constructor'}`
+  const visual = (link: DiLink) => `${link.from}→${link.to}:${link.parameter ?? ''}:${linkKind(link)}`
   const sideLinks = (links: DiLink[]) => {
     const kept = new Map<string, DiLink>()
     for (const link of links.toSorted((a, b) => compareIds(a.id, b.id))) if (!kept.has(visual(link))) kept.set(visual(link), link)

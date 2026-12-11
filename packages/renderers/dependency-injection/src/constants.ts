@@ -14,6 +14,13 @@ export const diUnitLimit = 400
 /** Space between the frame and a fitted composition, CSS px. */
 export const diPadding = 16
 
+/**
+ * What the stage fits when it draws no composition, CSS px: its empty-state message, as tall as the kit's
+ * `.empty-state` (its `min-height`), and narrower than any stage, so it is never scaled: a content-sized frame is given
+ * the message's height.
+ */
+export const emptyStage = {width: 160, height: 300}
+
 // geometry.ts
 
 /** Space between two dependencies on a change line. */
@@ -139,3 +146,11 @@ export const foldPlace = {tolerance: 1e-6, waits: 3}
 
 /** How near 0 or 1 a crossfade's progress counts as settled at that end, so rounding never leaves a unit a hair short of it. */
 export const endSnap = 1e-9
+
+// model.ts
+
+/**
+ * How a factory registration reads when its extraction names no factory (`registration.data.factory`): the kind of
+ * registration it is, as written.
+ */
+export const unnamedFactory = 'factory'

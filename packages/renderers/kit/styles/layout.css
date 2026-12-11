@@ -106,6 +106,54 @@
 .pk .pk-group > .pk-stack > :is(.pk-entity-card, .pk-group):last-child {
   margin-bottom: var(--projections-space-3);
 }
+/*
+ * Bare content in a group, straight in its body or stacked there, keeps the same inset: anything that is neither a
+ * frame (a card, a group), nor a band that runs edge to edge by design (a table, a fold), nor set in already (a card
+ * grid, a padded body, a stack, whose items these rules place). Flush, a matrix's labels and cells would touch the
+ * group's edge. Its margins collapse with a card's beside it, to one inset. A group whose body is the renderer's own
+ * rows, which pad their cells and run edge to edge as a table's do, says so (`Group` `flush`, `pk-group-flush`).
+ */
+.pk
+  .pk-group:not(.pk-group-flush)
+  > :not(.pk-group-header, .pk-entity-card, .pk-group, .pk-table-frame, .pk-fold, .pk-card-grid, .pk-group-body, .pk-stack) {
+  margin: var(--projections-space-3);
+}
+.pk
+  .pk-group:not(.pk-group-flush)
+  > .pk-stack
+  > :not(.pk-entity-card, .pk-group, .pk-table-frame, .pk-fold, .pk-card-grid, .pk-group-body) {
+  margin-inline: var(--projections-space-3);
+}
+.pk
+  .pk-group:not(.pk-group-flush)
+  > .pk-stack
+  > :not(.pk-entity-card, .pk-group, .pk-table-frame, .pk-fold, .pk-card-grid, .pk-group-body):first-child {
+  margin-top: var(--projections-space-3);
+}
+.pk
+  .pk-group:not(.pk-group-flush)
+  > .pk-stack
+  > :not(.pk-entity-card, .pk-group, .pk-table-frame, .pk-fold, .pk-card-grid, .pk-group-body):last-child {
+  margin-bottom: var(--projections-space-3);
+}
+/*
+ * Inline content straight in the body (words in `Text` or `Code`, an inline `ValueList`) is a block there: an inline
+ * box's margins set in neither its lines after the first nor anything above and below it. In a stack it is a flex item,
+ * a block already. Text nodes of the body's own are `Group`'s to wrap (`GroupBody`). The kit's atomic inline boxes (a
+ * `ValueChange`, a `Chip`, a `Tag`) keep their own flex layout: an atomic box takes its margins whole as it is.
+ */
+.pk
+  .pk-group:not(.pk-group-flush)
+  > :is(a, abbr, b, cite, code, em, i, kbd, mark, q, s, samp, small, span, strong, sub, sup, time, u, var):not(
+    .pk-value-change,
+    .pk-chip,
+    .pk-tag
+  ) {
+  display: block;
+}
+.pk .pk-group:not(.pk-group-flush) > .pk-value-list[data-layout='inline'] {
+  display: block;
+}
 .pk .pk-content-view > .pk-group + .pk-group {
   margin-top: var(--projections-space-3);
 }
@@ -285,6 +333,14 @@
   font-weight: var(--projections-font-weight-semibold);
   overflow-wrap: anywhere;
 }
+/*
+ * A card's name in code (`titleFont="code"`) is a label (`pk-label`, status.css): its text box trimmed to its capitals
+ * and baseline and padded back to its line height, rounded up to a whole pixel. A monospace face's ascent and descent
+ * needn't sit about its capitals as the words' face's do (on some platforms' metrics they sit a pixel or two off), so
+ * on its line alone the name's capitals would be off its middle, and a card holding only its name, a bar no taller than
+ * a chip, would show them off its centre (the label-centring check); trimmed, they are centred whatever the face, and
+ * every line of the name is whole.
+ */
 /* The card's first line: its kind (or its name), and an aside at its end. */
 .pk .pk-entity-card-top {
   display: flex;
@@ -310,15 +366,17 @@
 .pk .pk-entity-card-subtitle {
   overflow-wrap: anywhere;
 }
-/*
- * Facts, chips and value lists straight in a card line up with its name and keep the card's inset below them, so a
- * chip never touches the card's edge.
- */
+/* Facts, chips and value lists straight in a card line up with its name, so a chip never touches the card's edge. */
 .pk .pk-entity-card > :is(.pk-facts:not(.pk-fields), .pk-chips, .pk-value-list) {
   margin-top: var(--projections-space-2);
   padding-inline: var(--projections-space-3);
 }
-.pk .pk-entity-card > :is(.pk-facts, .pk-chips, .pk-value-list):last-child {
+/*
+ * Whatever ends a card's body keeps the card's inset below it, as its select button keeps it above (the `card-insets`
+ * check): the kit's facts, chips or value lists, or a renderer's own content, such as a note it adds under its facts, so
+ * a card's last line never sits on its edge. A card with status ends at its footer, which keeps the gap itself.
+ */
+.pk .pk-entity-card > :last-child:not(.pk-entity-card-select, .pk-entity-card-foot) {
   margin-bottom: var(--pk-card-inset-block);
 }
 /*
@@ -332,6 +390,14 @@
   .pk-entity-card
   > .pk-relationship-list:last-child:has(> .pk-relationship:last-child > button > .pk-label > :is(div, p, ul, ol, dl, .pk-stack)) {
   margin-bottom: calc(var(--pk-card-inset-block) - var(--projections-space-1));
+}
+/* Above a status footer, which keeps the inset itself, the list gives back that step. */
+.pk
+  .pk-entity-card
+  > .pk-relationship-list:has(+ .pk-entity-card-foot):has(
+    > .pk-relationship:last-child > button > .pk-label > :is(div, p, ul, ol, dl, .pk-stack)
+  ) {
+  margin-bottom: calc(-1 * var(--projections-space-1));
 }
 /* A card with no body ends at its name: the button keeps the inset below it too. */
 .pk .pk-entity-card > .pk-entity-card-select:last-child {
@@ -352,8 +418,8 @@
  */
 /*
  * A card's content sits as far from its bottom edge as from its top (`--pk-card-inset-block`, the `card-insets` check):
- * its select button pads its top by it, and whatever ends the card keeps it below: facts, chips or a value list, or the
- * button itself in a card with no body. In a comparison the footer band ends the card, with the same gap above it.
+ * its select button pads its top by it, and whatever ends the card keeps it below: its body's last child (the kit's or a
+ * renderer's own), or the button itself in a card with no body. In a comparison the footer band ends the card, with the same gap above it.
  */
 .pk .pk-entity-card {
   --pk-card-inset-block: var(--projections-space-2);

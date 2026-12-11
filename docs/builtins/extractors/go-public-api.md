@@ -28,9 +28,9 @@ Pairing it with the [`api-compatibility`](#classify-changes-as-breaking)
 comparator file classifies each change using the Go team's `apidiff` rules.
 
 Extraction requires `--trust` (see [What it reads](#what-it-reads)). Packages
-under `internal/` and `main` packages cannot be imported, so they are excluded
-from the public API. For TypeScript use
-[`typescript-public-api`](typescript-public-api.md), for Rust use
+under `internal/`, `main` packages and directories that hold only `_test.go`
+files cannot be imported, so they are excluded from the public API. For
+TypeScript use [`typescript-public-api`](typescript-public-api.md), for Rust use
 [`rust-public-api`](rust-public-api.md), and for .NET use
 [`dotnet-public-api`](dotnet-public-api.md).
 

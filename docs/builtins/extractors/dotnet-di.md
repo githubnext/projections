@@ -80,7 +80,8 @@ project:
 
 Each `ServiceDescriptor` becomes a `service` (its type and key), a
 `registration` (its lifetime, its position among registrations for that service,
-and whether it is backed by a type, factory, or instance), and an
+and whether it is backed by a type, factory, or instance; a factory's `factory`
+names it as C# does, `Setup.Create<Order>` or `lambda in Setup.AddCore`), and an
 `implementation` (the concrete type it constructs). Constructor dependencies are
 recorded as `dependsOn` relationships from each implementation to the services
 it injects, computed using the container's own rule (the greediest public
@@ -90,7 +91,10 @@ adding a constructor parameter adds one dependency rather than changing every
 later one. `IEnumerable<T>` parameters, open generics, and `[FromKeyedServices]`
 resolve the same way the container resolves them. The snapshot is complete and
 includes host and framework registrations. Entity IDs use the assembly and full
-type name, so renaming or moving a class appears as a removal and an addition.
+type name, so renaming or moving a class appears as a removal and an addition. A
+keyed service's ID holds its key's identity, and its `key` the key as C# writes
+it: `"paypal"`, `PaymentKind.Card`, `typeof(Gateway)` or
+`Route { Name = "orders" }`.
 
 ## Options
 
@@ -179,8 +183,12 @@ containers open at a readable size near the root with pan and zoom controls.
   custom object keys fail extraction.
 - Pre-built hosts (`BuildWebHost`) cannot be intercepted—use a factory adapter
   instead. Decorators and interception proxies are not modeled.
-- Compiler-generated lambda names shift when lambdas are reordered, so prefer
-  named factory methods if diff stability matters.
+- A lambda factory is identified by the member that registers it and its
+  occurrence there for its service (`lambda in Setup.AddCore`, then
+  `lambda in Setup.AddCore #2`), never by the names its compiler makes up, so
+  recompiling unchanged code changes nothing. Inserting a lambda for the same
+  service before another in the same member still renumbers the later one;
+  prefer named factory methods where that matters.
 - Startup code runs once per revision. With minimal hosting, anything your entry
   point runs before building the host (such as opening a database connection)
   will execute during extraction.

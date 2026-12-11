@@ -114,9 +114,9 @@ Build the bundle before the tests. The checks:
   chip or tag), all the way round, and the band behind its status words share
   one change hue: never a tinted band on a neutral edge, or a stripe beside the
   edge for one.
-- `card-insets` and `extraction-status`: In one extraction (a comparison's After
-  alone), at full and phone width, each kit card's content is inset alike top
-  and bottom (within 2 px), and no status room (`data-change-footer`) shows.
+- `card-insets` and `extraction-status`: In one extraction and the diff, at full
+  and phone width, kit cards are inset alike top and bottom within 2 px (above
+  any status band), and one extraction shows no `data-change-footer`.
 - `header-counts`, `scope-hidden`: counts match the rows drawn.
 - `quiet-endpoints`: In animated mode, at both endpoints, with the default
   highlighting, no entity shows status text.
@@ -182,10 +182,10 @@ Build the bundle before the tests. The checks:
   stand on it in `color-surface-raised`.
 - `type-scale`: Text uses a font-size token (or 11 px, the floor; never
   smaller), the theme's text or monospace family, and a font-weight token.
-- `spacing`: Padding, margins and gaps are on the space scale (or a 1–2 px
-  hairline; auto margins and percentages are layout, not spacing); corner radii
-  are radius tokens, one less a 1–2 px border, or fully rounded; border widths
-  are border-width tokens.
+- `spacing`: Padding, margins and gaps between hard edges (borders, fills,
+  icons) are on the space scale or a 1–2 px hairline (auto and % are layout);
+  text has no hard edge, so spacing beside it may be any length. Radii and
+  border widths are tokens (a radius may be one less a border, or a pill).
 - `nested-accents`: Change and accent colors never nest: an element whose
   background or border (an SVG shape's fill or outline) is a change hue or the
   accent contains, or has drawn over it inside its shape, no other element

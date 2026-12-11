@@ -394,6 +394,11 @@ export const hashMinLength = 32
  */
 export const hashShownLength = 12
 
+// react/components.tsx
+
+/** How much of an SVG status line's width lies before its `x`, by its anchor: none at the start, half in the middle, all at the end. */
+export const textAnchorShare: Record<'start' | 'middle' | 'end', number> = {start: 0, middle: 0.5, end: 1}
+
 // react/diff-components.tsx
 
 /** Most characters a changed value shows by default (`ValueChange` `limit`); longer ones end in an ellipsis. */

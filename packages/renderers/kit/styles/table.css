@@ -168,6 +168,21 @@
   z-index: 6;
 }
 /*
+ * While ringed (the SDK's hover or selection ring, or keyboard focus), a row's ring is its edge. A modified row around
+ * its changed cells keeps its hue on its edge at rest (nesting.css), but under its ring that edge, which the ring's own
+ * curve doesn't follow at a frame's corner, gives way to the neutral one, so no amber shows beside the ring.
+ */
+.pk
+  .pk-table
+  > .pk-table-row.pk-region[data-change]:has([data-change]):is(
+    [data-projections-ring-hover],
+    [data-projections-ring-selected],
+    :focus-visible,
+    :has(:focus-visible)
+  ) {
+  --pk-region-edge: var(--border-emphasis);
+}
+/*
  * A fold (the Changes scope's `Fold`) is a row like the others: one cell across the table, its line the row's top line,
  * so the fold's own dotted lines give way to the table's single ones. Its words stay in view when the table scrolls.
  */

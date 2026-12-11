@@ -10,7 +10,7 @@ import {useFrameSizing, useStageCover, useStageInset, useStageInsetBottom, useSt
 import {useOpeningFloor, useStageZoom} from '../zoom.js'
 import type {LaidOutGraphProps} from './drawing.js'
 import type {FocusArea} from '../../graph-canvas/focus.js'
-import {cutCardMargin, graphPadding, pixelTolerance, strokeRoom} from '../../constants.js'
+import {cutCardMargin, graphPadding, layoutEpsilon, pixelTolerance, strokeRoom} from '../../constants.js'
 
 /**
  * The space around a fitted graph, CSS px: `graphPadding`, or across the host's `stage-inset` (`styles/graph.css`
@@ -220,7 +220,7 @@ function focusOpening({
   // fits its changes too where that keeps text at the floor, else stays at the floor; in a content-sized frame, which
   // takes the content's height at the floor, it stays there.
   const scale = Math.max(fit, request?.fit ? fitted : request || !sized ? Math.max(fitted, floor) : floor)
-  const fits = fitted >= scale * (1 - 1e-6)
+  const fits = fitted >= scale * (1 - layoutEpsilon)
   const centred: ScrollStart = ({scale: viewScale, width, height}) => ({
     left: (box.x + box.width / 2 - content.x) * viewScale + drawn.x - width / 2,
     // Centred in the room the bands leave, not the whole view.
@@ -298,7 +298,7 @@ function uncutStart(
           start - cutCardMargin - width,
         ]),
       ]
-        .filter(value => Math.abs(value - from) <= slack + 1e-6)
+        .filter(value => Math.abs(value - from) <= slack + layoutEpsilon)
         .map(value => Math.min(range[1], Math.max(range[0], value)))
       const cut = (start: number, end: number, edge: number) => start < edge - pixelTolerance && edge + pixelTolerance < end
       const cuts = (value: number) =>

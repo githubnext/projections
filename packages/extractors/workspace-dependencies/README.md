@@ -149,7 +149,7 @@ its manifest changes nothing.
 | `type` | The dependency kind. |
 | `version` | The declared range, exactly as written (`^1.2.0`, `workspace:^`, `npm:is-number@^6.0.0`); absent for pnpm's transitive relationships. |
 | `resolved` | The locked version, or the linked workspace package's version (declarations only). |
-| `alias` | The installed name, when an `npm:` alias installs a package under another name. |
+| `alias` | The installed name, when an alias installs a package under another name: `npm:<name>@<range>`, or pnpm's and Bun's `workspace:<name>@<range>`. |
 
 Identities never contain versions, so an upgrade changes data rather than
 identity and compares as a modification. When a name is installed at several
@@ -158,7 +158,17 @@ line the versions unify within (`@3`, `@6`, `@0.4`, `@0.0.3`), or the full
 version if two share a line; an upgrade within a line is still one modified
 package. An `npm:` alias points at the real package
 (`"number-check": "npm:is-number@^6"` targets `package:is-number`). A
-`workspace:` dependency must name a workspace package.
+`workspace:` dependency must name a workspace package. pnpm and Bun also accept
+a **workspace alias**, `workspace:<name>@<range>`, which installs the workspace
+package `<name>` under the dependency's key: `"app": "workspace:@scope/app@*"`
+points at the member named `@scope/app`, with `alias: "app"`. It is split as
+pnpm splits it: the name, scoped or not, runs to the first `@` after its first
+character, and the range after it may be `*`, `^`, `~`, empty, a version or a
+range. Without the `@<range>` it is no alias (`"app": "workspace:@scope/app"` is
+an error in pnpm and Bun too), and neither is a path (`workspace:../app`). Yarn
+and npm refuse workspace aliases, so with them the dependency's key must name a
+workspace package. A workspace alias naming no workspace package is an error
+that names the missing package and says why.
 
 A workspace package is identified by its place in the workspace, never its name:
 the root is `workspace-root` and each member `workspace:./<path>`, its directory
@@ -195,5 +205,8 @@ Berry), and every dependency kind — with the lockfile written by npm 11, pnpm
 apart from the documented Yarn differences. It also prepends a pnpm 11 boot
 document to the pnpm lockfile, and `tests/fixtures/pnpm-catalog` holds a
 synthetic two-document pnpm 12 lockfile with `catalog:` specifiers and registry
-revisions. Regenerate the golden files with
+revisions. `tests/fixtures/{pnpm,bun}-workspace-alias` hold one workspace with
+every workspace alias form in every dependency kind, locked by pnpm 11 and Bun
+1.4; the tests read each with its lockfile and without it. Regenerate the golden
+files with
 `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-workspace-dependencies`.

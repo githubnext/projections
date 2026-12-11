@@ -1,7 +1,7 @@
 // Lines drawn along one another in different colors: the one painted under is hidden (probe call `lines`).
 import type {HiddenLine} from '../types.js'
 import {canvasContext, describe, effectiveOpacity} from './paint.js'
-import {lineColorsApart, hiddenLineLongest} from '../constants.js'
+import {lineColorsApart, hiddenLineLongest, channelMax, faintLineOpacity, lineCell, rgbChannels} from '../constants.js'
 
 /** A color as 8-bit RGB, composited with its alpha over nothing. */
 function rgb(color: string): [number, number, number, number] | undefined {
@@ -12,7 +12,7 @@ function rgb(color: string): [number, number, number, number] | undefined {
   context.fillStyle = color
   context.fillRect(0, 0, 1, 1)
   const [r = 0, g = 0, b = 0, a = 0] = context.getImageData(0, 0, 1, 1).data
-  return [r, g, b, a / 255]
+  return [r, g, b, a / channelMax]
 }
 
 /** Each line's points every CSS px, in the page's coordinates, and its stroke's width there. */
@@ -33,7 +33,7 @@ function sampled(line: SVGGeometryElement, width: number): {points: {x: number; 
 function cells(points: readonly {x: number; y: number}[]): Map<string, {x: number; y: number}[]> {
   const grid = new Map<string, {x: number; y: number}[]>()
   for (const point of points) {
-    const key = `${Math.floor(point.x / 4)},${Math.floor(point.y / 4)}`
+    const key = `${Math.floor(point.x / lineCell)},${Math.floor(point.y / lineCell)}`
     grid.set(key, [...(grid.get(key) ?? []), point])
   }
   return grid
@@ -42,7 +42,7 @@ function cells(points: readonly {x: number; y: number}[]): Map<string, {x: numbe
 /** How near a point comes to a line's points (within a cell of it; Infinity past that). */
 function nearest(grid: ReadonlyMap<string, {x: number; y: number}[]>, {x, y}: {x: number; y: number}): number {
   let best = Infinity
-  const [cx, cy] = [Math.floor(x / 4), Math.floor(y / 4)]
+  const [cx, cy] = [Math.floor(x / lineCell), Math.floor(y / lineCell)]
   for (let dx = -1; dx <= 1; dx++) {
     for (let dy = -1; dy <= 1; dy++) {
       for (const point of grid.get(`${cx + dx},${cy + dy}`) ?? []) best = Math.min(best, Math.hypot(point.x - x, point.y - y))
@@ -63,7 +63,7 @@ export function hiddenLines(root: Element = document.body): HiddenLine[] {
     const style = getComputedStyle(element)
     const color = rgb(style.stroke)
     const opacity = effectiveOpacity(element) * Number(style.strokeOpacity || 1) * (color?.[3] ?? 0)
-    if (!color || style.visibility === 'hidden' || opacity < 0.2 || Number.parseFloat(style.strokeWidth) <= 0) return []
+    if (!color || style.visibility === 'hidden' || opacity < faintLineOpacity || Number.parseFloat(style.strokeWidth) <= 0) return []
     const {points, width} = sampled(element, Number.parseFloat(style.strokeWidth))
     // Named by its drawn part where it has one (a rewired relationship's old and new routes share its entity).
     const owner = element.closest('[data-edge-key], [data-entity-id]') ?? element
@@ -75,7 +75,7 @@ export function hiddenLines(root: Element = document.body): HiddenLine[] {
     for (const b of lines.slice(index + 1)) {
       if (
         a.element === b.element ||
-        Math.max(...a.color.slice(0, 3).map((value, channel) => Math.abs(value - (b.color[channel] ?? 0)))) <= lineColorsApart
+        Math.max(...a.color.slice(0, rgbChannels).map((value, channel) => Math.abs(value - (b.color[channel] ?? 0)))) <= lineColorsApart
       ) {
         continue
       }

@@ -3,19 +3,19 @@ import type {OffCentreLabel} from '../types.js'
 import {colorAlpha, describe, effectiveOpacity, px, visuallyHidden} from './paint.js'
 import {fontMetrics} from './font-metrics.js'
 import {inTrimmedBox, trimmedBox} from './trimmed-labels.js'
-import {centredLabelTallest, labelTolerance} from '../constants.js'
+import {centredLabelTallest, labelTolerance, cssSlop, faintAlpha, pixelPrecision, stretchedLines, tintAlpha} from '../constants.js'
 export {labelTolerance} from '../constants.js'
 
 /** Whether an HTML element paints a surface its text sits on: a background, or edges above and below it. */
 function paintsSurface(element: HTMLElement): boolean {
   const style = getComputedStyle(element)
   if (style.display === 'inline' || style.display === 'contents') return false
-  if (colorAlpha(style.backgroundColor) > 0.05 || style.backgroundImage !== 'none') return true
+  if (colorAlpha(style.backgroundColor) > tintAlpha || style.backgroundImage !== 'none') return true
   return (['top', 'bottom'] as const).every(
     side =>
       style.getPropertyValue(`border-${side}-style`) !== 'none' &&
       px(style.getPropertyValue(`border-${side}-width`)) > 0 &&
-      colorAlpha(style.getPropertyValue(`border-${side}-color`)) > 0.05,
+      colorAlpha(style.getPropertyValue(`border-${side}-color`)) > tintAlpha,
   )
 }
 
@@ -72,7 +72,7 @@ function stretched(surface: HTMLElement, line: Line): boolean {
   const self = getComputedStyle(surface).alignSelf
   const align = self === 'auto' ? row.alignItems : self
   const lineHeight = px(getComputedStyle(surface).lineHeight) || (line.baseline - line.capTop) * 2
-  return (align === 'stretch' || align === 'normal') && surface.offsetHeight > 1.5 * lineHeight
+  return (align === 'stretch' || align === 'normal') && surface.offsetHeight > stretchedLines * lineHeight
 }
 
 export interface Line {
@@ -121,8 +121,8 @@ function merged(known: Line | undefined, line: Line): Line {
   if (!known) return line
   const tops = [...known.tops, ...line.tops]
   const trimmed = known.trimmed === true || line.trimmed === true
-  if (line.size > known.size + 0.01) return {...line, tops, trimmed}
-  if (known.size > line.size + 0.01) return {...known, tops, trimmed}
+  if (line.size > known.size + cssSlop) return {...line, tops, trimmed}
+  if (known.size > line.size + cssSlop) return {...known, tops, trimmed}
   return {capTop: Math.min(known.capTop, line.capTop), baseline: Math.max(known.baseline, line.baseline), size: known.size, tops, trimmed}
 }
 
@@ -140,7 +140,7 @@ export function offCentreLabels(root: Element = document.body): OffCentreLabel[]
     if (!(node instanceof Text) || !node.data.trim() || !(parent instanceof HTMLElement)) continue
     if (parent.closest('svg, script, style, [data-projections-host-overlay]')) continue
     const style = getComputedStyle(parent)
-    if (style.visibility === 'hidden' || visuallyHidden(parent, style) || effectiveOpacity(parent) <= 0.01) continue
+    if (style.visibility === 'hidden' || visuallyHidden(parent, style) || effectiveOpacity(parent) <= faintAlpha) continue
     const surface = surfaceOf(parent, root)
     const scale = surface ? drawnScale(surface) : 1
     const line = surface && capitals(node, style, scale)
@@ -164,8 +164,8 @@ export function offCentreLabels(root: Element = document.body): OffCentreLabel[]
     if (Math.abs(above - below) > labelTolerance) {
       found.push({
         element: describe(surface),
-        above: Math.round(above * 100) / 100,
-        below: Math.round(below * 100) / 100,
+        above: Math.round(above * pixelPrecision) / pixelPrecision,
+        below: Math.round(below * pixelPrecision) / pixelPrecision,
         trimmed: Boolean(line.trimmed),
       })
     }

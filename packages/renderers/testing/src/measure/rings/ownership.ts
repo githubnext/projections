@@ -2,11 +2,12 @@
 import {describe} from '../paint.js'
 import {edgeOf, edged, type EdgeInfo} from './edges.js'
 import {format} from './units.js'
+import {ancestorSteps, concentricGap, cornerSides, innerEdgeLeast, pixelSlop, scannedChildren, wrappedCard} from '../../constants.js'
 
 /** Where an HTML unit's visible edge is not its own: the element to mark instead, or what to change. */
 export function ownershipFailures(unit: Element, rest: EdgeInfo, name: string): string[] {
   const failures: string[] = []
-  const tolerance = 0.5
+  const tolerance = pixelSlop
   if (rest.outside > tolerance) {
     failures.push(
       `${name} draws its edge ${format(rest.outside)} outside its box (a spread box-shadow or an outline with a positive offset), where its ring can't cover it: draw the edge as a border, or as an outline with outline-offset equal to minus its width`,
@@ -20,7 +21,13 @@ export function ownershipFailures(unit: Element, rest: EdgeInfo, name: string): 
       // A card the wrapper holds: nearly its whole width and most of its height, with an edge of its own.
       const width = info.box.right - info.box.left,
         height = info.box.bottom - info.box.top
-      if (width < (box.right - box.left) * 0.85 || height < (box.bottom - box.top) * 0.6 || !(info.inside || info.outside > 0)) continue
+      if (
+        width < (box.right - box.left) * wrappedCard.width ||
+        height < (box.bottom - box.top) * wrappedCard.height ||
+        !(info.inside || info.outside > 0)
+      ) {
+        continue
+      }
       const gaps = [info.box.top - box.top, box.right - info.box.right, box.bottom - info.box.bottom, info.box.left - box.left]
       if (gaps.every(gap => gap < tolerance)) break
       failures.push(
@@ -34,7 +41,7 @@ export function ownershipFailures(unit: Element, rest: EdgeInfo, name: string): 
   const box = rest.box
   for (
     let cursor = unit.parentElement, steps = 0;
-    cursor && cursor !== document.body && steps < 8;
+    cursor && cursor !== document.body && steps < ancestorSteps;
     cursor = cursor.parentElement, steps++
   ) {
     const ancestor = edgeOf(cursor)
@@ -48,7 +55,7 @@ export function ownershipFailures(unit: Element, rest: EdgeInfo, name: string): 
     if (gaps.some(gap => gap < -tolerance)) break
     const flush = gaps.map(gap => gap <= tolerance)
     if (!flush.some(Boolean)) {
-      if (gaps.every(gap => gap <= 8)) {
+      if (gaps.every(gap => gap <= concentricGap)) {
         failures.push(
           `${name} sits ${format(Math.min(...gaps))} inside the edge of ${describe(cursor)}: two concentric edges around its ring. Make ${describe(cursor)} the unit (data-projections-unit), or let ${name} fill it`,
         )
@@ -61,14 +68,8 @@ export function ownershipFailures(unit: Element, rest: EdgeInfo, name: string): 
       ancestor.box.bottom - ancestor.padding.bottom,
       ancestor.padding.left - ancestor.box.left,
     ]
-    const pairs: [number, number][] = [
-      [0, 3],
-      [0, 1],
-      [2, 1],
-      [2, 3],
-    ]
     ;['top-left', 'top-right', 'bottom-right', 'bottom-left'].forEach((corner, index) => {
-      const [a, b] = pairs[index]!
+      const [a, b] = cornerSides[index]!
       if (!flush[a] || !flush[b]) return
       const outer = ancestor.box.radii[index]!
       const inner: [number, number] = [Math.max(0, outer[0] - borders[b]!), Math.max(0, outer[1] - borders[a]!)]
@@ -82,11 +83,11 @@ export function ownershipFailures(unit: Element, rest: EdgeInfo, name: string): 
     break
   }
   // An edge inside it, a few pixels in all round: a second edge inside the ring.
-  for (const child of [...unit.querySelectorAll('*')].slice(0, 300)) {
+  for (const child of [...unit.querySelectorAll('*')].slice(0, scannedChildren.edge)) {
     const info = edgeOf(child)
     if (!info.inside) continue
     const gaps = [info.box.top - box.top, box.right - info.box.right, box.bottom - info.box.bottom, info.box.left - box.left]
-    if (gaps.every(gap => gap > 3 + tolerance && gap <= 8)) {
+    if (gaps.every(gap => gap > innerEdgeLeast + tolerance && gap <= concentricGap)) {
       failures.push(
         `${describe(child)} draws an edge ${format(Math.min(...gaps))} inside ${name}: a second edge inside its ring; make it the unit, or drop its edge`,
       )

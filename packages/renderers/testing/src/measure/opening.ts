@@ -1,7 +1,7 @@
 // How a zoomable canvas opens: fitted, or at the readable text floor.
 import type {OpeningCanvas, OpeningMeasurement} from '../types.js'
 import {visuallyHidden, effectiveOpacity, visible, describe} from './paint.js'
-import {openingListed} from '../constants.js'
+import {openingListed, faintAlpha, pixelPrecision, tenthPrecision} from '../constants.js'
 
 /**
  * The zoomable canvases the renderer draws (scroll containers marked `data-zoom`), as they are now: for each, whether
@@ -11,7 +11,7 @@ import {openingListed} from '../constants.js'
  * subject holds: lines, which may cross an edge of the view, unlike the cards they join.
  */
 export function opening(root: Element = document.body, relationships: readonly string[] = []): OpeningMeasurement {
-  const round = (value: number) => Math.round(value * 10) / 10
+  const round = (value: number) => Math.round(value * tenthPrecision) / tenthPrecision
   const canvases = [...root.querySelectorAll<HTMLElement>('[data-zoom]')]
     .filter(element => visible(element) && element.clientWidth > 0 && element.clientHeight > 0)
     .map((element): OpeningCanvas => {
@@ -99,7 +99,7 @@ function contentStart(drawn: Element[], area: OpeningCanvas['area'], relationshi
   }
   return {
     element: describe(first.entity),
-    corner: [Math.round(first.rect.left * 10) / 10, Math.round(top * 10) / 10],
+    corner: [Math.round(first.rect.left * tenthPrecision) / tenthPrecision, Math.round(top * tenthPrecision) / tenthPrecision],
     inView: openingCorner(),
   }
 }
@@ -152,7 +152,7 @@ function smallestText(root: Element): number | null {
     const element = node.parentElement
     if (!element || !node.textContent?.trim() || !element.getClientRects().length) continue
     const style = getComputedStyle(element)
-    if (style.visibility === 'hidden' || visuallyHidden(element, style) || effectiveOpacity(element) <= 0.01) continue
+    if (style.visibility === 'hidden' || visuallyHidden(element, style) || effectiveOpacity(element) <= faintAlpha) continue
     let scale = 1
     const view = element.ownerDocument.defaultView!
     if (element instanceof view.SVGElement) {
@@ -178,5 +178,5 @@ function smallestText(root: Element): number | null {
     const size = Number.parseFloat(style.fontSize) * scale
     if (size > 0) smallest = Math.min(smallest, size)
   }
-  return Number.isFinite(smallest) ? Math.round(smallest * 100) / 100 : null
+  return Number.isFinite(smallest) ? Math.round(smallest * pixelPrecision) / pixelPrecision : null
 }

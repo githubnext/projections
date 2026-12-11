@@ -1,5 +1,6 @@
 // Controls that select an item and still take keyboard focus.
 import {describe, visible} from './paint.js'
+import {hoverListed, hoverTargets, quotedText} from '../constants.js'
 
 const candidates = '[aria-pressed], [data-projections-select], button[data-entity-id], [role="button"][data-entity-id]'
 
@@ -21,7 +22,7 @@ export function focusableSelectControls(): string[] {
     )
     .map(element => {
       const name = element.getAttribute('aria-label') ?? element.textContent.trim().replaceAll(/\s+/gu, ' ')
-      return `${describe(element)}${name ? ` "${name.slice(0, 60)}"` : ''}`
+      return `${describe(element)}${name ? ` "${name.slice(0, quotedText)}"` : ''}`
     })
 }
 
@@ -143,7 +144,7 @@ function pointerTargets(unit: Element, max: number): Element[] {
  * ancestors through an attribute, so it runs in any browser without moving the mouse. In a view where nothing can be
  * selected, there should be none.
  */
-export function hoverPaint(max = 40, targets = 8): string[] {
+export function hoverPaint(max = hoverListed, targets = hoverTargets): string[] {
   const style = document.createElement('style')
   // Without transitions, so the hovered paint is read at once rather than partway there.
   style.textContent = '*, *::before, *::after { transition: none !important; }'

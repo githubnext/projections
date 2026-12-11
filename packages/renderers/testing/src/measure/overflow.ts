@@ -3,6 +3,7 @@
 import type {OverflowMeasurement} from '../types.js'
 import {visuallyHidden, visible, describe} from './paint.js'
 import {cutText} from './text-bounds.js'
+import {limit, offendersListed, quotedWords} from '../constants.js'
 
 /** The smallest font size an element's text is set in: of each element holding a run of its text, itself included. */
 function textSize(element: HTMLElement): number {
@@ -27,7 +28,7 @@ export function horizontalOverflow(): OverflowMeasurement {
     return false
   }
   for (const element of document.body.querySelectorAll('*')) {
-    if (offenders.length >= 5) break
+    if (offenders.length >= offendersListed) break
     if (offenders.some(offender => offender.contains(element))) continue
     const box = element.getBoundingClientRect()
     if (box.right > width + 1 && box.width > 0 && !clipped(element) && visible(element)) offenders.push(element)
@@ -48,7 +49,7 @@ export function horizontalOverflow(): OverflowMeasurement {
 export function clippedContent(root: Element = document.body): string[] {
   const found: string[] = cutText(root)
   for (const element of root.querySelectorAll('*')) {
-    if (found.length >= 10) break
+    if (found.length >= limit) break
     if (!(element instanceof HTMLElement) || !visible(element)) continue
     const style = getComputedStyle(element)
     if (visuallyHidden(element, style)) continue
@@ -62,7 +63,7 @@ export function clippedContent(root: Element = document.body): string[] {
     if (size > 0 && element.textContent.trim() !== '' && element.clientHeight * 2 < size) {
       // Whatever else was said of its glyphs, they are hidden whole.
       const said = found.findIndex(text => text.startsWith(describe(element)))
-      const words = `${describe(element)} hides its text "${element.textContent.trim().slice(0, 40)}": it shows ${element.clientWidth}×${element.clientHeight}px for text ${Math.round(size)}px tall`
+      const words = `${describe(element)} hides its text "${element.textContent.trim().slice(0, quotedWords)}": it shows ${element.clientWidth}×${element.clientHeight}px for text ${Math.round(size)}px tall`
       if (said >= 0) found[said] = words
       else found.push(words)
       continue

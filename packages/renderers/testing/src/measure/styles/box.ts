@@ -1,6 +1,7 @@
 // An HTML element's box as the spacing check sees it: border widths, spacing and corner radii.
 import {px} from '../paint.js'
 import type {HardEdges} from './edges.js'
+import {layoutUnitsPerPx, pixelSlop} from '../../constants.js'
 
 const sides = ['top', 'right', 'bottom', 'left'] as const
 const corners = ['top-left', 'top-right', 'bottom-right', 'bottom-left'] as const
@@ -50,10 +51,10 @@ export function spacingOf(element: Element, style: CSSStyleDeclaration, box: DOM
   // padded to centre its text in that: the padding is the font's, and only the inset is spacing.
   const lineHeight = px(style.lineHeight)
   const least = labelFloor(style)
-  const trimmed = style.getPropertyValue('text-box-trim') === 'trim-both' && lineHeight > 0 && least >= lineHeight - 1 / 64
+  const trimmed = style.getPropertyValue('text-box-trim') === 'trim-both' && lineHeight > 0 && least >= lineHeight - 1 / layoutUnitsPerPx
   if (trimmed) {
     // Its line box is rounded up to a whole pixel.
-    const inset = Math.round(((least - Math.ceil(lineHeight - 1 / 64)) / 2) * 64) / 64
+    const inset = Math.round(((least - Math.ceil(lineHeight - 1 / layoutUnitsPerPx)) / 2) * layoutUnitsPerPx) / layoutUnitsPerPx
     for (const side of ['top', 'bottom'] as const) if (spacing[`padding-${side}`] !== undefined) spacing[`padding-${side}`] = inset
   }
   // Text has no hard edge: only a trimmed label's inset, which makes the pill or band around it whole, is held.
@@ -91,7 +92,7 @@ export function radiiOf(style: CSSStyleDeclaration, box: DOMRect): Record<string
       continue
     }
     const radius = px(value)
-    radii[corner] = radius >= Math.min(box.width, box.height) / 2 - 0.5 ? 'pill' : radius
+    radii[corner] = radius >= Math.min(box.width, box.height) / 2 - pixelSlop ? 'pill' : radius
   }
   return radii
 }

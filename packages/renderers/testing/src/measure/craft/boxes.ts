@@ -2,7 +2,7 @@
 import {familyOf, type familyHues} from '../accents/hues.js'
 import {colorAlpha, describe, px} from '../paint.js'
 import {changeMark, shown} from './shared.js'
-import {touchingGap, facingOverlap} from '../../constants.js'
+import {touchingGap, facingOverlap, faintAlpha, pillLines, pillWidthShare, tenthPrecision} from '../../constants.js'
 
 /** What isn't a value box although it may look like one: table cells and controls (what they hold still counts). */
 const notAValue = 'td, th, [role="cell"], [role="gridcell"], [role="columnheader"], [role="rowheader"], input, select, textarea'
@@ -19,10 +19,10 @@ export function frameOf(element: HTMLElement, style: CSSStyleDeclaration): 'bord
     side =>
       px(style.getPropertyValue(`border-${side}-width`)) > 0 &&
       style.getPropertyValue(`border-${side}-style`) !== 'none' &&
-      colorAlpha(style.getPropertyValue(`border-${side}-color`)) > 0.01,
+      colorAlpha(style.getPropertyValue(`border-${side}-color`)) > faintAlpha,
   )
   if (edged) return 'bordered'
-  if (colorAlpha(style.backgroundColor) > 0.01 && px(style.borderTopLeftRadius) > 0) {
+  if (colorAlpha(style.backgroundColor) > faintAlpha && px(style.borderTopLeftRadius) > 0) {
     const parent = element.parentElement
     const behind = parent ? getComputedStyle(parent).backgroundColor : ''
     if (style.backgroundColor !== behind) return 'filled'
@@ -51,7 +51,7 @@ export function boxesIn(unit: Element, hues: ReturnType<typeof familyHues>): Box
     const style = getComputedStyle(element)
     const rect = element.getBoundingClientRect()
     // A pill is about a line tall (a line and its padding) and narrower than the unit; a row or a panel is neither.
-    if (rect.height > px(style.fontSize) * 2.6 || rect.width >= width * 0.9) continue
+    if (rect.height > px(style.fontSize) * pillLines || rect.width >= width * pillWidthShare) continue
     const frame = frameOf(element, style)
     if (!frame) continue
     const hued = frame === 'filled' && changeHue(familyOf(style.backgroundColor, hues))
@@ -95,7 +95,7 @@ export function touching(boxes: readonly Box[]): {a: string; b: string; gap: num
       }
       const gap = facingGap()
       if (gap < touchingGap) {
-        pairs.push({a: describe(first.element), b: describe(second.element), gap: Math.round(gap * 10) / 10})
+        pairs.push({a: describe(first.element), b: describe(second.element), gap: Math.round(gap * tenthPrecision) / tenthPrecision})
       }
     }
   }
@@ -113,7 +113,7 @@ export function edgeTouching(unit: Element, boxes: readonly Box[]): {box: string
   // The rectangles are drawn, scaled with any zoomed or fitted canvas around the unit; its computed lengths aren't.
   const scale = unit.offsetWidth > 0 ? rect.width / unit.offsetWidth : 1
   const length = (value: string) => px(value) * scale
-  if (!frameOf(unit, style) || rect.height <= length(style.fontSize) * 2.6) return []
+  if (!frameOf(unit, style) || rect.height <= length(style.fontSize) * pillLines) return []
   const inside = {
     top: rect.top + length(style.borderTopWidth),
     right: rect.right - length(style.borderRightWidth),
@@ -132,7 +132,9 @@ export function edgeTouching(unit: Element, boxes: readonly Box[]): {box: string
       left: box.left - inside.left,
     }
     const nearest = Object.entries(gaps).toSorted((a, b) => a[1] - b[1])[0]
-    if (nearest && nearest[1] < touchingGap) found.push({box: describe(element), side: nearest[0], gap: Math.round(nearest[1] * 10) / 10})
+    if (nearest && nearest[1] < touchingGap) {
+      found.push({box: describe(element), side: nearest[0], gap: Math.round(nearest[1] * tenthPrecision) / tenthPrecision})
+    }
   }
   return found
 }

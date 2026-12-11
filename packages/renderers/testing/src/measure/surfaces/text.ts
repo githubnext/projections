@@ -1,12 +1,12 @@
 // Surfaces text sits on, for the `unchecked-surfaces` check (probe call `surfaces`): which element paints the surface
 // under a run of text, and whether it is a band across its unit.
 import {colorAlpha, px} from '../paint.js'
-import {bandReach} from '../../constants.js'
+import {bandReach, tintAlpha} from '../../constants.js'
 
 /** Whether an HTML element is a box painting a background. */
 function paintsBackground(style: CSSStyleDeclaration): boolean {
   if (style.display === 'inline' || style.display === 'contents') return false
-  return colorAlpha(style.backgroundColor) > 0.05 || style.backgroundImage !== 'none'
+  return colorAlpha(style.backgroundColor) > tintAlpha || style.backgroundImage !== 'none'
 }
 
 /** Whether an HTML element paints a surface its text sits on: a background, or an edge above or below it. */
@@ -18,7 +18,7 @@ function paintsSurface(element: HTMLElement): boolean {
     side =>
       style.getPropertyValue(`border-${side}-style`) !== 'none' &&
       px(style.getPropertyValue(`border-${side}-width`)) > 0 &&
-      colorAlpha(style.getPropertyValue(`border-${side}-color`)) > 0.05,
+      colorAlpha(style.getPropertyValue(`border-${side}-color`)) > tintAlpha,
   )
 }
 

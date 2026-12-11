@@ -1,5 +1,6 @@
 // Keyboard focus on an entity: it shows, and stays inside its item.
 import {settle} from './interaction.js'
+import {pixelSlop} from '../constants.js'
 
 /**
  * Keyboard focus on an entity (the entity element if it is focusable,
@@ -68,10 +69,10 @@ export async function focusFailures(id: string): Promise<string[]> {
       const box = target.getBoundingClientRect(),
         outer = unit.getBoundingClientRect()
       if (
-        box.left - grow < outer.left - 0.5 ||
-        box.top - grow < outer.top - 0.5 ||
-        box.right + grow > outer.right + 0.5 ||
-        box.bottom + grow > outer.bottom + 0.5
+        box.left - grow < outer.left - pixelSlop ||
+        box.top - grow < outer.top - pixelSlop ||
+        box.right + grow > outer.right + pixelSlop ||
+        box.bottom + grow > outer.bottom + pixelSlop
       ) {
         failures.push(
           `the focus ring of ${id} extends outside its item (the nearest data-projections-unit element around the focused element, or the outermost entity element); the SDK rings the item: draw no outline of your own`,

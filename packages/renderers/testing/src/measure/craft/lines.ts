@@ -1,6 +1,7 @@
 // Lines that add a decorative color to another emphasis (probe call `craft`).
 import {familyOf, type familyHues} from '../accents/hues.js'
 import {changeMark, shown} from './shared.js'
+import {boldWeight, channelMax, huedSpread, lineBandDivisor, mixedTreatments, quotedLine} from '../../constants.js'
 
 /** The nearest ancestor that lays text out in lines of its own: not an inline box. */
 function lineContainer(element: Element): Element {
@@ -39,7 +40,7 @@ export function mixedLines(unit: Element, hues: ReturnType<typeof familyHues>): 
     const categorical = !!parent.closest('[data-projections-category]')
     const emphases = [
       ...(monospace.test(style.fontFamily) ? ['code'] : []),
-      ...(Number(style.fontWeight) >= 600 ? ['bold'] : []),
+      ...(Number(style.fontWeight) >= boldWeight ? ['bold'] : []),
       ...(!categorical && (family === 'accent' || huedText(style.color)) ? ['color'] : []),
     ]
     const range = document.createRange()
@@ -47,7 +48,7 @@ export function mixedLines(unit: Element, hues: ReturnType<typeof familyHues>): 
     for (const rect of range.getClientRects()) {
       if (rect.width <= 0) continue
       const block = lines.get(container) ?? new Map<number, {texts: string[]; emphases: Set<string>}>()
-      const middle = Math.round((rect.top + rect.bottom) / 4)
+      const middle = Math.round((rect.top + rect.bottom) / lineBandDivisor)
       const line = block.get(middle) ?? {texts: [], emphases: new Set()}
       line.texts.push(text)
       for (const emphasis of emphases) line.emphases.add(emphasis)
@@ -57,14 +58,16 @@ export function mixedLines(unit: Element, hues: ReturnType<typeof familyHues>): 
   }
   return [...lines.values()]
     .flatMap(block => [...block.values()])
-    .filter(line => (line.emphases.has('color') && line.emphases.size >= 2) || line.emphases.size >= 3)
-    .map(line => ({line: line.texts.join(' ').slice(0, 80), treatments: [...line.emphases]}))
+    .filter(
+      line => (line.emphases.has('color') && line.emphases.size >= mixedTreatments.withColor) || line.emphases.size >= mixedTreatments.any,
+    )
+    .map(line => ({line: line.texts.join(' ').slice(0, quotedLine), treatments: [...line.emphases]}))
 }
 
 /** Whether a computed color (`rgb()`, or `color(srgb …)` from 0 to 1) is a hue rather than a neutral. */
 function huedText(color: string): boolean {
-  const scale = color.startsWith('color(') ? 255 : 1
+  const scale = color.startsWith('color(') ? channelMax : 1
   const values = (color.match(/[\d.]+/gu) ?? []).map(Number).filter(value => !Number.isNaN(value))
   const [r = 0, g = 0, b = 0] = values.map(value => value * scale)
-  return Math.max(r, g, b) - Math.min(r, g, b) >= 24
+  return Math.max(r, g, b) - Math.min(r, g, b) >= huedSpread
 }

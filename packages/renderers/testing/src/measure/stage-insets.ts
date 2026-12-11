@@ -1,7 +1,7 @@
 // How evenly the cards, panels and tables on a renderer's stage sit in its frame.
 import type {StageInsetsMeasurement} from '../types.js'
 import {colorAlpha, describe, normalizeColors, px, visible, visuallyHidden} from './paint.js'
-import {gridTrackSlack} from '../constants.js'
+import {gridTrackSlack, faintAlpha, solidFillAlpha, tenthPrecision} from '../constants.js'
 
 /** A card's edge: a visible border on all four sides, or a filled surface that isn't the stage. */
 function isCard(element: Element, style: CSSStyleDeclaration, stage: string): boolean {
@@ -11,11 +11,11 @@ function isCard(element: Element, style: CSSStyleDeclaration, stage: string): bo
     side =>
       px(style.getPropertyValue(`border-${side.toLowerCase()}-width`)) > 0 &&
       style.getPropertyValue(`border-${side.toLowerCase()}-style`) !== 'none' &&
-      colorAlpha(normalizeColors(style.getPropertyValue(`border-${side.toLowerCase()}-color`))) > 0.01,
+      colorAlpha(normalizeColors(style.getPropertyValue(`border-${side.toLowerCase()}-color`))) > faintAlpha,
   )
   if (bordered) return true
   const fill = normalizeColors(style.backgroundColor)
-  return colorAlpha(fill) > 0.5 && fill !== stage
+  return colorAlpha(fill) > solidFillAlpha && fill !== stage
 }
 
 /**
@@ -90,7 +90,7 @@ export function stageInsets(): StageInsetsMeasurement {
     bottom = Math.max(...boxes.map(box => box.bottom))
   const root = [...document.body.children].find(child => child.contains(cards[0]!)) ?? document.body
   const end = root.getBoundingClientRect().bottom
-  const round = (value: number) => Math.round(value * 10) / 10
+  const round = (value: number) => Math.round(value * tenthPrecision) / tenthPrecision
   const overlaid = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--projections-stage-inset-top'))
   return {
     cards: cards.length,

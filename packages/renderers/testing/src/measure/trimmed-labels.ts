@@ -2,6 +2,7 @@
 import type {Line} from './labels.js'
 import {fontMetrics} from './font-metrics.js'
 import {px} from './paint.js'
+import {cssSlop} from '../constants.js'
 
 /** The nearest box around `element`, up to `surface`, that trims its text to its capitals and baseline (`text-box`). */
 export function trimmedBox(element: HTMLElement, surface: HTMLElement): HTMLElement | undefined {
@@ -22,6 +23,6 @@ export function inTrimmedBox(line: Line, box: HTMLElement | undefined, scale: nu
   if (!box) return line
   const style = getComputedStyle(box)
   const size = px(style.fontSize)
-  if (size <= line.size + 0.01) return {...line, trimmed: true}
+  if (size <= line.size + cssSlop) return {...line, trimmed: true}
   return {...line, capTop: line.baseline - fontMetrics(style).cap * scale, size, trimmed: true}
 }

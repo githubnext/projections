@@ -364,3 +364,108 @@ export const openingListed = 5
 export const wholePixelSlop = 0.02
 /** Children smaller than this, CSS px, are too small to tell whether they are centred. */
 export const smallestCentred = 4
+
+// Shared by measures
+
+/** Lengths a measure reports to a check are rounded to tenths of a CSS px. */
+export const tenthPrecision = 10
+/** Opacities a measure reports are rounded to hundredths. */
+export const opacityPrecision = 100
+/** A fill or border fainter than this is a wash, not a surface or a label's edge. */
+export const tintAlpha = 0.05
+/** Characters of an element's words, and of a line of text, a measure quotes. */
+export const quotedWords = 40
+export const quotedLine = 80
+/** The most findings of one kind a measure lists. */
+export const listedFindings = 20
+/** Font weights: normal (CSS's default), and the least that reads as bold. */
+export const normalWeight = 400
+export const boldWeight = 600
+/** A color's red, green and blue channels, before its alpha. */
+export const rgbChannels = 3
+/** Blink lays out in sixty-fourths of a CSS px: lengths within one of a whole pixel are it. */
+export const layoutUnitsPerPx = 64
+
+// measure/craft.ts and measure/craft/*
+
+/** A selectable box counts as half a chip toward a unit's density. */
+export const selectableBoxWeight = 0.5
+/** The chips a dense unit's failure names as examples. */
+export const craftExamples = 3
+/** A pill is at most this many of its font size tall, and narrower than this share of its unit. */
+export const pillLines = 2.6
+export const pillWidthShare = 0.9
+/** Text runs are grouped into lines by their middle, in 2 px bands: the sum of top and bottom over this. */
+export const lineBandDivisor = 4
+/** A line mixes treatments with color and one more, or with any three. */
+export const mixedTreatments = {withColor: 2, any: 3}
+/** Text whose channels spread this far apart (of 255) is a hue, not a neutral. */
+export const huedSpread = 24
+
+// measure/growing.ts
+
+/** The most elements a growing mark's shifts list. */
+export const growingListed = 12
+
+// measure/hidden-lines.ts
+
+/** A line fainter than this opacity is too faint to hide another. */
+export const faintLineOpacity = 0.2
+/** The side, CSS px, of the cells a line's points are found by. */
+export const lineCell = 4
+
+// measure/interaction.ts
+
+/** The background is probed on a grid of this many divisions each way, inside the view's edges. */
+export const backgroundGrid = 16
+
+// measure/labels.ts
+
+/** A surface taller than this many lines is stretched by its row, not sized to its text. */
+export const stretchedLines = 1.5
+
+// measure/overflow.ts
+
+/** The most elements overflowing the page a measure lists. */
+export const offendersListed = 5
+
+// measure/rings/*
+
+/** The most descendants a ring measure looks through for content over its ring, and for an edge inside it. */
+export const scannedChildren = {ring: 400, edge: 300}
+/** Content this near the unit's edge, CSS px (just inside a 1 px border), hides the ring there. */
+export const ringBorderGap = 1.5
+/** A child at least this share of a wrapper's width and height, with an edge of its own, is the card it holds. */
+export const wrappedCard = {width: 0.85, height: 0.6}
+/** The most ancestors a unit's edge is compared with, looking for one around it. */
+export const ancestorSteps = 8
+/** An edge this near, CSS px, around or inside a unit's is a second edge round its ring; inside, past `innerEdgeLeast`. */
+export const concentricGap = 8
+export const innerEdgeLeast = 3
+/** Each corner's two sides, top-left, top-right, bottom-right then bottom-left, as indices of [top, right, bottom, left]. */
+export const cornerSides: readonly (readonly [number, number])[] = [
+  [0, 3],
+  [0, 1],
+  [2, 1],
+  [2, 3],
+]
+/** A closed shape covering at least this share of an SVG unit is the shape its ring follows. */
+export const unitShapeShare = 0.6
+
+// measure/select-controls.ts
+
+/** The most items whose hover paint changes a measure lists, and the most targets hovered in each. */
+export const hoverListed = 40
+export const hoverTargets = 8
+
+// measure/stage-insets.ts
+
+/** A fill at least this opaque, and not the stage's, is a surface. */
+export const solidFillAlpha = 0.5
+
+// measure/text-breaks.ts
+
+/** Characters either side of a line break a finding quotes. */
+export const breakQuote = 12
+/** `.at()`'s position of a text's last character but one. */
+export const charBeforeLast = -2

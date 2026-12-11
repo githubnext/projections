@@ -1,6 +1,6 @@
 // Lines an SVG shape draws, for the `unchecked-surfaces` check (probe call `surfaces`).
 import {colorAlpha, effectiveOpacity, px} from '../paint.js'
-import {enclosureSamples, straightnessTolerance} from '../../constants.js'
+import {enclosureSamples, straightnessTolerance, faintAlpha, tintAlpha} from '../../constants.js'
 
 /** Whether a shape's geometry lies on one straight line, so it fills no area and its fill paints nothing. */
 function flat(element: SVGGeometryElement): boolean {
@@ -26,10 +26,10 @@ function flat(element: SVGGeometryElement): boolean {
 /** Whether an SVG shape draws a visible open stroke: a line, not a filled or closed shape's outline. */
 export function strokedLine(element: SVGGeometryElement): boolean {
   const style = getComputedStyle(element)
-  if (style.stroke === 'none' || colorAlpha(style.stroke) <= 0.05 || Number(style.strokeOpacity) <= 0.01) return false
-  if (px(style.strokeWidth) <= 0 || style.visibility === 'hidden' || effectiveOpacity(element) <= 0.01) return false
+  if (style.stroke === 'none' || colorAlpha(style.stroke) <= tintAlpha || Number(style.strokeOpacity) <= faintAlpha) return false
+  if (px(style.strokeWidth) <= 0 || style.visibility === 'hidden' || effectiveOpacity(element) <= faintAlpha) return false
   // A straight line, whatever its fill: SVG fills shapes black by default, but one that encloses no area paints nothing.
   if (element.tagName.toLowerCase() === 'line' || flat(element)) return true
-  if (style.fill !== 'none' && colorAlpha(style.fill) > 0.05) return false
+  if (style.fill !== 'none' && colorAlpha(style.fill) > tintAlpha) return false
   return !/z/iu.test(element.getAttribute('d') ?? '')
 }

@@ -1,14 +1,15 @@
 // The run of text a text node is set in: the inline content around it, between the boxes that set text apart.
 import {colorAlpha} from './paint.js'
+import {faintAlpha} from '../constants.js'
 
 /** Whether an element paints a box of its own (a badge, a pill, a tab): a fill, or a visible border. */
 function paintsBox(style: CSSStyleDeclaration): boolean {
-  if (colorAlpha(style.backgroundColor) > 0.01 || style.backgroundImage !== 'none') return true
+  if (colorAlpha(style.backgroundColor) > faintAlpha || style.backgroundImage !== 'none') return true
   return (['top', 'right', 'bottom', 'left'] as const).some(
     side =>
       style.getPropertyValue(`border-${side}-style`) !== 'none' &&
       Number.parseFloat(style.getPropertyValue(`border-${side}-width`)) > 0 &&
-      colorAlpha(style.getPropertyValue(`border-${side}-color`)) > 0.01,
+      colorAlpha(style.getPropertyValue(`border-${side}-color`)) > faintAlpha,
   )
 }
 

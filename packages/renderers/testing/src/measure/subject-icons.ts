@@ -2,7 +2,7 @@
 // call `subjectIcons`).
 import type {SubjectIconPlacement} from '../types.js'
 import {describe, visible, visuallyHidden} from './paint.js'
-import {wordReach} from '../constants.js'
+import {wordReach, listedFindings} from '../constants.js'
 
 /**
  * The SDK's `subjectIconNames`, spelled out: the probe imports nothing from the SDK (a test holds the two lists equal).
@@ -106,5 +106,5 @@ export function subjectIconPlacements(root: Element = document.body): SubjectIco
     if (!hasWord(icon)) found.push({element, icon: name, problem: 'wordless'})
     if (icon.closest(rows)) found.push({element, icon: name, problem: 'row'})
   }
-  return found.slice(0, 20)
+  return found.slice(0, listedFindings)
 }

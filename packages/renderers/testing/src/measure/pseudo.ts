@@ -1,3 +1,5 @@
+import {faintAlpha} from '../constants.js'
+
 // What an HTML element draws in its `::before` and `::after`.
 
 /**
@@ -10,7 +12,7 @@ export function pseudoPaints(node: Element, opacity: number) {
     const painted = getComputedStyle(node, `::${pseudo}`)
     if (painted.content === 'none' || painted.content === 'normal' || painted.display === 'none') continue
     const alpha = painted.visibility === 'hidden' ? 0 : opacity * Number(painted.opacity)
-    if (alpha > 0.01) drawn.push({pseudo, painted, alpha, generated: /^"(.*)"$/su.exec(painted.content)?.[1]?.trim()})
+    if (alpha > faintAlpha) drawn.push({pseudo, painted, alpha, generated: /^"(.*)"$/su.exec(painted.content)?.[1]?.trim()})
   }
   return drawn
 }

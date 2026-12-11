@@ -1,5 +1,6 @@
 // What the craft probes share: what counts as shown, and the marks drawn to stand out.
 import {effectiveOpacity, visuallyHidden} from '../paint.js'
+import {faintAlpha} from '../../constants.js'
 
 /** A change mark: drawn to stand out, so never counted as a box a reader must look past. */
 export const changeMark = '[data-change], [data-chip-change], [data-change-hue], .pk-value-change'
@@ -9,7 +10,7 @@ export function shown(element: Element): boolean {
   const box = element.getBoundingClientRect()
   if (box.width <= 0 || box.height <= 0) return false
   const style = getComputedStyle(element)
-  if (style.visibility === 'hidden' || effectiveOpacity(element) <= 0.01) return false
+  if (style.visibility === 'hidden' || effectiveOpacity(element) <= faintAlpha) return false
   for (let node: Element | null = element; node; node = node.parentElement) {
     if (visuallyHidden(node, node === element ? style : getComputedStyle(node))) return false
   }

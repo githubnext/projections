@@ -1,5 +1,6 @@
 // Selection, hover and clicks, as a person makes them, and waiting for the latest paint.
 import {visible} from './paint.js'
+import {backgroundGrid} from '../constants.js'
 
 const selectedSelector = '.selected, [aria-pressed="true"], [aria-current="true"], [aria-selected="true"], [data-projections-selected]'
 
@@ -87,10 +88,10 @@ const controls = [
 export function clickBackground(): boolean {
   const width = document.documentElement.clientWidth
   const height = document.documentElement.clientHeight
-  for (let row = 1; row < 16; row++) {
-    for (let column = 1; column < 16; column++) {
-      const x = (column / 16) * width
-      const y = (row / 16) * height
+  for (let row = 1; row < backgroundGrid; row++) {
+    for (let column = 1; column < backgroundGrid; column++) {
+      const x = (column / backgroundGrid) * width
+      const y = (row / backgroundGrid) * height
       const hit = document.elementFromPoint(x, y)
       if (!hit || hit.closest('[data-entity-id]') || hit.closest(controls)) continue
       dispatchClick(hit, x, y)

@@ -1,6 +1,6 @@
 // Growing marks (a chip's sign as it grows in): what moves when every one of them is drawn at its widest.
 import {describe} from './paint.js'
-import {growingTolerance} from '../constants.js'
+import {growingTolerance, growingListed} from '../constants.js'
 
 /** What a growing mark declares: `data-projections-grows`, its growth in `--projections-grow` (1 is its widest). */
 export const growingSelector = '[data-projections-grows]'
@@ -12,7 +12,7 @@ export const growingSelector = '[data-projections-grows]'
  * keeps its box, and no element anywhere moves up or down or changes height. A mark's own parts, and a box around the
  * mark alone, are its own to change along its line. Returns a sentence for each element that moved, the first `limit` of them.
  */
-export function growingShifts(root: Element = document.body, limit = 12): string[] {
+export function growingShifts(root: Element = document.body, limit = growingListed): string[] {
   const marks = [...root.querySelectorAll(growingSelector)]
   if (!marks.length) return []
   const holders = new Set<Element>()

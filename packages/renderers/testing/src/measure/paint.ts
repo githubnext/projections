@@ -2,6 +2,7 @@
 import {pseudoPaints} from './pseudo.js'
 import {appendCanonically, scaledValue, type ScaledMark, type Sink} from './ordered.js'
 import {effectiveOpacity, type OpacityCache} from './opacity.js'
+import {channelMax, faintAlpha, percent} from '../constants.js'
 
 export {effectiveOpacity, type OpacityCache} from './opacity.js'
 
@@ -51,7 +52,7 @@ export function normalizeColors(value: string): string {
     // Canvas keeps `color(srgb …)` as written; spell it as rgba first.
     const srgb = /^color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.e-]+))?\)$/u.exec(color)
     const input = srgb
-      ? `rgba(${[srgb[1], srgb[2], srgb[3]].map(channel => Math.round(Number(channel) * 255)).join(', ')}, ${srgb[4] ?? 1})`
+      ? `rgba(${[srgb[1], srgb[2], srgb[3]].map(channel => Math.round(Number(channel) * channelMax)).join(', ')}, ${srgb[4] ?? 1})`
       : color
     context.fillStyle = '#000'
     context.fillStyle = input
@@ -84,7 +85,9 @@ export function visuallyHidden(element: Element, style: CSSStyleDeclaration): bo
 
 export function visible(element: Element, cache?: OpacityCache): boolean {
   const box = element.getBoundingClientRect()
-  return (box.width > 0 || box.height > 0) && getComputedStyle(element).visibility !== 'hidden' && effectiveOpacity(element, cache) > 0.01
+  return (
+    (box.width > 0 || box.height > 0) && getComputedStyle(element).visibility !== 'hidden' && effectiveOpacity(element, cache) > faintAlpha
+  )
 }
 
 export function describe(element: Element): string {
@@ -175,7 +178,7 @@ function read(
       return
     }
     const opacity = effectiveOpacity(node, cache)
-    if (opacity <= 0.01) return
+    if (opacity <= faintAlpha) return
     const style = getComputedStyle(node)
     if (visuallyHidden(node, style)) return
     // A collapsed HTML part (a zero-height slot) paints nothing; SVG lines may be zero-height.
@@ -247,7 +250,7 @@ export const px = (value: string) => Number.parseFloat(value) || 0
 export function colorAlpha(color: string): number {
   if (!color || color === 'transparent' || color === 'none') return 0
   const slash = /\/\s*([\d.]+)(%?)\s*\)$/u.exec(color)
-  if (slash) return slash[2] ? Number(slash[1]) / 100 : Number(slash[1])
+  if (slash) return slash[2] ? Number(slash[1]) / percent : Number(slash[1])
   const rgba = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\s*\)$/u.exec(color)
   return rgba ? Number(rgba[1]) : 1
 }

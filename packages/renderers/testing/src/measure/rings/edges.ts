@@ -1,5 +1,6 @@
 // How an element draws its own edge: borders, inset and spread shadows, outlines, radii and rounded clips.
 import {px, colorAlpha} from '../paint.js'
+import {cssSlop, faintAlpha, percent} from '../../constants.js'
 
 interface EdgeBox {
   left: number
@@ -16,7 +17,7 @@ export function spreads(value: string): {outer: number; inner: number} {
     const colorless = shadow.replaceAll(/(?:rgba?|hsla?|color|oklch|oklab|lab|lch|hwb)\([^()]*\)/giu, '')
     const color = /(?:rgba?|hsla?|color|oklch|oklab|lab|lch|hwb)\([^()]*\)/iu.exec(shadow)?.[0] ?? 'black'
     const [x = 0, y = 0, blur = 0, spread = 0] = [...colorless.matchAll(/-?[\d.]+(?:px)?/gu)].map(match => px(match[0]))
-    if (Math.abs(x) > 0.01 || Math.abs(y) > 0.01 || blur > 0.01 || spread <= 0.01 || colorAlpha(color) <= 0.01) continue
+    if (Math.abs(x) > cssSlop || Math.abs(y) > cssSlop || blur > cssSlop || spread <= cssSlop || colorAlpha(color) <= faintAlpha) continue
     if (/\binset\b/u.test(shadow)) result.inner = Math.max(result.inner, spread)
     else result.outer = Math.max(result.outer, spread)
   }
@@ -24,13 +25,13 @@ export function spreads(value: string): {outer: number; inner: number} {
 }
 function sideBorder(style: CSSStyleDeclaration, side: string): number {
   const kind = style.getPropertyValue(`border-${side}-style`)
-  return kind === 'none' || kind === 'hidden' || colorAlpha(style.getPropertyValue(`border-${side}-color`)) <= 0.01
+  return kind === 'none' || kind === 'hidden' || colorAlpha(style.getPropertyValue(`border-${side}-color`)) <= faintAlpha
     ? 0
     : px(style.getPropertyValue(`border-${side}-width`))
 }
 function cornerRadius(value: string, width: number, height: number): [number, number] {
   const [h = '0', v = h] = value.split(/\s+/u)
-  const length = (part: string, reference: number) => (part.endsWith('%') ? (px(part) / 100) * reference : px(part))
+  const length = (part: string, reference: number) => (part.endsWith('%') ? (px(part) / percent) * reference : px(part))
   return [length(h, width), length(v, height)]
 }
 /**
@@ -74,7 +75,7 @@ export function edgeOf(element: Element): EdgeInfo {
   const style = getComputedStyle(element)
   const rect = element.getBoundingClientRect()
   const shadow = spreads(style.boxShadow)
-  const outline = style.outlineStyle !== 'none' && colorAlpha(style.outlineColor) > 0.01 ? px(style.outlineWidth) : 0
+  const outline = style.outlineStyle !== 'none' && colorAlpha(style.outlineColor) > faintAlpha ? px(style.outlineWidth) : 0
   const offset = px(style.outlineOffset)
   const radii = fitRadii(
     [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius].map(value =>
@@ -84,7 +85,7 @@ export function edgeOf(element: Element): EdgeInfo {
     rect.height,
   )
   const borders = ['top', 'right', 'bottom', 'left'].map(side => sideBorder(style, side))
-  const rounded = radii.some(([x, y]) => x > 0.01 && y > 0.01)
+  const rounded = radii.some(([x, y]) => x > cssSlop && y > cssSlop)
   return {
     box: {left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, radii},
     padding: {
@@ -94,10 +95,10 @@ export function edgeOf(element: Element): EdgeInfo {
       bottom: rect.bottom - borders[2]!,
       radii: [],
     },
-    inside: borders.some(Boolean) || shadow.inner > 0 || (outline > 0 && offset + outline <= 0.01),
+    inside: borders.some(Boolean) || shadow.inner > 0 || (outline > 0 && offset + outline <= cssSlop),
     outside: Math.max(shadow.outer, outline > 0 ? Math.max(0, offset + outline) : 0),
     clips: !(style.overflowX === 'visible' && style.overflowY === 'visible') && rounded,
-    surface: colorAlpha(style.backgroundColor) > 0.01 || style.backgroundImage !== 'none',
+    surface: colorAlpha(style.backgroundColor) > faintAlpha || style.backgroundImage !== 'none',
   }
 }
 export const edged = (info: EdgeInfo) => info.inside || info.outside > 0 || info.clips

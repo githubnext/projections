@@ -1,6 +1,7 @@
 // A ring's units and their SVG shapes, and the styling that draws an edge or a ring.
 import {colorAlpha} from '../paint.js'
 import {spreads, type EdgeInfo} from './edges.js'
+import {faintAlpha, pixelPrecision, scannedChildren, unitShapeShare} from '../../constants.js'
 
 export type RingState = 'hover' | 'selected' | 'focus'
 /** The unit an entity element belongs to: the nearest marked unit around it, else the outermost entity element. */
@@ -17,7 +18,7 @@ export function ringUnits(id: string): Element[] {
   return [...new Set(elements.map(ringUnitOf))]
 }
 export const isSvg = (element: Element) => element instanceof SVGElement && !(element instanceof SVGSVGElement)
-export const format = (value: number) => `${Math.round(value * 100) / 100} px`
+export const format = (value: number) => `${Math.round(value * pixelPrecision) / pixelPrecision} px`
 
 /** The SVG shapes of a unit, and the pieces drawn for it elsewhere. */
 export function svgShapes(unit: Element): SVGGeometryElement[] {
@@ -46,11 +47,12 @@ export function largestClosedShape(unit: Element): SVGGeometryElement | null {
     const style = getComputedStyle(shape)
     const closed =
       ['rect', 'circle', 'ellipse', 'polygon'].includes(shape.localName) || (shape.localName === 'path' && style.fill !== 'none')
-    const painted = (style.fill !== 'none' && colorAlpha(style.fill) > 0.01) || (style.stroke !== 'none' && colorAlpha(style.stroke) > 0.01)
+    const painted =
+      (style.fill !== 'none' && colorAlpha(style.fill) > faintAlpha) || (style.stroke !== 'none' && colorAlpha(style.stroke) > faintAlpha)
     if (!closed || !painted) continue
     const box = shape.getBoundingClientRect()
     const area = box.width * box.height
-    if (area >= unitBox.width * unitBox.height * 0.6 && area >= bestArea) {
+    if (area >= unitBox.width * unitBox.height * unitShapeShare && area >= bestArea) {
       best = shape
       bestArea = area
     }
@@ -76,7 +78,7 @@ export function otherEdges(units: Element[]): Map<Element, string> {
   const signatures = new Map<Element, string>()
   for (const unit of units) {
     const skip = new Set<Element>([unit, ...markedEdges(unit)])
-    for (const element of [...unit.querySelectorAll('*')].slice(0, 400)) {
+    for (const element of [...unit.querySelectorAll('*')].slice(0, scannedChildren.ring)) {
       // Marker shapes have no independent bounds, so markedEdges omits them.
       // The SDK still styles an arrowhead marked as part of the unit's ring.
       if (skip.has(element) || element.matches('marker [data-projections-edge]')) continue
@@ -85,7 +87,7 @@ export function otherEdges(units: Element[]): Map<Element, string> {
         const style = getComputedStyle(element, pseudo)
         if (pseudo && (style.content === 'none' || style.content === 'normal')) continue
         const outline =
-          style.outlineStyle !== 'none' && colorAlpha(style.outlineColor) > 0.01 ? `${style.outlineWidth} ${style.outlineColor}` : ''
+          style.outlineStyle !== 'none' && colorAlpha(style.outlineColor) > faintAlpha ? `${style.outlineWidth} ${style.outlineColor}` : ''
         const shadow = spreads(style.boxShadow)
         signature += `${outline}|${shadow.outer},${shadow.inner}|${style.stroke} ${style.strokeWidth}|`
       }

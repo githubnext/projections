@@ -1,3 +1,5 @@
+import {pixelSlop} from '../constants.js'
+
 // The affordance policy for hovered and selected entities: rings inside their unit, parts only tinted.
 
 /**
@@ -56,7 +58,7 @@ export function affordanceFailures(root: Element): string[] {
     }
     // The affordance's own extent: an outline extends by its width plus its offset (a negative offset draws inside).
     const grow = outline > 0 ? Math.max(0, outline + (Number.parseFloat(style.outlineOffset) || 0)) : 0
-    const tolerance = 0.5
+    const tolerance = pixelSlop
     if (
       box.left - grow < outer.left - tolerance ||
       box.top - grow < outer.top - tolerance ||

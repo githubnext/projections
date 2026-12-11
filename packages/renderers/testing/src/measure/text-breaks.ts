@@ -3,6 +3,7 @@
 import type {KindLineCut, WordBreak} from '../types.js'
 import {describe, visible, visuallyHidden} from './paint.js'
 import {loneSeparators} from './separators.js'
+import {breakQuote, charBeforeLast, listedFindings} from '../constants.js'
 
 // The SDK's `identifierAttribute`, `wrapAttribute`, `kindAttribute` and `kindNoteAttribute`, spelled out: the probe
 // imports nothing from the SDK.
@@ -67,7 +68,7 @@ const textOf = (element: Element) =>
     .join('')
 
 /** The break between two lines, quoted: the end of the one and the start of the next. */
-const quote = (before: string, after: string) => `${before.slice(-12)}|${after.slice(0, 12)}`
+const quote = (before: string, after: string) => `${before.slice(-breakQuote)}|${after.slice(0, breakQuote)}`
 
 /**
  * Lines of one value an SVG drawing wraps itself (marked `data-projections-wrap`, the same key on each line in its
@@ -93,7 +94,7 @@ function svgBreaks(root: Element): WordBreak[] {
       const after = text.trimStart()
       const end = before.at(-1) ?? ''
       if (!end || !after || space.test(end)) return
-      if (breaksWord(end, after.charAt(0), after.charAt(1), before.at(-2))) {
+      if (breaksWord(end, after.charAt(0), after.charAt(1), before.at(charBeforeLast))) {
         found.push({element: describe(holder), text: quote(before, after)})
       }
     })
@@ -186,7 +187,7 @@ function htmlBreaks(root: Element): WordBreak[] {
  * text marked as an identifier or a kit `ValueList` item, as the browser wraps it. At most 20.
  */
 export function wordBreaks(root: Element = document.body): WordBreak[] {
-  return [...svgBreaks(root), ...htmlBreaks(root), ...loneSeparators(root, textNodes)].slice(0, 20)
+  return [...svgBreaks(root), ...htmlBreaks(root), ...loneSeparators(root, textNodes)].slice(0, listedFindings)
 }
 
 /**
@@ -218,5 +219,5 @@ export function kindLineCuts(root: Element = document.body): KindLineCut[] {
       })
     }
   }
-  return found.slice(0, 20)
+  return found.slice(0, listedFindings)
 }

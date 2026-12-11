@@ -1,5 +1,6 @@
 // The geometry text is measured in: its edges, ink, scale and the boxes that clip it.
 import {px} from './paint.js'
+import {tenthPrecision} from '../constants.js'
 
 /**
  * How far past an edge text may reach before it counts, in CSS px: a pixel, for layout's rounding and for capitals'
@@ -53,4 +54,4 @@ export function paddingBox(element: HTMLElement, style: CSSStyleDeclaration): Ed
   }
 }
 
-export const rounded = (value: number) => Math.round(value * 10) / 10
+export const rounded = (value: number) => Math.round(value * tenthPrecision) / tenthPrecision

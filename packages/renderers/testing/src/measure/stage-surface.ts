@@ -1,6 +1,7 @@
 // The field a renderer paints behind its content: the stage its cards and panels stand on.
 import type {StageSurfaceMeasurement, StageSurfaceSample} from '../types.js'
 import {colorAlpha, describe, normalizeColors} from './paint.js'
+import {faintAlpha} from '../constants.js'
 
 /** How far inside the frame's edges the field is sampled, in CSS px: inside any content, which starts on the stage's inset. */
 const inset = 2
@@ -21,7 +22,7 @@ function paintedAt(x: number, y: number): Omit<StageSurfaceSample, 'where'> {
     const shape = element instanceof SVGGraphicsElement && !(element instanceof SVGSVGElement)
     const color = normalizeColors(shape ? style.fill : style.backgroundColor)
     const alpha = colorAlpha(color) * (shape ? Number(style.fillOpacity) : 1)
-    if (alpha > 0.01 && !color.startsWith('url(')) return {at, color, element: describe(element)}
+    if (alpha > faintAlpha && !color.startsWith('url(')) return {at, color, element: describe(element)}
   }
   return {at, color: 'transparent', element: 'nothing (the host frame)'}
 }

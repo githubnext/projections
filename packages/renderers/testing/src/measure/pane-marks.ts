@@ -5,7 +5,7 @@ import {describe, visible, visuallyHidden} from './paint.js'
 import {familyHues, paintsOf} from './accents/hues.js'
 import {edgeHues} from './accents/edges.js'
 import {inlineRun} from './text-runs.js'
-import {edgeSlack, tallestChip} from '../constants.js'
+import {edgeSlack, tallestChip, faintAlpha} from '../constants.js'
 
 /**
  * A status shown on screen: text that is only a status word, in a run of text that is only that word too (see
@@ -79,7 +79,7 @@ export function paneMarks(): PaneMark[] {
       if (element instanceof HTMLElement) {
         for (const pseudo of ['::before', '::after']) {
           const style = getComputedStyle(element, pseudo)
-          const painted = style.visibility !== 'hidden' && Number(style.opacity) > 0.01
+          const painted = style.visibility !== 'hidden' && Number(style.opacity) > faintAlpha
           if (style.content !== 'none' && style.content !== 'normal' && painted) sources.push([style, true])
         }
       }

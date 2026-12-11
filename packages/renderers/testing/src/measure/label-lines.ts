@@ -2,12 +2,13 @@
 import type {LabelLine} from '../types.js'
 import {describe, effectiveOpacity, visible} from './paint.js'
 import {textNodes} from './text-breaks.js'
+import {faintAlpha, listedFindings, quotedWords} from '../constants.js'
 
 /** An element's text that shows: neither visually hidden nor hidden by its visibility or opacity (a chip's reserve). */
 const shownNodes = (element: Element) =>
   textNodes(element).filter(node => {
     const parent = node.parentElement
-    return parent !== null && getComputedStyle(parent).visibility === 'visible' && effectiveOpacity(parent) > 0.01
+    return parent !== null && getComputedStyle(parent).visibility === 'visible' && effectiveOpacity(parent) > faintAlpha
   })
 
 /** The box of the first character an element draws, or undefined when it draws none. */
@@ -31,7 +32,7 @@ const shown = (element: Element) =>
     .join('')
     .replaceAll(/\s+/gu, ' ')
     .trim()
-    .slice(0, 40)
+    .slice(0, quotedWords)
 
 /**
  * Each name of a description list (`dt`, as the kit's `Field` and `Fact` draw theirs) drawn beside its value (the `dd`
@@ -57,7 +58,7 @@ export function labelLines(root: Element = document.body): LabelLine[] {
       value: shown(value),
       offset: Math.round(offset * 2) / 2,
     })
-    if (found.length >= 20) break
+    if (found.length >= listedFindings) break
   }
   return found
 }

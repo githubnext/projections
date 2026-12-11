@@ -3,6 +3,7 @@ import {fontMetrics} from './font-metrics.js'
 import {drawnScale, paddingBox, rounded, textTolerance, type Edges, type Ink, type Measured} from './text-geometry.js'
 import {noteEdges} from './text-edges.js'
 import {canvasContext, describe, effectiveOpacity, visuallyHidden} from './paint.js'
+import {faintAlpha, limit, quotedWords} from '../constants.js'
 
 const everywhere: Edges = {top: -Infinity, bottom: Infinity, left: -Infinity, right: Infinity}
 
@@ -25,7 +26,7 @@ function wordsRange(node: Text): Range {
 
 function snippet(text: string): string {
   const words = text.trim().replaceAll(/\s+/gu, ' ')
-  return words.length > 40 ? `${words.slice(0, 39)}…` : words
+  return words.length > quotedWords ? `${words.slice(0, quotedWords - 1)}…` : words
 }
 
 /** A painted text node's measurements, or nothing for text that isn't drawn as HTML text. */
@@ -34,7 +35,7 @@ function measured(node: Node): Measured | undefined {
   if (!(node instanceof Text) || !node.data.trim() || !(parent instanceof HTMLElement)) return undefined
   if (parent.closest('svg, script, style, [data-projections-host-overlay]')) return undefined
   const style = getComputedStyle(parent)
-  if (style.visibility === 'hidden' || visuallyHidden(parent, style) || effectiveOpacity(parent) <= 0.01) return undefined
+  if (style.visibility === 'hidden' || visuallyHidden(parent, style) || effectiveOpacity(parent) <= faintAlpha) return undefined
   const fragments = [...wordsRange(node).getClientRects()].filter(rect => rect.width > 0 && rect.height > 0)
   const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
   const ink = inkOf(font, node.data.trim())
@@ -156,7 +157,7 @@ function spill(text: Measured): {amount: number; side: string} | undefined {
 export function cutText(root: Element = document.body): string[] {
   const found = new Map<string, string>()
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  for (let node = walker.nextNode(); node && found.size < 10; node = walker.nextNode()) {
+  for (let node = walker.nextNode(); node && found.size < limit; node = walker.nextNode()) {
     const text = measured(node)
     if (!text) continue
     const cut = cutGlyphs(text)

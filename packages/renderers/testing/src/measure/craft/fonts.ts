@@ -4,6 +4,7 @@ import {canvasContext, describe} from '../paint.js'
 import {codeIn, readsAsProse, type CodeShape} from './code-text.js'
 import {declaredFontAttribute, wholeTextAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import {shown} from './shared.js'
+import {quotedLine} from '../../constants.js'
 
 /** One run of text in the wrong font: where it is, what it says, and what kind of code it looks like. */
 export interface FontFinding {
@@ -117,7 +118,11 @@ export function codeFonts(root: Element = document.body): FontFinding[] {
     if (mono) {
       if (!readsAsProse(text)) continue
       const words = text.replaceAll(/\s+/gu, ' ').trim()
-      found.set(`prose|${unit}|${words}`, {kind: 'prose', unit, text: words.length > 80 ? `${words.slice(0, 79)}…` : words})
+      found.set(`prose|${unit}|${words}`, {
+        kind: 'prose',
+        unit,
+        text: words.length > quotedLine ? `${words.slice(0, quotedLine - 1)}…` : words,
+      })
     } else {
       const code = codeIn(text)
       if (code) found.set(`code|${unit}|${code.text}`, {kind: 'code', unit, text: code.text, shape: code.shape})

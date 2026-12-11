@@ -2,10 +2,10 @@
 import type {FlushText} from '../types.js'
 import {fontMetrics} from './font-metrics.js'
 import {colorAlpha, describe, px, visible, visuallyHidden} from './paint.js'
-import {regionInset, offsetSlop, rectSlop, insetSlop} from '../constants.js'
+import {regionInset, offsetSlop, rectSlop, insetSlop, faintAlpha, tenthPrecision} from '../constants.js'
 export {regionInset} from '../constants.js'
 
-const transparent = (color: string) => colorAlpha(color) <= 0.01
+const transparent = (color: string) => colorAlpha(color) <= faintAlpha
 
 /** Whether a box paints a surface of its own: a background color or image. */
 const paints = (style: CSSStyleDeclaration) => !transparent(style.backgroundColor) || style.backgroundImage !== 'none'
@@ -172,7 +172,7 @@ export function flushText(root: Element = document.body): FlushText[] {
     if (gaps.bottom < regionInset.block - insetSlop) short.push({element: describe(region), side: 'bottom', gap: gaps.bottom})
     if (gaps.left < regionInset.inline - insetSlop) short.push({element: describe(region), side: 'left', gap: gaps.left})
     const [least] = short.toSorted((a, b) => a.gap - b.gap)
-    if (least) found.push({...least, gap: Math.round(least.gap * 10) / 10})
+    if (least) found.push({...least, gap: Math.round(least.gap * tenthPrecision) / tenthPrecision})
   }
   return found
 }

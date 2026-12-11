@@ -2091,3 +2091,24 @@ test('cards whose relationships all run back in their union are laid out in its 
     }
   }
 })
+
+test('a trunk swap begun with the polish budget spent counts no crossings and moves nothing', async () => {
+  const {swapTrunks} = await import('../dist/layout/routing/trunk-swaps.js')
+  const {runAt} = await import('../dist/layout/routing/runs.js')
+  // Two direct routes into one card, each turning in its own gap: each is its own trunk.
+  const a = {key: 'a', from: 'p', to: 'q', lead: true, start: {x: 0, y: 0}, end: {x: 300, y: 400}, band: [40, 360], run: 120}
+  const b = {key: 'b', from: 'r', to: 'q', lead: true, start: {x: 600, y: 0}, end: {x: 320, y: 400}, band: [40, 360], run: 240}
+  let counted = 0
+  const ctx = {
+    axis: {x: 0, y: 1},
+    along: point => point.y,
+    across: point => point.x,
+    all: () => [a, b],
+    crossingsOf: () => ++counted,
+    polishing: () => false,
+  }
+  assert.ok(!Number.isNaN(runAt(ctx, a)) && !Number.isNaN(runAt(ctx, b)), 'both routes turn')
+  assert.equal(swapTrunks(ctx, a, b), false)
+  assert.equal(counted, 0)
+  assert.deepEqual([a.run, b.run], [120, 240])
+})

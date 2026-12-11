@@ -21,6 +21,9 @@ import {useAnchoredScroll} from './anchored-scroll.js'
 import {useSelectable} from '../shell/frame.js'
 import {useDrawnPart} from '../drawn-report.js'
 import {changedEnds, drawnSize} from '../../drawn.js'
+import {ambiguousPairs} from '../../graph-canvas/relationship-fields.js'
+import {labelLinks, transitionHidden} from './labelled-links.js'
+import {EdgeLabelLayer, EdgeLabelNote} from './edge-labels.js'
 
 export function LaidOutGraph(props: LaidOutGraphProps) {
   const {progress, onSelect, comparing, transition, orientation, cap} = props
@@ -102,7 +105,21 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const draw = drawing(props, diff, emphasisInset(borders), borders.normal, selectable)
   const caption = props.focus ? props.focus.label : ''
   const blockOf = new Map(frame.blocks.flatMap(block => block.members.map(id => [id, block] as const)))
-  const links = drawnLinks(edges, nodeById, draw, labelsIn, borders, blockOf)
+  // Edge labels (`kindsAmbiguous`): each pair two kinds of relationship join is drawn as one route, with one label.
+  const labelled = useMemo(() => ambiguousPairs(props.model), [props.model])
+  // Labels take change hues only in the diff: animated, their arrows' emphasis says what changed, and is gone at the ends.
+  const labelContext = {comparing: diff, model: props.model, borders}
+  // While animated, a label with no room at either end is left out throughout (the diff is one layout).
+  const hidden = labelled && !diff ? transitionHidden(transition, {...labelContext, drawing: draw, labelsIn}) : undefined
+  const labels = labelLinks(drawnLinks(edges, nodeById, draw, labelsIn, borders, blockOf), {
+    ...labelContext,
+    nodes,
+    nodeById,
+    blocks: frame.blocks,
+    blockOf,
+    hidden,
+  })
+  const links = labels.links
   const hot = new Set([pointed, focused].filter(key => key !== null))
   // Sets a key while it is entered and clears it when the same one is left.
   const track = (set: typeof setPointed, key: string) => (entered: boolean) =>
@@ -188,10 +205,12 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
                 receded: linkRecedes(link, draw),
               }))}
             />
+            <EdgeLabelLayer placed={labels.placed} opacityOf={key => labels.opacities.get(key) ?? 0} />
           </svg>
         )}
       </div>
       {/* Under the drawing, which starts at the frame's top as every renderer's content does. */}
+      <EdgeLabelNote hidden={labels.hidden} />
       <Notice shown={cap.include.size} total={cap.total} noun="entities">
         {leftOut(cap)}
       </Notice>

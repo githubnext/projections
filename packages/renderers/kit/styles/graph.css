@@ -484,3 +484,33 @@
 :where(:root:not([data-selectable='false'])) .graph-node:hover .node-accent-rim {
   visibility: hidden;
 }
+
+/*
+ * Edge labels (`EdgeLabelLayer`): a pill on the stage's color, so the line breaks around it, its text muted, or in its
+ * relationship's change hue on that neutral backing (change hues never stack on another strong color).
+ */
+.pk-edge-label-back {
+  fill: var(--graph-bg);
+}
+.pk-edge-label-text {
+  font-size: var(--projections-font-size-xs);
+  font-family: var(--projections-font-family);
+  pointer-events: none;
+}
+.pk-edge-label-muted {
+  fill: var(--muted);
+}
+.pk-edge-label-added {
+  fill: var(--green);
+}
+.pk-edge-label-removed {
+  fill: var(--red);
+}
+.pk-edge-label-modified {
+  fill: var(--amber);
+}
+.pk-edge-label-note {
+  padding: var(--projections-space-1) var(--projections-space-3);
+  color: var(--muted);
+  font-size: var(--projections-font-size-xs);
+}

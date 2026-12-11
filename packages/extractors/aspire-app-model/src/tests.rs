@@ -468,8 +468,7 @@ fn a_branch_resource_is_keyed_by_its_own_test_whatever_its_siblings() {
             ("dbserver [UseSqlServer]", Some("UseSqlServer")),
         ])
     );
-    // A nested branch's key leads with its enclosing branches' tests; two `#else`s of different groups that add the
-    // same name are told apart by the later one's full condition.
+    // A nested branch's key leads with its enclosing branches' tests.
     let nested = keys(
         "#if Cloud\n#if UseRedis\nbuilder.AddRedis(\"cache\");\n#else\nbuilder.AddGarnet(\"cache\");\n#endif\n#endif\n#if Fast\n#else\nbuilder.AddGarnet(\"cache\");\n#endif\n",
     );
@@ -481,6 +480,9 @@ fn a_branch_resource_is_keyed_by_its_own_test_whatever_its_siblings() {
             ("cache [else]", Some("!Fast")),
         ])
     );
+    // Two `#else`s of different groups that add the same name are told apart by the later one's full condition.
+    let colliding = keys("#if A\n#else\nbuilder.AddRedis(\"cache\");\n#endif\n#if B\n#else\nbuilder.AddGarnet(\"cache\");\n#endif\n");
+    assert_eq!(colliding, owned(&[("cache [else: !B]", Some("!B")), ("cache [else]", Some("!A"))]));
 }
 
 #[test]

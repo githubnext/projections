@@ -5,9 +5,10 @@ import {windowMiddle} from './constants.js'
 
 /**
  * Linear progress through a window centred on `time`, `radius` either side: 0 before it, 1 after it, and exactly one
- * half at its centre. A window with no width is a step at `time`.
+ * half at its centre. A window with no width (or no measurable one: a `radius` that isn't positive, NaN included) is a
+ * step at `time`.
  */
 export function windowProgress(t: number, time: number, radius: number): number {
-  if (radius <= 0) return t < time ? 0 : 1
-  return Math.max(0, Math.min(1, windowMiddle + (t - time) / (2 * radius)))
+  if (radius > 0) return Math.max(0, Math.min(1, windowMiddle + (t - time) / (2 * radius)))
+  return t < time ? 0 : 1
 }

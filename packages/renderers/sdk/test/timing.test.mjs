@@ -16,3 +16,10 @@ test('a window with no width is a step at its time', () => {
   assert.equal(windowProgress(0.5, 0.5, 0), 1)
   assert.equal(windowProgress(0.51, 0.5, 0), 1)
 })
+
+test('a window whose radius is not a positive number is a step at its time, as stepProgress always read it', () => {
+  assert.equal(windowProgress(0.5, 0.5, Number.NaN), 1)
+  assert.equal(windowProgress(0.49, 0.5, Number.NaN), 0)
+  assert.equal(windowProgress(0.5, 0.5, -0.1), 1)
+  assert.equal(windowProgress(0.49, 0.5, -0.1), 0)
+})

@@ -627,6 +627,49 @@ test("a signature's long first token is never cut where its first line fits it",
 })
 
 /**
+ * A signature's first token of several segments (the kit's `pk-token`, such as `protocolVersion:`) starts its first line,
+ * set back by the indent, and has that line's room, as a long first token does: it never wraps inside where its first
+ * line holds it, at its own width or narrowed so it fits that line only with the indent, plain, in the diff and in a
+ * pane. Wrapped inside, its second line would hang below the signature's last line, which the label trims, and be drawn
+ * over the next row.
+ */
+test("a signature's first token of several segments never wraps where its first line holds it", async ({page}) => {
+  // The row changes in its other data, so its signature is drawn as it is, as an unchanged row's is.
+  const field = (deprecated: boolean) =>
+    extraction('api/v0', [
+      {id: 'extraction:protocolVersion', kind: 'field', label: 'protocolVersion', data: {signature: 'protocolVersion: 0', deprecated}},
+    ])
+  const [was, now] = [field(false), field(true)]
+  for (const [request, label] of [
+    [{before: was, after: now, comparisonMode: 'diff'}, 'diff'],
+    [{before: was, after: now, comparisonMode: 'side-by-side', progress: 1}, 'pane'],
+    [{extraction: was}, 'plain'],
+  ] as const) {
+    const renderer = await openRenderer(page, {renderer: 'api', ...request})
+    const signature = renderer.frame.locator('.api-signature').last()
+    for (const width of ['natural', 'first line only'] as const) {
+      const lines = await signature.evaluate((pre, narrowed) => {
+        const token = pre.querySelector<HTMLElement>('.pk-token')
+        if (!token) return -1
+        const style = getComputedStyle(pre)
+        if (narrowed) {
+          const indent = -Number.parseFloat(style.textIndent)
+          const chrome = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight)
+          token.style.width = 'max-content'
+          const whole = token.getBoundingClientRect().width
+          token.style.width = ''
+          // Room for the token on the first line (content and indent), less than it on a further line.
+          pre.style.maxWidth = `${chrome + whole - indent / 2}px`
+        }
+        return token.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(token).lineHeight)
+      }, width === 'first line only')
+      expect(lines, `${label}, ${width}: has a first token of several segments`).toBeGreaterThan(0)
+      expect(lines, `${label}, ${width}: its first token is on one line`).toBeLessThanOrEqual(1)
+    }
+  }
+})
+
+/**
  * A changed signature's runs read in source order, each insert in place: read off the screen line by line, left to
  * right, its text is the after signature (the diff, and the After pane), at a desktop's and a phone's width. A short last
  * part (`s, r` gaining `r`) leaves the first part less room than the hanging indent, which it still fills (the first

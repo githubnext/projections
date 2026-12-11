@@ -303,6 +303,22 @@ del.api-attribute-change .api-attribute-value,
 .api-signature .pk-token {
   vertical-align: top;
 }
+/*
+ * The first-token rule: a signature's first token of several segments (kit `pk-token`, such as `protocolVersion:`)
+ * starts its first line, set back by the indent, as a long first token and the first part do, so its room there is the
+ * signature's width and the indent. A browser takes the indent off the signature's own width (`fit-content`), and an
+ * inline block sized to that width alone wraps inside where its line holds it; its second line then hangs below the
+ * signature's last line, which the label trims, over the next row. So it is as wide as its text, up to that line's room,
+ * and wraps inside only where it alone is longer.
+ */
+.api-signature > :is(.api-line-mark + *, :first-child).pk-breakable > .pk-token:first-child,
+.api-signature
+  > :is(.api-line-mark + *, :first-child):is(span, mark, ins, del):not(.api-line-mark, .api-part, .pk-breakable)
+  > .pk-breakable:first-child
+  > .pk-token:first-child {
+  width: max-content;
+  max-width: calc(100% + var(--api-signature-indent));
+}
 .api-part:not(:has(~ .api-part)) {
   vertical-align: baseline;
   baseline-source: last;

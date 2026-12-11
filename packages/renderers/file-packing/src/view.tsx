@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type PointerEvent} from 'react'
 import {drawnSize, paletteLegend} from '@githubnext/projections-renderer-kit'
 import {EmptyDomain, Notice, useDrawnPart, useLegend, usePaintGate, type RendererProps} from '@githubnext/projections-renderer-kit/react'
-import type {RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
+import {resolveThemeTokens, type RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
 import {legendTitle, categoryOf, weightOf, type SizeMeasure} from './files.js'
 import {createPackingTransition, diffPacking, type Circle} from './transition.js'
 import type {PackSettings} from './pack/hierarchy.js'
@@ -10,6 +10,7 @@ import {depthControl, exclusionControls, folderControls, measureControl} from '.
 import {Circles, layoutMark, labelsMark} from './circles.js'
 import {
   diffViewBox,
+  changeWords,
   drawCircle,
   withHolders,
   includedRows,
@@ -18,7 +19,8 @@ import {
   sizeWords,
   type Exclusions,
 } from './document.js'
-import {nameOf, placeLabels} from './labels.js'
+import {nameOf, placeLabels, type ChangesOf} from './labels.js'
+import {circleChanges, noChanges} from './changes.js'
 import {useLabelSize, useStageSize} from './stage.js'
 import {Tooltip} from './tooltip.js'
 import {circleLimit} from './constants.js'
@@ -109,10 +111,16 @@ export function FilePackingRenderer(props: RendererProps<typeof accepts>) {
   const tipId = pointed ?? focused ?? props.hoveredId
   const tip = tipId ? byId.get(tipId) : undefined
   const charWidth = font * 0.62
+  // What changed in each modified item, as its status line names it, by the legend's names: worked out once per row.
+  const changesOf: ChangesOf = useMemo(() => {
+    const context = {measure, mode: doc.mode, locale, name: (key: string) => palette.entry(key)?.category.label ?? key}
+    const named = new Map(model.entities.map(row => [row.id, circleChanges(row, context)] as const))
+    return row => named.get(row.id) ?? noChanges
+  }, [model, measure, doc, locale, palette])
   const decorations = useMemo(() => {
     performance.mark(labelsMark)
-    return placeLabels(circles, doc.paths, charWidth, font)
-  }, [circles, doc, charWidth, font])
+    return placeLabels(circles, doc.paths, charWidth, font, changesOf)
+  }, [circles, doc, charWidth, font, changesOf])
 
   const comparing = props.comparing
   const describeSize = useCallback(
@@ -121,9 +129,14 @@ export function FilePackingRenderer(props: RendererProps<typeof accepts>) {
   )
 
   const emphasisOf = props.emphasis
+  const theme = props.environment.theme
+  const tokens = useMemo(() => resolveThemeTokens(theme), [theme])
   const drawn = useMemo(
-    () => withHolders(circles.map(circle => drawCircle(circle, {doc, decorations, emphasisOf, palette, onSelect, describeSize, diff}))),
-    [circles, decorations, doc, emphasisOf, palette, onSelect, describeSize, diff],
+    () =>
+      withHolders(
+        circles.map(circle => drawCircle(circle, {doc, decorations, emphasisOf, palette, onSelect, describeSize, changesOf, diff, tokens})),
+      ),
+    [circles, decorations, doc, emphasisOf, palette, onSelect, describeSize, changesOf, diff, tokens],
   )
   const shown = circles === all ? undefined : circles.length
   // A circle for each file and folder it packs, a change when its own file or folder changed: a folder around changed
@@ -167,6 +180,7 @@ export function FilePackingRenderer(props: RendererProps<typeof accepts>) {
                 circle={tip}
                 path={(doc.paths.get(tip.id) ?? '') || nameOf((tip.row.after ?? tip.row.before)!, undefined)}
                 sizes={describeSize(tip)}
+                change={changeWords(describeSize(tip), changesOf(tip.row), doc.mode)}
                 category={
                   tip.filled && tip.category !== undefined ? (palette.entry(tip.category)?.category.label ?? tip.category) : undefined
                 }

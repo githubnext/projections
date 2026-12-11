@@ -68,9 +68,15 @@ section.
 Within a section, each declaration gets one row, sorted by ID. The left side
 shows the declaration's label in bold, with its qualified name underneath when
 it's nested (for example `Response.headers`, built from its enclosing
-declarations—or its readable ID if two declarations would otherwise share a
-name). Its signature (`data.signature`) sits to the right, or stacks underneath
-in narrow frames; entities without a signature show their kind instead.
+declarations). Declarations that would share a name get the part that tells them
+apart, and only that: overloads get their parameter types without namespaces
+(`WithHostPort(IResourceBuilder<RedisCommanderResource>, Int32?)`, with full
+type names only if the short ones still match), and the same export in several
+packages gets its package first
+(`@sveltejs/adapter-bun · AdapterOptions.envPrefix`, from `data.package` on it
+or its container). If neither tells them apart, each is named by its readable
+ID. Its signature (`data.signature`) sits to the right, or stacks underneath in
+narrow frames; entities without a signature show their kind instead.
 
 After the signature come the declaration's attributes (`data.attributes`), such
 as an HTTP operation's security or a vendor extension, each a muted name and its
@@ -82,9 +88,26 @@ with an ellipsis only when the column runs out of room, with the full label in a
 tooltip. Signatures wrap between their parameters, so each moves to the next
 line whole. Containment relationships aren't drawn. A list of more than 30 rows
 is compact: rows sit closer, and a nested declaration is named by its qualified
-name on one line instead of its label with the qualified name underneath. The
-list caps at 500 declarations with a notice, but always draws every change with
-the declarations containing it, so truncation only drops unchanged rows.
+name alone instead of its label with the qualified name underneath. That name
+starts from the declaration's package (`dynamic.RequestMirror.DeepCopyInto`, not
+`github.com/traefik/traefik/v3/pkg/config/dynamic.RequestMirror.DeepCopyInto`),
+since the package's own row above it gives the rest. Two packages of the same
+own name are written by as much of their paths as tells them apart
+(`client/dynamic.New`, `server/dynamic.New`). Where a row is taller than a line
+anyway (its signature wraps, or sits under the name in a narrow frame), the name
+wraps too, after `.` and `, ` and before an argument list, so the part that
+tells overloads apart is never hidden. Only a row that would otherwise be one
+line keeps its name to one line, cut at its start
+(`…RequestMirror.DeepCopyInto`) so its end, where names differ, stays. The whole
+name is in the tooltip; the name a screen reader or voice command uses is the
+one the row shows. A path prefix every route shares, such as Rails' optional
+`(/locale/:locale)`, is shown once on the Routes section
+(`Routes under (/locale/:locale)`) instead of on every row. The prefix comes
+from the revision shown (After in the diff), and a removed route outside it
+keeps its whole path and says so (`GET /resource0 (not under /api)`), so it
+doesn't read as one under it. The list caps at 500 declarations with a notice,
+but always draws every change with the declarations containing it, so truncation
+only drops unchanged rows.
 
 ## Options
 
@@ -113,12 +136,12 @@ scrubbing between two lists would just pop rows in and out.
   member (its properties, parameters and union members), so a change to one
   property marks only that property. Relabelled declarations strike through the
   old label before the new one, and changed qualified names show `old → new`.
-  When two declarations share a name in either revision, both revisions show the
-  declaration's ID so it doesn't look like a rename. Under its signature, a
-  modified declaration lists other changed `data` fields with the old value
-  struck through before the new one. Fields like `description` always appear;
-  `contract` facts (such as `contract.attributes`) appear when the signature
-  itself didn't change.
+  When two declarations share a name in either revision, both revisions name it
+  with the same added part (its parameters, package or ID), so it doesn't look
+  like a rename. Under its signature, a modified declaration lists other changed
+  `data` fields with the old value struck through before the new one. Fields
+  like `description` always appear; `contract` facts (such as
+  `contract.attributes`) appear when the signature itself didn't change.
 - **Side by side** lists each revision's declarations in its own pane and order.
   When change highlighting is on, each pane marks its own side with the status
   and a `−` (Before) or `+` (After) line for modified signatures, highlighting

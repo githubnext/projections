@@ -1239,13 +1239,15 @@ Presents an extraction (one state) or a comparison (two states) from the host's 
 ### `createStagedTimeline`
 
 ```ts
-createStagedTimeline(model: ComparisonModel, schedule: Array<ScheduledStep>, options?: { include?: ReadonlySet<string> }): StagedTimeline
+createStagedTimeline(model: ComparisonModel, schedule: Array<ScheduledStep>, options?: { include?: ReadonlySet<string>; parts?: Array<StepParts> }): StagedTimeline
 ```
 
 Step-driven staging for renderers that interpolate between their own
 layouts (trees, circle packings, lists). Compute one layout per stage, then draw
 a frame by interpolating `stages[from]` to `stages[to]` by `mix`. Only one
 step's move window is ever active, so layouts are never blended three ways.
+`parts[k]` says whether step `k` adds or removes rows the renderer draws
+that aren't entities (see `stepWindows`); compare its stages to find out.
 
 ### `crossedCards`
 
@@ -4612,6 +4614,20 @@ type StepKind = "add" | "remove" | "restructure"
 What a step does, which decides its choreography (`stepWindows` in the kit): `remove` fades items out, then closes
 the gap; `add` makes room, then fades items in; `restructure` moves and rewires what stays.
 
+### `StepParts`
+
+```ts
+interface StepParts
+```
+
+What a step does to rows a renderer draws that aren't entity rows of the
+comparison (an enum's values, say): whether some arrive or leave.
+
+| Member | Signature | Description |
+|---|---|---|
+| `adds` | `adds?: boolean` | Some drawn row arrives in this step. |
+| `removes` | `removes?: boolean` | Some drawn row leaves in this step. |
+
 ### `stepProgress`
 
 ```ts
@@ -4638,7 +4654,7 @@ turning highlighting off never resizes a chip. In the diff (`'diff'`) every chan
 ### `stepWindows`
 
 ```ts
-stepWindows(step: ScheduledStep, rows: ReadonlyMap<string, EntityChange<Entity>>): StepWindows
+stepWindows(step: ScheduledStep, rows: ReadonlyMap<string, EntityChange<Entity>>, parts?: StepParts): StepWindows
 ```
 
 Sub-windows of one step's motion (`motionWindow`, after any reading lead in
@@ -4649,7 +4665,9 @@ fade in over the rest; a restructure moves for its whole window, crossfading
 rewired relationships around its centre. A step that both removes and adds
 entities (only custom comparators produce one) fades out for 20%, moves for
 60% and fades in for 20%. Motion spans most of each step, and nothing fades
-while the cards around it move.
+while the cards around it move. `parts` counts rows the renderer draws that
+aren't entities (a modified enum's new value) as arrivals and departures too,
+so they wait for room and leave before their gap closes.
 
 ### `StepWindows`
 
@@ -5494,7 +5512,7 @@ endpoints carry no change decoration and release the badge's footprint.
 ### `BreakableText`
 
 ```ts
-BreakableText({ text, next, suffix }: { next?: string | undefined; suffix?: ReactNode; text: string }): Element | string
+BreakableText({ text, next, suffix, title }: { next?: string | undefined; suffix?: ReactNode; text: string; title?: string }): Element | string
 ```
 
 Data text (an identifier, a path, a value) that wraps in HTML only where the kit's `wrapText` breaks it: a break
@@ -5507,6 +5525,8 @@ the same rules across runs. A `suffix` (a list's separator) stays on its last li
 set whole and cut short where the line is too narrow for both. A line
 break is its own break opportunity, with none drawn after it (`endsInLineBreak`), so it reads as a space where text
 collapses white space and still ends the line where text keeps it.
+A `title` names what the text stands for when it shows less (a name without the prefix its list shows once): a long
+segment's title has it rather than the text, so hovering it says what hovering what holds it says.
 
 ### `CardChangeMarks`
 
@@ -5544,6 +5564,16 @@ Cards in a responsive grid: as many columns as fit, one on a phone. In a compari
 `EntityCard`s removed (or added) together, of one kind, fold into one card that counts them and opens in place
 (`GridFoldCard`), and a run of a dozen or more unchanged ones folds into a band across the grid (`GridBand`), except
 under the Changes scope.
+
+### `CardIconGlyph`
+
+```ts
+CardIconGlyph({ name, x, baseline, opacity }: { baseline: number; name: CardIconName; opacity?: number; x: number }): Element
+```
+
+One icon, drawn in `currentColor` (the muted text color, `.node-icon`), its glyph's left edge at `x` and its middle on
+the cap height of the text whose baseline is `baseline`: a subject from the host's icon token (`SvgIcon`), so it is the
+icon that name draws everywhere else, or a Lucide icon with Lucide's own strokes.
 
 ### `CategoriesView`
 
@@ -5931,10 +5961,12 @@ Fields({ children, valueFont }: { children: ReactNode; valueFont?: TextFont }): 
 ```
 
 Name and value rows whose names are data keys, such as an entity's raw `data`: `Facts` with code labels and, by
-default, code values, since a raw value is what a person would search for. The names take a column at most half the
-list's width, so a long one (`client_secret_expires_at`) wraps between its words beside its value. For human labels
-("Runs on"), use `Facts` and `Fact`; for values in words (a description), `valueFont="text"`, or `font="text"` on
-one `Field`.
+default, code values, since a raw value is what a person would search for. While every name fits on one line in a
+column half the list's width, and leaves its values a readable column beside it, names and values sit side by side;
+once one doesn't (`posting:default:language`, `InstanceModerationNote#destroy?` in a narrow card), or the values'
+column would be a sliver (chips beside `callbacks` in a card 220 px wide), the whole list stacks, each name on its
+own line and its value indented under it, rather than wrapping both into two narrow columns. For human labels ("Runs on"),
+use `Facts` and `Fact`; for values in words (a description), `valueFont="text"`, or `font="text"` on one `Field`.
 
 ### `Fold`
 

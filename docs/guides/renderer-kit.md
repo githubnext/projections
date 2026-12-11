@@ -155,9 +155,9 @@ monospace font while keeping human labels in sans. Wrap symbols in `Identifier`
 renders them in `--projections-font-family-mono` (1 px smaller in HTML). When a
 name sits beside change badges, wrap both in `NameLine` so the name truncates
 with an ellipsis (`<Identifier truncate>` puts the full text in its title) while
-the badges stay on the same line without wrapping or clipping. For mixed labels
-such as `GET /api/cart` or `Inter.woff2 (preloaded)`, `IdentifierText` renders
-only the detected code spans (`identifierParts`) in monospace.
+the badges stay on the same line without wrapping or clipping. Never pick the
+font from what a label looks like: have the producer mark a mixed label's code
+(`GET /api/cart`) and render it with `Prose` (below), not `IdentifierText`.
 
 **Labels centred on their capitals.** A line box sets text a little high or low
 of its capitals, differently in each engine. Put a chip, bar or button's text in
@@ -173,8 +173,8 @@ notices, diagnostics, and details (see
 [text with inline code](../contracts.md#text-with-inline-code))—should be
 rendered with `Prose`, which turns each backtick span into an identifier without
 interpreting HTML. Use `plainProse(text)` for plain-text attributes like titles
-and `aria-label`s. Whenever the producer marks spans explicitly, prefer `Prose`
-over `IdentifierText` so nothing has to be guessed.
+and `aria-label`s. Whenever the producer marks spans explicitly, use `Prose`, so
+nothing has to be guessed.
 
 **Controls and interactions.** Renderers never draw their own settings UI.
 Declare static controls via `controls` in view `options` (or

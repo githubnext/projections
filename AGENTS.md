@@ -7,6 +7,38 @@ This repository must build and run from a fresh clone, without credentials,
 private repositories or files outside it; `npm run check:boundaries` enforces
 it.
 
+## Invariants
+
+All of them are in [CONTRIBUTING.md](CONTRIBUTING.md#invariants), and
+`tools context` prints them. This one shapes every display decision, so it's
+here too:
+
+**No text heuristics: renderers never infer meaning from text shape.**
+
+- Meaning is declared upstream. Extractors, vocabularies and definitions say
+  what a value is (a label's format and code runs, a kind's noun, a field's
+  display name), and renderers, the kit, the SDK and hosts apply it.
+- An undeclared value gets a fixed, documented default, never a guess: shown as
+  written, uninflected, in one documented font (raw data keys and labels in the
+  code font).
+- No fonts guessed from text, and no word lists or language rules: nothing picks
+  a font, casing, wording, grouping or colour from what text looks like (its
+  casing, separators, word count or suffixes), and nothing pluralises,
+  singularises or capitalises by English rules or by a list of words. A custom
+  renderer may do so for itself; the SDK, the kit and the built-ins don't.
+- Where a line may break is layout, not meaning: it comes from the kit's one
+  break rule (`textBreaks`), never a renderer's own. Fitting text to measured
+  width is geometry, and parsing source code in an extractor is its job.
+
+If a picture needs to know what text is, add the declaration (and its default)
+rather than a classifier. [The audit](docs/design/text-heuristics-audit.md)
+lists the heuristics still in the repository, the owner's decisions and the pull
+requests that remove them; don't add to it. ESLint stops renderer, kit and host
+code importing the SDK's text classifiers and word rules
+([linting](docs/maintainers/linting.md#rules-of-our-own)).
+
+## Working here
+
 Ask the repository rather than this file: `tools` is its command line for
 agents. Here `tools` means `npm run tools --`, run from the repository root
 (`npx tools` works too). If `tools link` has put `projections-tools` on `PATH`,

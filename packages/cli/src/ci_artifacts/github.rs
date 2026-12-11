@@ -114,6 +114,17 @@ struct Rejected {
     commit: String,
 }
 
+/// The runs of `rejected` (newest first) that ran a workflow file revision no
+/// earlier one did: a workflow file is read once at each commit a run ran for,
+/// so a merge commit's copy and its second parent's are each checked.
+fn file_revisions(rejected: &[Rejected]) -> Vec<&Rejected> {
+    let mut read = BTreeSet::new();
+    rejected
+        .iter()
+        .filter(|run| read.insert((run.workflow.as_str(), run.commit.as_str())))
+        .collect()
+}
+
 impl<'a> GitHub<'a> {
     /// `gh` for the `origin` repository, accepting the workflow files
     /// `workflows` names (paths or file names), or, when it names none, those
@@ -233,11 +244,7 @@ impl<'a> GitHub<'a> {
     /// such run's [`Unrecognized`] reason. Best effort: a file that can't be
     /// read there says nothing, and `None` leaves [`NOT_RUN`] to explain.
     fn unrecognized(&self, rejected: &[Rejected]) -> Option<String> {
-        let mut read = BTreeSet::new();
-        for run in rejected {
-            if !read.insert(run.workflow.as_str()) {
-                continue;
-            }
+        for run in file_revisions(rejected) {
             let Ok(Some(true)) = self.workflow_uses_action(&run.workflow, Some(&run.commit)) else {
                 continue;
             };

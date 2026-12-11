@@ -1,4 +1,4 @@
-use super::{OnDefaultBranch, Unrecognized, candidate, signed_workflow};
+use super::{OnDefaultBranch, Rejected, Unrecognized, candidate, file_revisions, signed_workflow};
 use serde_json::json;
 
 fn run(event: &str, head: &str, path: &str) -> serde_json::Value {
@@ -97,4 +97,23 @@ fn an_unrecognized_projections_run_says_why_it_was_not_counted() {
     let unnamed = Unrecognized::NotNamed.explain(7, ".github/workflows/ci.yml");
     assert!(unnamed.contains("(`ciWorkflows` or `--ci-workflow`) don't name it"), "{unnamed}");
     assert!(!unnamed.contains("paths"), "{unnamed}");
+}
+
+#[test]
+fn a_workflow_file_is_read_at_each_commit_its_runs_ran_for() {
+    let run = |id, workflow: &str, commit: &str| Rejected {
+        id,
+        workflow: workflow.into(),
+        commit: commit.into(),
+    };
+    // A merge commit's run and its second parent's run of the same file are
+    // each read; another run of the same file at the same commit isn't.
+    let rejected = [
+        run(3, ".github/workflows/projections.yml", "merge"),
+        run(2, ".github/workflows/projections.yml", "head"),
+        run(1, ".github/workflows/projections.yml", "merge"),
+        run(0, ".github/workflows/ci.yml", "merge"),
+    ];
+    let ids: Vec<_> = file_revisions(&rejected).iter().map(|run| run.id).collect();
+    assert_eq!(ids, [3, 2, 0]);
 }

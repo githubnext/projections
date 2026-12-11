@@ -107,6 +107,10 @@ file = "packages/extractors/*/tests/fixtures/**/*expected.json"
 schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
 
 [[schemas.associations]]
+file = "packages/extractors/*/test/fixtures/**/expected.json"
+schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
+
+[[schemas.associations]]
 file = "packages/extractors/*/tests/fixtures/expected/*.json"
 schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
 

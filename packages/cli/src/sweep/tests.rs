@@ -190,7 +190,7 @@ fn an_invalid_definition_is_swept_and_fails_with_its_error() {
             changes: Vec::new(),
             cache: &Cache::default(),
             concurrency: 1,
-            stop_on_timeouts: false,
+            stop_early: false,
             reuse: None,
             sampling: None,
         },
@@ -665,7 +665,7 @@ const DEPENDENCIES: &[&str] = &["version", "resolved", "revision"];
 
 #[test]
 fn only_timeouts_on_consecutive_revisions_run_together() {
-    let run = |revisions: &[usize], index| super::timeouts::consecutive(&revisions.iter().copied().collect(), index);
+    let run = |revisions: &[usize], index| super::stops::consecutive(&revisions.iter().copied().collect(), index);
     assert_eq!(run(&[0, 1, 2], 2), 3);
     // Revisions finishing out of order still make a run once the middle one does.
     assert_eq!(run(&[0, 2, 1], 1), 3);
@@ -675,26 +675,61 @@ fn only_timeouts_on_consecutive_revisions_run_together() {
 }
 
 #[test]
+fn a_projection_stops_once_it_fails_the_same_way_on_consecutive_revisions() {
+    let failed = |stops: &super::stops::Stops, index, reason: &str| {
+        let error = anyhow::anyhow!("sh exited with exit status: 1");
+        stops.failed(
+            "p",
+            index,
+            &error,
+            &json!({"error": "Extractor p exited with exit status: 1", "reason": reason}),
+        );
+    };
+    let stops = super::stops::Stops::new(true);
+    failed(&stops, 0, "no API");
+    // Another reason, or a revision between that didn't fail, breaks a run.
+    failed(&stops, 1, "TS2322");
+    failed(&stops, 2, "no API");
+    failed(&stops, 4, "no API");
+    assert!(stops.skip("p", "next").is_none());
+    // Revisions finishing out of order make a run once the middle one fails the same way.
+    failed(&stops, 3, "no API");
+    let skipped = stops.skip("p", "next").unwrap();
+    assert_eq!(
+        skipped,
+        json!({"error": "Skipped: it failed the same way on 3 consecutive revisions before this one: no API", "skipped": true})
+    );
+    assert!(stops.skip("other", "next").is_none());
+    // Without a reason the runner's error is compared; a sweep that doesn't stop early never stops.
+    let stops = super::stops::Stops::new(false);
+    for index in 0..5 {
+        failed(&stops, index, "no API");
+    }
+    assert!(stops.skip("p", "next").is_none());
+    assert_eq!(super::stops::same_reason(&json!({"error": "Not extracted"})), "Not extracted");
+}
+
+#[test]
 fn a_change_with_a_skipped_side_is_skipped_whichever_side_failed_first() {
     let timeout = json!({"error": "sh timed out after 300 ms"});
     let skipped = json!({"error": "Skipped", "skipped": true});
     // Its before revision timed out while its after revision, finished later, was skipped.
-    let failure = super::timeouts::either(Some(timeout.clone()), Some(skipped.clone()));
+    let failure = super::stops::either(Some(timeout.clone()), Some(skipped.clone()));
     assert_eq!(
         (failure["error"].as_str(), failure["skipped"].as_bool()),
         (Some("sh timed out after 300 ms"), Some(true))
     );
-    assert_eq!(super::timeouts::either(None, Some(skipped))["skipped"], true);
-    assert!(super::timeouts::either(Some(timeout), None).get("skipped").is_none());
+    assert_eq!(super::stops::either(None, Some(skipped))["skipped"], true);
+    assert!(super::stops::either(Some(timeout), None).get("skipped").is_none());
 }
 
 #[test]
 fn only_an_extractor_running_past_its_own_timeout_counts_toward_stopping() {
     let timeout = |program: &str| anyhow::Error::from(crate::runtime::ProcessFailure::timeout(program)).context("Extraction failed");
-    assert!(super::timeouts::extractor_timed_out(&timeout("/bin/sh")));
+    assert!(super::stops::extractor_timed_out(&timeout("/bin/sh")));
     // Git materializing the revision has its own deadline, which execution.timeoutMs doesn't change.
-    assert!(!super::timeouts::extractor_timed_out(&timeout("git")));
-    assert!(!super::timeouts::extractor_timed_out(&anyhow::anyhow!(
+    assert!(!super::stops::extractor_timed_out(&timeout("git")));
+    assert!(!super::stops::extractor_timed_out(&anyhow::anyhow!(
         "sh exited with exit status: 1"
     )));
 }
@@ -1501,7 +1536,7 @@ fn counted_sweep(
             changes: changes.to_vec(),
             cache: &Cache::default(),
             concurrency: 2,
-            stop_on_timeouts: false,
+            stop_early: false,
             reuse: results,
             sampling: None,
         },
@@ -2595,7 +2630,7 @@ fn sweep_api(runner: &crate::runtime::Runner, changes: Vec<Change>, cache: &Cach
             changes,
             cache,
             concurrency: 1,
-            stop_on_timeouts: false,
+            stop_early: false,
             reuse: None,
             sampling: None,
         },
@@ -2677,11 +2712,58 @@ fn what_the_run_borrowed_is_said_once_after_the_reason() {
 }
 
 #[test]
+fn a_blocked_verdict_holds_only_in_the_trust_and_prepare_steps_it_was_found_in() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let git = repository(root);
+    let definition = json!({"id": "deps", "extractor": "cargo-dependencies", "renderer": "dependencies"});
+    let environment = |trust: bool| {
+        crate::runtime::Runner::new(root.to_path_buf(), trust)
+            .verdict_environment(&definition)
+            .unwrap()
+    };
+    let untrusted = environment(false);
+    assert_eq!(untrusted, environment(false));
+    // Trusted, each revision installs its own packages rather than borrowing the working tree's.
+    assert_ne!(untrusted, environment(true));
+    // A prepare step it runs is part of it, and so is what that step reads from the environment.
+    std::fs::create_dir_all(root.join(".github/projections")).unwrap();
+    let step = |run: &str| {
+        std::fs::write(
+            root.join(".github/projections/environment.json"),
+            json!({"format": "projections.environment", "version": 0, "prepare": [{"id": "fetch", "run": [run], "key": ["Cargo.lock"], "environment": ["DEPS_TOKEN"]}]})
+                .to_string(),
+        )
+        .unwrap();
+        git(&["add", "."]);
+        git(&["commit", "-q", "-m", "Prepare"]);
+    };
+    step("fetch");
+    let prepared = environment(true);
+    step("fetch-again");
+    assert_ne!(prepared, environment(true));
+    // Reinstalling the packages a lockfile pins, which an untrusted extraction borrows, makes another too.
+    std::fs::write(root.join("package-lock.json"), r#"{"lockfileVersion": 3}"#).unwrap();
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "Lock"]);
+    let locked = environment(false);
+    std::fs::create_dir(root.join("node_modules")).unwrap();
+    assert_ne!(locked, environment(false));
+}
+
+#[test]
 fn kept_results_remember_blocked_candidates_until_a_sweep_tries_them_again() {
     let failed = |id: &str| json!({"projection": id, "before": "b", "after": "a", "status": "failed", "error": "No `typescript` package"});
     let ran = |id: &str| json!({"projection": id, "before": "b", "after": "a", "status": "unchanged"});
     // Environmental projections have no digests, so no cells are kept; whether they were blocked is.
-    let first = super::Results::new(&[], &[failed("nuxt"), failed("kafka")]);
+    // Each kept by what it was found blocked in, when that is known.
+    // A change it was skipped on once it stopped was never tried, so it isn't one its verdict covers.
+    let mut skipped = failed("nuxt");
+    skipped["before"] = json!("a");
+    skipped["after"] = json!("c");
+    skipped["skipped"] = json!(true);
+    let cells = [failed("nuxt"), failed("kafka"), skipped];
+    let first = super::Results::new(&[], &cells).fingerprinted(&cells, |id| (id == "nuxt").then(|| "sha256:nuxt".to_owned()));
     assert_eq!(first.blocked_here().keys().collect::<Vec<_>>(), ["kafka", "nuxt"]);
     // Kept by project: the file is the repository's, and another project's `nuxt` is another candidate.
     let mut first = first;
@@ -2693,8 +2775,35 @@ fn kept_results_remember_blocked_candidates_until_a_sweep_tries_them_again() {
     super::results::keep_at(&path, &first).unwrap();
     let kept = super::results::latest_at(&path).unwrap();
     assert_eq!(kept.blocked_here()["nuxt"], "No `typescript` package");
+    // Its verdict stands only in what it was found in, on the changes it failed on; one with no fingerprint is swept
+    // again.
+    let change = |before: &str, after: &str| super::Change {
+        before: before.to_owned(),
+        after: after.to_owned(),
+        title: String::new(),
+        number: None,
+        kind: "commit",
+        date: String::new(),
+        author: None,
+        bot: false,
+    };
+    let (swept, newer) = (change("b", "a"), change("a", "c"));
+    assert_eq!(
+        kept.still_blocked("nuxt", "sha256:nuxt", &[&swept]).map(String::as_str),
+        Some("No `typescript` package")
+    );
+    assert!(
+        kept.still_blocked("nuxt", "sha256:nuxt", &[&swept, &newer]).is_none(),
+        "a change it was skipped on, or made since, may succeed"
+    );
+    assert!(kept.still_blocked("nuxt", "sha256:elsewhere", &[&swept]).is_none());
+    assert!(kept.still_blocked("kafka", "", &[&swept]).is_none());
     // A later sweep that tried one replaces what it says of that one only, in its own project.
-    let merged = kept.with(super::Results::new(&[], &[ran("nuxt")]));
+    let merged = kept.clone().with(super::Results::new(&[], &[ran("nuxt")]));
     assert_eq!(merged.blocked_here().keys().collect::<Vec<_>>(), ["kafka"]);
     assert_eq!(merged.blocked["apps/other"]["nuxt"], "Elsewhere");
+    assert!(merged.still_blocked("nuxt", "sha256:nuxt", &[&swept]).is_none());
+    // One a later sweep didn't try keeps its fingerprint.
+    let kept = kept.with(super::Results::new(&[], &[ran("kafka")]));
+    assert!(kept.still_blocked("nuxt", "sha256:nuxt", &[&swept]).is_some());
 }

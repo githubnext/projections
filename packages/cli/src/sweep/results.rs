@@ -52,6 +52,10 @@ pub struct Results {
     /// until a sweep of that project finds otherwise. The file is the repository's, so another project's ID is another
     /// candidate.
     pub blocked: BTreeMap<String, BTreeMap<String, String>>,
+    /// What each of `blocked` was found blocked in, by project and ID ([`Verdict`]). While it holds, `adopt` takes the
+    /// verdict rather than sweeping it again only to fail the same way ([`Results::still_blocked`]). Files that have
+    /// none for one (older ones) sweep it.
+    pub verdicts: BTreeMap<String, BTreeMap<String, Verdict>>,
     /// The projections the sweep these were just made from tried, whose `blocked` entries replace older ones. Never
     /// written to the file.
     pub swept: std::collections::BTreeSet<String>,
@@ -60,8 +64,17 @@ pub struct Results {
 /// Results are the same when what the file keeps is: which projections a sweep just tried isn't kept.
 impl PartialEq for Results {
     fn eq(&self, other: &Self) -> bool {
-        (&self.cli_version, &self.projections, &self.blocked) == (&other.cli_version, &other.projections, &other.blocked)
+        (&self.cli_version, &self.projections, &self.blocked, &self.verdicts)
+            == (&other.cli_version, &other.projections, &other.blocked, &other.verdicts)
     }
+}
+
+/// What a projection was found blocked in: its definition and environment ([`super::blocked::fingerprint`]), and the
+/// changes (`<before>..<after>`) every extraction of it failed on, not those it was skipped on.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Verdict {
+    pub fingerprint: String,
+    pub changes: std::collections::BTreeSet<String>,
 }
 
 /// One projection's kept results.
@@ -148,8 +161,50 @@ impl Results {
                 crate::project::prefix().to_owned(),
                 super::blocked::of(&ids, cells).into_iter().collect(),
             )]),
+            verdicts: BTreeMap::new(),
             swept,
         }
+    }
+
+    /// These results with each candidate of this project they found blocked kept by its [`Verdict`]: its
+    /// `fingerprint`, when it has one, and the changes of `cells` (the sweep's) it failed on.
+    pub fn fingerprinted(mut self, cells: &[Value], fingerprint: impl Fn(&str) -> Option<String>) -> Self {
+        let found: BTreeMap<String, Verdict> = self
+            .blocked_here()
+            .into_keys()
+            .filter_map(|id| {
+                // A change it was skipped on, once it stopped ([`super::stops`]), was never tried.
+                let changes = cells
+                    .iter()
+                    .filter(|cell| cell["projection"] == id.as_str() && cell["skipped"] != true)
+                    .filter_map(|cell| Some(change_key(cell["before"].as_str()?, cell["after"].as_str()?)))
+                    .collect();
+                let fingerprint = fingerprint(&id)?;
+                Some((id, Verdict { fingerprint, changes }))
+            })
+            .collect();
+        if !found.is_empty() {
+            self.verdicts.insert(crate::project::prefix().to_owned(), found);
+        }
+        self
+    }
+
+    /// The first error of `id`, a candidate of this project, when these results found it blocked with the very
+    /// `fingerprint` it has now, on every one of `changes` (those it would be swept on): its definition and environment
+    /// haven't changed since, and nothing it would be tried on is new, so sweeping it again would only fail the same
+    /// way. A change it wasn't tried on, such as one made since, may well succeed.
+    pub fn still_blocked(&self, id: &str, fingerprint: &str, changes: &[&Change]) -> Option<&String> {
+        let project = crate::project::prefix();
+        self.verdicts
+            .get(project)
+            .and_then(|verdicts| verdicts.get(id))
+            .filter(|verdict| verdict.fingerprint == fingerprint)
+            .filter(|verdict| {
+                changes
+                    .iter()
+                    .all(|change| verdict.changes.contains(&change_key(&change.before, &change.after)))
+            })?;
+        self.blocked.get(project)?.get(id)
     }
 
     /// These results with `newer`'s added: a projection `newer` swept with another definition, or any projection when
@@ -172,11 +227,20 @@ impl Results {
             self.projections.insert(id, kept);
         }
         for (project, blocked) in newer.blocked {
-            let mine = self.blocked.entry(project).or_default();
+            let mine = self.blocked.entry(project.clone()).or_default();
             mine.retain(|id, _| !newer.swept.contains(id));
             mine.extend(blocked);
+            // A verdict's record goes with it: one newer swept again has newer's, if any.
+            let verdicts = self.verdicts.entry(project.clone()).or_default();
+            verdicts.retain(|id, _| !newer.swept.contains(id));
+            verdicts.extend(newer.verdicts.get(&project).cloned().unwrap_or_default());
         }
         self.blocked.retain(|_, blocked| !blocked.is_empty());
+        let blocked = &self.blocked;
+        self.verdicts.retain(|project, verdicts| {
+            verdicts.retain(|id, _| blocked.get(project).is_some_and(|blocked| blocked.contains_key(id)));
+            !verdicts.is_empty()
+        });
         self
     }
 
@@ -210,7 +274,19 @@ impl Results {
                 )
             })
             .collect();
-        json!({"format": FORMAT, "version": 0, "cliVersion": self.cli_version, "projections": projections, "blocked": self.blocked})
+        let verdicts: BTreeMap<&String, BTreeMap<&String, Value>> = self
+            .verdicts
+            .iter()
+            .map(|(project, verdicts)| {
+                let verdicts = verdicts
+                    .iter()
+                    .map(|(id, verdict)| (id, json!({"fingerprint": verdict.fingerprint, "changes": verdict.changes})))
+                    .collect();
+                (project, verdicts)
+            })
+            .collect();
+        json!({"format": FORMAT, "version": 0, "cliVersion": self.cli_version, "projections": projections, "blocked": self.blocked,
+            "verdicts": verdicts})
     }
 
     fn from_json(value: &Value) -> Option<Self> {
@@ -233,24 +309,49 @@ impl Results {
             );
         }
         // Older files have none.
-        let blocked = value["blocked"]
-            .as_object()
+        let by_project = |key: &str| -> BTreeMap<String, BTreeMap<String, &Value>> {
+            value[key]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|(project, ids)| {
+                    let ids = ids.as_object().into_iter().flatten();
+                    (project.clone(), ids.map(|(id, value)| (id.clone(), value)).collect())
+                })
+                .collect()
+        };
+        let blocked = by_project("blocked")
             .into_iter()
-            .flatten()
-            .map(|(project, blocked)| {
-                let blocked = blocked.as_object().into_iter().flatten();
-                (
-                    project.clone(),
-                    blocked
-                        .filter_map(|(id, error)| Some((id.clone(), error.as_str()?.to_owned())))
-                        .collect(),
-                )
+            .map(|(project, ids)| {
+                let ids = ids
+                    .into_iter()
+                    .filter_map(|(id, error)| Some((id, error.as_str()?.to_owned())))
+                    .collect();
+                (project, ids)
+            })
+            .collect();
+        let verdict = |value: &Value| {
+            Some(Verdict {
+                fingerprint: value["fingerprint"].as_str()?.to_owned(),
+                changes: value["changes"]
+                    .as_array()?
+                    .iter()
+                    .filter_map(|change| change.as_str().map(str::to_owned))
+                    .collect(),
+            })
+        };
+        let verdicts = by_project("verdicts")
+            .into_iter()
+            .map(|(project, ids)| {
+                let ids = ids.into_iter().filter_map(|(id, value)| Some((id, verdict(value)?))).collect();
+                (project, ids)
             })
             .collect();
         Some(Self {
             cli_version: value["cliVersion"].as_str()?.to_owned(),
             projections,
             blocked,
+            verdicts,
             swept: std::collections::BTreeSet::new(),
         })
     }

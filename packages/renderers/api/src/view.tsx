@@ -10,7 +10,9 @@ import {
   isAnnounced,
   isChanged,
   isDrawn,
+  keptBeyondScope,
   listCap,
+  listedMark,
   statusParts,
 } from '@githubnext/projections-renderer-kit'
 import {
@@ -24,10 +26,12 @@ import {
   Prose,
   type RendererProps,
   useDrawnItem,
+  useScopeKept,
   useSelectControl,
 } from '@githubnext/projections-renderer-kit/react'
 import {comparisonNames, comparisonRows, compactRows, declarationLimit, declarationNoun, limitEntries, revisionRows} from './model.js'
 import {apiSection, declarationSections, rowSection, sectionOrder, type SectionId} from './sections.js'
+import {sectionCount} from './section-count.js'
 import {sharedRoutePrefix} from './routes.js'
 import {rowNames, type Names} from './row-names.js'
 import {breakingFirst, compatibilityOf, reasonText, type Compatibility} from './compatibility.js'
@@ -137,7 +141,12 @@ function Declaration({
   const shown = previous ? [previous, entity] : [entity]
   const {ids, qualified, short} = rowNames({entity, previous, side, names, compactNames, compact, routePrefix})
   return (
-    <section className={`api-declaration${selected ? ' selected' : ''}`} data-entity-id={row.id} {...(diff ? changeMark(row) : {})}>
+    <section
+      className={`api-declaration${selected ? ' selected' : ''}`}
+      data-entity-id={row.id}
+      {...listedMark()}
+      {...(diff ? changeMark(row) : {})}
+    >
       <div className="api-declaration-name">
         <span className="api-declaration-head">
           {relabelled && (
@@ -274,6 +283,9 @@ export function ApiView(props: RendererProps<typeof accepts>) {
   const {expand, collapse} = folded
   // The limit counts what is drawn: declarations outside a fold, and an opened fold's run.
   const {entries, drawn} = useMemo(() => limitEntries(folded.entries, declarationLimit, row => cap.kept.has(row.id)), [folded.entries, cap])
+  // A lone declaration kept between two the scope shows is drawn, so the host doesn't count it hidden.
+  const kept = useMemo(() => (scope ? keptBeyondScope(entries, row => row.id, scope.shown) : []), [entries, scope])
+  useScopeKept(scope, kept)
   // In scope but past the limit, or opened beyond it: what the notice counts as not drawn.
   const total = shownScope ? folded.entries.filter(entry => entry.type === 'item').length + (scopeTotal - rows.length) : all.length
   const names = useMemo(() => comparisonNames(model), [model])
@@ -306,24 +318,25 @@ export function ApiView(props: RendererProps<typeof accepts>) {
     const first = entry.type === 'item' ? entry.item : entry.items[0]
     return first ? sectionOf(first) : 'declarations'
   }
-  // The drawn entries, section by section, each section with what it lists: every row of it, folded or not.
+  // The drawn entries, section by section. Each header counts the rows its section lists (kit `listedCount`): a pane's
+  // revision's declarations, or in the diff both revisions', a removed declaration too, each folded one counted; and past
+  // the limit, of how many the section holds.
   const groups = sectionOrder.flatMap(id => {
     const inSection = entries.filter(entry => sectionOfEntry(entry) === id)
     if (!inSection.length) return []
-    const listed = all.filter(row => sectionOf(row) === id)
     // Its title says what the section holds in what is shown (a pane's revision, or both in the diff), whatever
     // **Breaking only** leaves of it.
     const entities = model.entities
       .filter(row => (diff || row[side]) && sectionOf(row) === id)
       .flatMap(row => (diff ? (row.after ?? row.before) : row[side]) ?? [])
-    // What it lists, folded or not, so the count matches its rows: a pane's revision's declarations, or in the diff
-    // both revisions', a removed declaration too.
-    const count = listed.length
-    // The definition's noun for what it lists, when it has one: the section's title already says the rest.
-    const named = noun(listed, count)
-    const meta = `${count.toLocaleString(props.locale)}${/^declarations?$/u.test(named) ? '' : ` ${named}`}`
+    const count = sectionCount(
+      inSection,
+      all.filter(row => sectionOf(row) === id),
+      props.locale,
+      noun,
+    )
     const prefix = compact && id === 'routes' ? routePrefix : undefined
-    return [{section: apiSection(id, entities), entries: inSection, meta, prefix}]
+    return [{section: apiSection(id, entities), entries: inSection, count, prefix}]
   })
   const notices = (compatibility?.notices.length ?? 0) > 0 || total > drawn
   const row = (entry: Folded<EntityChange<Entity>>) => {
@@ -406,8 +419,8 @@ export function ApiView(props: RendererProps<typeof accepts>) {
       ) : (
         // A section per kind of declaration, led by its subject. Without a classification, a comparison's status is a
         // column beside the signature, not a line under it.
-        groups.map(({section, entries: sectionEntries, meta, prefix}) => (
-          <Group key={section.id} title={sectionTitle(section.title, prefix)} icon={section.icon} meta={meta} className="api-section">
+        groups.map(({section, entries: sectionEntries, count, prefix}) => (
+          <Group key={section.id} title={sectionTitle(section.title, prefix)} icon={section.icon} count={count} className="api-section">
             <div
               className="api-declarations"
               {...(comparing && !compatibility ? {'data-status-column': ''} : {})}

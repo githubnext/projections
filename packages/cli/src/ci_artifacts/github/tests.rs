@@ -89,7 +89,10 @@ fn an_unrecognized_projections_run_says_why_it_was_not_counted() {
         "run 4242 of `.github/workflows/projections.yml` ran for it, but that workflow file isn't on the repository's default branch, so `--ci` doesn't count it as the Projections workflow: merge it to the default branch, or name it with `--ci-workflow projections.yml`"
     );
     let without = Unrecognized::WithoutActionOnDefaultBranch.explain(7, ".github/workflows/ci.yml");
-    assert!(without.contains("doesn't use `githubnext/projections` on the repository's default branch"), "{without}");
+    assert!(
+        without.contains("doesn't use `githubnext/projections` on the repository's default branch"),
+        "{without}"
+    );
     assert!(without.ends_with("or name it with `--ci-workflow ci.yml`"), "{without}");
     let unnamed = Unrecognized::NotNamed.explain(7, ".github/workflows/ci.yml");
     assert!(unnamed.contains("(`ciWorkflows` or `--ci-workflow`) don't name it"), "{unnamed}");

@@ -898,7 +898,10 @@ fn a_projections_workflow_only_on_a_branch_is_named_rather_than_blamed_on_a_path
             bin.path(),
             &[
                 (&format!("*\"actions/runs?head_sha={first}\"*"), &format!("printf '%s' '{runs}'")),
-                (&format!("*\"contents/.github/workflows/projections.yml?ref={first}\"*"), USES_ACTION),
+                (
+                    &format!("*\"contents/.github/workflows/projections.yml?ref={first}\"*"),
+                    USES_ACTION,
+                ),
                 (
                     "*\"contents/.github/workflows/projections.yml\"*",
                     "echo 'gh: Not Found (HTTP 404)' >&2; exit 1",

@@ -179,11 +179,10 @@ triggers (a `paths` filter, say) skipped it; a run of a workflow file that uses
 the Action at that commit ran, but isn't counted as the Projections workflow
 (its file isn't on the default branch, doesn't use the Action there, or
 `ciWorkflows` doesn't name it), named with how to count it; or no run of the
-Projections
-workflow has published an artifact for that commit. If the side can't be
-extracted locally either, for example because its build outputs exist only in
-CI, the error leads with that reason. Older artifacts whose pull request runs
-stored comparisons still work: both sides of each comparison document are
+Projections workflow has published an artifact for that commit. If the side
+can't be extracted locally either, for example because its build outputs exist
+only in CI, the error leads with that reason. Older artifacts whose pull request
+runs stored comparisons still work: both sides of each comparison document are
 reused.
 
 Only authenticated extractions are marked `official: true`. With `--ci`, the CLI

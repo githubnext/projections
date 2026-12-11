@@ -80,8 +80,8 @@ scrolling synchronized between them.
 - `scroll` (capability `scrollSync`) carries `x` and `y` (CSS px, ≥ 0) and an
   optional `key` to mirror scrolling from another pane.
 - `annotations` (capability `annotations`) carries `items` of
-  `{id, count?, label?, tone?}` markers to display on items, replacing any
-  previous set.
+  `{id, count?, label?, tone?, shape?}` markers to display on items, replacing
+  any previous set.
 
 **Renderer-to-host messages:**
 
@@ -272,14 +272,15 @@ whose meaning stays in the host while the renderer draws them on items. Each
 `AnnotationMark` includes the item's selection `id`, an optional integer `count`
 (0 to `rendererLimits.annotationCount`, 1,000,000), an optional short `label`
 (up to `rendererLimits.annotationLabel`, 64 characters, used as the accessible
-description), and an optional `tone` from `annotationTones` (`neutral`,
-`attention` for unresolved items, `done` for resolved ones, or `subtle` for
-outdated ones). These tones are intentionally distinct from change colors. Each
-message holds at most `rendererLimits.annotations` (10,000) items and replaces
-all prior markers (an empty list clears them); unknown fields reject the entire
-message. When a user activates a marker, the renderer posts `select` for the
-item followed by `annotation` with its ID, leaving the host to decide what UI to
-open.
+description), an optional `tone` from `annotationTones` (`neutral`, `attention`
+for unresolved items, `done` for resolved ones, or `subtle` for outdated ones),
+and an optional `shape` from `annotationShapes` (`round`, the default, or
+`diamond`, which hosts give structural rule violations). These tones are
+intentionally distinct from change colors. Each message holds at most
+`rendererLimits.annotations` (10,000) items and replaces all prior markers (an
+empty list clears them); unknown fields reject the entire message. When a user
+activates a marker, the renderer posts `select` for the item followed by
+`annotation` with its ID, leaving the host to decide what UI to open.
 
 <!-- prettier-ignore -->
 | Capability | Renderer promises |
@@ -295,6 +296,7 @@ open.
 | `changesScope` | It lays out only the filter's `scope` in the Changes scope, folding or leaving out the rest. Without it the host opens comparisons on All and offers no Changes scope. Kit renderers passing `MountOptions.scope` declare it |
 | `context` | It reads a change's `context` in the comparison; without it the host strips `context` from `init`. Kit renderers declare it |
 | `annotations` | It draws the host's `annotations` on visible items, reports `annotation` when one is activated, and reports anchors for visible annotated items |
+| `annotationShapes` | It accepts and draws a mark's `shape`; without it the host strips `shape` from `annotations`, and every marker is round. `interactionCapabilities` declares it |
 | `properties` | It draws item properties and may report `select` with a `path` |
 | `controls` | The controls the host draws for it (see [Controls](../../packages/renderers/sdk/README.md#controls)) |
 
@@ -442,8 +444,14 @@ fail at compile time: `token.color('fg-muted')`, `token.space(2)`,
 these honest: `palette`, `type-scale`, and `spacing` verify that painted values
 come from tokens, `stage-surface` checks that the stage background uses
 `color-surface-canvas`, and `stage-insets` ensures top-level cards, panels, and
-tables share a uniform inset from all four frame edges (see
-[renderer testing](../../packages/renderers/testing/README.md)).
+tables share a uniform inset from all four frame edges, and `stage-frame` that
+the host's frame stays the stage's only edge and the document its only vertical
+scroller: no border, outline or ring around the whole stage, and no fixed-height
+root scrolling inside the document (see
+[renderer testing](../../packages/renderers/testing/README.md)). When the host
+selects an item, the SDK scrolls it into view: centred when it fits, from its
+start when it is taller than the frame (at the document's `scroll-padding-top`,
+the stage's top padding in the kit), so a long group opens on its header.
 
 Hosts can pass up to 256 tokens, with lowercase kebab-case names and values of
 at most 512 characters. Future token set versions will only add new names.

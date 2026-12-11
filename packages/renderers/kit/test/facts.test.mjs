@@ -47,20 +47,24 @@ test("each value's font is the caller's to choose: words by default, code with f
       createElement(Fact, {label: 'Cache', font: 'text'}, '5 minutes'),
     ),
   )
-  assert.match(facts, /<dd><span data-projections-identifier=""><span class="pk-breakable">Embed<span class="pk-wbr">/u)
+  assert.match(
+    facts,
+    /<dd data-projections-font="code"><span data-projections-identifier=""><span class="pk-breakable">Embed<span class="pk-wbr">/u,
+  )
   assert.match(facts, /<span class="pk-fact-meta">and 2 more<\/span>/u)
-  assert.match(facts, /<dd>5 minutes<\/dd>/u)
+  assert.match(facts, /<dd data-projections-font="text">5 minutes<\/dd>/u)
   assert.match(
     html(createElement(Fact, {label: 'Path', font: 'code'}, 'api')),
-    /<dd><span data-projections-identifier=""><span class="pk-breakable">api<\/span><\/span><\/dd>/u,
+    /<dd data-projections-font="code"><span data-projections-identifier=""><span class="pk-breakable">api<\/span><\/span><\/dd>/u,
   )
   // Raw data's values are code unless a row or the list says they are words.
   assert.match(
     html(createElement(Fields, null, createElement(Field, {name: 'runsOn'}, 'ubuntu'))),
     /<dd><span data-projections-identifier=""><span class="pk-breakable">ubuntu/u,
   )
-  assert.match(html(createElement(Fields, {valueFont: 'text'}, createElement(Field, {name: 'about'}, 'A note'))), /<dd>A note<\/dd>/u)
-  assert.match(html(createElement(Fields, null, createElement(Field, {name: 'about', font: 'text'}, 'A note'))), /<dd>A note<\/dd>/u)
+  const declaredText = /<dd data-projections-font="text">A note<\/dd>/u
+  assert.match(html(createElement(Fields, {valueFont: 'text'}, createElement(Field, {name: 'about'}, 'A note'))), declaredText)
+  assert.match(html(createElement(Fields, null, createElement(Field, {name: 'about', font: 'text'}, 'A note'))), declaredText)
   // Value changes, value lists and tags take `font`, as `code` before it.
   const change = (props, ...args) => html(createElement(ValueChange, {variant: 'text', before: 'a.b', after: 'a.c', ...props}, ...args))
   assert.doesNotMatch(change({}), identifier)
@@ -71,6 +75,17 @@ test("each value's font is the caller's to choose: words by default, code with f
   assert.equal(list({font: 'code'}), list({code: true}))
   assert.match(list({font: 'code'}), identifier)
   assert.match(html(createElement(Tag, {font: 'code'}, 'scoped')), identifier)
+  // A font the renderer gives is declared (`data-projections-font`), so the code-font check takes it at its word; the
+  // kit's own defaults (words in `Facts`, code in `Fields`) are not.
+  const declared = /data-projections-font/u
+  assert.doesNotMatch(html(createElement(Facts, null, createElement(Fact, {label: 'Cache'}, '5 minutes'))), declared)
+  assert.doesNotMatch(html(createElement(Fields, null, createElement(Field, {name: 'runsOn'}, 'ubuntu'))), declared)
+  assert.doesNotMatch(list({}), declared)
+  assert.match(list({font: 'text'}), /<ul class="pk-value-list" data-projections-font="text"/u)
+  // As chips too: each chip's label is in the font declared.
+  assert.match(list({font: 'text', display: 'chips'}), /<span data-projections-font="text">throttle:60<\/span>/u)
+  assert.doesNotMatch(list({display: 'chips'}), declared)
+  assert.match(html(createElement(Tag, {font: 'code'}, 'scoped')), /data-projections-font="code"/u)
   // A relationship's label and a card's subtitle, too.
   const item = props => html(createElement(RelationshipItem, {id: 'r', selected: false, onSelect: () => undefined, ...props}, 'auth:api'))
   assert.doesNotMatch(item({}), identifier)
@@ -119,11 +134,14 @@ test('a value list is text: changed items marked inline with their sign, none bo
       ],
     }),
   )
-  assert.match(markup, /^<ul class="pk-value-list" data-layout="inline" data-separator="comma" aria-label="Steps">/u)
+  assert.match(
+    markup,
+    /^<ul class="pk-value-list" data-projections-font="code" data-layout="inline" data-separator="comma" aria-label="Steps">/u,
+  )
   assert.doesNotMatch(markup, /pk-chip|pk-change-pill/u)
   assert.match(
     markup,
-    /<ins class="pk-value-mark" data-change="added" data-projections-changed-value=""><span class="sr-only">Added: <\/span><span class="pk-value-sign" aria-hidden="true">\+<\/span><span data-projections-identifier=""><span class="pk-breakable">setup-<span class="pk-wbr"><\/span><span class="pk-unbreakable" title="setup-node@v5"><span class="pk-unbreakable-text">node@v5<\/span><span class="pk-value-separator" aria-hidden="true" data-projections-context="">,<\/span><\/span><\/span><\/span><\/ins>/u,
+    /<ins class="pk-value-mark" data-change="added" data-projections-changed-value=""><span class="sr-only">Added: <\/span><span class="pk-value-sign" aria-hidden="true">\+<\/span><span class="pk-code-value" data-projections-identifier=""><span class="pk-breakable">setup-<span class="pk-wbr"><\/span><span class="pk-unbreakable" title="setup-node@v5"><span class="pk-unbreakable-text">node@v5<\/span><span class="pk-value-separator" aria-hidden="true" data-projections-context="">,<\/span><\/span><\/span><\/span><\/ins>/u,
   )
   assert.match(markup, /<del class="pk-value-mark" data-change="removed">/u)
   assert.equal(plain(markup), 'checkout@v5,Added: +setup-node@v5,Removed: −cache@v3,Modified: was upload@v3→, now upload@v4')
@@ -187,7 +205,8 @@ test('a selectable value is a part of its unit', () => {
   )
   assert.match(
     markup,
-    /<button type="button" class="pk-value-select pk-part selected" data-entity-id="tool:a" aria-pressed="true"><span class="pk-breakable">a<\/span><\/button>/u,
+    // Last, it holds its separator's place all the same (`holdsSeparator`): its last word set whole, no separator drawn.
+    /<button type="button" class="pk-value-select pk-part selected" data-entity-id="tool:a" aria-pressed="true"><span class="pk-breakable"><span class="pk-unbreakable" title="a"><span class="pk-unbreakable-text">a<\/span><\/span><\/span><\/button>/u,
   )
 })
 
@@ -226,7 +245,7 @@ test("a held pane shows each value as its side has it, in its change's hue, with
   assert.equal(plain(after), 'checkout@v5,Added: setup-node@v5,cache@v3,Modified: upload@v4')
   assert.match(
     after,
-    /<span class="pk-value-mark" data-change="modified"><span class="sr-only">Modified: <\/span><span class="pk-breakable">upload@v4<\/span><\/span>/u,
+    /<span class="pk-value-mark" data-change="modified"><span class="sr-only">Modified: <\/span><span class="pk-breakable"><span class="pk-unbreakable" title="upload@v4"><span class="pk-unbreakable-text">upload@v4<\/span><\/span><\/span><\/span>/u,
   )
   assert.equal(
     inPane('before', createElement(ValueMark, {change: 'removed', sign: true}, 'a')),
@@ -278,7 +297,7 @@ test('a changed card is a change region in every mode: the diff, a transition an
   assert.match(card(added, undefined, 0.5), /class="pk-entity-card pk-frame pk-region"[^>]* data-change="added" style="--emphasis:0.5"/u)
   assert.match(
     card(added, undefined, 0),
-    /^<li class="pk-entity-card pk-frame" data-entity-id="job" data-projections-unit="" data-projections-surface="card" style="--emphasis:0">/u,
+    /^<li class="pk-entity-card pk-frame" data-entity-id="job" data-projections-unit="" data-projections-surface="card" data-projections-listed="1" style="--emphasis:0">/u,
   )
   // A pane never marks the other side's change, and an unchanged card is no region.
   const opening = markup => /^<li[^>]*>/u.exec(markup)[0]
@@ -436,4 +455,19 @@ test('an unpainted chip that changed says its old and new values in words, with 
   assert.match(unpainted, /<ins class="pk-value-mark" data-paint="false"[^>]*>.*new.*<\/ins>/u)
   // A painted chip beside it keeps its pills.
   assert.match(painted, /<del class="pk-change-pill" data-change="removed"/u)
+})
+
+test("an inline item's parts don't depend on whether a separator follows it: the last holds its place too", () => {
+  // The markup of `b` with nothing after it and with an item after it, its separator (context, not compared) left out.
+  const item = following => {
+    const items = [{key: 'b', label: 'accountId', entityId: 'b'}, ...following]
+    const list = html(createElement(ValueList, {label: 'x', onSelect: () => undefined, selectedId: null, items}))
+    const found = /<li class="pk-value-item">[\s\S]*?<\/li>/u.exec(list)?.[0]
+    assert.ok(found, 'the list draws the item')
+    return found.replace(/<span class="pk-value-separator"[^>]*>,<\/span>/u, '')
+  }
+  const last = item([])
+  assert.equal(item([{key: 'c', label: 'sessionToken', change: 'removed'}]), last)
+  assert.equal(item([{key: 'c', label: 'createdAt', change: 'added'}]), last)
+  assert.equal(item([{key: 'c', label: 'createdAt'}]), last)
 })

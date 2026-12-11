@@ -71,6 +71,11 @@ export interface ProjectionViewProps {
    */
   details?: 'card' | 'none'
   /**
+   * Whether the detail card says where in the code the item is, its evidence (default true). A page that names no
+   * files, such as the viewer's, leaves it out: the agent reads it instead.
+   */
+  evidence?: boolean
+  /**
    * Called whenever the selection changes, including a property path chosen in a renderer or the detail card:
    * the selected row ID (`null` when nothing is selected) and the targets it presents.
    */

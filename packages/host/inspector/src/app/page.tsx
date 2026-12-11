@@ -152,7 +152,18 @@ export function ComparisonFailure({error, onRetry}: {error: ComparisonError | Er
   )
 }
 
-/** The projection's view of the presented pair (or one extraction), its selection shown in the docked Details. */
+/**
+ * Where the presented view details its selection (`ProjectionViewProps.details`): on the viewer's page (`chrome`
+ * `viewer`), which has no panel, the view's own detail card, anchored to the selected item: what changed, the
+ * structural rules it breaks with their messages and its connections (not its evidence: the page names no files).
+ * Elsewhere `none`: the workbench's docked Details panel (`DetailsDock`) presents it, and an editor tab's host
+ * (`chrome` `none`) its own way.
+ */
+export function selectionDetails(viewer: boolean): 'card' | 'none' {
+  return viewer ? 'card' : 'none'
+}
+
+/** The projection's view of the presented pair (or one extraction), its selection shown as its frame says (`selectionDetails`). */
 export function PresentedView({
   View,
   subject,
@@ -173,6 +184,8 @@ export function PresentedView({
   running,
   toolbarStart,
   utilityArea,
+  details,
+  evidence,
 }: {
   View: ComponentType<ComponentProps<typeof ProjectionView> & {running?: InspectorRunning | null}>
   subject: ViewSubject
@@ -200,6 +213,10 @@ export function PresentedView({
   toolbarStart?: ReactNode
   /** The stage's utility area (`ProjectionViewProps.utilityArea`). */
   utilityArea?: boolean
+  /** Where the selection is detailed (`selectionDetails`). */
+  details: 'card' | 'none'
+  /** Whether its details say where in the code the item is (`ProjectionViewProps.evidence`). */
+  evidence: boolean
 }) {
   return (
     <div
@@ -233,8 +250,8 @@ export function PresentedView({
         {...(pair.outcome.status === 'compared' ? {comparator: pair.outcome.result.comparator} : {})}
         {...(onOpen ? {onOpen} : {})}
         {...(verification ? {verification} : {})}
-        // The docked Details panel presents the selection, so the view draws no detail card of its own.
-        details="none"
+        details={details}
+        evidence={evidence}
         controllerRef={controllers.set}
         {...(running !== undefined ? {running} : {})}
         {...(toolbarStart !== undefined && subject.mode !== 'comparison' ? {toolbarStart} : {})}

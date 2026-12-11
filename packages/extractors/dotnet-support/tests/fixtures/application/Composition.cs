@@ -68,6 +68,12 @@ public static partial class Patterns
 [Vogen.ValueObject<int>]
 public readonly partial struct CustomerId;
 
+// A lambda in a generic type compiles to a closure that type's arguments close.
+internal static class Registrar<T> where T : IMessage, new()
+{
+    public static void Add(IServiceCollection services) => services.AddTransient<IMessage>(_ => new T());
+}
+
 public static class Composition
 {
     private static string Variant(JsonElement input) =>
@@ -103,6 +109,12 @@ public static class Composition
         services.AddTransient<IMessage>(Build<Message>);
         services.AddTransient<IMessage>(Build<OtherMessage>);
         services.AddSingleton<IMessage>(_ => throw new InvalidOperationException("Do not instantiate factories"));
+        // A second lambda from the same member for the same service is its second occurrence.
+        services.AddSingleton<IMessage>(_ => new Message());
+        // A lambda that captures a local compiles to a closure class; one in a generic member, to a generic one.
+        AddNamed(services, "named");
+        AddGeneric<OtherMessage>(services);
+        Registrar<Message>.Add(services);
         services.AddSingleton(new Message());
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
         services.AddSingleton<IClock, SystemClock>();
@@ -124,6 +136,12 @@ public static class Composition
     }
 
     private static IMessage Build<T>(IServiceProvider _) where T : IMessage, new() => new T();
+
+    private static void AddNamed(IServiceCollection services, string name) =>
+        services.AddScoped<IMessage>(_ => name.Length > 0 ? new Message() : new OtherMessage());
+
+    private static void AddGeneric<T>(IServiceCollection services) where T : IMessage, new() =>
+        services.AddScoped<IMessage>(_ => new T());
 
     public static IServiceCollection ParameterlessServices() => new ServiceCollection().AddSingleton<IMessage, Message>();
 

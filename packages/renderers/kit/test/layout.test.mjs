@@ -2112,3 +2112,43 @@ test('a trunk swap begun with the polish budget spent counts no crossings and mo
   assert.equal(counted, 0)
   assert.deepEqual([a.run, b.run], [120, 240])
 })
+
+test('a corridor attempt the polish budget runs out on tests no more routes and is dropped', async () => {
+  const {corridorAttempt} = await import('../dist/layout/routing/corridor-attempt.js')
+  const segment = {key: 's', from: 'p', to: 'q', lead: true, start: {x: 0, y: 0}, end: {x: 400, y: 800}}
+  // Hundreds of routes into the same card, as round a hub.
+  const others = Array.from({length: 300}, (_, index) => ({
+    key: `o${index}`,
+    from: `r${index}`,
+    to: 'q',
+    lead: true,
+    start: {x: 10 * index, y: 0},
+    end: {x: 400, y: 800},
+    route: [{x: 10 * index, y: 0}, {x: 10 * index, y: 400}, {x: 400, y: 400}, {x: 400, y: 800}],
+  }))
+  let tested = 0
+  let polishing = false
+  const ctx = {
+    axis: {x: 0, y: 1},
+    along: point => point.y,
+    across: point => point.x,
+    at: (along, across) => ({x: across, y: along}),
+    clear: () => true,
+    crossRuns: () => [],
+    quickCross: () => {
+      tested++
+      return false
+    },
+    sharingAnEnd: () => others,
+    firstGap: () => 0,
+    all: () => [],
+    polishing: () => polishing,
+  }
+  const attempt = corridorAttempt(ctx, segment, [], 200, 600, segment.end)
+  assert.equal(attempt.route(300, 200, 600), undefined)
+  assert.equal(tested, 0)
+  // With budget left, the same attempt is scored against every route.
+  polishing = true
+  assert.ok(attempt.route(300, 200, 600))
+  assert.equal(tested, others.length)
+})

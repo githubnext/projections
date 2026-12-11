@@ -5,7 +5,7 @@ import type {ElkInput} from './elk-input.js'
 import type {Point} from '../edge-arrows.js'
 import {alignColumns} from './unlinked-columns.js'
 import {columnLine, type Grid} from './grid.js'
-import {pixelTolerance} from '../constants.js'
+import {pixelTolerance, lastButOne, layerCostDivisor} from '../constants.js'
 
 export interface Box {
   x: number
@@ -129,7 +129,7 @@ function bestPlace(
   const {direction, groups, across} = input
   const flow = across === 'x' ? 'y' : 'x'
   // Each later layer costs a third of what one more row of cards across the whole layout would add to its area.
-  const layerCost = ((card[breadth] + nodeSpacing) * extent.flow) / 3
+  const layerCost = ((card[breadth] + nodeSpacing) * extent.flow) / layerCostDivisor
   let best: Place | undefined
   for (const [layer, slot] of slots.entries()) {
     // At the start of the layer, like the cards in it (in the middle of a top-to-bottom layer with boundaries).
@@ -251,7 +251,7 @@ function layerSlots(input: ElkInput, boxes: ReadonlyMap<string, Box>, {flow, dep
   }
   const laidCount = layers.length
   const last = layers.at(-1)!
-  const pitch = laidCount > 1 ? last.start - layers.at(-2)!.start : last.end - last.start + layerGap
+  const pitch = laidCount > 1 ? last.start - layers.at(lastButOne)!.start : last.end - last.start + layerGap
   for (let index = laidCount; index < Math.ceil(Math.sqrt(unlinked.size)); index++) {
     const start = last.start + pitch * (index - laidCount + 1)
     layers.push({start, end: start + last.end - last.start})

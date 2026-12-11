@@ -2,7 +2,7 @@
 import type {Point} from '../../edge-arrows.js'
 import {polylinesCross} from '../../routes/crossings.js'
 import {crossingWork} from '../../routes/crossing-work.js'
-import {routePolishSamples} from '../../constants.js'
+import {routePolishSamples, crossingRadius, crossingSampleSpacing, siblingCrossingRadius, routeTolerance} from '../../constants.js'
 import {sampleSpline, type Spline} from '../../splines.js'
 import type {LayoutEdge} from '../model.js'
 import {straightRuns} from '../geometry.js'
@@ -169,8 +169,7 @@ export function routingContext(input: RoutingInput): RoutingContext {
   const sampled = (route: Spline) => {
     let value = sampledRoutes.get(route)
     if (!value) {
-      // Routes keep a track (10) apart, so 6-unit samples find every crossing.
-      const points = sampleSpline(route, 6)
+      const points = sampleSpline(route, crossingSampleSpacing)
       const xs = points.map(point => point.x),
         ys = points.map(point => point.y)
       value = {points, box: [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]}
@@ -184,7 +183,7 @@ export function routingContext(input: RoutingInput): RoutingContext {
     let value = crossRunsOf.get(route)
     if (!value) {
       value = straightRuns(route)
-        .filter(run => Math.abs(along(run.to) - along(run.from)) < 0.01)
+        .filter(run => Math.abs(along(run.to) - along(run.from)) < routeTolerance)
         .map(run => ({
           along: along(run.from),
           low: Math.min(across(run.from), across(run.to)),
@@ -210,7 +209,7 @@ export function routingContext(input: RoutingInput): RoutingContext {
           segment.route!,
           other.route,
           [segment.end!, other.end!, ...(other.from === segment.from ? [segment.start] : [])],
-          other.from === segment.from ? 6 : 3,
+          other.from === segment.from ? siblingCrossingRadius : crossingRadius,
         ),
     ).length
   const {clear, cardsNear} = clearance(cards, box)

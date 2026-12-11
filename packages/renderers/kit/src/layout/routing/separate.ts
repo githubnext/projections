@@ -6,6 +6,7 @@ import {moveRun, turnOf, type Run} from './runs.js'
 import {separateBundles} from './bundles.js'
 import {moveTrunksOff} from './trunk-moves.js'
 import {samePoint} from '../../tolerance.js'
+import {routeTolerance} from '../../constants.js'
 
 /**
  * Crossing runs that would lie on one another in a shared gap take separate tracks, in the order that crosses
@@ -48,7 +49,7 @@ function alignTrunks(ctx: RoutingContext, all: readonly Segment[]): void {
     const middleOf = (segment: Segment) => turnOf(ctx, segment)!.middle
     const earliest = Math.min(...trunk.map(middleOf))
     for (const segment of trunk) {
-      if (Math.abs(middleOf(segment) - earliest) > 0.01 && Math.abs(middleOf(segment) - earliest) < trackSpacing) {
+      if (Math.abs(middleOf(segment) - earliest) > routeTolerance && Math.abs(middleOf(segment) - earliest) < trackSpacing) {
         moveRun(ctx, segment, ctx.along(segment.start) + earliest)
       }
     }

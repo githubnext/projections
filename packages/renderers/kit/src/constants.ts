@@ -752,3 +752,143 @@ export const straightTolerance = 0.01
 export const bandStartDivisor = 4
 /** Room an S's middle keeps from either end of its band, for both turns, at most. */
 export const middleMargin = 4
+
+// layout and routing: shared
+
+/**
+ * A hundredth of a layout unit, the precision path data is written to (`pathPrecision`): points, offsets and lengths
+ * closer than this draw the same, so layout and routing treat them as equal.
+ */
+export const routeTolerance = 0.01
+/** A quarter circle as one cubic: its handles are this share of its radius long (4/3 × tan(π/8), rounded). */
+export const quarterArcHandle = 0.5523
+/** Points a corner takes: the one before it, the corner and the one after. */
+export const cornerPoints = 3
+/** `.at()`'s position of a list's last item but one. */
+export const lastButOne = -2
+/**
+ * Packs a square cell's column and row into one number, a map key: each is shifted by `offset` to be non-negative
+ * (cells up to about a million either side of the origin), and the column scaled by `stride`, past every row.
+ */
+export const cellPacking = {offset: 0x100000, stride: 0x200000}
+/** Two routes from one source leave its port together, so they cross only if they pass a shared point further apart than this. */
+export const siblingCrossingRadius = 6
+/** Two runs that overlap by more than this along their line run beside each other. */
+export const sharedRunOverlap = 2
+
+// layout/back-edge-ports.ts
+
+/** Narrower spacings a crowded face's ports fall back to after `portSpacing`, widest first. */
+export const crowdedPortSpacings = [12, 8, 6]
+/** How many of a face's half-widths a scan for free ports covers in `portSlotStep`s: twice the face, past its far end. */
+export const portScanReach = 4
+
+// layout/back-edge-runs.ts
+
+/** A route with more than this many samples within half a lane of a run's line, between its ends, runs alongside it. */
+export const besideSamples = 3
+/** The most places a back edge's run is tried at, each past what blocked the last, before it gives up. */
+export const runAttempts = 64
+
+// layout/blocks.ts
+
+/** Block IDs are written in base 36: digits and lowercase letters. */
+export const blockIdRadix = 36
+
+// layout/model.ts
+
+/** A card's text height: one line for a file, a kind line and a label for anything else. */
+export const cardTextHeight = {file: 36, other: 56}
+
+// layout/placement.ts
+
+/** Room a column gap spares beyond both cards' route clearance (`edgeNodeSpacing`). */
+export const columnSpare = 8
+
+// layout/routing/build.ts
+
+/** The narrowest gap between rows of cards that a route turns in. */
+export const narrowestTurnGap = 12
+
+// layout/routing/bundles.ts
+
+/** The most rounds of neighbouring swaps that reorder a bundle's runs to cross fewer routes. */
+export const bundleSwapRounds = 4
+/** A bundle of more runs than this keeps its rule's order: swapping its neighbours would cost too much. */
+export const bundleSwapLimit = 16
+
+// layout/routing/clearance.ts
+
+/** How far apart a route is sampled to check it against the cards. */
+export const clearanceSampleSpacing = 4
+/** Samples a card is tested against together, as one run within its bounds. */
+export const clearanceSampleRun = 16
+
+// layout/routing/context.ts
+
+/** How far apart routes are sampled to find their crossings: routes keep a track (10) apart, so this finds every one. */
+export const crossingSampleSpacing = 6
+
+// layout/routing/corridor-attempt.ts
+
+/** Where a corridor's `Score` holds its length, the one place compared with slack. */
+export const scoreLengthIndex = 4
+
+// layout/routing/corridor.ts
+
+/** The tracks a corridor along another route's lane moves by, nearest first, so neither hides the other. */
+export const laneShifts = [1, -1, 2, -2]
+/** The most clear corridors tried, shortest first. */
+export const corridorCandidates = 8
+/** Room a corridor's first jog keeps past its start, beyond a full turn. */
+export const jogLead = 8
+/** The least crowded turn pairs tried when crowding is all that's left to fix. */
+export const crowdedTurnPairs = 6
+
+// layout/routing/runs.ts
+
+/** How near the place it was moved to a run must land to count as moved there. */
+export const runPlacement = 0.05
+
+// layout/routing/trunk-moves.ts
+
+/** The most places a trunk is tried at, each half a track or more from one that failed, before it stays put. */
+export const trunkMoveAttempts = 6
+
+// layout/routing/trunk-swaps.ts
+
+/** Runs across the layers this near each other are on one course. */
+export const sameCourseTolerance = 1.5
+
+// layout/self-loops.ts
+
+/** Room a card's first self-loop reaches past its arrowhead's lead-in before it turns back. */
+export const loopLeadIn = 3
+
+// layout/unlinked-columns.ts
+
+/** Passes that settle unlinked cards' columns: each may move a card the last one placed. */
+export const columnPasses = 3
+
+// layout/unlinked.ts
+
+/** Each later layer costs this fraction (one over it) of what one more row of cards across the whole layout would add to its area. */
+export const layerCostDivisor = 3
+
+// graph-transition/quality.ts
+
+/** Degrees in a half turn, to convert from radians. */
+export const halfTurnDegrees = 180
+/** A straight run more than this many degrees off both axes is slanted. */
+export const slantDegrees = 3
+
+// graph-transition/crossing.ts
+
+/** A move is checked at every fortieth of it: as finely as a scrub shows it. */
+export const scrubSteps = 40
+/** How far apart a morphed route is sampled to check it against the cards. */
+export const morphSampleSpacing = 4
+/** How much more, in degrees, a morph may turn than either end does before it is redrawn instead. */
+export const turnAllowance = 5
+/** How much longer, in layout units, a morph's slanted run may be than either end's before it is redrawn instead. */
+export const slantAllowance = 12

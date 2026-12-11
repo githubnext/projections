@@ -5,7 +5,7 @@ import type {Point} from '../edge-arrows.js'
 import {routeRadius, routeTail} from '../routes/s-bend.js'
 import type {Alignment} from './alignment.js'
 import {cardWidth, cardHeight, type LayoutNode} from './model.js'
-import {edgeNodeSpacing, nodeSpacing} from '../constants.js'
+import {edgeNodeSpacing, nodeSpacing, columnSpare} from '../constants.js'
 export {layerGapGrowth, layerGapAttempts, edgeNodeSpacing, nodeSpacing, rootPadding, alignedEdgeLimit} from '../constants.js'
 
 /** Space between layers: room for a route's tail stub, two full turns (`routeRadius`) and its arrowhead's lead-in. */
@@ -15,7 +15,7 @@ export const layerGap = routeTail + 2 * routeRadius + arrowHeadReach + 2
  * of both (`edgeNodeSpacing` each side), with room to spare, so columns read apart and a relationship can pass
  * between them.
  */
-export const columnGap = 2 * edgeNodeSpacing + 8
+export const columnGap = 2 * edgeNodeSpacing + columnSpare
 
 /** The middle value (the mean of the middle two of an even count; 0 for none). */
 export function median(values: readonly number[]): number {

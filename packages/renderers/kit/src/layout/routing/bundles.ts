@@ -6,7 +6,7 @@ import type {RoutingContext, Segment} from './context.js'
 import {build} from './build.js'
 import {restoreRun, type Run} from './runs.js'
 import {bundleCrossings, relatedCrossings} from './bundle-crossings.js'
-import {pixelTolerance} from '../../constants.js'
+import {pixelTolerance, bundleSwapLimit, bundleSwapRounds, routeTolerance} from '../../constants.js'
 
 /**
  * Puts each bundle of a group of overlapping runs on its own track, `trackSpacing` apart, in the order that crosses
@@ -47,7 +47,7 @@ export function separateBundles(ctx: RoutingContext, all: readonly Segment[], ru
     const anchor = anchors.get(order[anchored] ?? [])
     if (anchors.size !== 1 || anchor === undefined) return middle
     const centre = anchor - (anchored - (order.length - 1) / 2) * trackSpacing
-    return centre - need / 2 >= lowest - 0.01 && centre + need / 2 <= highest + 0.01 ? centre : middle
+    return centre - need / 2 >= lowest - routeTolerance && centre + need / 2 <= highest + routeTolerance ? centre : middle
   }
   // The route each segment was last built for here (see `place`).
   const built = new WeakMap<Segment, Segment['route']>()
@@ -74,7 +74,7 @@ export function separateBundles(ctx: RoutingContext, all: readonly Segment[], ru
   let best = bundleCrossings(ctx, order)
   if (best === undefined) return
   // Neighbouring swaps until none helps; a very large bundle of runs keeps the rule's order.
-  for (let round = 0; round < Math.min(order.length, 4) && best > 0 && order.length <= 16; round++) {
+  for (let round = 0; round < Math.min(order.length, bundleSwapRounds) && best > 0 && order.length <= bundleSwapLimit; round++) {
     let improved = false
     for (let index = 0; index + 1 < order.length; index++) {
       ;[order[index], order[index + 1]] = [order[index + 1]!, order[index]!]

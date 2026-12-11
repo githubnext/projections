@@ -8,6 +8,7 @@ import {edgeNodeSpacing} from './placement.js'
 import {cyclePorts, type Centred, type CycleRouting, type Frame} from './cycle-frame.js'
 import {enterPorts, leavePorts} from './back-edge-ports.js'
 import {jogPast, laneSpacing, leaveDepth, obstacles, onWay, returnRun, runPast, type Jog, type Obstacles} from './back-edge-runs.js'
+import {quarterArcHandle, routeTolerance, sampleSpacing} from '../constants.js'
 
 /** The lane between runs at `high` and `low`: past every card, boundary, route and lane alongside, with room to turn. */
 function laneBeside(found: Obstacles, frame: Frame, high: number, low: number, least: number, lanes: readonly Lane[]): number {
@@ -93,7 +94,7 @@ export function routeBackEdges(input: CycleRouting, frame: Frame): {across: numb
       lineSpline(lead, at(end.a, end.c)),
     )
     routes.set(edge.id, route)
-    found.courses.set(edge.id, sampleSpline(route, 3))
+    found.courses.set(edge.id, sampleSpline(route, sampleSpacing))
     ports.set(edge.id, cyclePorts(route, sourceBox, targetBox))
     reachAcross = Math.max(reachAcross, lane)
     reachAlong = Math.max(reachAlong, low)
@@ -138,7 +139,7 @@ function cornered(polyline: readonly Point[]): Spline {
   const points: Point[] = []
   for (const point of polyline) {
     const last = points.at(-1)
-    if (!last || leg(last, point) > 0.01) points.push(point)
+    if (!last || leg(last, point) > routeTolerance) points.push(point)
   }
   const [first] = points
   if (!first) return []
@@ -157,11 +158,15 @@ function cornered(polyline: readonly Point[]): Spline {
     )
     const enter = toward(corner, previous, radius),
       leave = toward(corner, next, radius)
-    if (leg(cursor, enter) > 0.01) spline = joinSplines(spline, lineSpline(cursor, enter))
-    // A quarter circle's cubic handles are 0.5523 of its radius.
-    spline = joinSplines(spline, [enter, toward(enter, corner, radius * 0.5523), toward(leave, corner, radius * 0.5523), leave])
+    if (leg(cursor, enter) > routeTolerance) spline = joinSplines(spline, lineSpline(cursor, enter))
+    spline = joinSplines(spline, [
+      enter,
+      toward(enter, corner, radius * quarterArcHandle),
+      toward(leave, corner, radius * quarterArcHandle),
+      leave,
+    ])
     cursor = leave
   }
   const end = points.at(-1) ?? first
-  return leg(cursor, end) > 0.01 ? joinSplines(spline, lineSpline(cursor, end)) : spline
+  return leg(cursor, end) > routeTolerance ? joinSplines(spline, lineSpline(cursor, end)) : spline
 }

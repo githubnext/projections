@@ -6,7 +6,7 @@ import {sampleSpline} from '../splines.js'
 import {hiddenMorphs} from './hidden-morphs.js'
 import {directRoute, interpolate, morphRoute, smoothJoins} from './morph.js'
 import {largestKink, longestDiagonal} from './quality.js'
-import {crossingCell, smoothKinkDegrees} from '../constants.js'
+import {crossingCell, smoothKinkDegrees, cellPacking, morphSampleSpacing, scrubSteps, slantAllowance, turnAllowance} from '../constants.js'
 
 /**
  * Routes that would pass through a card if their control points were
@@ -26,7 +26,7 @@ export function crossingMorphs(
   if (before === after) return redraw
   const cards = [...before.points.keys()].filter(id => after.points.has(id) && !before.groups.has(id) && !after.groups.has(id))
   // As finely as a scrub shows them: a route that clips a card for a fortieth of the move is seen doing it.
-  const fine = Array.from({length: 39}, (_, index) => (index + 1) / 40)
+  const fine = Array.from({length: scrubSteps - 1}, (_, index) => (index + 1) / scrubSteps)
   const mixes = fine
   const middle = (id: string, mix: number): Point => {
     const from = before.points.get(id) ?? after.points.get(id)!,
@@ -64,7 +64,7 @@ export function crossingMorphs(
         target = centre(edge.to)
       const direct = source && target ? directRoute(key, before, after, mix, source, target, axis) : undefined
       const morphed = direct ?? smoothJoins(morphRoute(a, b, mix))
-      const points = sampleSpline(morphed, 4)
+      const points = sampleSpline(morphed, morphSampleSpacing)
       let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity]
       for (const point of points) {
         left = Math.min(left, point.x)
@@ -91,8 +91,8 @@ export function crossingMorphs(
     // is redrawn instead.
     const wiggles = () => {
       const allowed = Math.max(inflections(a), inflections(b))
-      const turning = Math.max(largestTurn(a), largestTurn(b)) + 5
-      const slanted = Math.max(longestDiagonal(a), longestDiagonal(b)) + 12
+      const turning = Math.max(largestTurn(a), largestTurn(b)) + turnAllowance
+      const slanted = Math.max(longestDiagonal(a), longestDiagonal(b)) + slantAllowance
       return fine.some(mix => {
         if (directRoute(key, before, after, mix, middle(edge.from, mix), middle(edge.to, mix), axis)) return false
         const morph = smoothJoins(morphRoute(a, b, mix))
@@ -123,7 +123,7 @@ function sweptCards(
   cards: readonly string[],
 ): (left: number, right: number, top: number, bottom: number) => Set<number> {
   const swept = new Map<number, number[]>()
-  const cellKey = (column: number, row: number) => (column + 0x100000) * 0x200000 + (row + 0x100000)
+  const cellKey = (column: number, row: number) => (column + cellPacking.offset) * cellPacking.stride + (row + cellPacking.offset)
   for (const [index, id] of cards.entries()) {
     const a = before.points.get(id),
       b = after.points.get(id),

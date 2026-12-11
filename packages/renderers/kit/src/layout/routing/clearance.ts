@@ -1,7 +1,7 @@
 // The cards routes keep clear of, indexed by where they are.
 import {sampleSpline, type Spline} from '../../splines.js'
 import type {RouteBox} from './context.js'
-import {routeClearance, routingCellSize} from '../../constants.js'
+import {routeClearance, routingCellSize, cellPacking, clearanceSampleRun, clearanceSampleSpacing} from '../../constants.js'
 export {routeClearance} from '../../constants.js'
 
 type Bounds = readonly [left: number, right: number, top: number, bottom: number]
@@ -31,7 +31,7 @@ export function clearance(
   )
   const cells = new Map<number, string[]>()
   const range = (low: number, high: number) => [Math.floor(low / routingCellSize), Math.floor(high / routingCellSize)] as const
-  const key = (column: number, row: number) => (column + 0x100000) * 0x200000 + (row + 0x100000)
+  const key = (column: number, row: number) => (column + cellPacking.offset) * cellPacking.stride + (row + cellPacking.offset)
   for (const [id, [left, right, top, bottom]] of bounds) {
     const [c0, c1] = range(left, right),
       [r0, r1] = range(top, bottom)
@@ -53,10 +53,10 @@ export function clearance(
     return found
   }
   const clear = (route: Spline, own: readonly string[]) => {
-    const samples = sampleSpline(route, 4)
+    const samples = sampleSpline(route, clearanceSampleSpacing)
     // Runs of samples with their bounds: a card is tested only against the runs that reach it.
-    for (let from = 0; from < samples.length; from += 16) {
-      const to = Math.min(samples.length, from + 16)
+    for (let from = 0; from < samples.length; from += clearanceSampleRun) {
+      const to = Math.min(samples.length, from + clearanceSampleRun)
       let left = Infinity,
         right = -Infinity,
         top = Infinity,

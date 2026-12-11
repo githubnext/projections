@@ -5,10 +5,10 @@ import {compareIds} from './model.js'
 import {columnGap, nodeSpacing} from './placement.js'
 import {cyclePorts, type CycleRouting, type Frame} from './cycle-frame.js'
 import type {ElkInput} from './elk-input.js'
-import {loopHalf, loopSpacing, loopClearance, loopInset} from '../constants.js'
+import {loopHalf, loopSpacing, loopClearance, loopInset, loopLeadIn, quarterArcHandle} from '../constants.js'
 
 /** How far a card's first self-loop reaches out from it before it turns back: room for its arrowhead's lead-in. */
-const loopReach = arrowHeadReach + 3
+const loopReach = arrowHeadReach + loopLeadIn
 
 /** How far `count` nested self-loops reach past their card's face. */
 const loopsReach = (count: number) => loopReach + loopHalf + 2 * (count - 1) * loopSpacing
@@ -57,8 +57,8 @@ export function routeSelfLoops(input: CycleRouting, frame: Frame): {across: numb
     for (const [nth, edge] of ordered.entries()) {
       const half = loopHalf + nth * step
       const out = face + loopReach + nth * loopSpacing
-      // A half circle's cubic handles are 0.5523 of its radius.
-      const k = 0.5523 * half
+      // A half circle as two quarters, each with `quarterArcHandle` handles.
+      const k = quarterArcHandle * half
       const route = joinSplines(
         joinSplines(lineSpline(at(middle - half, face), at(middle - half, out)), [
           at(middle - half, out),

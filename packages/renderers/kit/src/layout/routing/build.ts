@@ -7,7 +7,7 @@ import {smoothRoute} from '../../routes/smooth.js'
 import {roundedSpline} from '../geometry.js'
 import {routeClearance, type RoutingContext, type Segment} from './context.js'
 import {corridorRoute} from './corridor.js'
-import {layoutEpsilon, pixelTolerance} from '../../constants.js'
+import {layoutEpsilon, pixelTolerance, bandStartDivisor, narrowestTurnGap, routeTolerance} from '../../constants.js'
 
 /**
  * Where a card's only route out leaves it: across from the port it enters, when that lies on the card's out face
@@ -52,7 +52,7 @@ function gaps(ctx: RoutingContext, segment: Segment, start: Point, end: Point) {
   }
   if (f0 > cursor) open.push([cursor, f0])
   return open
-    .filter(([near, far]) => far - near >= 12)
+    .filter(([near, far]) => far - near >= narrowestTurnGap)
     .toSorted((a, b) => b[1] - b[0] - (a[1] - a[0]) || b[0] - a[0])
     .map(([near, far]) => [near - s0, far - s0] as const)
 }
@@ -67,7 +67,7 @@ export function build(ctx: RoutingContext, segment: Segment): void {
   // one trunk), then running straight to its target; or across the whole span, or through the widest gap between
   // rows of cards that leaves it clear.
   const span = along(end) - (segment.lead ? arrowHeadReach : 0) - along(start)
-  const tail = Math.min(routeTail, span / 4)
+  const tail = Math.min(routeTail, span / bandStartDivisor)
   const first = firstGap(segment.from) - along(start) - arrowHeadReach
   const candidates: (readonly [number, number])[] = [
     ...(!segment.late && first < span - pixelTolerance && first > 2 * routeRadius + tail ? [[0, first] as const] : []),
@@ -135,7 +135,7 @@ function elkCourse(ctx: RoutingContext, segment: Segment, own: readonly string[]
   const polyline = ctx.input.polylines.get(segment.key)
   if (!polyline) throw new Error(`Graph layout did not produce a route for "${segment.key}".`)
   const course = polyline.map(point => ({...point}))
-  const alongLeg = (a: Point, b: Point) => Math.abs(across(a) - across(b)) < 0.01
+  const alongLeg = (a: Point, b: Point) => Math.abs(across(a) - across(b)) < routeTolerance
   if (course.length >= 2 && alongLeg(course[0]!, course[1]!) && Math.abs(along(course[0]!) - along(start)) < 1) {
     course[1] = at(along(course[1]!), across(start))
     course[0] = start

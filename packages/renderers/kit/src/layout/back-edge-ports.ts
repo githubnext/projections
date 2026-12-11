@@ -2,7 +2,7 @@
 import {portInset, portSpacing} from '../routes/ports.js'
 import {compareIds, type LayoutEdge} from './model.js'
 import type {Centred, CycleRouting, Frame} from './cycle-frame.js'
-import {layoutEpsilon, portSlotStep} from '../constants.js'
+import {layoutEpsilon, portSlotStep, crowdedPortSpacings, portScanReach} from '../constants.js'
 
 /** Out ports already on each card's out face, by bundle, as offsets across from its middle. */
 function outPorts(input: CycleRouting, frame: Frame): Map<string, Map<string, number>> {
@@ -23,7 +23,7 @@ function outPorts(input: CycleRouting, frame: Frame): Map<string, Map<string, nu
  */
 function slots(taken: readonly number[], count: number, limit: number, spacing: number, from: 'high' | 'low'): number[] {
   const found: number[] = []
-  for (let index = 0; index <= (4 * limit) / portSlotStep && found.length < count; index++) {
+  for (let index = 0; index <= (portScanReach * limit) / portSlotStep && found.length < count; index++) {
     const offset = from === 'high' ? limit - index * portSlotStep : -limit + index * portSlotStep
     if (Math.abs(offset) > limit + layoutEpsilon) break
     if ([...taken, ...found].every(other => Math.abs(other - offset) >= spacing - layoutEpsilon)) found.push(offset)
@@ -38,7 +38,7 @@ function slots(taken: readonly number[], count: number, limit: number, spacing: 
  * its own.
  */
 export function freePorts(taken: readonly number[], count: number, limit: number): number[] {
-  for (const spacing of [portSpacing, 12, 8, 6]) {
+  for (const spacing of [portSpacing, ...crowdedPortSpacings]) {
     if (!taken.length) {
       const centred = Array.from({length: count}, (_, index) => (index - (count - 1) / 2) * spacing)
       if (centred.every(offset => Math.abs(offset) <= limit + layoutEpsilon)) return centred
@@ -100,7 +100,7 @@ export function enterPorts(
   for (const [id, {edges, box}] of byTarget) {
     const limit = frame.breadth(box) / 2 - portInset
     const taken = [...(leaving.get(id)?.values() ?? [])]
-    const spacings = [portSpacing, 12, 8, 6]
+    const spacings = [portSpacing, ...crowdedPortSpacings]
     const offsets =
       spacings.map(spacing => slots(taken, edges.length, limit, spacing, 'high')).find(found => found.length === edges.length) ??
       slots([], edges.length, limit, Math.max(1, (2 * limit) / Math.max(1, edges.length - 1)), 'high')

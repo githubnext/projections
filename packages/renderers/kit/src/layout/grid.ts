@@ -5,7 +5,7 @@ import {columnGap, median, nodeSpacing, rootPadding} from './placement.js'
 import type {ElkInput} from './elk-input.js'
 import type {Box} from './unlinked.js'
 import type {LayoutWrap, WrapCells} from './wraps.js'
-import {layoutEpsilon, pixelTolerance} from '../constants.js'
+import {layoutEpsilon, pixelTolerance, lastButOne} from '../constants.js'
 
 /** Column lines across the flow: `origin`, then every `pitch`. */
 export interface Grid {
@@ -190,7 +190,7 @@ export function placeInColumns(wanted: readonly number[], spans: readonly number
     Math.round(median(wanted.slice(from, to + 1).map((value, index) => value - offsets[from + index]!)))
   for (let index = 0; index < wanted.length; index++) {
     runs.push({from: index, to: index, at: best(index, index)})
-    while (runs.length > 1 && runs.at(-2)!.at > runs.at(-1)!.at) {
+    while (runs.length > 1 && runs.at(lastButOne)!.at > runs.at(-1)!.at) {
       const last = runs.pop()!
       const previous = runs.at(-1)!
       previous.to = last.to

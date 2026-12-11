@@ -3,7 +3,7 @@ import {trackSpacing} from '../../routes/tracks.js'
 import {straightRuns} from '../geometry.js'
 import type {RoutingContext, Segment} from './context.js'
 import {fitsBands, moveRun, runAt, type Run} from './runs.js'
-import {trunkMoveStep} from '../../constants.js'
+import {trunkMoveStep, routeTolerance, sharedRunOverlap, trunkMoveAttempts} from '../../constants.js'
 
 /** Each segment's port, while its start stays the same point. */
 const ports = new WeakMap<Segment, {start: Segment['start']; port: string}>()
@@ -32,7 +32,7 @@ export function moveTrunksOff(ctx: RoutingContext, all: readonly Segment[], runs
     .filter(segment => !segment.band && !!segment.route)
     .flatMap(segment =>
       straightRuns(segment.route!)
-        .filter(run => Math.abs(along(run.to) - along(run.from)) < 0.01)
+        .filter(run => Math.abs(along(run.to) - along(run.from)) < routeTolerance)
         .map(run => ({
           port: portOf(segment),
           bundle: segment.bundle ?? '',
@@ -79,15 +79,15 @@ export function moveTrunksOff(ctx: RoutingContext, all: readonly Segment[], runs
           other =>
             other.port !== port &&
             (!hiding || other.bundle !== bundle) &&
-            Math.abs(other.along - position) < trackSpacing - 0.01 &&
-            Math.min(other.high, run.high) - Math.max(other.low, run.low) > 2,
+            Math.abs(other.along - position) < trackSpacing - routeTolerance &&
+            Math.min(other.high, run.high) - Math.max(other.low, run.low) > sharedRunOverlap,
         ),
       )
     }
     const now = Math.min(...trunk.map(middleOf))
     // Every member at the trunk's place (the earliest of them), or the whole trunk moved off a neighbour's run.
     const place = (position: number, alike = false) =>
-      trunk.every(segment => Math.abs(middleOf(segment) - position) < 0.01 || moveRun(ctx, segment, position, {alike}))
+      trunk.every(segment => Math.abs(middleOf(segment) - position) < routeTolerance || moveRun(ctx, segment, position, {alike}))
     if (!close(now)) {
       place(now)
       continue
@@ -97,7 +97,7 @@ export function moveTrunksOff(ctx: RoutingContext, all: readonly Segment[], runs
     // place that can't be turned in, or that crosses more, fails alike a hair away).
     const search = (free: (position: number) => boolean, alike: boolean) => {
       const failed: number[] = []
-      for (let step = trunkMoveStep; step <= span && failed.length < 6; step += trunkMoveStep) {
+      for (let step = trunkMoveStep; step <= span && failed.length < trunkMoveAttempts; step += trunkMoveStep) {
         for (const position of [now + step, now - step]) {
           if (failed.some(other => Math.abs(other - position) < trackSpacing / 2) || !fitsBands(ctx, trunk, position)) continue
           if (!free(position)) continue

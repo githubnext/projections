@@ -3,6 +3,7 @@ import {routeRadius, sTurn, type Turn} from '../../routes/s-bend.js'
 import type {RoutingContext, Segment} from './context.js'
 import {build} from './build.js'
 import {drawnAlikeSomewhere} from './drawn.js'
+import {routeTolerance, runPlacement} from '../../constants.js'
 
 /** A direct segment's run across the gap it turns in. */
 export interface Run {
@@ -41,7 +42,7 @@ export function moveRun(ctx: RoutingContext, segment: Segment, position: number,
   segment.run = position - ctx.along(segment.start)
   build(ctx, segment)
   const crossesNoMore = () => !counting || ctx.crossingsOf(segment, counted) <= before
-  if (segment.band && Math.abs(runAt(ctx, segment) - position) < 0.05 && crossesNoMore()) return true
+  if (segment.band && Math.abs(runAt(ctx, segment) - position) < runPlacement && crossesNoMore()) return true
   if (saved === undefined) delete segment.run
   else segment.run = saved
   build(ctx, segment)
@@ -59,6 +60,6 @@ export function restoreRun(ctx: RoutingContext, segment: Segment, run: number | 
 export function fitsBands(ctx: RoutingContext, trunk: readonly Segment[], position: number): boolean {
   return trunk.every(segment => {
     const relative = position - ctx.along(segment.start)
-    return relative - segment.band![0] >= routeRadius - 0.01 && segment.band![1] - relative >= routeRadius - 0.01
+    return relative - segment.band![0] >= routeRadius - routeTolerance && segment.band![1] - relative >= routeRadius - routeTolerance
   })
 }

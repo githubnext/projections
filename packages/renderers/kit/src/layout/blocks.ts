@@ -1,7 +1,7 @@
 // Sibling blocks: many cards with the same relationships, wrapped into one grid that ELK lays out as a single node.
 import type {Point} from '../edge-arrows.js'
 import {cardHeight, cardWidth, compareIds, type LayoutEdge, type LayoutNode} from './model.js'
-import {blockMinimum, blockGap, blockPadding, blockAspect} from '../constants.js'
+import {blockMinimum, blockGap, blockPadding, blockAspect, blockIdRadix, fnvOffset, fnvPrime} from '../constants.js'
 export {blockMinimum, blockGap, blockPadding} from '../constants.js'
 
 /** A laid-out block: its centre and size, like a card's, and its cards in reading order. */
@@ -49,9 +49,9 @@ function groupBy(ids: Iterable<string>, keys: ReadonlyMap<string, string>): Map<
 
 /** A short, stable ID for a block, from the relationships its cards share. */
 function blockId(signature: string): string {
-  let hash = 0x811c9dc5
-  for (let index = 0; index < signature.length; index++) hash = Math.imul(hash ^ signature.charCodeAt(index), 0x01000193)
-  return `pk-block:${(hash >>> 0).toString(36)}`
+  let hash = fnvOffset
+  for (let index = 0; index < signature.length; index++) hash = Math.imul(hash ^ signature.charCodeAt(index), fnvPrime)
+  return `pk-block:${(hash >>> 0).toString(blockIdRadix)}`
 }
 
 /**

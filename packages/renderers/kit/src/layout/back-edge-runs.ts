@@ -4,7 +4,7 @@ import type {Point} from '../edge-arrows.js'
 import {routeRadius, routeTail} from '../routes/s-bend.js'
 import {sampleSpline} from '../splines.js'
 import type {CycleRouting, Frame, Span} from './cycle-frame.js'
-import {laneSpacing, runClearance, headingBand} from '../constants.js'
+import {laneSpacing, runClearance, headingBand, besideSamples, runAttempts, sampleSpacing} from '../constants.js'
 export {laneSpacing} from '../constants.js'
 
 /** How far a back edge's run lies past the face it leaves: a forward route's tail stub and full turn. */
@@ -34,7 +34,7 @@ export function obstacles(input: CycleRouting, frame: Frame): Obstacles {
     else cards.push([id, {...extent, c1: Math.min(extent.c1, extent.c0 + headingBand)}])
   }
   const courses = new Map<string, Point[]>()
-  for (const [id, route] of input.routes) courses.set(id, sampleSpline(route, 3))
+  for (const [id, route] of input.routes) courses.set(id, sampleSpline(route, sampleSpacing))
   return {cards, walls, courses}
 }
 
@@ -61,7 +61,7 @@ function onCourse(found: Obstacles, frame: Frame, along: number, c0: number, c1:
     for (const point of course) {
       if (Math.abs(frame.along(point) - along) < laneSpacing / 2 && frame.across(point) > low && frame.across(point) < high) beside++
     }
-    if (beside > 3) return true
+    if (beside > besideSamples) return true
   }
   return false
 }
@@ -84,7 +84,7 @@ export function runPast(
 ): number {
   let along = from
   let clear: number | undefined
-  for (let tries = 0; tries < 64 && along <= limit; tries++) {
+  for (let tries = 0; tries < runAttempts && along <= limit; tries++) {
     const blockers = blocking(found, along, c0, c1, own)
     if (blockers.length) {
       if (clear !== undefined) return clear

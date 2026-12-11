@@ -2,6 +2,7 @@
 import type {Point} from '../edge-arrows.js'
 import {routeRadius} from '../routes/s-bend.js'
 import {joinSplines, lineSpline, type Spline} from '../splines.js'
+import {routeTolerance, lastButOne, cornerPoints, quarterArcHandle, segmentPoints, cubicPoints} from '../constants.js'
 
 /** Largest corner radius of a rounded orthogonal route, in layout units: the same as a drafted route's turns. */
 const cornerRadius = routeRadius
@@ -17,14 +18,18 @@ export function roundedSpline(polyline: readonly Point[], radius = cornerRadius)
   const points: Point[] = []
   for (const point of polyline) {
     const last = points.at(-1)
-    if (last && Math.hypot(point.x - last.x, point.y - last.y) < 0.01) continue
-    const previous = points.at(-2)
+    if (last && Math.hypot(point.x - last.x, point.y - last.y) < routeTolerance) continue
+    const previous = points.at(lastButOne)
     // Collinear: extend the leg instead of adding a corner.
-    if (previous && last && Math.abs((last.x - previous.x) * (point.y - last.y) - (last.y - previous.y) * (point.x - last.x)) < 0.01) {
+    if (
+      previous &&
+      last &&
+      Math.abs((last.x - previous.x) * (point.y - last.y) - (last.y - previous.y) * (point.x - last.x)) < routeTolerance
+    ) {
       points[points.length - 1] = point
     } else points.push(point)
   }
-  if (points.length < 3) return lineSpline(points[0]!, points.at(-1) ?? points[0]!)
+  if (points.length < cornerPoints) return lineSpline(points[0]!, points.at(-1) ?? points[0]!)
   const leg = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y)
   const toward = (from: Point, to: Point, distance: number) => {
     const length = leg(from, to) || 1
@@ -42,9 +47,9 @@ export function roundedSpline(polyline: readonly Point[], radius = cornerRadius)
     const corner = points[index]!
     const enter = toward(corner, points[index - 1]!, radii[index]!)
     const leave = toward(corner, points[index + 1]!, radii[index]!)
-    if (leg(cursor, enter) > 0.01) spline = joinSplines(spline, lineSpline(cursor, enter))
-    // A quarter circle's cubic handles are 0.5523 of the radius; they meet at the corner for wide turns.
-    const k = 0.5523
+    if (leg(cursor, enter) > routeTolerance) spline = joinSplines(spline, lineSpline(cursor, enter))
+    // A quarter circle's cubic handles (`quarterArcHandle`) meet at the corner for wide turns.
+    const k = quarterArcHandle
     spline = joinSplines(spline, [enter, toward(enter, corner, radii[index]! * k), toward(leave, corner, radii[index]! * k), leave])
     cursor = leave
   }
@@ -54,12 +59,12 @@ export function roundedSpline(polyline: readonly Point[], radius = cornerRadius)
 /** A route's straight stretches longer than a unit. */
 export function straightRuns(route: Spline): {from: Point; to: Point}[] {
   const result: {from: Point; to: Point}[] = []
-  for (let index = 0; index + 3 < route.length; index += 3) {
-    const [p0, p1, p2, p3] = route.slice(index, index + 4) as [Point, Point, Point, Point]
+  for (let index = 0; index + segmentPoints < route.length; index += segmentPoints) {
+    const [p0, p1, p2, p3] = route.slice(index, index + cubicPoints) as [Point, Point, Point, Point]
     const length = Math.hypot(p3.x - p0.x, p3.y - p0.y)
     if (length < 1) continue
     const off = (point: Point) => Math.abs((point.x - p0.x) * (p3.y - p0.y) - (point.y - p0.y) * (p3.x - p0.x)) / length
-    if (off(p1) > 0.01 || off(p2) > 0.01) continue
+    if (off(p1) > routeTolerance || off(p2) > routeTolerance) continue
     result.push({from: p0, to: p3})
   }
   return result

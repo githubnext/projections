@@ -1,7 +1,7 @@
 // How far a morphed route strays from a drafted one: kinks at its joins and slanted straight runs.
 import type {Point} from '../edge-arrows.js'
 import type {Spline} from '../splines.js'
-import {layoutEpsilon, pixelTolerance} from '../constants.js'
+import {layoutEpsilon, pixelTolerance, halfTurnDegrees, segmentPoints, slantDegrees} from '../constants.js'
 
 /** The largest change of direction at a join between a route's stretches, in degrees (0 for a smooth route). */
 export function largestKink(route: Spline): number {
@@ -10,12 +10,12 @@ export function largestKink(route: Spline): number {
     return length < layoutEpsilon ? undefined : {x: (to.x - from.x) / length, y: (to.y - from.y) / length}
   }
   let worst = 0
-  for (let index = 3; index + 1 < route.length; index += 3) {
+  for (let index = segmentPoints; index + 1 < route.length; index += segmentPoints) {
     const joint = route[index]!
-    const before = unit(route[index - 1]!, joint) ?? unit(route[index - 2]!, joint) ?? unit(route[index - 3]!, joint)
-    const after = unit(joint, route[index + 1]!) ?? unit(joint, route[index + 2]!) ?? unit(joint, route[index + 3]!)
+    const before = unit(route[index - 1]!, joint) ?? unit(route[index - 2]!, joint) ?? unit(route[index - segmentPoints]!, joint)
+    const after = unit(joint, route[index + 1]!) ?? unit(joint, route[index + 2]!) ?? unit(joint, route[index + segmentPoints]!)
     if (!before || !after) continue
-    worst = Math.max(worst, (Math.acos(Math.max(-1, Math.min(1, before.x * after.x + before.y * after.y))) * 180) / Math.PI)
+    worst = Math.max(worst, (Math.acos(Math.max(-1, Math.min(1, before.x * after.x + before.y * after.y))) * halfTurnDegrees) / Math.PI)
   }
   return worst
 }
@@ -25,10 +25,10 @@ export function largestKink(route: Spline): number {
  * none, but a morph between two differently shaped routes can slant one of their runs.
  */
 export function longestDiagonal(route: Spline): number {
-  const slant = Math.sin((3 * Math.PI) / 180)
+  const slant = Math.sin((slantDegrees * Math.PI) / halfTurnDegrees)
   let worst = 0
-  for (let index = 0; index + 3 < route.length; index += 3) {
-    const [p0, p1, p2, p3] = [route[index]!, route[index + 1]!, route[index + 2]!, route[index + 3]!]
+  for (let index = 0; index + segmentPoints < route.length; index += segmentPoints) {
+    const [p0, p1, p2, p3] = [route[index]!, route[index + 1]!, route[index + 2]!, route[index + segmentPoints]!]
     const length = Math.hypot(p3.x - p0.x, p3.y - p0.y)
     if (length < pixelTolerance) continue
     const off = (point: Point) => Math.abs((point.x - p0.x) * (p3.y - p0.y) - (point.y - p0.y) * (p3.x - p0.x)) / length

@@ -1,7 +1,7 @@
 // Unlinked cards moved onto the columns of the cards around them.
 import {nodeSpacing, rootPadding} from './placement.js'
 import type {Axes, Block, Box} from './unlinked.js'
-import {pixelTolerance} from '../constants.js'
+import {pixelTolerance, columnPasses} from '../constants.js'
 
 /** How far an unlinked card moves to line up with a card in another layer: closer than this reads as a slip. */
 export const columnReach = 2 * nodeSpacing
@@ -22,7 +22,7 @@ export function alignColumns(
   reach: number,
 ): number {
   let extent = reach
-  for (let pass = 0; pass < 3; pass++) {
+  for (let pass = 0; pass < columnPasses; pass++) {
     let moved = false
     for (const id of ids) {
       const box = placed.get(id)!

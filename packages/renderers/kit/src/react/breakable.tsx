@@ -3,6 +3,7 @@ import {Children, Fragment, isValidElement, type ReactNode} from 'react'
 import {joinedRuns} from '../separator-runs.js'
 import {isOpaqueHash, textBreaks, textSegments} from '../wrap.js'
 import {longSegment} from '../constants.js'
+import {useTokenFit} from './token-fit.js'
 
 /**
  * Where a line may break: a zero-width space the stylesheet draws (`pk-wbr`). Unlike `<wbr>`, which Chromium breaks at
@@ -120,6 +121,9 @@ export function BreakableText({
   title?: string | undefined
 }) {
   const segments = textSegments(text)
+  const tokens = tokensOf(segments)
+  // Its tokens longer than their line are marked so, and break inside (`useTokenFit`).
+  const fit = useTokenFit(tokens.some(token => token.segments.length > 1))
   const trailing = breaksAfter(text, next) && !endsInLineBreak(text) ? <Break /> : null
   if (!text) return suffix === undefined ? text : <span className="pk-breakable">{suffix}</span>
   // What follows the text and stays on its last line, such as a list's separator: inside its last segment, set whole
@@ -146,11 +150,12 @@ export function BreakableText({
     )
   const breakBefore = (index: number) => index > 0 && !endsInLineBreak(segments[index - 1] ?? '') && <Break />
   return (
-    <span className="pk-breakable">
-      {keyed(tokensOf(segments), token => token.segments.join('')).map(([key, {first, segments: parts, after}]) =>
+    <span className="pk-breakable" ref={fit}>
+      {keyed(tokens, token => token.segments.join('')).map(([key, {first, segments: parts, after}]) =>
         parts.length > 1 ? (
-          // A token of several segments in text of several tokens moves to the next line whole (`pk-token`), breaking
-          // inside only where it alone is longer than a line: the token rule (`betweenTokens`).
+          // A token of several segments in text of several tokens is drawn whole on its line (`pk-token`), moving to
+          // the next where it doesn't fit, and breaks inside, inline with the text around it, only where it alone is
+          // longer than a line (`useTokenFit`): the token rule (`betweenTokens`).
           <Fragment key={key}>
             {breakBefore(first)}
             <span className="pk-token">

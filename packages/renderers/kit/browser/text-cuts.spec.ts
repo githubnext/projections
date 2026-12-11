@@ -92,9 +92,10 @@ test('the token rule: a parameter type moves to the next line whole, not broken 
     await target.evaluate(shown => globalThis.showSignature(shown), width)
     expect(await target.evaluate(() => globalThis.signatureLines()), `${width}px`).toEqual(['function:', 'WithInfoValidatorFunction'])
   }
-  // Too narrow for the type alone, it breaks inside, at its humps.
+  // Too narrow for the type alone, it breaks inside, at its humps, inline with the text before it: it continues the
+  // line it starts on rather than filling lines of its own.
   await target.evaluate(() => globalThis.showSignature(120))
-  expect((await target.evaluate(() => globalThis.signatureLines())).slice(0, 2)).toEqual(['function:', 'WithInfo'])
+  expect((await target.evaluate(() => globalThis.signatureLines())).slice(0, 2)).toEqual(['function: With', 'InfoValidator'])
 })
 
 test("a change's old and new values may break between them, and a side's list items each: no line breaks inside a word", async ({

@@ -97,11 +97,14 @@
   > :where(code, kbd, samp, [data-projections-identifier]):not(.pk-truncate) {
   line-height: var(--projections-line-height);
 }
-/* So does a token kept whole (`pk-token`) in code on a label's lines: an inline block, whose lines are its own. */
+/*
+ * So does a token kept whole (`pk-token`) in code on a label's lines: an inline block, whose lines are its own. One
+ * longer than its line (`data-pk-long`) is an inline box on the label's lines, as the code around it is.
+ */
 .pk
   :is(.pk-label, .pk-fold-label, .graph-notice, .pk-matrix-content:not(:has(.pk-label)))
   :where(code, kbd, samp, [data-projections-identifier])
-  .pk-token {
+  .pk-token:not([data-pk-long]) {
   line-height: var(--projections-line-height);
 }
 /*

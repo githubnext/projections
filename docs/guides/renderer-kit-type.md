@@ -45,8 +45,10 @@ item apart.
   `BreakableText` in HTML, which kit components use for their text already).
   Between tokens first: a token (`WithInfoValidatorFunction`) moves to the next
   line whole, and breaks at a separator or hump only where it alone is longer
-  than a line (`betweenTokens`; `pk-token` in HTML). A hash (`isOpaqueHash`) is
-  never broken; one longer than a line shows its first 12 digits.
+  than a line (`betweenTokens`; `pk-token` in HTML). A token that long breaks
+  inline with the text around it, so what follows it shares its last line and
+  its further lines keep the text's indent. A hash (`isOpaqueHash`) is never
+  broken; one longer than a line shows its first 12 digits.
 - **Grow, then wrap.** A graph's cards first grow wider, up to the widest card
   (`cardWidthRange.max`, 216 units), and a label that still doesn't fit wraps
   there onto a balanced block, the card growing a line

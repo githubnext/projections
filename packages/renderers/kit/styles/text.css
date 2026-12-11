@@ -108,11 +108,13 @@
 }
 /*
  * A token of several segments in text of several tokens (the token rule, `betweenTokens`): an inline block, so a line
- * breaks between tokens where one fits, and inside one (at its break opportunities) only where it alone is longer than
- * a line. Its own line starts at its start, and it draws the strike or underline the text around it has, which doesn't
- * reach into an inline block.
+ * breaks between tokens where one fits, and the token moves to the next line whole, while the text's narrowest width
+ * is still its longest segment's. Its own line starts at its start, and it draws the strike or underline the text
+ * around it has, which doesn't reach into an inline block. One longer than a line (`data-pk-long`, measured by
+ * `useTokenFit`) is an inline box instead, breaking at its own break opportunities with the text around it: what
+ * follows it shares its last line, and its further lines start where the text's do, never in a block filling its line.
  */
-.pk .pk-token {
+.pk .pk-token:not([data-pk-long]) {
   display: inline-block;
   max-width: 100%;
   text-indent: 0;

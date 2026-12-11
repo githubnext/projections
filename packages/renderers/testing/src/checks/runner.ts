@@ -66,9 +66,9 @@ function thrownOutcome(error: unknown): Pick<CheckResult, 'status' | 'details'> 
  * loaded again only when a check acts on it.
  */
 export async function runChecks(stage: CheckDriver, subject: StageSubject, options: CheckOptions = {}): Promise<CheckResult[]> {
-  const driver = sharingPresentations(stage)
   const unknown = (options.checks ?? []).filter(id => !(allChecks as readonly string[]).includes(id))
   if (unknown.length) throw new Error(`No renderer check is named ${unknown.join(', ')}; the checks are ${allChecks.join(', ')}`)
+  const driver = sharingPresentations(stage, selectedChecks(options))
   const results: CheckResult[] = []
   let modes: readonly ComparisonMode[] = progressModes
   const loading = Date.now()

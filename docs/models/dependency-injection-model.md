@@ -133,14 +133,19 @@ or its factory method), and a binding registered again by its occurrence
 (`…:registration:Orders:OrderValidator#2`), never by its place: inserting one in
 the middle of a service's registrations would otherwise shift every later one's
 ID, and each would read as swapped. Its place is the `ordinal` of the service's
-link to it, so a registration that only moved changes its link, not itself.
-`dotnet-di`'s identity version is 2 since IDs took this form.
+link to it, so a registration that only moved changes its link, not itself. A
+factory is named by its source, never by a name its compiler makes up: an
+anonymous function by the member that declares it and its occurrence there
+(`…:registration:factory:App:App.Setup::AddCore:lambda#2`), as the compiler
+renumbers its closures whenever the registering code is recompiled.
+`dotnet-di`'s identity version is 3 since IDs took this form.
 
 Factory registrations are opaque delegates receiving an `IServiceProvider`.
 Because nothing records what they resolve at runtime, they appear as
-`registrationKind: "factory"` with no implementation or dependency edges.
-Constructor dependencies are derived per type using the container's own
-constructor-selection rules.
+`registrationKind: "factory"` with no implementation or dependency edges, and
+their `factory` names the factory as C# does (`Setup.Create<Order>`, or
+`lambda in Setup.AddCore` for an anonymous function). Constructor dependencies
+are derived per type using the container's own constructor-selection rules.
 
 ### NestJS
 
@@ -264,19 +269,27 @@ wants to know: one instance, one per scope, or a fresh one every time. Each
 container's native term lives alongside it in `scope`, and the renderer displays
 it whenever it adds useful detail:
 
-| Container | Scope                                | `lifetime`                           |
-| --------- | ------------------------------------ | ------------------------------------ |
-| .NET      | `Singleton` / `Scoped` / `Transient` | the same                             |
-| NestJS    | `DEFAULT` / `REQUEST` / `TRANSIENT`  | `singleton` / `scoped` / `transient` |
-| Spring    | `singleton` / `application`          | `singleton`                          |
-| Spring    | `prototype`                          | `transient`                          |
-| Spring    | `request` / `session` / custom       | `scoped`                             |
+| Container | Scope                                                  | `lifetime`                           |
+| --------- | ------------------------------------------------------ | ------------------------------------ |
+| .NET      | `Singleton` / `Scoped` / `Transient`                   | the same                             |
+| NestJS    | `DEFAULT` / `REQUEST` / `TRANSIENT`                    | `singleton` / `scoped` / `transient` |
+| Spring    | `singleton` / `application`                            | `singleton`                          |
+| Spring    | `prototype`                                            | `transient`                          |
+| Spring    | `request` / `session` / custom                         | `scoped`                             |
+| Effect    | `memoized Layer` / `provided per call` / `Layer.fresh` | `singleton` / `scoped` / `transient` |
 
 Spring's `prototype` and .NET/Nest's transient mean the same thing ("a new
 instance per injection"), so they share `transient` while keeping their native
 names. `request` and `session` are both "one per scope" with different scopes,
 so they map to `scoped` and preserve their names. `application` (one per servlet
 context) maps cleanly to `singleton`.
+
+Effect builds a provision's Layers once each time the program it provides runs,
+so an Effect registration's lifetime follows where the Layer is provided: once
+at startup (`singleton`), in a function run per call (`scoped`), or inside
+`Layer.fresh` (`transient`). A Layer that acquires a resource with a finalizer
+(`Layer.scoped`) keeps that lifetime; the constructor is recorded apart from it,
+as `resourceScope`.
 
 ### When the container changes the lifetime
 

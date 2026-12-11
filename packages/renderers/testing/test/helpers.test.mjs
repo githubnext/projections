@@ -136,6 +136,46 @@ test('checks share a presentation they only read, and load it again once one act
   assert.equal(diffLoads(acted.loads).length, 2)
 })
 
+test("checks that each read a settled view once share its load, and a read that fails is left to the check's own", async () => {
+  const checks = ['text-breaks', 'kind-lines', 'content-top', 'stage-insets']
+  const viewLoads = loads => loads.filter(load => load.comparisonMode === 'diff')
+  const separately = []
+  for (const id of checks) {
+    const {driver} = fakeDriver(['diff'])
+    separately.push(...(await runChecks(driver, subject, {checks: [id]})))
+  }
+  const shared = fakeDriver(['diff'])
+  const failing = new Set(['kindLines'])
+  const measure = shared.driver.measure
+  const measured = []
+  shared.driver.measure = async call => {
+    measured.push(call)
+    if (failing.delete(call)) throw new Error('Not answered')
+    return measure(call)
+  }
+  const together = await runChecks(shared.driver, subject, {checks})
+  const findings = results => results.map(({durationMs: _, ...result}) => result)
+  assert.deepEqual(findings(together), findings(separately))
+  // text-breaks loads the diff at full and phone width and takes every settled read of each, and the other checks read
+  // theirs from those loads, except kind-lines at full width: taking it along failed there, so it loads that view again
+  // and measures it itself.
+  assert.equal(viewLoads(shared.loads).length, 3)
+  assert.equal(measured.filter(call => call === 'kindLines').length, 3)
+  // A run takes along only the reads of the checks it runs.
+  const focused = fakeDriver(['diff'])
+  const focusedMeasure = focused.driver.measure
+  const reads = new Set()
+  focused.driver.measure = async call => {
+    reads.add(call)
+    return focusedMeasure(call)
+  }
+  await runChecks(focused.driver, subject, {checks: ['kind-lines']})
+  assert.deepEqual(
+    [...reads].filter(call => ['textBreaks', 'subjectIcons', 'labelLines', 'contentTop', 'stageInsets'].includes(call)),
+    [],
+  )
+})
+
 test('a shared presentation is loaded before a check waits on it, and a reload that fails answers nothing', async () => {
   const events = []
   const logged = fakeDriver(['diff'])

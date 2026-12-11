@@ -163,13 +163,17 @@ fn native_go_public_api_reads_a_module_below_the_root() {
     }
     assert_eq!(rerooted["entities"], expected["entities"]);
     assert_eq!(rerooted["relationships"], expected["relationships"]);
-    // Without the input, the root has no module to load.
+    // Without the input, the root has no module: no API, as for a revision before the module was added, naming the
+    // manifest it lacks.
     let root = definition(
         "go-public-api",
         json!({"goPath": go}),
         json!({"timeoutMs":300000,"environment":["HOME"],"network":false}),
     );
-    assert!(collect(&nested, &root, true).is_err());
+    let absent = collect(&nested, &root, true).unwrap();
+    assert_eq!(absent["presence"], "absent");
+    assert!(items(&absent, "entities").is_empty());
+    assert!(absent["missingInputs"].as_array().unwrap().contains(&json!("go.mod")), "{absent}");
     // A module of only `package main`, as a service's is, exports no API.
     fs::create_dir_all(nested.join("services/api")).unwrap();
     fs::write(nested.join("services/api/go.mod"), "module example.com/service\n\ngo 1.24\n").unwrap();
@@ -186,6 +190,35 @@ fn native_go_public_api_reads_a_module_below_the_root() {
     let extraction = collect(&nested, &service, true).unwrap();
     assert_eq!(extraction["entities"], json!([]));
     assert_eq!(extraction["relationships"], json!([]));
+}
+
+/// A directory of only `_test.go` files can't be imported, so it is no package of the API, whether its tests are
+/// in-package (`ledgertest`) or external (`integration`, `package integration_test`); nor are an external test
+/// package's declarations beside a real package (`ledger_test.go`).
+#[test]
+fn native_go_public_api_skips_test_only_directories() {
+    if !selected(&["PROJECTIONS_NATIVE_ECOSYSTEMS", "PROJECTIONS_NATIVE_GO"]) {
+        return;
+    }
+    let scratch = Scratch::new();
+    let root = &scratch.0.join("repository");
+    copy(&fixtures("go-public-api").join("test-only"), root, &[]);
+    let d = definition(
+        "go-public-api",
+        json!({"goPath": tool("PROJECTIONS_GO", "go")}),
+        json!({"timeoutMs":300000,"environment":["HOME","GOCACHE","GOMODCACHE"],"network":false}),
+    );
+    let extraction = collect(root, &d, true).unwrap();
+    let mut ids: Vec<&str> = items(&extraction, "entities")
+        .iter()
+        .map(|entity| entity["id"].as_str().unwrap())
+        .collect();
+    ids.sort_unstable();
+    assert_eq!(
+        ids,
+        ["go:example.com/ledger", "go:example.com/ledger.Ledger", "go:example.com/ledger.New"],
+        "{extraction}"
+    );
 }
 
 /// apidiff, pinned: the Go team's compatibility checker, run with `go run` only

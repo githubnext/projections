@@ -40,8 +40,11 @@ const IDENTITY_VERSIONS: &[(&str, &str)] = &[
     // 0.4.1 (#784): a dependency is its requested type and occurrence (`dependsOn:constructor:com.example.Repository#2`),
     // not its parameter position.
     ("spring-di", "2"),
-    // 0.4.1 (#728): a registration is `<service>:registration:<binding>[#n]`, its position its link's `ordinal`.
-    ("dotnet-di", "2"),
+    // 0.4.1 (#909): a factory that is an anonymous function is named by the member that declares it and its
+    // occurrence there (`…:registration:factory:App:App.Setup::AddCore:lambda#2`), not by the closure and method names
+    // its compiler numbers by their place, which shifted whenever the registering library was recompiled. Version 2
+    // (#728): a registration is `<service>:registration:<binding>[#n]`, its position its link's `ordinal`.
+    ("dotnet-di", "3"),
     // A resource from an undecided `#if` branch is `<name> [<its branch's own test>]`, whatever its siblings.
     ("aspire-app-model", "2"),
 ];
@@ -57,7 +60,7 @@ pub fn identity_version(id: &str) -> &'static str {
 /// How long an extractor that only reads files may run by default.
 pub const STATIC_TIMEOUT_MS: u64 = 30_000;
 
-/// How long `go-public-api` may run by default: about 1.5× the slowest cold run seen, a large root module type-checked
+/// How long `go-public-api` (and `go-request-flows`, which loads a module the same way) may run by default: about 1.5× the slowest cold run seen, a large root module type-checked
 /// with an empty Go build cache on a 2-vCPU runner (traefik 414 s, consul 399 s, dagger 326 s; 14 to 78 s warm). A
 /// first run is cold on a fresh CI runner, clone or sweep, so the default is sized for one.
 pub const GO_PUBLIC_API_TIMEOUT_MS: u64 = 600_000;
@@ -109,6 +112,7 @@ registry!(
     projections_extractor_typescript_public_api => 180_000,
     projections_extractor_rust_public_api => 300_000,
     projections_extractor_go_public_api => GO_PUBLIC_API_TIMEOUT_MS,
+    projections_extractor_go_request_flows => GO_PUBLIC_API_TIMEOUT_MS,
     projections_extractor_swift_public_api => 300_000,
     projections_extractor_python_public_api => STATIC_TIMEOUT_MS,
     projections_extractor_cargo_dependencies => 180_000,
@@ -327,6 +331,7 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("dotnet-public-api", Packages::Of(&[Ecosystem::DotNet])),
     ("efcore-schema", Packages::Of(&[Ecosystem::DotNet])),
     ("go-public-api", Packages::Of(&[Ecosystem::Go])),
+    ("go-request-flows", Packages::Of(&[Ecosystem::Go])),
     ("effect-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nestjs-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nuget-dependencies", Packages::Of(&[Ecosystem::DotNet])),
@@ -408,6 +413,7 @@ pub fn programs(definition: &Value) -> Vec<projections_extractor_sdk::Program> {
         Some(projections_extractor_cargo_dependencies::ID) => projections_extractor_cargo_dependencies::programs,
         Some(projections_extractor_rust_public_api::ID) => projections_extractor_rust_public_api::programs,
         Some(projections_extractor_go_public_api::ID) => projections_extractor_go_public_api::programs,
+        Some(projections_extractor_go_request_flows::ID) => projections_extractor_go_request_flows::programs,
         Some(projections_extractor_swift_package_dependencies::ID) => projections_extractor_swift_package_dependencies::programs,
         Some(projections_extractor_swift_public_api::ID) => projections_extractor_swift_public_api::programs,
         Some(projections_extractor_python_public_api::ID) => projections_extractor_python_public_api::programs,
@@ -484,6 +490,12 @@ pub fn jpa_discovers(path: &str) -> bool {
 /// proposes that extractor only where a file does.
 pub fn registers_go_orm_models(source: &str) -> bool {
     projections_extractor_go_orm_schema::registers_models(source)
+}
+
+/// Whether Go source serves HTTP (it imports a router library or registers a net/http handler), read as
+/// `go-request-flows` reads it: explore proposes that extractor only for a module with such a source.
+pub fn serves_go_http(source: &str) -> bool {
+    projections_extractor_go_request_flows::serves_http(source)
 }
 
 /// Whether C# source declares an Aspire AppHost (it calls `DistributedApplication.CreateBuilder`), read as
@@ -573,7 +585,7 @@ mod tests {
         assert_eq!(identity_version("cargo-dependencies"), "2");
         assert_eq!(identity_version("nestjs-di"), "4");
         assert_eq!(identity_version("spring-di"), "2");
-        assert_eq!(identity_version("dotnet-di"), "2");
+        assert_eq!(identity_version("dotnet-di"), "3");
         assert_eq!(identity_version("aspire-app-model"), "2");
         assert_eq!(identity_version("workspace-dependencies"), "1");
     }

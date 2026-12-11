@@ -256,7 +256,11 @@ what broke and where), or skipped:
   rather than the item, such as a count of what else the view shows, differs
   between views of one revision: mark it `data-projections-context` (the SDK's
   `contextAttribute`, or the kit's `KindLineText.context` for a card's kind-line
-  note) and the checks that compare an item across views leave it out.
+  note) and the checks that compare an item across views leave it out. An item
+  whose surface alternates with its place in a list (a striped table's row) is
+  marked `data-projections-stripe` (the SDK's `stripeAttribute`; `DataTable`
+  marks its rows): those checks read that surface as the stripe, wherever the
+  item or its parts paint it, and compare the rest of its paint.
 - **Each pane marks its own side's changes** — In side by side (and swipe),
   Before marks only its removals and changes and After only its additions and
   changes, and a changed card's border, band and tint share its change's hue, as

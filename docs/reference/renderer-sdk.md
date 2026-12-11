@@ -1533,6 +1533,17 @@ after any reading lead, and 1 once it stops, before any reading tail, so it
 is constant in every hold and while reading. Measured from the centre, so
 the middle of the motion is exactly one half. Ease it for motion.
 
+### `stripeAttribute`
+
+```ts
+stripeAttribute: "data-projections-stripe"
+```
+
+Marks an item whose surface alternates with its place in a list: a striped table's row, drawn on one surface or
+another as every other row is. Its place differs between views of one revision as what they show differs, so the
+renderer checks that compare an item across views (neutral endpoints, unchanged items neutral in the diff) read its
+surface, wherever it or its parts paint it, as the stripe it is rather than as emphasis. Its other paint still counts.
+
 ### `subjectPresence`
 
 ```ts

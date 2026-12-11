@@ -76,7 +76,8 @@ export function View(props: RendererProps) {
   holds in any sort and around folds and group headings. Stripes carry no
   meaning: a row in a change's hue (added, removed, renamed) keeps the raised
   surface under its tint, and a row neutral around its changed cells is striped
-  like any other.
+  like any other. Rows are marked `data-projections-stripe`, so the checks that
+  compare an item across views don't read a row's stripe as emphasis.
 - **Groups** — When rows belong to groups (the clauses of each grant),
   `group(row)` returns the row's `{key, label}`. Each group gets one heading row
   across the table, above its rows, so no column repeats its name. Groups keep

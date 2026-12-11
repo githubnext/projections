@@ -86,16 +86,18 @@
   box-shadow: inset var(--stroke) 0 0 var(--pk-table-edge);
 }
 /*
- * Stripes (`striped`, on by default): every other item row on the subtle canvas, counted among item rows alone (not the
- * heading, a fold or a group's heading), so the pattern holds in any sort. They are styling only, saying nothing about a
+ * Stripes (`striped`, on by default): every other item row on the subtle canvas (`data-stripe`, which `DataTable` sets
+ * on every other row in the order drawn, counted among item rows alone). They are styling only, saying nothing about a
  * row: one in a change's hue keeps the raised surface under its tint, so a stripe never shows through a change's fill.
- * A row drawn neutral around its changed cells is striped as any other, its value changes on a neutral surface.
+ * Where the last row is on a stripe, the frame's foot under its rounded corners is too, so they edge one surface.
  */
-.pk .pk-table[data-striped] > .pk-table-row:nth-child(even of .pk-table-row:not(.pk-table-head, .pk-table-fold, .pk-table-group)) {
+.pk .pk-table > .pk-table-row[data-stripe] {
   --pk-table-surface: var(--canvas);
 }
-.pk .pk-table[data-striped] > .pk-table-row.pk-region[data-change]:not(:has([data-change])) {
-  --pk-table-surface: var(--raised);
+.pk .pk-table-scroll:has(> .pk-table > .pk-table-row[data-stripe]:last-child) {
+  /* Twice the radius: the corner's curve, and its ring's, reach that far up the last row. */
+  --pk-table-foot: calc(2 * var(--projections-radius));
+  background: linear-gradient(to top, var(--canvas) var(--pk-table-foot), transparent var(--pk-table-foot)), var(--raised);
 }
 /* The heading row: a quiet band, the frame's top edge and corners, its divider over the first row's line. */
 .pk .pk-table > .pk-table-head {

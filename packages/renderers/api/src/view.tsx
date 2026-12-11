@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
-import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {identifier, stripeAttribute, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererControl, RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
 import {changeMark, foldList, isChanged, listCap, statusParts, type ChangesScope, type Folded} from '@githubnext/projections-renderer-kit'
 import {
@@ -105,7 +105,12 @@ function Declaration({
   // Its qualified name in place of its label, when it names the declaration in both revisions alike.
   const qualified = compact && !relabelled && ids.every(id => id === ids[0]) ? ids[0] : undefined
   return (
-    <section className={`api-declaration${selected ? ' selected' : ''}`} data-entity-id={row.id} {...(diff ? changeMark(row) : {})}>
+    <section
+      className={`api-declaration${selected ? ' selected' : ''}`}
+      data-entity-id={row.id}
+      {...{[stripeAttribute]: ''}}
+      {...(diff ? changeMark(row) : {})}
+    >
       <div className="api-declaration-name">
         <span className="api-declaration-head">
           {relabelled && (

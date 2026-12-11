@@ -73,6 +73,13 @@ export const kindNoteAttribute = 'data-projections-kind-note'
  * neutral in the diff) leave it out.
  */
 export const contextAttribute = 'data-projections-context'
+/**
+ * Marks an item whose surface alternates with its place in a list: a striped table's row, drawn on one surface or
+ * another as every other row is. Its place differs between views of one revision as what they show differs, so the
+ * renderer checks that compare an item across views (neutral endpoints, unchanged items neutral in the diff) read its
+ * surface, wherever it or its parts paint it, as the stripe it is rather than as emphasis. Its other paint still counts.
+ */
+export const stripeAttribute = 'data-projections-stripe'
 
 /** Relationship kinds too generic to add anything to a label. */
 const genericKinds = new Set(['', 'relationship', 'relation', 'edge', 'link', 'reference'])

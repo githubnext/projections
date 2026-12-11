@@ -101,10 +101,10 @@ body { font: 14px sans-serif; }
 <span class="shadowed-words" style="padding: 0 0.2em; box-shadow: 0 0 0 1px transparent">Arrange</span>
 <span class="outlined-words" style="display: inline-block; padding: 0.2em; outline: 1px solid #000">Arrange</span>
 <span class="pseudo-box">Arrange</span>
-<div class="hidden-words" style="margin-top: 0.2em"><span style="visibility: hidden">Arrange</span></div>
+<div class="hidden-words" style="margin-top: 2.75px"><span style="visibility: hidden">Arrange</span></div>
 <div class="boxes" style="display: flex; gap: 0.2em"><span class="boxed"></span><span class="boxed"></span></div>
 <div class="padded-box" style="border: 1px solid #000; padding: 0.2em">Arrange</div>
-<div class="boxed"></div><div class="spacer" style="margin-top: 0.2em"></div><div class="boxed"></div>
+<div class="boxed"></div><div class="spacer" style="margin-top: 2.75px"></div><div class="boxed"></div>
 <span style="display: inline-block; background: #ddd"><span class="trimmed-label" style="display: inline-block; line-height: 16px; min-height: 22px; padding: 3px 0; text-box-trim: trim-both; text-box-edge: cap alphabetic">Arrange</span></span>
 </body></html>`
 
@@ -119,16 +119,17 @@ test('the spacing check lets spacing beside text off whole pixels, and holds spa
   expect.soft([...of('icon-words'), ...of('words-words'), ...of('padded-words')]).toEqual([])
   // A shadow it can't see draws no edge.
   expect.soft(of('shadowed-words')).toEqual([])
-  // Two bordered boxes 2.8px apart, a bordered box's 2.8px padding, an empty spacer's 2.8px margin between two boxes,
-  // and a trimmed label's 3px inset, which sizes the pill around it, still fail.
+  // Two bordered boxes 2.8px apart, a bordered box's 2.8px padding, an empty spacer's 2.75px margin between two boxes,
+  // and a trimmed label's 3px inset, which sizes the pill around it, still fail. (Margins are in 64ths of a pixel, as
+  // WebKit lays them out, so both engines read them alike.)
   expect.soft(of('boxes')).toEqual(['div.boxes row-gap 2.8px', 'div.boxes column-gap 2.8px'])
   expect.soft(of('padded-box')).toEqual(['top', 'right', 'bottom', 'left'].map(side => `div.padded-box padding-${side} 2.8px`))
-  expect.soft(of('spacer')).toEqual(['div.spacer margin-top 2.8px'])
+  expect.soft(of('spacer')).toEqual(['div.spacer margin-top 2.75px'])
   // An outline, or a border drawn by a ::before, is a hard edge; text hidden with visibility isn't text.
   const sides = (name: string, element: string) =>
     ['top', 'right', 'bottom', 'left'].map(side => `${element}.${name} padding-${side} 2.8px`)
   expect.soft(of('outlined-words')).toEqual(sides('outlined-words', 'span'))
   expect.soft(of('pseudo-box')).toEqual(sides('pseudo-box', 'span'))
-  expect.soft(of('hidden-words')).toEqual(['div.hidden-words margin-top 2.8px'])
+  expect.soft(of('hidden-words')).toEqual(['div.hidden-words margin-top 2.75px'])
   expect.soft(of('trimmed-label')).toEqual(['span.trimmed-label padding-top 3px', 'span.trimmed-label padding-bottom 3px'])
 })

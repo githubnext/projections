@@ -118,6 +118,11 @@ export interface StageState {
   summary?: SummaryItem[]
   /** What the renderer said it draws (its `drawn`) for the documents it was last sent, if it said. */
   drawn?: DrawnSize
+  /**
+   * What the renderer last said it draws beyond the host's Changes scope (its `scope` message), by row ID, which the host
+   * doesn't count as hidden; absent until it says.
+   */
+  scopeContext?: string[]
   /** The controls the renderer declares (in `ready`, then any `controls` message), which a host would draw. */
   controls: RendererControl[]
   height?: number
@@ -736,6 +741,7 @@ export type CheckId =
   | 'extraction-status'
   | 'card-insets'
   | 'header-counts'
+  | 'scope-hidden'
   | 'content-top'
   | 'opens-fitted'
   | 'relationships'

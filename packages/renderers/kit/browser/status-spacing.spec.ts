@@ -100,7 +100,9 @@ body { font: 14px sans-serif; }
 <div class="padded-box" style="border: 1px solid #000; padding: 0.2em">Arrange</div>
 </body></html>`
 
-test('the spacing check lets spacing beside text off whole pixels, and holds spacing between hard edges to them', async ({page: target}) => {
+test('the spacing check lets spacing beside text off whole pixels, and holds spacing between hard edges to them', async ({
+  page: target,
+}) => {
   await target.setContent(spacings)
   await target.addScriptTag({path: probeScript})
   const measured = await styles(target)
@@ -109,7 +111,5 @@ test('the spacing check lets spacing beside text off whole pixels, and holds spa
   expect([...of('icon-words'), ...of('words-words'), ...of('padded-words')]).toEqual([])
   // Two bordered boxes 2.8px apart, and a bordered box's 2.8px padding, still fail.
   expect(of('boxes')).toEqual(['div.boxes row-gap 2.8px', 'div.boxes column-gap 2.8px'])
-  expect(of('padded-box')).toEqual(
-    ['top', 'right', 'bottom', 'left'].map(side => `div.padded-box padding-${side} 2.8px`),
-  )
+  expect(of('padded-box')).toEqual(['top', 'right', 'bottom', 'left'].map(side => `div.padded-box padding-${side} 2.8px`))
 })

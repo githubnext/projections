@@ -4,7 +4,7 @@ import {SvgChangeStatus} from '../components.js'
 import type {ChangeClassification, StatusPart} from '../../emphasis.js'
 import {cardFooterHeight} from '../../layout.js'
 import {surfaceMark} from '../../surfaces.js'
-import {cardCornerRadius} from '../../constants.js'
+import {cardCornerRadius, footerStatusRaise, pathPrecision} from '../../constants.js'
 import {isDrawn} from '../../policy/emphasis.js'
 export {cardCornerRadius} from '../../constants.js'
 
@@ -52,7 +52,7 @@ export function CardChangeMarks({
   if (!isDrawn(emphasis)) return null
   // Named by its geometry, not by render order (`useId`), so a frame's markup is the same however it was reached. Cards
   // of one size share it: a clip path is in the user space of what uses it, so theirs are the same shape.
-  const shape = `pk-card-shape-${[x, y, width, height].map(value => String(Math.round(value * 100) / 100).replaceAll(/[^0-9-]/gu, '_')).join('-')}`
+  const shape = `pk-card-shape-${[x, y, width, height].map(value => String(Math.round(value * pathPrecision) / pathPrecision).replaceAll(/[^0-9-]/gu, '_')).join('-')}`
   const bottom = y + height
   const rule = bottom - footer
   const edge = {x: x + inset, y: y + inset, width: width - 2 * inset, height: height - 2 * inset, rx: Math.max(0, cardCornerRadius - inset)}
@@ -95,7 +95,7 @@ export function CardChangeMarks({
           emphasis={emphasis}
           parts={parts}
           x={x + width / 2}
-          y={bottom - 5.5}
+          y={bottom - footerStatusRaise}
           anchor="middle"
           room={width - 2 * cardTextMetrics.footerInset}
         />

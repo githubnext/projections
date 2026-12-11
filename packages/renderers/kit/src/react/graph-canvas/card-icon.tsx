@@ -5,7 +5,7 @@ import {cardIconMetrics, cardIconNode, isLucideCardIconName, rowIcons, type Card
 import type {TransitionNode} from '../../graph-transition.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {SvgIcon} from '../icons.js'
-import {capMiddle} from '../../constants.js'
+import {capMiddle, iconCrossfadeEnd, iconGrid} from '../../constants.js'
 import {isShown} from '../../policy/emphasis.js'
 
 /**
@@ -28,7 +28,7 @@ export function CardIconGlyph({name, x, baseline, opacity = 1}: {name: CardIconN
       className="node-icon"
       data-card-icon={name}
       aria-hidden="true"
-      transform={`translate(${x - ink} ${top}) scale(${size / 24})`}
+      transform={`translate(${x - ink} ${top}) scale(${size / iconGrid})`}
       opacity={opacity}
       fill="none"
       stroke="currentColor"
@@ -63,7 +63,9 @@ export function CardIcon(props: {
   }
   return (
     <>
-      {before && node.local < 0.999 && <CardIconGlyph key="before" name={before} x={x} baseline={baseline} opacity={1 - node.local} />}
+      {before && node.local < iconCrossfadeEnd && (
+        <CardIconGlyph key="before" name={before} x={x} baseline={baseline} opacity={1 - node.local} />
+      )}
       {after && isShown(node.local) && <CardIconGlyph key="after" name={after} x={x} baseline={baseline} opacity={node.local} />}
     </>
   )

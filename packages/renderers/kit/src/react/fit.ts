@@ -4,7 +4,7 @@ import {fitPadding, fitPaddingDown, fitScale, type Fit, type FitOptions} from '.
 import {openingZoom} from '../zoom.js'
 import {stageFit} from './stage-fit.js'
 import {useContentAspect, useFrameFill, useFrameSizing, usePaintHold, useStageHeightCap} from './shell/frame.js'
-import {arrivalTimeout, pixelTolerance} from '../constants.js'
+import {arrivalTimeout, pixelTolerance, fitMinHeight, fitPaddingDefault} from '../constants.js'
 
 /**
  * Fits content of `size` (in its own units) to the stage element `stage`,
@@ -25,7 +25,7 @@ export function useFitScale(
   size: {width: number; height: number} | undefined,
   options: FitOptions = {},
 ): Fit {
-  const {padding = 16, maxScale = 1, minHeight = 200, floor = 0, aspect, drawnScale = 0} = options
+  const {padding = fitPaddingDefault, maxScale = 1, minHeight = fitMinHeight, floor = 0, aspect, drawnScale = 0} = options
   const pad = fitPadding(padding)
   const down = fitPaddingDown(padding).total
   interface Measured {

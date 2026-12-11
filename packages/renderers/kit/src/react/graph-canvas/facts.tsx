@@ -8,6 +8,7 @@ import {badgeMetrics, badgeRoom, badgeText, placeBadges, unionBadges, type CardA
 import type {Drawing} from './drawing.js'
 import {SvgIcon} from '../icons.js'
 import {isShown} from '../../policy/emphasis.js'
+import {badgeTextDrop} from '../../constants.js'
 
 /** A pill path with fully rounded ends. */
 function pill(x: number, y: number, width: number): string {
@@ -52,7 +53,7 @@ export function CardBadges({node, drawing}: {node: TransitionNode; drawing: Draw
             <text
               className="node-badge-text pk-diff-text"
               x={badge.prose ? x + inset + icon + (badge.width - 2 * inset - icon) / 2 : x + inset}
-              y={y + badgeMetrics.height / 2 + 4}
+              y={y + badgeMetrics.height / 2 + badgeTextDrop}
               {...(badge.prose ? {textAnchor: 'middle'} : identifier)}
             >
               {badge.text}

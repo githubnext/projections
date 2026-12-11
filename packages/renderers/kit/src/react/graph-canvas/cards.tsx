@@ -30,6 +30,9 @@ const kindNoteOf = (span: Pick<DiffCardSpan, 'context'>) => (span.context ? cont
 /** A changed value's attributes, naming the value it is part of where its line says which. */
 const changedValueFor = (line: Pick<DiffCardLine, 'of'>) => (line.of ? changedValueOf(line.of) : changedValue)
 
+/** What sets a kind's note apart from the kind; a note's context is counted past it. */
+const noteSeparator = ' · '
+
 /**
  * A card's kind line: the renderer's (a resource type, say) or the entity kind, as it fits, then its note, whose first
  * `context` characters describe the view around the card (see `KindLineText.context`).
@@ -40,13 +43,13 @@ export function KindLine(props: {kind: KindLineText; text: string; note: string;
       <tspan {...kindAttributes} {...(props.kind.identifier ? identifier : {})}>
         {props.text}
       </tspan>
-      {keyed(noteParts(props.note ? ` · ${props.note}` : '', props.context && props.context + 3), part => String(part.context)).map(
-        ([key, part]) => (
-          <tspan key={key} {...(part.context ? contextNoteAttributes : kindNoteAttributes)}>
-            {part.text}
-          </tspan>
-        ),
-      )}
+      {keyed(noteParts(props.note ? `${noteSeparator}${props.note}` : '', props.context && props.context + noteSeparator.length), part =>
+        String(part.context),
+      ).map(([key, part]) => (
+        <tspan key={key} {...(part.context ? contextNoteAttributes : kindNoteAttributes)}>
+          {part.text}
+        </tspan>
+      ))}
     </text>
   )
 }

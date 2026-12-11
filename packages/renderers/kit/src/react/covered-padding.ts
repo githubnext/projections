@@ -1,6 +1,7 @@
 import {useLayoutEffect, useMemo, useState, type RefObject} from 'react'
 import {coveredPadding, scrolledPadding, type FitPadding} from '../fit.js'
 import {useFrameSizing, useStageCover, useStageInsetBottom, useStageInsetTop} from './shell/frame.js'
+import {zoomedPastFit} from '../constants.js'
 
 /**
  * `padding` for content of `size` fitted to the stage element `stage` (as `useFitScale` fits it), with its top moved
@@ -95,7 +96,7 @@ export function useScrolledPadding<P extends FitPadding>(
   const insetTop = useStageInsetTop()
   const insetBottom = useStageInsetBottom()
   const own = padding.top ?? padding.y
-  const scrolled = Boolean(cover?.length) && fitScale > 0 && drawnScale > fitScale * 1.001
+  const scrolled = Boolean(cover?.length) && fitScale > 0 && drawnScale > fitScale * zoomedPastFit
   const inset = {top: insetTop ?? 0, bottom: insetBottom ?? 0}
   const ownPadding = {top: own, y: padding.y}
   const {top, y: bottom} = scrolled ? paddingUnderCovers(ownPadding, inset, height, drawnScale) : ownPadding

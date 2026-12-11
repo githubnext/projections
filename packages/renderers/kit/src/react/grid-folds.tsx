@@ -13,6 +13,7 @@ import {useHeldPane} from './shell/frame.js'
 import {ChangeFooter} from './components.js'
 import {Fold, FoldGlyph} from './fold.js'
 import {TouchedRows, useKindNoun} from './kind-nouns.js'
+import {thousandths} from '../constants.js'
 
 /**
  * A card's slot in its grid (`useGridSlot`): its ID, status, kind, presence and emphasis, on the card's element, which
@@ -257,8 +258,8 @@ export function useGridSlot(
     [slotAttribute]: id,
     [statusAttribute]: status,
     [kindAttribute]: kind,
-    [presenceAttribute]: String(Math.round(presence * 1000) / 1000),
-    [emphasisAttribute]: String(Math.round(emphasis * 1000) / 1000),
+    [presenceAttribute]: String(Math.round(presence * thousandths) / thousandths),
+    [emphasisAttribute]: String(Math.round(emphasis * thousandths) / thousandths),
   }
   const fold = grid.foldOf(id)
   const toggle = () => {

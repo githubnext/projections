@@ -20,10 +20,10 @@ import {surfaceMark} from '../surfaces.js'
 import {statusLabels, statusParts, type StatusPart} from '../emphasis.js'
 import {Icon, SvgIcon} from './icons.js'
 import {svgIcon, svgIconGap, svgPartGap, svgWordAdvance, type StatusChange} from '../svg-status.js'
-import {textAnchorShare} from '../constants.js'
 import {useDrawnPart} from './drawn-report.js'
 import {nothingDrawn} from '../drawn.js'
 import {isAnnounced, isDrawn} from '../policy/emphasis.js'
+import {highlightArrowStroke, measuredWidthsLimit, textAnchorShare} from '../constants.js'
 
 /**
  * Change badges, faded by emphasis. At zero emphasis they render nothing, so
@@ -194,7 +194,7 @@ function measuredWidth(font: string, text: string): number | undefined {
   if (!statusCanvas) return undefined
   statusCanvas.font = font
   const width = statusCanvas.measureText(text).width
-  if (measuredWidths.size > 2000) measuredWidths.clear()
+  if (measuredWidths.size > measuredWidthsLimit) measuredWidths.clear()
   measuredWidths.set(key, width)
   return width
 }
@@ -490,7 +490,12 @@ export function EdgeArrowMarker({id, color, highlight = false}: {id: string; col
       orient="auto"
       overflow="visible"
     >
-      <path d={head.path} data-projections-edge="fill" {...arrowHeadStyle(color)} {...(highlight ? {strokeWidth: 5} : {})} />
+      <path
+        d={head.path}
+        data-projections-edge="fill"
+        {...arrowHeadStyle(color)}
+        {...(highlight ? {strokeWidth: highlightArrowStroke} : {})}
+      />
     </marker>
   )
 }

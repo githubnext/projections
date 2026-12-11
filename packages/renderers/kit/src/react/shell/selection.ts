@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject} from 'react'
 import type {RendererClient} from '@githubnext/projections-renderer-sdk/client'
 import {useInteractions} from '@githubnext/projections-renderer-sdk/react'
+import {clickSlop} from '../../constants.js'
 
 /**
  * What a renderer's own controls are; a click on one is that control's (a toggle, a menu, an expander, an item's
@@ -63,7 +64,7 @@ function selectionClicks(
     const from = down
     down = undefined
     if (acted || event.defaultPrevented || event.button !== 0) return
-    if (from && Math.hypot(event.clientX - from.x, event.clientY - from.y) > 4) return
+    if (from && Math.hypot(event.clientX - from.x, event.clientY - from.y) > clickSlop) return
     if (document.getSelection()?.isCollapsed === false) return
     const target = event.target instanceof Element ? event.target : undefined
     if (!target || target.closest(controls)) return

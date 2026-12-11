@@ -1044,3 +1044,103 @@ export const wrapSearchLimits = {items: 40, lines: 6}
 
 /** Zoom levels are rounded to a millionth, so stepping back lands exactly. */
 export const zoomPrecision = 1e6
+
+// react/components.tsx
+
+/** The most text widths kept measured; past it the cache starts over. */
+export const measuredWidthsLimit = 2000
+/** A highlighted arrowhead's stroke width, so it reads bolder than its route. */
+export const highlightArrowStroke = 5
+
+// react/covered-padding.ts
+
+/** A drawing scaled more than this times its fit scale (past rounding) has been zoomed in, so it scrolls under the host's covers. */
+export const zoomedPastFit = 1.001
+
+// react/drag-pan.ts
+
+/** How long after a drag the click that ends it is swallowed, ms: a browser that sends no click lets the next one through. */
+export const dragClickMs = 300
+
+// react/fit.ts
+
+/** The least height, CSS px, a fitted stage keeps by default. */
+export const fitMinHeight = 200
+
+// react/graph-canvas/anchored-scroll.ts
+
+/** The most passes that settle an anchored drawing where it was: each adds room, which moves a centred drawing only half as far. */
+export const anchorPasses = 12
+
+// react/graph-canvas/canvas.tsx and entity-card.tsx
+
+/** The type scale's default size, px: card text is measured at it and scaled by the theme's size over it. */
+export const defaultTypeSize = 12
+/** Room between a kind line and its expander, on top of the expander's size. */
+export const expanderGap = 4
+
+// react/graph-canvas/card-change.tsx
+
+/** How far above a card's bottom its change status sits: centred in its footer band. */
+export const footerStatusRaise = 5.5
+
+// react/graph-canvas/card-icon.tsx
+
+/** The size of the grid a card icon's glyph is drawn on (Lucide's 24-unit view box). */
+export const iconGrid = 24
+/** A card's old icon is drawn until its crossfade to the new one is this far through. */
+export const iconCrossfadeEnd = 0.999
+
+// react/graph-canvas/entity-card.tsx
+
+/**
+ * A file card's icon path is drawn for a card centred on `centre` (as wide as `cardWidth`): moved by it, less half the
+ * card's width, it lands at the card's left. It sits `raise` above its line's baseline.
+ */
+export const fileIconOffset = {centre: 100, raise: 4}
+
+// react/graph-canvas/facts.tsx
+
+/** A badge's text baseline sits this far below its pill's middle. */
+export const badgeTextDrop = 4
+
+// react/graph-canvas/framing.ts
+
+/** The frame of a graph with nothing laid out yet. */
+export const emptyFrame = {width: 760, height: 420}
+/** How much more a changed card counts than an unchanged one when a scroll chooses which cards to keep in view. */
+export const changedCardWeight = 100
+/** When the area doesn't fit, the scroll may leave up to this fraction (one over it) of the view as slack. */
+export const scrollSlackDivisor = 4
+
+// react/graph-canvas/group-node.tsx
+
+/** A boundary's corner radius, and the baselines of its heading below its top and of its status above its bottom. */
+export const groupCornerRadius = 8
+export const groupHeadingBaseline = 28
+export const groupStatusRaise = 8
+
+// react/icons.tsx
+
+/** The most icons' resolved mask layers kept; past it the cache starts over. */
+export const resolvedLayersLimit = 200
+
+// react/layout-components.tsx
+
+/** A fading row's height, in ems at full presence: it shrinks with its presence. */
+export const fadingRowEm = 1.5
+
+// react/shell/focus.ts
+
+/** A focused item scrolled into view lands this fraction (one over it) of the way into it. */
+export const focusScrollDivisor = 5
+
+// react/shell/selection.ts
+
+/** How far, CSS px, a pointer may move between pressing and releasing and still click rather than drag. */
+export const clickSlop = 4
+
+// react/zoom.ts
+
+/** The wheel distance, CSS px, that zooms by a factor of e. */
+export const wheelZoomRate = 400

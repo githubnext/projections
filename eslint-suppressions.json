@@ -3605,14 +3605,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
-  "packages/renderers/kit/src/react/covered-padding.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/kit/src/react/data-table.tsx": {
@@ -3623,40 +3615,16 @@
   "packages/renderers/kit/src/react/drag-pan.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/kit/src/react/fit.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
-  "packages/renderers/kit/src/react/graph-canvas/anchored-scroll.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/kit/src/react/graph-canvas/canvas.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "constants/no-bare-numbers": {
-      "count": 4
-    }
-  },
-  "packages/renderers/kit/src/react/graph-canvas/card-change.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
-  "packages/renderers/kit/src/react/graph-canvas/card-icon.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/renderers/kit/src/react/graph-canvas/card-lines.tsx": {
@@ -3667,9 +3635,6 @@
   "packages/renderers/kit/src/react/graph-canvas/cards.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/kit/src/react/graph-canvas/drawing.ts": {
@@ -3677,25 +3642,14 @@
       "count": 1
     }
   },
-  "packages/renderers/kit/src/react/graph-canvas/entity-card.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 5
-    }
-  },
   "packages/renderers/kit/src/react/graph-canvas/facts.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 16
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/kit/src/react/graph-canvas/framing.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 5
     }
   },
   "packages/renderers/kit/src/react/graph-canvas/graph-footer.tsx": {
@@ -3708,11 +3662,6 @@
       "count": 3
     }
   },
-  "packages/renderers/kit/src/react/graph-canvas/group-node.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 7
-    }
-  },
   "packages/renderers/kit/src/react/graph-canvas/laid-out-graph.tsx": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
@@ -3723,32 +3672,14 @@
       "count": 2
     }
   },
-  "packages/renderers/kit/src/react/grid-folds.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 4
-    }
-  },
-  "packages/renderers/kit/src/react/icons.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
   "packages/renderers/kit/src/react/layout-components.tsx": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    },
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },
   "packages/renderers/kit/src/react/legend.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    }
-  },
-  "packages/renderers/kit/src/react/shell/focus.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/renderers/kit/src/react/shell/kit-renderer.tsx": {
@@ -3762,21 +3693,6 @@
   "packages/renderers/kit/src/react/shell/mount.tsx": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    }
-  },
-  "packages/renderers/kit/src/react/shell/reports.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
-  "packages/renderers/kit/src/react/shell/selection.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
-  "packages/renderers/kit/src/react/zoom.ts": {
-    "constants/no-bare-numbers": {
-      "count": 5
     }
   },
   "packages/renderers/kit/src/routes/crossings.ts": {

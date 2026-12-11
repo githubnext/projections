@@ -5,6 +5,7 @@ import {afterPaint} from '@githubnext/projections-renderer-sdk/client'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 import {placedAttribute} from '../../focus.js'
 import {layoutFilter} from '../../scope-filter.js'
+import {focusScrollDivisor} from '../../constants.js'
 
 /**
  * What the host's latest filter lays out (`layoutFilter`), or undefined before it sends any: the same object while a
@@ -102,8 +103,12 @@ function scrollOpen(target: Element): void {
               height: scroller.clientHeight,
             }
           })()
-    if (rect.top < port.top || rect.bottom > port.top + port.height) scroller.scrollTop += rect.top - port.top - port.height / 5
-    if (rect.left < port.left || rect.right > port.left + port.width) scroller.scrollLeft += rect.left - port.left - port.width / 5
+    if (rect.top < port.top || rect.bottom > port.top + port.height) {
+      scroller.scrollTop += rect.top - port.top - port.height / focusScrollDivisor
+    }
+    if (rect.left < port.left || rect.right > port.left + port.width) {
+      scroller.scrollLeft += rect.left - port.left - port.width / focusScrollDivisor
+    }
   }
 }
 

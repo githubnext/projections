@@ -11,6 +11,7 @@ import {
 } from '@githubnext/projections-renderer-sdk/protocol'
 import {type RendererClient, afterPaint} from '@githubnext/projections-renderer-sdk/client'
 import type {FrameFillControl} from './frame.js'
+import {thousandths} from '../../constants.js'
 
 /**
  * The renderer's controls: the static ones from its mount options until it declares others (see
@@ -129,7 +130,7 @@ export function useAspectReport(client: RendererClient | undefined): (ratio: num
   return useCallback(
     (ratio: number | undefined) => {
       if (!client || ratio === undefined) return
-      const rounded = Math.round(ratio * 1000) / 1000
+      const rounded = Math.round(ratio * thousandths) / thousandths
       if (aspectSent.current === rounded) return
       aspectSent.current = rounded
       client.aspect(rounded)

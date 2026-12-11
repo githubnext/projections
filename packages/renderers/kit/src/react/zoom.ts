@@ -8,7 +8,7 @@ import {pageWheel, useDragPan} from './drag-pan.js'
 import {useStageCover, useStageInsetTop} from './shell/frame.js'
 import {useControlActions} from './shell/mount.js'
 import type {RendererProps} from './shell/props.js'
-import {viewCentre} from '../constants.js'
+import {viewCentre, thousandths, wheelZoomRate, zoomPrecision} from '../constants.js'
 
 const topLeft: ScrollStart = {x: 0, y: 0}
 
@@ -140,7 +140,7 @@ export function useOpeningFloor(rootRef: RefObject<Element | null>, key: unknown
       if (size > 0 && size < smallest && drawnText(text)) smallest = size
     }
     // To a millionth, so measuring the same text again doesn't render again.
-    setScale(Number.isFinite(smallest) ? Math.round((openingFloorPx / smallest) * 1e6) / 1e6 : 0)
+    setScale(Number.isFinite(smallest) ? Math.round((openingFloorPx / smallest) * zoomPrecision) / zoomPrecision : 0)
   }, [rootRef, key])
   return scale
 }
@@ -199,7 +199,7 @@ export function useStageZoom(
     const onWheel = (event: globalThis.WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return
       event.preventDefault()
-      setChosen(clampZoom(current.current * Math.exp(-event.deltaY / 400), fitted.current))
+      setChosen(clampZoom(current.current * Math.exp(-event.deltaY / wheelZoomRate), fitted.current))
     }
     element.addEventListener('wheel', onWheel, {passive: false})
     return () => element.removeEventListener('wheel', onWheel)
@@ -256,7 +256,7 @@ function useDotGrid(scroller: RefObject<HTMLElement | null>, scale: number): voi
       const set = (name: string, value: string) => {
         if (element.style.getPropertyValue(name) !== value) element.style.setProperty(name, value)
       }
-      const px = (value: number) => `${Math.round(value * 1000) / 1000}px`
+      const px = (value: number) => `${Math.round(value * thousandths) / thousandths}px`
       set('--pk-grid-spacing', px(grid.spacing))
       // A tile's dot is at its centre: the tiles start half a spacing before each dot.
       set('--pk-grid-x', px(grid.x - grid.spacing / 2))

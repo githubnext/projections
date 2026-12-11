@@ -25,6 +25,7 @@ import {useMassFolds} from './mass-folds.js'
 import {compactCards} from './compact-cards.js'
 import {useNeighbourGroups} from './neighbour-groups.js'
 import {isMassFold} from '../../mass-fold.js'
+import {defaultTypeSize, expanderGap, thousandths} from '../../constants.js'
 
 /**
  * The room a row's card keeps at the right of its kind line for its expander, when it has one (see `EntityCard`): on
@@ -34,7 +35,7 @@ function expanderRoom(props: GraphCanvasProps, row: EntityChange<Entity>): numbe
   const expands =
     ((props.synthetic?.(row.id) ?? false) || isMassFold(row.id)) &&
     props.syntheticAction?.((row.after ?? row.before)!)?.expanded !== undefined
-  return expands ? expanderMetrics.size + 4 : 0
+  return expands ? expanderMetrics.size + expanderGap : 0
 }
 
 /** A row as the node a renderer's `describeStatus` reads: its change, wherever it is drawn. */
@@ -50,7 +51,7 @@ function useCardTextScale(): number {
   const [scale] = useState(() => {
     if (typeof document === 'undefined') return 1
     const size = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--projections-font-size-xs'))
-    return size > 0 ? Math.round((size / 12) * 1000) / 1000 : 1
+    return size > 0 ? Math.round((size / defaultTypeSize) * thousandths) / thousandths : 1
   })
   return scale
 }

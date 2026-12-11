@@ -8,6 +8,13 @@ import {everyScenario, stress} from './scenarios.js'
 const canvasBoundaries =
   "The graph canvas routes relationships round cards, not yet round its compound boundaries: some run along a boundary's outline, over its heading or through a boundary that holds neither end. routeBoxEdge keeps to boundaries; the canvas's router doesn't use them yet."
 
+/** Why every database scenario fails `extraction-status`, until its layout drops the status cells outside a comparison. */
+const databaseStatusRoom =
+  "The database renderer's absolute layout measures a status glyph cell into every column row, and a status cell into each table's name bar, in an extraction too: dropping them there changes the widths its layout engine measures and shares, a change of its own."
+
+/** Every database scenario: each presents an extraction with that room (`databaseStatusRoom`). */
+const databaseScenarios = everyScenario.filter(({directory}) => directory === 'database').map(({key}) => key)
+
 /**
  * Known failures of the built-in checks, each with its cause. A listed check
  * must still fail, so fixing the renderer means removing its entry here.
@@ -28,9 +35,11 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
     'neutral-endpoints':
       "A card's service name is truncated to leave room for its lifetime pill as wide as either revision draws it: ArchiveTaskHandler's lifetime changes from Scoped to Transient, so at Before its IRequestHandler<ArchiveTaskCommand> is cut shorter than Before alone cuts it. (Its wrapped layer's arrows may also share runs, which the renderer's routing test lists.)",
   },
+  ...Object.fromEntries(databaseScenarios.map(key => [key, {'extraction-status': databaseStatusRoom}])),
   'database/prisma-licensing': {
     'neutral-endpoints':
       'Every stage shares one card width, from the ranks of all of them: the arriving Refund table adds a rank, so at Before the cards are narrower than Before alone draws them and User.currentLicenseId wraps.',
+    'extraction-status': databaseStatusRoom,
   },
 }
 

@@ -2,6 +2,9 @@
 //! `mix-dependencies` (`mix.lock`). A lockfile at the root gets the extractor's one proposal, which reads it. Otherwise
 //! each top-most directory holding one is proposed on its own, with the extractor's input naming it, at most [`MOST`]
 //! of them by path: a project's nested lockfiles (an engine's or a dependency's own) are its business.
+//!
+//! `bundler-dependencies` reads a gem's `*.gemspec` when it tracks no lockfile, so each gemspec outside every
+//! lockfile's project is proposed too (see [`gemspecs`]).
 
 use serde_json::{Value, json};
 
@@ -24,6 +27,7 @@ pub(super) fn candidates(descriptor: &Value, matched: &[(&str, &String)], author
     if matched.iter().any(|(_, file)| names.contains(&file.as_str())) {
         return None;
     }
+    let mut seen = std::collections::BTreeSet::new();
     let mut found: Vec<(&str, &str, &String)> = matched
         .iter()
         .filter_map(|(pattern, file)| {
@@ -42,34 +46,112 @@ pub(super) fn candidates(descriptor: &Value, matched: &[(&str, &String)], author
         })
         .copied()
         .collect();
-    let mut seen = std::collections::BTreeSet::new();
-    Some(
-        top.iter()
-            .take(MOST)
-            .map(|(directory, pattern, file)| {
-                let id = [slug(directory)]
+    let mut proposals: Vec<Value> = top
+        .iter()
+        .take(MOST)
+        .map(|(directory, pattern, file)| {
+            let id = [slug(directory)]
+                .into_iter()
+                .chain((2..).map(|number| format!("{}-{number}", slug(directory))))
+                .map(|suffix| format!("{extractor}-{suffix}"))
+                .find(|id| seen.insert(id.clone()))
+                .unwrap_or_default();
+            let value = if *file_input { file.as_str() } else { directory };
+            let mut definition = descriptor["template"].clone();
+            definition["id"] = json!(id);
+            definition["title"] = json!(format!("{}: {directory}", descriptor["title"].as_str().unwrap_or(extractor)));
+            definition["inputs"] = json!({*input: value});
+            let adopted = authored
+                .iter()
+                .find(|item| {
+                    item["id"] == id.as_str()
+                        || (item["extractor"] == *extractor && target(extractor, &item["inputs"]).as_deref() == Some(value))
+                })
+                .and_then(|item| item["id"].as_str());
+            let basis = json!({"pattern": pattern, "count": 1, "examples": [file], "file": file, "project": directory});
+            candidate(descriptor, &id, basis, adopted, definition)
+        })
+        .collect();
+    if *extractor == GEMSPEC_READER {
+        let projects: Vec<&str> = found.iter().map(|(directory, ..)| *directory).collect();
+        proposals.extend(gemspecs(descriptor, matched, &projects, authored, &mut seen));
+    }
+    Some(proposals)
+}
+
+/// The file `name` in `file`'s directory.
+fn beside(file: &str, name: &str) -> String {
+    match file.rsplit_once('/') {
+        Some((directory, _)) => format!("{directory}/{name}"),
+        None => name.to_owned(),
+    }
+}
+
+/// The extractor that reads a gem's gemspec when it tracks no lockfile.
+const GEMSPEC_READER: &str = "bundler-dependencies";
+
+/// Proposals for the `*.gemspec` files among `matched` outside every lockfile's project directory (`projects`; the
+/// root has no lockfile): what each gem that tracks no lockfile declares. The root's one gemspec is the extractor's
+/// own proposal, which reads it unasked; any other is named with `inputs.gemspec`. At most [`MOST`], by path.
+fn gemspecs(
+    descriptor: &Value,
+    matched: &[(&str, &String)],
+    projects: &[&str],
+    authored: &[&Value],
+    seen: &mut std::collections::BTreeSet<String>,
+) -> Vec<Value> {
+    fn parent(file: &str) -> &str {
+        file.rsplit_once('/').map_or("", |(directory, _)| directory)
+    }
+    let mut files: Vec<(&str, &String)> = matched
+        .iter()
+        .filter(|(_, file)| file.ends_with(".gemspec"))
+        .filter(|(_, file)| {
+            let directory = parent(file);
+            !projects
+                .iter()
+                .any(|project| directory == *project || directory.starts_with(&format!("{project}/")))
+        })
+        .copied()
+        .collect();
+    files.sort_by(|a, b| a.1.cmp(b.1));
+    let at_root = files.iter().filter(|(_, file)| parent(file).is_empty()).count();
+    files
+        .iter()
+        .take(MOST)
+        .map(|(pattern, file)| {
+            let own = at_root == 1 && parent(file).is_empty();
+            let mut definition = descriptor["template"].clone();
+            let id = if own {
+                GEMSPEC_READER.to_owned()
+            } else {
+                let stem = file.strip_suffix(".gemspec").unwrap_or(file);
+                [slug(stem)]
                     .into_iter()
-                    .chain((2..).map(|number| format!("{}-{number}", slug(directory))))
-                    .map(|suffix| format!("{extractor}-{suffix}"))
+                    .chain((2..).map(|number| format!("{}-{number}", slug(stem))))
+                    .map(|suffix| format!("{GEMSPEC_READER}-{suffix}"))
                     .find(|id| seen.insert(id.clone()))
-                    .unwrap_or_default();
-                let value = if *file_input { file.as_str() } else { directory };
-                let mut definition = descriptor["template"].clone();
-                definition["id"] = json!(id);
-                definition["title"] = json!(format!("{}: {directory}", descriptor["title"].as_str().unwrap_or(extractor)));
-                definition["inputs"] = json!({*input: value});
-                let adopted = authored
-                    .iter()
-                    .find(|item| {
-                        item["id"] == id.as_str()
-                            || (item["extractor"] == *extractor && target(extractor, &item["inputs"]).as_deref() == Some(value))
-                    })
-                    .and_then(|item| item["id"].as_str());
-                let basis = json!({"pattern": pattern, "count": 1, "examples": [file], "file": file, "project": directory});
-                candidate(descriptor, &id, basis, adopted, definition)
-            })
-            .collect(),
-    )
+                    .unwrap_or_default()
+            };
+            definition["id"] = json!(id);
+            if !own {
+                definition["title"] = json!(format!("{}: {file}", descriptor["title"].as_str().unwrap_or(GEMSPEC_READER)));
+                definition["inputs"] = json!({"gemspec": file});
+            }
+            // What it reads, as `target` spells it: the lockfile beside the gemspec, once tracked.
+            let value = beside(file, "Gemfile.lock");
+            let adopted = authored
+                .iter()
+                .find(|item| {
+                    item["id"] == id.as_str()
+                        || (item["extractor"] == GEMSPEC_READER
+                            && target(GEMSPEC_READER, &item["inputs"]).as_deref() == Some(value.as_str()))
+                })
+                .and_then(|item| item["id"].as_str());
+            let basis = json!({"pattern": pattern, "count": 1, "examples": [file], "file": file, "project": parent(file)});
+            candidate(descriptor, &id, basis, adopted, definition)
+        })
+        .collect()
 }
 
 /// What a definition of `extractor` with `inputs` reads, spelled as the extractor resolves it: the lockfile for
@@ -78,6 +160,15 @@ pub(super) fn candidates(descriptor: &Value, matched: &[(&str, &String)], author
 /// whichever the root has. An invalid path stays as written, matching only itself.
 pub(super) fn target(extractor: &str, inputs: &Value) -> Option<String> {
     let (_, names, input, file_input) = EXTRACTORS.iter().find(|(id, ..)| *id == extractor)?;
+    // A gemspec named without a lockfile reads the lockfile beside it once one is tracked, as collection does, so that
+    // lockfile is its target: it adopts the proposal that reads that lockfile as well as the gemspec's own.
+    if *file_input
+        && inputs.get(*input).is_none()
+        && let Some(gemspec) = inputs.get("gemspec").and_then(Value::as_str)
+    {
+        let gemspec = projections_extractor_sdk::repository_path(gemspec).unwrap_or_else(|_| gemspec.into());
+        return Some(beside(&gemspec, names[0]));
+    }
     let resolved = match inputs.get(*input).and_then(Value::as_str) {
         None => String::new(),
         Some(value) => match projections_extractor_sdk::repository_path(value) {
@@ -166,5 +257,50 @@ mod tests {
             target("bundler-dependencies", &json!({"lockfile": "apps/web/gems.locked"})),
             target("bundler-dependencies", &json!({}))
         );
+    }
+
+    #[test]
+    fn each_gemspec_without_a_lockfile_is_proposed() {
+        // A gem with no lockfile, an example gem beside it, and an application whose lockfile covers its engine's.
+        let files: Vec<String> = [
+            "apps/web/Gemfile.lock",
+            "apps/web/engines/admin/admin.gemspec",
+            "examples/ext/ext.gemspec",
+            "sidekiq.gemspec",
+        ]
+        .map(str::to_owned)
+        .into();
+        let matched: Vec<(&str, &String)> = files
+            .iter()
+            .map(|file| (if file.contains('/') { "**/*.gemspec" } else { "*.gemspec" }, file))
+            .collect();
+        let found = candidates(&descriptor("bundler-dependencies"), &matched, &[]).unwrap();
+        let ids: Vec<&str> = found.iter().map(|candidate| candidate["id"].as_str().unwrap()).collect();
+        assert_eq!(
+            ids,
+            [
+                "bundler-dependencies-apps-web",
+                "bundler-dependencies-examples-ext-ext",
+                "bundler-dependencies"
+            ]
+        );
+        assert_eq!(found[1]["definition"]["inputs"], json!({"gemspec": "examples/ext/ext.gemspec"}));
+        // The root's one gemspec is read unasked: the extractor's own proposal.
+        assert!(found[2]["definition"]["inputs"].get("gemspec").is_none());
+        // A definition naming the same gemspec adopts it.
+        let mine = json!({"id": "mine", "extractor": "bundler-dependencies", "inputs": {"gemspec": "./examples/ext/ext.gemspec"}});
+        let found = candidates(&descriptor("bundler-dependencies"), &matched, &[&mine]).unwrap();
+        assert_eq!(found[1]["adopted"], "mine");
+        // Once the gem tracks its lockfile, which the definition then reads, it adopts the lockfile's proposal too.
+        let locked: Vec<String> = ["examples/ext/Gemfile.lock".to_owned()].into();
+        let found = candidates(&descriptor("bundler-dependencies"), &matched_lockfiles(&locked), &[&mine]).unwrap();
+        assert_eq!(
+            (found[0]["id"].as_str(), found[0]["adopted"].as_str()),
+            (Some("bundler-dependencies-examples-ext"), Some("mine"))
+        );
+    }
+
+    fn matched_lockfiles(files: &[String]) -> Vec<(&str, &String)> {
+        files.iter().map(|file| ("**/Gemfile.lock", file)).collect()
     }
 }

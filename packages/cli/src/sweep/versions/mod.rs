@@ -6,6 +6,16 @@
 
 use serde_json::Value;
 
+mod bounds;
+mod majors;
+mod regroup;
+mod restated;
+
+use bounds::unbounded;
+use majors::major_upgrade;
+use regroup::regrouped;
+use restated::{restate, restated};
+
 /// The data attributes a definition says hold only versions (`presentation.versionAttributes`): none, so never
 /// version-only, when it doesn't say. `projections explore` writes them into the built-in dependency and GitHub
 /// Actions projections it proposes (`VERSION_ATTRIBUTES` in packages/extractors/catalog/src/lib.rs).
@@ -26,25 +36,35 @@ const ROOT_KINDS: &[&str] = &["project", "target-framework", "target", "product"
 const MEMBERSHIP_KINDS: &[&str] = &["resolved"];
 /// What each version in a version attribute's value masks to, and what a whole [`requirement`] does.
 const VERSION_MASK: &str = "<version>";
-/// The attribute an entry of a list tallies with: how many of the same thing the entry stands for, as each of
-/// github-actions-jobs' `steps.actions` counts the steps that use one action at one ref. See [`regrouped`].
-const TALLY_ATTRIBUTE: &str = "count";
 /// What a requirement writes around its versions, besides spaces: comparisons (`>=`, `~>`, `^`, `!=`), wildcards
 /// (`1.2.*`), lists and alternatives (`, `, `||`) and ranges (`1.0 - 2.0`, `1.0..<2.0`, `[1.0,2.0)`).
 const REQUIREMENT_SYNTAX: &[char] = &['<', '>', '=', '!', '~', '^', '*', ',', '|', '-', '.', '(', ')', '[', ']'];
 /// npm's wildcards for a version's component (`2.x`, `1.2.X`): requirement syntax only right after a component's `.`.
 const COMPONENT_WILDCARDS: &[char] = &['x', 'X'];
 
+/// How a projection's versions read: the attributes that hold them (see [`attributes`]), and whether the extraction
+/// is a dependency graph, whose declarations write requirements.
+struct Versions<'a> {
+    attributes: &'a [&'a str],
+    /// Whether a value made of versions and requirement syntax masks whole, a bare integer's included (see
+    /// [`requirement`]), and a requirement declared where there was none is only a bound gained (see [`unbounded`]):
+    /// in a dependency graph, whose declarations write requirements (`^1`, Cargo's `1`), but nowhere else, where a
+    /// public API constant's `3` is a number.
+    requirements: bool,
+}
+
 /// Whether every change a comparison found only moved versions, as a dependency or action bump does (`v4` to `v5`,
 /// `1.2.3` to `1.3.0`, one pinned commit to another), in a projection whose version `attributes` these are.
 ///
 /// Every modified item must be the same once the versions in those attributes are masked, a requirement's whole (see
 /// [`requirement`]), and its label too where the label is one of their values, as a dependency's declared range is,
-/// once the tallied entries whose versions moved are regrouped (see [`regrouped`]). In a dependency graph (one with
-/// roots: workspace members, projects, frameworks or targets), packages installed only transitively and the
-/// dependencies between them may also be added or removed, as a lockfile's churn adds and drops them; but a direct
-/// dependency (one a root declares, even one nothing uses) added or removed, or a root added, removed or changed other
-/// than in its versions, is a real change.
+/// and any other text where it restates one of them (see [`restated()`]), once the tallied entries whose versions moved
+/// are regrouped (see [`regrouped`]) and a requirement declared for the first time is taken as a bound gained (see
+/// [`unbounded`]). In a dependency graph (one with roots: workspace members, projects, frameworks or targets),
+/// packages installed only transitively and the dependencies between them may also be added or removed, as a
+/// lockfile's churn adds and drops them; but a direct dependency (one a root declares, even one nothing uses) added,
+/// removed or moved to another major version (see [`major_upgrade`]), or a root added, removed or changed other than
+/// in its versions, is a real change.
 pub(super) fn version_only(attributes: &[&str], comparison: &Value, before: &Value, after: &Value) -> bool {
     let Some(changes) = comparison["comparison"]["changes"]
         .as_array()
@@ -52,19 +72,30 @@ pub(super) fn version_only(attributes: &[&str], comparison: &Value, before: &Val
     else {
         return false;
     };
+    let versions = Versions {
+        attributes,
+        requirements: dependency_graph(before) || dependency_graph(after),
+    };
     changes.iter().all(|change| {
         let old = item(before, change, "before");
         let new = item(after, change, "after");
+        let collection = change["collection"].as_str();
         match change["status"].as_str() {
             Some("modified") => old.zip(new).is_some_and(|(old, new)| {
-                let (old, new) = regrouped(attributes, old, new);
-                masked(attributes, &old) == masked(attributes, &new)
+                !major_upgrade(&versions, collection, (before, old), (after, new)) && same_but_versions(&versions, old, new)
             }),
-            Some("added") => new.is_some_and(|new| transitive(after, change["collection"].as_str(), new)),
-            Some("removed") => old.is_some_and(|old| transitive(before, change["collection"].as_str(), old)),
+            Some("added") => new.is_some_and(|new| transitive(after, collection, new)),
+            Some("removed") => old.is_some_and(|old| transitive(before, collection, old)),
             _ => false,
         }
     })
+}
+
+/// Whether a modified item's two sides are the same but for their versions.
+fn same_but_versions(versions: &Versions, old: &Value, new: &Value) -> bool {
+    let (old, new) = regrouped(versions, old, new);
+    let (old, new) = unbounded(versions, old, new);
+    masked(versions, &old) == masked(versions, &new)
 }
 
 /// A changed item on one side of a comparison.
@@ -79,12 +110,17 @@ fn root(entity: &Value) -> bool {
     entity["data"]["workspaceMember"] == true || entity["kind"].as_str().is_some_and(|kind| ROOT_KINDS.contains(&kind))
 }
 
+/// Whether an extraction is a dependency graph: one with roots.
+fn dependency_graph(document: &Value) -> bool {
+    document["extraction"]["entities"].as_array().into_iter().flatten().any(root)
+}
+
 /// Whether a dependency graph's item is only transitive: a package only other packages need (see [`indirect`]), or a
 /// dependency (or membership) that no root declares. Never, in an extraction without roots: that isn't a dependency
 /// graph.
 fn transitive(document: &Value, collection: Option<&str>, item: &Value) -> bool {
     let entities = document["extraction"]["entities"].as_array().map(Vec::as_slice).unwrap_or_default();
-    if !entities.iter().any(root) {
+    if !dependency_graph(document) {
         return false;
     }
     match collection {
@@ -119,9 +155,10 @@ fn from<'a>(entities: &'a [Value], relationship: &Value) -> Option<&'a Value> {
 }
 
 /// An item with the versions in its version attributes masked (and its label, where its label is one of their
-/// values), and its evidence left out.
-fn masked(attributes: &[&str], item: &Value) -> Value {
+/// values, and any other text that [`restated()`] them), and its evidence left out.
+fn masked(versions: &Versions, item: &Value) -> Value {
     let mut item = item.clone();
+    let restated = restated(versions, &item);
     let Some(fields) = item.as_object_mut() else {
         return item;
     };
@@ -129,142 +166,56 @@ fn masked(attributes: &[&str], item: &Value) -> Value {
     let label = fields.get("label").cloned();
     if label.as_ref().is_some_and(|label| {
         label.is_string()
-            && attributes
+            && versions
+                .attributes
                 .iter()
                 .any(|key| fields.get("data").is_some_and(|data| data[*key] == *label))
     }) {
-        fields.insert("label".to_owned(), mask(&fields["label"]));
+        fields.insert("label".to_owned(), versions.mask(&fields["label"]));
+    } else if let Some(label) = fields.get_mut("label") {
+        restate(versions, label, &restated);
     }
     if let Some(data) = fields.get_mut("data") {
-        mask_attributes(attributes, data);
+        restate(versions, data, &restated);
+        versions.mask_attributes(data);
     }
     item
 }
 
-/// A modified item's two sides with the tallied entries whose versions moved regrouped: in each list, at any depth,
-/// entries of the same [`group`] whose versions moved between the sides are merged on both, into the first of them
-/// with their tallies added up.
-///
-/// An extractor that tallies keeps one entry for each version, as github-actions-jobs keeps one for each action and
-/// ref, so a bump that unifies an action's refs (`actions/cache` at `v5` once and `v6` once, to `v6` twice) or splits
-/// them changes how many entries there are, not only their versions. Regrouped, both sides have one entry for the
-/// action, used twice, and only its versions moved. A group whose entries are the same on both sides isn't
-/// regrouped, so its entries keep their places, and moving them is still a change; so is a use added or dropped,
-/// which changes the group's tally.
-fn regrouped(attributes: &[&str], old: &Value, new: &Value) -> (Value, Value) {
-    let (mut old, mut new) = (old.clone(), new.clone());
-    if let (Some(before), Some(after)) = (old.get_mut("data"), new.get_mut("data")) {
-        regroup(attributes, before, after);
-    }
-    (old, new)
-}
-
-/// [`regrouped`]'s walk over the two sides of an item's data, in step.
-fn regroup(attributes: &[&str], before: &mut Value, after: &mut Value) {
-    match (before, after) {
-        (Value::Object(before), Value::Object(after)) => {
-            for (key, value) in before.iter_mut() {
-                if let Some(other) = after.get_mut(key) {
-                    regroup(attributes, value, other);
+impl Versions<'_> {
+    /// Masks every version attribute's value, at any depth.
+    fn mask_attributes(&self, value: &mut Value) {
+        match value {
+            Value::Object(fields) => {
+                for (key, value) in fields.iter_mut() {
+                    if self.attributes.contains(&key.as_str()) {
+                        *value = self.mask(value);
+                    } else {
+                        self.mask_attributes(value);
+                    }
                 }
             }
-        }
-        (Value::Array(before), Value::Array(after)) => {
-            for (value, other) in before.iter_mut().zip(after.iter_mut()) {
-                regroup(attributes, value, other);
-            }
-            let moved = moved_groups(attributes, before, after);
-            merge(attributes, before, &moved);
-            merge(attributes, after, &moved);
-        }
-        _ => {}
-    }
-}
-
-/// What a list entry is the same thing as, whatever its versions: the entry without its [`TALLY_ATTRIBUTE`] and with
-/// its versions masked. Only for an entry that tallies, with a whole-number tally, and has a version attribute of its
-/// own (as a step's `ref`), so an entry that only counts something, as a matrix's values might, is never one.
-fn group(attributes: &[&str], entry: &Value) -> Option<Value> {
-    let fields = entry.as_object()?;
-    tally(entry)?;
-    if !fields.keys().any(|key| attributes.contains(&key.as_str())) {
-        return None;
-    }
-    let mut group = untallied(entry);
-    mask_attributes(attributes, &mut group);
-    Some(group)
-}
-
-/// The [`group`]s whose entries differ between two sides of a list, in their versions or tallies.
-fn moved_groups(attributes: &[&str], before: &[Value], after: &[Value]) -> Vec<Value> {
-    let mut groups: Vec<Value> = vec![];
-    for entry in before.iter().chain(after) {
-        if let Some(group) = group(attributes, entry).filter(|group| !groups.contains(group)) {
-            groups.push(group);
+            Value::Array(items) => items.iter_mut().for_each(|item| self.mask_attributes(item)),
+            _ => {}
         }
     }
-    groups.retain(|group| members(attributes, before, group) != members(attributes, after, group));
-    groups
-}
 
-/// A list's entries of one [`group`], in a stable order, so two sides compare as sets.
-fn members(attributes: &[&str], list: &[Value], group: &Value) -> Vec<String> {
-    let mut members: Vec<String> = list
-        .iter()
-        .filter(|entry| self::group(attributes, entry).as_ref() == Some(group))
-        .map(Value::to_string)
-        .collect();
-    members.sort();
-    members
-}
-
-/// Merges a list's entries of each of the `moved` [`group`]s into the first of them, adding up their tallies.
-fn merge(attributes: &[&str], list: &mut Vec<Value>, moved: &[Value]) {
-    let mut merged: Vec<(Option<Value>, Value)> = Vec::with_capacity(list.len());
-    for entry in list.drain(..) {
-        let group = group(attributes, &entry).filter(|group| moved.contains(group));
-        let first = group
-            .as_ref()
-            .and_then(|group| merged.iter_mut().find(|(kept, _)| kept.as_ref() == Some(group)));
-        match first {
-            Some((_, kept)) => {
-                let total = tally(kept).unwrap_or_default() + tally(&entry).unwrap_or_default();
-                kept[TALLY_ATTRIBUTE] = Value::from(total);
-            }
-            None => merged.push((group, entry)),
-        }
-    }
-    list.extend(merged.into_iter().map(|(_, entry)| entry));
-}
-
-/// A list entry's [`TALLY_ATTRIBUTE`], if it has a whole-number one.
-fn tally(entry: &Value) -> Option<u64> {
-    entry.get(TALLY_ATTRIBUTE)?.as_u64()
-}
-
-/// A tallied list entry without its [`TALLY_ATTRIBUTE`].
-fn untallied(entry: &Value) -> Value {
-    let mut entry = entry.clone();
-    if let Some(fields) = entry.as_object_mut() {
-        fields.remove(TALLY_ATTRIBUTE);
-    }
-    entry
-}
-
-/// Masks every version attribute's value, at any depth.
-fn mask_attributes(attributes: &[&str], value: &mut Value) {
-    match value {
-        Value::Object(fields) => {
-            for (key, value) in fields.iter_mut() {
-                if attributes.contains(&key.as_str()) {
-                    *value = mask(value);
+    /// A version attribute's value with every [`VERSION`] in it masked, and, in a dependency graph, a [`requirement`]
+    /// masked whole.
+    fn mask(&self, value: &Value) -> Value {
+        match value {
+            Value::String(text) => {
+                let masked = VERSION.replace_all(text, VERSION_MASK);
+                if self.requirements && requirement(&masked) {
+                    Value::String(VERSION_MASK.to_owned())
                 } else {
-                    mask_attributes(attributes, value);
+                    Value::String(masked.into_owned())
                 }
             }
+            Value::Array(items) => Value::Array(items.iter().map(|item| self.mask(item)).collect()),
+            Value::Object(fields) => Value::Object(fields.iter().map(|(key, value)| (key.clone(), self.mask(value))).collect()),
+            other => other.clone(),
         }
-        Value::Array(items) => items.iter_mut().for_each(|item| mask_attributes(attributes, item)),
-        _ => {}
     }
 }
 
@@ -291,23 +242,6 @@ const LOCAL_SUFFIX: &str = r"(?:\+[0-9A-Za-z._-]+)?";
 /// version only within a [`requirement`], where nothing but versions has digits.
 static INTEGER_VERSION: std::sync::LazyLock<regex::Regex> =
     std::sync::LazyLock::new(|| regex::Regex::new(&format!(r"\b\d+{RELEASE_SUFFIX}{LOCAL_SUFFIX}")).expect("a valid pattern"));
-
-/// A version attribute's value with every [`VERSION`] in it masked, and a [`requirement`] masked whole.
-fn mask(value: &Value) -> Value {
-    match value {
-        Value::String(text) => {
-            let masked = VERSION.replace_all(text, VERSION_MASK);
-            if requirement(&masked) {
-                Value::String(VERSION_MASK.to_owned())
-            } else {
-                Value::String(masked.into_owned())
-            }
-        }
-        Value::Array(items) => Value::Array(items.iter().map(mask).collect()),
-        Value::Object(fields) => Value::Object(fields.iter().map(|(key, value)| (key.clone(), mask(value))).collect()),
-        other => other.clone(),
-    }
-}
 
 /// Whether a value, its versions masked, is a requirement: versions and nothing else but the [`REQUIREMENT_SYNTAX`]
 /// around them, as `~> 0.1, >= 0.1.14`, `>=1.2.0 <3.0.0 || ^4.0.0` or `1.0.0..<2.0.0` are. A bump moves a

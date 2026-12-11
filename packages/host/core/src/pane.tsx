@@ -5,6 +5,7 @@ import type {
   AnnotationMark,
   ControlValue,
   DrawnSize,
+  RendererDetails,
   FilterPayload,
   FrameSize,
   RendererLegend,
@@ -81,6 +82,11 @@ export interface PaneState {
    * it broke the renderer contract, which a host shows as a diagnostic (`paneDiagnostics`).
    */
   undrawn?: true
+  /**
+   * The renderer's own details of the item it last described (its `details`): the selection they are for (`id`) and
+   * their sections, none when it has nothing of its own for that item. Absent until it sends any for the document it has.
+   */
+  details?: RendererDetails
   /** The shape (width / height) of the content the renderer fits to its stage, if it reports one. */
   aspect?: number
   /**
@@ -198,6 +204,7 @@ export function RendererPane(props: RendererPaneProps) {
         case 'summary':
         case 'scope':
         case 'drawn':
+        case 'details':
         case 'error':
           send(event)
           break

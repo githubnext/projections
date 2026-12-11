@@ -2,9 +2,7 @@ import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {Children, Fragment, isValidElement, type ReactNode} from 'react'
 import {joinedRuns} from '../separator-runs.js'
 import {textBreaks, textSegments} from '../wrap.js'
-
-/** Segments at least this long are set whole, cut with an ellipsis where a line is narrower (see `BreakableText`). */
-const longSegment = 12
+import {longSegment} from '../constants.js'
 
 /**
  * Where a line may break: a zero-width space the stylesheet draws (`pk-wbr`). Unlike `<wbr>`, which Chromium breaks at

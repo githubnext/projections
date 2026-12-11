@@ -21,14 +21,16 @@ The VS Code extension also opens these pages when you select a built-in part.
 | [`rust-public-api`](extractors/rust-public-api.md) | rustdoc JSON public items. | `api/v0` | [`api`](renderers/api.md) |
 | [`go-public-api`](extractors/go-public-api.md) | go/types exported declarations, method sets and fields. | `api/v0` | [`api`](renderers/api.md) |
 | [`swift-public-api`](extractors/swift-public-api.md) | Swift compiler symbol graph public declarations. | `api/v0` | [`api`](renderers/api.md) |
+| [`python-public-api`](extractors/python-public-api.md) | A Python package's public modules, functions, classes and constants, parsed without importing it. | `api/v0` | [`api`](renderers/api.md) |
 | [`cargo-dependencies`](extractors/cargo-dependencies.md) | Resolved Cargo metadata. | `graph/v0` | [`dependencies`](renderers/graph.md) |
 | [`swift-package-dependencies`](extractors/swift-package-dependencies.md) | Swift package products, targets, target dependencies and package dependencies with Package.resolved versions. | `graph/v0` | [`dependencies`](renderers/graph.md) |
 | [`xcode-modules`](extractors/xcode-modules.md) | Xcode targets with their module names, target and package product dependencies, and the modules their Swift sources import. | `graph/v0` | [`dependencies`](renderers/graph.md) |
 | [`nuget-dependencies`](extractors/nuget-dependencies.md) | Resolved NuGet project.assets.json graph. | `graph/v0` | [`dependencies`](renderers/graph.md) |
 | [`python-dependencies`](extractors/python-dependencies.md) | Python projects and the packages uv.lock, poetry.lock, pdm.lock or pinned requirements files resolve for them. | `graph/v0` | [`dependencies`](renderers/graph.md) |
-| [`bundler-dependencies`](extractors/bundler-dependencies.md) | The gems a Gemfile.lock locks, what each depends on and which the Gemfile declares. | `graph/v0` | [`dependencies`](renderers/graph.md) |
+| [`bundler-dependencies`](extractors/bundler-dependencies.md) | The gems a Gemfile.lock locks, what each depends on and which the Gemfile declares; for a gem that tracks no lockfile, what its gemspec declares. | `graph/v0` | [`dependencies`](renderers/graph.md) |
 | [`go-dependencies`](extractors/go-dependencies.md) | The modules a go.mod requires, direct or indirect, with their versions, replacements and exclusions. | `graph/v0` | [`dependencies`](renderers/graph.md) |
 | [`mix-dependencies`](extractors/mix-dependencies.md) | The Hex and Git packages a mix.lock locks, what each depends on and which each mix.exs declares. | `graph/v0` | [`dependencies`](renderers/graph.md) |
+| [`composer-dependencies`](extractors/composer-dependencies.md) | The packages each composer.json requires and its composer.lock locks, with a monorepo's own packages linked through path repositories and replace. | `graph/v0` | [`dependencies`](renderers/graph.md) |
 | [`terraform-infrastructure`](extractors/terraform-infrastructure.md) | Terraform resources, modules and references, with each resource's planned action. | `architecture/v0` | [`infrastructure`](renderers/graph.md) |
 | [`terraform-modules`](extractors/terraform-modules.md) | Resources, data sources, module calls, variables, outputs and locals that a repository's Terraform modules declare, and the references between them, read from .tf files without a plan. | `architecture/v0` | [`infrastructure`](renderers/graph.md) |
 | [`azure-what-if`](extractors/azure-what-if.md) | Azure resources, containment and references, with each resource's what-if change. | `architecture/v0` | [`infrastructure`](renderers/graph.md) |
@@ -38,6 +40,7 @@ The VS Code extension also opens these pages when you select a built-in part.
 | [`tetragon-policies`](extractors/tetragon-policies.md) | Kernel and user-space hooks that Tetragon tracing policies observe or enforce, with their conditions and the workloads they apply to. | `architecture/v0` | [`runtime-policy`](renderers/runtime-policy.md) |
 | [`dotnet-public-api`](extractors/dotnet-public-api.md) | Roslyn/.NET effective public API. | `api/v0` | [`api`](renderers/api.md) |
 | [`dotnet-di`](extractors/dotnet-di.md) | Executed .NET service registrations and the constructor graph they compose. | `architecture/v0` | [`dependency-injection`](renderers/dependency-injection.md) |
+| [`effect-di`](extractors/effect-di.md) | Effect services, Layer registrations and their typed dependencies. | `architecture/v0` | [`dependency-injection`](renderers/dependency-injection.md) |
 | [`nestjs-di`](extractors/nestjs-di.md) | NestJS modules, providers and the dependency graph the application's own container resolves. | `architecture/v0` | [`dependency-injection`](renderers/dependency-injection.md) |
 | [`spring-di`](extractors/spring-di.md) | Spring Boot beans and the dependencies the application's own bean factory resolves. | `architecture/v0` | [`dependency-injection`](renderers/dependency-injection.md) |
 | [`openrewrite-data-tables`](extractors/openrewrite-data-tables.md) | External packages used by each Java source file and each build project's dependencies, read from exported OpenRewrite or Moderne data tables. | `graph/v0` | [`architecture`](renderers/graph.md) |
@@ -51,6 +54,7 @@ The VS Code extension also opens these pages when you select a built-in part.
 | [`rails-routes`](extractors/rails-routes.md) | Rails config/routes.rb: each route's verb, path, controller action and name. | `api/v0` | [`api`](renderers/api.md) |
 | [`ecto-schema`](extractors/ecto-schema.md) | Ecto schema modules: tables, fields, keys, associations and embeds, with the indexes and check constraints migrations add. | `database/v0` | [`database`](renderers/database.md) |
 | [`phoenix-routes`](extractors/phoenix-routes.md) | A Phoenix router: each route's verb, path, controller or LiveView action and pipelines. | `api/v0` | [`api`](renderers/api.md) |
+| [`go-orm-schema`](extractors/go-orm-schema.md) | Tables, columns, keys and indexes of the xorm and GORM models a Go application registers, read from their struct tags. | `database/v0` | [`database`](renderers/database.md) |
 | [`openapi-spec`](extractors/openapi-spec.md) | The operations, schemas, shared parameters and responses, and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML. | `api/v0` | [`api`](renderers/api.md) |
 | [`renderer-scenarios`](extractors/renderer-scenarios.md) | Renderer fixture scenarios (projections.scenarios documents) with their synthetic extractions and comparisons. | `graph/v0` | [`gallery`](renderers/gallery.md) |
 | [`scip-file-references`](extractors/scip-file-references.md) | Cross-file definition references from a SCIP index produced by the project's own indexer. | `graph/v0` | [`graph`](renderers/graph.md) |

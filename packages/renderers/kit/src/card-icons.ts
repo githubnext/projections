@@ -72,6 +72,8 @@ import {
 } from 'lucide'
 import type {Entity} from '@githubnext/projections-schemas'
 import {subjectIconNames, type SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
+import {cardIconMetrics} from './constants.js'
+export {cardIconMetrics} from './constants.js'
 
 /**
  * Each Lucide card icon's drawing (ISC license), by its Lucide name. Names the icon vocabulary has (`file`, `network`,
@@ -180,12 +182,6 @@ export function isLucideCardIconName(name: CardIconName): name is LucideCardIcon
 export function cardIconNode(name: LucideCardIconName): IconNode {
   return cardIconNodes[name]
 }
-
-/**
- * A card icon's box, in card units: `size` square, `gap` before the kind line's text, and `ink`, Lucide's margin
- * inside its 24-unit box at that size, which the box is pulled left by so the glyph lines up with the text below it.
- */
-export const cardIconMetrics = {size: 14, gap: 5, ink: (14 * 2) / 24} as const
 
 /** The room a card icon takes before the kind line's text: its box and the gap after it. */
 export const cardIconRoom = cardIconMetrics.size + cardIconMetrics.gap - cardIconMetrics.ink

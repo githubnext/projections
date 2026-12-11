@@ -51,9 +51,9 @@ export async function runHelper(
   id: string,
   input: unknown,
   checkout: string,
-  {node = process.execPath, args = []}: {node?: string; args?: string[]} = {},
+  {node = process.execPath, args = [], options = []}: {node?: string; args?: string[]; options?: string[]} = {},
 ): Promise<{status: number | null; stdout: string; stderr: string}> {
-  const child = spawn(node, [...args, helper, id, checkout], {stdio: ['pipe', 'pipe', 'pipe']})
+  const child = spawn(node, [...args, helper, id, checkout, ...options], {stdio: ['pipe', 'pipe', 'pipe']})
   let stdout = ''
   let stderr = ''
   child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
@@ -89,7 +89,9 @@ const collect = async (context: HelperContext): Promise<Warned<Extraction>> => {
   const input = context.input
   const {definition} = input.projection
   if (typeof definition.extractor !== 'string') throw new TypeError('The helper runs a built-in extractor, by id')
-  const result = await runHelper(definition.extractor, input, checkout)
+  const result = await runHelper(definition.extractor, input, checkout, {
+    options: context.only === undefined ? [] : ['--only', context.only],
+  })
   if (result.status !== 0) {
     const parsed: unknown = result.stdout ? JSON.parse(result.stdout) : undefined
     throw new HelperFailure(result.stderr.trim() || `Helper exited with ${result.status}`, isReport(parsed) ? parsed : undefined)

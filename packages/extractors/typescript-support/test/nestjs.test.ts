@@ -172,7 +172,7 @@ test('adding a service, changing a lifetime and swapping an implementation', asy
       .filter(change => change.status === status)
       .flatMap(change => (change.status === 'removed' ? change.before : change.after))
   assert.ok(changed('added').includes('service:OrdersModule:class:NotificationsService'))
-  assert.ok(changed('added').some(id => id.startsWith('implementation:OrdersModule:class:OrdersService:dependsOn:constructor:3')))
+  assert.ok(changed('added').includes('implementation:OrdersModule:class:OrdersService:dependsOn:constructor:class:NotificationsService'))
   assert.ok(changed('modified').includes('service:OrdersModule:class:AuditLogger:registration'), 'TRANSIENT became DEFAULT')
   assert.equal(entity(after, 'service:OrdersModule:class:AuditLogger:registration').data?.lifetime, 'singleton')
   assert.ok(
@@ -180,6 +180,77 @@ test('adding a service, changing a lifetime and swapping an implementation', asy
     'the implementation behind the same token changed',
   )
   assert.equal(entity(after, 'implementation:PaymentsModule:class:PaymentGateway').label, 'AdyenGateway')
+})
+
+/** A base class providers inherit their constructor from, as immich's `BaseService` is, and a module providing two. */
+function inherited(parameters: string): Record<string, string> {
+  return {
+    'src/orders/base.service.ts': `import { Inject, Injectable } from '@nestjs/common';
+import { PaymentGateway } from '../payments/payment-gateway';
+import { AuditLogger } from './audit.logger';
+import { OrdersRepository } from './orders.repository';
+@Injectable()
+export abstract class BaseService {
+  constructor(${parameters}, @Inject('CACHE') protected cache: unknown, @Inject('CACHE') protected copy: unknown, @Inject('CACHE#2') protected other: unknown) {}
+}
+`,
+    'src/orders/reports.service.ts': `import { Injectable } from '@nestjs/common';
+import { BaseService } from './base.service';
+@Injectable() export class ReportsService extends BaseService {}
+@Injectable() export class ExportsService extends BaseService {}
+`,
+    'src/orders/orders.module.ts': `import { Module } from '@nestjs/common';
+import { PaymentsModule } from '../payments/payments.module';
+import { AuditLogger } from './audit.logger';
+import { OrdersController } from './orders.controller';
+import { OrdersRepository } from './orders.repository';
+import { OrdersService } from './orders.service';
+import { ExportsService, ReportsService } from './reports.service';
+import { RequestContext } from './request-context';
+import { CLOCK, type Clock } from './tokens';
+export function systemClock(): Clock {
+  return { now: () => new Date() };
+}
+@Module({
+  imports: [PaymentsModule],
+  controllers: [OrdersController],
+  providers: [OrdersService, OrdersRepository, RequestContext, AuditLogger, ReportsService, ExportsService, { provide: CLOCK, useFactory: systemClock }, { provide: 'CACHE', useValue: 1 }, { provide: 'CACHE#2', useValue: 2 }],
+})
+export class OrdersModule {}
+`,
+  }
+}
+
+test('a parameter inserted into an inherited constructor adds one dependency per provider, and shifts none', async t => {
+  const parameters = 'protected repository: OrdersRepository, protected payments: PaymentGateway, protected archive: OrdersRepository'
+  const before = await collect(await revision(t, {files: inherited(parameters)}))
+  const after = await collect(await revision(t, {files: inherited(`protected audit: AuditLogger, ${parameters}`)}))
+  const reports = 'implementation:OrdersModule:class:ReportsService'
+  const comparison = await compareExtractions(before, after)
+  const relationships = comparison.changes.filter(change => change.collection === 'relationships')
+  // On positional IDs, every parameter after the inserted one read as retargeted to the next parameter's service.
+  assert.deepEqual(
+    relationships.map(change => `${change.status} ${change.after.join(' ')}`).toSorted((x, y) => x.localeCompare(y)),
+    [
+      'added implementation:OrdersModule:class:ExportsService:dependsOn:constructor:class:AuditLogger',
+      'added implementation:OrdersModule:class:ReportsService:dependsOn:constructor:class:AuditLogger',
+    ],
+  )
+  // A dependency is its requested token, and the same token requested again its occurrence: never its position.
+  assert.deepEqual(
+    edges(before, 'dependsOn', reports)
+      .map(edge => edge.id.slice(reports.length))
+      .toSorted((x, y) => x.localeCompare(y)),
+    [
+      ':dependsOn:constructor:class:OrdersRepository',
+      ':dependsOn:constructor:class:OrdersRepository#2',
+      ':dependsOn:constructor:class:PaymentGateway',
+      // The second CACHE, and a token whose own name ends in `#2`, escaped so the two never collide.
+      ':dependsOn:constructor:string:CACHE',
+      ':dependsOn:constructor:string:CACHE#2',
+      ':dependsOn:constructor:string:CACHE%232',
+    ].toSorted((x, y) => x.localeCompare(y)),
+  )
 })
 
 test('loading the application requires trust', async t => {
@@ -237,7 +308,10 @@ export class StandaloneModule {}
   const metrics = edges(state, 'dependsOn', 'implementation:OrdersModule:class:OrdersService').find(
     edge => edge.data?.parameter === 'metrics',
   )
-  assert.deepEqual([metrics?.to, metrics?.data?.optional, metrics?.data?.position], ['service:StandaloneModule:string:METRICS', true, 3])
+  assert.deepEqual(
+    [metrics?.to, metrics?.data?.optional, metrics?.data?.position],
+    ['service:StandaloneModule:string:METRICS', true, undefined],
+  )
   const error = await runHelper('nestjs-di', request(root, {module: 'src/standalone.module.ts'}), await checkout())
   assert.match(error.stderr, /inputs\.module must be "<file>#<exported module class>"/u)
 })
@@ -479,6 +553,82 @@ export class RootModule {}
   assert.deepEqual(await ids('BModule, AModule'), forward)
 })
 
+test('tokens Nest names at random on every boot keep the same IDs, and each dynamic configuration its own', async t => {
+  // Like `BullModule.registerQueue`: each queue's options come through a `mixin()` class, which Nest renames to 21
+  // random hex digits, and a ConfigurableModuleBuilder without a moduleName puts random digits in its options token.
+  const root = await revision(t)
+  await cp(path.join(fixtures, 'random-tokens'), root, {recursive: true})
+  const inputs = {module: 'src/root.module.ts#RootModule', include: 'all'}
+  const first = await collect(root, inputs)
+  const random = /[0-9a-f]{21}/u
+  assert.deepEqual(
+    [...first.entities, ...first.relationships].map(item => item.id).filter(id => random.test(id)),
+    [],
+  )
+  assert.deepEqual(await collect(root, inputs), first)
+
+  // Each configuration keeps its own options token and holders, named by what doesn't change.
+  for (const id of [
+    'service:QueueModule@MailModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]',
+    'service:QueueModule@NotifyModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]',
+    'service:QueueModule@MailModule:class:QueueOptionsHolder',
+    'service:QueueModule@NotifyModule:class:QueueOptionsHolder#1',
+    'service:QueueModule@NotifyModule:class:QueueOptionsHolder#2',
+  ]) {
+    entity(first, id)
+  }
+  assert.equal(entity(first, 'service:QueueModule@MailModule:class:QueueOptionsHolder').label, 'QueueOptionsHolder')
+  assert.equal(entity(first, 'implementation:QueueModule@MailModule:class:QueueOptionsHolder').label, 'QueueOptionsHolder')
+  assert.deepEqual(
+    edges(first, 'dependsOn', 'implementation:QueueModule@NotifyModule:string:Queue_push').map(edge => edge.to),
+    ['service:QueueModule@NotifyModule:class:QueueOptionsHolder#2'],
+  )
+})
+
+test("a mixin's ID is never another token's in a module that registers it, nor its dependencies' IDs", async t => {
+  // Two mixins declared as Holder, first registered apart, then together beside an ordinary class named Holder.
+  const root = await revision(t, {
+    files: {
+      'src/holders.module.ts': `import { Inject, Injectable, Module, mixin } from '@nestjs/common';
+@Injectable() export class Holder {}
+const holder = () => mixin(class Holder {});
+const first = holder();
+const second = holder();
+@Module({ providers: [first] }) export class AModule {}
+@Module({ providers: [second] }) export class BModule {}
+@Module({ providers: [Holder, first, second] }) export class CModule {}
+// Two more, each registered by its own module only, so they share an ID, and one consumer injects both.
+const third = holder();
+const fourth = holder();
+@Module({ providers: [third], exports: [third] }) export class DModule {}
+@Module({ providers: [fourth], exports: [fourth] }) export class EModule {}
+@Injectable() export class Consumer { constructor(@Inject(third) readonly a: unknown, @Inject(fourth) readonly b: unknown) {} }
+@Module({ imports: [DModule, EModule], providers: [Consumer] }) export class FModule {}
+class Base {}
+@Module({ providers: [mixin(class extends Base {})] }) export class GModule {}
+@Module({ imports: [AModule, BModule, CModule, FModule, GModule] }) export class RootModule {}
+`,
+    },
+  })
+  const state = await collect(root, {module: 'src/holders.module.ts#RootModule'})
+  const services = state.entities.filter(item => item.kind === 'service' && item.id.startsWith('service:CModule:class:Holder'))
+  assert.deepEqual(
+    services.map(item => item.id),
+    ['service:CModule:class:Holder', 'service:CModule:class:Holder#1', 'service:CModule:class:Holder#2'],
+  )
+  entity(state, 'service:AModule:class:Holder#1')
+  entity(state, 'service:BModule:class:Holder#2')
+  assert.deepEqual(
+    edges(state, 'dependsOn', 'implementation:FModule:class:Consumer').map(edge => [edge.id, edge.to]),
+    [
+      ['implementation:FModule:class:Consumer:dependsOn:constructor:class:Holder', 'service:DModule:class:Holder'],
+      ['implementation:FModule:class:Consumer:dependsOn:constructor:class:Holder#2', 'service:EModule:class:Holder'],
+    ],
+  )
+  // An anonymous mixin that extends a class has no declared name.
+  assert.equal(entity(state, 'service:GModule:class:<mixin>').label, '<mixin>')
+})
+
 /** Libraries installed in the checkout whose modules provide classes named like the fixture application's own. */
 async function installLibraries(): Promise<void> {
   const library = path.join(await checkout(), 'node_modules/@acme/api-keys')
@@ -585,4 +735,39 @@ export class AppModule {}
   const all = await collect(root, {include: 'all'})
   assert.ok(all.entities.some(item => item.id === 'service:ApiKeysModule:class:OrdersService@@acme/api-keys'))
   assert.ok(all.entities.some(item => item.id === 'service:ReportsModule:class:OrdersService@src/reports/orders.service.ts'))
+})
+
+test("a package's exports are listed without running its getters, and one that can't be listed is skipped", async t => {
+  const modules = path.join(await checkout(), 'node_modules')
+  // Express 5's request.js exports a bare request prototype whose `query` getter throws when read outside a request.
+  const getters = path.join(modules, 'getter-exports')
+  await mkdir(getters, {recursive: true})
+  await writeFile(path.join(getters, 'package.json'), JSON.stringify({name: 'getter-exports', version: '1.0.0', main: 'index.js'}))
+  await writeFile(
+    path.join(getters, 'index.js'),
+    `const getters = Object.create({});
+Object.defineProperty(getters, 'query', { enumerable: true, get() { return this.app.get('query parser fn'); } });
+module.exports = getters;
+`,
+  )
+  // Exports whose keys can't even be listed.
+  const hostile = path.join(modules, 'hostile-exports')
+  await mkdir(hostile, {recursive: true})
+  await writeFile(path.join(hostile, 'package.json'), JSON.stringify({name: 'hostile-exports', version: '1.0.0', main: 'index.js'}))
+  await writeFile(path.join(hostile, 'index.js'), `module.exports = new Proxy({}, { ownKeys() { throw new Error('no keys'); } });\n`)
+  const root = await revision(t, {
+    files: {
+      'src/app.module.ts': `import { Module } from '@nestjs/common';
+import 'getter-exports';
+import 'hostile-exports';
+import { ConfigModule } from './config/config.module';
+import { OrdersModule } from './orders/orders.module';
+@Module({ imports: [ConfigModule, OrdersModule] })
+export class AppModule {}
+`,
+    },
+  })
+  const state = await collect(root)
+  assert.ok(state.entities.some(item => item.id === 'service:OrdersModule:class:OrdersService'))
+  assert.deepEqual(state.metadata?.unreadModules, ['node_modules/hostile-exports/index.js'])
 })

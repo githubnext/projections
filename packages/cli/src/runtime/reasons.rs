@@ -4,13 +4,18 @@
 /// Why a process failed, by the first of these that it gives:
 ///
 /// 1. the failure it reported itself ([`structured`]): an extractor knows which of its tool's diagnostics is the cause;
-/// 2. the line of its stderr that says so ([`reported`]), never the bare last line when one names a file;
-/// 3. how it exited.
+/// 2. for one stopped at its timeout, the runner's message, which says how long it had and how to give it longer;
+/// 3. the line of its stderr that says so ([`reported`]), never the bare last line when one names a file, nor a line
+///    announcing a part it read apart (`projections_extractor_sdk::apart`), which is progress;
+/// 4. how it exited.
 pub fn process_reason(failure: &super::ProcessFailure) -> String {
-    structured(failure)
-        .map(|failed| failed.to_string())
-        .or_else(|| reported(&failure.stderr()))
-        .unwrap_or_else(|| failure.message().to_owned())
+    if let Some(failed) = structured(failure) {
+        return failed.to_string();
+    }
+    if failure.timed_out() {
+        return failure.message().to_owned();
+    }
+    reported(&projections_extractor_sdk::apart::without_announcements(&failure.stderr())).unwrap_or_else(|| failure.message().to_owned())
 }
 
 /// The failure an extractor reported on stdout, in the protocol's failure report (an SDK's `fail`), when it did.

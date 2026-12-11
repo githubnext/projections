@@ -78,6 +78,11 @@ written.
 holds the crate's answers to a set of shared cases, pieces included for the
 short ones, so a port in another language can be held to the same answers.
 
+`projections tokens [FILE]` estimates a file or standard input by hand, for a
+family (`--family`) or every one (`--all`), as text or JSON (`--json`). It
+defaults to the newest version, the one place an estimate does, and always names
+the version it used; `--estimator` picks another.
+
 ## Calibration
 
 A version's weights are fitted in development only, by

@@ -89,6 +89,13 @@ fn within(prefix: &str, relative: &str) -> String {
     }
 }
 
+/// Whether a command argument names a path in the project, which the runner treats as one of the definition's own
+/// files: it holds a `/` (`tools/x.rb`, `./x.sh`) and starts with neither `/` (outside the repository) nor `-` (a
+/// flag). An interpreter (`ruby`), a module name (`tools.extract`) or a value names none.
+pub fn path_argument(argument: &str) -> bool {
+    argument.contains('/') && !argument.starts_with(['/', '-'])
+}
+
 /// `relative`, a path in the project (`..` may climb out of it, never out of
 /// the repository), as a repository-relative path; empty for the root.
 pub fn resolve(relative: &str) -> Result<String> {

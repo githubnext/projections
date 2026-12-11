@@ -9,6 +9,7 @@ use std::sync::{Mutex, OnceLock};
 use subject::Subject;
 
 mod subject;
+mod tokens;
 
 /// The largest request an extractor reads, apart from its upstream extractions.
 pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;
@@ -112,7 +113,7 @@ impl Context {
                 .as_str()
                 .context("A git-objects request names no repository.git.directory")?;
             let tree = git["tree"].as_str().context("A git-objects request names no repository.git.tree")?;
-            Reader::Objects(GitObjects::open(Path::new(directory), tree)?)
+            Reader::Objects(Box::new(GitObjects::open(Path::new(directory), tree)?))
         } else {
             ensure!(
                 ["materialized", "in-place", "workspace"].contains(&mode.as_str()),

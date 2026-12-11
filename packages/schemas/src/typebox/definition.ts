@@ -1,5 +1,5 @@
 import Type from 'typebox'
-import {kindColors} from '../constants.js'
+import {kindColors, maxConfigurationGlobs, maxPathLength} from '../constants.js'
 import {Data} from './extraction.js'
 import {Closed, define, Dictionary, MaxTimeoutMs} from './support.js'
 
@@ -93,16 +93,16 @@ export const DefaultComparatorSchema = Closed(
   {description: 'The default comparator, with its options. An object without `file` is always the default comparator.'},
 )
 /**
- * A comparator file's path, a `RepositoryPath` (relative to the project) ending in `.comparator.yaml` or `.comparator.yml`; the
- * definition schema's `$defs/comparatorFile`.
+ * A comparator file's path, a `RepositoryPath` (relative to the project) named `comparator.yaml` or ending in
+ * `.comparator.yaml` (or `.yml`); the definition schema's `$defs/comparatorFile`.
  */
 export const ComparatorFilePath = define(
   document,
   'comparatorFile',
   Type.Unsafe<string>({
     description:
-      "A comparator file (`<name>.comparator.yaml` or `.comparator.yml`), relative to the definition's project: the custom comparator, run sandboxed over the default comparator.",
-    allOf: [RepositoryPath, {type: 'string', pattern: '\\.comparator\\.ya?ml$'}],
+      "A comparator file (`comparator.yaml` in the projection's folder, `.github/projections/<id>/comparator.yaml`, or any `<name>.comparator.yaml`; or `.yml`), relative to the definition's project: the custom comparator, run sandboxed over the default comparator.",
+    allOf: [RepositoryPath, {type: 'string', pattern: '(?:^|[/.])comparator\\.ya?ml$'}],
   }),
 )
 /** The JSON Schema of a `CustomComparator`, `{file, sources?, options?}`. */
@@ -223,6 +223,56 @@ export const PresentationSettingsSchema = define(
   ),
 )
 
+/** The JSON Schema of `TokenSettings`, the definition schema's `$defs/tokens`. */
+export const TokenSettingsSchema = define(
+  document,
+  'tokens',
+  Closed(
+    {
+      estimator: Type.String({
+        pattern: '^[1-9][0-9]*$',
+        description:
+          'The token estimator version, such as `"1"`. A version never changes, so estimates made with it reproduce in every release; upgrading is changing it here.',
+      }),
+      family: Type.Optional(
+        Type.String({
+          pattern: '^[a-z][a-z0-9-]*$',
+          description: "The tokenizer family to estimate for, such as `claude` or `o200k`. Omitted, the version's default, `typical`.",
+        }),
+      ),
+    },
+    {
+      description:
+        "How the extractor estimates tokens, when it does (docs/guides/token-estimates.md): which estimator version, never an implicit latest, and which family. The SDKs' token helpers read it from the request's definition, and it's part of the definition digest, so changing it reads as a definition change.",
+    },
+  ),
+)
+
+/**
+ * A definition's `configuration`: globs, relative to the definition's project, naming the repository files that shape
+ * what the extractor produces without being what it describes; the definition schema's `$defs/configuration`.
+ */
+export const ConfigurationGlobs = define(
+  document,
+  'configuration',
+  Type.Array(
+    Type.String({
+      minLength: 1,
+      maxLength: maxPathLength,
+      pattern: '^(?:\\.\\./)*(?!/)(?!.*\\\\)(?!.*//)(?!.*/$)(?!(?:.*/)?\\.\\.?(?:/|$))[^\\u0000]+$',
+    }),
+    {
+      minItems: 1,
+      maxItems: maxConfigurationGlobs,
+      uniqueItems: true,
+      description:
+        "Globs, relative to the definition's project, naming the repository files that configure what the extractor produces rather than being what it describes, such as an OpenRewrite recipe (`rewrite.yml`) or a `tsconfig.json`: `*` within a path segment, `**` across them. " +
+        "Each extraction records the SHA-256 of every file they match at its revision (`provenance.configuration`), so a comparison whose two sides' configuration differs says so: its changes may come from the configuration rather than the code. " +
+        "Added to a built-in extractor's own (`projections extractor list --json` shows each one's `configuration`). Never limits what the extractor reads, and extractions, comparisons and the definition digest ignore it.",
+    },
+  ),
+)
+
 /**
  * The JSON Schema of a `Definition`, the root of the published `definition/v0.json`: `id`, `extractor` and `renderer`
  * required, the rest optional, unknown fields rejected.
@@ -245,7 +295,7 @@ export const DefinitionSchema = define(
       comparator: Type.Optional(
         Type.Union([ComparatorFilePath, CustomComparatorSchema, DefaultComparatorSchema], {
           description:
-            'How changes are matched, explained and ordered. A string or an object with `file` names a custom comparator file (`<name>.comparator.yaml`); an object without `file` is the default comparator, with its options. Omitted, the default comparator with no options.',
+            'How changes are matched, explained and ordered. A string or an object with `file` names a custom comparator file (`comparator.yaml` or `<name>.comparator.yaml`); an object without `file` is the default comparator, with its options. Omitted, the default comparator with no options.',
         }),
       ),
       renderer: RendererReference,
@@ -274,11 +324,15 @@ export const DefinitionSchema = define(
           reproducibility: Type.Optional(ReproducibilityLevel),
           determinism: Type.Optional(DeterminismClass),
           scope: Type.Optional(
-            Type.Array(Type.String({minLength: 1, maxLength: 1024, pattern: '^[^/*?\\[\\\\]([^*?\\[\\\\]*[^/*?\\[\\\\])?/?$'}), {
+            Type.Array(Type.String({minLength: 1, maxLength: 1024, pattern: '^[^/\\\\]([^\\\\]*[^/\\\\])?/?$'}), {
               minItems: 1,
               maxItems: 100,
               description:
-                "Files and directories the extractor reads, not globs, relative to the definition's project: `.` is the project itself, and leading `../` segments widen a nested project's scope beyond it. Optional and enforced where reads are mediated; the default is the whole repository, or a nested project's own directory.",
+                'Files, directories and globs the extractor reads, relative to the definition’s project, such as `["package.json", "adapters/*/package.json", "**/build.gradle.kts"]`: ' +
+                '`*` within a path segment, `**` across them, and a directory (or one a glob matches) holds everything in it. ' +
+                'Each revision’s own files resolve the globs, so a matching file or directory added later is in scope. ' +
+                '`.` is the project itself, and leading `../` segments widen a nested project’s scope beyond it. ' +
+                'Optional and enforced where reads are mediated; the default is the whole repository, or a nested project’s own directory.',
             }),
           ),
           buildOutputs: Type.Optional(
@@ -324,11 +378,15 @@ export const DefinitionSchema = define(
               'Globs, relative to the definition\'s project, naming the files whose changes may change what it shows, such as `["db/schema.rb", "config/routes.rb"]`: `*` within a path segment, `**` across them, and a directory holds everything in it. Leading `../` segments reach beyond a nested project. ' +
               'Soft hints, never a boundary: they never limit what the extractor reads, an extraction never fails because they are wrong, and CI never skips extracting because of them. ' +
               'A sweep (`projections explore --sweep`) samples the changes that touch them, and a few that touch none of them, so a hint that misses files the projection reads shows. ' +
-              "`execution.scope`, when set, is what the extractor reads, so a sweep samples by it instead. Omitted, a built-in extractor's default for its inputs applies (`projections extractor list --json` shows each one's `relevance`), and a custom extractor may read any file. " +
+              'They steer a sweep even when `execution.scope` is set: the scope is what the extractor may read, these are where its changes usually come from, ' +
+              'and the changes sampled outside them are drawn from those the scope can see. ' +
+              "Omitted, a projection with a scope is sampled by its scope, a built-in extractor's default for its inputs applies (`projections extractor list --json` shows each one's `relevance`), and a custom extractor may read any file. " +
               'Extractions, comparisons and their definition digest ignore it.',
           },
         ),
       ),
+      configuration: Type.Optional(ConfigurationGlobs),
+      tokens: Type.Optional(TokenSettingsSchema),
       presentation: Type.Optional(PresentationSettingsSchema),
     },
     {description: 'A projection: an extractor, an optional comparator and a renderer, with their configuration.'},

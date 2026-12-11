@@ -44,5 +44,6 @@ pub(super) fn placement(
         _lease: None,
         _scratch: Vec::new(),
         _held: held,
+        scope: None,
     }
 }

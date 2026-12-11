@@ -183,6 +183,12 @@ but missing tools or broken native tests fail explicitly when enabled.
   `Gemfile.lock` as Bundler's own parser reads it, a `go.mod` checked against
   `go mod edit -json`, a Phoenix application and an umbrella), with upgrades,
   Git, path and replaced sources, indirect requirements and absent subjects.
+- `composer-dependencies`: Golden extraction of a synthetic Composer monorepo
+  whose path repository installs its own packages, locked at the root, two
+  revisions apart, and a split monorepo without a lockfile whose root replaces
+  its packages: `require` and `require-dev`, platform requirements, provided and
+  replaced names, a stale lockfile, ignored fixture and `vendor` manifests, and
+  an absent subject.
 - `go-support` (shared Go helper, no registered extractor yet): Standard-library
   helper built offline with the project's Go, supporting user or granted caches,
   `GOTOOLCHAIN=local`, multi-package loading and type checking, and narrower
@@ -284,6 +290,12 @@ but missing tools or broken native tests fail explicitly when enabled.
   keys, `many_to_many`, embeds (inline ones too), timestamps options, schema
   prefixes and conditional fields; migrations' indexes, unique, partial and
   prefixed indexes, checks, drops and renames, applied in order.
+- `go-orm-schema`: Static reading of a forge's xorm models at two revisions and
+  a GORM shop: registrations through imports and wrappers, `GonicMapper` and
+  GORM naming, `TableName()`, embedded structs and `gorm.Model`, tagged columns,
+  SQL types, defaults and roles, single and composite indexes and unique keys,
+  GORM belongs-to, has-one, has-many and many-to-many, foreign keys inferred
+  from `<table>_id` names, and an unresolved model.
 - `openapi-spec`: Golden extractions of an OpenAPI 3.0 YAML document at two
   revisions and a Swagger 2.0 JSON document: operations by `operationId` (or
   method and path), shared parameters, responses and path items read through

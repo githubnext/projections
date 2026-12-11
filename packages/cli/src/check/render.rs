@@ -2,10 +2,11 @@
 //! headless browser, and the image `--png` writes.
 
 use super::{
+    budget::{BUDGET_CHECK, RanOut},
     failed,
     projection::{Checker, Rendered},
     scenarios::write_scenarios,
-    stage::{Scenarios, Timeouts, renderer_checks},
+    stage::{Checked, ScenarioChecks, Scenarios, renderer_checks},
     step,
 };
 use crate::{assets, browser, fixtures, runtime::DefinitionSource, snapshot};
@@ -104,15 +105,15 @@ impl Checker<'_> {
             },
             (executable, self.options.sandbox),
             &self.browsers,
-            Timeouts {
-                given: self.options.timeout,
-                scenarios: &loaded.value["scenarios"],
-            },
+            self.options.timeout,
             self.options.cancel.clone(),
         )
         .await
         {
-            Ok(results) => steps.extend(results.into_iter().map(|(key, checks)| checks_step(&titles, &rerun, &key, checks))),
+            Ok(Checked { scenarios, stopped }) => {
+                steps.extend(scenarios.into_iter().map(|checked| checks_step(&titles, &rerun, checked)));
+                steps.extend(stopped.map(|error| failed("render", "Renderer checks", &error)));
+            }
             Err(error) => steps.push(failed("render", "Renderer checks", &error)),
         }
         match target.document {
@@ -162,7 +163,7 @@ impl Checker<'_> {
                 timeout: self
                     .options
                     .timeout
-                    .unwrap_or_else(|| snapshot::paint_timeout(document).max(super::stage::CHECKS_TIMEOUT)),
+                    .unwrap_or_else(|| snapshot::paint_timeout(document).max(super::constants::CHECKS_TIMEOUT)),
                 cancel: self.options.cancel.clone(),
             },
             &self.browsers,
@@ -247,7 +248,7 @@ impl Rerun<'_> {
 }
 
 /// A word a POSIX shell reads as one argument: as it is when no character in it is special, else single-quoted.
-fn shell_word(word: &str) -> String {
+pub(crate) fn shell_word(word: &str) -> String {
     if !word.is_empty()
         && word
             .chars()
@@ -260,66 +261,77 @@ fn shell_word(word: &str) -> String {
 }
 
 /// One scenario's renderer checks as a step, its failures as details and the command that reruns just them.
-fn checks_step(titles: &HashMap<String, String>, rerun: &Rerun<'_>, key: &str, checks: Value) -> Value {
-    let all = checks.as_array().cloned().unwrap_or_default();
-    let failures: Vec<String> = all
-        .iter()
-        .filter(|check| check["status"] == "fail")
-        .flat_map(|check| {
-            let title = check["title"].as_str().unwrap_or_default().to_owned();
-            check["details"]
-                .as_array()
-                .cloned()
-                .unwrap_or_default()
-                .into_iter()
-                .map(move |detail| format!("{title}: {}", detail.as_str().unwrap_or_default()))
-        })
-        .collect();
+fn checks_step(titles: &HashMap<String, String>, rerun: &Rerun<'_>, checked: ScenarioChecks) -> Value {
+    let ScenarioChecks { key, checks, ran_out } = checked;
+    let key = key.as_str();
+    let mut all = checks.as_array().cloned().unwrap_or_default();
+    // Ran out of its budget: the checks that finished keep their results, and the one running fails.
+    all.extend(ran_out.as_ref().map(RanOut::check));
+    let failures = detail_lines(&all, "fail", "");
+    // A check whose measurement went unanswered (a busy machine) says nothing about the renderer: a warning to rerun.
+    let unanswered = detail_lines(&all, INCONCLUSIVE, "Inconclusive, ");
     // Advisory checks' findings are craft notes: they make the step a warning, never a failure.
-    let notes: Vec<String> = all
-        .iter()
-        .filter(|check| check["status"] == "advice")
-        .flat_map(|check| {
-            let title = check["title"].as_str().unwrap_or_default().to_owned();
-            check["details"]
-                .as_array()
-                .cloned()
-                .unwrap_or_default()
-                .into_iter()
-                .map(move |detail| format!("Craft note, {title}: {}", detail.as_str().unwrap_or_default()))
-        })
-        .collect();
-    let passed = all.iter().filter(|check| check["status"] == "pass").count();
-    let skipped = all.iter().filter(|check| check["status"] == "skip").count();
-    let advised = all.iter().filter(|check| check["status"] == "advice").count();
+    let notes = detail_lines(&all, "advice", "Craft note, ");
+    let count = |status: &str| all.iter().filter(|check| check["status"] == status).count();
+    let (passed, skipped, advised, inconclusive) = (count("pass"), count("skip"), count("advice"), count(INCONCLUSIVE));
     let scenario = titles.get(key).map_or("working tree", String::as_str);
-    let status = if !failures.is_empty() {
-        "fail"
-    } else if advised > 0 {
-        "warn"
-    } else {
-        "pass"
-    };
-    let failing = all.len() - passed - skipped - advised;
-    let summary = if advised > 0 {
-        format!("{passed} passed, {failing} failed, {skipped} skipped, {advised} with craft notes")
-    } else {
-        format!("{passed} passed, {failing} failed, {skipped} skipped")
-    };
-    let mut value = step("render", &format!("Renderer checks, {scenario}"), status, summary);
-    if !failures.is_empty() || !notes.is_empty() {
-        value["details"] = json!([failures.as_slice(), notes.as_slice()].concat());
+    let status = scenario_status(!failures.is_empty(), advised + inconclusive > 0);
+    let failing = all.len() - passed - skipped - advised - inconclusive;
+    let mut summary = format!("{passed} passed, {failing} failed, {skipped} skipped");
+    if inconclusive > 0 {
+        summary.push_str(&format!(", {inconclusive} inconclusive"));
     }
-    if !failures.is_empty() {
-        let failed: Vec<&str> = all
-            .iter()
-            .filter(|check| check["status"] == "fail")
-            .filter_map(|check| check["id"].as_str())
-            .collect();
-        value["rerun"] = json!(rerun.command(key, &failed));
+    if advised > 0 {
+        summary.push_str(&format!(", {advised} with craft notes"));
+    }
+    if let Some(ran_out) = &ran_out {
+        summary.push(' ');
+        summary.push_str(&ran_out.summary());
+    }
+    let mut value = step("render", &format!("Renderer checks, {scenario}"), status, summary);
+    let details = [failures.as_slice(), unanswered.as_slice(), notes.as_slice()].concat();
+    if !details.is_empty() {
+        value["details"] = json!(details);
+    }
+    let again: Vec<&str> = all
+        .iter()
+        .filter(|check| check["status"] == "fail" || check["status"] == INCONCLUSIVE)
+        .filter_map(|check| check["id"].as_str())
+        .filter(|id| *id != BUDGET_CHECK)
+        .collect();
+    if !again.is_empty() {
+        value["rerun"] = json!(rerun.command(key, &again));
     }
     value["checks"] = Value::Array(all);
     value
+}
+
+/// A check's status when its measurement went unanswered ([`checks_step`]).
+const INCONCLUSIVE: &str = "inconclusive";
+
+/// Each detail of `checks` of `status`, as `{prefix}{title}: {detail}`.
+fn detail_lines(checks: &[Value], status: &str, prefix: &str) -> Vec<String> {
+    checks
+        .iter()
+        .filter(|check| check["status"] == status)
+        .flat_map(|check| {
+            let title = check["title"].as_str().unwrap_or_default();
+            check["details"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(move |detail| format!("{prefix}{title}: {}", detail.as_str().unwrap_or_default()))
+        })
+        .collect()
+}
+
+/// A scenario's step status: `fail` when a check failed, else `warn` when one left notes or was inconclusive.
+fn scenario_status(failed: bool, noted: bool) -> &'static str {
+    match (failed, noted) {
+        (true, _) => "fail",
+        (false, true) => "warn",
+        (false, false) => "pass",
+    }
 }
 
 #[cfg(test)]
@@ -345,26 +357,77 @@ mod tests {
             {"id": "palette", "title": "Colors", "status": "pass", "details": []},
             {"id": "spacing", "title": "Spacing", "status": "fail", "details": ["off"]},
         ]);
-        let step = checks_step(&HashMap::new(), &rerun, "check/head", checks);
+        let finished = |checks: Value| ScenarioChecks {
+            key: "check/head".into(),
+            checks,
+            ran_out: None,
+        };
+        let step = checks_step(&HashMap::new(), &rerun, finished(checks));
         assert_eq!(
             step["rerun"],
             "projections check -p access-map --scenario head --only opens-fitted --only spacing --trust"
         );
-        let passed = checks_step(&HashMap::new(), &rerun, "check/head", json!([{"id": "palette", "status": "pass"}]));
+        let passed = checks_step(&HashMap::new(), &rerun, finished(json!([{"id": "palette", "status": "pass"}])));
         assert!(passed.get("rerun").is_none());
         // An advisory check's findings warn, as craft notes, and never fail the step.
         let advised = checks_step(
             &HashMap::new(),
             &rerun,
-            "check/head",
-            json!([
+            finished(json!([
                 {"id": "palette", "title": "Colors", "status": "pass", "details": []},
                 {"id": "chip-density", "title": "Chips used sparingly", "status": "advice", "details": ["dense"]},
-            ]),
+            ])),
         );
         assert_eq!(advised["status"], "warn");
         assert_eq!(advised["details"], json!(["Craft note, Chips used sparingly: dense"]));
         assert!(advised.get("rerun").is_none());
+        // A measurement the renderer didn't answer in time warns as inconclusive, never fails, and is rerun.
+        let unanswered = checks_step(
+            &HashMap::new(),
+            &rerun,
+            finished(json!([
+                {"id": "palette", "title": "Colors", "status": "pass", "details": []},
+                {"id": "stage-overflow", "title": "No horizontal overflow at desktop and gallery widths", "status": "inconclusive",
+                 "details": ["The check probe didn't answer settle within 10 s"]},
+            ])),
+        );
+        assert_eq!(unanswered["status"], "warn");
+        assert_eq!(unanswered["message"], "1 passed, 0 failed, 0 skipped, 1 inconclusive");
+        assert_eq!(
+            unanswered["details"],
+            json!(["Inconclusive, No horizontal overflow at desktop and gallery widths: The check probe didn't answer settle within 10 s"])
+        );
+        assert_eq!(
+            unanswered["rerun"],
+            "projections check -p access-map --scenario head --only stage-overflow --trust"
+        );
+        // A scenario whose budget ran out keeps what finished, fails the running check, and reruns just it.
+        let ran_out = checks_step(
+            &HashMap::new(),
+            &rerun,
+            ScenarioChecks {
+                key: "check/head".into(),
+                checks: json!([{"id": "palette", "title": "Colors", "status": "pass", "details": []}]),
+                ran_out: Some(RanOut {
+                    budget: super::super::budget::Budget::Measured,
+                    first_render: Some(std::time::Duration::from_millis(1_600)),
+                    running: Some((
+                        "relationships".into(),
+                        "Relationships drawn".into(),
+                        std::time::Duration::from_secs(41),
+                    )),
+                }),
+            },
+        );
+        assert_eq!(ran_out["status"], "fail");
+        assert_eq!(
+            ran_out["message"],
+            "1 passed, 1 failed, 0 skipped before the budget (120 s, the least) ran out; the checks after it weren't run"
+        );
+        assert_eq!(
+            ran_out["rerun"],
+            "projections check -p access-map --scenario head --only relationships --trust"
+        );
         // A scenarios.json scenario --scenario can't name apart reruns every scenario.
         assert_eq!(
             rerun.command("cards/head", &["palette"]),

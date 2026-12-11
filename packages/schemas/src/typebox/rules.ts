@@ -1,11 +1,12 @@
 import {Type} from 'typebox'
 
-/** A structural rules file (`<id>.rules.yaml`, format `projections.rules`). The CLI checks files itself, with line and column. */
+/** A structural rules file (`.github/projections/<id>/rules.yaml`, format `projections.rules`). The CLI checks files itself, with line and column. */
 export interface RulesFile {
   $schema?: string
   format: 'projections.rules'
   version: 0
   'recorded-with'?: {extractor: string; version: string}
+  tokens?: {estimator: string | number; family?: string}
   selectors?: {entities?: Record<string, unknown>; relationships?: Record<string, unknown>}
   tables?: Record<string, unknown>
   rules: Record<string, unknown>[]
@@ -78,7 +79,8 @@ const relationshipException = {
  */
 export const RulesFileSchema = Type.Unsafe<RulesFile>({
   description:
-    'Structural rules for one projection, in `<id>.rules.yaml` beside its definition: named selectors and tables, and rules that judge one extraction, each with its recorded exceptions. The projection step enforces them, and `projections enforce` runs them locally. See docs/contracts/structural-rules.md.',
+    'Structural rules for one projection, in `rules.yaml` in the projection folder, beside its definition (`.github/projections/<id>/rules.yaml`; the deprecated flat layout reads `<id>.rules.yaml`): ' +
+    'named selectors and tables, and rules that judge one extraction, each with its recorded exceptions. The projection step enforces them, and `projections enforce` runs them locally. See docs/contracts/structural-rules.md.',
   type: 'object',
   additionalProperties: false,
   required: ['format', 'version', 'rules'],
@@ -93,6 +95,23 @@ export const RulesFileSchema = Type.Unsafe<RulesFile>({
       additionalProperties: false,
       required: ['extractor', 'version'],
       properties: {extractor: text, version: text},
+    },
+    tokens: {
+      description:
+        "The token estimator `tokens()` estimates with: a version (which never changes, so neither do the file's estimates) and optionally a family, the version's default (`typical`) when omitted. Without it, an expression that calls `tokens()` doesn't load.",
+      type: 'object',
+      additionalProperties: false,
+      required: ['estimator'],
+      properties: {
+        estimator: {
+          description: 'The token estimator version, such as `1`.',
+          oneOf: [
+            {type: 'string', pattern: '^[1-9][0-9]*$'},
+            {type: 'integer', minimum: 1},
+          ],
+        },
+        family: {type: 'string', pattern: '^[a-z][a-z0-9-]*$', description: 'The tokenizer family, such as `claude` or `o200k`.'},
+      },
     },
     selectors: {
       type: 'object',

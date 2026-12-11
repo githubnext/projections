@@ -160,7 +160,7 @@ application output never reaches stdout.
 | Aliases | `data.aliases` on the service; dependencies resolve to the bean's canonical name |
 | `@Primary`, `@Fallback`, qualifiers, `@Lazy`, `@DependsOn`, role | `primary`, `fallback`, `qualifiers`, `lazy`, `initializedAfter`, `role` on the registration |
 | Conditions that matched | `data.conditions`, from Spring Boot's condition evaluation report; a file in a directory on the application's classpath is named relative to it (`file [messages.properties]`), and a jar on it (a module's, or a dependency's in the Maven or Gradle cache) by its file name (`URL [jar:common.jar!/messages.properties]`) |
-| Constructor, `@Bean` method, field and method injection | `dependsOn` from the implementation to each resolved bean's service, with `injection`, `parameter`, `position`, the `requestedType`, `qualifier`, `optional`, `collection` (one edge per element bean) and `lazy` (`ObjectProvider`, `Provider`, `@Lazy`) |
+| Constructor, `@Bean` method, field and method injection | `dependsOn` from the implementation to each resolved bean's service, with `injection`, `parameter`, the `requestedType`, `qualifier`, `optional`, `collection` (one edge per element bean) and `lazy` (`ObjectProvider`, `Provider`, `@Lazy`). |
 
 A bean's identity is its name, the bean factory's own key: two beans of one type
 are two services, and a dependency points at the bean Spring actually chose
@@ -168,6 +168,15 @@ are two services, and a dependency points at the bean Spring actually chose
 requested. `data.origin` is `application` for beans whose class or `@Bean`
 method is in the application's auto-configuration packages (the main class's
 package by default).
+
+A parameter's dependency is identified by the type it requests and its
+occurrence among its executable's parameters requesting that type
+(`…:dependsOn:constructor:com.example.Repository`, then `…#2`), a field's by its
+name, and never by position (identity version 2): an inserted parameter adds one
+dependency and changes no other. An overloaded injection method is named with
+its parameter types, so two overloads' parameters never share an ID, and a
+parameter name reflection made up (`arg0`, when the class was compiled without
+`-parameters`) is not recorded.
 
 ## Requirements
 

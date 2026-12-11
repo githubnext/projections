@@ -223,11 +223,13 @@ adopt.
    A cell with `presence` (`added`, `removed` or `absent`) is a change that
    added or removed what the projection describes, or lacked it on both sides:
    it isn't judged, whoever made it, and the row's `presence` counts them. Of
-   the rest, a cell marked `versionOnly` changed only versions (a dependency or
-   action bump, or a lockfile update that only moved transitive packages) and
-   doesn't count as a change. Only a projection whose definition lists its
-   version attributes in `presentation.versionAttributes` can be version-only;
-   explore fills it in for the built-in dependency and GitHub Actions
+   the rest, a cell marked `versionOnly` changed only versions (a dependency's
+   patch or minor bump, an action bump, a lockfile update that only moved
+   transitive packages, or a public API constant that only holds a release
+   version) and doesn't count as a change; a direct dependency's major upgrade
+   always counts. Only a projection whose definition lists its version
+   attributes in `presentation.versionAttributes` can be version-only; explore
+   fills it in for the built-in dependency, GitHub Actions and public API
    projections. A custom projection whose versions are what it shows leaves it
    out and always counts them. A change marked `bot` (Renovate, Dependabot, a
    release bot; `botChanges` counts them) counts a quarter as much. Both affect
@@ -300,19 +302,31 @@ projections init <id> --extractor workspace-dependencies --renderer custom
 ```
 
 The starter extractor uses this repository's toolchain (Node for
-`package.json`, Python, or Go; `--language` chooses; `--command` uses an
-existing program in any language). The starter extractor, which lists the
+`package.json`, Python, Go, or Swift for `Package.swift`; `--language` chooses;
+`--command` uses an existing program in any language). Swift has no extractor
+SDK: its starter decodes the request and encodes the extraction itself, with
+Foundation. The starter extractor, which lists the
 top-level directories, is a placeholder: rewrite it in place into the
 projection's real extractor rather than adding another projection beside it.
-Files go under `.github/projections/`:
+Each projection is a folder named for its ID, `.github/projections/<id>/`:
 
 | File | What it is |
 |---|---|
-| `<id>.json` | The definition: title, extractor command, renderer, comparator |
+| `<id>/projection.json` | The definition: title, extractor command, renderer, comparator; its `id` is the folder's name |
 | `<id>/extract.mjs`, `.py` or `.go` | The extractor |
 | `<id>/renderer/` | A custom renderer: an npm package (TypeScript, Vite, React) |
-| `<id>/<id>.comparator.yaml` | A custom comparator: its comparator file |
-| `<id>/<id>.comparator.test.yaml` | The comparator's tests: cases and what each comparison must be |
+| `<id>/comparator.yaml` | A custom comparator: its comparator file |
+| `<id>/comparator.test.yaml` | The comparator's tests: cases and what each comparison must be |
+| `<id>/rules.yaml`, `<id>/rules.test.yaml` | Structural rules and their tests |
+
+`environment.json` stays directly in `.github/projections/`. The older flat
+layout (`<id>.json`, `<id>.rules.yaml`, `<id>.comparator.yaml` side by side) is
+deprecated: it still loads for one release, with a warning, and the same ID in
+both layouts is an invalid definition. If you find it, run
+`projections migrate --dry-run`, then `projections migrate`: it moves each
+projection's files into its folder with `git mv`, rewrites the paths that name
+them, and is safe to rerun (`-C <dir>` for a nested project). Never create a
+flat-layout file.
 
 **Make the files the repository's own.** `projections init` writes them in
 Projections' style (two-space indentation, single quotes), which may not match
@@ -455,8 +469,9 @@ installed dependencies from `repository.checkout`, read-only. **Never read the
 repository relative to the working directory or the extractor's own
 location:** that is the definition's revision on both sides of a comparison,
 which then shows no change. Declare the extractor's own files in
-`extractor.sources`; `projections check` warns when it reads anything else
-there.
+`extractor.sources` (`init --command` declares its program and any path it names
+in `.github/projections/<id>/`; add helpers it imports from elsewhere);
+`projections check` warns when it reads anything else there.
 
 In a Go repository, if you compile a probe against the examined revision's
 packages to query its registry instead of parsing source, keep the probe outside
@@ -648,6 +663,16 @@ Each presents the schemas the extractors above pair it with;
 renderer, and `projections show -p <id> --png FILE` shows how one draws your
 extraction. A definition naming an unknown renderer shows the host's table
 view, with a notice.
+
+The `architecture` renderer nests by kind: only an entity of kind `module`,
+`package` or `app-host` that takes part in nothing but `contains` relationships,
+to children no other entity contains, is drawn as a boundary round them. Any
+other container (a `service` holding its endpoints, say) is a card with an arrow
+to each child, which for more than a few children is a tangle. So when your
+system has containers people think of as boundaries (services, projects,
+layers), give them one of those kinds (a service as `module`, with its own word
+in the label or data), keep their other relationships on their children, and
+let `contains` express only the nesting.
 
 ## Custom renderer
 
@@ -906,6 +931,17 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
 People scan a projection in seconds. The checks hold a renderer to the theme's
 tokens, but they can't tell whether it reads well:
 
+- **A modified item shows what changed.** A `Modified` word, edge or tint
+  only says that something changed; the reader needs to see what. In the
+  diff, draw every field a person reads that changed on a modified item: its
+  old value struck through beside the new one (`ValueChange`, `fieldLines`),
+  or the members a list gained and lost (`ValueList`, `ChangePills`). Draw
+  each changed field, not only the ones your renderer usually lists. An
+  extraction can hold a field where you didn't expect it, so list any other
+  changed `data` field by name (`fieldChanges`) rather than leave it out. If
+  nothing a person reads changed, such as only where the item sits in its file,
+  the item shouldn't be modified at all. Move that fact to `evidence` or give
+  it a `volatile` tolerance instead of drawing an empty `Modified` card.
 - **Sans by default, monospace for code.** Use monospace only for what a person
   would type or search for: identifiers, paths, versions, expressions and
   commands. Labels, prose, counts and descriptions ("each run's OS", "8 run
@@ -983,13 +1019,13 @@ width and in dark mode, and check:
 5. Does any cell, row or label repeat what a heading already says?
 6. Does anything touch, overlap or sit alone on a line without a label?
 7. In the diff, is change color only on what changed?
-8. In the diff, does every modified item show its old and new value, not only
-   that it changed?
+8. In the diff, does every modified item show the old and new value of each
+   field that changed, not only that it changed?
 9. Is every icon before a group's title or a card's kind word, never in a row?
 
 Fix what fails, redraw and check again before showing the person.
 `projections check` catches some of these: `touching`, `repeated-headers`,
-`status-bands`, `unchecked-surfaces`, `changes-shown` and `subject-icons` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings. Fix each note, or tell the person why you kept it.
+`status-bands`, `unchecked-surfaces`, `changes-shown` and `subject-icons` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings (`code-font` only for a renderer of the definition's own, and never inside a font it declared with `font` or `valueFont`). Fix each note, or tell the person why you kept it.
 
 ## Comparator
 
@@ -1008,7 +1044,7 @@ extraction can't say alone, because only the comparator sees both revisions:
   sequence.
 
 Every renderer and view then shows it, with no renderer change. A custom
-comparator is a **comparator file**, `<name>.comparator.yaml`: YAML declarations
+comparator is a **comparator file**, `<id>/comparator.yaml` (or `<name>.comparator.yaml`): YAML declarations
 and CEL expressions (its comparator rules) over the default comparator, run sandboxed (no files, network, clock or
 randomness). `identity` passes pair items the default matching left
 unmatched (by a `key`, or the IDs items `claims`); `classify` writes a
@@ -1040,9 +1076,9 @@ the check warns at three, and `match(kind, {'a': x, …}, default)` (a table),
 (ordered conditions), `template('{name} moved', {'name': n})` (text) or a
 named function read better.
 
-You MUST write tests beside the comparator file: `<id>.comparator.test.yaml` for
-`<id>.comparator.yaml` (`projections init <id> --comparator custom` scaffolds
-both). Each case gives `before` and `after` (fixture files relative to the
+You MUST write tests beside the comparator file: `comparator.test.yaml` for
+`comparator.yaml` (`X.comparator.test.yaml` for `X.comparator.yaml`;
+`projections init <id> --comparator custom` scaffolds both). Each case gives `before` and `after` (fixture files relative to the
 test file, `{extraction: {...}}` inline, or `{revision: HEAD}`) and states the
 output you intend, before you write the comparator that produces it:
 
@@ -1090,7 +1126,7 @@ Examples of each kind:
 
 When the person states a constraint on the system ("the UI never depends on the
 database", "every route is authenticated"), write it as a rule over one
-extraction, in `.github/projections/<id>.rules.yaml` beside the definition, and
+extraction, in `.github/projections/<id>/rules.yaml` beside the definition, and
 the projection step enforces it. Name the sets a rule constrains as selectors,
 keep shared data in tables, and prefer the fixed bodies a reviewer reads without
 CEL: `never` (no such relationship, `reach: direct` or `transitive`), `only`
@@ -1114,7 +1150,7 @@ rules:
       reach: transitive
 ```
 
-Write `<id>.rules.test.yaml` beside it (format `projections.rule-tests`): each
+Write `rules.test.yaml` beside it (format `projections.rule-tests`): each
 case is one small extraction and, per rule, its `outcome` and every violation by
 its keys. Every rule needs a case where it fires and a conforming witness (an
 item it judges and doesn't report). `projections check -p <id> --no-render` runs
@@ -1128,6 +1164,8 @@ without the person's say. Reference:
 
 ## Definition
 
+`.github/projections/service-map/projection.json`:
+
 ```json
 {
   "id": "service-map",
@@ -1140,9 +1178,10 @@ without the person's say. Reference:
 
 A custom renderer is `{"bundle": ".github/projections/<id>/renderer/dist",
 "sources": [...]}`; a custom comparator is the comparator file's path,
-`".github/projections/<id>/<id>.comparator.yaml"`, or `{"file": ..., "options":
+`".github/projections/<id>/comparator.yaml"`, or `{"file": ..., "options":
 {...}}` with options (an object without `file` is the default comparator).
-Comparator files must end in `.comparator.yaml`.
+Comparator files are named `comparator.yaml` or end in `.comparator.yaml`.
+Paths are relative to the project, not to `projection.json`.
 `sources` list the files whose content belongs to each part, so a comparison
 can tell you when a revision changed it. Optional: `execution` (`timeoutMs`,
 `environment` allowlist, `determinism`, `scope`), `inputs`, `correspondence`
@@ -1159,3 +1198,5 @@ definition directory is the environment file, never a definition.
   (`npm run build` in its package).
 - `projections validate FILE` checks a saved extraction or comparison.
 - `projections doctor` lists what this checkout is missing, running nothing.
+- `uses the flat projection layout, which is deprecated`: run
+  `projections migrate` (see the files table above).

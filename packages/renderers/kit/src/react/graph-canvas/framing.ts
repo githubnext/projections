@@ -10,11 +10,7 @@ import {useFrameSizing, useStageCover, useStageInset, useStageInsetBottom, useSt
 import {useOpeningFloor, useStageZoom} from '../zoom.js'
 import type {LaidOutGraphProps} from './drawing.js'
 import type {FocusArea} from '../../graph-canvas/focus.js'
-
-/** Space between the frame and a fitted graph, CSS px, unless the host sets a `stage-inset` across. */
-const graphPadding = 16
-/** Room for strokes, rings and arrowheads past the cards, content units. */
-const strokeRoom = 12
+import {cutCardMargin, graphPadding, layoutEpsilon, pixelTolerance, strokeRoom} from '../../constants.js'
 
 /**
  * The space around a fitted graph, CSS px: `graphPadding`, or across the host's `stage-inset` (`styles/graph.css`
@@ -224,7 +220,7 @@ function focusOpening({
   // fits its changes too where that keeps text at the floor, else stays at the floor; in a content-sized frame, which
   // takes the content's height at the floor, it stays there.
   const scale = Math.max(fit, request?.fit ? fitted : request || !sized ? Math.max(fitted, floor) : floor)
-  const fits = fitted >= scale * (1 - 1e-6)
+  const fits = fitted >= scale * (1 - layoutEpsilon)
   const centred: ScrollStart = ({scale: viewScale, width, height}) => ({
     left: (box.x + box.width / 2 - content.x) * viewScale + drawn.x - width / 2,
     // Centred in the room the bands leave, not the whole view.
@@ -249,9 +245,6 @@ function focusOpening({
   // Either start already keeps clear of the host's bands, so the view isn't moved clear of its cover again.
   return {zoom: scale / fit, start: uncutStart(fits ? centred : reading, area, content, fits, drawn, bands), centred: true}
 }
-
-/** Room left between a view's edge and a card it no longer cuts, content units. */
-const edgeMargin = 8
 
 /**
  * A start moved from `opening` so that no card in `area.drawn` straddles an edge of the view, where it can: on each axis,
@@ -298,11 +291,16 @@ function uncutStart(
       const slack = fits ? Math.max(0, (width - area.box[axis.size]) / 2) : width / 4
       const candidates = [
         from,
-        ...cards.flatMap(([start, end]) => [start - edgeMargin, end + edgeMargin, end + edgeMargin - width, start - edgeMargin - width]),
+        ...cards.flatMap(([start, end]) => [
+          start - cutCardMargin,
+          end + cutCardMargin,
+          end + cutCardMargin - width,
+          start - cutCardMargin - width,
+        ]),
       ]
-        .filter(value => Math.abs(value - from) <= slack + 1e-6)
+        .filter(value => Math.abs(value - from) <= slack + layoutEpsilon)
         .map(value => Math.min(range[1], Math.max(range[0], value)))
-      const cut = (start: number, end: number, edge: number) => start < edge - 0.5 && edge + 0.5 < end
+      const cut = (start: number, end: number, edge: number) => start < edge - pixelTolerance && edge + pixelTolerance < end
       const cuts = (value: number) =>
         cards.reduce(
           (cost, [start, end, weight]) => cost + (cut(start, end, value) ? 2 * weight : cut(start, end, value + width) ? weight : 0),
@@ -311,7 +309,8 @@ function uncutStart(
       // A changed card the opening shows whole, clear of the host's bands, stays so: no edge is worth losing a change.
       const [near, far] = axis.position === 'y' ? [bands.top / scale, bands.bottom / scale] : [0, 0]
       const shows = (value: number, card: ContentBox) =>
-        card[axis.position] >= value + near - 0.5 && card[axis.position] + card[axis.size] <= value + width - far + 0.5
+        card[axis.position] >= value + near - pixelTolerance &&
+        card[axis.position] + card[axis.size] <= value + width - far + pixelTolerance
       const held = area.changed.filter(
         card => card[other.position] < high && card[other.position] + card[other.size] > low && shows(from, card),
       )

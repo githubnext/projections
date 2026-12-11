@@ -1,8 +1,8 @@
 import {ramp, type StepWindows} from '@githubnext/projections-renderer-kit'
 import type {SchemaBox} from './schema.js'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
+export {VISIBLE} from './constants.js'
 
-/** Below this, an item is invisible and omitted from the frame. */
-export const VISIBLE = 1e-6
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 export const smooth = (value: number) => {
   const t = Math.max(0, Math.min(1, value))
@@ -37,7 +37,7 @@ export const lerpBox = (a: SchemaBox, b: SchemaBox, t: number): SchemaBox => ({
 
 /** A link drawn another way in the next stage fades out on its old drawing, is absent mid-move, and fades in on its new one. */
 export function redrawPresence(mix: number): number {
-  return mix < 0.5 ? 1 - smooth(Math.min(1, mix / 0.35)) : smooth(Math.max(0, (mix - 0.65) / 0.35))
+  return showsAfter(mix) ? smooth(Math.max(0, (mix - 0.65) / 0.35)) : 1 - smooth(Math.min(1, mix / 0.35))
 }
 
 /**

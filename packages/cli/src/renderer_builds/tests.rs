@@ -164,6 +164,10 @@ fn with_trust_its_script_runs_and_its_output_says_how_it_went() {
     let failed = wait_for(&builds, |build| build["run"] == 2 && build["exit"].is_number());
     assert_eq!(failed["phase"], "failed");
     assert_eq!(failed["error"], "a.ts:1:2: Nope");
+    // It ran and failed: a reader of the page hears of it, bundle or not.
+    assert_eq!(failed["started"], true);
+    let state = builds.state("map").unwrap();
+    assert!(state.shown_to_reader(true) && state.shown_to_reader(false));
     builds.stop_all();
     assert_eq!(builds.snapshot(0)["builds"], json!([]));
 }
@@ -270,4 +274,34 @@ fn restarting_a_failed_build_drops_its_queued_rebuild() {
         "{after}"
     );
     builds.stop_all();
+}
+
+#[test]
+fn a_committed_bundle_without_its_dependencies_says_nothing_to_a_reader() {
+    let root = tempfile::tempdir().unwrap();
+    let package = root.path().join("renderers/r");
+    std::fs::create_dir_all(package.join("src")).unwrap();
+    std::fs::create_dir_all(package.join("dist")).unwrap();
+    std::fs::write(
+        package.join("package.json"),
+        json!({"scripts": {"build": "node -e \"console.log('built in 5ms')\""}}).to_string(),
+    )
+    .unwrap();
+    std::fs::write(package.join("dist/index.html"), "built").unwrap();
+    std::fs::write(package.join("src/a.ts"), "x").unwrap();
+    // A fresh checkout: its sources may well be newer than its bundle.
+    let bundle = std::fs::File::options().write(true).open(package.join("dist/index.html")).unwrap();
+    bundle.set_modified(SystemTime::UNIX_EPOCH).unwrap();
+    let builds = RendererBuilds::new(root.path().to_path_buf(), true);
+    let definition = json!({"renderer": {"bundle": "renderers/r/dist"}});
+    builds.event("map", &definition, "opened").unwrap();
+    let state = builds.state("map").unwrap();
+    // The agent still hears that it couldn't build, and why.
+    assert_eq!((state.phase, state.started), (Phase::Failed, false));
+    assert!(state.error.as_deref().unwrap().contains("dependencies aren't installed"));
+    // Nothing ran, and the bundle is there: the page shows it without a word.
+    assert!(builds.bundled("map"));
+    assert!(!state.shown_to_reader(true));
+    // Without a bundle the page has nothing to show, so it says the renderer didn't build.
+    assert!(state.shown_to_reader(false));
 }

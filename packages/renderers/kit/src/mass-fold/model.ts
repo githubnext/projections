@@ -3,14 +3,7 @@ import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Extraction} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from '../model.js'
 import type {Side} from '../scope-parts.js'
-
-/**
- * The fewest sibling items removed (or added) together that fold into one card: twice a sibling block's
- * `blockMinimum`, two full lines of its tray, past which more cards add height without saying more than their count.
- * It is also where a stack of removed database tables alone outgrows a frame: on one schema, 48 removed tables drew a
- * frame 81,546 px tall, about 1,700 px a table, so a dozen pass the 20,000 px most hosts render.
- */
-export const massFoldMinimum = 12
+export {massFoldMinimum} from '../constants.js'
 
 /** The ID prefix of the cards and links `foldMassChanges` adds. */
 export const massFoldPrefix = 'pk-mass:'

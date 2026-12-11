@@ -19,6 +19,12 @@ export const annotationAnchorAttribute = 'data-projections-annotation-anchor'
 export const annotationAnchors = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const
 /** One of `annotationAnchors`. */
 export type AnnotationAnchor = (typeof annotationAnchors)[number]
+/**
+ * Marks the element inside an item whose box its annotation badge straddles, in place of the item's own box: for an
+ * item whose box is a poor place for it, such as a relationship's line, the corners of whose box can lie on other
+ * relationships. The corner is still the item's (`annotationAnchorAttribute`).
+ */
+export const annotationAtAttribute = 'data-projections-annotation-at'
 /** Attribute that names a scroll container for mirroring between panes. */
 export const scrollAttribute = 'data-projections-scroll'
 /** Attribute the controller sets on every entity element the host has annotated (`annotations`). */

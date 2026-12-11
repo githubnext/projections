@@ -76,13 +76,33 @@ it starts. Application output never reaches stdout.
 | `useExisting` | `registrationKind: "alias"` and an `aliases` relationship to the service it forwards to; no implementation |
 | Scope `DEFAULT` / `REQUEST` / `TRANSIENT` | `data.scope`, and `data.lifetime` `singleton` / `scoped` / `transient`. A default-scoped provider that injects a request-scoped one is itself re-created per request: `lifetime: "scoped"` with `declaredLifetime: "singleton"` |
 | Durable providers | `data.durable: true` |
-| Constructor, `@Inject()` and property injection, `@Optional()` | `dependsOn` from the implementation to the resolved service, with `parameter`, `position`, `injection` (`constructor`, `property` or `factory`), the requested `token` and `optional` |
+| Constructor, `@Inject()` and property injection, `@Optional()` | `dependsOn` from the implementation to the resolved service, with `parameter`, `injection` (`constructor`, `property` or `factory`), the requested `token` and `optional`. |
 | Modules | `module` entities (`global`, `origin`, `root`), declared `imports` (a global module is not an import of every module) and `provides` to their registrations; `data.exported` on services and registrations |
 
 Services are module-scoped: a token provided in two modules is two services, and
 a dependency points at the one Nest actually resolved across module boundaries.
 `data.origin` is `application` for providers declared in the application's own
 modules and `framework` otherwise.
+
+A parameter's dependency is identified by the token it requests and its
+occurrence among the parameters requesting it
+(`…:dependsOn:constructor:class:OrdersRepository`, then `…#2`), a property's by
+its key, and never by position (identity version 3): a parameter inserted into a
+constructor, even a base class's that many providers inherit, adds one
+dependency per provider and changes no other. A `#` or `%` in a token is escaped
+(`string:CACHE%232`), so a token can't collide with another's occurrence.
+
+A token Nest makes up on every boot is identified by what doesn't change
+(identity version 4), so extracting the same commit twice gives the same IDs. A
+class `mixin()` renamed to random hex digits (each `BullModule.registerQueue`
+queue's options holder) is its declared name, `class:QueueOptionsHolder`, with
+its package as for any package class. A random part of a string token (21 hex
+digits, or a UUID) is replaced by the name of the module that registers it: a
+`ConfigurableModuleBuilder` without a `moduleName` gives
+`string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]`. Several alike in one module
+are numbered `#1`, `#2` in the order the module registers them, and one is
+numbered on whenever its ID is already another token's in a module that
+registers it (a class declared with a mixin's name, say).
 
 ## Requirements
 

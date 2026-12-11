@@ -54,10 +54,20 @@ export {controlIcons, parseControls, defineControls} from './protocol/controls/d
 export {isControlValue, controlValues} from './protocol/controls/values.js'
 export type {ControlIcon, RendererControl} from './protocol/controls/declaration.js'
 export type {ControlValue} from './protocol/controls/values.js'
-export {annotationTones, legendShapes} from './protocol/messages.js'
+export {annotationShapes, annotationTones, legendShapes} from './protocol/messages.js'
 export {parsePace} from './protocol/capabilities.js'
 export {parseRendererMessage} from './protocol/renderer-messages.js'
 export {drawnRemedy, drawnSinceSdk, fittingDrawnSize, isDrawnSize} from './protocol/drawn-message.js'
+export {parseDetails} from './protocol/details.js'
+export type {
+  DetailsChange,
+  DetailsField,
+  DetailsItem,
+  DetailsLine,
+  DetailsPassage,
+  DetailsSection,
+  RendererDetails,
+} from './protocol/details.js'
 export {parseHostMessage} from './protocol/host-messages.js'
 export {isComparisonReview} from './protocol/init-fields.js'
 export type {
@@ -66,6 +76,7 @@ export type {
   ProgressPayload,
   RendererOptions,
   AnnotationMark,
+  AnnotationShape,
   AnnotationTone,
   LegendShape,
   LegendItem,

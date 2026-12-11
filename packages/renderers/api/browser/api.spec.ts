@@ -616,3 +616,50 @@ test("a changed signature's runs read in source order, with each insert in place
     }
   }
 })
+
+/**
+ * A string-literal union, as a schema's enum writes it, gaining members: at a desktop's and a phone's width, each run
+ * the diff marks is a whole member or its separator, never part of an unchanged member, and, at every width its row
+ * narrows to, a member's text wraps only between its words, never inside a code such as `4C8P`.
+ */
+test("a union's added members are marked whole, and its members wrap between their words", async ({page}) => {
+  const [was, now] = [fixture('union-members-before'), fixture('union-members-after')]
+  for (const width of [1280, 390]) {
+    const renderer = await openRenderer(page, {renderer: 'api', before: was, after: now, comparisonMode: 'diff', width})
+    const row = (id: string) => renderer.frame.locator(`[data-entity-id="${id}"] .api-signature`)
+    const runs = await row('schema:HarnessRequest profile')
+      .locator('ins')
+      .evaluateAll(marks => marks.map(mark => mark.textContent.trim()))
+    expect(runs, `${width}px`).toEqual(['"trunk-3c8p"', '|', '"trunk-3c12p"', '|', '"trunk-4c12p"', '|'])
+    // Every line break across the label union as its row narrows: the two characters either side of each.
+    const inside = await row('schema:Harness profile').evaluate(pre => {
+      const found = new Set<string>()
+      const word = /[\p{L}\p{N}]/u
+      for (let room = pre.clientWidth; room >= pre.clientWidth / 4; room -= 8) {
+        pre.style.maxWidth = `${room}px`
+        const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT)
+        let last: {text: string; top: number; height: number} | undefined
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.textContent ?? ''
+          for (let index = 0; index < text.length; index++) {
+            const range = document.createRange()
+            range.setStart(node, index)
+            range.setEnd(node, index + 1)
+            const box = range.getBoundingClientRect()
+            const character = text.charAt(index)
+            if (!box.width || !character.trim()) {
+              last = undefined
+              continue
+            }
+            if (last && box.top > last.top + last.height / 2 && word.test(last.text) && word.test(character)) {
+              found.add(`${last.text}|${character}`)
+            }
+            last = {text: character, top: box.top, height: box.height}
+          }
+        }
+      }
+      return [...found]
+    })
+    expect(inside, `${width}px: breaks inside a word`).toEqual([])
+  }
+})

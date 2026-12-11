@@ -10,6 +10,7 @@ import type {Definition, Extraction, ExtractorRequest} from '@githubnext/project
 import {quoted} from './messages.ts'
 import {PROTOCOL_VERSION} from './result.ts'
 import {anchorName, byBytes, globExpression, recordAnchor} from './subject.ts'
+import {type TokenEstimate, estimateTokens} from './tokens.ts'
 
 /** The project's directory under `directory`, as Python's `os.path.join` makes it, so both helpers agree. */
 function within(directory: string, project: string): string {
@@ -220,6 +221,19 @@ export class Request {
     // The request isn't validated: without capabilities, or with anything but `true`, the run isn't trusted.
     const capabilities: unknown = this.toJSON().capabilities
     return typeof capabilities === 'object' && capabilities !== null && 'trusted' in capabilities && capabilities.trusted === true
+  }
+
+  /**
+   * Estimates how many tokens a language model counts in `text`, with the estimator version and family the
+   * definition's `tokens` names (`family` overrides its family). A definition without `tokens` is an error: the version
+   * is never implicit, so an extraction's estimates are the same in every release.
+   */
+  estimateTokens(text: string, {family}: {family?: string} = {}): TokenEstimate {
+    const settings = this.definition.tokens
+    if (!settings) {
+      throw new Error('estimateTokens needs the definition to name a token estimator: add "tokens": {"estimator": "1"} to it')
+    }
+    return estimateTokens(text, {estimator: settings.estimator, family: family ?? settings.family})
   }
 }
 

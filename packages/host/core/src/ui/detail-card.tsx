@@ -1,16 +1,19 @@
 import {useId} from 'react'
 import {X} from 'lucide-react'
 import {rowDetails} from '../details.js'
+import {rowTitles} from '../model.js'
 import {useDetailCard} from '../detail-card.js'
 import {AnnotationMarker} from './annotations.js'
 import {Button} from './components/button.js'
 import {cn} from './lib/utils.js'
 import type {DetailCardProps} from './detail-card/props.js'
 import {ChangesSection, ConnectionsSection, EvidenceSection, section} from './detail-card/sections.js'
+import {RendererDetailSections} from './detail-card/renderer-details.js'
 import {RuleViolations} from './verification.js'
 
 /**
- * The detail card for the selection, anchored to the selected item over the stage (`useDetailCard`): what changed,
+ * The detail card for the selection, anchored to the selected item over the stage (`useDetailCard`): the renderer's own
+ * details of it first, where it gives any (`ProjectionController.rendererDetails`), its raw fields then a disclosure away; what changed,
  * field by field, with the comparator's classification; the structural rules it breaks; where in the code, as links (`evidenceLink`) or open
  * requests (`onOpen`); and the item's connections, each selecting its item. Nothing moves when it opens. Escape, "Close
  * details" or a press outside close it; a new selection opens it again. Renders nothing while closed.
@@ -24,6 +27,7 @@ export function DetailCard({
   beforeLabel = 'Before',
   renderDetails,
   annotations = true,
+  evidence = true,
   sheetBelow,
 }: DetailCardProps) {
   const {row, placement, style, ref, close, select} = useDetailCard(p, {container, view, ...(sheetBelow === undefined ? {} : {sheetBelow})})
@@ -34,7 +38,9 @@ export function DetailCard({
   const mark = annotations ? p.annotationMarks.find(item => item.id === row.id) : undefined
   const marks = annotations ? p.annotationsFor(row.id) : []
   const sheet = placement?.sheet ?? false
+  const own = p.rendererDetails
   const titleId = `${id}-title`
+  const title = rowTitles(p.subject)(row)
   return (
     <aside
       ref={ref}
@@ -54,16 +60,19 @@ export function DetailCard({
           data-detail-card-title=""
           className="pj:min-w-0 pj:flex-1 pj:self-center pj:break-words pj:font-semibold pj:leading-tight pj:focus-visible:outline-hidden"
         >
-          {row.label}
+          {title}
         </h3>
-        {mark && <AnnotationMarker mark={mark} rowLabel={row.label} onActivate={p.activateAnnotation} className="pj:mt-1" />}
+        {mark && <AnnotationMarker mark={mark} rowLabel={title} onActivate={p.activateAnnotation} className="pj:mt-1" />}
         <Button type="button" variant="ghost" size="icon" className="pj:h-7 pj:w-7 pj:shrink-0" aria-label="Close details" onClick={close}>
           <X />
         </Button>
       </header>
-      {(comparing || details.fields.length > 0) && <ChangesSection projection={p} row={row} details={details} id={id} marks={marks} />}
+      {own && <RendererDetailSections sections={own} id={id} />}
+      {(comparing || details.fields.length > 0) && (
+        <ChangesSection projection={p} row={row} details={details} id={id} marks={marks} described={own !== undefined} />
+      )}
       <RuleViolations projection={p} row={row} className={section} />
-      {details.evidence.length > 0 && (
+      {evidence && details.evidence.length > 0 && (
         <EvidenceSection
           details={details}
           id={id}

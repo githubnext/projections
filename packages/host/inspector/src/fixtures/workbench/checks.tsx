@@ -28,6 +28,8 @@ export function StatusIcon({status, className}: {status: CheckResult['status'] |
       return <CircleAlert aria-label="Craft notes" className={cn(shared, 'pj:text-modified')} />
     case 'skip':
       return <CircleMinus aria-label="Skipped" className={cn(shared, 'pj:text-muted-foreground')} />
+    case 'inconclusive':
+      return <CircleDashed aria-label="Inconclusive" className={cn(shared, 'pj:text-modified')} />
     case 'running':
       return (
         <LoaderCircle
@@ -38,6 +40,14 @@ export function StatusIcon({status, className}: {status: CheckResult['status'] |
     default:
       return <CircleDashed aria-label="Not run" className={cn(shared, 'pj:text-muted-foreground/60')} />
   }
+}
+
+/** What a check's row says beside its title: how it ended when not plainly, and how long it took. */
+function resultNote(result: CheckResult): string {
+  if (result.status === 'skip') return 'skipped'
+  if (result.status === 'advice') return `craft notes, ${result.durationMs} ms`
+  if (result.status === 'inconclusive') return `inconclusive, ${result.durationMs} ms`
+  return `${result.durationMs} ms`
 }
 
 /** The built-in checks for the selected scenario. */
@@ -54,15 +64,7 @@ export function ChecksList({checks, running}: {checks: ScenarioChecks | undefine
             <div className="pj:flex pj:min-w-0 pj:flex-1 pj:flex-col pj:gap-0.5">
               <p className="pj:flex pj:flex-wrap pj:items-baseline pj:gap-x-2 pj:text-xs pj:font-medium">
                 {checkTitles[id]}
-                {result && (
-                  <span className="pj:text-[11px] pj:font-normal pj:text-muted-foreground">
-                    {result.status === 'skip'
-                      ? 'skipped'
-                      : result.status === 'advice'
-                        ? `craft notes, ${result.durationMs} ms`
-                        : `${result.durationMs} ms`}
-                  </span>
-                )}
+                {result && <span className="pj:text-[11px] pj:font-normal pj:text-muted-foreground">{resultNote(result)}</span>}
               </p>
               {(!result || result.status === 'pass') && <p className="pj:text-[11px] pj:text-muted-foreground">{checkDescriptions[id]}</p>}
               {result && result.status !== 'pass' && (
@@ -92,6 +94,7 @@ const statusLabels = {
   fail: 'Failed',
   skip: 'Skipped',
   advice: 'Craft notes',
+  inconclusive: 'Inconclusive',
   running: 'Running',
   pending: 'Not run',
 } as const

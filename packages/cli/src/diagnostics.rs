@@ -4,7 +4,7 @@
 //! with `--json`, as a `projections.error` document; the Inspector shows the
 //! same diagnostics.
 
-use crate::runtime::{ProcessFailure, TrustRequired};
+use crate::runtime::{InvalidDefinition, ProcessFailure, TrustRequired};
 use serde_json::{Value, json};
 
 /// Engine diagnostics carried by an error (`Engine rejected input: [...]`),
@@ -59,6 +59,17 @@ pub fn report(error: &anyhow::Error) -> Value {
             "diagnostics": [],
         });
     }
+    if let Some(invalid) = error.chain().find_map(|cause| cause.downcast_ref::<InvalidDefinition>()) {
+        return json!({
+            "code": "INVALID_DEFINITION",
+            "message": format!("The definition file of projection {}, {}, is invalid", invalid.id(), invalid.path()),
+            "hint": format!(
+                "Fix the definition file: projections check -p {} checks the working tree's. No built-in or proposed definition stands in for a definition file that isn't valid.",
+                invalid.id()
+            ),
+            "diagnostics": invalid.diagnostics(),
+        });
+    }
     if let Some(failure) = error
         .chain()
         .find_map(|cause| cause.downcast_ref::<ProcessFailure>())
@@ -110,12 +121,11 @@ pub fn report(error: &anyhow::Error) -> Value {
 pub fn text(report: &Value) -> String {
     let mut text = format!("projections: {}\n", report["message"].as_str().unwrap_or_default());
     for diagnostic in report["diagnostics"].as_array().into_iter().flatten() {
-        let path = diagnostic["path"].as_str().unwrap_or_default();
         text.push_str(&format!(
             "  {} {}{}: {}\n",
             diagnostic["severity"].as_str().unwrap_or("error"),
             diagnostic["code"].as_str().unwrap_or_default(),
-            if path.is_empty() { String::new() } else { format!(" at {path}") },
+            diagnostic_place(diagnostic),
             diagnostic["message"].as_str().unwrap_or_default()
         ));
     }
@@ -123,6 +133,26 @@ pub fn text(report: &Value) -> String {
         text.push_str(&format!("hint: {hint}\n"));
     }
     text
+}
+
+/// Where a diagnostic is, for text: ` at <path>`, or for a definition file's
+/// ` <pointer> at <file>:<line>:<column>`, so `<file>:<line>:<column>: <message>`
+/// reads as a compiler's does; empty when it names nowhere.
+fn diagnostic_place(diagnostic: &Value) -> String {
+    let location = &diagnostic["location"];
+    let place = match location["path"].as_str() {
+        Some(file) => format!("{file}:{}:{}", location["line"], location["column"]),
+        None => diagnostic["path"].as_str().unwrap_or_default().to_owned(),
+    };
+    let pointer = diagnostic["pointer"]
+        .as_str()
+        .map(|pointer| format!(" {pointer}"))
+        .unwrap_or_default();
+    if place.is_empty() {
+        pointer
+    } else {
+        format!("{pointer} at {place}")
+    }
 }
 
 /// The `projections.error` document `--json` prints for a failure.

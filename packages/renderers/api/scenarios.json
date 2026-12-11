@@ -41,6 +41,22 @@
       "comparator": "../../comparators/api-compatibility/api-compatibility.comparator.yaml"
     },
     {
+      "id": "python-ledgerkit-release",
+      "title": "Ledger kit 2.0 (Python)",
+      "description": "The python-public-api extraction of a src-layout package, parsed without importing it: Ledger's constructor gains a keyword-only strict flag and makes name positional-only, post gains an overload, label gains a setter and an async sync method arrives; open_ledger gains a Literal mode, *readers and **options, merge is removed, the Entry dataclass trades note for keyword-only tags and memo after KW_ONLY, Kind gains a member, MAX_ENTRIES doubles, and the formats package re-exports a new JSON writer and its TypedDict options.",
+      "before": "fixtures/python-before.json",
+      "after": "fixtures/python-after.json"
+    },
+    {
+      "id": "typescript-payments-compatibility",
+      "title": "Payments gateway (TypeScript)",
+      "group": "Compatibility",
+      "description": "A payments package's real checker extraction, classified by assignability: a constant and a function are removed, two functions are added, and two gain an optional parameter. Six classified declarations in one section, as the hosted site's carousel shows them.",
+      "before": "fixtures/payments-before.json",
+      "after": "fixtures/payments-after.json",
+      "comparator": "../../comparators/api-compatibility/api-compatibility.comparator.yaml"
+    },
+    {
       "id": "http-client-major-release",
       "title": "HTTP client 2.0",
       "description": "A major release removes token handling and an enum, widens several signatures, renames fetchJson to getJson, and adds streaming and retry types.",
@@ -169,6 +185,13 @@
       "description": "A type alias of about 2,800 characters, with nested objects and unions, where one property gains a union member: only that member is marked, not the whole type.",
       "before": "fixtures/long-type-before.json",
       "after": "fixtures/long-type-after.json"
+    },
+    {
+      "id": "union-members",
+      "title": "An enum gains members",
+      "description": "A schema property whose enum, written as a string-literal union of codes such as \"trunk-4c1p\" and labels such as \"4C8P trunk\", gains three members in two places. Each added member is marked whole and the members beside it not at all, and a label wraps between its words, never inside a code such as 4C8P.",
+      "before": "fixtures/union-members-before.json",
+      "after": "fixtures/union-members-after.json"
     },
     {
       "id": "long-names",

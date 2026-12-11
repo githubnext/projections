@@ -47,7 +47,7 @@ revision (see [why](../design/local-execution.md)):
 <!-- prettier-ignore -->
 | Mode | `root` | The revision's files | When |
 |---|---|---|---|
-| `in-place` | The user's checkout | What Git lists there: tracked files and untracked ones it doesn't ignore | The working tree, and a commit that is the checkout's clean `HEAD` |
+| `in-place` | The user's checkout | What Git lists there: tracked files and untracked ones it doesn't ignore | The working tree, and a commit that is the checkout's clean `HEAD` (when a trusted run's prepare steps are current in the working tree) |
 | `materialized` | A temporary copy | Everything under `root` | A toolchain on another commit, a custom extractor declaring `access: files` on another commit, and container isolation |
 | `git-objects` | Absent | The Git tree named by `repository.git` (`directory`, `tree`) | A built-in that declares `access: files`, on a commit |
 
@@ -303,6 +303,19 @@ the key is spelled, `"warn\u0069ngs"` included), and gives the Engine the rest
 as the extraction. A `failure` in the output of an extractor that exited
 successfully is an error.
 
+### Reading apart
+
+An extractor whose input is too large to read at once can ask to be run again
+reading it in parts: it fails with a report whose `first.code` is `retry-apart`.
+The runner then runs it once more, with `PROJECTIONS_READ_APART=1` in its
+environment and a fresh timeout of the same size (`execution.timeoutMs`), since
+the first run spent its time finding it couldn't. Run so, it reads its parts one
+at a time and announces each it begins on stderr (`Reading apart: <part>`), so a
+run that still runs out of time says which part it was reading. A grouped
+`typescript-public-api` whose packages run out of memory read together does
+this. The Rust SDK's `apart` module has `retry_apart`, `reading_apart` and
+`announce_part`.
+
 ## An absent subject
 
 If what the projection describes doesn't exist at the revision, emit an absent
@@ -336,6 +349,10 @@ follow TypeScript's, in each language's case: Python and Rust use snake_case,
 and Go's exported names are capitalized. Messages use the same words. The
 TypeScript, Python and Go SDKs all run the same cases,
 [`extractor-helpers.json`](../../packages/schemas/fixtures/extractor-helpers.json).
+
+Swift has no extractor SDK yet. Its `projections init` starter speaks the
+protocol directly: it decodes the request and encodes the extraction with
+Foundation, and lists the revision's files as `Request.files()` does.
 
 Each shared concept has a name in every SDK. A `—` cell is a deliberate gap and
 says why. This table is also the checklist for a new SDK, and
@@ -375,6 +392,9 @@ check:
 | The most warnings kept | `MAX_WARNINGS` | `MAX_WARNINGS` | `MAX_WARNINGS` | `MaxWarnings` |
 | Report a failure | `fail()` | `fail()` | `fail` | `Fail` |
 | The failure, as an error | — `fail()` writes it and exits | — `fail()` writes it and exits | `Failed` | `Failed` |
+| Estimate tokens, with the definition's estimator | `Request.estimateTokens()` | `Request.estimate_tokens()` | `Context::estimate_tokens` | `Request.EstimateTokens` |
+| Estimate tokens, with a named estimator | `estimateTokens()` | `estimate_tokens()` | `estimate_tokens` | `EstimateTokens` |
+| The token estimator versions | `TOKEN_ESTIMATORS` | `TOKEN_ESTIMATORS` | `token_estimators` | `TokenEstimators` |
 
 Where a name differs beyond case, the language requires it. In Go, `NewBasis`,
 `LoadGenerations` and `Normalize` avoid colliding with the `Basis` type, the
@@ -384,8 +404,12 @@ Where a name differs beyond case, the language requires it. In Go, `NewBasis`,
 `fail()` exits. `Generate` is a function because Go methods can't take type
 parameters. `Request.Finish` (Rust's `Context::finish`) is a separate step
 because Go keeps the subject checks on the request rather than in package state;
-`Main` applies it. A new SDK adds a column, its sources in the test, and a case
-runner for `extractor-helpers.json`.
+`Main` applies it. A new SDK adds a column, its sources in the test, and case
+runners for `extractor-helpers.json` and the token estimator's
+[`token-estimates.json`](../../packages/schemas/fixtures/token-estimates.json).
+Rust's token helpers are the reference estimator's own
+([`projections-tokens`](../../packages/tokens/README.md)); the others port it,
+with every version's weight table, and must give its answers exactly.
 
 ## Built-in extractors
 

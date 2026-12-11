@@ -6,6 +6,7 @@ use anyhow::{Result, anyhow, ensure};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+use super::borrowing::LOCKFILES;
 use super::{
     Runner, definition_directories,
     definitions::definition_paths,
@@ -13,23 +14,8 @@ use super::{
     short, which,
 };
 
-/// Lockfiles that say which dependencies a revision installs.
-const LOCKFILES: [&str; 14] = [
-    "package-lock.json",
-    "npm-shrinkwrap.json",
-    "pnpm-lock.yaml",
-    "yarn.lock",
-    "bun.lock",
-    "bun.lockb",
-    "Cargo.lock",
-    "go.sum",
-    "packages.lock.json",
-    "poetry.lock",
-    "uv.lock",
-    "Pipfile.lock",
-    "Gemfile.lock",
-    "composer.lock",
-];
+/// The Git mode of a symbolic link.
+const SYMLINK_MODE: &str = "120000";
 
 impl Runner {
     /// The prepare steps' key hashes at a revision, from its blobs.
@@ -106,12 +92,14 @@ impl Runner {
         Ok(file(examined)? == file(program)?)
     }
 
-    /// Where the working tree's own prepare runs are recorded.
-    fn working_records(&self) -> Result<crate::environment::Records> {
+    /// Where the working tree's own prepare runs are recorded: by its checkout, not its repository, since what they
+    /// install or build is in that checkout alone, not in the repository's other linked worktrees.
+    pub(super) fn working_records(&self) -> Result<crate::environment::Records> {
+        let checkout = projections_extractor_sdk::canonical(&self.repository_root()?)?;
         Ok(crate::environment::Records::new(
             self.cache_base()?
                 .join("prepared")
-                .join(crate::extraction_cache::repository_name(&self.common_directory()?)),
+                .join(crate::extraction_cache::repository_name(&checkout)),
         ))
     }
 
@@ -219,13 +207,23 @@ impl Runner {
         self.environment_of(&revision)
     }
 
+    /// The well-known lockfiles whose content differs between a commit and the working tree, and which concern an
+    /// extraction with `definition` ([`super::borrowing`]): their installed packages, which a copy of the commit
+    /// borrows, may be what it reads.
+    pub(super) fn borrowed_lockfiles_for(&self, examined: &Revision, definition: &Value) -> Result<Vec<String>> {
+        let reads = super::borrowing::Reads::of(definition);
+        let mut differing = self.borrowed_lockfiles(examined)?;
+        differing.retain(|lockfile| reads.concerns(lockfile));
+        Ok(differing)
+    }
+
     /// The well-known lockfiles whose content differs between a commit and the
     /// working tree, whose installed dependencies a copy of the commit borrows.
     pub(super) fn borrowed_lockfiles(&self, examined: &Revision) -> Result<Vec<String>> {
         let lockfiles = |files: &[String]| -> Vec<String> {
             files
                 .iter()
-                .filter(|file| LOCKFILES.contains(&file.rsplit('/').next().unwrap_or(file)))
+                .filter(|file| LOCKFILES.iter().any(|(name, _)| *name == file.rsplit('/').next().unwrap_or(file)))
                 .cloned()
                 .collect()
         };
@@ -240,9 +238,15 @@ impl Runner {
             .filter(|path| !examined.entries.contains_key(*path))
             .cloned()
             .collect();
+        // A lockfile linked in either revision is identified by its link, not what it holds, so the two can't be
+        // compared: it differs, and the commit installs its own dependencies (or borrows them, approximate).
+        let linked = |path: &String| {
+            examined.entries.get(path).is_some_and(|(mode, _)| mode == SYMLINK_MODE)
+                || std::fs::symlink_metadata(root.join(path)).is_ok_and(|metadata| metadata.is_symlink())
+        };
         for path in ours {
             let id = examined.entries.get(&path).and_then(|(_, object)| object.clone());
-            if id.is_none() || theirs_ids.get(&path) != id.as_ref() {
+            if id.is_none() || linked(&path) || theirs_ids.get(&path) != id.as_ref() {
                 differing.insert(path);
             }
         }
@@ -304,7 +308,7 @@ impl Runner {
             "--exclude-standard".into(),
             "--".into(),
         ];
-        arguments.extend(LOCKFILES.iter().map(|name| format!(":(glob)**/{name}")));
+        arguments.extend(LOCKFILES.iter().map(|(name, _)| format!(":(glob)**/{name}")));
         let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
         let listed = self.git(&root, &arguments, None, 16 * 1024 * 1024)?;
         let mut files: Vec<String> = std::str::from_utf8(&listed)?

@@ -43,7 +43,10 @@ fn unmet(project: &Path, extractor: &str, program: &Program, variable: impl Fn(&
         .directory
         .as_deref()
         .map_or_else(|| project.to_owned(), |directory| project.join(directory));
-    super::lookup::find_executable(&directory, name).is_none().then(|| {
+    let found = std::iter::once(name)
+        .chain(&program.alternatives)
+        .any(|candidate| super::lookup::find_executable(&directory, candidate).is_some());
+    (!found).then(|| {
         let place = if name.contains(['/', '\\']) {
             let shown = directory
                 .strip_prefix(project)
@@ -54,7 +57,14 @@ fn unmet(project: &Path, extractor: &str, program: &Program, variable: impl Fn(&
         } else {
             "on PATH".to_owned()
         };
-        format!("{name} isn't {place}, and {extractor} runs it: {fix}")
+        if program.alternatives.is_empty() {
+            return format!("{name} isn't {place}, and {extractor} runs it: {fix}");
+        }
+        let names = std::iter::once(name.as_str())
+            .chain(program.alternatives.iter().map(String::as_str))
+            .collect::<Vec<_>>()
+            .join(", ");
+        format!("None of {names} is {place}, and {extractor} runs the first there is: {fix}")
     })
 }
 
@@ -149,5 +159,25 @@ mod tests {
         }
         #[cfg(not(unix))]
         let _ = path;
+    }
+
+    #[test]
+    fn a_program_with_alternatives_is_missing_only_when_none_of_them_is_installed() {
+        let project = tempfile::tempdir().unwrap();
+        let none = |_: &str| None;
+        let missing = projections_extractor_sdk::Program::fixed("programs-test-no-such-python", "install Python");
+        let found = missing.clone().or(&["git"]);
+        assert_eq!(super::unmet(project.path(), "python-public-api", &found, none), None);
+        let unmet = super::unmet(
+            project.path(),
+            "python-public-api",
+            &missing.or(&["programs-test-no-such-py"]),
+            none,
+        )
+        .unwrap();
+        assert!(
+            unmet.starts_with("None of programs-test-no-such-python, programs-test-no-such-py is on PATH"),
+            "{unmet}"
+        );
     }
 }

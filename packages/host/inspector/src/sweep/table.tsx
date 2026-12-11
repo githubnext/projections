@@ -35,6 +35,13 @@ export interface SweepTableProps {
   queue: ThumbnailQueue
 }
 
+/** What a projection that wasn't swept says in its column's header, by its status; any other status failed. */
+const SKIPPED_LABELS: Partial<Record<SweepProjection['status'], string>> = {
+  trust: 'Skipped: runs repository code (--trust)',
+  // A candidate explore found can't run yet: its `error` (the title) says what it needs.
+  blocked: 'Blocked: needs setup first',
+}
+
 /** A skipped or failed projection's reason, in its column's header. */
 function SkippedStatus({row}: {row: SweepProjection}) {
   return (
@@ -44,7 +51,7 @@ function SkippedStatus({row}: {row: SweepProjection}) {
       ) : (
         <CircleAlert className="pj:size-3" aria-hidden="true" />
       )}
-      {row.status === 'trust' ? 'Skipped: runs repository code (--trust)' : 'Failed'}
+      {SKIPPED_LABELS[row.status] ?? 'Failed'}
     </span>
   )
 }

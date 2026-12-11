@@ -123,7 +123,10 @@ service tests validate these responses against it
   `{"sequence", "builds"}`, describing each custom renderer build with
   `projection`, `phase` (`building`, `built`, `failed`, or `untrusted`), `error`
   (first error line or startup failure reason), `script` (`watch` or `build`),
-  `package`, `located` (whether the error names a file and position), `run`
+  `package`, `located` (whether the error names a file and position), `started`
+  (whether its script started: a build that fails without starting, such as one
+  whose dependencies aren't installed, had nothing to build with, and the
+  viewer's page says nothing of it while the renderer has a bundle), `run`
   (incremented per script start), `running`, `exit` (last exit code), and
   `lines` (output after sequence `N`, retaining the last 2000 lines). Passing
   `wait` long-polls until new output arrives after `N` or 20 seconds elapse.
@@ -142,9 +145,9 @@ service tests validate these responses against it
   `git status` that extractors read), and `extractor:<id>`, `renderer:<id>`,
   `comparator:<id>`, `rules:<id>` or `scenarios:<id>` for a definition's
   declared files (`sources`, extractor command files, comparator file, renderer
-  bundle and dev server record, its `<id>.rules.yaml`, or renderer
-  `scenarios.json`). `complete` is false if `N` is older than the 64 retained
-  generations. `tree` holds the latest working-tree Git tree hash (matching
+  bundle and dev server record, its `rules.yaml`, or renderer `scenarios.json`).
+  `complete` is false if `N` is older than the 64 retained generations. `tree`
+  holds the latest working-tree Git tree hash (matching
   `provenance.execution.tree`) when available so clients can tell which
   displayed extractions are stale. Changes are debounced until files are quiet
   for 120 ms (up to 2 s max) so multi-step editor saves appear as one clean
@@ -160,7 +163,12 @@ service tests validate these responses against it
   `scopeVerified` is true. Definitions declaring `execution.buildOutputs` also
   include `buildOutputs`, the `{path, sha256}` of each file they match on disk
   now: an extraction that read them in place (`source: "local-in-place"`) is up
-  to date only while its `provenance.execution.buildOutputs` matches. Note that
+  to date only while its `provenance.execution.buildOutputs` matches.
+  Definitions with
+  [configuration files](../contracts/definitions.md#configuration) also include
+  `configuration`, the `{path, sha256}` of each file they match now: a
+  working-tree extraction that recorded them is up to date only while its
+  `provenance.configuration.files` matches, whatever its scope. Note that
   in-place toolchain extractions can also depend on other ignored files (such as
   installed dependencies) not reflected in this identity.
 - `GET /api/revisions?limit=N` returns `{"revisions": [...]}` for a revision
@@ -207,8 +215,8 @@ service tests validate these responses against it
   should run for the projection at `REV` (default `working-tree`): either
   `{"default": true}` (pointing to `engine/default-comparator.wasm`) or
   `{"rules": "<base64 comparator file>", "digest": "sha256:<comparator digest>"}`.
-  Pass `?rules=PATH&ref=REV` to fetch any `*.comparator.yaml` file at that
-  revision the same way so the Inspector can test it.
+  Pass `?rules=PATH&ref=REV` to fetch any comparator file at that revision the
+  same way so the Inspector can test it.
 - `GET /api/comparator-tests` (repository mode) parses the working tree's
   comparator test files without running them; see
   [Comparator tests](#comparator-tests).
@@ -300,12 +308,12 @@ using a shared definition revision, then run the comparator fetched from
 browser-safe types are exported from `@githubnext/projections-inspector`.
 
 Jobs surface raw stdout and stderr, normalized extractions or comparisons, and
-engine diagnostics (`TRUST_REQUIRED`, `RUNNER_ERROR`, or Engine codes). One job
-executes at a time across all connected views (panels and projection tabs), with
-up to 16 running or queued; the four most recent finished results stay in memory
-without persisting raw output. `--document FILE` loads a validated offline
-document and disables repository execution completely. `--png` runs the same
-in-process service for a single document and opens its chrome-free
+engine diagnostics (`TRUST_REQUIRED`, `INVALID_DEFINITION`, `RUNNER_ERROR`, or
+Engine codes). One job executes at a time across all connected views (panels and
+projection tabs), with up to 16 running or queued; the four most recent finished
+results stay in memory without persisting raw output. `--document FILE` loads a
+validated offline document and disables repository execution completely. `--png`
+runs the same in-process service for a single document and opens its chrome-free
 `?view=snapshot&theme=…&frame=…[&matte=…][&mode=…][&progress=…]` page, which
 sets `<html data-projections-snapshot="ready">` once every pane finishes
 painting (or `"failed"` with `data-projections-snapshot-error`).
@@ -406,8 +414,8 @@ directly.
 
 ## Comparator tests
 
-Tests for a custom comparator live right beside it—`X.comparator.test.yaml` for
-`X.comparator.yaml` (see the
+Tests for a custom comparator live right beside it—`comparator.test.yaml` for
+`comparator.yaml`, `X.comparator.test.yaml` for `X.comparator.yaml` (see the
 [comparator test format](../contracts/comparisons.md#comparator-tests)).
 `projections check` runs them automatically as its `comparator-tests` step for
 every projection using a custom comparator, right after the comparison and
@@ -468,17 +476,17 @@ dedicated test-change notification.
 
 ```json
 {"jsonrpc": "2.0", "id": 7, "method": "request", "params": {"method": "POST", "path": "/api/comparator-tests/run",
-  "body": {"path": ".github/projections/deps/deps.comparator.test.yaml", "cases": ["core leads"]}}}
+  "body": {"path": ".github/projections/deps/comparator.test.yaml", "cases": ["core leads"]}}}
 ```
 
 ```json
 {"jsonrpc": "2.0", "id": 7, "result": {"status": 200, "contentType": "application/json; charset=utf-8", "body": {"results": [{
-  "path": ".github/projections/deps/deps.comparator.test.yaml", "comparator": ".github/projections/deps/deps.comparator.yaml",
+  "path": ".github/projections/deps/comparator.test.yaml", "comparator": ".github/projections/deps/comparator.yaml",
   "projection": "deps", "cases": [{"id": "core leads", "name": "core leads", "status": "fail", "durationMs": 41,
-    "location": {"path": ".github/projections/deps/deps.comparator.test.yaml", "line": 4, "column": 11},
+    "location": {"path": ".github/projections/deps/comparator.test.yaml", "line": 4, "column": 11},
     "message": "`package:@acme/core` (step 2) is not in a step before `package:@acme/docs` (step 1)",
     "failures": [{"expectation": "/cases/0/expect/order/1",
       "message": "`package:@acme/core` (step 2) is not in a step before `package:@acme/docs` (step 1)",
-      "location": {"path": ".github/projections/deps/deps.comparator.test.yaml", "line": 8, "column": 34},
+      "location": {"path": ".github/projections/deps/comparator.test.yaml", "line": 8, "column": 34},
       "expected": ["package:@acme/core", "package:@acme/docs"], "actual": [2, 1]}]}]}]}}}
 ```

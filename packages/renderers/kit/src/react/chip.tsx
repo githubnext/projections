@@ -10,6 +10,7 @@ import {StatusTab} from './status-tab.js'
 import {useHeldPane, useSelectable} from './shell/frame.js'
 import {ChipsContext} from './chips-context.js'
 import {useGrowSlack} from './grow-slack.js'
+import {signGrowth} from './step-sign.js'
 import {surfaceMark} from '../surfaces.js'
 
 const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}
@@ -109,11 +110,10 @@ export function Chip({
   const changed = change !== 'unchanged'
   // The status the tab shows: in a held pane, only a change on its side (`status` still reserves the tab's width).
   const shownStatus = status && pane && !paneShows(status, pane) ? undefined : status
-  // A sign that grows: its share, 0 to 1 in 64ths (see chips.css), as `--projections-grow`, which the stable-layout
+  // A sign that grows: its share, 0 to 1 (`signGrowth`, see chips.css), as `--projections-grow`, which the stable-layout
   // check sets to 1.
   const signed = sign !== false && changed && signs[change] !== undefined
-  const growth =
-    signed && typeof sign === 'number' ? (Number.isFinite(sign) ? Math.round(64 * Math.max(0, Math.min(1, sign))) / 64 : 0) : undefined
+  const growth = signed && typeof sign === 'number' ? signGrowth(sign) : undefined
   const listed = use(ChipsContext)
   const slack = useGrowSlack(growth !== undefined)
   // What assistive technology hears: the status tab's words when there is one (it is hidden from it), else the change.

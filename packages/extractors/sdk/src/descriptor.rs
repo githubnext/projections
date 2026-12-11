@@ -114,6 +114,9 @@ pub struct Program {
     /// Where the extractor runs it, from the project, when not the project's root: a relative
     /// `program` (`./bin/indexer`) is found from there.
     pub directory: Option<String>,
+    /// Other names the extractor runs when `program` isn't installed, in order (`python` and `py` for `python3`): it
+    /// is missing only when none of them is.
+    pub alternatives: Vec<String>,
 }
 
 impl Program {
@@ -126,6 +129,7 @@ impl Program {
             input: Some(input),
             home: None,
             directory: None,
+            alternatives: Vec::new(),
         }
     }
 
@@ -137,6 +141,16 @@ impl Program {
             input: None,
             home: None,
             directory: None,
+            alternatives: Vec::new(),
+        }
+    }
+
+    /// This program, or when it isn't installed the first of `alternatives` that is.
+    #[must_use]
+    pub fn or(self, alternatives: &[&str]) -> Self {
+        Self {
+            alternatives: alternatives.iter().map(|name| (*name).to_owned()).collect(),
+            ..self
         }
     }
 

@@ -14,6 +14,8 @@ export interface ClassOrigins {
   application: Map<unknown, string>
   /** Classes exported by files under `node_modules`, with their package's name. */
   packages: Map<unknown, string>
+  /** The loaded files whose exports couldn't be listed (a proxy that throws, say), as {@link displayed} names them. */
+  unread: string[]
 }
 
 /** The package a file under `node_modules` belongs to (`@scope/name` or `name`), from its innermost `node_modules`. */
@@ -27,11 +29,23 @@ export function packageOf(file: string): string | undefined {
   return first
 }
 
-/** What a loaded file exports: the one value it assigned, or each of its named exports. */
+/**
+ * What a loaded file exports: the one value it assigned, or each of its named exports that is a data property. An
+ * accessor is never read: a getter runs the module's code, which may throw on an object that was never meant to be
+ * read bare (Express 5's `request.query` on its request prototype).
+ */
 function exportedValues(exports: unknown): unknown[] {
   if (typeof exports === 'function') return [exports]
-  if (typeof exports === 'object' && exports !== null) return Object.values(exports)
-  return []
+  if (typeof exports !== 'object' || exports === null) return []
+  const descriptors: PropertyDescriptor[] = Object.values(Object.getOwnPropertyDescriptors(exports))
+  return descriptors.flatMap((descriptor): unknown[] => ('value' in descriptor ? [descriptor.value as unknown] : []))
+}
+
+/** A loaded file as metadata names it: repository-relative, or from its innermost `node_modules`. */
+function displayed(root: string, file: string): string {
+  const segments = slash(file).split('/')
+  const at = segments.lastIndexOf('node_modules')
+  return at === -1 ? slash(path.relative(root, file)) : segments.slice(at).join('/')
 }
 
 /** The files a CommonJS module loaded, directly or through the files it loaded. */
@@ -72,8 +86,17 @@ export function classOrigins(root: string, esModules: Map<string, unknown>): Cla
   const loaded = new Map<string, unknown>()
   for (const [file, module] of Object.entries(cache)) if (module) loaded.set(file, module.exports)
   for (const [file, exports] of esModules) if (!loaded.has(file)) loaded.set(file, exports)
+  const unread: string[] = []
   for (const [file, exports] of [...loaded].toSorted(([a], [b]) => compareIds(a, b))) {
-    const classes = exportedValues(exports).filter(value => typeof value === 'function')
+    let values: unknown[]
+    try {
+      values = exportedValues(exports)
+    } catch {
+      // One module's odd exports never sink the extraction: its classes are just unknown.
+      unread.push(displayed(root, file))
+      continue
+    }
+    const classes = values.filter(value => typeof value === 'function')
     if (packageOf(file)) {
       for (const value of classes) exporters.set(value, [...(exporters.get(value) ?? []), file])
     } else if (within(root, file)) {
@@ -85,7 +108,7 @@ export function classOrigins(root: string, esModules: Map<string, unknown>): Cla
     const owner = packageOf(definingFile(cache, files) ?? '')
     if (owner) packages.set(value, owner)
   }
-  return {application, packages}
+  return {application, packages, unread}
 }
 
 /**
@@ -103,7 +126,7 @@ export function withRegisteredClasses(origins: ClassOrigins, modules: NestModule
       }
     }
   }
-  return {application: origins.application, packages}
+  return {application: origins.application, packages, unread: origins.unread}
 }
 
 /**

@@ -124,18 +124,18 @@ async fn revisions(state: &ServiceState, query: Option<&str>) -> Result<Response
 
 /// `/api/explore`: what explore proposes now, so adopting one shows at once.
 async fn explore(state: &ServiceState) -> Result<Response, HttpError> {
-    let candidates = if state.document.is_some() {
-        Vec::new()
+    let (candidates, not_proposed) = if state.document.is_some() {
+        (Vec::new(), Vec::new())
     } else {
         blocking_runner(state, move |runner| {
             let root = runner.repository_root()?;
-            crate::explore::candidates(&runner, &root)
+            crate::explore::explored(&runner, &root, &[]).map(|explored| (explored.candidates, explored.not_proposed))
         })
         .await?
     };
     Ok(json_response(
         StatusCode::OK,
-        json!({"session": state.explore.is_some(), "candidates": candidates}),
+        json!({"session": state.explore.is_some(), "candidates": candidates, "notProposed": not_proposed}),
     ))
 }
 

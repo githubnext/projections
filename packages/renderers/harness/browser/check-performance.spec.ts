@@ -49,12 +49,18 @@ const budgets = [
 const canvasBoundaries =
   "The graph canvas routes relationships round cards, not yet round its compound boundaries: some cross a module's heading or pass through a module that holds neither end."
 
+/** Why the large schemas fail `extraction-status`, until the database renderer drops its status cells outside a comparison. */
+const databaseStatusRoom =
+  "The database renderer's absolute layout measures a status glyph cell into every column row, and a status cell into each table's name bar, in an extraction too (see checks.spec.ts)."
+
 const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
   'large/architecture': {'link-craft': canvasBoundaries},
   'large/architecture-now': {'link-craft': canvasBoundaries},
   'large/schema': {
     'highlight-scope': 'After step 1 of 8, the foreign key FK_Table004_Table002 is emphasized, though step 4 is the one that changes it.',
+    'extraction-status': databaseStatusRoom,
   },
+  'large/schema-now': {'extraction-status': databaseStatusRoom},
 }
 
 let inspector: FixturesInspector | undefined

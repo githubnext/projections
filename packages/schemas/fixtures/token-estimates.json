@@ -182,6 +182,48 @@
       "expected": {"estimate":2734,"estimator":"1","family":"typical","high":4206,"low":1767}
     },
     {
+      "id": "common-words",
+      "text": "the public static void main(String[] args) return",
+      "estimator": "1",
+      "expected": {"estimate":12,"estimator":"1","family":"typical","high":17,"low":8},
+      "pieces": [["the",[["common",1]]],[" public",[["common",1]]],[" static",[["common",1]]],[" void",[["common",1]]],[" main",[["common",1]]],["(String",[["prefix",1],["common",1]]],["[]",[["punct",2]]],[" args",[["common",1]]],[")",[["punct",1]]],[" return",[["common",1]]]]
+    },
+    {
+      "id": "ukrainian",
+      "text": "Їжак і ґанок, а не ёж",
+      "estimator": "1",
+      "expected": {"estimate":10,"estimator":"1","family":"typical","high":11,"low":8},
+      "pieces": [["Їжак",[["cyrillic-extended",4]]],[" і",[["cyrillic-extended",1]]],[" ґанок",[["cyrillic-extended",5]]],[",",[["punct",1]]],[" а",[["cyrillic",1]]],[" не",[["cyrillic",2]]],[" ёж",[["cyrillic",2]]]]
+    },
+    {
+      "id": "vietnamese",
+      "text": "Tiếng Việt có dấu",
+      "estimator": "1",
+      "expected": {"estimate":8,"estimator":"1","family":"typical","high":11,"low":6},
+      "pieces": [["Tiếng",[["latin-extended",5]]],[" Việt",[["latin-extended",4]]],[" có",[["latin",2]]],[" dấu",[["latin-extended",3]]]]
+    },
+    {
+      "id": "indic",
+      "text": "नमस्ते தமிழ் ಕನ್ನಡ",
+      "estimator": "1",
+      "expected": {"estimate":11,"estimator":"1","family":"typical","high":25,"low":4},
+      "pieces": [["नमस्ते",[["devanagari",6]]],[" தமிழ்",[["tamil",5]]],[" ಕನ್ನಡ",[["kannada",5]]]]
+    },
+    {
+      "id": "thai",
+      "text": "ภาษาไทยไม่มีช่องว่าง",
+      "estimator": "1",
+      "expected": {"estimate":11,"estimator":"1","family":"typical","high":21,"low":6},
+      "pieces": [["ภาษาไทยไม่มีช่องว่าง",[["thai",20]]]]
+    },
+    {
+      "id": "tabs",
+      "text": "\tif (x) {\n\t\treturn y;\n\t}\n",
+      "estimator": "1",
+      "expected": {"estimate":14,"estimator":"1","family":"typical","high":18,"low":9},
+      "pieces": [["\tif",[["prefix",1],["lower",2]]],[" (",[["punct",1]]],["x",[["lower",1]]],[")",[["punct",1]]],[" {\n",[["punct",1],["breaks",1]]],["\t",[["spaces",1]]],["\treturn",[["prefix",1],["common",1]]],[" y",[["lower",1]]],[";\n",[["punct",1],["breaks",1]]],["\t",[["spaces",1]]],["}\n",[["punct",1],["breaks",1]]]]
+    },
+    {
       "id": "prose-typical",
       "text": "The quick brown fox jumps over the lazy dog. Then it rests in the shade, waiting for the evening breeze.",
       "estimator": "1",

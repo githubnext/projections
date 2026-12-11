@@ -4,6 +4,8 @@ import {svgStatusWidth} from './svg-status.js'
 import {statusParts, type StatusPart} from './emphasis.js'
 import {cardIconRoom, hasIcon} from './card-icons.js'
 import {wrapCut, wrapText} from './wrap.js'
+import {cardTextMetrics, cardWidthRange, subtitleMetrics, kindLineLength} from './constants.js'
+export {cardTextMetrics, cardWidthRange, subtitleMetrics, kindLineLength} from './constants.js'
 
 /** A card's kind line, the small text above its label (see `GraphCanvasProps.kindLine` and `entityKindLine`). */
 export interface KindLineText {
@@ -36,33 +38,6 @@ export function entityKindLine(kind: string): KindLineText {
 }
 
 /**
- * Graph card text in card units at the type scale's default extra-small size (12); a theme with another size scales
- * the advances (`textScale`, its size over 12). Advances are rounded up from Projector Mono's 0.62 em (7.44) and
- * Projector Sans's average (6.1 regular, 6.3 semibold), so text never needs more room than a card makes for it.
- */
-export const cardTextMetrics = {
-  /** Space between a card's sides and its text. */
-  inset: 16,
-  /** Space a comparison's centred status keeps from the card's sides; a status wider than the rest is cut short. */
-  footerInset: 8,
-  /** Where a file card's text starts, after its icon. */
-  fileInset: 40,
-  /** Baselines from a card's top: its first line (the kind line, or a file's path), and the label under a kind line. */
-  firstBaseline: 21,
-  labelBaseline: 41,
-  /** Space between the baselines of a label wrapped onto more lines (see `GraphCanvasProps.labelLines`). */
-  labelLine: 16,
-  /** Advance of a character of code (identifiers, versions, paths), of human text, and of a semibold label in sans. */
-  monoAdvance: 7.5,
-  proseAdvance: 6.6,
-  labelAdvance: 7,
-  /** Space between a kind line (and its note) and the detail at the card's right. */
-  detailGap: 8,
-  /** Most characters of a detail (a version) a card shows; longer ones end in an ellipsis. */
-  detailLength: 14,
-} as const
-
-/**
  * The room for one row of text in a card's footer band (a change line such as `Lifetime Scoped → Singleton`, above
  * the status), in card units: the card's `width` less its text inset on each side. Footer rows are centred on the
  * card (see `SvgFooterRow`), so text laid out within this keeps the inset from both sides; longer text wraps onto
@@ -71,14 +46,6 @@ export const cardTextMetrics = {
 export function cardFooterRoom(width: number): number {
   return width - 2 * cardTextMetrics.inset
 }
-
-/**
- * The narrowest and widest graph card, in card units (the widest grows by an icon's room on a card with an icon, see
- * `GraphCanvasProps.icon`). A graph's cards share one width, what its longest card text needs between the two (see
- * `graphCardWidth`), so a graph of short names packs densely and its layers stay aligned;
- * text longer than the widest card holds is cut short with an ellipsis, and the card's tooltip has it whole.
- */
-export const cardWidthRange = {min: 112, max: 216} as const
 
 /** The style text is drawn in on a card: code in monospace, human text in sans, and a sans label in semibold. */
 export type CardTextStyle = 'mono' | 'prose' | 'label'
@@ -93,12 +60,6 @@ export function cardTextWidth(text: string, style: CardTextStyle, textScale = 1)
 export function cutText(text: string, room: number): string {
   return text.length <= room ? text : `${text.slice(0, Math.max(1, room - 1))}…`
 }
-
-/**
- * A card's subtitle (see `GraphCanvasProps.subtitle`): human text under the label, `line` apart, its first baseline
- * `gap` under the text above it, on at most `lines` lines.
- */
-export const subtitleMetrics = {line: 16, gap: 17, lines: 3} as const
 
 /**
  * Human text in sans on lines `room` card units wide: whole words fill each line (a word wider than a line is cut), and
@@ -168,9 +129,6 @@ export function wrappedLabelRoom(label: string, room: number, max = 1): number {
   }
   return room
 }
-
-/** Most characters of a kind line a boundary's heading shows; longer ones end in an ellipsis. */
-export const kindLineLength = 25
 
 /**
  * The card label width rule: the width a card's label needs, in card units, drawn in `style`. A label longer than

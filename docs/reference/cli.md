@@ -23,6 +23,7 @@ These apply to every command.
 | [`projections init`](#projections-init) | Scaffold a projection, or add a part to one, and the agent skill. |
 | [`projections check`](#projections-check) | Verify projections end to end: extraction, comparison and renderer checks. |
 | [`projections enforce`](#projections-enforce) | Enforce projections' structural rules on one revision: rules files beside their definitions. |
+| [`projections migrate`](#projections-migrate) | Move projections in the deprecated flat layout into their own folders. |
 | [`projections doctor`](#projections-doctor) | Show what this checkout needs to run its projections, running nothing. |
 | [`projections prepare`](#projections-prepare) | Run the environment's prepare steps: in the working tree, or in the workspace for a commit. |
 | [`projections workspace`](#projections-workspace) | List or remove the workspaces Projections keeps for this repository. |
@@ -51,6 +52,7 @@ These apply to every command.
 | [`projections extractor list`](#projections-extractor-list) | The built-in extractors: what each reads and whether it runs repository code. |
 | [`projections extractor view`](#projections-extractor-view) | One built-in extractor: its inputs, schema, renderer and definition template. |
 | [`projections validate`](#projections-validate) | Validate a saved extraction, comparison or scenarios document. |
+| [`projections tokens`](#projections-tokens) | Estimate how many tokens a language model counts in a text. |
 | [`projections help`](#projections-help) | Help for a command, or a topic: `projections help authoring`, `projections help agents [NAME]`. |
 | [`projections licenses`](#projections-licenses) | The license and third-party notices of this executable. |
 
@@ -105,12 +107,12 @@ projections init [OPTIONS] [ID]
 |---|---|
 | `<ID>` | Projection ID: letters, digits, '.', '_' or '-' (for example service-map). |
 | `--title <TITLE>` | Title viewers show. Default: from the ID. |
-| `--language <LANGUAGE>` | Scaffold a starter extractor in this language. Default: the repository's toolchain. One of: `node` — A Node.js ES module (extract.mjs); `python` — A Python 3 script (extract.py); `go` — A Go program (extract.go, run with go run). |
+| `--language <LANGUAGE>` | Scaffold a starter extractor in this language. Default: the repository's toolchain. One of: `node` — A Node.js ES module (extract.mjs); `python` — A Python 3 script (extract.py); `go` — A Go program (extract.go, run with go run); `swift` — A Swift script (extract.swift, run with swift; it speaks the extractor protocol itself). |
 | `--extractor <ID>` | Use this built-in extractor (projections extractor list shows them). |
 | `--input <NAME=VALUE>` | With --extractor, set one of its inputs: NAME=VALUE, VALUE being JSON or else a string (for example workflowPath=.github/workflows/release.yml). Repeatable. |
-| `--command <ARGV_JSON>` | Use this existing program as the extractor: a JSON argv array, for example '["ruby","tools/flags.rb"]'. |
+| `--command <ARGV_JSON>` | Use this existing program as the extractor: a JSON argv array, for example '["ruby","tools/flags.rb"]'. Its program, and any path it names in the projection's own directory, become extractor.sources. |
 | `--renderer <NAME\|custom>` | A built-in renderer name (for example graph, dag, database; projections help authoring lists them), or `custom` to scaffold one. |
-| `--comparator <custom>` | Scaffold a custom comparator: a starter comparator file (<ID>.comparator.yaml) and its tests. One of `custom`. |
+| `--comparator <custom>` | Scaffold a custom comparator: a starter comparator file (<ID>/comparator.yaml) and its tests. One of `custom`. |
 | `--definition-directory <DEFINITION_DIRECTORY>` | Where the definition goes. One of `.github/projections`, `.projections`. Default: `.github/projections`. |
 | `--skills-dir <DIR>` | The skills directory the agent skill goes in, relative to the repository root. Default: the one holding it, else whichever of .agents/skills, .claude/skills and .github/skills holds the repository's own skills, else .agents/skills. |
 | `--claude <HOW>` | Also put the skill where Claude Code reads it, .claude/skills: a symlink, or a copy on Windows (or with copy). One of: `auto` — A relative symlink to the skill, or a copy on Windows; `link` — A relative symlink to the skill; `copy` — A copy, which later runs of init keep in sync (for checkouts without symlinks). |
@@ -134,7 +136,7 @@ projections check [OPTIONS]
 | `--only <CHECK>` | Run only this renderer check, by ID (`opens-fitted`, `neutral-endpoints`, …). Repeat it for several. Default: every check. Repeatable. |
 | `--browser <PATH>` | Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location. |
 | `--browser-no-sandbox` | Run the browser without its sandbox, which Chrome needs to start as root (in a container, say). Custom renderers from the repository then run without the browser's process isolation. Default: off, unless PROJECTIONS_BROWSER_NO_SANDBOX is 1. |
-| `--timeout <SECONDS>` | Seconds the renderer checks may take on each scenario. Default: 120, and a second more for every ten entities beyond 1,000 in the scenario's larger revision (at most 900). |
+| `--timeout <SECONDS>` | Seconds the renderer checks may take on each scenario. Default: 60 times the scenario's first render, at least 120 and at most 900. When it runs out, the checks that finished keep their results and the running one fails. |
 | `--update` | Write or rewrite the snapshots of comparator tests (never their expectations). |
 | `--coverage` | Also report comparator tests' rule coverage: which of the comparator file's functions, expressions and branches the cases run, and where the rest are. |
 | `--parity <REVISION>` | Also extract this commit here and compare it with CI's artifact for it (with --ci or --artifact), to find environment drift. |
@@ -180,6 +182,19 @@ projections enforce [OPTIONS] [REVISION]
 | `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
 | `--workspace <STRATEGY>` | Where a toolchain extractor examines a commit that isn't checked out. Default: the user configuration, the environment file's, else automatic. One of: `fresh` — A temporary full copy per run; `worktree` — A persistent linked Git worktree Projections owns, reused and kept prepared; `clone` — A worktree seeded with a copy-on-write clone of the checkout; `sparse` — A worktree holding only the definition's scope; `none` — No copies: only the cache, CI artifacts and in-place extraction. |
 | `--regenerate` | Generate generated values (such as model-written summaries) again instead of reusing the generation store's text for an equal basis. |
+
+## `projections migrate`
+
+Move projections in the deprecated flat layout into their own folders.
+
+```sh
+projections migrate [OPTIONS]
+```
+
+| Argument | Description |
+|---|---|
+| `--dry-run` | Print what would move, changing nothing. |
+| `--json` | Print the result as JSON. |
 
 ## `projections doctor`
 
@@ -309,7 +324,7 @@ projections show [OPTIONS] [REVISION]
 | `--progress <0..1>` | Comparisons: the transition's progress, 0 (before) to 1 (after, the default). |
 | `--mode <MODE>` | Comparisons: how to present them. Default: the renderer's default, its diff when it has one; animated with --progress. One of: `animated` — One frame at a transition progress (--progress); `side-by-side` — The before and after revisions in two panes; `diff` — One frame with the renderer's own static comparison. |
 | `--focus <WHAT>` | Open the image on a comparison's changes or on everything. Default: the renderer's choice; a diff opens on its changes when they don't all fit. One of: `changes` — A comparison's changed items and the relationships between them; in the Changes scope, with the items next to them, not the rest of the scope's context; `all` — Everything. |
-| `--entity <ID>` | Open the image on one item, by its ID, centred with what it connects to. |
+| `--entity <ID>` | Open the image on one item, by its ID, centred with what it connects to (an unchanged item the Changes scope leaves out opens on every item, as `--focus all`). |
 | `--fit` | Fit what the image opens on whole, even when its text is drawn smaller than the renderer would open at. |
 | `--side <SIDE>` | Comparisons: draw one side alone, with the renderer of the definition that explained the comparison. One of `before`, `after`. |
 | `--browser <PATH>` | Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location. |
@@ -463,7 +478,7 @@ projections view screenshot [OPTIONS] --out <FILE>
 | `--width <WIDTH>` | Viewport width in CSS pixels. Default: the page's, else 1280. |
 | `--height <HEIGHT>` | Viewport height in CSS pixels, the most the image is: it is as tall as its card, which hugs the content. Default: the page's, else 800. |
 | `--focus <WHAT>` | Open the image on a comparison's changes or on everything. Default: the renderer's choice. One of: `changes` — A comparison's changed items and the relationships between them; in the Changes scope, with the items next to them, not the rest of the scope's context; `all` — Everything. |
-| `--entity <ID>` | Open the image on one item, by its ID, centred with what it connects to. |
+| `--entity <ID>` | Open the image on one item, by its ID, centred with what it connects to (an unchanged item the Changes scope leaves out opens on every item, as `--focus all`). |
 | `--fit` | Fit what the image opens on whole, even when its text is drawn smaller than the renderer would open at. |
 | `--scenario <ID>` | A scenario from the projection's renderer scenarios, rendered instead of revisions. Default: the viewer's, when it shows one and no revisions are given. |
 | `--viewer <NAME>` | Render what a named viewer shows. Default: the default viewer. |
@@ -565,7 +580,7 @@ projections compare [OPTIONS] <BASE>[..<HEAD>]
 | `--progress <0..1>` | Comparisons: the transition's progress, 0 (before) to 1 (after, the default). |
 | `--mode <MODE>` | Comparisons: how to present them. Default: the renderer's default, its diff when it has one; animated with --progress. One of: `animated` — One frame at a transition progress (--progress); `side-by-side` — The before and after revisions in two panes; `diff` — One frame with the renderer's own static comparison. |
 | `--focus <WHAT>` | Open the image on a comparison's changes or on everything. Default: the renderer's choice; a diff opens on its changes when they don't all fit. One of: `changes` — A comparison's changed items and the relationships between them; in the Changes scope, with the items next to them, not the rest of the scope's context; `all` — Everything. |
-| `--entity <ID>` | Open the image on one item, by its ID, centred with what it connects to. |
+| `--entity <ID>` | Open the image on one item, by its ID, centred with what it connects to (an unchanged item the Changes scope leaves out opens on every item, as `--focus all`). |
 | `--fit` | Fit what the image opens on whole, even when its text is drawn smaller than the renderer would open at. |
 | `--side <SIDE>` | Comparisons: draw one side alone, with the renderer of the definition that explained the comparison. One of `before`, `after`. |
 | `--browser <PATH>` | Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location. |
@@ -697,6 +712,22 @@ projections validate [OPTIONS] <FILE>
 | `--comparator <FILE>` | The custom comparator file a comparison names, to reproduce it exactly. |
 | `--json` | Print the result as JSON. |
 | `--quiet` | Print nothing; the exit status says whether it is valid. |
+
+## `projections tokens`
+
+Estimate how many tokens a language model counts in a text.
+
+```sh
+projections tokens [OPTIONS] [FILE]
+```
+
+| Argument | Description |
+|---|---|
+| `<FILE>` | The text's file, or - for standard input. Default: `-`. |
+| `--estimator <VERSION>` | The token estimator version. Default: the newest. |
+| `--family <FAMILY>` | The tokenizer family: typical, o200k, cl100k, claude or gemini. Default: the version's, typical. |
+| `--all` | Estimate for every family. |
+| `--json` | Print the estimates as JSON. |
 
 ## `projections help`
 

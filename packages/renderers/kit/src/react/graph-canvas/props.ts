@@ -8,6 +8,7 @@ import type {RendererProps} from '../shell/props.js'
 import type {FieldLine} from '../../diff/lines.js'
 import {zoomControls} from '../../zoom.js'
 import type {CardAccent, CardBadge} from '../../graph-canvas/badges.js'
+export {graphCanvasPace, graphEntityLimit} from '../../constants.js'
 
 /**
  * Zoom actions the host draws for a `GraphCanvas` (the kit's `zoomControls`);
@@ -18,14 +19,6 @@ import type {CardAccent, CardBadge} from '../../graph-canvas/badges.js'
  * to pan.
  */
 export const graphCanvasControls = zoomControls
-/**
- * The playback pace graph canvases read best at, for `capabilities.pace`:
- * cards travel and fade over most of each step, which needs time to follow.
- */
-export const graphCanvasPace = {stepMs: 1800}
-
-/** Most entities a graph lays out; beyond this the canvas asks for a narrower view. */
-export const graphEntityLimit = 500
 
 /**
  * Props of `GraphCanvas`: the renderer's own props, passed through, and how the graph lays out and labels its cards.

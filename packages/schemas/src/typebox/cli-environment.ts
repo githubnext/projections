@@ -16,7 +16,10 @@ export const RendererCheckSchema = define(
   Closed({
     id: Type.String(),
     title: Type.String(),
-    status: Type.Enum(['pass', 'fail', 'skip', 'advice']),
+    status: Type.Enum(['pass', 'fail', 'skip', 'advice', 'inconclusive'], {
+      description:
+        '`inconclusive` when the renderer document didn’t answer a measurement in time (a busy machine, say): it says nothing about the renderer.',
+    }),
     details: Type.Array(Type.String()),
     durationMs: Type.Number({minimum: 0}),
   }),

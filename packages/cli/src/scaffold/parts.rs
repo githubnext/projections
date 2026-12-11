@@ -4,6 +4,7 @@
 use super::{
     COMPARATOR, COMPARATOR_TESTS, Extractor, RENDERER, Renderer, Report, detect_language, fill,
     package::{VENDOR_DIRECTORY, renderer_manifest},
+    sources::command_sources,
 };
 use crate::extractors;
 use anyhow::{Context, Result, ensure};
@@ -53,13 +54,35 @@ impl Draft<'_> {
                 }
             }
             Extractor::Command(command) => {
+                let own = self.declared(&self.component);
+                let git = crate::runtime::Runner::new(self.root.to_path_buf(), false);
+                // One of the revision's files or folders: what Git lists there, tracked or untracked and not ignored.
+                let listed = |path: &str| {
+                    git.git_text(
+                        self.root,
+                        &[
+                            "--literal-pathspecs",
+                            "ls-files",
+                            "--cached",
+                            "--others",
+                            "--exclude-standard",
+                            "--",
+                            path,
+                        ],
+                    )
+                    .is_ok_and(|listing| !listing.is_empty())
+                };
+                let sources = command_sources(&command, &crate::project::directory(self.root), &own, listed);
                 self.definition["extractor"] = json!({"command": command});
+                if !sources.is_empty() {
+                    self.definition["extractor"]["sources"] = json!(sources);
+                }
                 replace_version_attributes(&mut self.definition, &Value::Null);
             }
             Extractor::Starter(language) => {
                 let language = language.or_else(|| detect_language(&crate::project::directory(self.root))).context(
-                    "Choose the extractor's language with --language node, python or go. \
-                     No package.json, pyproject.toml, requirements.txt, setup.py, Pipfile or go.mod at the project's root says which toolchain this project uses; \
+                    "Choose the extractor's language with --language node, python, go or swift. \
+                     No package.json, pyproject.toml, requirements.txt, setup.py, Pipfile, go.mod or Package.swift at the project's root says which toolchain this project uses; \
                      for another language, write the program and pass --command",
                 )?;
                 let program = format!("{}/{}", self.component, language.file());
@@ -141,11 +164,11 @@ impl Draft<'_> {
 
     /// A starter comparator file and the tests beside it.
     pub fn comparator(&mut self) {
-        let (component, id) = (&self.component, self.id);
-        let file = format!("{component}/{id}.comparator.yaml");
+        let component = &self.component;
+        let file = format!("{component}/{}", crate::layout::COMPARATOR);
         self.files.push((file.clone(), fill(COMPARATOR, self.values)));
         self.files.push((
-            format!("{component}/{id}.comparator.test.yaml"),
+            format!("{component}/{}", crate::layout::COMPARATOR_TESTS),
             fill(COMPARATOR_TESTS, self.values),
         ));
         self.definition["comparator"] = json!(self.declared(&file));

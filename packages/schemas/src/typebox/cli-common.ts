@@ -26,9 +26,21 @@ export const CliDiagnosticSchema = define(
     {
       severity: Type.Enum(['error', 'warning']),
       code: Type.String(),
-      path: Type.String({description: 'A JSON pointer into the extraction, or empty.'}),
+      path: Type.String({
+        description:
+          'A JSON pointer into the extraction; for `INVALID_DEFINITION`, the definition file, relative to the repository; or empty.',
+      }),
       message: Type.String(),
       entityId: Type.Optional(Type.String({description: 'The entity the problem is about, when there is one.'})),
+      location: Type.Optional(
+        Closed(
+          {path: Type.String(), line: Count, column: Count},
+          {description: 'For `INVALID_DEFINITION`, the line and column of the problem in the definition file.'},
+        ),
+      ),
+      pointer: Type.Optional(
+        Type.String({description: 'For `INVALID_DEFINITION`, a JSON pointer to the invalid value, when the error names one.'}),
+      ),
     },
     {description: 'One problem the engine or runner found.'},
   ),
@@ -40,7 +52,7 @@ export const CliErrorReportSchema = define(
   'report',
   Closed(
     {
-      code: Type.Enum(['TRUST_REQUIRED', 'EXTRACTOR_FAILED', 'INVALID_EXTRACTION', 'INVALID_INPUT', 'ERROR']),
+      code: Type.Enum(['TRUST_REQUIRED', 'EXTRACTOR_FAILED', 'INVALID_EXTRACTION', 'INVALID_INPUT', 'INVALID_DEFINITION', 'ERROR']),
       message: Type.String(),
       hint: Type.Optional(Type.String({description: 'What to do next.'})),
       diagnostics: Type.Array(CliDiagnosticSchema),

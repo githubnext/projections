@@ -9,8 +9,8 @@
  * its own (`Breakable`), so the browser's lines are the same.
  */
 import {wrapText} from './wrap.js'
-
-import {smallestTextPx} from './constants.js'
+import {smallestTextPx, textMetrics} from './constants.js'
+export {textMetrics} from './constants.js'
 
 /**
  * What a text is: a card's name, its kind label (`enum`, `view`), a column's name or type, a key's text or name, an
@@ -65,23 +65,6 @@ export const defaultChrome: TextChrome = {
   valueGap: 4,
   smallestText: smallestTextPx,
 }
-
-/** Line heights and paddings that size rows and headers (styles.css). */
-export const textMetrics = {
-  /** A row's text line and its vertical padding: one line is a 32px row, each further line adds one more. */
-  line: 16,
-  rowPad: 8,
-  /** A one-line header, and a wrapped header's name line and padding (the kind and status get a line of their own). */
-  header: 38,
-  headerLine: 18,
-  headerPad: 8,
-  /**
-   * Room a card keeps spare beyond what its text measures, and a row or header that holds its parts side by side, so a
-   * rounding difference between measuring and painting never wraps them. Lines the layout breaks text into keep none:
-   * each is drawn as a line of its own.
-   */
-  slack: 2,
-} as const
 
 /** An estimate for when no fonts can be measured (tests, server rendering): monospace data, sans labels. */
 export const estimateText: MeasureText = (role, text) => {

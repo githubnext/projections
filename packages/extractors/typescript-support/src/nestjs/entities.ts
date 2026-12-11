@@ -1,8 +1,9 @@
 import type {Entity, Evidence, Json, Relationship} from '../types.js'
+import {className, moduleName} from './generated.js'
 import type {TokenIdentities} from './identity.js'
 import type {Link} from './links.js'
-import {declaredImportsOf} from './metadata.js'
-import {SCOPES, type NestModule, type Registration, type Wrapper} from './model.js'
+import {declaredDependencies, declaredImportsOf} from './metadata.js'
+import {SCOPES, type Dependency, type NestModule, type Registration, type Wrapper} from './model.js'
 
 interface Implementation {
   id: string
@@ -25,7 +26,7 @@ function valueClass(wrapper: Wrapper): {name: string | undefined; constructor: u
   const constructor = (wrapper.instance as {constructor?: {name?: string}} | null | undefined)?.constructor
   const name =
     typeof constructor === 'function' && constructor.name && ![Object, Array, Map, Set, Function, Promise].includes(constructor as never)
-      ? constructor.name
+      ? className(constructor)
       : undefined
   return {name, constructor}
 }
@@ -59,7 +60,7 @@ export class ArchitectureItems {
       this.entities.push({
         id: `module:${moduleKeys.get(module)}`,
         kind: 'module',
-        label: module.name,
+        label: moduleName(module),
         data: {
           global: module.isGlobal === true,
           origin: this.applicationModule(module) ? 'application' : 'framework',
@@ -147,8 +148,9 @@ export class ArchitectureItems {
     const target = wrapper.metatype
     const id = `implementation:${moduleKey}:${this.tokens.tokenId(wrapper.token)}`
     if (kind === 'class' && typeof target === 'function') {
-      data.implementation = target.name
-      return {id, label: target.name, data: {type: target.name}, source: target}
+      const name = className(target)
+      data.implementation = name
+      return {id, label: name, data: {type: name}, source: target}
     }
     if (kind === 'factory' && typeof target === 'function') {
       const name = target.name && target.name !== 'useFactory' ? target.name : 'useFactory'
@@ -179,10 +181,10 @@ export class ArchitectureItems {
     const injection = dependency?.injection ?? 'constructor'
     const data: Record<string, Json> = {injection, optional: dependency?.optional ?? false, collection: false}
     if (dependency?.parameter) data.parameter = dependency.parameter
-    if (dependency && injection !== 'property') data.position = dependency.keyOrIndex
     if (requested) data.token = requested
+    const counted = dependency && requested ? {...dependency, occurrence: this.occurrence(link.from, dependency, requested)} : dependency
     this.relationships.push({
-      id: `${link.from.implementation}:dependsOn:${injection}:${String(dependency?.keyOrIndex ?? link.to.service)}`,
+      id: `${link.from.implementation}:dependsOn:${injection}:${dependencyKey(counted, requested) ?? link.to.service}`,
       kind: 'dependsOn',
       from: link.from.implementation,
       to: link.to.service,
@@ -191,4 +193,30 @@ export class ArchitectureItems {
       confidence: link.confidence,
     })
   }
+
+  /**
+   * A parameter's occurrence among its provider's parameters whose requested tokens have its ID: as `occurrences`
+   * counts them by token, except that tokens Nest made up which share an ID (two mixins declared as `Holder`, each
+   * registered in its own module) count together, so neither dependency's edge replaces the other's.
+   */
+  private occurrence(from: Registration, dependency: Dependency, requested: string): number {
+    const alike = declaredDependencies(from.wrapper).filter(
+      item => item.injection !== 'property' && this.tokens.tokenId(item.token) === requested,
+    )
+    const index = alike.findIndex(item => item.keyOrIndex === dependency.keyOrIndex)
+    return index === -1 ? dependency.occurrence : index + 1
+  }
+}
+
+/**
+ * What identifies a dependency among its implementation's: a property's key, or a parameter's requested token and its
+ * occurrence among the parameters requesting it (`#2` for the second), never its position (see `occurrences`). The
+ * position is no part of the edge either: reordering parameters changes no dependency. A `#` (and `%`) in the token is
+ * escaped, so the second `CACHE` (`string:CACHE#2`) and a token named `CACHE#2` (`string:CACHE%232`) never collide.
+ */
+function dependencyKey(dependency: Dependency | undefined, requested: string | undefined): string | undefined {
+  if (!dependency) return undefined
+  if (dependency.injection === 'property') return String(dependency.keyOrIndex)
+  const token = (requested ?? String(dependency.keyOrIndex)).replaceAll('%', '%25').replaceAll('#', '%23')
+  return dependency.occurrence > 1 ? `${token}#${dependency.occurrence}` : token
 }

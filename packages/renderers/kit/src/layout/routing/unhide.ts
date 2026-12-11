@@ -5,9 +5,7 @@ import {courseIndex} from '../../routes/courses.js'
 import type {RoutingContext, Segment} from './context.js'
 import {build} from './build.js'
 import {moveRun, restoreRun, runAt} from './runs.js'
-
-/** The most places a route's run is tried at to move it off another's. */
-const attempts = 12
+import {unhideAttempts} from '../../constants.js'
 
 /**
  * Last, where a route still runs along one drawn differently (each moved where it was best for its own gap, two turns can
@@ -44,11 +42,11 @@ function moveOff(ctx: RoutingContext, segment: Segment, clear: () => boolean): b
   const start = ctx.along(segment.start)
   const [low, high] = [start + segment.band[0] + routeRadius, start + segment.band[1] - routeRadius]
   const places: number[] = []
-  for (let offset = trackSpacing / 2; places.length < 2 * attempts && offset <= high - low; offset += trackSpacing / 2) {
+  for (let offset = trackSpacing / 2; places.length < 2 * unhideAttempts && offset <= high - low; offset += trackSpacing / 2) {
     for (const place of [now + offset, now - offset]) if (place >= low - 0.01 && place <= high + 0.01) places.push(place)
   }
   const saved = segment.run
-  for (const place of places.slice(0, attempts)) {
+  for (const place of places.slice(0, unhideAttempts)) {
     if (!moveRun(ctx, segment, place, {alike: true})) continue
     if (clear()) return true
     restoreRun(ctx, segment, saved)

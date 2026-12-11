@@ -1,5 +1,4 @@
 import path from 'node:path'
-import type ts from 'typescript'
 import {record} from '../shared.js'
 import {compareIds} from '../values.js'
 import {code, slash, type Package} from './model.js'
@@ -47,20 +46,30 @@ function parse(files: SourceFiles, {file, directory, text}: Manifest): Package {
  * monorepo's unrelated packages and fixtures neither contribute exports nor
  * need unique names, and only the API packages' manifests are parsed. Without
  * entry points, a package's own tsconfig selects only that package, even when
- * it includes another's sources.
+ * it includes another's sources. `allRoots`, the roots of programs not built
+ * (a group read one tsconfig at a time), take part in that choice.
+ *
+ * `programRoots` are the built programs' own roots, not the ambient type
+ * packages a narrowed program also keeps as roots: an installed
+ * `@types/node` adds globals, not API, and would otherwise be owned by the
+ * repository root's manifest, which may share a workspace package's name.
  */
-export function apiPackages(files: SourceFiles, programs: ts.Program[], entryFiles: string[], configs: string[]): Package[] {
+export function apiPackages(
+  files: SourceFiles,
+  programRoots: readonly string[],
+  entryFiles: string[],
+  configs: string[],
+  allRoots?: readonly string[],
+): Package[] {
   const candidates = manifests(files)
   const ownerOf = (relative: string): Manifest | undefined =>
     candidates.find(item => !item.directory || relative === item.directory || relative.startsWith(`${item.directory}/`))
   const configured = configs.map(config => ownerOf(slash(path.dirname(path.normalize(config)))))
   const only = !entryFiles.length && configured.length && configured.every(pkg => pkg?.directory) ? new Set(configured) : undefined
-  const rootFiles = new Set([
-    ...programs.flatMap(program => program.getRootFileNames().map(file => path.resolve(file))),
-    ...entryFiles.map(file => path.resolve(files.root, file)),
-  ])
+  const rootFiles = new Set([...programRoots.map(file => path.resolve(file)), ...entryFiles.map(file => path.resolve(files.root, file))])
   // A solution tsconfig in a package directory (`"files": []`) owns none of the roots: its references are the API.
-  const owners = [...rootFiles].map(file => ownerOf(slash(path.relative(files.root, file))))
+  // Of a group read one tsconfig at a time, that is decided on all the group's roots (`allRoots`), as read together.
+  const owners = [...(allRoots ?? rootFiles)].map(file => ownerOf(slash(path.relative(files.root, file))))
   const selected = only && owners.some(pkg => pkg && only.has(pkg)) ? only : undefined
   const packages: Package[] = []
   const parsed = new Set<Manifest>()

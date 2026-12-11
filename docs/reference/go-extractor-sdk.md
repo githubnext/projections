@@ -120,6 +120,17 @@ func CompareUTF16(a string, b string) int
 CompareUTF16 orders a and b by their UTF-16 code units, JavaScript's string order and the Engine's order of IDs.
 It differs from Go's byte order only between characters above U+FFFF and those from U+E000 to U+FFFF.
 
+### `EstimateTokens`
+
+```go
+func EstimateTokens(text string, settings TokenSettings) (TokenEstimate, error)
+```
+
+EstimateTokens estimates how many tokens a language model counts in text, with the estimator version (and family)
+settings name: the estimate, the range a real count is expected to fall in, and the version and family that made
+it. The version is never implicit, so an estimate is the same in every release; `Request.EstimateTokens` takes it
+from the definition's `tokens`.
+
 ### `Fail`
 
 ```go
@@ -219,6 +230,14 @@ func SHA256(text []byte) string
 ```
 
 SHA256 is "sha256:" and the lowercase hex SHA-256 of text.
+
+### `TokenEstimators`
+
+```go
+func TokenEstimators() []string
+```
+
+TokenEstimators lists the token estimator versions this SDK ships, oldest first.
 
 ### `Verbatim`
 
@@ -508,6 +527,7 @@ extractors usually read. Its fields are the protocol's; the accessors answer for
 | `Checkout` | `func (*Request) Checkout() (string, bool)` | Checkout is the project's directory where its dependencies (node_modules, a virtualenv, a module cache) are installed, and whether there is one. |
 | `DecodeInputs` | `func (*Request) DecodeInputs(v any) error` | DecodeInputs decodes the definition's inputs into v, a pointer to a struct or map, as encoding/json does. |
 | `Definition` | `func (*Request) Definition() map[string]any` | Definition is the projection's definition, never nil. |
+| `EstimateTokens` | `func (*Request) EstimateTokens(text string, family string) (TokenEstimate, error)` | EstimateTokens estimates how many tokens a language model counts in text, with the estimator version and family the definition's `tokens` names (a nonempty family overrides its family). A definition without `tokens` is an error: the version is never implicit, so an extraction's estimates are the same in every release. |
 | `Files` | `func (*Request) Files() ([]string, error)` | Files is the project's files in the examined revision: project-relative, /-separated and in byte order, only those in Repository.Scope when it declares one. They are the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), and the build output the definition declares (Repository.BuildOutputs), even where Git ignores it. The runner lists them before any prepare step runs (Repository.Files), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. Without the runner's list, a checkout is listed as Git lists it and a copy (materialized, which has no .git) whole. List the revision's files with this rather than walking the root or running git ls-files yourself, which fails in a copy. |
 | `Finish` | `func (*Request) Finish(e Extraction) (Extraction, error)` | Finish is e with what the extractor found of its subject through `Request.SubjectExists` and `Request.SubjectMatches`: the anchors it lacks added to MissingInputs and, when it checked any and e doesn't report its Presence itself, Presence: `Absent` when none exists, else `Present`. It fails when none exists but e has items, as an absent subject has none. `Main` calls it, as the Rust SDK's serve calls Context::finish; call it yourself before `Result` when you don't use Main. |
 | `Generations` | `Generations *GenerationSnapshot` | Generations is the generation store's snapshot, when it holds values to reuse; see `LoadGenerations`. |
@@ -539,6 +559,35 @@ Revision is the examined revision: a commit, or the working tree.
 | `Dirty` | `Dirty bool` | Dirty is whether the working tree differs from Commit. |
 | `Kind` | `Kind string` | Kind is commit or working-tree. |
 | `Ref` | `Ref string` | Ref is the revision as it was named, such as HEAD or a branch. |
+
+### `TokenEstimate`
+
+```go
+type TokenEstimate struct
+```
+
+TokenEstimate is an estimate, the range a real count is expected to fall in, and what made it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Estimate` | `Estimate int64` |  |
+| `Estimator` | `Estimator string` | Estimator is the estimator's version. |
+| `Family` | `Family string` | Family is the family it estimated for. |
+| `High` | `High int64` |  |
+| `Low` | `Low int64` |  |
+
+### `TokenSettings`
+
+```go
+type TokenSettings struct
+```
+
+TokenSettings names the estimator version to estimate with, and which of its families (its default when empty).
+
+| Member | Signature | Description |
+|---|---|---|
+| `Estimator` | `Estimator string` |  |
+| `Family` | `Family string` |  |
 
 ### `Tolerance`
 

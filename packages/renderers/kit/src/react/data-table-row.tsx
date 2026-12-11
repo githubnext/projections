@@ -2,6 +2,7 @@
 // changed cells as value changes and, in a comparison, its change in words.
 import type {ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
+import {shownSide} from '@githubnext/projections-renderer-sdk/crossover'
 import {changeMark} from '../diff/model.js'
 import {isChanged} from '../emphasis.js'
 import {useDrawnItem} from './drawn-report.js'
@@ -10,7 +11,8 @@ import {toneAttributes, type Tone} from '../tone.js'
 import {ChangeStatus} from './components.js'
 import type {DataTableColumn} from './data-table.js'
 import {codeCell, wrapping} from './data-table-font.js'
-import {CellChange, CellReserve, ValuePill} from './data-table-cell.js'
+import {absentAt, rowPresence} from './data-table-presence.js'
+import {CellChange, CellReserve, ValuePill, wrapMark} from './data-table-cell.js'
 
 const join = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
@@ -53,23 +55,16 @@ export function Row<T>({
   const changed = isChanged(row)
   // The diff marks every change, its hue following emphasis; the progress modes mark one only while it is emphasized.
   const marked = changed && (diff || emphasis > 0)
-  const side =
-    row.before !== undefined && row.after !== undefined
-      ? progress < 0.5
-        ? 'before'
-        : 'after'
-      : row.after !== undefined
-        ? 'after'
-        : 'before'
+  const side = shownSide(row, progress)
   const item = diff ? sortedVersion(row) : (row[side] ?? sortedVersion(row))
   // An entering or leaving row keeps its slot, fading in or out with its step.
-  const presence = diff || (row.before !== undefined && row.after !== undefined) ? 1 : row.after !== undefined ? progress : 1 - progress
+  const presence = rowPresence(row, progress, diff)
   // A row absent from the revision shown (wholly faded out) isn't drawn.
   useDrawnItem(changed, presence > 0)
   const struck = marked && row.status === 'removed'
   const style = {'--emphasis': emphasis, ...(presence < 1 ? {opacity: Math.max(0, presence)} : {})}
   // A row absent from the revision shown keeps its slot but is out of the tab order and the accessibility tree.
-  const absent = presence <= 0.01
+  const absent = absentAt(presence)
   return (
     <div
       role="row"
@@ -149,6 +144,7 @@ export function Row<T>({
             role={index === 0 ? 'rowheader' : 'cell'}
             className={join('pk-table-cell', index === 0 && 'pk-table-first')}
             data-align={align}
+            {...wrapMark(column)}
           >
             {index === 0 && onSelect ? (
               <button type="button" className="pk-table-select" aria-pressed={selected} onClick={() => onSelect(row.id)}>

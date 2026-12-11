@@ -21,6 +21,8 @@ pub enum Language {
     Python,
     /// A Go program (extract.go, run with go run)
     Go,
+    /// A Swift script (extract.swift, run with swift; it speaks the extractor protocol itself)
+    Swift,
 }
 
 /// How `init --claude` puts the skill in `.claude/skills`.
@@ -54,13 +56,13 @@ pub struct Init {
     /// With --extractor, set one of its inputs: NAME=VALUE, VALUE being JSON or else a string (for example workflowPath=.github/workflows/release.yml)
     #[arg(long = "input", value_name = "NAME=VALUE", requires = "extractor")]
     pub inputs: Vec<String>,
-    /// Use this existing program as the extractor: a JSON argv array, for example '["ruby","tools/flags.rb"]'
+    /// Use this existing program as the extractor: a JSON argv array, for example '["ruby","tools/flags.rb"]'. Its program, and any path it names in the projection's own directory, become extractor.sources
     #[arg(long, value_name = "ARGV_JSON", requires = "id")]
     pub command: Option<String>,
     /// A built-in renderer name (for example graph, dag, database; projections help authoring lists them), or `custom` to scaffold one
     #[arg(long, value_name = "NAME|custom", requires = "id")]
     pub renderer: Option<String>,
-    /// Scaffold a custom comparator: a starter comparator file (<ID>.comparator.yaml) and its tests
+    /// Scaffold a custom comparator: a starter comparator file (<ID>/comparator.yaml) and its tests
     #[arg(long, value_name = "custom", value_parser = ["custom"], requires = "id")]
     pub comparator: Option<String>,
     /// Where the definition goes
@@ -112,8 +114,8 @@ pub struct Check {
     /// PROJECTIONS_BROWSER_NO_SANDBOX is 1
     #[arg(long)]
     pub browser_no_sandbox: bool,
-    /// Seconds the renderer checks may take on each scenario. Default: 120, and a second more for every ten entities beyond
-    /// 1,000 in the scenario's larger revision (at most 900)
+    /// Seconds the renderer checks may take on each scenario. Default: 60 times the scenario's first render, at least 120
+    /// and at most 900. When it runs out, the checks that finished keep their results and the running one fails
     #[arg(long, value_name = "SECONDS")]
     pub timeout: Option<u64>,
     /// Write or rewrite the snapshots of comparator tests (never their expectations)
@@ -182,6 +184,7 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
             Language::Node => scaffold::Language::Node,
             Language::Python => scaffold::Language::Python,
             Language::Go => scaffold::Language::Go,
+            Language::Swift => scaffold::Language::Swift,
         }))),
         (None, None, None) => None,
     };
@@ -279,20 +282,27 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
         }
     }
     // Adding parts to an existing projection asks for those parts, not the projection.
-    let extended = id
-        .as_deref()
-        .filter(|id| report.updated.iter().any(|path| path.ends_with(&format!("/{id}.json"))));
+    let extended = id.as_deref().filter(|id| {
+        report
+            .updated
+            .iter()
+            .any(|path| path.ends_with(&format!("/{id}/{}", crate::layout::DEFINITION)) || path.ends_with(&format!("/{id}.json")))
+    });
     let prompt = match extended {
         Some(id) => scaffold::parts_prompt(id, report.renderer.as_deref(), args_comparator),
         None => {
             let definition = report.created.first().cloned().unwrap_or_default();
-            // The projection's own directory, when init created files in it.
-            let directory = definition.strip_suffix(".json").map(str::to_owned);
+            // The projection's own directory, when init created files in it other than the definition.
+            let directory = definition
+                .strip_suffix(&format!("/{}", crate::layout::DEFINITION))
+                .or_else(|| definition.strip_suffix(".json"))
+                .map(str::to_owned);
             let scaffold = directory.filter(|directory| {
                 report
                     .created
                     .iter()
                     .chain(&report.renderer)
+                    .filter(|path| **path != definition)
                     .any(|path| path.starts_with(&format!("{directory}/")) || path == directory)
             });
             scaffold::project_prompt(id.as_deref(), scaffold.as_deref(), &definition)

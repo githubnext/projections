@@ -18,6 +18,7 @@ projections-comparator-default = { path = "../default", default-features = false
 serde_json = { version = "1.0", features = ["float_roundtrip"] }
 cel = { version = "0.15.0", default-features = false }
 projections-rules-yaml = { path = "yaml" }
+projections-tokens = { path = "../../tokens" }
 sha2 = "0.10"
 
 [features]

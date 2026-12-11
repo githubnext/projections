@@ -2124,7 +2124,12 @@ test('a corridor attempt the polish budget runs out on tests no more routes and 
     lead: true,
     start: {x: 10 * index, y: 0},
     end: {x: 400, y: 800},
-    route: [{x: 10 * index, y: 0}, {x: 10 * index, y: 400}, {x: 400, y: 400}, {x: 400, y: 800}],
+    route: [
+      {x: 10 * index, y: 0},
+      {x: 10 * index, y: 400},
+      {x: 400, y: 400},
+      {x: 400, y: 800},
+    ],
   }))
   let tested = 0
   let polishing = false

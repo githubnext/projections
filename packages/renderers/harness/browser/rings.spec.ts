@@ -148,8 +148,11 @@ test('the rings check waits for a selection pulse that starts after its first fr
     }, id)
     expect(failures, id).toEqual([])
     const pulse = await page.evaluate(itemId => {
-      const unit = document.querySelector(`[data-entity-id="${itemId}"]`)!
-      return {started: unit.hasAttribute('data-projections-pulse'), running: unit.getAnimations().map(animation => animation.playState)}
+      const unit = document.querySelector(`[data-entity-id="${itemId}"]`)
+      return {
+        started: unit?.hasAttribute('data-projections-pulse'),
+        running: unit?.getAnimations().map(animation => animation.playState),
+      }
     }, id)
     expect(pulse, id).toEqual({started: true, running: []})
   }

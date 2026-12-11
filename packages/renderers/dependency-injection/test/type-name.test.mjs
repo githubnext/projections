@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {buildDiModel, effectTagNames} from '../node_modules/.cache/test/model.js'
+import {buildDiModel} from '../node_modules/.cache/test/model.js'
+import {effectTagNames} from '../node_modules/.cache/test/effect-tags.js'
 import {diComposition} from '../node_modules/.cache/test/union.js'
 import {compared} from './engine.mjs'
 import {shortTypeName} from '../node_modules/.cache/test/type-name.js'
@@ -95,7 +96,15 @@ test('anonymous Effect service cards show readable names from their tags', () =>
 })
 
 test('Effect tags that would read the same keep the leading parts that tell them apart', () => {
-  const names = effectTagNames(['billing/Cache', 'search/Cache', 'app/a/Store', 'app/b/Store', 'Clock', 'time/Clock', 'adobe-mcp/BridgeHealth'])
+  const names = effectTagNames([
+    'billing/Cache',
+    'search/Cache',
+    'app/a/Store',
+    'app/b/Store',
+    'Clock',
+    'time/Clock',
+    'adobe-mcp/BridgeHealth',
+  ])
   assert.equal(names.get('billing/Cache'), 'billing/Cache')
   assert.equal(names.get('search/Cache'), 'search/Cache')
   assert.equal(names.get('app/a/Store'), 'a/Store')
@@ -121,11 +130,7 @@ const effectExtraction = entities => ({
 
 test("anonymous Effect services whose tags end the same show their tags' prefixes; a lone one keeps its short name", () => {
   const model = buildDiModel({
-    entities: [
-      effectService('billing', 'billing/Cache'),
-      effectService('search', 'search/Cache'),
-      effectService('clock', 'time/Clock'),
-    ],
+    entities: [effectService('billing', 'billing/Cache'), effectService('search', 'search/Cache'), effectService('clock', 'time/Clock')],
     relationships: [],
   })
   const names = Object.fromEntries(model.units.map(unit => [unit.id, unit.implementation]))

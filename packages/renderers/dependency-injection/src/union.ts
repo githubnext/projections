@@ -7,7 +7,8 @@ import {layoutDiGroups} from './group-layout.js'
 import {layoutDiModel, type DiPosition} from './layout.js'
 import {foldId, foldModules, unitModule, type DiFold} from './modules.js'
 import {folded, foldLinksDown, foldUnit, keepOpened, registrationsOf} from './union-folds.js'
-import {anonymousEffectTags, buildDiModel, effectTagNames, type DiLink, type DiModel, type DiUnit} from './model.js'
+import {anonymousEffectTags, effectTagNames} from './effect-tags.js'
+import {buildDiModel, type DiLink, type DiModel, type DiUnit} from './model.js'
 import {diMetrics} from './geometry.js'
 
 /** What a unit shows of its own parts. The note is left out: it can depend on which other cards a revision has. */

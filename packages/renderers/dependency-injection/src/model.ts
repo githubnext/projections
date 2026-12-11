@@ -11,40 +11,7 @@ import {
   text,
   typeOf,
 } from './composition.js'
-
-/** The tag of an anonymous Effect service, which names it in place of its type (`__type`, `__object`). */
-function anonymousEffectTag(entity: Entity | undefined): string | undefined {
-  const type = typeOf(entity)
-  if (entity?.kind !== 'service' || entity.data?.tokenKind !== 'effect-tag' || (type !== '__type' && type !== '__object')) return undefined
-  return text(entity.data.token)
-}
-
-/** The tags of the anonymous Effect services among `entities`. */
-export function anonymousEffectTags(entities: Iterable<Entity>): string[] {
-  return [...entities].flatMap(entity => anonymousEffectTag(entity) ?? [])
-}
-
-/**
- * How anonymous Effect services read, by tag: each tag's last part, as cards do for named types (`billing/Cache` reads
- * `Cache`), unless another of `tags` ends the same. Then it keeps as many leading parts as it takes to read differently
- * (`billing/Cache` and `search/Cache`), or the whole tag when that never does.
- */
-export function effectTagNames(tags: Iterable<string>): Map<string, string> {
-  const split = new Map([...new Set(tags)].map(tag => [tag, tag.split('/').filter(Boolean)]))
-  const ending = (parts: readonly string[], count: number) => parts.slice(-count).join('/')
-  const names = new Map<string, string>()
-  for (const [tag, parts] of split) {
-    if (parts.length === 0) {
-      names.set(tag, tag)
-      continue
-    }
-    const others = [...split].filter(([other]) => other !== tag).map(([, otherParts]) => otherParts)
-    let count = 1
-    while (count < parts.length && others.some(other => ending(other, count) === ending(parts, count))) count++
-    names.set(tag, ending(parts, count))
-  }
-  return names
-}
+import {anonymousEffectTag, anonymousEffectTags, effectTagNames} from './effect-tags.js'
 
 /** A service's shown type: an anonymous Effect service's name from `tagNames`, otherwise its type's short name. */
 function shownType(entity: Entity | undefined, fallback: string, tagNames: ReadonlyMap<string, string>): string {

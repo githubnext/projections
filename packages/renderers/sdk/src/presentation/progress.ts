@@ -1,3 +1,4 @@
+import {emphasisEase, smoothstepCoefficient} from '../constants.js'
 // Progress through a presentation: clamping, easing, change emphasis and the phases of a step.
 export {stepPhases} from '../constants.js'
 
@@ -13,7 +14,7 @@ export function unit(value: number): number {
 
 function smooth(value: number): number {
   const t = unit(value)
-  return t * t * (3 - 2 * t)
+  return t * t * (smoothstepCoefficient - 2 * t)
 }
 
 /**
@@ -25,7 +26,7 @@ function smooth(value: number): number {
  */
 export function diffEmphasis(progress: number): number {
   const t = unit(progress)
-  return Math.min(smooth(t / 0.1), smooth((1 - t) / 0.1))
+  return Math.min(smooth(t / emphasisEase), smooth((1 - t) / emphasisEase))
 }
 
 /** Progress through one phase of a step (see `stepPhases`), eased. */

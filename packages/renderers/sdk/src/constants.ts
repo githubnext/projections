@@ -213,3 +213,114 @@ export const windowMiddle = 0.5
 
 /** How far apart, in CSS px, two anchors' edges may be and still be the same anchor: half a pixel. */
 export const anchorTolerance = 0.5
+
+// client.ts
+
+/** Sizes a renderer reports are rounded to hundredths of a pixel, and an aspect ratio to thousandths. */
+export const reportPrecision = 100
+export const aspectPrecision = 1000
+/** How long `afterPaint` waits for a frame before it acknowledges anyway, in milliseconds: a hidden frame paints none. */
+export const paintFallbackMs = 200
+
+// embed.ts, icons.ts
+
+/** Random bytes in an embed's message token. */
+export const tokenBytes = 24
+/** Hexadecimal, as a byte or character code is written in a token or a data URL. */
+export const hexRadix = 16
+
+// icons.ts
+
+/** The badges' box, in its own units: 24 square, its disc's centre at (12, 12). */
+export const badgeBox = 24
+/** The one arrow, pointing right: a shaft 9 long and a head whose legs reach 3.5 back and out. */
+export const arrowRight: readonly (readonly (readonly [number, number])[])[] = [
+  [
+    [7.5, 12],
+    [16.5, 12],
+  ],
+  [
+    [13, 8.5],
+    [16.5, 12],
+    [13, 15.5],
+  ],
+]
+/** Quarter turns clockwise that point the right-pointing arrow up. */
+export const upwardTurns = 3
+
+// interactions/anchors.ts, interactions/connect.ts
+
+/** Milliseconds in a second, for a rate per second. */
+export const msPerSecond = 1000
+/** How long a measurement waits for an animation frame before it measures anyway, in milliseconds. */
+export const measureFallbackMs = 150
+
+// interactions/badges.ts
+
+/** How much of a badge hangs outside its item's corner, as a share of its size. */
+export const badgeOverhang = 0.3
+/** Base 36, and the characters of a random overlay scope ID taken after `0.`. */
+export const scopeIdRadix = 36
+export const scopeIdLength = 8
+
+// interactions/names.ts, interactions/scroll.ts
+
+/** Text nodes read for an element's name, and the longest name, past which it is cut with an ellipsis. */
+export const nameParts = 40
+export const nameLength = 80
+/** The longest path key a scroll position is remembered by. */
+export const scrollKeyLength = 256
+
+// kind-nouns.ts
+
+/** The fewest letters a word ending in `-ed`, or in `-able`, `-ible`, `-ous` or `-less`, needs to read as an adjective. */
+export const adjectiveLength = {ed: 4, suffix: 5}
+/** The fewest letters a plural ending in `-ies` needs to be made singular in `-y` (`ties` stays). */
+export const iesPluralLength = 4
+/** Letters of the endings a plural trades: `-is` (`analysis` → `analyses`), `-ies` and `-es`. */
+export const endingLength = {is: 2, ies: 3, es: 2}
+
+// presentation/progress.ts
+
+/** The share of a comparison's progress over which emphasis eases up at its start and down at its end. */
+export const emphasisEase = 0.1
+/** Smoothstep's cubic, 3t² − 2t³: its leading coefficient. */
+export const smoothstepCoefficient = 3
+
+// protocol
+
+/**
+ * The protocol's own lengths and counts: a control's description, a choice's or a control message's value, a range's
+ * unit, the kinds a definition presents, the `accepts` entries, a manifest's title and `handles`, and a label.
+ */
+export const protocolLimits = {
+  description: 300,
+  choiceValue: 64,
+  unit: 16,
+  controlValue: 64,
+  kinds: 64,
+  accepts: 32,
+  title: 200,
+  handles: 100,
+  label: 80,
+}
+
+// schedule.ts
+
+/** A schedule's length is rounded to millionths, and its step times to billionths, so float noise never moves them. */
+export const lengthPrecision = 1e6
+export const timePrecision = 1e9
+
+// tokens.ts
+
+/** The chart colors the theme has: `chart-1` to `chart-16`. */
+export const chartColors = 16
+
+// vite.ts
+
+/** How long a written file must stay unchanged, and how often the watcher polls, before a rebuild, in milliseconds. */
+export const watchSettleMs = 10
+/** HTTP's Forbidden status. */
+export const httpForbidden = 403
+/** Build warnings shown at once. */
+export const shownWarnings = 20

@@ -18,6 +18,7 @@ import {
 } from './entities.js'
 import {createPulse} from './pulse.js'
 import {applyScroll, reveal, scrollKey, scrollTarget, type AppliedScrolls} from './scroll.js'
+import {measureFallbackMs} from '../constants.js'
 
 /** How `connectInteractions` finds entities and reports badge selections. */
 export interface InteractionOptions {
@@ -168,7 +169,7 @@ export function connectInteractions(client: RendererClient, root: HTMLElement, o
     timer = view.setTimeout(() => {
       view.cancelAnimationFrame(frame)
       measure()
-    }, 150)
+    }, measureFallbackMs)
   }
 
   const onPointerOver = (event: PointerEvent) => reportHover(entityOf(event.target))

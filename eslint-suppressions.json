@@ -4121,21 +4121,6 @@
       "count": 1
     }
   },
-  "packages/renderers/sdk/src/client.ts": {
-    "constants/no-bare-numbers": {
-      "count": 5
-    }
-  },
-  "packages/renderers/sdk/src/client/scope.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
-  "packages/renderers/sdk/src/embed.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
   "packages/renderers/sdk/src/generated.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
@@ -4147,48 +4132,21 @@
   "packages/renderers/sdk/src/icons.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 13
-    }
-  },
-  "packages/renderers/sdk/src/interactions/anchors.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/renderers/sdk/src/interactions/badges.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 6
     }
   },
   "packages/renderers/sdk/src/interactions/connect.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
-  "packages/renderers/sdk/src/interactions/names.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
-  "packages/renderers/sdk/src/interactions/scroll.ts": {
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },
   "packages/renderers/sdk/src/kind-nouns.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 6
     }
   },
   "packages/renderers/sdk/src/presentation/context.ts": {
@@ -4204,11 +4162,6 @@
   "packages/renderers/sdk/src/presentation/frame.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    }
-  },
-  "packages/renderers/sdk/src/presentation/progress.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/renderers/sdk/src/presentation/structure.ts": {
@@ -4234,14 +4187,6 @@
   "packages/renderers/sdk/src/protocol/controls/declaration.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
-  "packages/renderers/sdk/src/protocol/controls/message.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/sdk/src/protocol/host-messages.ts": {
@@ -4251,9 +4196,6 @@
   },
   "packages/renderers/sdk/src/protocol/init-fields.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    },
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },
@@ -4265,9 +4207,6 @@
   "packages/renderers/sdk/src/protocol/manifest.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 6
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/renderers/sdk/src/protocol/renderer-messages.ts": {
@@ -4293,9 +4232,6 @@
   "packages/renderers/sdk/src/protocol/validation.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/sdk/src/quantities.ts": {
@@ -4315,9 +4251,6 @@
   },
   "packages/renderers/sdk/src/schedule.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    },
-    "constants/no-bare-numbers": {
       "count": 5
     }
   },
@@ -4344,16 +4277,10 @@
   "packages/renderers/sdk/src/tokens.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 3
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/renderers/sdk/src/vite.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
-    "constants/no-bare-numbers": {
       "count": 4
     }
   },

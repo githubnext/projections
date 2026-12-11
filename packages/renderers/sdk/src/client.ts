@@ -29,7 +29,7 @@ import {documentRequests} from './client/documents.js'
 import {fittingDetails} from './client/details.js'
 import {fittingIds} from './client/scope.js'
 import {afterFrames, paintAcknowledgements, resizesAcknowledged} from './client/painted-size.js'
-import {bundledFontsTimeoutMs} from './constants.js'
+import {bundledFontsTimeoutMs, aspectPrecision, paintFallbackMs, reportPrecision} from './constants.js'
 
 export type {RendererHandlers} from './client/host-messages.js'
 export {embedRenderer} from './embed.js'
@@ -250,7 +250,7 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
   }
   view.addEventListener('message', listener)
   const observers = new Set<ResizeObserver>()
-  const round = (value: number) => Math.round(value * 100) / 100
+  const round = (value: number) => Math.round(value * reportPrecision) / reportPrecision
   const clamp = (value: number) => Math.min(rendererLimits.maxHeight, Math.max(0, Math.ceil(value)))
   const acknowledgements = paintAcknowledgements(view, {
     post,
@@ -293,7 +293,10 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
     aspect: ratio =>
       post({
         type: 'aspect',
-        ratio: Math.min(rendererLimits.aspect.max, Math.max(rendererLimits.aspect.min, Math.round(ratio * 1000) / 1000)),
+        ratio: Math.min(
+          rendererLimits.aspect.max,
+          Math.max(rendererLimits.aspect.min, Math.round(ratio * aspectPrecision) / aspectPrecision),
+        ),
       }),
     steps: (ends, slots) =>
       post({
@@ -441,7 +444,7 @@ export function applyEnvironment(environment: RendererEnvironment, element: HTML
  * Browsers pause animation frames in hidden or offscreen cross-origin frames,
  * where nothing is painted; a short timer then acknowledges instead.
  */
-export function afterPaint(callback: () => void, view: Window = globalThis.window, fallbackMs = 200): () => void {
+export function afterPaint(callback: () => void, view: Window = globalThis.window, fallbackMs = paintFallbackMs): () => void {
   let second = 0
   let done = false
   const first = view.requestAnimationFrame(() => {

@@ -58,6 +58,7 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
       'Cards share one width from both revisions, so at After @rspack/plugin-react-refresh wraps its name at a different dot than After alone draws it.',
   },
   'dependency-injection/forwarded-headers': {'wrap-before-cut': diFixedCards},
+  'dependency-injection/keyed-generic': {'wrap-before-cut': diFixedCards},
   'dependency-injection/long-names': {'wrap-before-cut': diFixedCards},
   ...Object.fromEntries(
     ['opensource-tree', 'sample-app', 'sample-app-lines', 'settings-map', 'snapshot'].map(id => [

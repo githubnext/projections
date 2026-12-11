@@ -2,35 +2,34 @@
 import type {TextCut} from '../../types.js'
 import {describe, visible} from '../paint.js'
 import {textNodes} from '../text-breaks.js'
-import {drawnScale} from '../text-geometry.js'
 import {overflowSlack, titleLines} from '../../constants.js'
 import {breakOpportunities, couldWrap, cutMark, densityCut, oneLine} from './shared.js'
 
-/**
- * The width the first `length` characters of `element`'s text take on its line, in its layout's CSS px: a range's box is
- * drawn scaled with any transform (a stage zoom), so it is divided by the element's `drawnScale`.
- */
-function prefixWidth(element: HTMLElement, length: number, range: Range): number {
-  return drawnPrefixWidth(element, length, range) / drawnScale(element)
-}
+let measuring: CanvasRenderingContext2D | null | undefined
 
-/** The width the first `length` characters of `element`'s text are drawn, in the page's px. */
-function drawnPrefixWidth(element: Element, length: number, range: Range): number {
+/** `style`'s font as a canvas takes it: only the parts its `font` accepts, since one it doesn't drops the whole value. */
+const canvasFont = (style: CSSStyleDeclaration) => `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+
+/**
+ * The width the first `length` characters of `element`'s text take on one line, in its layout's CSS px: each text node
+ * measured in its own font off the page. A range over the text won't do: WebKit draws a range over text cut with an
+ * ellipsis only up to the ellipsis, so a first word wider than the box would read as fitting it, and a range is drawn
+ * scaled with any transform (a stage zoom).
+ */
+function prefixWidth(element: Element, length: number): number {
+  measuring ??= document.createElement('canvas').getContext('2d')
+  if (!measuring) return 0
   let left = length
-  const nodes = textNodes(element)
-  const first = nodes[0]
-  if (!first) return 0
-  range.setStart(first, 0)
-  for (const node of nodes) {
-    if (left <= node.data.length) {
-      range.setEnd(node, left)
-      return range.getBoundingClientRect().width
-    }
-    left -= node.data.length
+  let width = 0
+  for (const node of textNodes(element)) {
+    if (left <= 0) break
+    const part = node.data.slice(0, left)
+    left -= part.length
+    const style = getComputedStyle(node.parentElement ?? element)
+    measuring.font = canvasFont(style)
+    width += measuring.measureText(part).width + (Number.parseFloat(style.letterSpacing) || 0) * part.length
   }
-  const last = nodes.at(-1) ?? first
-  range.setEnd(last, last.data.length)
-  return range.getBoundingClientRect().width
+  return width
 }
 
 /**
@@ -39,7 +38,6 @@ function drawnPrefixWidth(element: Element, length: number, range: Range): numbe
  */
 export function htmlCuts(root: Element): TextCut[] {
   const found: TextCut[] = []
-  const range = document.createRange()
   for (const element of root.querySelectorAll<HTMLElement>('*')) {
     if (element.closest('svg')) continue
     const style = getComputedStyle(element)
@@ -51,7 +49,7 @@ export function htmlCuts(root: Element): TextCut[] {
       .join('')
     const room = element.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
     const first = breakOpportunities(text)[0]
-    if (first === undefined || prefixWidth(element, first, range) > room + overflowSlack || densityCut(element, text)) continue
+    if (first === undefined || prefixWidth(element, first) > room + overflowSlack || densityCut(element, text)) continue
     found.push({element: describe(element.closest('[data-entity-id]') ?? element), text: text.trim(), lines: 1})
   }
   return found

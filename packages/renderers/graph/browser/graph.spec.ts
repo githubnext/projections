@@ -318,10 +318,13 @@ test('16 reports removed together fold into one card that presents them to the h
 })
 
 test('a label cut short carries its whole text, the text its font was chosen by', async ({page}) => {
-  // Jellyfin's scheduled tasks: a name in words that ends in code is monospace; one all in words is sans.
+  // Jellyfin's scheduled tasks: a name in words that ends in code is monospace; one all in words is sans. Each is longer
+  // than a card's `titleLines` hold, so it wraps and then is cut, keeping its end (`cutKeepingEnd`).
   const tasks = {
-    'task:TmdbRefreshUpcomingEpisodes': 'Refresh upcoming and missing episodes (The MovieDb)',
-    'task:RefreshMediaLibrary': 'Refresh the media library and every collection in it, then its people',
+    'task:TmdbRefreshUpcomingEpisodes':
+      'Refresh upcoming and missing episodes of every series in every library, then their images and people (The MovieDb)',
+    'task:RefreshMediaLibrary':
+      'Refresh the media library and every collection in it, then its people, their images and the chapters of every video',
   }
   const extraction: Extraction = {
     protocolVersion: 0,
@@ -333,6 +336,6 @@ test('a label cut short carries its whole text, the text its font was chosen by'
   for (const [id, label] of Object.entries(tasks)) {
     const text = renderer.frame.locator(`.graph-node[data-entity-id="${id}"] text.node-label`)
     await expect(text).toHaveAttribute('data-projections-whole-text', label)
-    expect(await text.textContent()).toMatch(/…$/u)
+    expect(await text.textContent()).toContain('…')
   }
 })

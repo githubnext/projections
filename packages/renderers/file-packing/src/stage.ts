@@ -1,6 +1,6 @@
 import {useLayoutEffect, useState, type RefObject} from 'react'
 import {useFrameFill} from '@githubnext/projections-renderer-kit/react'
-import {minimum, preferredAspect} from './constants.js'
+import {minimum, preferredAspect, defaultLabelPx, leastFit, squareBelow} from './constants.js'
 
 /**
  * The stage's inner size, inside its padding (the kit's stage padding, `pk-stage`), measured before paint and on
@@ -21,7 +21,7 @@ export function useStageSize(stage: RefObject<HTMLDivElement | null>) {
       const room = {width: element.clientWidth - padding.inline, height: element.clientHeight - padding.block}
       const width = Math.max(minimum.width, room.width)
       const height = Math.max(minimum.height, room.height)
-      const fit = Math.max(0.05, Math.min(1, room.width / width, room.height / height))
+      const fit = Math.max(leastFit, Math.min(1, room.width / width, room.height / height))
       const chrome = element.ownerDocument.documentElement.clientHeight - element.clientHeight
       setSize(previous =>
         previous?.width === width &&
@@ -40,7 +40,8 @@ export function useStageSize(stage: RefObject<HTMLDivElement | null>) {
     return () => observer.disconnect()
   }, [stage])
   useFrameFill(
-    size && Math.round(size.chrome + Math.max(minimum.height, size.width * (size.width < 600 ? 1 : preferredAspect)) + size.padding),
+    size &&
+      Math.round(size.chrome + Math.max(minimum.height, size.width * (size.width < squareBelow ? 1 : preferredAspect)) + size.padding),
   )
   return size
 }
@@ -49,9 +50,9 @@ export function useStageSize(stage: RefObject<HTMLDivElement | null>) {
 export function useLabelSize(): number {
   // Read once, as the stage mounts: the host's theme is applied by then.
   const [size] = useState(() => {
-    if (typeof document === 'undefined') return 12
+    if (typeof document === 'undefined') return defaultLabelPx
     const value = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--projections-font-size-xs'))
-    return Number.isFinite(value) && value > 0 ? value : 12
+    return Number.isFinite(value) && value > 0 ? value : defaultLabelPx
   })
   return size
 }

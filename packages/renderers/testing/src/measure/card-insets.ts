@@ -1,6 +1,6 @@
 // How far a kit card's content sits from its top and bottom edges (probe call `cardInsets`).
 import type {CardInsets} from '../types.js'
-import {cardInsetSteps, uniformLineSlack} from '../constants.js'
+import {cardInsetSteps, lineEdgeReach, uniformLineSlack} from '../constants.js'
 import {colorAlpha, describe, visible, visuallyHidden} from './paint.js'
 
 /** The kit's cards (`EntityCard`): flex columns, so each child keeps its own margins and the children stack in order. */
@@ -10,6 +10,12 @@ const cardSelector = '.pk-entity-card'
  * ruled off below the body, so the body's inset is measured down to the band, not to the card's edge.
  */
 const footSelector = ':scope > .pk-entity-card-foot'
+/**
+ * The kit's change status, marked `data-change-footer`: a card footer's band, and the room a row reserves for its own
+ * status in the card's body (`ChangeStatus`, `ChangeGlyph`), drawn or not. An unchanged row's status draws nothing, but
+ * its room is the row's, as the card's own band is the card's (`bodyEnd`): where it wraps onto a line of its own after
+ * the row's text, it is still what ends the row, not blank at the card's foot.
+ */
 const bandSelector = '[data-change-footer]'
 
 const px = (value: string) => Number.parseFloat(value) || 0
@@ -26,6 +32,12 @@ function blockOf(element: Element): Element {
     if (!getComputedStyle(owner).display.startsWith('inline')) return owner
   }
   return element
+}
+
+/** Whether an element trims its text box to its text (`text-box`, as the kit's `pk-label` trims to the capitals). */
+function trimsText(style: CSSStyleDeclaration): boolean {
+  const trim = style.getPropertyValue('text-box-trim')
+  return trim !== '' && trim !== 'none'
 }
 
 /**
@@ -54,30 +66,59 @@ function lineOwner(element: Element): Element {
 }
 
 /**
- * The line box a fragment of text sits in. Where its block's lines are all its line height (its content box a whole
- * number of them), the line is read from the block: the fragment's middle says which, as a glyph's box sits where its
- * font's metrics put it, not centred in its line. Elsewhere (lines of mixed heights, or `line-height: normal`), the
- * fragment's box grown to its line's height, the same either side.
+ * The top and bottom of the box a block lays its lines out in, in the viewport: inside its borders and padding (`scale`
+ * times them), or, for a block that trims its text box (a `pk-label`), inside its borders alone, as it pads its trimmed
+ * text back to its line height and its padding is its lines' own.
+ */
+function lineEdges(element: Element, scale: number): Extent {
+  const box = element.getBoundingClientRect()
+  const style = getComputedStyle(element)
+  const padding = trimsText(style) ? [0, 0] : [px(style.paddingTop), px(style.paddingBottom)]
+  return {
+    top: box.top + (px(style.borderTopWidth) + (padding[0] ?? 0)) * scale,
+    bottom: box.bottom - (px(style.borderBottomWidth) + (padding[1] ?? 0)) * scale,
+  }
+}
+
+/** Whether `value` lies from `low` to `high`, give or take `uniformLineSlack`. */
+const within = (value: number, low: number, high: number) => value >= low - uniformLineSlack && value <= high + uniformLineSlack
+
+/**
+ * The line box a fragment of text sits in, in its block (`lineOwner`), whose lines are `lineHeight` tall.
+ *
+ * Where the block's lines are all its line height (the box it lays them out in, `lineEdges`, a whole number of them),
+ * the line is read from the block: the fragment's middle says which, as a glyph's box sits where its font's metrics put
+ * it, not centred in its line.
+ *
+ * Elsewhere (lines of mixed heights, as code set in a monospace face whose ascent is taller than its descent in
+ * proportion to the words' makes them, or `line-height: normal`), a first or last line ends at the block's edge: a line
+ * box reaches past its runs by less than a line height (by its half-leading, or as far as a taller run on it reaches),
+ * and a run reaches past a trimmed line (a label's) by no more than its own height, so where the block's edge lies
+ * between a line height above the fragment's top and its bottom, or between its top and a line height below its
+ * bottom, the fragment is on that line, and the edge is the line's if it is within half a line height (`lineEdgeReach`)
+ * of where the line's box would end grown about the fragment: a block held taller than its line (a `min-height`) keeps
+ * its blank foot. Anywhere else, the fragment's box grown to its line's height, the same either side.
  */
 function lineBox(rect: DOMRect, owner: Element, scale: number): Extent {
   const style = getComputedStyle(owner)
   const lineHeight = style.lineHeight === 'normal' ? rect.height : px(style.lineHeight) * scale
-  const box = owner.getBoundingClientRect()
-  const contentTop = box.top + (px(style.borderTopWidth) + px(style.paddingTop)) * scale
-  const contentHeight =
-    box.height - (px(style.borderTopWidth) + px(style.paddingTop) + px(style.borderBottomWidth) + px(style.paddingBottom)) * scale
-  const lines = Math.round(contentHeight / lineHeight)
-  if (style.lineHeight !== 'normal' && lines >= 1 && Math.abs(contentHeight - lines * lineHeight) <= uniformLineSlack * scale) {
-    const index = Math.min(lines - 1, Math.max(0, Math.floor((rect.top + rect.height / 2 - contentTop) / lineHeight)))
-    return {top: contentTop + index * lineHeight, bottom: contentTop + (index + 1) * lineHeight}
+  const block = lineEdges(owner, scale)
+  const height = block.bottom - block.top
+  const lines = Math.round(height / lineHeight)
+  if (style.lineHeight !== 'normal' && lines >= 1 && Math.abs(height - lines * lineHeight) <= uniformLineSlack * scale) {
+    const index = Math.min(lines - 1, Math.max(0, Math.floor((rect.top + rect.height / 2 - block.top) / lineHeight)))
+    return {top: block.top + index * lineHeight, bottom: block.top + (index + 1) * lineHeight}
   }
   const leading = (lineHeight - rect.height) / 2
-  return {top: rect.top - leading, bottom: rect.bottom + leading}
+  const grown = {top: rect.top - leading, bottom: rect.bottom + leading}
+  const reach = lineHeight * lineEdgeReach
+  const top = within(block.top, rect.top - lineHeight, rect.bottom) && Math.abs(block.top - grown.top) <= reach
+  const bottom = within(block.bottom, rect.top, rect.bottom + lineHeight) && Math.abs(block.bottom - grown.bottom) <= reach
+  return {top: top ? block.top : grown.top, bottom: bottom ? block.bottom : grown.bottom}
 }
 
 /**
- * The line boxes of a card's visible text, outside its status footer (`foot`): each run's content area grown to its
- * line's height (`scale` times it).
+ * The line boxes of a card's visible text, outside its status footer (`foot`): each run's line box (`lineBox`).
  */
 function lineBoxes(card: Element, scale: number, foot: Element | null): Extent[] {
   const boxes: Extent[] = []
@@ -89,8 +130,9 @@ function lineBoxes(card: Element, scale: number, foot: Element | null): Extent[]
     if (visuallyHidden(parent, style)) continue
     const range = document.createRange()
     range.selectNodeContents(node)
+    const owner = lineOwner(parent)
     for (const rect of range.getClientRects()) {
-      if (rect.height) boxes.push(lineBox(rect, lineOwner(parent), scale))
+      if (rect.height) boxes.push(lineBox(rect, owner, scale))
     }
   }
   return boxes
@@ -126,12 +168,15 @@ function paintedExtents(element: Element): Extent[] {
 
 /**
  * The extents a card's descendants paint (`paintedExtents`), outside any drawing and its status footer (`foot`): chips,
- * tints, rules, icons.
+ * tints, rules, icons; and the room a row reserves for its status (`bandSelector`), whole, whether it shows one.
  */
 function paintedBoxes(card: Element, foot: Element | null): Extent[] {
   return [...card.querySelectorAll('*')].flatMap(element => {
     if (element.parentElement?.closest('svg') || !visible(element) || foot?.contains(element)) return []
-    return visuallyHidden(element, getComputedStyle(element)) ? [] : paintedExtents(element)
+    if (visuallyHidden(element, getComputedStyle(element))) return []
+    if (!element.matches(bandSelector)) return paintedExtents(element)
+    const {top, bottom, height} = element.getBoundingClientRect()
+    return height ? [{top, bottom}] : []
   })
 }
 

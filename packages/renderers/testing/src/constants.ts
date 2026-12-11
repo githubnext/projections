@@ -29,8 +29,19 @@ export const coveredQuoted = 40
 export const cardInsetSlack = 2
 /** Steps per CSS px `cardInsets` rounds its insets to: tenths of a pixel. */
 export const cardInsetSteps = 10
-/** CSS px a block's content height may be off a whole number of its lines and still count as lines of one height. */
+/**
+ * CSS px a block's content height may be off a whole number of its lines and still count as lines of one height, and a
+ * block's edge may be off the place its first or last line could be and still be taken as that line's (`cardInsets`):
+ * the layout rounds text boxes and block edges to its own units.
+ */
 export const uniformLineSlack = 0.5
+/**
+ * The furthest a block's edge may be from where a first or last line's box would end, grown about its text, and still be
+ * taken as that line's edge (`cardInsets`), as a fraction of the line height: far enough for text set off its line's
+ * middle by its face's metrics, not so far that a block held taller than its line (a `min-height`) has its blank foot
+ * taken as its line's.
+ */
+export const lineEdgeReach = 0.5
 
 // measure/frames/merged.ts
 

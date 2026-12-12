@@ -2708,6 +2708,29 @@ hasIcon(row: { after?: Entity | undefined; before?: Entity | undefined }, icon?:
 
 Whether a row shows an icon in either revision, so its kind line keeps room for one at every progress.
 
+### `HeldScale`
+
+```ts
+interface HeldScale
+```
+
+A drawn scale a stage keeps across a change of its content (`StageZoomOptions.hold`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `below` | `below?: boolean` | Whether a scale below the new content's fit is kept too, rather than raised to it. |
+| `key` | `key: unknown` | What the scale is held for: a new key holds it again, once. |
+| `scale` | `scale: number` | The drawn scale to keep, CSS px per content unit. |
+
+### `heldZoom`
+
+```ts
+heldZoom(value: number, fit: number, below?: boolean): number
+```
+
+The zoom that draws a held scale (`value`, a multiple of `fit`): within the zoom range (`clampZoom`), except that
+one held `below` the fit stays there, so the cards keep their size when the content shrinks below the view.
+
 ### `humanizeKind`
 
 ```ts
@@ -4700,7 +4723,7 @@ Where `useStageZoom` opens the view; by default fitted, or at the text floor whe
 | Member | Signature | Description |
 |---|---|---|
 | `floor` | `floor?: number` | The scale at which the smallest text reaches `openingFloorPx` (see `useOpeningFloor`): content whose fit is smaller opens at it instead and scrolls. Measure it over everything the stage frames (both endpoints of a transition), so it never changes while scrubbing. |
-| `hold` | `hold?: { key: unknown; scale: number }` | A drawn scale (CSS px per content unit) to keep: whenever `key` changes, the zoom becomes the multiple of the fit that draws at `scale` (within the zoom range), as though the person had zoomed there, so a view that changes its content's size, and with it the fit, keeps its zoom. |
+| `hold` | `hold?: HeldScale` | A drawn scale (CSS px per content unit) to keep: whenever `key` changes, the zoom becomes the multiple of the fit that draws at `scale` (within the zoom range), as though the person had zoomed there, so a view that changes its content's size, and with it the fit, keeps its zoom. `below` keeps a scale below the new fit too (see `heldZoom`). |
 | `opening` | `opening?: { centred?: boolean; start: ScrollStart; zoom: number }` | An opening view chosen by the caller instead, for example on a focus (see `RendererFocus`): its zoom multiple of the fit (clamped to the zoom range) and where it starts. Like the default, it holds until the person zooms or pans. `centred`: the start already keeps clear of a stage cover (centring a focus in the room the cover leaves, say), so it isn't moved clear of one as a reading start is. |
 | `start` | `start?: ScrollStart` | Where content that overflows the opening view starts (default the top left; see `ScrollStart`). |
 

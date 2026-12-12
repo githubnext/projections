@@ -21,7 +21,9 @@ export function maxZoom(fit: number): number {
 
 /** A drawn scale a stage keeps across a change of its content (`StageZoomOptions.hold`). */
 export interface HeldScale {
+  /** What the scale is held for: a new key holds it again, once. */
   key: unknown
+  /** The drawn scale to keep, CSS px per content unit. */
   scale: number
   /** Whether a scale below the new content's fit is kept too, rather than raised to it. */
   below?: boolean

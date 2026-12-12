@@ -44,7 +44,8 @@ const holdsLongWord = (text: string) => textSegments(text).some(segment => segme
  */
 function wholeMembers(texts: readonly string[], cuts: Map<string, Cut>): Map<string, Cut> {
   if (!texts.some(holdsLongWord)) return cuts
-  const sorted = texts.toSorted()
+  // Each text once: a repeated member's nearest is another text, never itself.
+  const sorted = [...new Set(texts)].toSorted()
   sorted.forEach((text, index) => {
     const [previous, next] = [sorted[index - 1], sorted[index + 1]]
     const nearest = sharedStart(text, previous ?? '') >= sharedStart(text, next ?? '') ? previous : next

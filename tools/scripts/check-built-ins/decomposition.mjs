@@ -1,6 +1,6 @@
 // The four checks of one decomposed built-in (see ../check-built-ins.mjs): a public library, an entry that uses only
 // public API, an extension conformance test and an Extending section in its README.
-import {goImports, parent, scriptImports} from './sources.mjs'
+import {goImports, goPackage, scriptImports} from './sources.mjs'
 import {entryProblems} from './entry.mjs'
 import {extendingHeading, goImportPath, libraryKind, libraryProblems, registryFile} from './library.mjs'
 
@@ -22,14 +22,19 @@ export function conformanceProblems(repo, declaration) {
   }
   const usesLibrary = declaration.library.some(library => {
     const kind = libraryKind(repo, library)
-    if (kind === 'go') return parent(file) === library || goImports(source).includes(goImportPath(repo, library) ?? '')
+    // An external test package, as an extension is: one inside the library could use what it doesn't export.
+    if (kind === 'go') return goPackage(source)?.endsWith('_test') && goImports(source).includes(goImportPath(repo, library) ?? '')
     if (kind === 'rust') {
       const name = /^name\s*=\s*"([^"]+)"/mu.exec(repo.read(`${library}/Cargo.toml`) ?? '')?.[1] ?? ''
       return source.includes(name.replaceAll('-', '_'))
     }
     return scriptImports(source).includes(library)
   })
-  if (!usesLibrary) problems.push(`${file} doesn't use the built-in's library, as an extension would`)
+  if (!usesLibrary) {
+    problems.push(
+      `${file} doesn't use the built-in's library as an extension would: import it, from an external test package (package <name>_test) for Go`,
+    )
+  }
   return problems
 }
 

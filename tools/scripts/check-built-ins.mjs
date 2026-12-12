@@ -18,6 +18,7 @@ import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {parse} from 'yaml'
 import {decompositionProblems, design, firstPartyScope, registryFile} from './check-built-ins/decomposition.mjs'
+import {scriptImports} from './check-built-ins/sources.mjs'
 
 export * from './check-built-ins/decomposition.mjs'
 export * from './check-built-ins/sources.mjs'
@@ -103,15 +104,38 @@ function gitIn(root) {
   }
 }
 
-/** The revision to compare the ratchet with: `--base`, else the merge base with origin/main, else the first parent. */
-function baseRevision(git, argv) {
+/**
+ * The revision to compare the ratchet with: `--base`, else the merge base with origin/main, else the first parent (a
+ * merge commit's, as CI checks out a pull request). CI's shallow checkouts have neither, so there it fetches the base
+ * branch's tip (the pull request's, else main) and compares with that: the list may only shrink from what it holds.
+ */
+function baseRevision(git, argv, environment) {
   const given = argv.indexOf('--base')
   if (given >= 0) return argv[given + 1]
   const head = git('rev-parse', 'HEAD')
   const mergeBase = git('merge-base', 'HEAD', 'origin/main')
   if (mergeBase.ok && mergeBase.output !== head.output) return mergeBase.output
   const first = git('rev-parse', '--verify', '--quiet', 'HEAD^')
-  return first.ok ? first.output : ''
+  if (first.ok) return first.output
+  if (!environment.CI) return ''
+  const branch = environment.GITHUB_BASE_REF || 'main'
+  const fetched = git('fetch', '--no-tags', '--depth=1', 'origin', branch)
+  const tip = git('rev-parse', '--verify', '--quiet', 'FETCH_HEAD')
+  return fetched.ok && tip.ok ? tip.output : ''
+}
+
+/**
+ * The first-party specifiers the SDK publishes: those its sources import or re-export (`@githubnext/projections-
+ * renderer-kit/react`, …), read from `files`, each `[path, text]`.
+ */
+export function sdkSpecifiers(files) {
+  const out = new Set()
+  for (const [, text] of files) {
+    for (const specifier of scriptImports(text)) {
+      if (specifier.startsWith(firstPartyScope)) out.add(specifier)
+    }
+  }
+  return out
 }
 
 if (import.meta.main) {
@@ -123,19 +147,26 @@ if (import.meta.main) {
     ...rendererBuiltIns(JSON.parse(repo.read('packages/host/inspector/package.json') ?? '{}')),
   ]
   const sdk = JSON.parse(repo.read('packages/sdk/package.json') ?? '{}')
+  const sdkSources = git('ls-files', '--', 'packages/sdk/src')
+    .output.split('\n')
+    .filter(path => /\.[cm]?[jt]sx?$/u.test(path))
+    .map(path => [path, repo.read(path) ?? ''])
   const context = {
     sdkExports: sdk.exports ?? {},
-    // The workspaces the SDK bundles and publishes under its own name (renderer SDK, kit, testing, schemas).
-    sdkBundled: new Set(Object.keys({...sdk.dependencies, ...sdk.devDependencies}).filter(name => name.startsWith(firstPartyScope))),
+    // The workspace entries the SDK bundles and publishes under its own name (renderer SDK, kit, testing, schemas).
+    sdkBundled: sdkSpecifiers(sdkSources),
   }
   const registry = parse(repo.read(registryFile) ?? '') ?? {}
-  const revision = baseRevision(git, process.argv)
+  const revision = baseRevision(git, process.argv, process.env)
   let basePending
   let existedInBase
   if (revision) {
     const listed = git('show', `${revision}:${registryFile}`)
     if (listed.ok) basePending = parse(listed.output)?.pending ?? []
     else existedInBase = name => git('cat-file', '-e', `${revision}:packages/${name}/README.md`).ok
+  } else if (process.env.CI) {
+    console.log(`No base revision to compare ${registryFile} with: fetch the base branch, or pass --base <revision>`)
+    process.exitCode = 1
   } else console.log(`No base revision to compare ${registryFile} with, so additions to pending go unchecked`)
   const problems = check({builtIns, registry, repo, context, basePending, existedInBase})
   for (const problem of problems) console.log(problem)

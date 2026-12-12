@@ -10,8 +10,10 @@ import {
   goRefers,
   rendererBuiltIns,
   rustModules,
+  rustCode,
   rustPathDependencies,
   scriptImports,
+  sdkSpecifiers,
 } from './check-built-ins.mjs'
 
 /** An in-memory repository of `files` (path to text). */
@@ -204,7 +206,7 @@ test('source readers find code, not comments or strings', () => {
   const go =
     'package main\n\nimport (\n\t"fmt"\n\tx "example.com/x"\n)\n\nimport "os"\n\nconst (\n\tA = 1\n\t_ = 2\n)\n\nvar b, c = 1, 2\n\nfunc (r T) Method() {}\nfunc helper() { fmt.Println("helper in a string") }\n'
   assert.deepEqual(goImports(go), ['fmt', 'example.com/x', 'os'])
-  assert.deepEqual(goDeclarations(go), ['A', 'b', 'helper'])
+  assert.deepEqual(goDeclarations(go), ['A', 'b', 'c', 'helper'])
   assert.equal(goRefers('func f() { x.helper(); s := "helper" } // helper', 'helper'), false)
   assert.equal(goRefers('func f() { helper() }', 'helper'), true)
   assert.deepEqual(rustModules('mod a;\npub mod b;\npub(crate) mod c;\n// mod d;\nmod e {\n}\n#[cfg(test)]\nmod tests;\n'), ['a', 'b', 'c'])
@@ -220,4 +222,75 @@ test('source readers find code, not comments or strings', () => {
     'b',
     'c',
   ])
+})
+
+test('review regressions: whole declarations, field keys, Cargo tables, test-only items and SDK entries', () => {
+  // Every name of a declaration, single or grouped.
+  assert.deepEqual(goDeclarations('package x\n\nvar unused, convention = 1, 2\nconst (\n\ta, B = 1, 2\n\tc int = 3\n)\n'), [
+    'unused',
+    'convention',
+    'a',
+    'B',
+    'c',
+  ])
+  // A composite literal's field key is the library type's field, not the sibling declaration.
+  assert.equal(goRefers('func main() { flows.Run(flows.Options{Limit: 10}) }', 'Limit'), false)
+  assert.equal(goRefers('func main() { x := Limit; _ = map[int]int{Limit: 1} }', 'Limit'), true)
+  // Dependencies as their own table, per target and inherited from the workspace; dev-dependencies aside.
+  const manifest = [
+    '[dependencies]',
+    'shared = { workspace = true }',
+    '[dependencies.ruby-support]',
+    'path = "../ruby-support"',
+    "[target.'cfg(unix)'.dependencies]",
+    'unix-only = { path = "../unix-only" }',
+    '[dev-dependencies]',
+    'testing = { path = "../testing" }',
+  ].join('\n')
+  assert.deepEqual(
+    rustPathDependencies('packages/extractors/x', manifest, '[workspace.dependencies]\nshared = { path = "packages/shared" }\n'),
+    ['packages/shared', 'packages/extractors/ruby-support', 'packages/extractors/unix-only'],
+  )
+  // A test-only item before production code hides only itself.
+  const code = rustCode(
+    '#[cfg(test)]\nuse std::fs;\nmod detail;\n#[cfg(test)]\n#[allow(dead_code)]\nmod tests {\n  fn t() { {} }\n}\nfn after() {}\n',
+  )
+  assert.deepEqual(rustModules(code), ['detail'])
+  assert.match(code, /fn after/u)
+  assert.doesNotMatch(code, /fn t\(/u)
+  assert.deepEqual(
+    [...sdkSpecifiers([['packages/sdk/src/kit.ts', "export * from '@githubnext/projections-renderer-kit'\nimport x from 'react'\n"]])],
+    ['@githubnext/projections-renderer-kit'],
+  )
+})
+
+test('an entry may import only the SDK entries the SDK publishes, and a Go conformance test is an external package', () => {
+  const files = {
+    'packages/renderers/graph/src/main.tsx': "import {policy} from '@githubnext/projections-renderer-kit/policy'\nmount(policy)\n",
+    'packages/renderers/graph/test/extend.test.mjs':
+      "import {architecture} from '@githubnext/projections-sdk/kit'\narchitecture.with([])\n",
+    'packages/renderers/graph/README.md': '# Graph\n\n## Extending\n',
+  }
+  const declaration = {
+    library: '@githubnext/projections-sdk/kit',
+    entry: 'packages/renderers/graph/src/main.tsx',
+    composition: 'architecture.with',
+    conformance: 'packages/renderers/graph/test/extend.test.mjs',
+  }
+  assert.deepEqual(
+    check({builtIns: ['renderers/graph'], registry: {decomposed: {'renderers/graph': declaration}}, repo: repository(files), context}),
+    [
+      "renderers/graph: packages/renderers/graph/src/main.tsx imports @githubnext/projections-renderer-kit/policy, which @githubnext/projections-sdk doesn't publish",
+    ],
+  )
+  const internal = {
+    ...goFiles,
+    'packages/extractors/sdk-go/flows/extend_test.go':
+      'package flows\n\nimport "testing"\n\nfunc TestExtend(t *testing.T) { _ = append(Default(), nil) // flows.Default\n}\n',
+  }
+  assert.ok(
+    run(internal, {decomposed: {'extractors/flows': goDeclaration}, pending: ['renderers/graph']}).some(problem =>
+      problem.includes('from an external test package'),
+    ),
+  )
 })

@@ -279,6 +279,10 @@ file = ".change-hues.yaml"
 schema = "./packages/schemas/internal/change-hues.json"
 
 [[schemas.associations]]
+file = ".built-ins.yaml"
+schema = "./packages/schemas/internal/built-ins.json"
+
+[[schemas.associations]]
 file = ".silent-failures.yaml"
 schema = "./packages/schemas/internal/silent-failures.json"
 

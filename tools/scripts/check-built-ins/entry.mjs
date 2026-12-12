@@ -57,7 +57,7 @@ function rustEntryProblems(repo, file, source, declaration) {
   const crate = rustCrate(repo, file)
   if (!crate) return [...problems, `${file} is in no Rust crate`]
   const allowed = new Set([rustSdk, ...declaration.library, ...(declaration.runtime ?? [])])
-  for (const dependency of rustPathDependencies(crate.directory, crate.manifest)) {
+  for (const dependency of rustPathDependencies(crate.directory, crate.manifest, repo.read('Cargo.toml') ?? '')) {
     if (!allowed.has(dependency)) {
       problems.push(`${crate.directory}/Cargo.toml depends on ${dependency}, which is neither its library, its runtime nor the Rust SDK`)
     }
@@ -76,8 +76,8 @@ function scriptEntryProblems(file, source, declaration, sdkBundled) {
       )
       if (!inside) problems.push(`${file} imports ${specifier}, private code beside the entry rather than its library`)
     } else if (specifier.startsWith(firstPartyScope) || specifier === npmSdk) {
-      const name = specifier.split('/').slice(0, 2).join('/')
-      if (name !== npmSdk && !sdkBundled.has(name)) problems.push(`${file} imports ${specifier}, which ${npmSdk} doesn't publish`)
+      // The whole specifier: a workspace the SDK bundles publishes only the entries the SDK re-exports.
+      if (!sdkBundled.has(specifier)) problems.push(`${file} imports ${specifier}, which ${npmSdk} doesn't publish`)
     }
   }
   return problems

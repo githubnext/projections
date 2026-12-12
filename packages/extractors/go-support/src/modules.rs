@@ -1,9 +1,9 @@
 //! The module cache the runner gives Go extractions (Projections' own, trimmed to
-//! a budget), filled from the user's own before the network.
+//! a budget), given what the user's own already holds.
 
 use super::user_setting;
 use anyhow::Result;
-use projections_extractor_sdk::{Context, TOOLCHAIN_CACHES, slashed};
+use projections_extractor_sdk::{Context, TOOLCHAIN_CACHES};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -18,51 +18,106 @@ pub(crate) fn runner_cache(cx: &Context, variable: &str) -> bool {
         .is_some_and(|names| names.split(',').any(|name| name == variable))
 }
 
-/// Fills the runner's module cache from the user's own (where `go env GOMODCACHE`
-/// puts it for their Go configuration) for a run in `run_env`, its whole
-/// environment but the `GOPROXY` this returns: that the run's Go reads the
-/// downloads in the user's cache as a `file://` module proxy, ahead of the
-/// `GOPROXY` it would use otherwise (`go env GOPROXY` in `run_env`). A module
-/// already downloaded is copied from disk; any other comes as it would have, and
-/// the variables that decide how (`GOPRIVATE`, `GONOPROXY`, `GONOSUMDB`,
-/// `GOSUMDB`, `GOFLAGS`, `.netrc` or `GOAUTH`) are left alone, so a private
-/// module is still fetched directly. The checksum database records the user's
-/// cache holds are linked into the runner's ([`link_checksums`]), so a checksum
-/// verified before is not asked for again. `None` when the user has no module
-/// cache downloads to read.
-pub(crate) fn seed(
-    cx: &Context,
-    cwd: &Path,
-    executable: &str,
-    env: &BTreeMap<String, String>,
-    run_env: &BTreeMap<String, String>,
-) -> Result<Option<String>> {
-    let Some(user) = user_setting(cx, cwd, executable, env, "GOMODCACHE")? else {
-        return Ok(None);
+/// Gives the runner's module cache what the user's own (where `go env GOMODCACHE`
+/// puts it for their Go configuration) holds of the module versions the `sums`
+/// files name (`go.sum`, `go.work.sum`): each version's `.info` and `.mod`, and
+/// for one named whole its `.zip` and `.ziphash`, linked where they are missing
+/// ([`link_or_copy`]), with the checksum database records Go cached
+/// ([`link_checksums`]). Go reads these from its module cache before asking a
+/// proxy, so a module the user already downloaded and verified is never fetched
+/// or asked about again. Nothing that decides which versions exist or how others
+/// are fetched changes: `GOPROXY`, `GOPRIVATE`, `GONOPROXY`, `GONOSUMDB`,
+/// `GOSUMDB`, `GOFLAGS` and `.netrc` or `GOAUTH` are left alone, and a version list
+/// still comes from the proxy. Best effort: a file not linked is only fetched.
+pub(crate) fn seed(cx: &Context, cwd: &Path, executable: &str, env: &BTreeMap<String, String>, sums: &[PathBuf]) -> Result<()> {
+    let Some(runner) = cx.environment(&[]).get("GOMODCACHE").cloned() else {
+        return Ok(());
     };
-    let downloads = Path::new(&user).join("cache").join("download");
-    let runner = run_env.get("GOMODCACHE");
-    if runner == Some(&user) || !downloads.is_dir() {
-        return Ok(None);
+    let Some(user) = user_setting(cx, cwd, executable, env, "GOMODCACHE")? else {
+        return Ok(());
+    };
+    let (from, to) = (
+        Path::new(&user).join("cache").join("download"),
+        Path::new(&runner).join("cache").join("download"),
+    );
+    if user == runner || !from.is_dir() {
+        return Ok(());
     }
-    if let Some(runner) = runner {
-        link_checksums(
-            &downloads.join("sumdb"),
-            &Path::new(runner).join("cache").join("download").join("sumdb"),
-        );
+    for ((module, version), whole) in named(sums) {
+        let directory: PathBuf = module.split('/').map(escaped).collect::<PathBuf>().join("@v");
+        let version = escaped(&version);
+        let extensions: &[&str] = if whole {
+            &["info", "mod", "zip", "ziphash"]
+        } else {
+            &["info", "mod"]
+        };
+        for extension in extensions {
+            let file = directory.join(format!("{version}.{extension}"));
+            let (source, target) = (from.join(&file), to.join(&file));
+            if source.is_file() && fs::symlink_metadata(&target).is_err() && fs::create_dir_all(to.join(&directory)).is_ok() {
+                let _ = link_or_copy(&source, &target);
+            }
+        }
     }
-    let argv = [executable.to_owned(), "env".into(), "GOPROXY".into()];
-    let proxy = cx.run(cwd, &argv, None, run_env)?.stdout;
-    let proxy = proxy.trim();
-    Ok((!proxy.is_empty()).then(|| format!("{},{proxy}", file_url(&downloads))))
+    link_checksums(&from.join("sumdb"), &to.join("sumdb"));
+    Ok(())
+}
+
+/// The checksum files that name the module versions a load of the module in
+/// `directory` may need: its `go.sum`, and a workspace's `go.work.sum` in it or a
+/// directory above it within `root`.
+pub(crate) fn sums(root: &Path, directory: &Path) -> Vec<PathBuf> {
+    let mut sums = vec![directory.join("go.sum")];
+    sums.extend(
+        directory
+            .ancestors()
+            .take_while(|ancestor| ancestor.starts_with(root))
+            .map(|ancestor| ancestor.join("go.work.sum")),
+    );
+    sums
+}
+
+/// The module versions `sums` name, each once: its path, version, and whether a
+/// line names it whole (its files) rather than only its `go.mod`.
+fn named(sums: &[PathBuf]) -> BTreeMap<(String, String), bool> {
+    let mut named = BTreeMap::new();
+    for text in sums.iter().filter_map(|file| fs::read_to_string(file).ok()) {
+        for line in text.lines() {
+            let mut fields = line.split_whitespace();
+            let (Some(module), Some(version)) = (fields.next(), fields.next()) else {
+                continue;
+            };
+            let (version, whole) = match version.strip_suffix("/go.mod") {
+                Some(version) => (version, false),
+                None => (version, true),
+            };
+            *named.entry((module.to_owned(), version.to_owned())).or_default() |= whole;
+        }
+    }
+    named
+}
+
+/// A module path element or version as Go's module cache spells it: each capital
+/// letter as `!` and its lower case, so paths differing in case stay apart on
+/// case-insensitive file systems.
+fn escaped(text: &str) -> String {
+    let mut spelled = String::with_capacity(text.len());
+    for character in text.chars() {
+        if character.is_ascii_uppercase() {
+            spelled.push('!');
+            spelled.push(character.to_ascii_lowercase());
+        } else {
+            spelled.push(character);
+        }
+    }
+    spelled
 }
 
 /// Links each file below `from`, the checksum database records Go cached in the
 /// user's module cache (lookups and tiles, which it reads before asking the
 /// database and never rewrites), to the same place below `to` where it is
-/// missing, or copies it where it can't be linked. Go reads a module proxy's
-/// checksum records only when the proxy says it serves them, which a module
-/// cache doesn't. Best effort: a record not linked is only asked for again.
+/// missing, or copies it where it can't be linked. Best effort: a record not
+/// linked is only asked for again.
 fn link_checksums(from: &Path, to: &Path) {
     for entry in fs::read_dir(from).into_iter().flatten().flatten() {
         let (source, target) = (entry.path(), to.join(entry.file_name()));
@@ -109,20 +164,4 @@ pub(crate) fn staging(target: &Path) -> std::io::Result<(PathBuf, fs::File)> {
             Err(error) => return Err(error),
         }
     }
-}
-
-/// `path` as a `file://` URL Go reads a module proxy from: `/`-separated, a Windows
-/// drive after a third slash, and every byte but unreserved ones percent-encoded,
-/// `,` and `|` (`GOPROXY`'s separators) included.
-pub(crate) fn file_url(path: &Path) -> String {
-    let text = slashed(path);
-    let mut url = String::from(if text.starts_with('/') { "file://" } else { "file:///" });
-    for byte in text.bytes() {
-        if byte.is_ascii_alphanumeric() || b"/-._~:".contains(&byte) {
-            url.push(char::from(byte));
-        } else {
-            url.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    url
 }

@@ -209,8 +209,8 @@ fn listing(directory: &Path) -> Vec<(PathBuf, u64)> {
 }
 
 /// The module cache the runner gives Go extractions (Projections' own) is shared by every cell of a sweep, holding
-/// one directory per module version rather than one per cell, and filled offline from the user's own module cache,
-/// which is left as it was. The versions a cell loads are marked as used, so a trim keeps them longest.
+/// one directory per module version rather than one per cell, and given offline what the user's own module cache
+/// holds of the versions go.sum names, which is left as it was. The versions a cell loads are marked as used, so a trim keeps them longest.
 #[test]
 fn native_go_helper_fills_the_runners_module_cache_from_the_users_and_shares_it() {
     if !selected(&["PROJECTIONS_NATIVE_ECOSYSTEMS", "PROJECTIONS_NATIVE_GO"]) {
@@ -231,7 +231,7 @@ fn native_go_helper_fills_the_runners_module_cache_from_the_users_and_shares_it(
     // The user downloaded both versions before, into their default module cache (`~/go/pkg/mod`).
     fs::create_dir_all(&home).unwrap();
     let download = Command::new(&go)
-        .args(["mod", "download", "example.test/dep@v1.0.0", "example.test/dep@v1.1.0"])
+        .args(["mod", "download", "-json", "example.test/dep@v1.0.0", "example.test/dep@v1.1.0"])
         .current_dir(&home)
         .env("HOME", &home)
         .env("GOPROXY", format!("file://{}", proxy.display()))
@@ -242,6 +242,20 @@ fn native_go_helper_fills_the_runners_module_cache_from_the_users_and_shares_it(
         .output()
         .unwrap();
     assert!(download.status.success(), "{}", String::from_utf8_lossy(&download.stderr));
+    // Each version's go.sum lines, from the checksums Go recorded as it downloaded them.
+    let sums: std::collections::BTreeMap<String, String> = serde_json::Deserializer::from_slice(&download.stdout)
+        .into_iter::<Value>()
+        .map(|module| {
+            let module = module.unwrap();
+            let version = module["Version"].as_str().unwrap().to_owned();
+            let lines = format!(
+                "example.test/dep {version} {}\nexample.test/dep {version}/go.mod {}\n",
+                module["Sum"].as_str().unwrap(),
+                module["GoModSum"].as_str().unwrap()
+            );
+            (version, lines)
+        })
+        .collect();
     let users = home.join("go/pkg/mod");
     let before = listing(&users);
     assert!(!before.is_empty());
@@ -279,7 +293,7 @@ fn native_go_helper_fills_the_runners_module_cache_from_the_users_and_shares_it(
             format!("module example.test/app\n\ngo 1.24\n\nrequire example.test/dep {version}\n"),
         )
         .unwrap();
-        let _ = fs::remove_file(repository.join("go.sum"));
+        fs::write(repository.join("go.sum"), &sums[version]).unwrap();
         let loaded =
             projections_extractor_go_support::run_helper(&go_context(&repository, &definition, &granted), "packages", vec!["./...".into()])
                 .unwrap();

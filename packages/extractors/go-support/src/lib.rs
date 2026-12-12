@@ -63,8 +63,8 @@ pub fn module(definition: &Value) -> Result<Option<String>> {
 /// shipped helper source runs with `go run` using the repository's Go
 /// (`inputs.goPath`, default `go`), which must be at least [`MINIMUM_GO`]; Go
 /// uses the build and module caches the runner gives every extractor in `GOCACHE`
-/// and `GOMODCACHE` (Projections' own, kept to a budget; the module cache filled
-/// from the user's own before the network, [`modules::seed`]), a private `GOPATH`, a private
+/// and `GOMODCACHE` (Projections' own, kept to a budget; the module cache given what
+/// the user's own holds of the module versions `go.sum` names, [`modules::seed`]), a private `GOPATH`, a private
 /// `GOTMPDIR` in the temporary directory and `GOTOOLCHAIN=local`, plus any `GOPATH`, `GOMODCACHE`,
 /// `GOTOOLCHAIN` and `GOFLAGS` granted through `execution.environment`. Without the
 /// runner's module cache, a granted `GOMODCACHE` or else the user's own is used as it is.
@@ -90,15 +90,17 @@ pub fn run_helper_with(cx: &Context, mode: &str, options: Vec<String>, patterns:
         let executable = input(d, "goHelperPath", None)?;
         let mut argv = vec![executable.to_owned()];
         argv.extend(args);
-        // A prebuilt helper runs `go` too, so the runner's module cache is filled from the user's for it as well.
-        let mut env = BTreeMap::new();
+        // A prebuilt helper runs `go` too, so the runner's module cache is seeded for it as well.
         if runner_cache(cx, "GOMODCACHE") {
-            let run_env = cx.environment(&cx.granted()?);
-            if let Some(proxy) = modules::seed(cx, root, &go_executable(d, root)?, &env, &run_env)? {
-                env.insert("GOPROXY".into(), proxy);
-            }
+            modules::seed(
+                cx,
+                root,
+                &go_executable(d, root)?,
+                &BTreeMap::new(),
+                &modules::sums(root, &directory),
+            )?;
         }
-        return run(cx, root, argv, None, env);
+        return run(cx, root, argv, None, BTreeMap::new());
     }
     let helper = cx.helper(HELPER_ASSET, Path::new(env!("CARGO_MANIFEST_DIR")).join("helper"))?;
     ensure!(
@@ -135,12 +137,10 @@ pub fn run_helper_with(cx: &Context, mode: &str, options: Vec<String>, patterns:
         );
         env.insert("GOMODCACHE".into(), cache.unwrap());
     }
-    // The runner's module cache reads the user's own as a module proxy first, so
-    // nothing they already downloaded is fetched again.
-    if runner_cache(cx, "GOMODCACHE")
-        && let Some(proxy) = modules::seed(cx, &helper, &executable, &env, &build_environment(cx, env.clone())?)?
-    {
-        env.insert("GOPROXY".into(), proxy);
+    // The runner's module cache is given what the user's own holds, so nothing they
+    // already downloaded is fetched again.
+    if runner_cache(cx, "GOMODCACHE") {
+        modules::seed(cx, &helper, &executable, &env, &modules::sums(root, &directory))?;
     }
     // The runner gives every extractor its own build cache; without one (run by
     // hand, or by another host), the user's, else a private one.
@@ -203,7 +203,7 @@ fn run_go(cx: &Context, helper: &Path, argv: Vec<String>, env: BTreeMap<String, 
 /// The base environment, `env` and the definition's grants except those that
 /// only locate the user's Go configuration: they serve [`user_setting`], and the
 /// build never reads the user's `go env -w` settings.
-pub(crate) fn build_environment(cx: &Context, env: BTreeMap<String, String>) -> Result<BTreeMap<String, String>> {
+fn build_environment(cx: &Context, env: BTreeMap<String, String>) -> Result<BTreeMap<String, String>> {
     let granted: Vec<String> = cx
         .granted()?
         .into_iter()

@@ -108,16 +108,18 @@ definition grants is yours: Go uses it as it is, and Projections never trims it.
 Without one, and when the per-user cache can't hold the module cache, Go uses
 your own module cache as before. Containerized runs keep the container's own.
 
-The Go extractors fill Projections' module cache from yours first: Go reads the
-downloads in your own module cache (where `go env GOMODCACHE` puts it) as a
-`file://` module proxy ahead of the `GOPROXY` it would use otherwise, so a
-module you already downloaded is copied from disk, never fetched again, and your
-cache is only read. The checksum database records your cache holds are linked
-into Projections' (or copied, across file systems), so a checksum Go verified
-before isn't asked for again. This holds for a prebuilt Go helper
-(`goHelperPath`) too. Any other module comes as it would have: `GOPRIVATE`,
+Before each run, the Go extractors give Projections' module cache what yours
+(where `go env GOMODCACHE` puts it) already holds of the module versions the
+module's `go.sum` (and a workspace's `go.work.sum`) names: each version's
+`.info` and `.mod`, its `.zip` and `.ziphash` when `go.sum` names the whole
+module, and the checksum database records Go cached, hard-linked (or copied,
+across file systems) where they are missing. Go reads them from its module cache
+before asking anyone, so a module you already downloaded and verified is never
+fetched or checked again, even offline, and your cache is only read. A prebuilt
+Go helper (`goHelperPath`) gets the same. Nothing that decides which versions
+exist or how other modules are fetched changes: `GOPROXY`, `GOPRIVATE`,
 `GONOPROXY`, `GONOSUMDB`, `GOSUMDB`, `GOFLAGS` and your `.netrc` or `GOAUTH` are
-left alone, so a private module is still fetched directly.
+left alone, and a module's version list still comes from its proxy.
 
 Between the revisions of a sweep, and when you run `projections cache prune`, a
 cache over its budget is trimmed: its least recently used entries are removed

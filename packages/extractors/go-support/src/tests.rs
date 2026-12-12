@@ -8,7 +8,6 @@ const FAKE_GO: &str = if cfg!(windows) {
     "/usr/local/go/bin/go"
 };
 
-use super::modules::file_url;
 use super::*;
 use projections_extractor_sdk::{Output, TooMuchOutput, testing};
 use serde_json::json;
@@ -269,17 +268,31 @@ fn the_build_cache_the_runner_gives_is_used_without_a_grant() {
 }
 
 #[test]
-fn the_runners_module_cache_reads_the_users_first_and_leaves_private_modules_alone() {
+fn the_runners_module_cache_is_given_what_the_users_holds_of_the_versions_go_sum_names() {
     let home = scratch();
     let home_text = home.to_string_lossy().into_owned();
-    // Where the fake `go env GOMODCACHE` puts the user's module cache.
+    // Where the fake `go env GOMODCACHE` puts the user's module cache, holding two versions of a module, one only
+    // as its go.mod, and a checksum database record Go cached when the user downloaded them.
     let downloads = Path::new(&format!("{home_text}/go/pkg/mod")).join("cache").join("download");
-    // A checksum database record Go cached when the user downloaded a module.
-    let record = Path::new("sum.golang.org").join("lookup").join("example.test").join("dep@v1.0.0");
+    let versions = downloads.join("example.test").join("!dep").join("@v");
+    fs::create_dir_all(&versions).unwrap();
+    for file in [
+        "v1.0.0.info",
+        "v1.0.0.mod",
+        "v1.0.0.zip",
+        "v1.0.0.ziphash",
+        "v0.9.0.info",
+        "v0.9.0.mod",
+        "v0.9.0.zip",
+        "list",
+    ] {
+        fs::write(versions.join(file), file).unwrap();
+    }
+    let record = Path::new("sum.golang.org").join("lookup").join("example.test").join("!dep@v1.0.0");
     fs::create_dir_all(downloads.join("sumdb").join(record.parent().unwrap())).unwrap();
     fs::write(downloads.join("sumdb").join(&record), "checksums").unwrap();
-    let runner = home.join("toolchains").join("go-modules").to_string_lossy().into_owned();
-    let runner = runner.as_str();
+    let runner = home.join("toolchains").join("go-modules");
+    let runner_text = runner.to_string_lossy().into_owned();
     let settings = [
         ("GOPROXY", "https://proxy.corp.example,direct"),
         ("GOPRIVATE", "corp.example/*"),
@@ -289,65 +302,59 @@ fn the_runners_module_cache_reads_the_users_first_and_leaves_private_modules_alo
     ];
     let mut granted = vec![
         ("HOME", home_text.as_str()),
-        ("GOMODCACHE", runner),
+        ("GOMODCACHE", runner_text.as_str()),
         ("GOCACHE", "/home/dev/.cache/projections/toolchains/go-build"),
         (projections_extractor_sdk::TOOLCHAIN_CACHES, "GOCACHE,GOMODCACHE"),
     ];
     granted.extend(settings);
-    let go = fake(Some("go1.27.1"), &granted);
     let names: Vec<&str> = ["HOME"].into_iter().chain(settings.map(|(name, _)| name)).collect();
-    collect_with(&go, &names).unwrap();
-    let runs = go.runs.lock().unwrap();
-    // The user's module cache is asked for without the runner's in the way, and the build's GOPROXY without the
-    // user's configuration, as the build runs.
-    let (_, lookup) = runs.iter().find(|(argv, _)| argv[1..] == ["env", "GOMODCACHE"]).unwrap();
-    assert!(!lookup.contains_key("GOMODCACHE"));
-    let (_, asked) = runs.iter().find(|(argv, _)| argv[1..] == ["env", "GOPROXY"]).unwrap();
-    assert!(!asked.contains_key("HOME"));
-    let (argv, env) = runs.last().unwrap();
-    assert_eq!(argv[1], "run");
-    assert_eq!(env["GOMODCACHE"], runner);
-    assert_eq!(
-        env["GOPROXY"],
-        format!("{},https://proxy.corp.example,direct", file_url(&downloads))
-    );
-    // A module GOPRIVATE names skips every proxy, the user's cache included, and is fetched directly as before.
-    for (name, value) in &settings[1..] {
-        assert_eq!(env[*name], *value, "{name}");
-    }
-    assert!(!env.contains_key("GONOPROXY"));
-    // The record is there for the run's Go, which never asks a module proxy made of a module cache for one.
-    let linked = Path::new(runner).join("cache").join("download").join("sumdb").join(&record);
-    assert_eq!(fs::read_to_string(linked).unwrap(), "checksums");
-    drop(runs);
-
-    // A prebuilt helper runs `go` too: its Go reads the user's cache first as well.
-    let go = fake(Some("go1.27.1"), &granted);
+    let go_sum = "example.test/Dep v1.0.0 h1:x=\nexample.test/Dep v1.0.0/go.mod h1:y=\nexample.test/Dep v0.9.0/go.mod h1:z=\n";
+    let linked = runner.join("cache").join("download").join("example.test").join("!dep").join("@v");
+    let check = |runs: &[Run]| {
+        // The user's module cache is asked for without the runner's in the way.
+        let (_, lookup) = runs.iter().find(|(argv, _)| argv[1..] == ["env", "GOMODCACHE"]).unwrap();
+        assert!(!lookup.contains_key("GOMODCACHE"));
+        let (_, env) = runs.last().unwrap();
+        assert_eq!(env["GOMODCACHE"], runner_text);
+        // Nothing that decides which versions exist, or how a module is fetched, changes: a private module is
+        // still fetched directly.
+        for (name, value) in &settings {
+            assert_eq!(env[*name], *value, "{name}");
+        }
+        assert!(!env.contains_key("GONOPROXY"));
+        // The whole version, only the go.mod of the one named for its go.mod, and never the version list.
+        for file in [
+            "v1.0.0.info",
+            "v1.0.0.mod",
+            "v1.0.0.zip",
+            "v1.0.0.ziphash",
+            "v0.9.0.info",
+            "v0.9.0.mod",
+        ] {
+            assert_eq!(fs::read_to_string(linked.join(file)).unwrap(), file);
+        }
+        assert!(!linked.join("v0.9.0.zip").exists() && !linked.join("list").exists());
+        let record = runner.join("cache").join("download").join("sumdb").join(&record);
+        assert_eq!(fs::read_to_string(record).unwrap(), "checksums");
+    };
     let root = scratch();
+    fs::write(root.join("go.sum"), go_sum).unwrap();
+    let go = fake(Some("go1.27.1"), &granted);
+    let definition = json!({"id":"go","extractor":"go-example","inputs":{"goPath":FAKE_GO},"execution":{"environment":names}});
+    run_helper(&go.context(&root, definition), "packages", vec!["./...".into()]).unwrap();
+    check(&go.runs.lock().unwrap());
+
+    // A prebuilt helper runs `go` too, and its runner's module cache is given the same.
+    fs::remove_dir_all(&runner).unwrap();
+    let go = fake(Some("go1.27.1"), &granted);
     let definition = json!({"id":"go","extractor":"go-example","inputs":{"goHelperPath":"/opt/go-helper","goPath":FAKE_GO},
         "execution":{"environment":names}});
     run_helper(&go.context(&root, definition), "packages", vec!["./...".into()]).unwrap();
     let runs = go.runs.lock().unwrap();
-    let asked: Vec<&[String]> = runs.iter().map(|(argv, _)| &argv[..]).collect();
-    assert_eq!(asked[0][1..], ["env", "GOMODCACHE"]);
-    assert_eq!(asked[1][1..], ["env", "GOPROXY"]);
-    let (argv, env) = runs.last().unwrap();
-    assert_eq!(argv[0], "/opt/go-helper");
-    assert_eq!(
-        env["GOPROXY"],
-        format!("{},https://proxy.corp.example,direct", file_url(&downloads))
-    );
-    assert_eq!(env["GOMODCACHE"], runner);
+    assert_eq!(runs.last().unwrap().0[0], "/opt/go-helper");
+    check(&runs);
     drop(runs);
     fs::remove_dir_all(&root).unwrap();
-
-    // Without downloads in the user's cache, GOPROXY is left as it was.
-    fs::remove_dir_all(&downloads).unwrap();
-    let go = fake(Some("go1.27.1"), &granted);
-    collect_with(&go, &names).unwrap();
-    let runs = go.runs.lock().unwrap();
-    assert_eq!(runs.last().unwrap().1["GOPROXY"], "https://proxy.corp.example,direct");
-    assert!(runs.iter().all(|(argv, _)| argv[1..] != ["env", "GOPROXY"]));
     fs::remove_dir_all(&home).unwrap();
 }
 
@@ -392,18 +399,6 @@ fn a_checksum_record_another_cell_linked_is_never_written_to() {
     assert_ne!(first, second);
     assert!(first.is_file() && second.is_file());
     fs::remove_dir_all(&root).unwrap();
-}
-
-#[test]
-fn module_proxy_urls_escape_what_goproxy_and_urls_would_misread() {
-    assert_eq!(
-        file_url(Path::new("/home/dev/go/pkg/mod/cache/download")),
-        "file:///home/dev/go/pkg/mod/cache/download"
-    );
-    assert_eq!(file_url(Path::new("/srv/a b/x,y|z%")), "file:///srv/a%20b/x%2Cy%7Cz%25");
-    if cfg!(windows) {
-        assert_eq!(file_url(Path::new(r"D:\work\go")), "file:///D:/work/go");
-    }
 }
 
 #[test]

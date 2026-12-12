@@ -87,8 +87,8 @@ pub const GO: Kind = Kind {
 };
 
 /// Go's module cache (`GOMODCACHE`), budgeted 4 GiB by default: one revision of a large module needs a few. The Go
-/// extractors fill it from the user's own module cache before the network, so nothing already downloaded is fetched
-/// again.
+/// extractors give it what the user's own module cache holds of the versions `go.sum` names, so nothing already
+/// downloaded is fetched again.
 pub const GO_MODULES: Kind = Kind {
     id: "goModules",
     title: "Go module cache",

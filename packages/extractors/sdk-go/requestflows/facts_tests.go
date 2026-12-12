@@ -1,0 +1,122 @@
+package requestflows
+
+// Tests: constant comparisons, with their subjects structurally.
+
+import (
+	"go/ast"
+	"go/token"
+	"go/types"
+)
+
+// expression is expr structurally (see Expression).
+func (v *factVisitor) expression(expr ast.Expr) Expression {
+	expr = unparen(expr)
+	out := Expression{Text: types.ExprString(expr), Type: v.info.TypeOf(expr)}
+	var path []*types.Var
+	for {
+		switch e := expr.(type) {
+		case *ast.SelectorExpr:
+			selection := v.info.Selections[e]
+			if selection == nil || selection.Kind() != types.FieldVal {
+				return out
+			}
+			field, ok := selection.Obj().(*types.Var)
+			if !ok {
+				return out
+			}
+			path = append([]*types.Var{field}, path...)
+			expr = unparen(e.X)
+			continue
+		case *ast.Ident:
+			if root, ok := v.info.Uses[e].(*types.Var); ok {
+				out.Root, out.Path = root, path
+			}
+		}
+		return out
+	}
+}
+
+// switchStmt records each case of a switch on a value, and each case of a tagless switch made of == tests.
+func (v *factVisitor) switchStmt(node *ast.SwitchStmt) {
+	if v.fn == nil {
+		return
+	}
+	for _, stmt := range node.Body.List {
+		clause, ok := stmt.(*ast.CaseClause)
+		if !ok {
+			continue
+		}
+		body := &ast.BlockStmt{List: clause.Body}
+		if node.Tag != nil {
+			var values []Value
+			for _, expr := range clause.List {
+				if value, ok := v.value(expr); ok {
+					values = append(values, value)
+				}
+			}
+			if len(values) > 0 {
+				v.facts.Tests = append(v.facts.Tests, Test{Func: v.fn, Subject: v.expression(node.Tag), Values: values, Calls: v.calls(body),
+					Switch: true, Position: v.position(clause)})
+			}
+			continue
+		}
+		for _, expr := range clause.List {
+			for _, test := range v.comparisons(expr) {
+				test.Calls, test.Switch, test.Position = v.calls(body), true, v.position(clause)
+				v.facts.Tests = append(v.facts.Tests, test)
+			}
+		}
+	}
+}
+
+// equalTests records the == tests of cond, an if statement's condition (guarding body) or a returned expression.
+func (v *factVisitor) equalTests(cond ast.Expr, body ast.Node, at ast.Node) {
+	if v.fn == nil || cond == nil {
+		return
+	}
+	for _, test := range v.comparisons(cond) {
+		test.Calls, test.Position = v.calls(body), v.position(at)
+		v.facts.Tests = append(v.facts.Tests, test)
+	}
+}
+
+// comparisons are the `x == constant` terms of an || chain, one Test per subject, in source order.
+func (v *factVisitor) comparisons(expr ast.Expr) []Test {
+	var out []Test
+	index := map[string]int{}
+	var collect func(expr ast.Expr)
+	collect = func(expr ast.Expr) {
+		binary, ok := unparen(expr).(*ast.BinaryExpr)
+		if !ok {
+			return
+		}
+		switch binary.Op {
+		case token.LOR:
+			collect(binary.X)
+			collect(binary.Y)
+		case token.EQL:
+			subject, constantSide := binary.X, binary.Y
+			value, ok := v.value(constantSide)
+			if !ok || value.Func != nil {
+				subject, constantSide = binary.Y, binary.X
+				value, ok = v.value(constantSide)
+			}
+			if !ok || value.Func != nil {
+				return
+			}
+			if _, isConstant := v.value(subject); isConstant {
+				return
+			}
+			expression := v.expression(subject)
+			at, seen := index[expression.Text]
+			if !seen {
+				at = len(out)
+				index[expression.Text] = at
+				out = append(out, Test{Func: v.fn, Subject: expression})
+			}
+			out[at].Values = append(out[at].Values, value)
+		}
+	}
+	collect(expr)
+	return out
+}

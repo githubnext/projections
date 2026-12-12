@@ -1,0 +1,164 @@
+---
+description: "The core of go-request-flows, public so a team composes its own conventions on top"
+---
+
+# requestflows
+
+`github.com/githubnext/projections/packages/extractors/sdk-go/requestflows` is
+the core of the [`go-request-flows`](../../go-request-flows/README.md) built-in,
+public so a team can encode its own conventions on top of it rather than fork
+it. The built-in is this package's default composition, run as an extractor:
+
+```go
+requestflows.Main(requestflows.Default)
+```
+
+An extension is the same line with passes of its own:
+
+```go
+requestflows.Main(func(options requestflows.Options) requestflows.Passes {
+	return requestflows.Default(options).Before(requestflows.PassReach, myConvention())
+})
+```
+
+It uses only Go's standard library and the [extractor SDK](../README.md), at the
+release of the Projections that runs it:
+
+```sh
+go get github.com/githubnext/projections/packages/extractors/sdk-go@latest
+```
+
+## The core
+
+`Analyze(dir, patterns, visitors...)` loads and type-checks the module with its
+own `go` command ([`goprogram`](../goprogram)) and returns an `Analysis`:
+
+- `Functions`, `Callees(fn)` (static calls, interface calls resolved to the
+  module's types, and calls through struct fields, package variables,
+  parameters, function-typed locals and constructors' results), `Position(fn)`,
+  `Sinks(fn)` and `Reaches(fn)`, the databases, caches, queues and services a
+  function uses directly and through any chain of calls.
+- `Function(name)`, `Type(name)` and `Field(type, field)` find what a convention
+  names, relative to the module (`internal/flags.(*Flags).Enabled`,
+  `internal/sandbox.ClientToolCall`), with an error that says how to name it.
+- `Facts()`, the convention facts that teams encode conventions in, gathered in
+  the same pass over the syntax:
+  - `Tests`: each constant a `switch` case or an `==` test compares an
+    expression against (`switch name { case a, b: }`, `return x == a || x == b`,
+    `switch { case call.ToolName == a: }`), with what the guarded code calls.
+    The tested expression is a structural `Expression` (the variable it starts
+    from, the fields it selects, its type), so a convention matches the
+    `ToolName` field itself, not how it is spelled.
+  - `Members`: the constant keys of map, slice and array literals, and the table
+    that holds them.
+  - `Assignments`: struct fields given a constant or a function.
+  - `Goroutines`: the functions the module starts concurrently (`go` statements,
+    errgroup's `Go`, sync.WaitGroup's `Go`).
+
+Visitors given to `Analyze` see each package's syntax too, for facts of an
+extension's own.
+
+## Passes
+
+A `Pass` is a named step that draws part of the extraction into the `Flow`: its
+`Graph`, its entry points (`Entries`, `AddEntry`) and its metadata.
+`Default(options)` is, in order:
+
+| Pass           | What it does                                                                                                    |
+| -------------- | --------------------------------------------------------------------------------------------------------------- |
+| `flag-checks`  | Marks the functions `inputs.flagChecks` names as flag checks (sugar over `Analysis.MarkFlagCheck`).             |
+| `flags`        | Follows flag keys through the module's own wrappers.                                                            |
+| `routes`       | Adds each route as an entry point.                                                                              |
+| `reach`        | Draws each entry point, the functions it reaches (one with a single caller in its package folded in) and calls. |
+| `capabilities` | Draws what each drawn function reads, writes and calls, and the flags it checks.                                |
+| `route-groups` | Groups routes that share their leading path segments.                                                           |
+| `detail`       | Draws each package as one component when `inputs.detail` is `packages`.                                         |
+
+Compose with `Before`, `After`, `Replace` and `Without`, by pass name. A
+composition that names a pass it doesn't have, or a pass that fails or panics,
+fails with an error naming it.
+
+Conventions most teams have are a pass each:
+
+- `Dispatch(ns, subject)` adds an entry point for each constant a dispatcher
+  compares a subject against:
+  `ByField("internal/sandbox.ClientToolCall", "ToolName")` for a field, or
+  `Matching(rule)` for a rule of your own.
+- `Background(ns)` adds an entry point for each goroutine the module starts.
+- `BoundaryReach(classify)` (opt-in, after `reach`) draws, for each entry point,
+  a `reaches` relationship to each kind of boundary it reaches through any chain
+  of calls: a `Boundary` (a system, and whether it writes) your `Classify`
+  function names for a call, or a sink the core recognizes. The path that
+  explains it is data declared volatile, so only the kinds an entry point
+  reaches are changes; a comparison then shows "tool `connectors` reaches
+  `GitHub write`" as an added relationship.
+
+## Writing a pass
+
+A pass reads the analysis and draws with typed data:
+
+```go
+type capability struct {
+	Predicate string `json:"predicate"`
+}
+
+const tools requestflows.Namespace = "tool"
+
+func capabilities() requestflows.Pass {
+	return requestflows.Pass{Name: "tool capabilities", Run: func(flow *requestflows.Flow) error {
+		readOnly, err := flow.Function("internal/tools.ReadOnly")
+		if err != nil {
+			return err
+		}
+		store := requestflows.Node[requestflows.NoData]{ID: "service:store", Kind: "service", Label: "Store"}
+		if err := requestflows.Draw(flow.Graph, store); err != nil {
+			return err
+		}
+		for _, test := range flow.Facts().TestsIn(readOnly) {
+			for _, value := range test.Values {
+				tool, err := flow.AddEntry(tools, value.Text, value.Text, nil)
+				if err != nil {
+					return err
+				}
+				edge := requestflows.Edge[capability]{Kind: "reads", From: tool.ID, To: store.ID, Data: capability{"ReadOnly"}}
+				if err := requestflows.Connect(flow.Graph, edge); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}}
+}
+```
+
+- **IDs.** An entry point's ID is `<namespace>:<key>`, keyed by what the
+  convention names (a tool's name, not the constant that spells it), so it stays
+  stable when code moves. A `Namespace` is lowercase words joined by hyphens,
+  never one of the built-in's own prefixes (`Reserved`: `route`, `routes`,
+  `func`, `package`, `sink`, `flag`, `boundary`), so an extension's items never
+  collide with the built-in's.
+- **Data.** `Node[T]` and `Edge[T]` carry typed data, a struct (or a map, as an
+  escape hatch) encoded as `encoding/json` encodes it. `Graph.Entity` and
+  `Graph.Relate` take data as a map.
+- **Determinism.** The first item drawn with an ID is kept, and the extraction
+  is sorted by ID, so passes agree without coordinating. Range over the facts
+  (which are in load order) or sorted keys, never over a map.
+
+## Testing a pass
+
+[`flowstest`](flowstest) runs the built-in and your composition over a small
+synthetic module and fails the test unless the composition keeps every item the
+built-in draws, is deterministic and is well formed; it returns the extraction
+for your own assertions.
+
+```go
+func TestTools(t *testing.T) {
+	c := flowstest.Compose(t, "testdata/service", requestflows.Options{}, compose)
+	if !c.Has("reads:tool:search->service:store") {
+		t.Error(c.Added())
+	}
+}
+```
+
+[`extend_test.go`](extend_test.go) is the built-in's own extension conformance
+test, and the examples in [`example_test.go`](example_test.go) run as tests.

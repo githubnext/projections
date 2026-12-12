@@ -100,7 +100,7 @@ pub fn run_program(cx: &Context, package: &str, args: Vec<String>, stdin: Option
         argv.extend(args);
         return run(cx, root, argv, stdin, BTreeMap::new());
     }
-    let helper = cx.helper(HELPER_ASSET, Path::new(env!("CARGO_MANIFEST_DIR")).join("../sdk-go"))?;
+    let helper = cx.helper(HELPER_ASSET, Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("sdk-go"))?;
     ensure!(
         helper.join("go.mod").is_file() && helper.join(package).is_dir(),
         "`{extractor}` requires the installed Go SDK module (`go.mod` and `{package}`)"

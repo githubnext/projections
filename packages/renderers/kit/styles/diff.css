@@ -141,15 +141,25 @@
 .pk .pk-value-change.pk-pixel-centred > .pk-replacement-now {
   align-items: center;
 }
-/* A replacement in text: its marks a line of words, with no pill's corner to stand the arrow's stem under. */
-.pk .pk-replacement[data-replacement='text'] {
-  --pk-change-arrow-indent: 0px;
+/* A replacement's values on a row that wraps, a gap between them and the arrow, as its own whatever classes it has. */
+.pk .pk-replacement {
   display: inline-flex;
   flex-direction: row;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--projections-space-1);
   max-width: 100%;
+}
+/*
+ * A replacement in text: its marks a line of words, with no pill's corner to stand the arrow's stem under. Each mark
+ * shrinks to its line, so a word longer than it is cut there (`BreakableText`) rather than overflowing it.
+ */
+.pk .pk-replacement[data-replacement='text'] {
+  --pk-change-arrow-indent: 0px;
+}
+.pk .pk-replacement[data-replacement='text'] > :not(.pk-replacement-now),
+.pk .pk-replacement[data-replacement='text'] > .pk-replacement-now > :not(.pk-change-arrow) {
+  min-width: 0;
 }
 /* A list's change as the members it gained and lost (`ValueChange` of two lists): each on the line, in its hue. */
 .pk .pk-value-change[data-members] {

@@ -43,13 +43,19 @@ export function ChangeArrow({layout = 'auto', className}: {layout?: ChangeArrowL
   )
 }
 
-/** Whether a replacement's new value starts on a line below its old one's first: its top past that line's middle. */
+/**
+ * Whether a replacement's new value starts on a line below its old one's first: its top past that line's middle. The old
+ * value is everything before the new one, an element or text alike, read as a range.
+ */
 function underneath(replacement: HTMLElement): boolean {
-  const was = replacement.firstElementChild
   const now = replacement.querySelector(':scope > .pk-replacement-now')
-  if (!was || !now || was === now) return false
-  const [old, replaced] = [was.getBoundingClientRect(), now.getBoundingClientRect()]
-  return replaced.top > old.top + old.height / 2
+  if (!now || now === replacement.firstChild) return false
+  const range = replacement.ownerDocument.createRange()
+  range.setStart(replacement, 0)
+  range.setEndBefore(now)
+  const first = [...range.getClientRects()].find(box => box.width > 0 || box.height > 0)
+  if (!first) return false
+  return now.getBoundingClientRect().top > first.top + first.height / 2
 }
 
 /**

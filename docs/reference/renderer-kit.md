@@ -722,6 +722,26 @@ picks the theme's language colors. Palette slots are kept clear of the
 language colors in both themes' defaults, so a category takes the same slot
 in each; the slots themselves are painted with the host's tokens.
 
+### `changeArrowGlyph`
+
+```ts
+changeArrowGlyph: { centre: number; height: number; stroke: 1; width: 12 }
+```
+
+The glyph's box and where its shaft runs: `width` across, `height` down (the arrowhead's, ink included), the shaft
+centred in it at `centre`, and the stroke's width. The arrowhead's tip, with its round join, reaches the box's right
+edge, so the room after the box is the room after the ink.
+
+### `changeArrowPaths`
+
+```ts
+changeArrowPaths(x: number, y: number, from?: number): { head: string; shaft: string }
+```
+
+The change arrow's shaft and head as SVG path data, its shaft along `y` (its centre line) from `x` to the arrowhead's
+tip, the glyph's `width` across. Draw both with `stroke` `changeArrowGlyph.stroke`, no fill, a round join and a butt
+cap. `from` starts the shaft further in (an arrow that turns down into it draws its corner there).
+
 ### `ChangeClassification`
 
 ```ts
@@ -5816,6 +5836,30 @@ What `useCategories` returns: `categoriesOf`'s palette, colors and legend, and a
 | `palette` | `palette: Palette` | The palette, for anything beyond the color and the legend (`Palette.entry`, `Palette.ranked`). |
 | `swatch` | `swatch: (key: string) => ReactElement` | A category's color as a dot (`Swatch`). |
 
+### `ChangeArrow`
+
+```ts
+ChangeArrow({ layout, className }: { className?: string; layout?: ChangeArrowLayout }): Element
+```
+
+The arrow of a change, from an old value to its new one: the kit's own glyph, one arrowhead for every layout. Put it
+in a flex row beside the value it points at (a pill, or a mark in text), as `Replacement` does: it stretches to that
+value's box and centres its shaft on it, on a whole pixel. Pointing `down` (↳), its stem rises from that centre to
+the top of the box, then turns across through a rounded corner (`--pk-change-arrow-corner`, half the pill's radius)
+into the same shaft and head, its box widened by `--pk-change-arrow-indent` (the pill's radius, `radius-sm`, by
+default) and the stem standing at that: start the row where the value above starts, and the stem stands where that
+value's bottom edge turns straight, as a `Replacement` stands it. The arrow is decoration, hidden from assistive technology: say the change in the values' words
+("was …, now …").
+
+### `ChangeArrowLayout`
+
+```ts
+type ChangeArrowLayout = "across" | "auto" | "down"
+```
+
+How a `ChangeArrow` points: `across` (→) to a value beside it, `down` (↳) to a value on the line under another, or
+`auto`, whichever its `Replacement` measures: across where both values fit on a line, down where the new one wraps.
+
 ### `ChangeFooter`
 
 ```ts
@@ -6878,6 +6922,22 @@ Everything a kit renderer component receives for one host state.
 | `sign` | `sign: EmphasisOf` | How far a change's sign has grown in now, 0 to 1, for `Chip`'s `sign`: 0 at both endpoints and before its step, rising on the same clock as `emphasis` but whatever the host's highlighting, so turning highlighting off never resizes a chip; 1 in the diff, 0 in a held pane (see `stepSigns`). |
 | `viewport` | `viewport: undefined \| { height: number; width: number }` | The frame's width and the host window's height, CSS px, as the host last reported them; undefined until then. |
 
+### `Replacement`
+
+```ts
+Replacement({ was, now, text, className, attributes }: { attributes?: Record<`data-${string}`, string | undefined>; className?: string | undefined; now: ReactNode; text?: boolean; was: ReactNode }): Element
+```
+
+A replacement of one value by another, in a change's own marks (`ValueChange`'s pills or text marks, or a renderer's):
+`was`, a `ChangeArrow`, then `now`, on one line where the two fit (`old → new`), else `now` on a line of its own under
+`was`, after the arrow turned down (`↳`), its stem where `was`'s bottom edge turns straight
+(`--pk-change-arrow-indent`: the pill's radius; none for text). Which, the kit measures on the page (`layoutFit`)
+and marks (`wrappedReplacementAttribute`); a page drawn without layout shows the arrow across. `now` and its arrow
+are held together, so the arrow never ends a line with nothing after it. The room after the arrowhead and above its
+stem is the row's one gap (`space-1`), so the two read as one. Give the root's classes and data attributes (a
+change's `data-projections-changed-value`) in `className` and `attributes`; `text` for values that are text, not
+pills. Words for assistive technology are the values' own.
+
 ### `selectControlAttribute`
 
 ```ts
@@ -7520,12 +7580,13 @@ ValueChange({ before, after, layout, font, code, variant, limit, members: given,
 
 A value that changed: the old one struck through in a removed pill, then
 the new one in an added pill, stacked (the default) or on one line with an
-arrow. Assistive technology reads "was …, now …". A missing side shows
+arrow (`ChangeArrow`; on one line where both fit, else the new pill under the old, after the arrow turned
+down, `Replacement`). Assistive technology reads "was …, now …". A missing side shows
 only the other pill. `font="code"` marks the values as code (a type, a
 version, a path, an expression), in the monospace font; the UI font is the
 default, for values in words. `variant="text"` draws the same change as
 text, with no pills: the old value struck through in the removed hue, an
-arrow, then the new one in the added hue (on one line where it fits, wrapping between its words where it doesn't); use it in
+arrow, then the new one in the added hue (on one line where both fit, else the new one under the old, ↳); use it in
 key-value lists and running text, where pills would be loud. A held pane shows only its side's value, in its
 change's hue (modified when both sides have one), struck through nowhere. A text value wraps only between its words
 (`BreakableText`).
@@ -7605,9 +7666,10 @@ ValueText({ before, after, className, paint }: { after?: ReactNode; before?: Rea
 ```
 
 A value that changed in place, as text: the old one struck through in the removed hue, an arrow, then the new one
-in the added hue, with no pills. `ValueChange variant="text"` is this. A held pane shows only its side's value, in
-its change's hue (modified when both sides have one), struck through nowhere. A text value wraps only between its
-words (`BreakableText`).
+in the added hue, with no pills: a `Replacement` in text, on one line where both fit, else the new value on a line
+of its own under the old, after the arrow turned down (↳). `ValueChange variant="text"` is this. A held pane shows
+only its side's value, in its change's hue (modified when both sides have one), struck through nowhere. A text value
+wraps only between its words (`BreakableText`).
 
 ### `VariedMarker`
 
@@ -7634,3 +7696,11 @@ mount options other than the name, capabilities and accepted extractions, which 
 ```tsx
 export const options: ViewOptions = {nouns: {service: {singular: 'service', plural: 'services'}}}
 ```
+
+### `wrappedReplacementAttribute`
+
+```ts
+wrappedReplacementAttribute: "data-pk-wrapped"
+```
+
+Where a replacement whose new value is drawn under its old one is marked, so its arrow turns down (`auto`).

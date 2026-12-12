@@ -122,3 +122,16 @@ test('a ChangeArrow on its own centres its shaft on the pill it points at, and p
   expect(Math.abs((down?.stem?.top ?? -1) - (down?.pillTop ?? 0))).toBeLessThan(slack)
   expect(down?.corner).toBeGreaterThan(0)
 })
+
+test('a Replacement on its own lays out bare text and bare pills, and a word longer than its line stays in it', async ({page: target}) => {
+  await target.setContent(await replacementPage())
+  await target.evaluate(() => globalThis.showStandalone())
+  const boxes = await target.evaluate(() => globalThis.standaloneBoxes())
+  // Old and new as text nodes, too long for the box beside each other: measured from the old text itself, it wraps (↳).
+  expect(boxes.textWrapped).toBe(true)
+  expect(boxes.textArrow).toBe(true)
+  // Two pills with no classes on the replacement: the row's gap before the arrow.
+  expect(Math.abs(boxes.pillGap - 4)).toBeLessThan(slack)
+  // A word longer than its line is cut in its mark, never past the box.
+  expect(boxes.overflow).toBeLessThanOrEqual(slack)
+})

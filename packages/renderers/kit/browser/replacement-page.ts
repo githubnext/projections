@@ -10,7 +10,7 @@ import {ValueChange} from '../src/react/diff-components.js'
 import {Field, Fields} from '../src/react/fields.js'
 import {CardGrid, ContentView, EntityCard, Group} from '../src/react/layout-components.js'
 import {Comparing} from '../src/react/shell/frame.js'
-import {ChangeArrow, wrappedReplacementAttribute} from '../src/react/replacement.js'
+import {ChangeArrow, Replacement, wrappedReplacementAttribute} from '../src/react/replacement.js'
 import '../react.css'
 
 /** How a replacement is drawn, measured on the page: where its values and its arrow's parts are. */
@@ -43,6 +43,8 @@ declare global {
   var showReplacements: (width: number) => void
   var replacementBoxes: () => ReplacementBoxes[]
   var showArrows: () => void
+  var showStandalone: () => void
+  var standaloneBoxes: () => {textWrapped: boolean; textArrow: boolean; pillGap: number; overflow: number}
   var arrowBoxes: () => ArrowBoxes[]
 }
 
@@ -210,3 +212,40 @@ globalThis.arrowBoxes = () =>
       pillTop: next.top,
     }
   })
+
+/**
+ * `Replacement` as a renderer composes it, with nothing of `ValueChange`'s around it: old and new as bare text in a narrow
+ * box, so the new one wraps; two pills with no classes on the replacement; and a word longer than its line as text.
+ */
+globalThis.showStandalone = () => {
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk', style: {padding: 16, display: 'grid', gap: 'var(--projections-space-3)', justifyItems: 'start'}},
+        h('div', {id: 'bare', style: {width: 120}}, h(Replacement, {text: true, was: changes.rename.before, now: changes.rename.after})),
+        h('div', {id: 'pills'}, h(Replacement, {was: pill(changes.version.before, 'removed'), now: pill(changes.version.after, 'added')})),
+        h(
+          'div',
+          {id: 'long', style: {width: 160}},
+          h(ValueChange, {variant: 'text', font: 'code', before: 'a'.repeat(100), after: 'b'.repeat(100)}),
+        ),
+      ),
+    )
+  })
+}
+
+globalThis.standaloneBoxes = () => {
+  const bare = document.querySelector('#bare .pk-replacement')
+  const pills = document.querySelector('#pills .pk-replacement')
+  const long = document.querySelector('#long')
+  const glyph = pills?.querySelector('.pk-change-arrow')?.getBoundingClientRect()
+  const old = pills?.querySelector('del')?.getBoundingClientRect()
+  const marks = [...(long?.querySelectorAll('del, ins') ?? [])].map(mark => mark.getBoundingClientRect().right)
+  return {
+    textWrapped: bare?.hasAttribute(wrappedReplacementAttribute) ?? false,
+    textArrow: getComputedStyle(bare?.querySelector('.pk-change-arrow-stem') ?? document.body).display !== 'none',
+    pillGap: (glyph?.left ?? 0) - (old?.right ?? 0),
+    overflow: Math.max(...marks) - (long?.getBoundingClientRect().right ?? 0),
+  }
+}

@@ -130,9 +130,16 @@ for (const orientation of ['horizontal', 'vertical']) {
     const before = side(['moment', 'query', 'zod']),
       after = side(['sonner', 'query', 'zod'])
     const model = comparisonModel(before, after, await compare(before, after))
-    const transition = await createGraphTransition(model, scheduleSteps(model).toReversed(), {orientation})
+    // The steps in the other order, timed in that order: the addition comes first.
+    const steps = model.steps.toReversed().map((step, index) => ({...step, index}))
+    const schedule = scheduleSteps({...model, steps})
+    const at = kind => schedule.find(step => step.kind === kind).time
+    assert.ok(at('add') < at('remove'), `the addition at ${at('add')}, the removal at ${at('remove')}`)
+    const transition = await createGraphTransition({...model, steps}, schedule, {orientation})
+    const web = []
     for (let index = 0; index <= 400; index += 1) {
       const frame = transition(index / 400)
+      web.push(frame.nodes.find(node => node.id === 'web'))
       const cards = frame.nodes.filter(node => !node.group && node.opacity > 0.5)
       for (const edge of frame.edges.filter(each => !each.containment && each.opacity > 0.5)) {
         const points = sampleSpline(edge.points, 3)
@@ -143,6 +150,11 @@ for (const orientation of ['horizontal', 'vertical']) {
           assert.ok(!crosses, `${edge.key} through ${card.id} at ${index / 400}`)
         }
       }
+    }
+    // Nor, in this order, does the workspace move one way and back.
+    for (const axis of ['x', 'y']) {
+      const travel = web.slice(1).reduce((sum, node, index) => sum + Math.abs(node[axis] - web[index][axis]), 0)
+      assert.ok(travel <= Math.abs(web.at(-1)[axis] - web[0][axis]) + 0.5, `web travels ${travel} along ${axis}`)
     }
   })
 }

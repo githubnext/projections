@@ -615,3 +615,78 @@ export const viewCentre = 0.5
 
 /** The least opacity at which a card is an obstacle that routes keep clear of: drawn more than half in. */
 export const obstacleOpacity = 0.5
+
+// palette.ts
+
+/**
+ * Preferred palette slots for common non-language categories, so JSON, YAML
+ * or Markdown is usually the same color from one repository to the next.
+ * Others prefer a slot from a hash of their key.
+ */
+export const preferredSlots: Record<string, number> = {
+  JSON: 2,
+  'JSON with Comments': 2,
+  JSON5: 2,
+  YAML: 3,
+  Markdown: 7,
+  MDX: 7,
+  TOML: 9,
+  XML: 6,
+  SVG: 14,
+  Text: 16,
+  'Ignore List': 12,
+  '.png': 12,
+  '.jpg': 12,
+  '.jpeg': 12,
+  '.gif': 12,
+  '.webp': 12,
+  '.ico': 12,
+  '.lock': 15,
+  '.wasm': 5,
+  none: 13,
+}
+/** FNV-1a's 32-bit offset basis and prime, for a stable slot per key. */
+export const fnvOffset = 0x811c9dc5
+export const fnvPrime = 0x01000193
+/** sRGB's transfer curve, from an encoded channel to linear light: the linear segment's end and slope, then the curve's offset, scale and gamma. */
+export const srgbTransfer = {threshold: 0.04045, slope: 12.92, offset: 0.055, scale: 1.055, gamma: 2.4}
+/** Where each channel's two hex digits start in `#rrggbb`, and a channel's largest value. */
+export const hexChannels = [1, 3, 5] as const
+export const channelMax = 255
+/** Hexadecimal, as a color's channels are written. */
+export const hexRadix = 16
+/** OKLab's matrices (Björn Ottosson's): linear sRGB to cone responses, then the cube-rooted responses to L, a and b. */
+export const oklabCone = [
+  [0.4122214708, 0.5363325363, 0.0514459929],
+  [0.2119034982, 0.6806995451, 0.1073969566],
+  [0.0883024619, 0.2817188376, 0.6299787005],
+] as const
+export const oklabFromCone = [
+  [0.2104542553, 0.793617785, -0.0040720468],
+  [1.9779984951, -2.428592205, 0.4505937099],
+  [0.0259040371, 0.7827717662, -0.808675766],
+] as const
+/** The calm chart slots a category prefers before the brighter rest. */
+export const calmSlots = [1, 2, 3, 4, 5, 6, 7, 8]
+/** Categories a palette's legend lists with their swatches before the rest are one item. */
+export const legendLimit = 14
+
+// splines.ts
+
+/** A cubic's degree: its Bernstein coefficients are 1, 3, 3 and 1, and a straight one's handles a third of the way along. */
+export const cubicDegree = 3
+/** Points each segment adds to a chain of cubics (two handles and its end), and a lone cubic's points (with its start). */
+export const segmentPoints = 3
+export const cubicPoints = segmentPoints + 1
+/** Path data's coordinates are written to hundredths. */
+export const pathPrecision = 100
+/** How far apart `sampleSpline` samples a chain by default. */
+export const sampleSpacing = 3
+/** Straight steps a segment's length is measured in. */
+export const lengthSteps = 8
+/** Points of a chain of three segments or more, whose first and last (a tail stub and an arrowhead's lead-in) move wholly with their cards. */
+export const endsPoints = 3 * segmentPoints + 1
+/** Points of a chain of two segments or more, which may already end in a straight run along an arrowhead's axis. */
+export const runPoints = 2 * segmentPoints + 1
+/** How far off an arrowhead's axis a run's points may lie and still be on it. */
+export const onAxisTolerance = 0.25

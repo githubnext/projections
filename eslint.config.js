@@ -25,6 +25,37 @@ const vendored = readdirSync(`${import.meta.dirname}/${shadcn}/upstream`)
 // Workspace directories (a single trailing `/*` level is a glob, as in tools/scripts/lint.mjs).
 const {workspaces} = JSON.parse(readFileSync(`${import.meta.dirname}/package.json`, 'utf8'))
 
+// Local hosts (the VS Code extension and the Copilot canvas) get every fact about the repository, its revisions and
+// GitHub from the CLI, and never run `git`, `gh` or network requests for those facts themselves
+// (docs/maintainers/linting.md#rules-of-our-own). Only these files may start a process (to launch the CLI) or fetch
+// (a webview's own local resources); none of them may run `git` or `gh`.
+const localHosts = ['packages/integrations/vscode/src/**/*.ts', 'packages/integrations/copilot-canvas/**/*.mjs']
+const launchesTheCli = [
+  // `projections serve --stdio`, the extension's backend.
+  'packages/integrations/vscode/src/runner.ts',
+  // `projections init`, as New Projection asks.
+  'packages/integrations/vscode/src/new-projection/wizard.ts',
+  // `projections mcp` and `projections view`, the canvas's tools.
+  'packages/integrations/copilot-canvas/extension.mjs',
+]
+const fetchesLocalResources = [
+  // The Inspector's assets, from the extension's own webview resources.
+  'packages/integrations/vscode/src/webview/assets.ts',
+]
+/** Only from host core: the Inspector's mount re-exports it for hosts that wrap it in `rendererCatalog`, and they import that module whole. */
+const rendererCatalogImport = {
+  name: '@githubnext/projections-host',
+  importNames: ['loadRendererCatalog'],
+  message: 'Use rendererCatalog(...).load() instead of loadRendererCatalog so load failures are reported and retried.',
+}
+/** No `git` or `gh` from a local host, even where it may start the CLI. */
+const noGitFromHosts = {
+  selector:
+    'CallExpression[callee.name=/^(execFile|execFileSync|spawn|spawnSync|exec|execSync)$/] > Literal.arguments:first-child[value=/^(git|gh)$/]',
+  message:
+    'A local host asks the CLI for facts about the repository, its revisions and GitHub (docs/maintainers/linting.md#rules-of-our-own): add a CLI endpoint rather than running git or gh.',
+}
+
 // The workspaces whose source is React.
 const react = [
   'packages/{schemas,machine,cli,integrations/vscode}/src/**/*.{ts,tsx}',
@@ -247,7 +278,11 @@ export default defineConfig(
     // from `@githubnext/projections-schemas` rather than declaring its own. Beside the engine's contracts, which this
     // entry replaces for these files.
     files: ['packages/integrations/vscode/src/**/*.ts'],
-    rules: {'no-restricted-syntax': ['error', ...engineContracts, ...schemaContracts()]},
+    rules: {'no-restricted-syntax': ['error', ...engineContracts, ...schemaContracts(), noGitFromHosts]},
+  },
+  {
+    files: ['packages/integrations/copilot-canvas/**/*.mjs'],
+    rules: {'no-restricted-syntax': ['error', noGitFromHosts]},
   },
   {
     // Hosts should use host core's `rendererCatalog` so callers share in-flight requests and failed loads report their
@@ -264,14 +299,36 @@ export default defineConfig(
       'packages/renderers/testing/**',
     ],
     rules: {
+      'no-restricted-imports': ['error', rendererCatalogImport],
+    },
+  },
+  {
+    // A local host starts no process but the CLI, from the files that launch it.
+    files: localHosts,
+    ignores: launchesTheCli,
+    rules: {
       'no-restricted-imports': [
         'error',
+        rendererCatalogImport,
+        ...['node:child_process', 'child_process'].map(name => ({
+          name,
+          message:
+            'A local host asks the CLI (its backend) for facts about the repository, its revisions and GitHub, and starts no other process (docs/maintainers/linting.md#rules-of-our-own).',
+        })),
+      ],
+    },
+  },
+  {
+    // A local host fetches nothing but its own local resources: the CLI answers for the network.
+    files: localHosts,
+    ignores: fetchesLocalResources,
+    rules: {
+      'no-restricted-globals': [
+        'error',
         {
-          // Only from host core: the Inspector's mount re-exports it for hosts that wrap it in `rendererCatalog`, and
-          // they import that module whole.
-          name: '@githubnext/projections-host',
-          importNames: ['loadRendererCatalog'],
-          message: 'Use rendererCatalog(...).load() instead of loadRendererCatalog so load failures are reported and retried.',
+          name: 'fetch',
+          message:
+            'A local host asks the CLI for facts about the repository, its revisions and GitHub, and makes no network requests (docs/maintainers/linting.md#rules-of-our-own).',
         },
       ],
     },

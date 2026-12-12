@@ -12,7 +12,9 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
 
+mod modules;
 mod relevance;
+use modules::runner_cache;
 pub use relevance::package_sources;
 
 /// Where installed distributions keep the helper source.
@@ -60,10 +62,12 @@ pub fn module(definition: &Value) -> Result<Option<String>> {
 /// With `inputs.goHelperPath` the prebuilt helper runs directly. Otherwise the
 /// shipped helper source runs with `go run` using the repository's Go
 /// (`inputs.goPath`, default `go`), which must be at least [`MINIMUM_GO`]; Go
-/// uses the user's own module cache, the build cache the runner gives every
-/// extractor in `GOCACHE` (Projections' own, kept to a budget), a private `GOPATH`, a private
+/// uses the build and module caches the runner gives every extractor in `GOCACHE`
+/// and `GOMODCACHE` (Projections' own, kept to a budget; the module cache given what
+/// the user's own holds of the module versions `go.sum` names, [`modules::seed`]), a private `GOPATH`, a private
 /// `GOTMPDIR` in the temporary directory and `GOTOOLCHAIN=local`, plus any `GOPATH`, `GOMODCACHE`,
-/// `GOTOOLCHAIN` and `GOFLAGS` granted through `execution.environment`.
+/// `GOTOOLCHAIN` and `GOFLAGS` granted through `execution.environment`. Without the
+/// runner's module cache, a granted `GOMODCACHE` or else the user's own is used as it is.
 pub fn run_helper(cx: &Context, mode: &str, patterns: Vec<String>) -> Result<Value> {
     run_helper_with(cx, mode, vec![], patterns)
 }
@@ -86,6 +90,16 @@ pub fn run_helper_with(cx: &Context, mode: &str, options: Vec<String>, patterns:
         let executable = input(d, "goHelperPath", None)?;
         let mut argv = vec![executable.to_owned()];
         argv.extend(args);
+        // A prebuilt helper runs `go` too, so the runner's module cache is seeded for it as well.
+        if runner_cache(cx, "GOMODCACHE") {
+            modules::seed(
+                cx,
+                root,
+                &go_executable(d, root)?,
+                &BTreeMap::new(),
+                &modules::sums(root, &directory),
+            )?;
+        }
         return run(cx, root, argv, None, BTreeMap::new());
     }
     let helper = cx.helper(HELPER_ASSET, Path::new(env!("CARGO_MANIFEST_DIR")).join("helper"))?;
@@ -94,12 +108,7 @@ pub fn run_helper_with(cx: &Context, mode: &str, options: Vec<String>, patterns:
         "`{extractor}` requires the installed native Go helper assets (`go.mod` and `main.go`)"
     );
     let scratch = Scratch::temporary("go")?;
-    let executable = input(d, "goPath", Some("go"))?;
-    let executable = if executable.contains(['/', '\\']) && !Path::new(executable).is_absolute() {
-        path(root, executable, false, false)?.to_string_lossy().into_owned()
-    } else {
-        executable.to_owned()
-    };
+    let executable = go_executable(d, root)?;
     // Go builds in `go-build*` directories under GOTMPDIR (default: the system's
     // temporary directory) and leaves them behind when it is killed, for example
     // on a timeout. This one is removed when the extraction ends, and the runner
@@ -128,6 +137,11 @@ pub fn run_helper_with(cx: &Context, mode: &str, options: Vec<String>, patterns:
         );
         env.insert("GOMODCACHE".into(), cache.unwrap());
     }
+    // The runner's module cache is given what the user's own holds, so nothing they
+    // already downloaded is fetched again.
+    if runner_cache(cx, "GOMODCACHE") {
+        modules::seed(cx, &helper, &executable, &env, &modules::sums(root, &directory))?;
+    }
     // The runner gives every extractor its own build cache; without one (run by
     // hand, or by another host), the user's, else a private one.
     if !env.contains_key("GOCACHE") {
@@ -142,6 +156,16 @@ pub fn run_helper_with(cx: &Context, mode: &str, options: Vec<String>, patterns:
     let mut argv = vec![executable, "run".into(), "-mod=mod".into(), ".".into()];
     argv.extend(args);
     run_go(cx, &helper, argv, env)
+}
+
+/// The Go executable `inputs.goPath` names (default `go`), a relative path resolved in the repository.
+fn go_executable(d: &Value, root: &Path) -> Result<String> {
+    let executable = input(d, "goPath", Some("go"))?;
+    Ok(if executable.contains(['/', '\\']) && !Path::new(executable).is_absolute() {
+        path(root, executable, false, false)?.to_string_lossy().into_owned()
+    } else {
+        executable.to_owned()
+    })
 }
 
 /// Variables that locate the user's own Go configuration (`go env -w` settings)
@@ -164,17 +188,9 @@ const GO_CONFIGURATION: [&str; 11] = [
 /// the rest are caches and `GOPATH`, which [`go_environment`] decides.
 const USER_CONFIGURATION: &[&str] = GO_CONFIGURATION.split_at(8).0;
 
-/// Runs the helper with the base environment, `env` and the definition's grants
-/// except those that only locate the user's Go configuration: they serve
-/// [`user_setting`], and the build never reads the user's `go env -w` settings.
+/// Runs the helper in [`build_environment`].
 fn run_go(cx: &Context, helper: &Path, argv: Vec<String>, env: BTreeMap<String, String>) -> Result<Value> {
-    let granted: Vec<String> = cx
-        .granted()?
-        .into_iter()
-        .filter(|name| !USER_CONFIGURATION.contains(&name.as_str()))
-        .collect();
-    let mut environment = cx.environment(&granted);
-    environment.extend(env);
+    let environment = build_environment(cx, env)?;
     let output = cx
         .run(helper, &argv, None, &environment)
         .map_err(|error| match toolchain_advice(&format!("{error:#}")) {
@@ -182,6 +198,20 @@ fn run_go(cx: &Context, helper: &Path, argv: Vec<String>, env: BTreeMap<String, 
             None => tool_failure(&argv[0], error),
         })?;
     parse_json(&output.stdout).context("Extractor tool did not produce valid JSON")
+}
+
+/// The base environment, `env` and the definition's grants except those that
+/// only locate the user's Go configuration: they serve [`user_setting`], and the
+/// build never reads the user's `go env -w` settings.
+fn build_environment(cx: &Context, env: BTreeMap<String, String>) -> Result<BTreeMap<String, String>> {
+    let granted: Vec<String> = cx
+        .granted()?
+        .into_iter()
+        .filter(|name| !USER_CONFIGURATION.contains(&name.as_str()))
+        .collect();
+    let mut environment = cx.environment(&granted);
+    environment.extend(env);
+    Ok(environment)
 }
 
 /// What to do when the module needs a newer Go than the one that ran, which
@@ -203,19 +233,29 @@ fn toolchain_advice(failure: &str) -> Option<String> {
 /// `GOMODCACHE` or `GOCACHE`, so dependencies already downloaded and packages
 /// already built are reused: what `go env <name>` reports, or `None` when it
 /// reports no absolute directory (for example `GOCACHE=off`).
-fn user_setting(cx: &Context, helper: &Path, executable: &str, env: &BTreeMap<String, String>, name: &str) -> Result<Option<String>> {
-    let mut query = env.clone();
+pub(crate) fn user_setting(
+    cx: &Context,
+    helper: &Path,
+    executable: &str,
+    env: &BTreeMap<String, String>,
+    name: &str,
+) -> Result<Option<String>> {
+    let mut query = cx.environment(&cx.granted()?);
+    query.extend(env.clone());
     query.remove("GOPATH");
     query.extend(cx.environment(&GO_CONFIGURATION.map(String::from)));
-    let output = execute(
-        cx,
-        helper,
-        vec![executable.to_owned(), "env".into(), name.into()],
-        None,
-        query,
-        true,
-    )?;
-    let value = output.trim();
+    // The runner's caches are Projections' own, never where the user's are.
+    for variable in ["GOCACHE", "GOMODCACHE"] {
+        if runner_cache(cx, variable) {
+            query.remove(variable);
+        }
+    }
+    cx.require_trust()?;
+    let argv = [executable.to_owned(), "env".into(), name.into()];
+    let output = cx
+        .run(helper, &argv, None, &query)
+        .map_err(|error| tool_failure(executable, error))?;
+    let value = output.stdout.trim();
     Ok((!value.is_empty() && Path::new(value).is_absolute()).then(|| value.to_owned()))
 }
 

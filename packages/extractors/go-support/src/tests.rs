@@ -121,6 +121,9 @@ impl Fake {
                         Some(home) => format!("{home}/go/pkg/mod\n"),
                         None => "\n".into(),
                     }
+                } else if argv[1..] == ["env", "GOPROXY"] {
+                    let proxy = environment.get("GOPROXY").map_or("https://proxy.golang.org,direct", String::as_str);
+                    format!("{proxy}\n")
                 } else if argv[1..] == ["env", "GOCACHE"] {
                     match environment.get("HOME") {
                         Some(home) => format!("{home}/.cache/go-build\n"),
@@ -262,6 +265,223 @@ fn the_build_cache_the_runner_gives_is_used_without_a_grant() {
     );
     let (_, env) = runs.last().unwrap();
     assert_eq!(env["GOCACHE"], runner);
+}
+
+#[test]
+fn the_runners_module_cache_is_given_what_the_users_holds_of_the_versions_go_sum_names() {
+    let home = scratch();
+    let home_text = home.to_string_lossy().into_owned();
+    // Where the fake `go env GOMODCACHE` puts the user's module cache, holding two versions of a module, one only
+    // as its go.mod, and a checksum database record Go cached when the user downloaded them.
+    let downloads = Path::new(&format!("{home_text}/go/pkg/mod")).join("cache").join("download");
+    let versions = downloads.join("example.test").join("!dep").join("@v");
+    fs::create_dir_all(&versions).unwrap();
+    for file in [
+        "v1.0.0.info",
+        "v1.0.0.mod",
+        "v1.0.0.zip",
+        "v1.0.0.ziphash",
+        "v0.9.0.info",
+        "v0.9.0.mod",
+        "v0.9.0.zip",
+        "list",
+    ] {
+        fs::write(versions.join(file), file).unwrap();
+    }
+    // The toolchain go.mod asks for, which the user's Go downloaded when it switched to it, and another.
+    let toolchains = downloads.join("golang.org").join("toolchain").join("@v");
+    fs::create_dir_all(&toolchains).unwrap();
+    for file in [
+        "v0.0.1-go1.27.4.linux-amd64.zip",
+        "v0.0.1-go1.27.4.linux-amd64.mod",
+        "v0.0.1-go1.27.40.linux-amd64.zip",
+    ] {
+        fs::write(toolchains.join(file), file).unwrap();
+    }
+    let record = Path::new("sum.golang.org").join("lookup").join("example.test").join("!dep@v1.0.0");
+    fs::create_dir_all(downloads.join("sumdb").join(record.parent().unwrap())).unwrap();
+    fs::write(downloads.join("sumdb").join(&record), "checksums").unwrap();
+    let runner = home.join("toolchains").join("go-modules");
+    let runner_text = runner.to_string_lossy().into_owned();
+    let settings = [
+        ("GOPROXY", "https://proxy.corp.example,direct"),
+        ("GOPRIVATE", "corp.example/*"),
+        ("GONOSUMDB", "corp.example/*"),
+        ("GOSUMDB", "sum.golang.org"),
+        ("GOFLAGS", "-mod=mod"),
+    ];
+    let mut granted = vec![
+        ("HOME", home_text.as_str()),
+        ("GOMODCACHE", runner_text.as_str()),
+        ("GOCACHE", "/home/dev/.cache/projections/toolchains/go-build"),
+        (projections_extractor_sdk::TOOLCHAIN_CACHES, "GOCACHE,GOMODCACHE"),
+    ];
+    granted.extend(settings);
+    let names: Vec<&str> = ["HOME"].into_iter().chain(settings.map(|(name, _)| name)).collect();
+    // Lines naming anything outside a module cache are not followed there.
+    let go_sum = "example.test/Dep v1.0.0 h1:x=\nexample.test/Dep v1.0.0/go.mod h1:y=\nexample.test/Dep v0.9.0/go.mod h1:z=\n\
+                  ../../../mod/cache/download/example.test/!dep v1.0.0 h1:x=\nexample.test/Dep ../../v1.0.0 h1:x=\n";
+    let linked = runner.join("cache").join("download").join("example.test").join("!dep").join("@v");
+    let check = |runs: &[Run]| {
+        // The user's module cache is asked for without the runner's in the way.
+        let (_, lookup) = runs.iter().find(|(argv, _)| argv[1..] == ["env", "GOMODCACHE"]).unwrap();
+        assert!(!lookup.contains_key("GOMODCACHE"));
+        let (_, env) = runs.last().unwrap();
+        assert_eq!(env["GOMODCACHE"], runner_text);
+        // Nothing that decides which versions exist, or how a module is fetched, changes: a private module is
+        // still fetched directly.
+        for (name, value) in &settings {
+            assert_eq!(env[*name], *value, "{name}");
+        }
+        assert!(!env.contains_key("GONOPROXY"));
+        // The whole version, only the go.mod of the one named for its go.mod, and never the version list.
+        for file in [
+            "v1.0.0.info",
+            "v1.0.0.mod",
+            "v1.0.0.zip",
+            "v1.0.0.ziphash",
+            "v0.9.0.info",
+            "v0.9.0.mod",
+        ] {
+            assert_eq!(fs::read_to_string(linked.join(file)).unwrap(), file);
+        }
+        assert!(!linked.join("v0.9.0.zip").exists() && !linked.join("list").exists());
+        assert_eq!(
+            fs::read_dir(home.join("toolchains")).unwrap().count(),
+            1,
+            "nothing beside the runner's cache"
+        );
+        let copied = runner.join("cache").join("download").join("sumdb").join(&record);
+        assert_eq!(fs::read_to_string(&copied).unwrap(), "checksums");
+        // Go rewrites a checksum record or a `.ziphash` in place when it fetches it again: the runner's are copies,
+        // so the user's are never written.
+        for (written, users) in [
+            (copied, downloads.join("sumdb").join(&record)),
+            (linked.join("v1.0.0.ziphash"), versions.join("v1.0.0.ziphash")),
+        ] {
+            let before = fs::read_to_string(&users).unwrap();
+            fs::write(&written, "rewritten").unwrap();
+            assert_eq!(fs::read_to_string(&users).unwrap(), before);
+            fs::remove_file(&written).unwrap();
+        }
+    };
+    let root = scratch();
+    fs::write(root.join("go.sum"), go_sum).unwrap();
+    fs::write(
+        root.join("go.mod"),
+        "module example.test/app\n\ngo 1.24\n\ntoolchain go1.27.4 // pinned\n",
+    )
+    .unwrap();
+    let switched = runner
+        .join("cache")
+        .join("download")
+        .join("golang.org")
+        .join("toolchain")
+        .join("@v");
+    let go = fake(Some("go1.27.1"), &granted);
+    let definition = json!({"id":"go","extractor":"go-example","inputs":{"goPath":FAKE_GO},"execution":{"environment":names}});
+    run_helper(&go.context(&root, definition), "packages", vec!["./...".into()]).unwrap();
+    check(&go.runs.lock().unwrap());
+    // `go run` of the shipped helper runs with GOTOOLCHAIN=local, so never switches: no toolchain is given.
+    assert!(!switched.exists());
+
+    // A prebuilt helper runs `go` too, and its runner's module cache is given the same.
+    fs::remove_dir_all(&runner).unwrap();
+    let go = fake(Some("go1.27.1"), &granted);
+    let definition = json!({"id":"go","extractor":"go-example","inputs":{"goHelperPath":"/opt/go-helper","goPath":FAKE_GO},
+        "execution":{"environment":names}});
+    run_helper(&go.context(&root, definition), "packages", vec!["./...".into()]).unwrap();
+    let runs = go.runs.lock().unwrap();
+    assert_eq!(runs.last().unwrap().0[0], "/opt/go-helper");
+    check(&runs);
+    // A prebuilt helper's Go may switch, so the toolchain go.mod names is given, and only that one.
+    let mut given: Vec<String> = fs::read_dir(&switched)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    given.sort();
+    assert_eq!(given, ["v0.0.1-go1.27.4.linux-amd64.mod", "v0.0.1-go1.27.4.linux-amd64.zip"]);
+    drop(runs);
+    fs::remove_dir_all(&root).unwrap();
+    fs::remove_dir_all(&home).unwrap();
+}
+
+#[test]
+fn a_module_cache_the_user_set_and_granted_is_used_as_it_is() {
+    let granted = [
+        ("HOME", FAKE_HOME),
+        ("GOMODCACHE", "/ci/modules"),
+        ("GOCACHE", "/runner/go-build"),
+        (projections_extractor_sdk::TOOLCHAIN_CACHES, "GOCACHE"),
+    ];
+    let go = fake(Some("go1.27.1"), &granted);
+    collect_with(&go, &["HOME", "GOMODCACHE"]).unwrap();
+    let runs = go.runs.lock().unwrap();
+    assert!(
+        runs.iter().all(|(argv, _)| argv[1] != "env" || argv[2] == "GOVERSION"),
+        "nothing is asked"
+    );
+    let (_, env) = runs.last().unwrap();
+    assert_eq!(env["GOMODCACHE"], "/ci/modules");
+    assert!(!env.contains_key("GOPROXY"));
+}
+
+#[test]
+fn a_workspace_member_names_versions_through_its_own_go_sum() {
+    let go_work = "go 1.24\n\nuse ./api // the API\nuse (\n\t./store\n\t\"./tools/gen\"\n\t../shared\n\t/elsewhere\n)\n";
+    assert_eq!(
+        super::modules::members_of(go_work),
+        ["./api", "./store", "./tools/gen", "../shared"]
+    );
+    let root = scratch();
+    let workspace = root.join("go");
+    fs::create_dir_all(workspace.join("store")).unwrap();
+    fs::write(workspace.join("go.work"), go_work).unwrap();
+    let sums = super::modules::sums(&root, &workspace.join("store"));
+    // A member above the workspace is read while it is in the repository.
+    let expected: Vec<PathBuf> = [
+        workspace.join("store").join("go.sum"),
+        workspace.join("go.work.sum"),
+        workspace.join("api").join("go.sum"),
+        workspace.join("store").join("go.sum"),
+        workspace.join("tools").join("gen").join("go.sum"),
+        root.join("shared").join("go.sum"),
+    ]
+    .into();
+    assert_eq!(sums, expected);
+    // One that leaves the repository is not.
+    let sums = super::modules::sums(&workspace, &workspace.join("store"));
+    assert!(!sums.contains(&root.join("shared").join("go.sum")), "{sums:?}");
+    // Outside a workspace, only the module's own.
+    fs::remove_file(workspace.join("go.work")).unwrap();
+    assert_eq!(
+        super::modules::sums(&root, &workspace.join("store")),
+        [workspace.join("store").join("go.sum")]
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_checksum_record_another_cell_linked_is_never_written_to() {
+    let root = scratch();
+    let (source, target) = (root.join("record"), root.join("linked"));
+    fs::write(&source, "checksums").unwrap();
+    fs::hard_link(&source, &target).unwrap();
+    super::modules::publish(&source, &target, true).unwrap();
+    assert_eq!(fs::read_to_string(&source).unwrap(), "checksums");
+    // A record already there, linked or copied, is left as it is, and nothing is left beside it.
+    let copied = root.join("elsewhere").join("record");
+    fs::create_dir_all(copied.parent().unwrap()).unwrap();
+    fs::write(&copied, "already here").unwrap();
+    super::modules::publish(&source, &copied, false).unwrap();
+    assert_eq!(fs::read_to_string(&copied).unwrap(), "already here");
+    assert_eq!(fs::read_dir(copied.parent().unwrap()).unwrap().count(), 1);
+    // A copy that can't be linked is staged in a file of its own, whichever call in this process makes it.
+    let (first, _) = super::modules::staging(&copied).unwrap();
+    let (second, _) = super::modules::staging(&copied).unwrap();
+    assert_ne!(first, second);
+    assert!(first.is_file() && second.is_file());
+    fs::remove_dir_all(&root).unwrap();
 }
 
 #[test]

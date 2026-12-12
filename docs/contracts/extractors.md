@@ -176,13 +176,15 @@ itself is killed, the next run removes the directory. Containerized runs keep
 the container's `/tmp`. The Rust extractor SDK passes `TMPDIR`, `TMP` and `TEMP`
 on to every tool an extractor runs, so a built-in's tools use the directory too.
 
-`GOCACHE` names the Go build cache Projections keeps in its per-user cache and
-trims to a size budget, so the Go toolchain an extractor runs never grows the
-user's own `~/.cache/go-build` (see
-[toolchain caches](../runner/caches.md#toolchain-caches)). It replaces a value
-the definition grants, every extractor gets it whether or not it runs Go, and
-the Rust extractor SDK passes it on to every tool. Containerized runs don't get
-it.
+`GOCACHE` and `GOMODCACHE` name the Go build and module caches Projections keeps
+in its per-user cache and trims to size budgets, so the Go toolchain an
+extractor runs never grows the user's own `~/.cache/go-build` or `~/go/pkg/mod`
+(see [toolchain caches](../runner/caches.md#toolchain-caches)).
+`PROJECTIONS_TOOLCHAIN_CACHES` lists, comma-separated, the variables the runner
+set this way. `GOCACHE` replaces a value the definition grants; a `GOMODCACHE`
+the definition grants and the user set wins and isn't listed. Every extractor
+gets them whether or not it runs Go, and the Rust extractor SDK passes them on
+to every tool. Containerized runs don't get them.
 
 Nothing else is inherited—no `HOME`, tokens, proxies, or loader hooks unless the
 definition explicitly lists them (aside from the runner's own preload for

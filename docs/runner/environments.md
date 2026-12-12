@@ -148,8 +148,8 @@ In `config.json`, `"ci": true` enables `--ci` by default, and
 `"ciWorkflows": [".github/workflows/ci.yml"]` restricts which workflow runs
 `--ci` accepts, just like [`--ci-workflow`](caches.md#ci-artifacts-as-a-source).
 `"toolchainCaches": {"go": {"budgetBytes": 4294967296}}` sets the budget of the
-Go build cache Projections keeps (see
-[toolchain caches](caches.md#toolchain-caches)).
+Go build cache Projections keeps, and `"goModules"` that of its Go module cache
+(see [toolchain caches](caches.md#toolchain-caches)).
 
 Each strategy keeps up to four workspace slots per repository, guarded by OS
 file locks so concurrent runs never step on each other. Use

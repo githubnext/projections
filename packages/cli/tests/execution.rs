@@ -2612,3 +2612,109 @@ fn a_sweep_builds_into_projections_go_cache_and_keeps_it_within_its_budget() {
     assert_eq!(pruned["caches"][0]["removed"], 2);
     assert_eq!(fs::read_dir(&cache).unwrap().count(), 0);
 }
+
+/// A sweep over `revisions` revisions of a repository whose extractor acts as `go` does with a module cache: each
+/// revision (the commit its request names) downloads its own version of a module into `$GOMODCACHE`, read-only, and
+/// builds in its temporary directory. Returns, per revision, the module cache, the temporary directory, the toolchain
+/// caches the runner listed and how many module versions the cache held before it downloaded.
+fn module_sweep(root: &Path, revisions: usize, environment: &[(&str, &Path)], grants: &[&str]) -> Vec<Vec<String>> {
+    git(root, &["init", "--template=", "--quiet"]);
+    let log = root.join(".git/seen.log");
+    let script = format!(
+        "v=$(tr -d '\\n' | sed -n 's/.*\"commit\":\"\\([0-9a-f]*\\)\".*/\\1/p') && n=$(find \"$GOMODCACHE\" -mindepth 2 -maxdepth 2 -name '*@*' | wc -l | tr -d ' ') && \
+         echo \"$GOMODCACHE $TMPDIR ${{PROJECTIONS_TOOLCHAIN_CACHES:-none}} $n\" >> '{}' && \
+         d=\"$GOMODCACHE/example.test/heavy@v0.0.0-$v\" && {{ [ -d \"$d\" ] || {{ mkdir -p \"$d\" && head -c 400 /dev/zero > \"$d/heavy.go\" && chmod -R a-w \"$d\"; }}; }} && \
+         head -c 4096 /dev/zero > \"$TMPDIR/go-build-work\" && printf '%s' '{EXTRACTION}'",
+        log.display()
+    );
+    fs::create_dir_all(root.join(".projections")).unwrap();
+    fs::write(
+        root.join(".projections/go.json"),
+        serde_json::to_vec(&json!({"id":"go","renderer":"graph","execution":{"environment":grants},
+            "extractor":{"command":["/bin/sh","-c",script]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    for number in 0..revisions {
+        fs::write(root.join("file.txt"), number.to_string()).unwrap();
+        commit(root);
+    }
+    let last = (revisions - 1).to_string();
+    let mut command = Command::new(env!("CARGO_BIN_EXE_projections"));
+    command
+        .args([
+            "explore",
+            "--sweep",
+            "--json",
+            "--trust",
+            "--last",
+            &last,
+            "--concurrency",
+            "1",
+            "-p",
+            "go",
+        ])
+        .current_dir(root)
+        .env("PROJECTIONS_CACHE_DIR", root.join(".git/test-cache"))
+        .env("PROJECTIONS_GO_MODULES_BYTES", "1000")
+        .env_remove("GOMODCACHE");
+    for (name, value) in environment {
+        command.env(name, value);
+    }
+    let output = command.output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    fs::read_to_string(&log)
+        .unwrap()
+        .lines()
+        .map(|line| line.split(' ').map(str::to_owned).collect())
+        .collect()
+}
+
+/// Makes the read-only module versions a test left writable, so its temporary directory can be removed.
+fn writable(path: &Path) {
+    Command::new("chmod").arg("-R").arg("u+w").arg(path).status().unwrap();
+}
+
+#[test]
+fn a_sweep_shares_one_module_cache_across_its_cells_and_keeps_it_within_its_budget() {
+    let root = tempfile::tempdir().unwrap();
+    let seen = module_sweep(root.path(), 6, &[], &["GOMODCACHE"]);
+    assert_eq!(seen.len(), 6, "every revision is extracted: {seen:?}");
+    let cache = root.path().join(".git/test-cache/toolchains/go-modules");
+    // One module cache for every cell, Projections' own, which the runner lists.
+    assert!(
+        seen.iter()
+            .all(|cell| cell[0] == cache.to_string_lossy() && cell[2] == "GOCACHE,GOMODCACHE"),
+        "{seen:?}"
+    );
+    // Each cell builds in its own temporary directory, removed as it ends.
+    let scratch: std::collections::BTreeSet<&String> = seen.iter().map(|cell| &cell[1]).collect();
+    assert_eq!(scratch.len(), 6);
+    assert!(scratch.iter().all(|directory| !Path::new(directory).exists()), "{scratch:?}");
+    // Over its 1000-byte budget (three versions) it's trimmed to 750 (one version) before the next revision,
+    // read-only as Go leaves them.
+    let counts: Vec<&str> = seen.iter().map(|cell| cell[3].as_str()).collect();
+    assert_eq!(counts, ["0", "1", "2", "1", "2", "1"]);
+    assert_eq!(fs::read_dir(cache.join("example.test")).unwrap().count(), 2);
+    writable(root.path());
+}
+
+#[test]
+fn a_module_cache_the_user_set_and_granted_is_used_as_it_is_and_never_trimmed() {
+    let root = tempfile::tempdir().unwrap();
+    let user = tempfile::tempdir().unwrap();
+    let modules = user.path().join("mod");
+    let seen = module_sweep(root.path(), 4, &[("GOMODCACHE", &modules)], &["GOMODCACHE"]);
+    assert!(
+        seen.iter().all(|cell| cell[0] == modules.to_string_lossy() && cell[2] == "GOCACHE"),
+        "{seen:?}"
+    );
+    assert_eq!(
+        fs::read_dir(modules.join("example.test")).unwrap().count(),
+        4,
+        "over its budget, but the user's"
+    );
+    assert!(!root.path().join(".git/test-cache/toolchains/go-modules/example.test").exists());
+    writable(user.path());
+    writable(root.path());
+}

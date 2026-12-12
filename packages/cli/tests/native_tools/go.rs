@@ -1,6 +1,10 @@
 //! The Go helper and the Go public API.
 
-use std::{fs, path::Path, process::Command};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 use projections_cli::engine;
 use serde_json::{Value, json};
@@ -111,6 +115,232 @@ fn native_go_helper_loads_and_type_checks_packages_offline_with_the_users_caches
         paths(&["./api", "./memory"]),
         ["example.org/packages/api", "example.org/packages/memory"]
     );
+}
+
+/// A stored (uncompressed) zip archive of `files`, as Go's module zips are read.
+fn zip(files: &[(String, &str)]) -> Vec<u8> {
+    let crc32 = |data: &[u8]| {
+        let mut crc = !0u32;
+        for &byte in data {
+            crc ^= u32::from(byte);
+            for _ in 0..8 {
+                crc = if crc & 1 == 1 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
+            }
+        }
+        !crc
+    };
+    let (mut archive, mut central) = (Vec::new(), Vec::new());
+    for (name, data) in files {
+        let offset = u32::try_from(archive.len()).unwrap();
+        let (crc, size, length) = (
+            crc32(data.as_bytes()),
+            u32::try_from(data.len()).unwrap(),
+            u16::try_from(name.len()).unwrap(),
+        );
+        // Version 2.0, no flags, stored, 1980-01-01.
+        let common = |out: &mut Vec<u8>| {
+            for value in [20u16, 0, 0, 0, 33] {
+                out.extend(value.to_le_bytes());
+            }
+            for value in [crc, size, size] {
+                out.extend(value.to_le_bytes());
+            }
+            out.extend(length.to_le_bytes());
+            out.extend(0u16.to_le_bytes());
+        };
+        archive.extend(0x0403_4b50u32.to_le_bytes());
+        common(&mut archive);
+        archive.extend(name.as_bytes());
+        archive.extend(data.as_bytes());
+        central.extend(0x0201_4b50u32.to_le_bytes());
+        central.extend(20u16.to_le_bytes());
+        common(&mut central);
+        // No comment, disk 0, no attributes.
+        central.extend([0u8; 10]);
+        central.extend(offset.to_le_bytes());
+        central.extend(name.as_bytes());
+    }
+    let (start, count) = (u32::try_from(archive.len()).unwrap(), u16::try_from(files.len()).unwrap());
+    let size = u32::try_from(central.len()).unwrap();
+    archive.extend(central);
+    archive.extend(0x0605_4b50u32.to_le_bytes());
+    archive.extend([0u8; 4]);
+    archive.extend(count.to_le_bytes());
+    archive.extend(count.to_le_bytes());
+    archive.extend(size.to_le_bytes());
+    archive.extend(start.to_le_bytes());
+    archive.extend(0u16.to_le_bytes());
+    archive
+}
+
+/// Publishes `version` of the module `example.test/dep` to the file module proxy `proxy`.
+fn publish(proxy: &Path, version: &str) {
+    let directory = proxy.join("example.test/dep/@v");
+    fs::create_dir_all(&directory).unwrap();
+    let go_mod = "module example.test/dep\n\ngo 1.24\n";
+    let source =
+        format!("// Package dep is a dependency.\npackage dep\n\n// Version is the dependency's version.\nconst Version = \"{version}\"\n");
+    fs::write(directory.join(format!("{version}.mod")), go_mod).unwrap();
+    fs::write(
+        directory.join(format!("{version}.info")),
+        format!("{{\"Version\":\"{version}\",\"Time\":\"2026-01-01T00:00:00Z\"}}"),
+    )
+    .unwrap();
+    let files = [
+        (format!("example.test/dep@{version}/go.mod"), go_mod),
+        (format!("example.test/dep@{version}/dep.go"), source.as_str()),
+    ];
+    fs::write(directory.join(format!("{version}.zip")), zip(&files)).unwrap();
+}
+
+/// Every file below `directory`, with its size.
+fn listing(directory: &Path) -> Vec<(PathBuf, u64)> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir(directory).into_iter().flatten().flatten() {
+        let metadata = fs::symlink_metadata(entry.path()).unwrap();
+        if metadata.is_dir() {
+            found.extend(listing(&entry.path()));
+        } else {
+            found.push((entry.path(), metadata.len()));
+        }
+    }
+    found.sort();
+    found
+}
+
+/// The module cache the runner gives Go extractions (Projections' own) is shared by every cell of a sweep, holding
+/// one directory per module version rather than one per cell, and given offline what the user's own module cache
+/// holds of the versions go.sum names, which is left as it was. The versions a cell loads are marked as used, so a trim keeps them longest.
+#[test]
+fn native_go_helper_fills_the_runners_module_cache_from_the_users_and_shares_it() {
+    if !selected(&["PROJECTIONS_NATIVE_ECOSYSTEMS", "PROJECTIONS_NATIVE_GO"]) {
+        return;
+    }
+    let go = tool("PROJECTIONS_GO", "go");
+    let scratch = Scratch::new();
+    let (proxy, home, runner, build) = (
+        scratch.0.join("proxy"),
+        scratch.0.join("home"),
+        scratch.0.join("toolchains/go-modules"),
+        scratch.0.join("toolchains/go-build"),
+    );
+    for version in ["v1.0.0", "v1.1.0"] {
+        publish(&proxy, version);
+    }
+    fs::write(proxy.join("example.test").join("dep").join("@v").join("list"), "v1.0.0\nv1.1.0\n").unwrap();
+    // The user downloaded both versions before, into their default module cache (`~/go/pkg/mod`).
+    fs::create_dir_all(&home).unwrap();
+    let download = Command::new(&go)
+        .args(["mod", "download", "-json", "example.test/dep@v1.0.0", "example.test/dep@v1.1.0"])
+        .current_dir(&home)
+        .env("HOME", &home)
+        .env("GOPROXY", format!("file://{}", proxy.display()))
+        .env("GOSUMDB", "off")
+        .env("GOFLAGS", "")
+        .env_remove("GOMODCACHE")
+        .env_remove("GOPATH")
+        .output()
+        .unwrap();
+    assert!(download.status.success(), "{}", String::from_utf8_lossy(&download.stderr));
+    // Each version's go.sum lines, from the checksums Go recorded as it downloaded them.
+    let sums: std::collections::BTreeMap<String, String> = serde_json::Deserializer::from_slice(&download.stdout)
+        .into_iter::<Value>()
+        .map(|module| {
+            let module = module.unwrap();
+            let version = module["Version"].as_str().unwrap().to_owned();
+            let lines = format!(
+                "example.test/dep {version} {}\nexample.test/dep {version}/go.mod {}\n",
+                module["Sum"].as_str().unwrap(),
+                module["GoModSum"].as_str().unwrap()
+            );
+            (version, lines)
+        })
+        .collect();
+    let users = home.join("go/pkg/mod");
+    let before = listing(&users);
+    assert!(!before.is_empty());
+
+    // Offline but for the user's cache: every cell finds its module there.
+    let granted: std::collections::BTreeMap<String, String> = [
+        ("HOME", home.to_string_lossy().into_owned()),
+        ("GOMODCACHE", runner.to_string_lossy().into_owned()),
+        ("GOCACHE", build.to_string_lossy().into_owned()),
+        (projections_extractor_sdk::TOOLCHAIN_CACHES, "GOCACHE,GOMODCACHE".into()),
+        ("GOPROXY", "off".into()),
+        ("GOSUMDB", "off".into()),
+        ("GOFLAGS", "-mod=mod".into()),
+    ]
+    .into_iter()
+    .map(|(name, value)| (name.into(), value))
+    .collect();
+    let definition = definition(
+        "go-support",
+        json!({"goPath": go}),
+        json!({"timeoutMs":300000,"environment":["HOME","GOPROXY","GOSUMDB","GOFLAGS"],"network":false}),
+    );
+    let repository = scratch.0.join("repository");
+    fs::create_dir_all(&repository).unwrap();
+    fs::write(
+        repository.join("app.go"),
+        "// Package app uses its dependency.\npackage app\n\nimport \"example.test/dep\"\n\n// Dep is the dependency's version.\nconst Dep = dep.Version\n",
+    )
+    .unwrap();
+    let extracted = |version: &str| runner.join(format!("example.test/dep@{version}"));
+    // Three cells, the last at the first cell's version again.
+    for version in ["v1.0.0", "v1.1.0", "v1.0.0"] {
+        fs::write(
+            repository.join("go.mod"),
+            format!("module example.test/app\n\ngo 1.24\n\nrequire example.test/dep {version}\n"),
+        )
+        .unwrap();
+        fs::write(repository.join("go.sum"), &sums[version]).unwrap();
+        let loaded =
+            projections_extractor_go_support::run_helper(&go_context(&repository, &definition, &granted), "packages", vec!["./...".into()])
+                .unwrap();
+        assert_eq!(loaded["packages"][0]["path"], "example.test/app", "{loaded}");
+        assert!(extracted(version).join("dep.go").is_file(), "{version}");
+    }
+    let versions: Vec<String> = fs::read_dir(runner.join("example.test"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(versions.len(), 2, "one directory per module version, not per cell: {versions:?}");
+    let used = |version: &str| fs::metadata(extracted(version)).unwrap().modified().unwrap();
+    assert!(
+        used("v1.0.0") > used("v1.1.0"),
+        "the version the last cell loaded is the most recently used"
+    );
+    assert_eq!(listing(&users), before, "the user's module cache is left as it was");
+
+    // A prebuilt helper runs `go` too, and finds its module in the user's cache just the same.
+    let prebuilt = scratch.0.join("go-helper");
+    let built = Command::new(&go)
+        .args(["build", "-o"])
+        .arg(&prebuilt)
+        .arg(".")
+        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/go-support/helper"))
+        .env("GOCACHE", &build)
+        .env("GOFLAGS", "-mod=mod")
+        .env("GOTOOLCHAIN", "local")
+        .output()
+        .unwrap();
+    assert!(built.status.success(), "{}", String::from_utf8_lossy(&built.stderr));
+    let fresh = scratch.0.join("toolchains/go-modules-prebuilt");
+    let mut granted = granted;
+    granted.insert("GOMODCACHE".into(), fresh.to_string_lossy().into_owned());
+    let definition = super::common::definition(
+        "go-support",
+        json!({"goPath": go, "goHelperPath": prebuilt}),
+        json!({"timeoutMs":300000,"environment":["HOME","GOPROXY","GOSUMDB","GOFLAGS"],"network":false}),
+    );
+    let loaded =
+        projections_extractor_go_support::run_helper(&go_context(&repository, &definition, &granted), "packages", vec!["./...".into()])
+            .unwrap();
+    assert_eq!(loaded["packages"][0]["path"], "example.test/app", "{loaded}");
+    assert!(fresh.join("example.test/dep@v1.0.0/dep.go").is_file());
+    assert_eq!(listing(&users), before);
+    // Go's module cache is read-only; the scratch directory's removal needs it writable.
+    Command::new("chmod").arg("-R").arg("u+w").arg(&scratch.0).status().unwrap();
 }
 
 /// go-public-api on a module below the repository root (no root `go.mod`, as in

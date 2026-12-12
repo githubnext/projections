@@ -82,42 +82,79 @@ Pass `--no-cache` to bypass it; deleting it manually is always safe.
 
 ## Toolchain caches
 
-A toolchain an extractor runs keeps what it builds in a cache, and a sweep
-builds a slightly different set of dependencies for every revision. So the
-toolchains extractors run build into caches Projections keeps under
-`toolchains/` in the same per-user cache directory, never into your own:
+A toolchain an extractor runs keeps what it builds and downloads in caches, and
+a sweep builds a slightly different set of dependencies for every revision, and
+downloads the versions each older revision required. So the toolchains
+extractors run use caches Projections keeps under `toolchains/` in the same
+per-user cache directory, never your own:
 
-| Cache          | Directory             | Variable  | Default budget | Budget variable              |
-| -------------- | --------------------- | --------- | -------------- | ---------------------------- |
-| Go build cache | `toolchains/go-build` | `GOCACHE` | 2 GiB          | `PROJECTIONS_GO_CACHE_BYTES` |
+| Cache           | Directory               | Variable     | Default budget | Budget variable                | Configuration key |
+| --------------- | ----------------------- | ------------ | -------------- | ------------------------------ | ----------------- |
+| Go build cache  | `toolchains/go-build`   | `GOCACHE`    | 2 GiB          | `PROJECTIONS_GO_CACHE_BYTES`   | `go`              |
+| Go module cache | `toolchains/go-modules` | `GOMODCACHE` | 4 GiB          | `PROJECTIONS_GO_MODULES_BYTES` | `goModules`       |
 
-Every extractor the runner starts on this machine gets the cache in its
-variable, replacing any value the definition grants, so `go-public-api`, a Go
-starter and any other extractor that runs `go` build there rather than in
-`~/.cache/go-build`. When the per-user cache can't hold it, an extraction gets a
-private one in its temporary directory instead, removed when it ends.
-Containerized runs keep the container's own. The cache is shared by every
-extraction and every sweep, so a repeat sweep stays warm.
+Every extractor the runner starts on this machine gets the caches in their
+variables, so `go-public-api`, a Go starter and any other extractor that runs
+`go` build and download there rather than in `~/.cache/go-build` and
+`~/go/pkg/mod`. The runner lists the variables it set in
+`PROJECTIONS_TOOLCHAIN_CACHES` (`GOCACHE,GOMODCACHE`). The caches are shared by
+every extraction and every sweep, and by every revision a sweep extracts, so a
+repeat sweep stays warm.
+
+The build cache replaces any `GOCACHE` the definition grants, and when the
+per-user cache can't hold it, an extraction gets a private one in its temporary
+directory instead, removed when it ends. A `GOMODCACHE` you set and the
+definition grants is yours: Go uses it as it is, and Projections never trims it.
+Without one, and when the per-user cache can't hold the module cache, Go uses
+your own module cache as before. Containerized runs keep the container's own.
+
+Before each run, the Go extractors give Projections' module cache what yours
+(where `go env GOMODCACHE` puts it) already holds of the module versions the
+module's `go.sum` (and, in a workspace, `go.work.sum` and each member's
+`go.sum`) names: each version's `.info` and `.mod`, its `.zip` and `.ziphash`
+when `go.sum` names the whole module, and the checksum database records Go
+cached, where they are missing. Files Go only ever replaces whole (`.zip`,
+`.mod`, `.info`) are hard-linked, or copied across file systems; those it
+rewrites in place (`.ziphash`, checksum records) are copied, so it never writes
+to yours. Go reads them from its module cache before asking anyone, so a module
+you already downloaded and verified is never fetched or checked again, even
+offline, and your cache is only read. A prebuilt Go helper (`goHelperPath`) gets
+the same. When Go may switch toolchains (`GOTOOLCHAIN` other than `local`), the
+toolchain `go.mod` asks for (its `toolchain` directive, else its `go` version)
+is given too, if your cache holds it as Go downloaded it
+(`golang.org/toolchain`). Nothing that decides which versions exist or how other
+modules are fetched changes: `GOPROXY`, `GOPRIVATE`, `GONOPROXY`, `GONOSUMDB`,
+`GOSUMDB`, `GOFLAGS` and your `.netrc` or `GOAUTH` are left alone, and a
+module's version list still comes from its proxy.
 
 Between the revisions of a sweep, and when you run `projections cache prune`, a
-cache over its budget is trimmed: its least recently used files (Go marks the
-entries it uses) are removed until it holds three quarters of the budget, so it
-isn't trimmed again after every revision. Its use stays near its budget during a
-sweep, not just after it. Because a tool may read what it cached a moment ago,
-trimming waits for the extractions this process is running and holds new ones
-back until it's done, and it leaves a cache alone while another Projections
-process is extracting with it (`cache prune` reports it as busy).
+cache over its budget is trimmed: its least recently used entries are removed
+until it holds three quarters of the budget, so it isn't trimmed again after
+every revision. A build cache entry is a file (Go marks the entries it uses); a
+module cache entry is a whole module version, its extracted directory with its
+download's `.zip` and `.ziphash` (its small `.mod` and `.info` stay), or a
+version control checkout Go fetched a module from directly. The Go extractors
+mark the module versions they load. A trim first moves a module version's
+directory whole into `cache/evicting/`, out of Go's sight, so one stopped
+halfway never leaves Go a version missing files (the next trim removes what is
+left there), and makes it writable, as `go clean -modcache` does: Go makes
+module versions read-only. Its use stays near its budget during a sweep, not
+just after it. Because a tool may read what it cached a moment ago, trimming
+waits for the extractions this process is running and holds new ones back until
+it's done, and it leaves a cache alone while another Projections process is
+extracting with it (`cache prune` reports it as busy).
 
 Set a budget in bytes with the budget variable or in your
 [user configuration](environments.md) (`config.json`); the variable wins:
 
 ```json
-{"toolchainCaches": {"go": {"budgetBytes": 4294967296}}}
+{"toolchainCaches": {"go": {"budgetBytes": 4294967296}, "goModules": {"budgetBytes": 8589934592}}}
 ```
 
 `projections doctor` shows each cache's size, budget and directory, and warns
 when one is over its budget. Deleting a toolchain cache is always safe: the
-toolchain rebuilds what it needs.
+toolchain rebuilds or downloads again what it needs (a module cache's
+directories are read-only: `chmod -R u+w` it first).
 
 ## Generation store
 

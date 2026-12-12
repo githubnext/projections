@@ -64,6 +64,8 @@ export {
   summaryFilterOf,
   summaryToggle,
   summaryToggleTitle,
+  summaryDeltaTitle,
+  figureText,
   useSummaryFit,
 } from './summary.js'
 export {presenceFigures, presenceSentence, viewPresence} from './presence.js'
@@ -257,7 +259,7 @@ export type {
   IconTokenName,
 } from '@githubnext/projections-renderer-sdk/protocol'
 export {
-  humanizeKind,
+  kindCountText,
   summaryCounts,
   summaryDeltas,
   summaryDeltaText,

@@ -67,8 +67,8 @@ not have to reinvent change emphasis, legends, summary bars, or styling rules:
     itself, so the kit sends such a kind as a fact in its place, filtering to
     the items it counts. When wording depends on document contents (such as
     workspaces in the dependency graph), call
-    `useSummaryNouns(props.declareNouns, nouns)`. Unnamed kinds fall back to
-    `humanizeKind`.
+    `useSummaryNouns(props.declareNouns, nouns)`. A kind nothing names is
+    written as written with its count, `service (3)` (`kindCountText`).
   - **Facts:** `facts(context)` (`MountOptions.facts`) computes findings that no
     kind count captures from `{init, model, controls, rendererName}` alone,
     ensuring the summary stays constant across progress and panes. Each

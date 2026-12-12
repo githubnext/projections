@@ -1,6 +1,6 @@
 import type {SideLabel} from '../labels.js'
 import type {RevisionPair} from '../projections/pairs.js'
-import {plural} from '../plural.ts'
+import {countWords, plural} from '../plural.ts'
 import {pairOf, type Choice, type RepositoryFacts} from './model.ts'
 import {resolveChoice, tag} from './resolve.ts'
 
@@ -40,7 +40,7 @@ export function branchDetail(facts: RepositoryFacts): string {
       : 'uncommitted'
     : undefined
   const parts = [
-    ...(facts.ahead !== undefined && facts.ahead !== 0 ? [plural(facts.ahead, 'commit')] : []),
+    ...(facts.ahead !== undefined && facts.ahead !== 0 ? [plural(facts.ahead, countWords.commit)] : []),
     ...(uncommitted ? [uncommitted] : []),
   ]
   return parts.length ? parts.join(' + ') : 'no changes'
@@ -70,7 +70,7 @@ export function choiceDetail(
   const id = choice.id
   if (id === 'now') return `${yourFiles} as they are now`
   if (id === 'uncommitted') {
-    return `last commit → ${yourFiles} · ${facts.changes !== undefined && facts.changes !== 0 ? plural(facts.changes, 'file') : facts.dirty ? 'uncommitted' : 'no edits'}`
+    return `last commit → ${yourFiles} · ${facts.changes !== undefined && facts.changes !== 0 ? plural(facts.changes, countWords.file) : facts.dirty ? 'uncommitted' : 'no edits'}`
   }
   if (id === 'branch') return `${facts.defaultBranch ?? 'the default branch'} → ${yourFiles} · ${branchDetail(facts)}`
   if (id === 'last-commit') return 'previous commit → last commit'

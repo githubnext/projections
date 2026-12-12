@@ -3,7 +3,7 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import {
   classifyChange,
   compareIds,
-  pluralKind,
+  declaredKindNoun,
   type ComparisonModel,
   type IconName,
   type SummaryFactItem,
@@ -11,6 +11,7 @@ import {
 import {isColumn, keyType} from './vocabulary.js'
 import {both, type ChangeLine} from './change-lines.js'
 import {analyse} from './diff-states.js'
+import {declaredNouns} from './declared-nouns.js'
 
 /** Singular and plural nouns for each key kind; other kinds are named verbatim. */
 const keyNouns: Record<string, [string, string]> = {
@@ -21,6 +22,12 @@ const keyNouns: Record<string, [string, string]> = {
   check: ['check constraint', 'check constraints'],
 }
 const keyOrder = Object.keys(keyNouns)
+
+/** A kind's declared words (`declaredNouns`), else the kind as written for any count: no plural is derived from it. */
+function renamedWords(kind: string): [string, string] {
+  const noun = declaredKindNoun(kind, undefined, declaredNouns)
+  return noun ? [noun.singular, noun.plural] : [kind, kind]
+}
 
 /**
  * The summary bar's schema facts: what the kind counts can't say about a comparison, counted from the comparison and
@@ -97,7 +104,7 @@ export function databaseFacts(model: ComparisonModel): SummaryFactItem[] {
     const rank = (kind: string) => (keyOrder.includes(kind) ? keyOrder.indexOf(kind) : keyOrder.length)
     const kinds = [...new Set(keyIds.map(id => keyType(state.entities.get(id)!)))].toSorted((a, b) => rank(a) - rank(b) || compareIds(a, b))
     for (const kind of kinds) {
-      const [singular, plural] = keyNouns[kind] ?? [kind, pluralKind(kind)]
+      const [singular, plural] = keyNouns[kind] ?? renamedWords(kind)
       fact(
         `${kind}-renamed`,
         keyIds.filter(id => keyType(state.entities.get(id)!) === kind && rows.has(id) && renamed(rows.get(id)!, lines.get(id))),
@@ -116,7 +123,7 @@ export function databaseFacts(model: ComparisonModel): SummaryFactItem[] {
             renamed(row, row.before && row.after && row.before.label !== row.after.label ? [{key: 'label', word: 'Renamed'}] : [])
           )
         }),
-        [`${kind} renamed`, `${pluralKind(kind)} renamed`],
+        renamedWords(kind).map(words => `${words} renamed`) as [string, string],
         'renamed',
       )
     }

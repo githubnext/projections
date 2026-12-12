@@ -58,7 +58,7 @@ function freshnessLines(facts: TabFacts): string[] {
   const lines: string[] = []
   if (facts.stale) {
     lines.push(
-      `Out of date: ${facts.stale.why}${facts.stale.files !== undefined && facts.stale.files !== 0 ? ` (${facts.stale.files} file${facts.stale.files === 1 ? '' : 's'} changed since)` : ''}; the person can Refresh it.`,
+      `Out of date: ${facts.stale.why}${facts.stale.files !== undefined && facts.stale.files !== 0 ? ` (${facts.stale.files} ${facts.stale.files === 1 ? 'file' : 'files'} changed since)` : ''}; the person can Refresh it.`,
     )
   } else if (facts.page?.status === 'ok') lines.push('Up to date.')
   if (facts.edits === 'yours') lines.push("Definition: it uses the person's uncommitted edits to the definition.")

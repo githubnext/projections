@@ -76,7 +76,7 @@ if (import.meta.main) {
   const problems = [
     ...violations.map(
       ({path, lines, allowed: count}) =>
-        `${path}:${lines.join(',')}: ${lines.length} failure${lines.length === 1 ? '' : 's'} read as undefined, ${count} allowed\n  ${advice}`,
+        `${path}:${lines.join(',')}: ${lines.length} ${lines.length === 1 ? 'failure' : 'failures'} read as undefined, ${count} allowed\n  ${advice}`,
     ),
     ...stale.map(entry => `.silent-failures.yaml: ${entry.path} has fewer than ${entry.count}; lower or remove the entry`),
   ]

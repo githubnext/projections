@@ -271,15 +271,6 @@ export const nameLength = 80
 /** The longest path key a scroll position is remembered by. */
 export const scrollKeyLength = 256
 
-// kind-nouns.ts
-
-/** The fewest letters a word ending in `-ed`, or in `-able`, `-ible`, `-ous` or `-less`, needs to read as an adjective. */
-export const adjectiveLength = {ed: 4, suffix: 5}
-/** The fewest letters a plural ending in `-ies` needs to be made singular in `-y` (`ties` stays). */
-export const iesPluralLength = 4
-/** Letters of the endings a plural trades: `-is` (`analysis` → `analyses`), `-ies` and `-es`. */
-export const endingLength = {is: 2, ies: 3, es: 2}
-
 // presentation/progress.ts
 
 /** The share of a comparison's progress over which emphasis eases up at its start and down at its end. */

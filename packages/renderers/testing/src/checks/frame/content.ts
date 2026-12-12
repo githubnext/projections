@@ -22,7 +22,7 @@ export const contentChecks: Pick<Checks, ContentCheck> = {
       const found = await driver.measure<string[]>('legends')
       if (found.length) {
         failures.push(
-          `At ${label(progress)}, the renderer draws ${found.length} legend${found.length === 1 ? '' : 's'} in its frame (${found.join(', ')}); send it to the host instead, which draws it once beside every pane.`,
+          `At ${label(progress)}, the renderer draws ${found.length} ${found.length === 1 ? 'legend' : 'legends'} in its frame (${found.join(', ')}); send it to the host instead, which draws it once beside every pane.`,
         )
       }
       sent.push([progress, JSON.stringify((await driver.state()).legend ?? null)])
@@ -70,7 +70,7 @@ export const contentChecks: Pick<Checks, ContentCheck> = {
     }
     if (expected.some(link => drawn.has(link.id))) return []
     return [
-      `The extraction has ${expected.length} relationship${expected.length === 1 ? '' : 's'} between drawn entities (for example "${expected[0]!.id}"), but no element is marked as one: put the relationship's ID in data-entity-id on what draws it, or declare capabilities.drawsRelationships: false if the renderer deliberately draws none.`,
+      `The extraction has ${expected.length} ${expected.length === 1 ? 'relationship' : 'relationships'} between drawn entities (for example "${expected[0]!.id}"), but no element is marked as one: put the relationship's ID in data-entity-id on what draws it, or declare capabilities.drawsRelationships: false if the renderer deliberately draws none.`,
     ]
   },
 

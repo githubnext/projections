@@ -144,7 +144,7 @@ export async function adopt(
     title: `Adopt ${ids.join(', ')}`,
     detail: preview =>
       preview.bookmarked?.length !== undefined && preview.bookmarked.length > 0
-        ? `Bookmarks ${preview.bookmarked.length} change${preview.bookmarked.length === 1 ? '' : 's'} from the latest sweep.`
+        ? `Bookmarks ${preview.bookmarked.length} ${preview.bookmarked.length === 1 ? 'change' : 'changes'} from the latest sweep.`
         : '',
     write: args.write !== false,
   })

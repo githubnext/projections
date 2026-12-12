@@ -37,7 +37,7 @@ export function stampTree(stamp: ResultStamp): string | undefined {
  */
 export function staleNotice(files: number | undefined): {label: string; detail?: string} {
   return files !== undefined && files !== 0
-    ? {label: 'Out of date', detail: `${files} file${files === 1 ? '' : 's'} changed`}
+    ? {label: 'Out of date', detail: `${files} ${files === 1 ? 'file' : 'files'} changed`}
     : {label: 'Out of date'}
 }
 

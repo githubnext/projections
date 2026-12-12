@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {humanizeKind, kindWords, pluralWord, sentenceCase, summaryCounts, summaryItems, summarySentence} from '../dist/presentation.js'
+import {kindCountText, sentenceCase, summaryCountText, summaryCounts, summaryItems, summarySentence} from '../dist/presentation.js'
 import {parseSummaryItems, rendererLimits} from '../dist/protocol.js'
 
 const entity = (id, kind) => ({id, kind, label: id})
@@ -8,44 +8,11 @@ const relationship = (id, kind, from, to) => ({id, kind, from, to})
 const extraction = (entities, relationships = []) => ({protocolVersion: 0, schema: 'graph/v0', entities, relationships})
 const change = (id, status, collection, before, after) => ({id, status, collection, correspondence: 'exact', before, after})
 
-test('kinds read as nouns: words from camel, kebab and snake case, with simple English plurals', () => {
-  const cases = {
-    workspace: ['workspace', 'workspaces'],
-    'depends-on': ['dependency', 'dependencies'],
-    dependsOn: ['dependency', 'dependencies'],
-    dependencies: ['dependency', 'dependencies'],
-    devDependencies: ['dev dependency', 'dev dependencies'],
-    'external-package': ['external package', 'external packages'],
-    target_framework: ['target framework', 'target frameworks'],
-    policy: ['policy', 'policies'],
-    'primary-key': ['primary key', 'primary keys'],
-    class: ['class', 'classes'],
-    index: ['index', 'indexes'],
-    analysis: ['analysis', 'analyses'],
-    status: ['status', 'statuses'],
-    imports: ['import', 'imports'],
-    calls: ['call', 'calls'],
-    matches: ['match', 'matches'],
-    classes: ['class', 'classes'],
-    'applies-to': ['applies to', 'applies to'],
-    'many-to-many': ['many to many', 'many to many'],
-    'data-source': ['data source', 'data sources'],
-    HTTPRoute: ['HTTPRoute', 'HTTPRoutes'],
-    hidden: ['hidden', 'hidden'],
-    'not-patchable': ['not patchable', 'not patchable'],
-    deprecated: ['deprecated', 'deprecated'],
-    'pre-release': ['pre-release', 'pre-releases'],
-    'self-hosted': ['self-hosted', 'self-hosted'],
-    secret: ['secret', 'secrets'],
-    variable: ['variable', 'variables'],
-    embed: ['embed', 'embeds'],
-    seed: ['seed', 'seeds'],
-    'read-only': ['read only', 'read only'],
-  }
-  for (const [kind, [singular, plural]] of Object.entries(cases)) assert.deepEqual(humanizeKind(kind), {singular, plural}, kind)
-  assert.deepEqual(kindWords('devDependencies'), ['dev', 'dependencies'])
-  assert.equal(pluralWord('key'), 'keys')
-  assert.equal(pluralWord('box'), 'boxes')
+test('a kind without declared words is counted as written, never in a plural derived from its name', () => {
+  assert.equal(kindCountText(3, 'service', undefined), 'service (3)')
+  assert.equal(kindCountText(1, 'not-patchable', undefined), 'not-patchable (1)')
+  assert.equal(kindCountText(3, 'service', {singular: 'service', plural: 'services'}), '3 services')
+  assert.equal(summaryCountText(1200, undefined, 'en-US', 'HTTPRoute'), 'HTTPRoute (1,200)')
 })
 
 const before = extraction(
@@ -135,23 +102,15 @@ test('summary items word each kind with the renderer nouns, in count order, and 
     }).map(item => item.kind),
     ['package', 'depends-on'],
   )
-  // Without nouns, the host's words.
-  assert.deepEqual(
-    summaryItems({mode: 'extraction', extraction: before}).map(item => item.noun.plural),
-    ['workspaces', 'packages', 'dependencies'],
-  )
-  // A function keeps the host's words where it returns undefined.
+  // Without nouns, no words: the host writes each kind as written.
+  assert.equal(summarySentence(summaryItems({mode: 'extraction', extraction: before})), 'workspace (3) · package (1) · depends-on (2)')
+  assert.ok(summaryItems({mode: 'extraction', extraction: before}).every(item => item.noun === undefined))
+  // A function leaves a kind it returns undefined for without words.
   assert.deepEqual(
     summaryItems({mode: 'extraction', extraction: before}, (kind, collection) =>
       kind === 'workspace' && collection === 'entities' ? {singular: 'member', plural: 'members'} : undefined,
-    ).map(item => item.noun.plural),
-    ['members', 'packages', 'dependencies'],
-  )
-  assert.deepEqual(
-    summaryItems({mode: 'extraction', extraction: before}, kind =>
-      kind === 'workspace' ? {singular: 'member', plural: 'members'} : undefined,
-    ).map(item => item.noun.plural),
-    ['members', 'packages', 'dependencies'],
+    ).map(item => item.noun?.plural),
+    ['members', undefined, undefined],
   )
   // A kind both collections use is two figures; a collection's own key wins over the bare kind.
   const both = extraction([entity('i', 'index')], [relationship('r', 'index', 'i', 'i')])
@@ -224,9 +183,12 @@ test('a kind counts by key, so items sharing one count once, and false hides a k
       modified: 1,
     },
   ])
-  // One extraction counts distinct keys; a function may count by key too, keeping the host's words.
+  // One extraction counts distinct keys; a function may count by key too.
+  const toolSchemas = {singular: 'tool schema', plural: 'tool schemas'}
   assert.deepEqual(
-    summaryItems({mode: 'extraction', extraction: was}, kind => (kind === 'note' ? false : {distinct: item => item.data?.name})),
+    summaryItems({mode: 'extraction', extraction: was}, kind =>
+      kind === 'note' ? false : {distinct: item => item.data?.name, noun: toolSchemas},
+    ),
     [
       {
         type: 'fact',

@@ -81,7 +81,7 @@ export function statusText({
   if (summary?.status === 'trust' || (policy?.requiresTrust && !executionAuthorized)) return 'needs trust'
   if (single) return summary?.status === 'ok' ? 'extracted' : summary?.status === 'extracting' ? 'extracting…' : 'not extracted'
   const count = summary ? changeCount(summary) : undefined
-  if (count !== undefined) return count === 0 ? 'no change' : `${count} change${count === 1 ? '' : 's'}`
+  if (count !== undefined) return count === 0 ? 'no change' : `${count} ${count === 1 ? 'change' : 'changes'}`
   if (summary?.status === 'extracting') return 'comparing…'
   return 'not compared'
 }

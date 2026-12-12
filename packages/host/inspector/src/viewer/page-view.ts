@@ -17,7 +17,7 @@ export function pageView(handle: InspectorHandle) {
     ...(view
       ? {
           figures: view.summary.map(figure => ({
-            noun: figure.noun,
+            ...(figure.noun ? {noun: figure.noun} : {kind: figure.kinds[0]?.kind ?? ''}),
             count: figure.count,
             ...(view.comparing ? {added: figure.added, removed: figure.removed, modified: figure.modified} : {}),
             ...(figure.description ? {description: figure.description} : {}),

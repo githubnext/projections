@@ -321,7 +321,7 @@ export const build: RendererBuildOptions = {entry: 'src/main.ts', name: 'x', tit
   else rmSync(scratch, {recursive: true, force: true})
 }
 if (failures.length) {
-  console.error(`\n${failures.length} problem${failures.length === 1 ? '' : 's'}:`)
+  console.error(`\n${failures.length} ${failures.length === 1 ? 'problem' : 'problems'}:`)
   for (const failure of failures) console.error(`  ✗ ${failure}`)
   process.exit(1)
 }

@@ -3,7 +3,7 @@
  * working tree with its uncommitted files, or the merge base with the default branch, then the commit's subject and
  * age. Nothing here imports VS Code, so it is unit tested on its own.
  */
-import {plural} from './plural.ts'
+import {countWords, plural} from './plural.ts'
 
 /** What git says about one side of the pair. */
 export interface RefFacts {
@@ -48,15 +48,15 @@ export function relativeAge(date: string | undefined, now: number = Date.now()):
   const seconds = Math.max(0, Math.round((now - time) / 1000))
   if (seconds < 60) return 'just now'
   const minutes = Math.round(seconds / 60)
-  if (minutes < 60) return `${plural(minutes, 'minute')} ago`
+  if (minutes < 60) return `${plural(minutes, countWords.minute)} ago`
   const hours = Math.round(minutes / 60)
-  if (hours < 24) return `${plural(hours, 'hour')} ago`
+  if (hours < 24) return `${plural(hours, countWords.hour)} ago`
   const days = Math.round(hours / 24)
   if (days === 1) return 'yesterday'
   if (days < 14) return `${days} days ago`
   if (days < 60) return `${Math.round(days / 7)} weeks ago`
   if (days < 365) return `${Math.round(days / 30)} months ago`
-  return `${plural(Math.round(days / 365), 'year')} ago`
+  return `${plural(Math.round(days / 365), countWords.year)} ago`
 }
 
 /** Names one side of a pair. */

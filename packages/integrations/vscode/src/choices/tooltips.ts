@@ -1,5 +1,5 @@
 import type {RevisionPair} from '../projections/pairs.js'
-import {plural} from '../plural.ts'
+import {countWords, plural} from '../plural.ts'
 import type {Choice, RepositoryFacts} from './model.ts'
 import {resolveChoice, unavailableReason} from './resolve.ts'
 import {choiceDetail, choiceName} from './names.ts'
@@ -29,12 +29,12 @@ export function choiceMeaning(choice: Choice, facts: RepositoryFacts): string {
 export function choiceFact(choice: Choice, facts: RepositoryFacts, pair: RevisionPair | undefined = resolveChoice(choice, facts)): string {
   if (unavailableReason(choice, facts)) return 'unavailable'
   const id = choice.id
-  if (id === 'uncommitted') return facts.changes !== undefined && facts.changes !== 0 ? plural(facts.changes, 'file') : ''
+  if (id === 'uncommitted') return facts.changes !== undefined && facts.changes !== 0 ? plural(facts.changes, countWords.file) : ''
   if (id === 'branch') {
     return facts.ahead !== undefined && facts.ahead !== 0
-      ? plural(facts.ahead, 'commit')
+      ? plural(facts.ahead, countWords.commit)
       : facts.changes !== undefined && facts.changes !== 0
-        ? plural(facts.changes, 'file')
+        ? plural(facts.changes, countWords.file)
         : ''
   }
   if (id === 'last-commit') return facts.head ? shortCommit(facts.head) : ''

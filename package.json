@@ -43,7 +43,7 @@
     "test:rust:mutants": "cargo mutants",
     "test:go": "node tools/cli/src/bin.ts test packages/extractors/sdk-go",
     "typecheck": "node tools/scripts/workspaces.mjs typecheck",
-    "lint": "node --test --test-reporter=dot tools/scripts/constants-rule.test.mjs && node tools/scripts/lint.mjs --quiet",
+    "lint": "node --test --test-reporter=dot tools/scripts/constants-rule.test.mjs tools/scripts/words-rule.test.mjs && node tools/scripts/lint.mjs --quiet",
     "icons": "node tools/scripts/product-icons.mjs",
     "social-preview": "node tools/scripts/social-preview.mjs",
     "format": "oxfmt",

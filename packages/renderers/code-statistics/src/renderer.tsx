@@ -5,7 +5,6 @@ import {
   categoryPalette,
   drawnSize,
   sharedScale,
-  humanizeKind,
   languageCategory,
   plainCategory,
   type RendererLegend,
@@ -16,10 +15,18 @@ import {
   useFrameFill,
   useFrameSizing,
   useDrawnPart,
+  useKindNoun,
   useLegend,
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
-import {genericMetrics, sentenceCase, sharedUnit, type StatisticsKey} from '@githubnext/projections-renderer-sdk/presentation'
+import {
+  genericMetrics,
+  kindCountText,
+  sentenceCase,
+  sharedUnit,
+  type StatisticsKey,
+} from '@githubnext/projections-renderer-sdk/presentation'
+import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Entity} from '@githubnext/projections-schemas'
 import {codeStatisticsMeasures, statisticsMotion, type StatisticsMotion} from './timeline.js'
 import type {accepts} from './accepts.js'
@@ -36,11 +43,11 @@ export {statisticsRowLimit} from './constants.js'
 /** Diff mode draws one static frame: every language of either revision at its After count, fully present. */
 const settled: StatisticsMotion = {size: 1, opacity: 1, mix: 1, local: 1}
 
-/** What generic measurements' rows are: their shared entity kind (`scope`), else `item`. */
+/** What generic measurements' rows are: their shared entity kind as written (`scope`), else `item`. */
 function metricRows(entities: readonly (Entity | undefined)[]): string {
   const kinds = new Set(entities.flatMap(entity => (entity ? [entity.kind] : [])))
   const [kind] = kinds
-  return kinds.size === 1 && kind ? humanizeKind(kind).singular : 'item'
+  return kinds.size === 1 && kind ? kind : 'item'
 }
 
 /**
@@ -53,10 +60,12 @@ function chartPresentation(
   metricRowsOf: () => string,
   unit: string | undefined,
   measure: string,
+  kindNoun: (kind: string) => SummaryNoun | undefined,
 ): {rows: string; noun: string; legendTitle: string} {
   if (metrics) {
     const rows = metricRowsOf()
-    return {rows, noun: unit ?? 'value', legendTitle: sentenceCase(humanizeKind(rows).plural)}
+    // The rows' declared plural, else their kind as written: no plural is derived from it.
+    return {rows, noun: unit ?? 'value', legendTitle: sentenceCase(kindNoun(rows)?.plural ?? rows)}
   }
   if (byLanguage) return {rows: 'language', noun: codeStatisticsMeasures.find(item => item.id === measure)!.unit, legendTitle: 'Languages'}
   return {rows: 'line kind', noun: 'lines', legendTitle: 'Line kinds'}
@@ -132,7 +141,8 @@ export function CodeStatisticsRenderer(props: RendererProps<typeof accepts>) {
   )
 
   const unit = useMemo(() => sharedUnit(entities), [entities])
-  const {rows, noun, legendTitle} = chartPresentation(metrics, byLanguage, () => metricRows(entities), unit, measure)
+  const kindNoun = useKindNoun()
+  const {rows, noun, legendTitle} = chartPresentation(metrics, byLanguage, () => metricRows(entities), unit, measure, kindNoun)
   const shown = series.slice(0, statisticsRowLimit)
   // The share chart's colour key, drawn once by the host. Series order and colour depend only on the larger of the two
   // counts, and labels are the latest revision's, so the key never changes while scrubbing.
@@ -201,7 +211,8 @@ export function CodeStatisticsRenderer(props: RendererProps<typeof accepts>) {
 
         {chart !== 'table' && series.length > shown.length && (
           <StatusNotice>
-            Showing the largest {statisticsRowLimit} of {series.length} {metrics ? humanizeKind(rows).plural : 'languages'}. Use the host's
+            Showing the largest {statisticsRowLimit} of{' '}
+            {metrics ? kindCountText(series.length, rows, kindNoun(rows)) : `${series.length.toLocaleString()} languages`}. Use the host's
             table for the complete model.
           </StatusNotice>
         )}

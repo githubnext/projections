@@ -11,6 +11,8 @@ import {
 import type {SummaryFactTone, SummaryItem, SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Row, ViewSubject} from './model.js'
 import {presenceFigures, presenceSentence} from './presence.js'
+import {summaryToggleTitle} from './summary-words.js'
+export {figureText, summaryDeltaTitle, summaryToggleTitle} from './summary-words.js'
 
 /** An extraction kind a summary figure counts; without `collection`, the kind in both. */
 export interface SummaryKind {
@@ -19,17 +21,18 @@ export interface SummaryKind {
 }
 
 /**
- * One figure of the summary bar. A `count` figure: a noun of the renderer's domain (or the host's word for a kind),
- * the kinds it counts, their total (in `after` for a comparison) and, for a comparison, their changes by status,
+ * One figure of the summary bar. A `count` figure: a noun of the renderer's domain (none for a kind nothing names,
+ * which `figureText` writes as written: `service (3)`), the kinds it counts, their total (in `after` for a comparison) and, for a comparison, their changes by status,
  * counted by the host from the subject (only the words and order come from the renderer). A `fact` figure: a finding
  * the renderer reports (`SummaryFactItem`), its count and changes as sent, with its `icon`, `tone`, `description` and
  * the item `ids` it filters to.
  */
 export interface SummaryFigure {
   type: 'count' | 'fact'
-  /** Stable key: a count's plural noun, lowercased; `fact:<id>` for a fact. */
+  /** Stable key: a count's plural noun, lowercased, else `kind:<collection>:<kind>`; `fact:<id>` for a fact. */
   key: string
-  noun: SummaryNoun
+  /** Its words; a count figure of a kind nothing names has none. */
+  noun?: SummaryNoun
   /** The kinds a count figure counts; none for a fact. */
   kinds: SummaryKind[]
   count: number
@@ -63,7 +66,7 @@ const matchesKind = (counted: SummaryCount, kind: SummaryKind) =>
 
 /**
  * The summary bar's figures for a subject: the renderer's `items` (its words, order and kinds) when it sent any, else
- * every kind in the host's words (`humanizeKind`). Counts are always the host's own (`summaryCounts`), whatever the
+ * every kind without words, written as written (`figureText`). Counts are always the host's own (`summaryCounts`), whatever the
  * renderer reported. Figures with the same noun are one figure, so a renderer may name several kinds alike. A
  * comparison that adds or removes what the projection describes counts it once (`presenceFigures`).
  */
@@ -92,9 +95,12 @@ export function summaryFigures(subject: ViewSubject, items?: readonly SummaryIte
     const kind: SummaryKind = {...(item.collection ? {collection: item.collection} : {}), kind: item.kind}
     const matched = counts.filter(counted => matchesKind(counted, kind))
     if (!matched.length) continue
-    const key = item.noun.plural.toLocaleLowerCase()
+    const key = item.noun ? item.noun.plural.toLocaleLowerCase() : `kind:${item.collection ?? '*'}:${item.kind}`
     let figure = figures.get(key)
-    if (!figure) figures.set(key, (figure = {type: 'count', key, noun: item.noun, kinds: [], count: 0, added: 0, removed: 0, modified: 0}))
+    if (!figure) {
+      figure = {type: 'count', key, ...(item.noun ? {noun: item.noun} : {}), kinds: [], count: 0, added: 0, removed: 0, modified: 0}
+      figures.set(key, figure)
+    }
     figure.kinds.push(kind)
     for (const counted of matched) {
       figure.count += counted.count
@@ -149,10 +155,6 @@ export function summaryToggle(
   return {pressed, next: pressed ? null : filter}
 }
 
-/** What pressing a filter toggle does, as its tooltip: `Show every item` while it is pressed, else `Show only the tables`. */
-export const summaryToggleTitle = (figure: SummaryFigure, pressed: boolean): string =>
-  pressed ? 'Show every item' : `Show only the ${figure.noun.plural}`
-
 /** A fact's tooltip: its description, then, when it filters (`pressed` given), what pressing it does. */
 export const summaryFactTitle = (figure: SummaryFigure, pressed?: boolean): string | undefined =>
   [figure.description, pressed === undefined ? undefined : summaryToggleTitle(figure, pressed)].filter(Boolean).join('\n') || undefined
@@ -169,7 +171,10 @@ export function figuresSentence(
   presence?: SubjectPresence,
 ): string {
   const sentence = summarySentence(
-    figures.map(figure => (comparing ? figure : {noun: figure.noun, count: figure.count})),
+    figures.map(figure => {
+      const kind = figure.kinds[0]?.kind
+      return comparing ? {...figure, kind} : {noun: figure.noun, kind, count: figure.count}
+    }),
     locale,
   )
   return presenceSentence(sentence, presence)

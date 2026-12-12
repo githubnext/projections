@@ -41,7 +41,9 @@ export interface ViewContext {
 
 /** A summary bar figure: its count of a noun and, in a comparison, the changes of it. */
 export interface ViewFigure {
-  noun: {singular: string; plural: string}
+  /** Its words; absent for a kind nothing names, written as written with `kind`: `service (3)`. */
+  noun?: {singular: string; plural: string}
+  kind?: string
   count: number
   added?: number
   removed?: number

@@ -77,17 +77,17 @@ export async function schemas() {
       const parts = []
       if (value.pattern) parts.push(`Pattern ${code(value.pattern)}.`)
       if (value.format) parts.push(`Format ${code(value.format)}.`)
-      const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`
+      const plural = (count, [one, other]) => `${count} ${count === 1 ? one : other}`
       for (const [keyword, label] of [
-        ['minLength', count => `At least ${plural(count, 'character')}`],
-        ['maxLength', count => `At most ${plural(count, 'character')}`],
+        ['minLength', count => `At least ${plural(count, ['character', 'characters'])}`],
+        ['maxLength', count => `At most ${plural(count, ['character', 'characters'])}`],
         ['minimum', count => `At least ${count}`],
         ['maximum', count => `At most ${count}`],
         ['exclusiveMinimum', count => `More than ${count}`],
-        ['minItems', count => `At least ${plural(count, 'item')}`],
-        ['maxItems', count => `At most ${plural(count, 'item')}`],
-        ['minProperties', count => `At least ${plural(count, 'property').replace('propertys', 'properties')}`],
-        ['maxProperties', count => `At most ${plural(count, 'property').replace('propertys', 'properties')}`],
+        ['minItems', count => `At least ${plural(count, ['item', 'items'])}`],
+        ['maxItems', count => `At most ${plural(count, ['item', 'items'])}`],
+        ['minProperties', count => `At least ${plural(count, ['property', 'properties'])}`],
+        ['maxProperties', count => `At most ${plural(count, ['property', 'properties'])}`],
       ]) {
         if (value[keyword] !== undefined) parts.push(`${label(value[keyword])}.`)
       }

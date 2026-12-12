@@ -21,7 +21,6 @@ import {
   listChange,
   listDiff,
   listMembers,
-  pluralKind,
   proseDiff,
   textBreaks,
   textSegments,
@@ -247,16 +246,6 @@ test('a change mark is data-change with the change, and nothing for an unchanged
   assert.deepEqual(changeMark({status: 'unchanged', renamed: true}), {'data-change': 'renamed'})
   assert.deepEqual(changeMark({status: 'modified', renamed: true}), {'data-change': 'modified'})
   assert.deepEqual(changeMark('unchanged'), {})
-})
-
-test('kinds are pluralized as English forms them', () => {
-  assert.deepEqual(['service', 'class', 'dependency', 'key', 'box'].map(pluralKind), [
-    'services',
-    'classes',
-    'dependencies',
-    'keys',
-    'boxes',
-  ])
 })
 
 test('a value change is the old value struck through in a removed pill, then the new one in an added pill', () => {

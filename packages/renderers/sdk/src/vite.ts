@@ -449,7 +449,7 @@ export function rendererStyleLintPlugin(): Plugin {
       if (!warnings.length) return
       const shown = warnings.slice(0, shownWarnings)
       this.warn(
-        `${warnings.length} style${warnings.length === 1 ? '' : 's'} bypass the theme; the renderer checks (npm test) measure them as painted. ` +
+        `${warnings.length} ${warnings.length === 1 ? 'style' : 'styles'} bypass the theme; the renderer checks (npm test) measure them as painted. ` +
           `Prefer the kit's components and token(…):\n${shown.join('\n')}${warnings.length > shown.length ? `\n… and ${warnings.length - shown.length} more` : ''}`,
       )
     },

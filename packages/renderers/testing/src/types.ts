@@ -807,10 +807,12 @@ export interface CheckResult {
 
 /**
  * How a check run the stage started (`StageApi.startChecks`) is going, for a caller that can't wait on its promise,
- * such as `projections check` holding it to a time: the first render's time once it's known, the checks that have
- * finished, the one running and for how long, and whether the run has ended (or why it threw).
+ * such as `projections check` holding it to a time: how many checks it runs, the first render's time once it's known,
+ * the checks that have finished, the one running and for how long, and whether the run has ended (or why it threw).
  */
 export interface CheckProgress {
+  /** How many checks the run runs (`selectedChecks`), which with the first render sets the time a caller allows it. */
+  checks: number
   /** How long the subject's first load took, once it has (`CheckOptions.onLoaded`). */
   firstRenderMs: number | null
   finished: CheckResult[]

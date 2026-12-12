@@ -1,7 +1,7 @@
 //! The renderer checks every renderer is held to, run by the Inspector's
 //! stage in the real host frame of a headless browser.
 
-use super::budget::{Budget, RanOut};
+use super::budget::{Budget, Measured, RanOut};
 use super::constants::{CHECKS_TIMEOUT, PROGRESS_POLL, PROGRESS_RESPONSE};
 use crate::{
     assets, browser,
@@ -180,8 +180,7 @@ fn run_scenario(browser: &mut browser::Browser, session: &str, key: &str, option
     loop {
         thread::sleep(PROGRESS_POLL);
         // Each read ends by the budget's end, so a run that finishes after it never passes.
-        let first_render = last["firstRenderMs"].as_u64().map(Duration::from_millis);
-        let read_by = (Instant::now() + PROGRESS_RESPONSE).min(started + budget.limit(first_render));
+        let read_by = (Instant::now() + PROGRESS_RESPONSE).min(started + budget.limit(measured(&last)));
         match evaluate(browser, session, read_by, "JSON.stringify(window.projectionsStage.checkProgress())") {
             Ok(read) => last = serde_json::from_str(read.as_str().unwrap_or("{}"))?,
             // A page too busy to answer in time is still running its checks; the last progress read stands. Anything
@@ -199,8 +198,8 @@ fn run_scenario(browser: &mut browser::Browser, session: &str, key: &str, option
                 ran_out: None,
             });
         }
-        let first_render = last["firstRenderMs"].as_u64().map(Duration::from_millis);
-        if started.elapsed() >= budget.limit(first_render) {
+        let measured = measured(&last);
+        if started.elapsed() >= budget.limit(measured) {
             let running = last["running"].as_object().map(|running| {
                 (
                     running["id"].as_str().unwrap_or_default().to_owned(),
@@ -211,14 +210,19 @@ fn run_scenario(browser: &mut browser::Browser, session: &str, key: &str, option
             return Ok(ScenarioChecks {
                 key: key.to_owned(),
                 checks: last["finished"].clone(),
-                ran_out: Some(RanOut {
-                    budget,
-                    first_render,
-                    running,
-                }),
+                ran_out: Some(RanOut { budget, measured, running }),
             });
         }
     }
+}
+
+/// What a check run's `progress` has measured that its budget grows with: how many checks it runs and, once it has
+/// finished, its first render.
+fn measured(progress: &Value) -> Option<Measured> {
+    Some(Measured {
+        checks: u32::try_from(progress["checks"].as_u64()?).ok()?,
+        first_render: Duration::from_millis(progress["firstRenderMs"].as_u64()?),
+    })
 }
 
 fn evaluate(browser: &mut browser::Browser, session: &str, deadline: Instant, expression: &str) -> Result<Value> {

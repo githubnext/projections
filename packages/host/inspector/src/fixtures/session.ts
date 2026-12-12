@@ -1,5 +1,5 @@
 import type {ComputedComparison, RendererEntry, RulesRuntime} from '@githubnext/projections-host'
-import {runChecks} from '@githubnext/projections-renderer-testing'
+import {runChecks, selectedChecks} from '@githubnext/projections-renderer-testing'
 import type {CheckDriver, CheckId, CheckResult, StageApi, StageLoad, StageSubject} from '@githubnext/projections-renderer-testing'
 import type {ProjectionEngine} from '@githubnext/projections-schemas'
 import type {RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
@@ -235,7 +235,7 @@ export function stageApi(stage: Stage, store: FixturesStore, context: FixturesCo
     runChecks: (name, {shareLayouts = true, ...options} = {}) =>
       checkScenario(stage, store, context, store.scenario(name), {...options, ...(shareLayouts ? {layouts} : {})}),
     startChecks(name, {shareLayouts = true, ...options} = {}) {
-      const run = progress.start()
+      const run = progress.start(selectedChecks(options).length)
       const {end, ...callbacks} = run
       checkScenario(stage, store, context, store.scenario(name), {...options, ...callbacks, ...(shareLayouts ? {layouts} : {})}).then(
         () => end(),

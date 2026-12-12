@@ -124,14 +124,8 @@ async fn pair(service: &Service, input: &Value, current: &ViewState, projection:
             ));
         }
         query.push(("choice", choice.to_owned()));
-    } else if current.projection.is_some()
-        && let Some(after) = &current.after
-    {
-        // What it shows stays: its choice names the same pair.
-        query.extend(current.choice.clone().map(|choice| ("choice", choice)));
-        query.extend(current.before.clone().map(|before| ("before", before)));
-        query.push(("after", after.clone()));
-        query.push(("pinned", "true".to_owned()));
+    } else if current.projection.is_some() && current.after.is_some() {
+        query.extend(shown_query(current));
     }
     query.extend(current.definition_revision.clone().map(|revision| ("definitionRevision", revision)));
     query.extend(input["scenario"].as_str().map(|scenario| ("scenario", scenario.to_owned())));
@@ -157,6 +151,46 @@ async fn pair(service: &Service, input: &Value, current: &ViewState, projection:
         compared: description["choice"]["name"].as_str().unwrap_or_default().to_owned(),
         description,
     })
+}
+
+/// What a view shows, to describe again: its choice naming the same pair.
+fn shown_query(current: &ViewState) -> Vec<(&'static str, String)> {
+    let mut query: Vec<(&'static str, String)> = current.choice.clone().map(|choice| ("choice", choice)).into_iter().collect();
+    query.extend(current.before.clone().map(|before| ("before", before)));
+    query.extend(current.after.clone().map(|after| ("after", after)));
+    query.push(("hold", "true".to_owned()));
+    query
+}
+
+/// Describes what `view` shows again, as the repository stands now (a commit moves `HEAD`, edits change the counts and
+/// the definition's), keeping its pair; pages see the new description. Nothing for a saved document, or nothing shown.
+pub(super) async fn redescribe(shared: &Shared, view: &NamedView) {
+    let current = view.state.borrow().clone();
+    let Some(projection) = current
+        .projection
+        .clone()
+        .filter(|_| current.document.is_none() && current.after.is_some())
+    else {
+        return;
+    };
+    let mut query = vec![("projection", projection)];
+    query.extend(shown_query(&current));
+    query.extend(current.definition_revision.clone().map(|revision| ("definitionRevision", revision)));
+    query.extend(current.scenario.clone().map(|scenario| ("scenario", scenario)));
+    let query: Vec<String> = query.iter().map(|(key, value)| format!("{key}={}", encode(value))).collect();
+    let Ok(description) = get(&shared.service, &format!("/api/view?{}", query.join("&"))).await else {
+        return;
+    };
+    view.state.send_if_modified(|state| {
+        // Only the view it described: another show replaced it meanwhile.
+        if state.after != current.after || state.before != current.before || state.description == description {
+            return false;
+        }
+        state.description = description;
+        state.generation += 1;
+        state.reported_by = None;
+        true
+    });
 }
 
 async fn check_scenario(service: &Service, projection: &str, scenario: &str) -> Result<(), String> {

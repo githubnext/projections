@@ -329,6 +329,7 @@ async fn refresh(shared: &Shared, view: &NamedView) -> Outcome {
             return Outcome::failure(message);
         }
     } else {
+        super::show::redescribe(shared, view).await;
         view.state.send_modify(ViewState::refresh);
     }
     let pages = settled(shared, view, Duration::from_secs(120)).await;

@@ -752,6 +752,31 @@ test("a one-revision view says what it shows once, at the header's end, and its 
   await expect(header.locator('.pi-viewer-revision')).toHaveText(subject)
 })
 
+test("a long choice name is cut short in the header's room, whole on hover", async ({page}) => {
+  const title = `The ${'very '.repeat(20)}long bookmark`
+  write('.projections-bookmarks.json', {
+    format: 'projections.bookmarks',
+    version: 0,
+    bookmarks: [{id: 'long', title, projectionId: 'packages', before: 'HEAD~1', after: 'HEAD'}],
+  })
+  try {
+    await page.setViewportSize(canvas)
+    expect((await control('control/show', {projection: 'packages', choice: 'bookmark:long'})).status).toBe(200)
+    await page.goto(url)
+    const header = page.locator('.pi-viewer-header')
+    const choice = header.locator('.pi-viewer-choice')
+    await expect(choice).toHaveAttribute('title', new RegExp(`^Bookmark: ${title}`, 'u'))
+    const [whole, compared] = await Promise.all([header.boundingBox(), header.locator('.pi-viewer-compared').boundingBox()])
+    // Within the 55% the header gives what is compared, the name cut with an ellipsis rather than spilling out.
+    expect(compared!.width).toBeLessThanOrEqual(whole!.width * 0.55 + 1)
+    expect(compared!.x + compared!.width).toBeLessThanOrEqual(whole!.x + whole!.width)
+    const cut = await choice.locator('.pi-viewer-text').evaluate(element => element.scrollWidth > element.clientWidth)
+    expect(cut).toBe(true)
+  } finally {
+    rmSync(join(repository, '.projections-bookmarks.json'), {force: true})
+  }
+})
+
 /** The shown renderer frame's zoom, as the graph kit marks its scroller. */
 async function zoom(page: Page) {
   const frame = await (await page.locator('.ph iframe').first().elementHandle()).contentFrame()

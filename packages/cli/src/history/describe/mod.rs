@@ -77,7 +77,9 @@ pub struct Request {
     pub definition_revision: Option<String>,
     /// A renderer scenario shown instead of the pair.
     pub scenario: Option<String>,
-    /// The host holds this pair (a pinned tab) rather than following the repository.
+    /// The pair asked for stays as it is rather than the choice resolving again (a view keeping what it shows).
+    pub hold: bool,
+    /// A host pinned the pair to one of its views (a tab): it stays as it is, and its title says so.
     pub pinned: bool,
     /// List every choice the repository offers, each with whether it applies here.
     pub choices: bool,
@@ -135,7 +137,7 @@ fn chosen(request: &Request, facts: &Facts) -> (Choice, Pair, bool, Option<(Stri
         // A pinned pair shows what it held; a choice otherwise resolves again, since refs move.
         let pair = given
             .clone()
-            .filter(|_| request.pinned)
+            .filter(|_| request.pinned || request.hold)
             .or_else(|| choices::resolve(&choice, facts));
         match pair {
             Some(pair) => return (choice, pair, false, None),

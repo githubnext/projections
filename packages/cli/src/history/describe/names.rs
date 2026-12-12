@@ -98,8 +98,14 @@ pub fn name(choice: &Choice, facts: &Facts) -> String {
             (None, Some(pair)) => pair_names(&pair, None),
             (None, None) => "Two revisions".to_owned(),
         },
+        _ if single(choice) => "One revision".to_owned(),
         _ => "Two revisions".to_owned(),
     }
+}
+
+/// A pair someone named with only an after: one revision, compared with nothing.
+fn single(choice: &Choice) -> bool {
+    choice.pair.as_ref().is_some_and(|pair| pair.before.is_none())
 }
 
 /// What `HEAD` adds on a branch: `3 commits + 1 uncommitted`, `1 commit`, `2 uncommitted`, or `no changes`.
@@ -197,6 +203,7 @@ pub fn meaning(choice: &Choice, facts: &Facts) -> String {
         _ if id.starts_with("pr:") => "An open pull request: where it left its base compared with its head, locally.".to_owned(),
         _ if id.starts_with("bookmark:") => "A comparison saved in .projections-bookmarks.json.".to_owned(),
         _ if id.starts_with("pair:") => "A recent commit: the commit before it compared with it.".to_owned(),
+        _ if single(choice) => "One revision you chose, with nothing compared.".to_owned(),
         _ => "Two revisions you chose: a Before compared with an After.".to_owned(),
     }
 }

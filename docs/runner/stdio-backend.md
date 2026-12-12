@@ -203,10 +203,12 @@ service tests validate these responses against it
   screenshots and VS Code's projection tabs render it rather than naming
   revisions themselves. Its query names what to describe (`choice`, or `before`
   and `after`, with `title` for a pull request's; neither for the choice a host
-  opens on), `projection`, `definitionRevision`, `scenario` and `pinned`, and
-  two inputs for what differs between hosts on purpose: `opening`, the choice a
-  host opens on (`review`, the default: what the repository suggests reviewing,
-  as `default` above; `local-edits`: Branch changes when ahead, else Uncommitted
+  opens on), `projection`, `definitionRevision`, `scenario`, `hold` (the pair
+  asked for stays as it is rather than the choice resolving again) and `pinned`
+  (a host's pin, which the title mentions; it holds the pair too), and two
+  inputs for what differs between hosts on purpose: `opening`, the choice a host
+  opens on (`review`, the default: what the repository suggests reviewing, as
+  `default` above; `local-edits`: Branch changes when ahead, else Uncommitted
   changes with edits, else Current state), and `verbosity` (`full`, the default:
   `Branch changes · main → your files · 3 commits`; `compact`:
   `Branch changes`). It returns the choice (`id`, `name`, `detail`, `text`,

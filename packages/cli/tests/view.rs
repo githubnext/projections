@@ -12,6 +12,11 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 fn git(root: &Path, arguments: &[&str]) {
+    git_output(root, arguments);
+}
+
+/// Runs Git in `root` and returns what it printed, trimmed.
+fn git_output(root: &Path, arguments: &[&str]) -> String {
     let output = Command::new("git")
         .args(["--no-pager", "-c", "core.hooksPath=/dev/null"])
         .args(["-c", "user.name=Viewer Fixture", "-c", "user.email=fixture@example.invalid"])
@@ -22,6 +27,7 @@ fn git(root: &Path, arguments: &[&str]) {
         .output()
         .unwrap();
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    String::from_utf8_lossy(&output.stdout).trim().to_owned()
 }
 
 fn assets(root: &Path) {
@@ -232,6 +238,34 @@ async fn current_view_names_the_definition_the_viewer_applies_and_modes_in_host_
     let description = &read["structuredContent"]["description"];
     assert_eq!(description["definition"]["source"], "revision");
     assert_eq!(description["definition"]["edits"], "edited");
+    fixture.close().await;
+}
+
+#[tokio::test]
+async fn the_description_follows_the_repository_as_it_moves() {
+    let fixture = Fixture::new().await;
+    fixture
+        .request("POST", "control/show", Some(&json!({"choice": "last-commit"})))
+        .await;
+    let read = || async {
+        fixture
+            .request("POST", "control/tool/current_view", Some(&json!({})))
+            .await
+            .json()
+            .unwrap()["structuredContent"]["description"]
+            .clone()
+    };
+    let before = read().await;
+    // A commit moves HEAD: the pair still names HEAD~1 → HEAD, and the description names its new commits.
+    fs::write(fixture.repo.join("packages/a/package.json"), r#"{"name": "a", "version": "3.0.0"}"#).unwrap();
+    git(&fixture.repo, &["commit", "--quiet", "-am", "Bump a again"]);
+    let head = git_output(&fixture.repo, &["rev-parse", "HEAD"]);
+    let after = read().await;
+    assert_ne!(before["after"]["commit"], after["after"]["commit"]);
+    assert_eq!(after["after"]["commit"], head.as_str());
+    assert_eq!(after["after"]["subject"], "Bump a again");
+    let state = fixture.request("GET", "control/state", None).await.json().unwrap();
+    assert_eq!(state["state"]["description"], after, "pages see it too");
     fixture.close().await;
 }
 

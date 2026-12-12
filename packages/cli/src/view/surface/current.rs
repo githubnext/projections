@@ -10,6 +10,8 @@ use crate::view::{NamedView, Shared, control_state};
 
 /// Answers `current_view` for a viewer this process runs; with `why`, says why no page counts as open when none does.
 pub(super) async fn current(shared: &Shared, view_of: &NamedView, why: bool) -> Outcome {
+    // What it shows, as the repository stands now: a commit since moved `HEAD`, or edits changed the counts.
+    crate::view::show::redescribe(shared, view_of).await;
     let control = control_state(shared, view_of);
     let state = &control["state"];
     let others = others_line(&control);

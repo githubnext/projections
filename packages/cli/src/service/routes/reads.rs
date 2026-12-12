@@ -110,6 +110,7 @@ fn view_request(query: Option<&str>) -> Result<crate::history::describe::Request
         verbosity,
         definition_revision: value("definitionRevision")?,
         scenario: value("scenario")?,
+        hold: flag("hold")?,
         pinned: flag("pinned")?,
         choices: flag("choices")?,
     })

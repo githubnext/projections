@@ -217,7 +217,7 @@ function Compared({state}: {state: ViewerState}) {
       aria-label={choice.text}
       title={choice.title}
     >
-      <Pill className="pi-viewer-choice pj:shrink-0" title={choice.title}>
+      <Pill className="pi-viewer-choice pj:max-w-[32ch]" title={choice.title}>
         {choice.name}
       </Pill>
       {choice.detail && (

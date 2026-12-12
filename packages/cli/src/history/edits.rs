@@ -12,6 +12,9 @@ use serde_json::Value;
 use super::{STATUS_LIMIT, StatusEntry, status_entries};
 use crate::runtime::Runner;
 
+/// The most bytes a definition file is read to.
+const DEFINITION_LIMIT: usize = 1024 * 1024;
+
 /// A projection's uncommitted edits.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Edits {
@@ -27,9 +30,13 @@ pub(crate) fn declared_files(definition: &Value) -> Vec<String> {
     let mut files: Vec<&str> = Vec::new();
     let extractor = &definition["extractor"];
     if extractor.is_object() {
-        if let Some(script) = extractor["command"][1].as_str().filter(|script| !script.starts_with('-')) {
-            files.push(script);
-        }
+        // Every argument that names a path in the project (`python3 -u tools/extract.py`, `./tools/extract.sh`), and the
+        // second argument, the script an interpreter runs, as the runner reads them.
+        let command = strings(&extractor["command"]);
+        files.extend(command.enumerate().filter_map(|(index, argument)| {
+            let script = index == 1 && !argument.starts_with('-');
+            (script || crate::project::path_argument(argument)).then_some(argument)
+        }));
         files.extend(strings(&extractor["sources"]));
     }
     let comparator = &definition["comparator"];
@@ -81,10 +88,7 @@ pub(crate) fn definition_files(root: &Path) -> BTreeMap<String, (String, Value)>
         let mut files = crate::layout::definition_files_on_disk(root, &directory);
         files.sort_by_key(|(_, layout)| *layout != crate::layout::Layout::Folder);
         for (path, _) in files {
-            let Some(definition) = std::fs::read(&path)
-                .ok()
-                .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-            else {
+            let Some(definition) = read_definition(root, &path) else {
                 continue;
             };
             let (Some(id), Ok(relative)) = (definition["id"].as_str(), path.strip_prefix(root)) else {
@@ -95,6 +99,21 @@ pub(crate) fn definition_files(root: &Path) -> BTreeMap<String, (String, Value)>
         }
     }
     found
+}
+
+/// A definition file in the working tree, read as the runner reads its files: never through a symlink (the file or a
+/// directory between it and the repository's root), only a regular file, and bounded; none it can't read so.
+fn read_definition(root: &Path, path: &Path) -> Option<Value> {
+    let relative = path.strip_prefix(root).ok()?;
+    let mut directory = root.to_path_buf();
+    for part in relative.parent()?.components() {
+        directory.push(part);
+        if std::fs::symlink_metadata(&directory).ok()?.file_type().is_symlink() {
+            return None;
+        }
+    }
+    let bytes = crate::runtime::read_regular(path, DEFINITION_LIMIT).ok()?;
+    serde_json::from_slice(&bytes).ok()
 }
 
 /// Each projection's uncommitted edits, by ID; projections without any are absent.
@@ -217,6 +236,38 @@ mod tests {
             declared_files(&json!({"extractor": {"command": ["tool", "--flag"]}})).is_empty(),
             "a flag isn't a script"
         );
+        // A script later in the command, or the program itself, is the definition's too.
+        assert_eq!(
+            declared_files(&json!({"extractor": {"command": ["python3", "-u", "tools/extract.py"]}})),
+            ["tools/extract.py"]
+        );
+        assert_eq!(
+            declared_files(&json!({"extractor": {"command": ["./tools/extract.sh"]}})),
+            ["tools/extract.sh"]
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_definition_is_never_read_through_a_symlink_or_unbounded() {
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(outside.path().join("map")).unwrap();
+        std::fs::write(outside.path().join("map/projection.json"), r#"{"id": "outside"}"#).unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path().join(".projections");
+        std::fs::create_dir_all(directory.join("own")).unwrap();
+        std::fs::write(directory.join("own/projection.json"), r#"{"id": "own"}"#).unwrap();
+        std::os::unix::fs::symlink(outside.path().join("map"), directory.join("linked")).unwrap();
+        std::fs::create_dir_all(directory.join("file-link")).unwrap();
+        std::os::unix::fs::symlink(
+            outside.path().join("map/projection.json"),
+            directory.join("file-link/projection.json"),
+        )
+        .unwrap();
+        std::fs::create_dir_all(directory.join("huge")).unwrap();
+        std::fs::write(directory.join("huge/projection.json"), vec![b' '; DEFINITION_LIMIT + 1]).unwrap();
+        let found = definition_files(root.path());
+        assert_eq!(found.keys().collect::<Vec<_>>(), ["own"]);
     }
 
     #[test]

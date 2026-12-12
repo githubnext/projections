@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 mod identity;
 
 /// A project: the root, or a uv workspace member.
+#[derive(Default)]
 pub(crate) struct Project {
     /// The normalized name; `None` for a project without one (requirements files alone, or a virtual workspace root).
     pub name: Option<String>,
@@ -20,6 +21,12 @@ pub(crate) struct Project {
     /// Its `pyproject.toml`'s repository path.
     pub manifest: Option<String>,
     pub version: Option<String>,
+    /// `requires-python` (or Poetry's `python` constraint).
+    pub requires_python: Option<String>,
+    /// `[build-system] build-backend`.
+    pub build_backend: Option<String>,
+    /// `[build-system] requires`, sorted.
+    pub build_requires: Option<Vec<String>>,
     pub declarations: Vec<Declaration>,
 }
 
@@ -161,6 +168,15 @@ pub(crate) fn build(projects: &[Project], lockfile: Option<&Lockfile>) -> Result
         let mut data = json!({"path":if project.directory.is_empty() {"."} else {&project.directory}});
         if let Some(version) = &project.version {
             data["version"] = json!(version);
+        }
+        if let Some(requires_python) = &project.requires_python {
+            data["requiresPython"] = json!(requires_python);
+        }
+        if let Some(backend) = &project.build_backend {
+            data["buildBackend"] = json!(backend);
+        }
+        if let Some(requires) = &project.build_requires {
+            data["buildRequires"] = json!(requires);
         }
         let mut entity = json!({"id":id,"kind":"project","label":label,"data":data,"confidence":"authoritative"});
         if let Some(manifest) = &project.manifest {

@@ -68,6 +68,18 @@ A project declares:
   (`dev`), PDM's `[tool.pdm.dev-dependencies]`, and uv's
   `[tool.uv] dev-dependencies` (`dev`).
 
+Each project also records what it needs to run and build, from its own
+`pyproject.toml`: `requires-python` (else Poetry's `python` constraint) as
+`requiresPython`, and the PEP 517 and 518 `[build-system]` table's
+`build-backend` as `buildBackend` and `requires` as `buildRequires` (sorted,
+since their order means nothing). They are fields of the project rather than
+relationships: nothing locks build requirements, and they aren't installed with
+the project, so they aren't packages in the graph. A field the manifest doesn't
+set is absent; a `[build-system]` table without `requires` (which PEP 518 makes
+mandatory), or any of these of the wrong type, is an error. Raising
+`requires-python` from `>=3.11` to `>=3.11.5`, switching the build backend or
+adding a build requirement therefore modifies the project.
+
 uv locks each member's requirements itself, so a member's declarations come from
 `uv.lock` (its `dependencies`, `optional-dependencies` and `dev-dependencies`,
 labelled with the `requires-dist` and `requires-dev` specifiers), and a virtual
@@ -120,7 +132,7 @@ or unsupported lockfile is an error.
 <!-- prettier-ignore -->
 | Entity | `id` | `kind` | `data` |
 |---|---|---|---|
-| Project | `project:<normalized name>` | `project` | `path`, `version` from its manifest |
+| Project | `project:<normalized name>` | `project` | `path`; `version`, `requiresPython`, `buildBackend` and `buildRequires` from its manifest |
 | Project without a name (the root) | `project-root` | `project` | as above; labelled `(project root)` |
 | Workspace member without a name | `project:./<path>` | `project` | as above; labelled with its path |
 | Package | `package:<normalized name>`, with a suffix for a copy beside a higher version of the name (below) | `package` | `version`, and `source` (the registry URL, `git+<url>` with the locked commit, or a local path) |

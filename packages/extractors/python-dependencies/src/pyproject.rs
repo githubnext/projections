@@ -29,6 +29,69 @@ impl Manifest {
             .or_else(|| self.document["tool"]["poetry"]["version"].as_str())
     }
 
+    /// The Python versions the project supports: `[project] requires-python`, else the `python` constraint of Poetry's
+    /// `[tool.poetry.dependencies]`.
+    pub fn requires_python(&self) -> Result<Option<String>> {
+        if let Some(value) = self.document["project"].get("requires-python") {
+            let text = value
+                .as_str()
+                .with_context(|| format!("{}: project.requires-python must be a string", self.path))?;
+            return Ok(Some(text.to_owned()));
+        }
+        let Some(value) = self.document["tool"]["poetry"]["dependencies"].get("python") else {
+            return Ok(None);
+        };
+        // Poetry's schema allows only a constraint string here, not a dependency table.
+        let text = value
+            .as_str()
+            .filter(|text| !text.is_empty())
+            .with_context(|| format!("{}: tool.poetry.dependencies.python must be a version constraint", self.path))?;
+        Ok(Some(text.to_owned()))
+    }
+
+    /// The `[build-system]` table (PEP 518), when the manifest has one.
+    fn build_system(&self) -> Result<Option<&serde_json::Map<String, Value>>> {
+        match self.document.get("build-system") {
+            Some(value) => Ok(Some(self.table(value, "build-system")?)),
+            None => Ok(None),
+        }
+    }
+
+    /// The PEP 517 build backend, `[build-system] build-backend`.
+    pub fn build_backend(&self) -> Result<Option<String>> {
+        let Some(value) = self.build_system()?.and_then(|table| table.get("build-backend")) else {
+            return Ok(None);
+        };
+        let text = value
+            .as_str()
+            .with_context(|| format!("{}: build-system.build-backend must be a string", self.path))?;
+        Ok(Some(text.to_owned()))
+    }
+
+    /// What building the project needs installed, `[build-system] requires` (PEP 518), which the table must have: each
+    /// requirement as written, sorted, since their order means nothing; `None` without a `[build-system]` table.
+    pub fn build_requires(&self) -> Result<Option<Vec<String>>> {
+        let Some(table) = self.build_system()? else {
+            return Ok(None);
+        };
+        let label = "build-system.requires";
+        let mut requires = table
+            .get("requires")
+            .with_context(|| format!("{}: {label} is required in a build-system table", self.path))?
+            .as_array()
+            .with_context(|| format!("{}: {label} must be an array", self.path))?
+            .iter()
+            .map(|item| {
+                item.as_str()
+                    .map(|text| text.trim().to_owned())
+                    .with_context(|| format!("{}: {label} items must be strings", self.path))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        requires.sort();
+        requires.dedup();
+        Ok(Some(requires))
+    }
+
     /// uv workspace `members` and `exclude` globs, when the manifest is a uv workspace root.
     pub fn workspace(&self) -> Option<(Vec<String>, Vec<String>)> {
         let workspace = self.document["tool"]["uv"].get("workspace")?;

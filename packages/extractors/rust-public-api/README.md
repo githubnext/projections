@@ -86,9 +86,19 @@ IDs are public paths: `rust:throttle::Limiter`, methods
 `rust:throttle::Limiter::check`, fields `rust:throttle::Config.rate`, variants
 `rust:throttle::Decision::Allow` and implementations
 `rust:throttle::Limiter: Send`. Types are shown by their item's own name and
-generic arguments, so how the source imports them doesn't matter. Blanket
-implementations, compiler-internal marker traits and `#[doc(hidden)]` items are
-excluded. The extraction declares `metadata.ecosystem: "rust"`.
+generic arguments, so how the source imports them doesn't matter. rustdoc lists
+an implementation under the type that implements it and under each crate type
+among its trait's arguments; the extractor lists it once, under the type that
+implements it (`impl From<Router> for Nested` is only
+`rust:routes::Nested: From<Router>`). One for `&T`, `Box<T>` or `Pin<T>` of a
+crate type, or for a foreign type, is listed under the crate type it names, and
+its ID names the implementing type:
+`rust:throttle::Limiter: From<Limiter> for String`. Blanket implementations,
+compiler-internal marker traits and `#[doc(hidden)]` items are excluded.
+`tests/fixtures/impl-targets` is a crate with each of these, which the native
+test
+`native_rust_public_api_lists_an_implementation_under_the_type_that_implements_it`
+extracts. The extraction declares `metadata.ecosystem: "rust"`.
 
 A glob re-export of another crate (`pub use inner::*`,
 `pub use inner::module::*`), and a named re-export of a crate in the same

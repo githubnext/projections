@@ -95,13 +95,18 @@ export function foldRelationships<X extends Extraction, F extends {presents: str
   return kept
 }
 
-/** The label and `data` fields every relationship has alike, for a link standing for them all; nothing they differ in. */
-function sharedContent(items: readonly Relationship[]): Pick<Relationship, 'label' | 'data'> {
+/**
+ * The label, confidence and `data` fields every relationship has alike, for a link standing for them all; nothing they
+ * differ in.
+ */
+function sharedContent(items: readonly Relationship[]): Pick<Relationship, 'label' | 'confidence' | 'data'> {
   const [first, ...rest] = items
   if (!first) return {}
   const data = Object.fromEntries(
     Object.entries(first.data ?? {}).filter(([key, value]) => rest.every(item => sameValue(item.data?.[key], value))),
   )
   const label = first.label !== undefined && rest.every(item => item.label === first.label) ? {label: first.label} : {}
-  return {...label, ...(Object.keys(data).length ? {data} : {})}
+  const confidence =
+    first.confidence !== undefined && rest.every(item => item.confidence === first.confidence) ? {confidence: first.confidence} : {}
+  return {...label, ...confidence, ...(Object.keys(data).length ? {data} : {})}
 }

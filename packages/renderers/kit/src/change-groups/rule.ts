@@ -60,7 +60,11 @@ export function identicalChangeGroups(model: ComparisonModel, options: Identical
   const tree = containmentOf(model)
   const kindOf = new Map(model.entities.map(row => [row.id, (row.after ?? row.before)?.kind ?? '']))
   const buckets = new Map<string, string[]>()
-  const add = (key: string, id: string) => buckets.set(key, [...(buckets.get(key) ?? []), id])
+  const add = (key: string, id: string) => {
+    const bucket = buckets.get(key)
+    if (bucket) bucket.push(id)
+    else buckets.set(key, [id])
+  }
   for (const row of model.entities) {
     if (!groupable(row)) continue
     // An item that moved between containers is a change of its own, never one it shares.

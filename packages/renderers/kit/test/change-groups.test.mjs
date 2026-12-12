@@ -240,3 +240,41 @@ test('a container drawn joined to one of the other ends by more than containment
   assert.equal(groups.length, 1)
   assert.equal(foldIdenticalChanges(model, groups).folds.size, 0)
 })
+
+test('the end a group shares stays its own card, and a group keeps what its calls share, confidence included', async () => {
+  const callers = ['a', 'b', 'c', 'hub'].map(id => item(id, 'function'))
+  const inferred = (from, to) => ({...call(from, to), confidence: 'inferred'})
+  // `hub` calls itself too: it is the shared end, never among the cards folded.
+  const selfModel = await modelOf(
+    graph(callers),
+    graph(
+      callers,
+      ['a', 'b', 'c', 'hub'].map(from => inferred(from, 'hub')),
+    ),
+  )
+  assert.equal(foldIdenticalChanges(selfModel, identicalChangeGroups(selfModel)).folds.size, 0)
+  const five = routes.slice(0, 5)
+  const model = await modelOf(
+    graph([...routeItems.slice(0, 5), ...middleware]),
+    graph(
+      [...routeItems.slice(0, 5), ...middleware],
+      five.map(route => inferred(route, 'auth')),
+    ),
+  )
+  const folded = foldIdenticalChanges(model, identicalChangeGroups(model))
+  const [fold] = folded.folds.values()
+  assert.equal(folded.model.relationships.find(row => row.after?.from === fold.id).after.confidence, 'inferred')
+})
+
+test('a group of changed containment is drawn on its members own cards', async () => {
+  const five = routes.slice(0, 5)
+  const entities = [item('app', 'service'), ...routeItems.slice(0, 5)]
+  const model = await modelOf(
+    graph(entities),
+    graph(
+      entities,
+      five.map(route => ({id: `app>${route}`, kind: 'contains', from: 'app', to: route})),
+    ),
+  )
+  assert.equal(foldIdenticalChanges(model, identicalChangeGroups(model)).folds.size, 0)
+})

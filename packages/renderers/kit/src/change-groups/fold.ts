@@ -178,7 +178,7 @@ export function foldIdenticalChanges<X extends Extraction>(
       const parent = holder[side]
       return has(side) && parent ? {[side]: {id: link, kind: 'contains', from: parent.id, to: id}} : {}
     }
-    // A card in both revisions sits in its container throughout; one only one revision has arrives or leaves with it.
+    // A card in both revisions sits in its container throughout; a card in only one revision arrives or leaves with it.
     const linkStatus = cardSides.length === sides.length ? 'unchanged' : cardStatus
     folding.links.push({id: link, ...contains('before'), ...contains('after'), status: linkStatus, correspondence: 'exact'})
     folding.stands.set(link, [...group.changes])

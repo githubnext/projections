@@ -1,6 +1,6 @@
 // The graph canvas's groups of identical changes in the Changes scope: the same change to items of one kind drawn as
 // one card that counts them and opens in place (`foldIdenticalChanges`).
-import {useCallback} from 'react'
+import {useCallback, useMemo} from 'react'
 import {foldIdenticalChanges, type IdenticalFold} from '../../change-groups/fold.js'
 import {identicalChangeGroups} from '../../change-groups/rule.js'
 import {isIdenticalGroup} from '../../change-groups/model.js'
@@ -39,9 +39,11 @@ export function useIdenticalGroups(props: GraphCanvasProps): GraphCanvasProps {
   const grouping = props.groupIdenticalChanges !== false && props.scope !== undefined && props.comparing
   const noun = useKindNoun()
   const {model, locale} = props
+  // The groups depend on the model alone: opening or closing one draws them again without finding them again.
+  const groups = useMemo(() => (grouping ? identicalChangeGroups(model) : undefined), [grouping, model])
   const fold = useCallback(
-    (open: ReadonlySet<string>) => (grouping ? foldIdenticalChanges(model, identicalChangeGroups(model), {open, noun, locale}) : undefined),
-    [grouping, model, noun, locale],
+    (open: ReadonlySet<string>) => groups && foldIdenticalChanges(model, groups, {open, noun, locale}),
+    [groups, model, noun, locale],
   )
   const folding = useFolds(props, document, fold)
   const drawn = useCanvasFolds(props, document, folding, isIdenticalGroup)

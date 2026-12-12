@@ -60,8 +60,8 @@ func ExampleBackground() {
 	passes := requestflows.Default(requestflows.Options{}).Before(requestflows.PassReach, requestflows.Background("background"))
 	printItems(passes, "background:")
 	// Output:
-	// background:go Server.sweep
-	// calls:background:go Server.sweep->func:(*example.com/tools/server.Server).sweep
+	// background:go server.(*Server).sweep
+	// calls:background:go server.(*Server).sweep->func:(*example.com/tools/server.Server).sweep
 }
 
 // A convention's own systems: whatever a call into the tools package reaches is the tool registry, read; the core's

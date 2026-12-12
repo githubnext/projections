@@ -70,7 +70,7 @@ func (f *Flow) Component(fn *types.Func, role string) string {
 
 // drawEntry draws an entry point's entity.
 func (f *Flow) drawEntry(entry *Entry) error {
-	return Draw(f.Graph, Node[any]{ID: entry.ID, Kind: entry.Kind, Label: entry.Label, Data: entry.Data, Evidence: f.Evidence(entry.File, entry.Line)})
+	return draw(f.Graph, Node[any]{ID: entry.ID, Kind: entry.Kind, Label: entry.Label, Data: entry.Data, Evidence: f.Evidence(entry.File, entry.Line)})
 }
 
 // roles are the roles entry points give functions: a handler's wins over any other.

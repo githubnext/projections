@@ -32,8 +32,10 @@ func ParseDetail(text string) (DetailLevel, error) {
 	case DetailPackages:
 		return DetailPackages, nil
 	}
-	return "", fmt.Errorf("inputs.detail must be functions or packages")
+	return "", detailError()
 }
+
+func detailError() error { return fmt.Errorf("inputs.detail must be functions or packages") }
 
 // Detail draws each package as one component when level is DetailPackages: the functions it contains go, their
 // relationships join the package, those within one package are dropped, and a relationship's data stays only where

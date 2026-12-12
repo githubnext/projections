@@ -20,8 +20,9 @@ type Value struct {
 
 // Expression is an expression a fact is about, structurally: the variable it starts from and the fields selected
 // from it (`call.ToolName` is the parameter `call` and its field ToolName), so a convention matches what it means
-// rather than how it is spelled. An expression that isn't a variable or a chain of field selections from one has no
-// Root. Text is how it is written, for display only.
+// rather than how it is spelled. Path is the trailing field selections of any expression (`calls[i].ToolName` selects
+// ToolName); Root is the variable a chain of selections starts from, when it starts from one (a local, a parameter or
+// a package-level variable), else nil. Text is how it is written, for display only.
 type Expression struct {
 	Root *types.Var
 	Path []*types.Var
@@ -29,7 +30,7 @@ type Expression struct {
 	Text string
 }
 
-// Field is the last field the expression selects, or nil for a plain variable or another expression.
+// Field is the last field the expression selects, or nil for an expression that doesn't end in a field selection.
 func (e Expression) Field() *types.Var {
 	if len(e.Path) == 0 {
 		return nil

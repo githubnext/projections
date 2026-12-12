@@ -12,28 +12,28 @@ import (
 func (v *factVisitor) expression(expr ast.Expr) Expression {
 	expr = unparen(expr)
 	out := Expression{Text: types.ExprString(expr), Type: v.info.TypeOf(expr)}
-	var path []*types.Var
 	for {
-		switch e := expr.(type) {
-		case *ast.SelectorExpr:
-			selection := v.info.Selections[e]
-			if selection == nil || selection.Kind() != types.FieldVal {
-				return out
-			}
-			field, ok := selection.Obj().(*types.Var)
-			if !ok {
-				return out
-			}
-			path = append([]*types.Var{field}, path...)
-			expr = unparen(e.X)
-			continue
-		case *ast.Ident:
-			if root, ok := v.info.Uses[e].(*types.Var); ok {
-				out.Root, out.Path = root, path
-			}
+		selector, ok := expr.(*ast.SelectorExpr)
+		if !ok {
+			break
 		}
-		return out
+		selection := v.info.Selections[selector]
+		if selection == nil {
+			// A qualified identifier (`pkg.Current`): a package-level variable is the root.
+			out.Root, _ = v.info.Uses[selector.Sel].(*types.Var)
+			return out
+		}
+		field, ok := selection.Obj().(*types.Var)
+		if selection.Kind() != types.FieldVal || !ok {
+			return out
+		}
+		out.Path = append([]*types.Var{field}, out.Path...)
+		expr = unparen(selector.X)
 	}
+	if ident, ok := expr.(*ast.Ident); ok {
+		out.Root, _ = v.info.Uses[ident].(*types.Var)
+	}
+	return out
 }
 
 // switchStmt records each case of a switch on a value, and each case of a tagless switch made of == tests.

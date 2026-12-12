@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
+	"github.com/githubnext/projections/packages/extractors/sdk-go/goprogram"
 	"github.com/githubnext/projections/packages/extractors/sdk-go/requestflows"
 )
 
@@ -32,15 +33,21 @@ type Composition struct {
 //   - draws the same extraction when run again, so it is deterministic;
 //   - draws a well-formed extraction: unique IDs, and relationships between items it draws (extractor.Normalize).
 //
-// It returns the composition's extraction for the test's own assertions.
-func Compose(t testing.TB, dir string, options requestflows.Options, compose func(requestflows.Options) requestflows.Passes) *Composition {
+// It returns the composition's extraction for the test's own assertions. visitors, for an extension that gathers facts
+// of its own (see requestflows.Main), each make a fresh visitor for every run, since a visitor keeps what it saw.
+func Compose(t testing.TB, dir string, options requestflows.Options, compose func(requestflows.Options) requestflows.Passes,
+	visitors ...func() goprogram.Visitor) *Composition {
 	t.Helper()
 	if options.Patterns == nil {
 		options.Patterns = []string{"./..."}
 	}
 	run := func(passes requestflows.Passes) extractor.Extraction {
 		t.Helper()
-		analysis, err := requestflows.Analyze(dir, options.Patterns)
+		var fresh []goprogram.Visitor
+		for _, visitor := range visitors {
+			fresh = append(fresh, visitor())
+		}
+		analysis, err := requestflows.Analyze(dir, options.Patterns, fresh...)
 		if err != nil {
 			t.Fatalf("analyzing %s: %v", dir, err)
 		}

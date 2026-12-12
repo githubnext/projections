@@ -3,6 +3,8 @@ package requestflows
 // The built-in's inputs, read from an extractor request.
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -34,12 +36,14 @@ type inputs struct {
 func ReadOptions(request *extractor.Request) (Options, error) {
 	var in inputs
 	if err := request.DecodeInputs(&in); err != nil {
-		if strings.Contains(err.Error(), "flagChecks") {
-			return Options{}, flagChecksError()
-		}
-		if strings.Contains(err.Error(), "detail") {
-			_, invalid := ParseDetail("invalid")
-			return Options{}, invalid
+		var mistyped *json.UnmarshalTypeError
+		if errors.As(err, &mistyped) {
+			switch {
+			case strings.HasPrefix(mistyped.Field, "flagChecks"):
+				return Options{}, flagChecksError()
+			case mistyped.Field == "detail":
+				return Options{}, detailError()
+			}
 		}
 		return Options{}, err
 	}
@@ -78,5 +82,3 @@ func ReadOptions(request *extractor.Request) (Options, error) {
 func flagChecksError() error {
 	return fmt.Errorf("inputs.flagChecks must be a list of function names, such as [\"internal/flags.(*Flags).Enabled\"]")
 }
-
-// Run runs passes over analysis, whose module is in root (the directory evidence is relative to), and returns the

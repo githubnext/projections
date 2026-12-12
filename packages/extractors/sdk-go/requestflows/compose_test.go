@@ -1,6 +1,7 @@
 package requestflows_test
 
 import (
+	"go/types"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -44,11 +45,74 @@ func TestACompositionFailsSayingWhatToFix(t *testing.T) {
 			_, err := flow.Function("tools.readOnly")
 			return err
 		}}), `the module declares no function tools.readOnly`},
+		{"an entry point added after reach", defaults.After(requestflows.PassReach, requestflows.Background("background")),
+			`was added after the reach pass, which draws them: put the pass that adds it before requestflows.PassReach`},
+		{"a reserved entity", defaults.After(requestflows.PassRoutes, requestflows.Pass{Name: "replace", Run: func(flow *requestflows.Flow) error {
+			return requestflows.Draw(flow.Graph, requestflows.Node[requestflows.NoData]{ID: "sink:database:sql-database", Kind: "database"})
+		}}), `namespace "sink" is the built-in's own`},
+		{"an entity without a namespace", defaults.After(requestflows.PassRoutes, requestflows.Pass{Name: "bare", Run: func(flow *requestflows.Flow) error {
+			return requestflows.Draw(flow.Graph, requestflows.Node[requestflows.NoData]{ID: "store", Kind: "service"})
+		}}), `entity "store" has no namespace`},
+		{"a boundary without a system", defaults.Before(requestflows.PassReach, requestflows.Pass{Name: "dispatcher", Run: func(flow *requestflows.Flow) error {
+			run, err := flow.Function("server.(*Server).Run")
+			if err != nil {
+				return err
+			}
+			entry, err := flow.AddEntry("dispatcher", "run", "Run", nil)
+			if err == nil {
+				entry.Runs(run)
+			}
+			return err
+		}}).
+			After(requestflows.PassReach, requestflows.BoundaryReach(func(_, _ *types.Func) (requestflows.Verdict, requestflows.Boundary) {
+				return requestflows.Cross, requestflows.Boundary{}
+			})), `crosses a boundary but named no system`},
 	} {
 		err := run(t, c.passes)
 		if err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: got %v, want it to say %q", c.name, err, c.says)
 		}
+	}
+}
+
+func TestAnAnalysisServesOneRun(t *testing.T) {
+	dir := filepath.Join("testdata", "tools")
+	analysis, err := requestflows.Analyze(dir, []string{"./..."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := requestflows.Run(analysis, dir, requestflows.Options{}, requestflows.Default(requestflows.Options{})); err != nil {
+		t.Fatal(err)
+	}
+	_, err = requestflows.Run(analysis, dir, requestflows.Options{}, requestflows.Default(requestflows.Options{}))
+	if err == nil || !strings.Contains(err.Error(), "call Analyze again") {
+		t.Errorf("a second Run: %v", err)
+	}
+}
+
+func TestTypedDataEncodesAsAnObjectAndNilAsNone(t *testing.T) {
+	type data struct {
+		Name string `json:"name"`
+	}
+	graph := requestflows.NewGraph()
+	var none *data
+	for _, err := range []error{
+		requestflows.Draw(graph, requestflows.Node[data]{ID: "tool:a", Kind: "tool", Data: data{"a"}}),
+		requestflows.Draw(graph, requestflows.Node[*data]{ID: "tool:b", Kind: "tool", Data: none}),
+	} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := graph.Lookup("tool:a").Data["name"]; got != "a" {
+		t.Errorf("tool:a has %v", got)
+	}
+	if got := graph.Lookup("tool:b").Data; got != nil {
+		t.Errorf("tool:b has %v", got)
+	}
+	err := requestflows.Draw(graph, requestflows.Node[[]string]{ID: "tool:c", Kind: "tool", Data: []string{"x"}})
+	if err == nil || !strings.Contains(err.Error(), "must encode to a JSON object") {
+		t.Errorf("a list as data: %v", err)
 	}
 }
 

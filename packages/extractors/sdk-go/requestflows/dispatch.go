@@ -21,7 +21,11 @@ func (s fieldSubject) matcher(a *Analysis) (func(Test) bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	return func(test Test) bool { return test.Subject.Field() == field }, nil
+	// A generic struct's instantiations have fields of their own; Origin is the declared one.
+	return func(test Test) bool {
+		selected := test.Subject.Field()
+		return selected != nil && selected.Origin() == field.Origin()
+	}, nil
 }
 
 // ByField picks the tests of a struct field, wherever its value is tested: typeName as Analysis.Type names it
@@ -37,7 +41,7 @@ func Matching(rule func(Test) bool) Subject { return matching(rule) }
 
 // Dispatch adds an entry point in ns for each constant the tests subject picks compare against, keyed and labeled by
 // the constant's value: a tool, an event, a command. Each runs what the cases testing it call. An empty constant names
-// none.
+// none. Put it before PassReach, which draws the entry points.
 func Dispatch(ns Namespace, subject Subject) Pass {
 	return Pass{Name: "dispatch " + string(ns), Run: func(flow *Flow) error {
 		match, err := subject.matcher(flow.Analysis)
@@ -66,9 +70,10 @@ func Dispatch(ns Namespace, subject Subject) Pass {
 	}}
 }
 
-// Background adds an entry point in ns for each goroutine the module starts (see Goroutine), keyed and labeled
-// `go <function>` by the function it runs, or by the function that starts it for a literal that does more. Each runs
-// what the goroutine runs.
+// Background adds an entry point in ns for each goroutine the module starts (see Goroutine), keyed `go <function>`
+// by the function it runs, named relative to the module (FunctionName), or by the function that starts it for a
+// literal that does more, and labeled with its short name. Each runs what the goroutine runs. Put it before PassReach,
+// which draws the entry points.
 func Background(ns Namespace) Pass {
 	return Pass{Name: "background " + string(ns), Run: func(flow *Flow) error {
 		for _, goroutine := range flow.Facts().Goroutines {
@@ -76,8 +81,8 @@ func Background(ns Namespace) Pass {
 			if named == nil {
 				named = goroutine.Func
 			}
-			key := "go " + displayName(named)
-			entry, err := flow.AddEntry(ns, key, key, nil)
+			// Keyed by the function's name in the module, unique; labeled by its short name.
+			entry, err := flow.AddEntry(ns, "go "+FunctionName(named, flow.Module()), "go "+displayName(named), nil)
 			if err != nil {
 				return err
 			}

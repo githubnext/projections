@@ -5,6 +5,7 @@ package requestflows
 // out of two extractions. Opt-in: Default doesn't run it.
 
 import (
+	"fmt"
 	"go/types"
 	"sort"
 
@@ -55,6 +56,9 @@ const (
 	// Skip is plumbing (logging, metrics): neither a boundary nor followed.
 	Skip
 )
+
+// caller names the function at the end of path, for an error.
+func caller(path []string) string { return path[len(path)-1] }
 
 // Classify says what a call from caller (a declared function, or nil for an entry point's literal) to callee (a module
 // function, or the interface method an interface call names, before it resolves to the module types that implement
@@ -112,6 +116,10 @@ func BoundaryReach(classify Classify) Pass {
 					}
 					switch verdict {
 					case Cross:
+						if boundary.System == "" {
+							return fmt.Errorf("classify said the call from %s to %s crosses a boundary but named no system: return Follow or Skip, "+
+								"or Cross with a Boundary that names its System", caller(current.path), callee.FullName())
+						}
 						reach(boundary, current.path)
 					case Follow:
 						for _, fn := range core.concrete(callee) {
@@ -131,7 +139,7 @@ func BoundaryReach(classify Classify) Pass {
 			}
 			for _, b := range order {
 				node := Node[Boundary]{ID: b.ID(), Kind: "boundary", Label: b.Label(), Data: b}
-				if err := Draw(flow.Graph, node); err != nil {
+				if err := draw(flow.Graph, node); err != nil {
 					return err
 				}
 				path := reached[b]

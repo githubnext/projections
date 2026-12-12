@@ -7,13 +7,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
 )
 
 // Graph accumulates an extraction's items, deduplicated by ID: the first entity or relationship with an ID is kept, so
 // passes that draw the same item agree on it without coordinating. Draw and Connect add items with typed data; Entity
-// and Relate, with data as a map, are the escape hatch.
+// and Relate, with data as a map and no namespace check, are the escape hatch.
 type Graph struct {
 	entities      map[string]*extractor.Entity
 	relationships map[string]*extractor.Relationship
@@ -95,8 +96,22 @@ type Edge[T any] struct {
 // NoData is the data of an item that carries none.
 type NoData struct{}
 
-// Draw adds node to g unless an entity with its ID is drawn already, as Graph.Entity does.
+// Draw adds node to g unless an entity with its ID is drawn already, as Graph.Entity does. Its ID is in a namespace of
+// the convention's own, `<namespace>:<key>` (Namespace.ID), never one of the built-in's (Reserved): a pass can't
+// replace the built-in's items.
 func Draw[T any](g *Graph, node Node[T]) error {
+	namespace, key, ok := strings.Cut(node.ID, ":")
+	if !ok || key == "" {
+		return fmt.Errorf("entity %q has no namespace: give it an ID in one of the convention's own, as Namespace(\"service\").ID(\"store\")", node.ID)
+	}
+	if err := Namespace(namespace).Check(); err != nil {
+		return fmt.Errorf("entity %s: %w", node.ID, err)
+	}
+	return draw(g, node)
+}
+
+// draw adds node to g, in any namespace: the built-in's own passes draw with it.
+func draw[T any](g *Graph, node Node[T]) error {
 	data, err := dataOf(node.Data)
 	if err != nil {
 		return fmt.Errorf("%s: %w", node.ID, err)
@@ -126,6 +141,10 @@ func dataOf(value any) (map[string]any, error) {
 	text, err := json.Marshal(value)
 	if err != nil {
 		return nil, err
+	}
+	// A nil pointer, map or interface is no data.
+	if string(text) == "null" {
+		return nil, nil
 	}
 	if text[0] != '{' {
 		return nil, fmt.Errorf("data must encode to a JSON object, not %s", text)

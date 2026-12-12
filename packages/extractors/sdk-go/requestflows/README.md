@@ -110,7 +110,7 @@ func capabilities() requestflows.Pass {
 		if err != nil {
 			return err
 		}
-		store := requestflows.Node[requestflows.NoData]{ID: "service:store", Kind: "service", Label: "Store"}
+		store := requestflows.Node[requestflows.NoData]{ID: requestflows.Namespace("service").ID("store"), Kind: "service", Label: "Store"}
 		if err := requestflows.Draw(flow.Graph, store); err != nil {
 			return err
 		}
@@ -131,15 +131,20 @@ func capabilities() requestflows.Pass {
 }
 ```
 
-- **IDs.** An entry point's ID is `<namespace>:<key>`, keyed by what the
-  convention names (a tool's name, not the constant that spells it), so it stays
-  stable when code moves. A `Namespace` is lowercase words joined by hyphens,
-  never one of the built-in's own prefixes (`Reserved`: `route`, `routes`,
-  `func`, `package`, `sink`, `flag`, `boundary`), so an extension's items never
-  collide with the built-in's.
+- **IDs.** Every item a pass draws has an ID `<namespace>:<key>`
+  (`Namespace.ID`): `Draw` and `AddEntry` refuse any other. An entry point's ID
+  is `<namespace>:<key>`, keyed by what the convention names (a tool's name, not
+  the constant that spells it), so it stays stable when code moves. A
+  `Namespace` is lowercase words joined by hyphens, never one of the built-in's
+  own prefixes (`Reserved`: `route`, `routes`, `func`, `package`, `sink`,
+  `flag`, `boundary`), so an extension's items never collide with the
+  built-in's.
 - **Data.** `Node[T]` and `Edge[T]` carry typed data, a struct (or a map, as an
   escape hatch) encoded as `encoding/json` encodes it. `Graph.Entity` and
   `Graph.Relate` take data as a map.
+- **Order.** Add entry points before `reach`, which draws them, and mark flag
+  checks before `flags`; either fails, saying so, after it. An `Analysis` serves
+  one `Run`.
 - **Determinism.** The first item drawn with an ID is kept, and the extraction
   is sorted by ID, so passes agree without coordinating. Range over the facts
   (which are in load order) or sorted keys, never over a map.

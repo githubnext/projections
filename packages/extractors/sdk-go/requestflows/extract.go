@@ -26,9 +26,14 @@ var Limitations = []string{
 	"A function with one caller in its own package is folded into that caller; a call reads or writes a store by its client method's name (an unrecognized method only calls), and a feature flag is named only by a constant key; a package-level variable's initializer isn't followed.",
 }
 
+// Run runs passes over analysis, whose module is in root (the directory evidence is relative to), and returns the
 // extraction: its items, and metadata naming the module, the router libraries, what each entry point reaches and the
-// limitations.
+// limitations. An Analysis serves one Run, since passes such as FlagChecks mark it.
 func Run(analysis *Analysis, root string, options Options, passes Passes) (extractor.Extraction, error) {
+	if analysis.used {
+		return extractor.Extraction{}, fmt.Errorf("this Analysis already served a Run: call Analyze again for another composition")
+	}
+	analysis.used = true
 	absolute, err := filepath.Abs(root)
 	if err != nil {
 		return extractor.Extraction{}, err

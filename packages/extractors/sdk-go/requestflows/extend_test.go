@@ -82,7 +82,7 @@ func TestATeamsConventionComposesOnTheDefault(t *testing.T) {
 		`writes:func:(*example.com/tools/server.Server).publish->sink:database:sql-database`,
 		`reads:func:(*example.com/tools/server.Server).search->sink:database:sql-database`,
 		// A loop started in the background is an entry point too.
-		`calls:background:go Server.sweep->func:(*example.com/tools/server.Server).sweep`,
+		`calls:background:go server.(*Server).sweep->func:(*example.com/tools/server.Server).sweep`,
 		`writes:func:(*example.com/tools/server.Server).sweep->sink:database:sql-database`,
 	} {
 		if !c.Has(id) {
@@ -154,7 +154,7 @@ func TestBoundaryReachIsOptInAndDeclaredByTheConvention(t *testing.T) {
 		}
 	}
 	want := []string{
-		"reaches:background:go Server.sweep->boundary:sql-database:write",
+		"reaches:background:go server.(*Server).sweep->boundary:sql-database:write",
 		"reaches:tool:publish->boundary:sql-database:write",
 		"reaches:tool:search->boundary:sql-database:call",
 	}

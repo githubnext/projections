@@ -10,7 +10,8 @@ import (
 )
 
 // FlagChecks marks the module functions names name (as FunctionName spells them, or by full name) as flag checks, each
-// its own provider: the pass inputs.flagChecks builds.
+// its own provider: the pass inputs.flagChecks builds. A name that matches no function, or a function without a string
+// parameter, marks nothing, as the input always has.
 func FlagChecks(names ...string) Pass {
 	return Pass{Name: PassFlagChecks, Run: func(flow *Flow) error {
 		named := map[string]bool{}
@@ -18,8 +19,10 @@ func FlagChecks(names ...string) Pass {
 			named[name] = true
 		}
 		for _, fn := range flow.f.order {
-			if named[flagCheckName(fn, flow.Module())] || named[fn.FullName()] {
-				flow.MarkFlagCheck(fn, displayName(fn))
+			if (named[flagCheckName(fn, flow.Module())] || named[fn.FullName()]) && flagKeyParam(fn) >= 0 {
+				if err := flow.MarkFlagCheck(fn, displayName(fn)); err != nil {
+					return err
+				}
 			}
 		}
 		return nil
@@ -30,6 +33,7 @@ func FlagChecks(names ...string) Pass {
 func Flags() Pass {
 	return Pass{Name: PassFlags, Run: func(flow *Flow) error {
 		flow.f.propagateFlags()
+		flow.flagsFollowed = true
 		return nil
 	}}
 }

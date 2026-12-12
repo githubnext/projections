@@ -84,10 +84,14 @@ func (e *Entry) RunsAs(role string, fn *types.Func) {
 func (f *Flow) Entries() []*Entry { return slices.Clone(f.entries) }
 
 // AddEntry adds the entry point key in namespace ns (ID `ns:key`, kind ns) with label and data, or returns the one
-// already added with that ID, so passes can add an entry point from every fact that names it.
+// already added with that ID, so passes can add an entry point from every fact that names it. It fails once the reach
+// pass, which draws the entry points, has run.
 func (f *Flow) AddEntry(ns Namespace, key, label string, data any) (*Entry, error) {
 	if err := ns.Check(); err != nil {
 		return nil, err
+	}
+	if f.drawn != nil {
+		return nil, fmt.Errorf("entry point %s was added after the reach pass, which draws them: put the pass that adds it before requestflows.PassReach", ns.ID(key))
 	}
 	if key == "" {
 		return nil, fmt.Errorf("an entry point in namespace %s needs a key", ns)

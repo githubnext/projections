@@ -49,6 +49,9 @@ sources import. The user guide is
 - `locals`: the local packages a project refers to (package references and
   folders holding a `Package.swift`), read without running their manifests, so a
   product listed without its package is attributed to the one that declares it.
+  Local package references outside the repository are noted in
+  `metadata.limitations`. Products explicitly linked to those references remain
+  unresolved, and the remaining target graph is retained.
 - `pins`: each project's `Package.resolved`; a package projects pin differently
   keeps every project's pin.
 

@@ -1,8 +1,8 @@
 //! Local Swift packages a project refers to, read without running their
 //! manifests, so a product listed without its package can be attributed.
 
-use crate::packages::{Package, ProductDependency};
-use crate::project::{Project, normalize};
+use crate::packages::{Package, ProductDependency, local_folder, local_references};
+use crate::project::Project;
 use anyhow::Result;
 use projections_extractor_sdk::Context;
 use projections_extractor_swift_support::manifest::{identity, statics};
@@ -13,10 +13,8 @@ use std::collections::{BTreeMap, BTreeSet};
 /// `Package.swift`. A manifest that can't be read without running it adds no
 /// products.
 pub(crate) fn local_products(cx: &Context, project: &Project) -> Result<BTreeMap<String, Vec<Package>>> {
-    let mut folders: BTreeSet<String> = project
-        .references("XCLocalSwiftPackageReference")
-        .filter_map(|reference| reference.get("relativePath")?.as_str())
-        .map(|path| normalize(&crate::join(&project.source_root, path)))
+    let mut folders: BTreeSet<String> = local_references(project)
+        .filter_map(|path| local_folder(cx, project, path))
         .collect();
     folders.extend(
         project
@@ -49,7 +47,10 @@ pub(crate) fn local_products(cx: &Context, project: &Project) -> Result<BTreeMap
 
 /// Gives each product without a package the one local package that declares it.
 pub(crate) fn attribute(dependencies: &mut [ProductDependency], locals: &BTreeMap<String, Vec<Package>>) {
-    for dependency in dependencies.iter_mut().filter(|dependency| dependency.package.is_none()) {
+    for dependency in dependencies
+        .iter_mut()
+        .filter(|dependency| dependency.infer_local && dependency.package.is_none())
+    {
         if let Some([only]) = locals.get(&dependency.product).map(Vec::as_slice) {
             dependency.package = Some(only.clone());
         }

@@ -2,6 +2,7 @@
 //! the packages they come from.
 
 use crate::project::{Project, normalize};
+use projections_extractor_sdk::Context;
 use projections_extractor_swift_support::manifest::{Requirement, identity};
 use serde_json::{Map, Value};
 
@@ -17,25 +18,32 @@ pub(crate) struct Package {
 
 pub(crate) struct ProductDependency {
     pub product: String,
-    /// The package it comes from; none when the project doesn't say (a local
-    /// package listed as a folder), until `locals::attribute` finds it.
+    /// The package it comes from, if known. A local product without a package
+    /// reference may be attributed by its name.
     pub package: Option<Package>,
+    /// Whether an unbound product may be attributed by its name.
+    pub infer_local: bool,
 }
 
-pub(crate) fn products(project: &Project, target: &Map<String, Value>) -> Vec<ProductDependency> {
+pub(crate) fn products(cx: &Context, project: &Project, target: &Map<String, Value>) -> Vec<ProductDependency> {
     project
         .each(target, "packageProductDependencies")
         .filter_map(|(_, dependency)| {
             let product = dependency.get("productName")?.as_str()?.to_owned();
-            let package = project
-                .follow(dependency, "package")
-                .and_then(|(_, reference)| package(project, reference));
-            Some(ProductDependency { product, package })
+            let reference = project.follow(dependency, "package").map(|(_, reference)| reference);
+            let package = reference.and_then(|reference| package(cx, project, reference));
+            // An explicit local reference must not be rebound to a different package of the same product name.
+            let infer_local = reference.is_none_or(|reference| reference["isa"] != "XCLocalSwiftPackageReference");
+            Some(ProductDependency {
+                product,
+                package,
+                infer_local,
+            })
         })
         .collect()
 }
 
-fn package(project: &Project, reference: &Map<String, Value>) -> Option<Package> {
+fn package(cx: &Context, project: &Project, reference: &Map<String, Value>) -> Option<Package> {
     match reference.get("isa")?.as_str()? {
         "XCRemoteSwiftPackageReference" => {
             let url = reference.get("repositoryURL")?.as_str()?;
@@ -49,7 +57,7 @@ fn package(project: &Project, reference: &Map<String, Value>) -> Option<Package>
         }
         "XCLocalSwiftPackageReference" => {
             let path = reference.get("relativePath")?.as_str()?;
-            let location = normalize(&crate::join(&project.source_root, path));
+            let location = local_folder(cx, project, path)?;
             Some(Package {
                 identity: identity(path),
                 source: "local",
@@ -59,6 +67,22 @@ fn package(project: &Project, reference: &Map<String, Value>) -> Option<Package>
         }
         _ => None,
     }
+}
+
+pub(crate) fn local_references(project: &Project) -> impl Iterator<Item = &str> {
+    project
+        .references("XCLocalSwiftPackageReference")
+        .filter_map(|reference| reference.get("relativePath")?.as_str())
+}
+
+/// A local package folder relative to its project, only when the SDK can resolve it within the repository.
+pub(crate) fn local_folder(cx: &Context, project: &Project, relative: &str) -> Option<String> {
+    if std::path::Path::new(relative).has_root() {
+        return None;
+    }
+    let folder = crate::join(&project.source_root, relative);
+    cx.repository_path(&folder).ok()?;
+    Some(normalize(&folder))
 }
 
 /// A package reference's requirement, as SwiftPM describes it.

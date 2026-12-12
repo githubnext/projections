@@ -115,10 +115,11 @@ pub fn collect(cx: &Context) -> Result<Value> {
         "projects": described, "unresolvedModules": unnamed, "unresolved": graph.unresolved, "unreadSources": unread,
         "missingSources": missing,
     });
+    let mut limitations = Vec::new();
     if imports {
-        let mut limitations = vec![
+        limitations.push(
             "Imports are read from the Swift sources' text: imports inside `#if` count whichever branch they're in (marked `conditional`), and `canImport` isn't evaluated.".to_owned(),
-        ];
+        );
         if !missing.is_empty() {
             limitations.push(format!(
                 "{} Swift source{} the projects list {} in the revision (generated at build time, or ignored by Git), so {} imports aren't read; `missingSources` lists {}.",
@@ -129,6 +130,16 @@ pub fn collect(cx: &Context) -> Result<Value> {
                 if missing.len() == 1 { "it" } else { "them" },
             ));
         }
+    }
+    for project in &projects {
+        if packages::local_references(project).any(|path| packages::local_folder(cx, project, path).is_none()) {
+            limitations.push(format!(
+                "{} has local Swift package references outside the repository that were not read.",
+                project.path
+            ));
+        }
+    }
+    if !limitations.is_empty() {
         metadata["limitations"] = json!(limitations);
     }
     Ok(extraction("graph/v0", graph.entities, graph.relationships, Some(metadata)))

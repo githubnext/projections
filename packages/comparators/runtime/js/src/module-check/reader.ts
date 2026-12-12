@@ -1,21 +1,23 @@
 // Reading a WebAssembly module's binary encoding: LEB128 integers, names, value types and limits.
 import {errors} from '../abi.js'
+import {
+  hexRadix,
+  leb128Continues,
+  leb128MaxBytes,
+  leb128Payload,
+  leb128Radix,
+  limitsCustomPageSize,
+  limitsHasMaximum,
+  wasmRef,
+  wasmRefNull,
+  wasmValueTypes,
+} from '../constants.js'
 
 export type ValueType = string
 export interface Limits {
   flags: number
   minimum: number
   maximum?: number
-}
-
-const valueTypes: Record<number, string> = {
-  0x7f: 'i32',
-  0x7e: 'i64',
-  0x7d: 'f32',
-  0x7c: 'f64',
-  0x7b: 'v128',
-  0x70: 'funcref',
-  0x6f: 'externref',
 }
 
 export class Reader {
@@ -34,16 +36,16 @@ export class Reader {
   unsigned(): number {
     let result = 0
     let scale = 1
-    for (let index = 0; index < 10; index++) {
+    for (let index = 0; index < leb128MaxBytes; index++) {
       const byte = this.byte()
-      result += (byte & 0x7f) * scale
-      if ((byte & 0x80) === 0) return result
-      scale *= 128
+      result += (byte & leb128Payload) * scale
+      if ((byte & leb128Continues) === 0) return result
+      scale *= leb128Radix
     }
     return errors.invalidModule('malformed LEB128 integer')
   }
   signed(): void {
-    for (let index = 0; index < 10; index++) if ((this.byte() & 0x80) === 0) return
+    for (let index = 0; index < leb128MaxBytes; index++) if ((this.byte() & leb128Continues) === 0) return
     errors.invalidModule('malformed LEB128 integer')
   }
   name(): string {
@@ -55,17 +57,17 @@ export class Reader {
   }
   valueType(): ValueType {
     const code = this.byte()
-    if (code === 0x63 || code === 0x64) {
+    if (code === wasmRefNull || code === wasmRef) {
       this.signed()
       return 'ref'
     }
-    return valueTypes[code] ?? errors.invalidModule(`unsupported value type 0x${code.toString(16)}`)
+    return wasmValueTypes[code] ?? errors.invalidModule(`unsupported value type 0x${code.toString(hexRadix)}`)
   }
   limits(): Limits {
     const flags = this.byte()
     const minimum = this.unsigned()
-    const maximum = flags & 1 ? this.unsigned() : undefined
-    if (flags & 0x08) this.unsigned()
+    const maximum = flags & limitsHasMaximum ? this.unsigned() : undefined
+    if (flags & limitsCustomPageSize) this.unsigned()
     return maximum === undefined ? {flags, minimum} : {flags, minimum, maximum}
   }
 }

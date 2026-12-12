@@ -2,6 +2,7 @@ import {ComparatorRuntimeError, PAGE_BYTES, cancelled, errors, limits} from './a
 import {encodeInput} from './input.js'
 import {inspectModule} from './module-check/inspect.js'
 import type {ExecuteRequest, ExecuteResult} from './execute.js'
+import {maxInputBytesOption, maxOutputBytesOption} from './constants.js'
 
 /**
  * Bounds on each check or comparison a rules runtime runs; omitted ones take their `limits` defaults. Each must be an
@@ -38,8 +39,8 @@ export function settings(options: RunComparatorOptions = {}): Settings {
   return {
     deadlineMs: integer('deadlineMs', options.deadlineMs, limits.deadlineMs, limits.maxDeadlineMs),
     maxMemoryPages: integer('maxMemoryPages', options.maxMemoryPages, limits.memoryPages, limits.maxMemoryPages),
-    maxInputBytes: integer('maxInputBytes', options.maxInputBytes, limits.inputBytes, 0x7fff_ffff),
-    maxOutputBytes: integer('maxOutputBytes', options.maxOutputBytes, limits.outputBytes, 0xffff_ffff),
+    maxInputBytes: integer('maxInputBytes', options.maxInputBytes, limits.inputBytes, maxInputBytesOption),
+    maxOutputBytes: integer('maxOutputBytes', options.maxOutputBytes, limits.outputBytes, maxOutputBytesOption),
   }
 }
 

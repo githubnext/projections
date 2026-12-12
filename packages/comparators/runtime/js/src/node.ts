@@ -29,6 +29,7 @@ export {
   type RulesDiagnostic,
   type RulesRuntime,
 } from './rules.js'
+import {runnerEnvelopeBytes} from './constants.js'
 
 const rulesUrl = new URL('./rules.wasm', import.meta.url)
 /** The packaged rules interpreter, checked and compiled once. */
@@ -180,7 +181,8 @@ function runNative(executable: string, interpreter: string, request: unknown, de
     child.on('error', error => finish(new ComparatorRuntimeError('worker', `the rules runner failed to start: ${error.message}`)))
     child.stdout.on('data', (chunk: Buffer) => {
       size += chunk.length
-      if (size > limits.outputBytes + 1024) finish(new ComparatorRuntimeError('output-too-large', 'the rules runner output is too large'))
+      if (size > limits.outputBytes + runnerEnvelopeBytes)
+        finish(new ComparatorRuntimeError('output-too-large', 'the rules runner output is too large'))
       else chunks.push(chunk)
     })
     child.stderr.resume()

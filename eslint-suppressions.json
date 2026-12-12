@@ -63,30 +63,16 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/comparators/runtime/js/src/module-check/inspect.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 4
     }
   },
   "packages/comparators/runtime/js/src/module-check/reader.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 17
-    }
-  },
-  "packages/comparators/runtime/js/src/module-check/sections.ts": {
-    "constants/no-bare-numbers": {
-      "count": 10
     }
   },
   "packages/comparators/runtime/js/src/node-worker.ts": {
@@ -100,9 +86,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 3
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/comparators/runtime/js/src/rules.ts": {
@@ -111,14 +94,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 5
-    },
-    "constants/no-bare-numbers": {
-      "count": 9
-    }
-  },
-  "packages/comparators/runtime/js/src/testing.ts": {
-    "constants/no-bare-numbers": {
-      "count": 11
     }
   },
   "packages/engine/js/src/artifacts/index.ts": {

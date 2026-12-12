@@ -17,6 +17,8 @@ const frameHeight = 650
 const insetBottom = 56
 /** The summary bar's size, CSS px, and how far it floats above the frame's bottom edge. */
 const bar = {width: 400, height: 40, lift: 8}
+/** A frame narrow enough that a selection's caption is cut short, CSS px. */
+const narrowFrame = 300
 /** The most times a test zooms in for the drawing to scroll down. */
 const maxZoomSteps = 8
 
@@ -250,4 +252,47 @@ test("a pipeline's shared dependencies button takes the pointer over the drawing
   await list.getByRole('button').first().click()
   await expect(list).toHaveCount(0)
   await expect.poll(async () => (await renderer.state()).selections.length).toBeGreaterThan(0)
+})
+
+test('a caption cut short takes the pointer, so its title shows the whole of it; beside it the pointer reaches the stage', async ({
+  page,
+}) => {
+  // A narrow frame, where what a workspace's selection highlights doesn't fit the strip's line.
+  const renderer = await openRenderer(page, {
+    renderer: 'dependencies',
+    extraction: fixture('npm-workspace-v2'),
+    width: narrowFrame,
+    height: frameHeight,
+    tokens: summaryBarTokens(narrowFrame),
+    selection: 'workspace:@shop/api',
+  })
+  const caption = renderer.frame.locator('.graph-footer').getByRole('status')
+  await expect(caption).not.toHaveText('')
+  await expect(caption).toHaveAttribute('data-truncated', '')
+  await renderer.measure('settle')
+  const shown = await caption.evaluate(text => ({
+    cut: text.scrollWidth > text.clientWidth,
+    whole: text.textContent,
+    title: text.getAttribute('title'),
+  }))
+  expect(shown.cut).toBe(true)
+  expect(shown.title).toBe(shown.whole)
+  // Hovered, the caption itself is under the pointer, so the browser shows its title.
+  await caption.hover()
+  expect(await caption.evaluate(text => text.matches(':hover'))).toBe(true)
+  // Just beside it, in the strip's own padding, the pointer reaches the stage: a click there lands on the scroller.
+  const beside = await renderer.frame.locator('.graph-footer').evaluate(strip => {
+    const own = strip.getBoundingClientRect()
+    const text = strip.querySelector('[role="status"]')?.getBoundingClientRect() ?? own
+    return {x: (own.left + text.left) / 2, y: own.top + own.height / 2}
+  })
+  await renderer.frame.locator('.graph-scroll').evaluate(scroller => {
+    scroller.dataset.clicked = ''
+    scroller.addEventListener('click', () => {
+      scroller.dataset.clicked = 'yes'
+    })
+  })
+  const frame = await renderer.iframe.boundingBox()
+  await page.mouse.click((frame?.x ?? 0) + beside.x, (frame?.y ?? 0) + beside.y)
+  await expect(renderer.frame.locator('.graph-scroll')).toHaveAttribute('data-clicked', 'yes')
 })

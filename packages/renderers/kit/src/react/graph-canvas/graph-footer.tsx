@@ -1,5 +1,5 @@
 // The graph's footer strip: the focused item's label or caption, and the menu of shared dependencies.
-import {useLayoutEffect, useRef, type RefObject} from 'react'
+import {useLayoutEffect, useRef, useState, type RefObject} from 'react'
 import type {TransitionEdge, TransitionNode} from '../../graph-transition.js'
 import {useStageInsetBottom} from '../shell/frame.js'
 import {displayed} from './cards.js'
@@ -34,9 +34,11 @@ export function GraphFooter(props: {
   const drawn = strip === 'reserved' || (strip === 'needed' && (caption !== '' || shared.length > 0))
   const element = useRef<HTMLDivElement>(null)
   useStripRoom(element, drawn, onRoom)
+  const text = useRef<HTMLSpanElement>(null)
+  const truncated = useTruncated(text, caption)
   return (
     <div ref={element} className={drawn ? 'graph-footer' : 'sr-only'} {...(!caption && shared.length === 0 ? {'data-blank': ''} : {})}>
-      <span role="status" {...(caption ? {title: caption} : {})}>
+      <span ref={text} role="status" {...(caption ? {title: caption} : {})} {...(truncated ? {'data-truncated': ''} : {})}>
         {caption}
       </span>
       {shared.length > 0 && (
@@ -91,4 +93,23 @@ function useStripRoom(element: RefObject<HTMLDivElement | null>, drawn: boolean,
     observer.observe(strip.ownerDocument.documentElement)
     return () => observer.disconnect()
   }, [element, drawn, onRoom, insetBottom])
+}
+
+/**
+ * Whether the caption (`element`, showing `caption`) is cut short by its ellipsis, measured again whenever it resizes:
+ * a truncated caption takes the pointer, so its title shows the whole of it on hover.
+ */
+function useTruncated(element: RefObject<HTMLSpanElement | null>, caption: string): boolean {
+  // Measured with the caption it was measured for, so a new or cleared caption is never taken for a cut one.
+  const [measured, setMeasured] = useState<{caption: string; cut: boolean}>()
+  useLayoutEffect(() => {
+    const text = element.current
+    if (!text || !caption) return undefined
+    const measure = () => setMeasured({caption, cut: text.scrollWidth > text.clientWidth})
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(text)
+    return () => observer.disconnect()
+  }, [element, caption])
+  return caption !== '' && measured?.caption === caption && measured.cut
 }

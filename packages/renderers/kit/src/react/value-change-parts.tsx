@@ -104,27 +104,37 @@ function byCut(texts: Iterable<string>, cuts: ReadonlyMap<string, Cut>): string[
  */
 function memberCuts(texts: readonly string[], limit: number | false): Map<string, Cut> {
   const cuts = new Map(texts.map(text => [text, cut(text, limit)]))
-  if (limit === false) {
-    // Shown whole, except a member that differs from the one it shares the longest start with inside a word set whole,
-    // which a narrow line would cut before the difference: an excerpt from just before it (`wholeChange`).
-    for (const text of texts) {
-      const others = texts.filter(other => other !== text)
-      if (!others.length) continue
-      const nearest = others.reduce((best, other) => (sharedStart(text, other) > sharedStart(text, best) ? other : best))
-      cuts.set(text, wholeChange(nearest, text)[1])
-    }
-    return cuts
-  }
-  for (const group of byCut(new Set(texts), cuts)) {
-    if (group.length < 2) continue
+  // With a limit, only members whose cuts read alike are cut again; with none, every member may hide where it differs.
+  const against = limit === false ? [texts] : byCut(new Set(texts), cuts).filter(group => group.length > 1)
+  for (const group of against) {
     for (const text of group) {
-      const others = group.filter(other => other !== text)
-      const nearest = others.reduce((best, other) => (sharedStart(text, other) > sharedStart(text, best) ? other : best))
-      cuts.set(text, cutBoth(nearest, text, limit)[1])
+      const nearest = nearestOf(text, group)
+      if (nearest === undefined) continue
+      cuts.set(text, limit === false ? wholeChange(nearest, text)[1] : cutBoth(nearest, text, limit)[1])
     }
   }
-  for (const group of byCut(cuts.keys(), cuts)) if (group.length > 1) for (const text of group) cuts.set(text, {shown: text})
+  // Members that differ at their start can share the end an excerpt shows (`a…1` and `b…1` both `…qqqq1`): each of
+  // those keeps its first `changeLead` characters before the excerpt, so the start that tells them apart shows too.
+  for (const group of alike(cuts)) for (const text of group) cuts.set(text, withStart(text, cuts.get(text)))
+  for (const group of alike(cuts)) for (const text of group) cuts.set(text, {shown: text})
   return cuts
+}
+
+/** The member of `group` other than `text` that shares the longest start with it, if there is one. */
+function nearestOf(text: string, group: readonly string[]): string | undefined {
+  const others = group.filter(other => other !== text)
+  return others.length ? others.reduce((best, other) => (sharedStart(text, other) > sharedStart(text, best) ? other : best)) : undefined
+}
+
+/** Groups of two or more members whose cuts read alike. */
+function alike(cuts: ReadonlyMap<string, Cut>): string[][] {
+  return byCut(cuts.keys(), cuts).filter(group => group.length > 1)
+}
+
+/** An excerpt with its text's first `changeLead` characters before it; any other cut as it is. */
+function withStart(text: string, side: Cut | undefined): Cut {
+  if (!side?.excerpt || typeof side.shown !== 'string') return side ?? {shown: text}
+  return {...side, shown: `${text.slice(0, changeLead)}${side.shown}`}
 }
 
 /** A list's change as the members it gained and lost: each removed one struck through, then each added one. */

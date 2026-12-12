@@ -17,6 +17,9 @@ import {unpaddedText} from '../../testing/src/measure/frames/padding.js'
 import {Field, Fields} from '../src/react/fields.js'
 import '../react.css'
 
+/** How the page's long-word change is given (`showLongWordChange`). */
+type LongWordKind = 'value' | 'list' | 'members' | 'shared-endings'
+
 declare global {
   var showCuts: (width: number) => void
   var showZoomedCuts: (scale: number) => void
@@ -31,7 +34,7 @@ declare global {
   var digestBox: () => {width: number; whole: number; shown: string; breaks: number}
   var showSignatureChange: (width: number) => void
   var showCutIdentifier: (width: number) => void
-  var showLongWordChange: (width: number, list?: boolean) => void
+  var showLongWordChange: (width: number, kind?: LongWordKind) => void
   var visiblePills: () => string[]
   var cutWords: () => string[]
   var unpadded: () => ReturnType<typeof unpaddedText>
@@ -205,10 +208,17 @@ globalThis.showCutIdentifier = width => {
  * A change between two values that are one long word each, differing only at its end (a generated name, a key): the
  * word is set whole and cut at its line's end, so drawn whole the two would read alike.
  */
-globalThis.showLongWordChange = (width, list = false) => {
+globalThis.showLongWordChange = (width, kind = 'value') => {
   const word = 'q'.repeat(60)
-  // As a list's one member replaced, too: its gained and lost members (`MemberChange`).
-  const sides = list ? {before: [`${word}1`], after: [`${word}2`]} : {before: `${word}1`, after: `${word}2`}
+  const [before, after] = [`${word}1`, `${word}2`]
+  // As a value; as a list's one member replaced (its gained and lost members, `MemberChange`), inferred or supplied; and
+  // as two members replaced whose starts tell them apart (After @zachshallbetter's review of #960).
+  const sides = {
+    value: {before, after},
+    list: {before: [before], after: [after]},
+    members: {members: {removed: [before], added: [after]}},
+    'shared-endings': {members: {removed: [`a${before}`, `b${before}`], added: [`a${after}`, `b${after}`]}},
+  }[kind]
   flushSync(() => {
     root.render(
       h(

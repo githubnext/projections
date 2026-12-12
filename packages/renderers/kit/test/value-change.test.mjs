@@ -258,6 +258,11 @@ test('two values differing at the end of one long word are excerpted where they 
   assert.equal(members.match(/data-projections-excerpt=""/gu)?.length, 2)
   assert.match(plain(members), /…q+1/u)
   assert.match(plain(members), /…q+2/u)
+  // Members whose ends read alike keep the start that tells them apart.
+  const shared = plain(
+    html(createElement(ValueChange, {font: 'code', before: [`a${word}1`, `b${word}1`], after: [`a${word}2`, `b${word}2`]})),
+  )
+  for (const start of ['a', 'b']) for (const end of ['1', '2']) assert.match(shared, new RegExp(`${start}q{3}…q+${end}`, 'u'))
   // A word only appended to, or one no longer than the old default's cut, shows whole: a line holds it.
   const labels = 'add-labels max 3, only bug, enhancement, question, documentation'
   const appended = plain(html(createElement(ValueChange, {variant: 'text', before: labels, after: `${labels}, priority`})))

@@ -196,13 +196,14 @@ test("a word cut short in a card's field keeps the card's padding: only what is 
 
 test('a change inside one long word shows where the two values differ, though the word is cut at its line', async ({page: target}) => {
   await target.setContent(await textCutPage())
-  for (const [width, list] of [
-    [1280, false],
-    [390, false],
-    [1280, true],
-    [390, true],
+  for (const [width, kind] of [
+    [1280, 'value'],
+    [390, 'value'],
+    [1280, 'list'],
+    [390, 'list'],
+    [390, 'members'],
   ] as const) {
-    await target.evaluate(([shown, members]) => globalThis.showLongWordChange(shown, members), [width, list] as const)
+    await target.evaluate(([shown, given]) => globalThis.showLongWordChange(shown, given), [width, kind] as const)
     const [was = '', now = ''] = await target.evaluate(() => globalThis.visiblePills())
     // The two sides read differently as drawn: each shows its own last character.
     expect(was, `${width}px`).not.toEqual(now)
@@ -212,6 +213,20 @@ test('a change inside one long word shows where the two values differ, though th
       (await target.evaluate(() => globalThis.cuts())).map(found => found.text),
       `${width}px`,
     ).toEqual([])
+  }
+})
+
+test('members a long word changed in, whose ends read alike, keep the start that tells them apart', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  for (const width of [1280, 390]) {
+    await target.evaluate(shown => globalThis.showLongWordChange(shown, 'shared-endings'), width)
+    const shown = await target.evaluate(() => globalThis.visiblePills())
+    expect(shown, `${width}px`).toEqual([
+      expect.stringMatching(/^a.*1…?$/u),
+      expect.stringMatching(/^b.*1…?$/u),
+      expect.stringMatching(/^a.*2…?$/u),
+      expect.stringMatching(/^b.*2…?$/u),
+    ])
   }
 })
 

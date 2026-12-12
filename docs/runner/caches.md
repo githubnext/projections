@@ -51,8 +51,10 @@ reused when every part of its key matches:
   Projections build's version, `PATH`, and the granted variables' values)
 - each program a built-in extractor runs from a path its inputs name
   (`goHelperPath`, `terraformPath`, a command's program) that the examined tree
-  doesn't hold, by its file's identity: size, modification time and, on Unix,
-  device, inode and status-change time (creation time on Windows). Replacing a
+  doesn't hold as a regular file (a tracked symlink's target counts), by the
+  file a launch starts (on Windows, `helper.exe` for `helper`): its size,
+  modification time, file ID and change time (device, inode and status-change
+  time on Unix; volume, file ID and change time on Windows). Replacing a
   prebuilt helper at the same path is a miss. A program found on `PATH` isn't
   identified this way; the [toolchain commands](environments.md) identify it
 

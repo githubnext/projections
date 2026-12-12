@@ -106,7 +106,7 @@ impl Runner {
         };
         let tree = self.keyed_tree(examined, definition, digest, files_only)?;
         let project = crate::project::directory(&self.repository_root()?);
-        let executables = super::executables::identities(&project, definition, |path| examined.files.iter().any(|file| file == path));
+        let executables = super::executables::identities(&project, definition, |path| examined.is_regular(path));
         super::cache_key::cache_key(&super::cache_key::KeyParts {
             producer: super::cache_key::Producer::of(definition),
             definition_digest: digest,

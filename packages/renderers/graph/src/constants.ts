@@ -27,6 +27,13 @@ export const kindFoldMinimum = 20
  */
 export const listedKindFoldMinimum = 2
 
+/**
+ * One revision's reach view lists this many entry points of each kind, and folds the rest: a module's background loops
+ * or tools run to the hundreds, and the first dozen of each kind show what the grid says while the others stay a click
+ * away.
+ */
+export const reachRowLimit = 12
+
 // dependencies/view.tsx
 
 /**

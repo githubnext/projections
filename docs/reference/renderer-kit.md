@@ -722,26 +722,6 @@ picks the theme's language colors. Palette slots are kept clear of the
 language colors in both themes' defaults, so a category takes the same slot
 in each; the slots themselves are painted with the host's tokens.
 
-### `changeArrowGlyph`
-
-```ts
-changeArrowGlyph: { centre: number; height: number; stroke: 1; width: 12 }
-```
-
-The glyph's box and where its shaft runs: `width` across, `height` down (the arrowhead's, ink included), the shaft
-centred in it at `centre`, and the stroke's width. The arrowhead's tip, with its round join, reaches the box's right
-edge, so the room after the box is the room after the ink.
-
-### `changeArrowPaths`
-
-```ts
-changeArrowPaths(x: number, y: number, from?: number): { head: string; shaft: string }
-```
-
-The change arrow's shaft and head as SVG path data, its shaft along `y` (its centre line) from `x` to the arrowhead's
-tip, the glyph's `width` across. Draw both with `stroke` `changeArrowGlyph.stroke`, no fill, a round join and a butt
-cap. `from` starts the shaft further in (an arrow that turns down into it draws its corner there).
-
 ### `ChangeClassification`
 
 ```ts
@@ -759,22 +739,6 @@ changedEnds(links: Iterable<DrawnLink>): ReadonlySet<string>
 The items a changed relationship starts or ends at. Relationships aren't counted among what a picture draws (they are
 read with what they join), so the items they join carry their change: a reader reads a rewired dependency, or a
 requirement that moved, at the cards it joins. A picture that only rewires its items still draws changes.
-
-### `ChangeGroup`
-
-```ts
-interface ChangeGroup
-```
-
-Changes a person reads as one: the same change to items of the same kind, such as one middleware call added to 40
-routes. A group is a count, never an omission: each member is still a change of its own. Shaped as a comparison's
-step is (its `changes`, by ID), so groups a comparison carries feed the kit as they are.
-
-| Member | Signature | Description |
-|---|---|---|
-| `changes` | `changes: Array<string>` | Its members, by their rows' IDs in the model, in the model's order: two or more. |
-| `id` | `id: string` | Unique among a model's groups. |
-| `summary` | `summary?: string \| undefined` | What the members share, in words, when the group's source says so. |
 
 ### `changeMark`
 
@@ -993,7 +957,6 @@ same extraction and every row is unchanged.
 | `changeRows` | `changeRows?: ReadonlyMap<string, Array<string>>` | The presented rows of each comparison change with more than one item: a split's further parts and a merge's further sources are rows of their own, while the host names the change by its ID alone. |
 | `entities` | `entities: Array<EntityChange<X["entities"][number]>>` | One row per entity across both extractions, its Before and After versions paired by the comparison. |
 | `entityRow` | `entityRow: { after: ReadonlyMap<string, string>; before: ReadonlyMap<string, string> }` | Maps an entity ID of either extraction to the presented row that shows it. |
-| `groups` | `groups?: Array<ChangeGroup>` | Changes a person reads as one, when the comparison says which (see `ChangeGroup`); without them, the kit's own rule finds them (`identicalChangeGroups`). |
 | `mode` | `mode: "comparison" \| "extraction"` | Whether this presents one extraction or a comparison of two. |
 | `relationships` | `relationships: Array<EntityChange<X["relationships"][number]>>` | One row per relationship across both extractions, paired like `entities`. |
 | `reverse` | `reverse: "explicit" \| "mirror"` | How playing backward orders steps: the forward steps reversed, or `reverseSteps`. |
@@ -1459,16 +1422,6 @@ cutText(text: string, room: number): string
 ```
 
 `text` cut to at most `room` characters: whole when it fits, else its start and an ellipsis.
-
-### `declaredKindNoun`
-
-```ts
-declaredKindNoun(kind: string, kinds?: RendererProjection["kinds"], nouns?: SummaryNouns): SummaryNoun | undefined
-```
-
-A kind's declared words: the definition's noun (`presentation.kinds.<kind>.noun`), else the renderer's
-(`SummaryNouns`); `undefined` when neither declares one. What the kit draws counts a kind in them, never in words
-it derives (`kindCountText`).
 
 ### `defaultBorderWidths`
 
@@ -2385,23 +2338,6 @@ type Folded<T> = { item: T; type: "item" } | { items: Array<T>; key: string; ope
 One entry of a folded list: an item it shows, or a fold standing for a run of items it doesn't. An `open` fold's items
 follow it, and it is the way to fold them again.
 
-### `foldIdenticalChanges`
-
-```ts
-foldIdenticalChanges<X extends Extraction>(model: ComparisonModel<X>, groups: Array<ChangeGroup>, options?: IdenticalFoldOptions): IdenticalFolded<X>
-```
-
-Draws each group of identical changes (`identicalChangeGroups`) as one card that counts its members and opens in
-place, as `foldMassChanges` draws mass changes. A group of entity changes becomes a card of their kind in their
-change's style (`5 jobs modified`), holding in each revision the fields its members changed, so a renderer's field
-lines, badges and details draw the shared change once; the relationships among them are the card's, and one to an
-item that stays is drawn once from the card. A group of relationship changes that share one end (the same call
-added to 40 routes) folds the items at their other ends into a neutral card (`40 routes`), with one link, in the
-members' change, standing for them all. A group is drawn so only where nothing but it is hidden: members that hold
-other items, or other ends that are changed or drawn for anything else, stay as they are. A card and its links take
-the first step that changes any member. A group in `open` draws everything it stands for, and its card stays,
-labeled `Hide 5 modified jobs`, as the way to fold it again. A model with no group drawn so is returned as it is.
-
 ### `foldList`
 
 ```ts
@@ -2430,7 +2366,7 @@ such run is returned as it is.
 ### `foldMassSteps`
 
 ```ts
-foldMassSteps<S extends PresentedStep>(steps: Array<S>, folding: { folded: ReadonlyMap<string, string>; folds: ReadonlyMap<string, unknown>; stands: ReadonlyMap<string, Array<string>> }): Array<S>
+foldMassSteps<S extends PresentedStep>(steps: Array<S>, folding: Pick<MassFolded, "folded" | "folds" | "stands">): Array<S>
 ```
 
 Steps (a model's, or a schedule) with a fold's cards and links in place of what they stand for: each in the first
@@ -2793,118 +2729,6 @@ type IconName = "added" | "additive" | "agent" | "application" | "blocked" | "br
 
 A name in the icon vocabulary (`iconNames`); validate untrusted input with `isIconName`.
 
-### `identicalChangeGroups`
-
-```ts
-identicalChangeGroups(model: ComparisonModel, options?: IdenticalGroupOptions): Array<ChangeGroup>
-```
-
-The kit's default rule for which changes a person reads as one (`ChangeGroup`), used when the comparison carries no
-groups of its own (`ComparisonModel.groups`, which win): a default, not a contract, so a later rule may group less.
-It is structural, never by text similarity:
-
-- An entity's change groups with others of the same status, kind and container whose delta is the same: each field
-  that changed (its own and each `data` field), with the same value before and after. An added or removed entity's
-  delta is all it holds, its label included, so only identical ones group.
-- A relationship's change groups with others of the same status and delta (its kind and data) that share one end,
-  the same item, while their other ends are items of one kind: the same middleware call added to 40 routes is one
-  group, while a call to another middleware, or a timeout moved from another value, stays a change of its own. Where
-  a change could join either way, the larger group takes it.
-
-Renamed items, and the cards and links that folds and the Changes scope add, never group. Groups take `minimum`
-(`identicalGroupMinimum`) or more members, larger groups first, then by their key, so the same model always gives
-the same groups. A single extraction has none.
-
-### `IdenticalFold`
-
-```ts
-interface IdenticalFold
-```
-
-One group of identical changes as it is drawn: a card standing for its members.
-
-| Member | Signature | Description |
-|---|---|---|
-| `collection` | `collection: "entities" \| "relationships"` | What its members are: `entities`, a card standing for changed items, drawn in their change's style; or `relationships`, a card standing for the unchanged items at the ends the members don't share, drawn neutral (it holds changes), with one link for the members. |
-| `group` | `group: ChangeGroup` | The group it draws. |
-| `id` | `id: string` | The card's row ID: the group's own. |
-| `items` | `items: Array<string>` | The entity rows the card stands for: the members, or for a group of relationships their varying ends. |
-| `kind` | `kind: string` | The kind of the items the card stands for, which the card takes. |
-| `label` | `label: string` | The card's label (`identicalGroupLabel`): `5 jobs modified`, `40 routes`; open, `Hide 5 modified jobs`. |
-| `memberKind` | `memberKind: string` | The members' own kind: the relationships' for a group of relationships, else the card's. |
-| `open` | `open: boolean` | Whether it is open: what it stands for drawn on its own, and the card the way to fold it again. |
-| `presents` | `presents: Array<string>` | Every row the card presents while closed, for its `data-entity-aliases`: its items, members and their links. |
-| `status` | `status: "added" \| "modified" \| "removed"` | The members' change. |
-
-### `IdenticalFolded`
-
-```ts
-interface IdenticalFolded<X extends Extraction = Extraction>
-```
-
-A model with its groups of identical changes drawn as cards (`foldIdenticalChanges`), and what each stands for.
-
-| Member | Signature | Description |
-|---|---|---|
-| `folded` | `folded: ReadonlyMap<string, string>` | Each row a closed group hides (entity or relationship), and the card or link drawn for it. |
-| `folds` | `folds: ReadonlyMap<string, IdenticalFold>` | Each group drawn as a card, by its card's ID; empty when none is (and `model` is the one passed). |
-| `model` | `model: ComparisonModel<X>` | The model with each group's card and links in place of what they stand for, steps included. |
-| `stands` | `stands: ReadonlyMap<string, Array<string>>` | Each card and link a group adds, and the rows it stands for: their step and emphasis are its. |
-
-### `IdenticalFoldOptions`
-
-```ts
-interface IdenticalFoldOptions
-```
-
-How `foldIdenticalChanges` draws groups.
-
-| Member | Signature | Description |
-|---|---|---|
-| `locale` | `locale?: string` | BCP 47 locale for the count (`en-US` by default). |
-| `noun` | `noun?: (kind: string) => SummaryNoun \| undefined` | A kind's declared words (`declaredKindNoun`); none by default, which counts the kind as written (`kindCountText`). |
-| `open` | `open?: ReadonlySet<string>` | Groups the person opened, by card ID: what they stand for is drawn, and the card stays as the way to fold them. |
-
-### `identicalGroupLabel`
-
-```ts
-identicalGroupLabel(fold: Pick<IdenticalFold, "collection" | "kind" | "status"> & { count: number }, noun: SummaryNoun | undefined, open?: boolean, locale?: string): string
-```
-
-A group's card label, its count in the kind's declared words (`noun`, see `declaredKindNoun`) or, with none, the kind
-as written and the count (`kindCountText`), never a derived plural. A group of entities says its change after the
-count: `5 jobs modified`, `job (5) modified`; open, `Hide 5 modified jobs`, `Hide modified job (5)`. A group of
-relationships counts the items at their varying ends: `40 routes`, `route (40)`; open, `Hide 40 routes`.
-
-### `identicalGroupMinimum`
-
-```ts
-identicalGroupMinimum: 4
-```
-
-The fewest identical changes that group into one card (`identicalChangeGroups`): below it, the cards are as quick to
-read one by one as one card is to open, and a group of two or three would hide which items changed behind a click.
-
-### `IdenticalGroupOptions`
-
-```ts
-interface IdenticalGroupOptions
-```
-
-How `identicalChangeGroups` groups.
-
-| Member | Signature | Description |
-|---|---|---|
-| `minimum` | `minimum?: number` | The fewest identical changes that group (`identicalGroupMinimum` by default; never fewer than two). |
-
-### `identicalGroupPrefix`
-
-```ts
-identicalGroupPrefix: "pk-same:"
-```
-
-The ID prefix of the cards and links `foldIdenticalChanges` adds.
-
 ### `identifierParts`
 
 ```ts
@@ -2987,14 +2811,6 @@ isFold(id: string): boolean
 ```
 
 Whether an item is a fold of left-out parts (`scopedModel` with `parts: 'fold'`), which opens with `ScopeView.expand`.
-
-### `isIdenticalGroup`
-
-```ts
-isIdenticalGroup(id: string): boolean
-```
-
-Whether an item is a card or link `foldIdenticalChanges` adds.
 
 ### `isKind`
 
@@ -3114,16 +2930,6 @@ kindColorToken(color: "amber" | "blue" | "citron" | "cyan" | "danger" | "emerald
 
 The theme token a definition's kind color paints with (`presentation.kinds.<kind>.color`).
 
-### `kindCountText`
-
-```ts
-kindCountText(count: number, kind: string, noun: SummaryNoun | undefined, locale?: string): string
-```
-
-`count` items of `kind`, as a card that counts them says it: in the kind's declared words (`noun`, see
-`declaredKindNoun`), `3 packages`; else the kind exactly as written with the count after it, `service (3)`. The kit
-never derives a plural.
-
 ### `kindLineLength`
 
 ```ts
@@ -3161,8 +2967,8 @@ The note after a kind line (the renderer's, then `Inferred`), or nothing.
 kindNoun(kind: string, kinds?: RendererProjection["kinds"], nouns?: SummaryNouns): SummaryNoun
 ```
 
-A kind's words, as the summary bar words its count: the declared ones (`declaredKindNoun`), else the host's
-(`humanizeKind`).
+A kind's words, as the summary bar words its count: the definition's noun (`presentation.kinds.<kind>.noun`), else
+the renderer's (`SummaryNouns`), else the host's (`humanizeKind`).
 
 ### `kindText`
 
@@ -3545,12 +3351,10 @@ A model with its mass changes folded (`foldMassChanges`), and what each fold sta
 ### `massFoldLabel`
 
 ```ts
-massFoldLabel(count: number, status: MassStatus, kind: string, noun: SummaryNoun | undefined, open?: boolean, locale?: string): string
+massFoldLabel(count: number, status: MassStatus, noun: SummaryNoun, open?: boolean, locale?: string): string
 ```
 
-A fold's card label, counting its `kind` in its declared words (`noun`): `48 tables removed`; open,
-`Hide 48 removed tables`. A kind without them is counted as written (`kindCountText`): `table (48) removed`; open,
-`Hide removed table (48)`.
+A fold's card label: `48 tables removed`; open, `Hide 48 removed tables`.
 
 ### `massFoldMinimum`
 
@@ -3576,7 +3380,7 @@ How `foldMassChanges` folds.
 | `byNeighbours` | `byNeighbours?: boolean` | Whether items outside any container fold together only when they share their neighbours (the default), so a dependency graph's scattered removals stay apart. False where the top-level items share one namespace, as a database schema's tables do: they fold by status and kind alone. |
 | `locale` | `locale?: string` | BCP 47 locale for the count (`en-US` by default). |
 | `minimum` | `minimum?: number` | The fewest siblings that fold (`massFoldMinimum` by default). |
-| `noun` | `noun?: (kind: string) => SummaryNoun \| undefined` | A kind's declared words (the definition's noun, else the renderer's); with none, its card counts it as written. |
+| `noun` | `noun?: (kind: string) => SummaryNoun \| undefined` | A kind's words (the definition's noun); `humanizeKind` by default. |
 | `open` | `open?: ReadonlySet<string>` | Folds the person opened, by card ID: their items are drawn, and the card stays as the way to fold them again. |
 
 ### `massFoldPrefix`
@@ -4201,15 +4005,6 @@ stays so through the hold after its step until the host's endpoint fade, and
 a change that stays is emphasized as it changes. This is the one place
 reading time is decided; renderers never add their own.
 
-### `refinedNouns`
-
-```ts
-refinedNouns(base: SummaryNouns | undefined, refined: SummaryNouns | undefined): SummaryNouns | undefined
-```
-
-`refined` over `base`: each kind's entry in `refined` where it has one, else in `base`. A renderer's static
-`declaredNouns` is the base its document's words (`nounsOf`) refine.
-
 ### `Relationship`
 
 ```ts
@@ -4548,7 +4343,7 @@ backward travel enters first. Use a `DirectionLatch` to choose `direction`.
 ### `scopedModel`
 
 ```ts
-scopedModel<X extends Extraction>(model: ComparisonModel<X>, shown: ReadonlySet<string>, parts?: ScopedParts, open?: ReadonlySet<string>, groups?: ReadonlyMap<string, NeighbourGroup>, noun?: (kind: string) => SummaryNoun | undefined): ScopedModel<X>
+scopedModel<X extends Extraction>(model: ComparisonModel<X>, shown: ReadonlySet<string>, parts?: ScopedParts, open?: ReadonlySet<string>, groups?: ReadonlyMap<string, NeighbourGroup>): ScopedModel<X>
 ```
 
 A model of only what a scope shows, for a canvas to lay out: the shown entities and their `parts` (left out, whole or
@@ -4558,8 +4353,7 @@ scope leaves out. Steps keep their kept rows, and a step left with none is dropp
 A fold is an unchanged entity of its parts' most common kind, labeled with their counts and contained by its entity
 in each revision that has it. A fold in `open` shows its parts and stays, labeled `Hide …` with `data.open`, as the
 way to fold them again. Each neighbour group (`groups`, `connectingContext`) is a card of its own, linked to its
-anchor, and opens the same way (`groupRows`). Folds and groups count their items in each kind's declared words
-(`noun`), else as written (`foldLabel`).
+anchor, and opens the same way (`groupRows`).
 
 ### `ScopedModel`
 
@@ -5250,14 +5044,13 @@ A noun of the renderer's domain, for one item and for any other count: `{singula
 ### `SummaryNouns`
 
 ```ts
-type SummaryNouns = ((kind: string, collection: "entities" | "relationships") => DeclaredNoun | SummaryKindCount | false | undefined) | Readonly<Record<string, DeclaredNoun | SummaryKindCount | false>>
+type SummaryNouns = ((kind: string, collection: "entities" | "relationships") => SummaryKindCount | SummaryNoun | false | undefined) | Readonly<Record<string, SummaryKindCount | SummaryNoun | false>>
 ```
 
-A renderer's words for kinds: a noun per kind (`DeclaredNoun`, whose `summary: false` names a kind the summary leaves
-out), `false` to hide a kind's count (leave it out of the summary), or a `SummaryKindCount` to count a kind's items
-by a key, so items that share one count once. A key may name one collection's kind (`relationships:index`), which
-wins over the bare kind. As a function (given the kind and its collection), `undefined` keeps the host's words.
-Either way, the summary shows kinds in count order (`summaryCounts`), whatever order the nouns name them in.
+A renderer's words for kinds: a noun per kind, `false` to hide a kind's count (leave it out of the summary), or a
+`SummaryKindCount` to count a kind's items by a key, so items that share one count once. A key may name one
+collection's kind (`relationships:index`), which wins over the bare kind. As an object, the kinds it lists come
+first, in its order; as a function (given the kind and its collection), `undefined` keeps the host's words.
 
 ### `SummaryNounsOf`
 
@@ -6034,31 +5827,6 @@ What `useCategories` returns: `categoriesOf`'s palette, colors and legend, and a
 | `palette` | `palette: Palette` | The palette, for anything beyond the color and the legend (`Palette.entry`, `Palette.ranked`). |
 | `swatch` | `swatch: (key: string) => ReactElement` | A category's color as a dot (`Swatch`). |
 
-### `ChangeArrow`
-
-```ts
-ChangeArrow({ layout, className }: { className?: string; layout?: ChangeArrowLayout }): Element
-```
-
-The arrow of a change, from an old value to its new one: the kit's own glyph, one arrowhead for every layout. Put it
-in a flex box with only the value it points at (a pill, or a mark in text), as `Replacement` does: it stretches to
-that box, which is the value's height, and centres its shaft on it, on a whole pixel. In a row with other values, a
-taller one would set its height: hold the arrow and its value in a box of their own. Pointing `down` (↳), its stem rises from that centre to
-the top of the box, then turns across through a rounded corner (`--pk-change-arrow-corner`, half the pill's radius)
-into the same shaft and head, its box widened by `--pk-change-arrow-indent` (the pill's radius, `radius-sm`, by
-default) and the stem standing at that: start the row where the value above starts, and the stem stands where that
-value's bottom edge turns straight, as a `Replacement` stands it. The arrow is decoration, hidden from assistive technology: say the change in the values' words
-("was …, now …").
-
-### `ChangeArrowLayout`
-
-```ts
-type ChangeArrowLayout = "across" | "auto" | "down"
-```
-
-How a `ChangeArrow` points: `across` (→) to a value beside it, `down` (↳) to a value on the line under another, or
-`auto`, whichever its `Replacement` measures: across where both values fit on a line, down where the new one wraps.
-
 ### `ChangeFooter`
 
 ```ts
@@ -6498,7 +6266,7 @@ use `Facts` and `Fact`; for values in words (a description), `valueFont="text"`,
 ### `Fold`
 
 ```ts
-Fold({ count, noun, kind, open, onToggle, as: Element, columns, className, id, presents }: { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; onToggle: () => void; open?: boolean | undefined; presents?: Array<string> | undefined } & { kind: string; noun?: undefined } | { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; onToggle: () => void; open?: boolean | undefined; presents?: Array<string> | undefined } & { kind?: undefined; noun: string }): Element
+Fold({ count, noun, open, onToggle, as: Element, columns, className, id, presents, label: said }: { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; label?: string | undefined; noun: string; onToggle: () => void; open?: boolean | undefined; presents?: Array<string> | undefined }): Element
 ```
 
 A fold: "12 unchanged declarations", a button that opens the run in place; `open`, "Hide 12 unchanged declarations"
@@ -6507,16 +6275,6 @@ a `tr` puts the button in one cell spanning `columns`). Given an `id`, the fold 
 closed it presents the items it folds (`presents`, in `data-entity-aliases`), so the host's selection, hover and
 filter of one find it. It is a kit band (`surfaceMark`), so the renderer checks see it as one of the kit's primitives,
 however it spans its list or grid.
-
-### `FoldWords`
-
-```ts
-type FoldWords = { kind: string; noun?: undefined } | { kind?: undefined; noun: string }
-```
-
-How a fold names what it folds: the bare plural noun for them (`noun`), for example `declarations`, or, with none
-declared for them, their `kind` exactly as written, which it counts as `declaration (12) unchanged` (`kindCountText`).
-The fold adds "unchanged" itself: a `noun` of `unchanged declarations` would read "12 unchanged unchanged declarations".
 
 ### `GeneratedMark`
 
@@ -6574,9 +6332,9 @@ same clock as their cards, stable framing across the whole transition, and
 host-driven change emphasis. A dozen or more sibling cards removed (or added)
 together fold into one card that counts them and opens in place
 (`foldMassChanges`), as do the Changes scope's neighbour groups
-(`useNeighbourGroups`), and in the Changes scope, identical changes (`useIdenticalGroups`). Its presentation
-callbacks are held by what they return (`useSettledCallbacks`), so a renderer may pass new functions on every render:
-only a callback that returns something else lays the graph out again.
+(`useNeighbourGroups`). Its presentation callbacks are held by what they return (`useSettledCallbacks`), so a
+renderer may pass new functions on every render: only a callback that returns something else lays the graph out
+again.
 
 ### `graphCanvasControls`
 
@@ -6634,9 +6392,8 @@ and lays out again only when that changes.
 | `emphasis` | `emphasis: EmphasisOf` | A change's emphasis now: 0 until its comparison step begins, then the host's highlighting; in a held pane, the host's highlighting for a change on its side and 0 for the other side's (see `stepEmphasis`). Pass the row ID as the second argument when the object passed has none. |
 | `environment` | `environment: RendererEnvironment` | The host's current theme, motion preference, locale and pane: `init`'s, or a later `environment`'s. |
 | `filtered` | `filtered?: boolean \| undefined` | Whether the host has said what it shows (its filter, and with it the scope). Until it does, every item is drawn, provisionally: a canvas that moves between layouts of the scope doesn't move from that one, so the first scope the host chooses is drawn at once rather than pared down to. Undefined where no host filter is wired (treat it as said). |
-| `focus` | `focus?: undefined \| { ids: ReadonlySet<string>; label: string }` | Entity rows to bring forward, for example what depends on the selection: other cards and relationships recede. `label` says what is highlighted, for people who don't see the graph, in a strip that floats over the stage's foot. Passing `focus`, as `undefined` while nothing is focused, keeps room for that strip from the start, so a focus never refits the graph. |
+| `focus` | `focus?: undefined \| { ids: ReadonlySet<string>; label: string }` | Entity rows to bring forward, for example what depends on the selection: other cards and relationships recede. `label` says what is highlighted, for people who don't see the graph, in a strip under it. Passing `focus`, as `undefined` while nothing is focused, keeps that strip from the start, so a focus never refits the graph. |
 | `focusRequest` | `focusRequest: RendererFocus \| undefined` | Where the host wants the opening view (`InitPayload.focus`), or a comparison's changes while the host shows changes only; undefined for the renderer's own choice. The shell scrolls the first focused item of a list into view itself; a renderer that places its own view (`useStageZoom`) frames what it names. |
-| `groupIdenticalChanges` | `groupIdenticalChanges?: boolean \| undefined` | Whether the Changes scope draws each group of identical changes as one card that counts them and opens in place (`identicalChangeGroups`, drawn by `foldIdenticalChanges`): the same change to items of one kind, such as one middleware call added to 40 routes. Every member is still a change of its own: the card presents them all to the host (`aliases`), and opening it draws each one. `true` by default; `false` draws every change on its own card. |
 | `highlighting` | `highlighting: number` | Host-chosen change emphasis, exactly 0 at both endpoints and for extractions. Use `emphasis(row)` for a change's own emphasis: it is scoped to the change's step. |
 | `holdsChanges` | `holdsChanges?: ((id: string) => boolean) \| undefined` | Cards that hold changes drawn on them rather than changing themselves, such as an unchanged card presenting changed items folded into it (`aliases`): drawn neutral (`pk-holds-changes`), as a boundary holding changed cards is, so change colors never nest. Its status words still say what it holds (`describeStatus`). |
 | `hoveredId` | `hoveredId: null \| string` | The entity the host says is hovered, in this frame or another pane, or `null`. The shell already marks its elements with `data-projections-hovered`; use this only for richer hover presentation. |
@@ -6805,14 +6562,13 @@ Outside a kit renderer it draws them as compact chips.
 ### `KindNouns`
 
 ```ts
-KindNouns(props: ProviderProps<(kind: string) => SummaryNoun | undefined>): ReactNode
+KindNouns(props: ProviderProps<(kind: string) => SummaryNoun>): ReactNode
 ```
 
-A kind's declared words in this frame (`declaredKindNoun`): the definition's noun, else the renderer's; `undefined`
-when neither declares one, and outside a kit renderer. The cards that count items by kind, such as a fold of items
-removed together (`useMassFolds`), count them in it, or with none, as `kindCountText` does: the kind as written and
-the count. A renderer that draws items under kinds of its own, other than the kinds the summary bar counts, provides
-its words for them around what it draws, from the frame's (`useKindNoun`).
+A kind's words in this frame (`kindNoun`): the definition's noun, else the renderer's, else the host's. Outside a kit
+renderer, the host's words. The cards that count items by kind, such as a fold of items removed together
+(`useMassFolds`), word their kind with it. A renderer that draws items under kinds of its own, other than the kinds
+the summary bar counts, provides its words for them around what it draws, from the frame's (`useKindNoun`).
 
 ### `KitRenderer`
 
@@ -6861,10 +6617,19 @@ break split, whose sign its first part showed.
 ### `MassFolding`
 
 ```ts
-type MassFolding<P> = { aliases: (id: string) => Array<string> | undefined; drawnFor: (id: string) => string; foldOf: (id: string) => string | undefined; folds: ReadonlyMap<string, MassFold>; props: P; toggle: (id: string) => void }
+interface MassFolding<P>
 ```
 
 A renderer's props with its mass changes folded (`useMassFolds`), and the folds.
+
+| Member | Signature | Description |
+|---|---|---|
+| `aliases` | `aliases: (id: string) => Array<string> \| undefined` | The items a closed fold's card presents (for its `data-entity-aliases`, the SDK's `entityAliasesAttribute`), so the host's selection, hover and filter of one find the card; undefined for an open fold or any other item. |
+| `drawnFor` | `drawnFor: (id: string) => string` | The card or link drawn for an item: the fold's, while it hides the item, else the item itself. |
+| `foldOf` | `foldOf: (id: string) => string \| undefined` | The fold a card, or a link drawn for one, opens or closes. |
+| `folds` | `folds: ReadonlyMap<string, MassFold>` | Each fold, by its card's ID; empty when nothing folds. |
+| `props` | `props: P` | The props to draw: `model` and `schedule` with each fold's card and links in place of what they stand for, a card's or link's emphasis the most of what it stands for, the host's selection and focus of a folded item moved onto its card, and `onSelect` of a fold's card, or of a link drawn for it, opening or closing the fold. The props passed, when nothing folds. |
+| `toggle` | `toggle: (id: string) => void` | Opens a fold, or closes an open one. |
 
 ### `MatrixAxis`
 
@@ -6955,7 +6720,7 @@ How `mountRenderer` connects a renderer component to its host.
 | `interactions` | `interactions?: false` | Hover, anchors, scroll mirroring, the host's filter and annotation badges through `connectInteractions` over elements carrying `data-entity-id` (default on). `false` opts out and declares none of the interaction capabilities. |
 | `name` | `name: string` | Bundle name, used for `data-renderer` on the root element. |
 | `nouns` | `nouns?: SummaryNouns` | The renderer's words for extraction kinds in the host's summary bar (`SummaryNouns`), for every document; see `nounsOf` for words that depend on the document, and `declareNouns` for words the picture declares. |
-| `nounsOf` | `nounsOf?: SummaryNounsOf` | The renderer's words for the summary bar computed from the document (`SummaryNounsOf`), refining `nouns` once the document is read: each kind takes its words here where these give any, else from `nouns` (`refinedNouns`). The shell computes them from the whole model whether the renderer's picture or `NoChanges` is drawn, so the summary's words don't depend on either; `declareNouns` still replaces them from the picture. |
+| `nounsOf` | `nounsOf?: SummaryNounsOf` | The renderer's words for the summary bar computed from the document (`SummaryNounsOf`), in place of `nouns` once the document is read. The shell computes them from the whole model whether the renderer's picture or `NoChanges` is drawn, so the summary's words don't depend on either; `declareNouns` still replaces them from the picture. |
 | `scope` | `scope?: { context?: (all: ComparisonModel, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts } \| { layout: "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner when nothing else shown relates to it (the one entity every relationship into it comes from, whatever relationships leave it: a changed event's publisher; and whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to, and keeps the connection rule (`connectingContext`): a card it draws keeps a line whenever All draws one, through its unchanged neighbours, one step out (an endpoint whose style changed keeps `IRepository → CatalogItem`). With `groups`, a canvas that draws group cards (the graph canvas) gets the neighbours nothing else needs as one card per card, direction and relationship kind (`NeighbourGroup`: `3 unchanged packages`), which `scope.expand` opens; without it, every neighbour is drawn. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. The kit tells the host what it adds (`RendererClient.scope`), so the host doesn't count it among what the Changes scope hides. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
 | `steps` | `steps?: "manual" \| "schedule"` | `schedule` (default) reports the end of each scheduled step to the host; `manual` leaves it to the component through `reportSteps`. |
 | `subjectNoun` | `subjectNoun?: string` | What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that doesn't have it (`AbsentDomain`): "Workflow not added yet". Without it, "Not added yet". The Changes scope of a comparison without changes (`NoChanges`) doesn't read it: it says what the definition declares (`presentation.noun`, else its title), as the host and the CLI do. |
@@ -7156,22 +6921,6 @@ Everything a kit renderer component receives for one host state.
 | `setControl` | `setControl: (id: string, value: ControlValue) => void` | Sets a declared control from the renderer's own content, as the person changed it there (a sortable column header): the host applies it as if they had set it in its settings, remembers it and sends it back in `controls`. The new value shows at once. |
 | `sign` | `sign: EmphasisOf` | How far a change's sign has grown in now, 0 to 1, for `Chip`'s `sign`: 0 at both endpoints and before its step, rising on the same clock as `emphasis` but whatever the host's highlighting, so turning highlighting off never resizes a chip; 1 in the diff, 0 in a held pane (see `stepSigns`). |
 | `viewport` | `viewport: undefined \| { height: number; width: number }` | The frame's width and the host window's height, CSS px, as the host last reported them; undefined until then. |
-
-### `Replacement`
-
-```ts
-Replacement({ was, now, text, className, attributes }: { attributes?: Record<`data-${string}`, string | undefined>; className?: string | undefined; now: ReactNode; text?: boolean; was: ReactNode }): Element
-```
-
-A replacement of one value by another, in a change's own marks (`ValueChange`'s pills or text marks, or a renderer's):
-`was`, a `ChangeArrow`, then `now`, on one line where the two fit (`old → new`), else `now` on a line of its own under
-`was`, after the arrow turned down (`↳`), its stem where `was`'s bottom edge turns straight
-(`--pk-change-arrow-indent`: the pill's radius; none for text). Which, the kit measures on the page (`layoutFit`)
-and marks (`wrappedReplacementAttribute`); a page drawn without layout shows the arrow across. `now` and its arrow
-are held together, so the arrow never ends a line with nothing after it. The room after the arrowhead and above its
-stem is the row's one gap (`space-1`), so the two read as one. Give the root's classes and data attributes (a
-change's `data-projections-changed-value`) in `className` and `attributes`; `text` for values that are text, not
-pills. Words for assistive technology are the values' own.
 
 ### `selectControlAttribute`
 
@@ -7564,10 +7313,10 @@ The held pane this frame shows (`HeldPane`), or undefined.
 ### `useKindNoun`
 
 ```ts
-useKindNoun(): (kind: string) => SummaryNoun | undefined
+useKindNoun(): (kind: string) => SummaryNoun
 ```
 
-A kind's declared words in this frame, or `undefined` (see `KindNouns`).
+A kind's words in this frame, as the summary bar words it (see `KindNouns`).
 
 ### `useLegend`
 
@@ -7815,13 +7564,12 @@ ValueChange({ before, after, layout, font, code, variant, limit, members: given,
 
 A value that changed: the old one struck through in a removed pill, then
 the new one in an added pill, stacked (the default) or on one line with an
-arrow (`ChangeArrow`; on one line where both fit, else the new pill under the old, after the arrow turned
-down, `Replacement`). Assistive technology reads "was …, now …". A missing side shows
+arrow. Assistive technology reads "was …, now …". A missing side shows
 only the other pill. `font="code"` marks the values as code (a type, a
 version, a path, an expression), in the monospace font; the UI font is the
 default, for values in words. `variant="text"` draws the same change as
 text, with no pills: the old value struck through in the removed hue, an
-arrow, then the new one in the added hue (on one line where both fit, else the new one under the old, ↳); use it in
+arrow, then the new one in the added hue (on one line where it fits, wrapping between its words where it doesn't); use it in
 key-value lists and running text, where pills would be loud. A held pane shows only its side's value, in its
 change's hue (modified when both sides have one), struck through nowhere. A text value wraps only between its words
 (`BreakableText`).
@@ -7901,10 +7649,9 @@ ValueText({ before, after, className, paint }: { after?: ReactNode; before?: Rea
 ```
 
 A value that changed in place, as text: the old one struck through in the removed hue, an arrow, then the new one
-in the added hue, with no pills: a `Replacement` in text, on one line where both fit, else the new value on a line
-of its own under the old, after the arrow turned down (↳). `ValueChange variant="text"` is this. A held pane shows
-only its side's value, in its change's hue (modified when both sides have one), struck through nowhere. A text value
-wraps only between its words (`BreakableText`).
+in the added hue, with no pills. `ValueChange variant="text"` is this. A held pane shows only its side's value, in
+its change's hue (modified when both sides have one), struck through nowhere. A text value wraps only between its
+words (`BreakableText`).
 
 ### `VariedMarker`
 
@@ -7931,11 +7678,3 @@ mount options other than the name, capabilities and accepted extractions, which 
 ```tsx
 export const options: ViewOptions = {nouns: {service: {singular: 'service', plural: 'services'}}}
 ```
-
-### `wrappedReplacementAttribute`
-
-```ts
-wrappedReplacementAttribute: "data-pk-wrapped"
-```
-
-Where a replacement whose new value is drawn under its old one is marked, so its arrow turns down (`auto`).

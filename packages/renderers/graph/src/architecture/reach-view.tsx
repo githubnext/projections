@@ -14,6 +14,7 @@ import {
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
 import {countText} from '@githubnext/projections-renderer-kit'
+import {reachRowLimit} from '../constants.js'
 import {reachTable, type ReachRow, type ReachTable} from './reach.js'
 
 /** Draws `table` (`reachTable` of the document), declaring `controls` (the presentation's, which switch back). */
@@ -31,9 +32,14 @@ export function ReachView({props, table, controls}: {props: RendererProps; table
       <Stack>
         {table.groups.map(([kind, rows]) => {
           const words = noun(kind)
-          // A comparison draws the entry points whose reach changed; the rest fold, unless the person opened them.
-          const shown = comparing && !open.has(kind) ? rows.filter(row => row.changed) : rows
-          const folded = rows.length - rows.filter(row => row.changed).length
+          const opened = open.has(kind)
+          const toggle = () => setOpen(toggled(open, kind))
+          // A comparison draws the entry points whose reach changed and folds the rest; one revision, the first
+          // `reachRowLimit` of them. Either opens whole.
+          const changed = rows.filter(row => row.changed)
+          const first = comparing ? changed : rows.slice(0, reachRowLimit)
+          const shown = opened ? rows : first
+          const rest = rows.length - first.length
           return (
             <Group key={kind} title={words.plural} meta={countText(rows.length, words.singular, words.plural, locale)}>
               {shown.length > 0 && (
@@ -51,8 +57,15 @@ export function ReachView({props, table, controls}: {props: RendererProps; table
                   selectedId={selectedId}
                 />
               )}
-              {comparing && folded > 0 && (
-                <Fold count={folded} noun={words.plural} open={open.has(kind)} onToggle={() => setOpen(toggled(open, kind))} />
+              {rest > 0 && (
+                <Fold
+                  count={rest}
+                  noun={words.plural}
+                  // One revision's rest isn't unchanged: it is more of the same.
+                  label={comparing ? undefined : countText(rest, `more ${words.singular}`, `more ${words.plural}`, locale)}
+                  open={opened}
+                  onToggle={toggle}
+                />
               )}
             </Group>
           )

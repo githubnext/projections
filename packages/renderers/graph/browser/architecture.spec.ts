@@ -443,3 +443,19 @@ test("the reach view lists what each entry point reaches, a comparison's changed
   })
   await expect.poll(async () => (await plain.state()).controls.map(control => control.id)).not.toContain('view')
 })
+
+test("one revision's reach view lists the first dozen entry points of each kind, and folds the rest as more of them", async ({page}) => {
+  const renderer = await openRenderer(page, {renderer: 'architecture', extraction: fixture('request-flows-reach-after'), height: 650})
+  await expect.poll(async () => (await renderer.state()).controls.map(control => control.id)).toContain('view')
+  await renderer.setOptions({view: 'reach'})
+  const frame = renderer.frame
+  const routes = frame.locator('table.pk-matrix-grid[aria-label="What each of the routes reaches"] tbody tr')
+  await expect(routes).toHaveCount(12)
+  // Six background loops are under the limit: no fold.
+  await expect(frame.getByRole('button', {name: /background/u})).toHaveCount(0)
+  const more = frame.getByRole('button', {name: '29 more routes'})
+  await expect(more).toHaveAttribute('aria-expanded', 'false')
+  await more.click()
+  await expect(routes).toHaveCount(41)
+  await expect(frame.getByRole('button', {name: 'Hide 29 more routes'})).toHaveAttribute('aria-expanded', 'true')
+})

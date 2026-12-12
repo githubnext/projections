@@ -78,6 +78,7 @@ export function Fold({
   className,
   id,
   presents,
+  label: said,
 }: {
   count: number
   /** Whether the run is open, its items listed after the fold. */
@@ -90,10 +91,15 @@ export function Fold({
   id?: string | undefined
   /** The IDs of the items it folds, presented while it is closed (with `id`). */
   presents?: readonly string[] | undefined
+  /**
+   * What the fold says in place of "12 unchanged declarations", for a run that isn't of unchanged items, such as one
+   * revision's items past a list's limit ("95 more tools"). Open, the fold reads "Hide " before it.
+   */
+  label?: string | undefined
 } & FoldWords) {
   // Closed, it is one thing drawn in the place of the run it folds; open, its items are, and it is their control.
   useDrawnItem(false, !open)
-  const label = foldWords(count, open, noun, kind)
+  const label = said === undefined ? foldWords(count, open, noun, kind) : `${open ? 'Hide ' : ''}${said}`
   const button = (
     <button type="button" className="pk-fold-button" onClick={onToggle} aria-expanded={open} title={open ? label : `Show ${label}`}>
       <FoldGlyph open={open} />

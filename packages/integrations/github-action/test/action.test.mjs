@@ -9,6 +9,8 @@ import {fileURLToPath} from 'node:url'
 import {Ajv2020} from 'ajv/dist/2020.js'
 import {
   artifactManifest,
+  artifactPath,
+  artifactProblems,
   cliArguments,
   commentBody,
   commentMarker,
@@ -17,6 +19,7 @@ import {
   extractionPresence,
   gitBlobSha,
   newestInMajor,
+  readProfile,
   releaseAsset,
   releaseTag,
   repositoryDirectory,
@@ -30,6 +33,7 @@ import {
   splitBatch,
   uploadsSarif,
   summaryMarkdown,
+  writerProfile,
 } from '../src/lib.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -41,8 +45,12 @@ const cliVersion = existsSync(cli)
       .stdout.trim()
       .replace(/^projections /u, '')
   : JSON.parse(readFileSync(path.join(root, 'packages/cli/package.json'), 'utf8')).version
-const schema = JSON.parse(readFileSync(path.join(root, 'packages/schemas/schemas/artifact/v0.json'), 'utf8'))
-const validateManifest = new Ajv2020({strict: true, strictTuples: false}).compile(schema)
+// The manifest the Action writes is version 1's, which refers to version 0's shared definitions.
+const artifactSchemas = new Ajv2020({strict: true, strictTuples: false})
+for (const version of [0, 1]) {
+  artifactSchemas.addSchema(JSON.parse(readFileSync(path.join(root, `packages/schemas/schemas/artifact/v${version}.json`), 'utf8')))
+}
+const validateManifest = artifactSchemas.getSchema('https://schemas.projections.githubnext.com/artifact/v1.json')
 const validateVerification = new Ajv2020({strict: true, strictTuples: false}).compile(
   JSON.parse(readFileSync(path.join(root, 'packages/schemas/schemas/verification/v0.json'), 'utf8')),
 )
@@ -230,6 +238,102 @@ test('a batch splits into one verified document per projection, error items keep
   assert.match(summary, /\x60projections compare --ci --all d{12}\^\.\.d{12}\x60/u)
 })
 
+/** A show batch of `ids`, each extracted with a verification (its rules' findings), as the CLI writes one. */
+function verifiedBatch(ids) {
+  const verification = id => ({format: 'projections.verification', version: 0, projection: id, enforcement: 'pass', results: []})
+  return {
+    format: 'projections.batch',
+    version: 0,
+    operation: 'show',
+    failed: 0,
+    results: ids.map(id => ({id, status: 'extracted', extraction: {format: 'projections.extraction', id}, verification: verification(id)})),
+  }
+}
+const splitOptions = {
+  subject: {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('c')},
+  repository: {id: 1, owner: 'o', name: 'r'},
+  run: {id: 1, attempt: 1},
+  cli: 'projections 0.0.0',
+  trust: false,
+}
+
+test("every document has its role's own path, whatever the IDs, in either order, within the manifest grammar", () => {
+  const long = ['x'.repeat(87), 'y'.repeat(88), 'z'.repeat(100)]
+  for (const ids of [
+    ['api', 'api.verification', ...long],
+    ['api.verification', 'api', ...long.toReversed()],
+  ]) {
+    const {manifest, files} = splitBatch(verifiedBatch(ids), splitOptions)
+    assert.equal(validateManifest(manifest), true, JSON.stringify(validateManifest.errors))
+    assert.equal(manifest.version, 1)
+    // A manifest and two documents per projection, none replacing another.
+    assert.equal(files.size, 1 + ids.length * 2)
+    for (const entry of manifest.projections) {
+      assert.equal(entry.path, artifactPath(entry.id, 'extraction'))
+      assert.equal(entry.verification.path, artifactPath(entry.id, 'verification'))
+      assert.equal(JSON.parse(files.get(entry.path)).id, entry.id)
+      assert.equal(JSON.parse(files.get(entry.verification.path)).projection, entry.id)
+      assert.equal(sha256(files.get(entry.verification.path)), entry.verification.sha256)
+    }
+  }
+  assert.equal(artifactPath('api', 'verification'), 'verifications/api.json')
+  assert.equal(artifactPath('api.verification', 'extraction'), 'projections/api.verification.json')
+})
+
+test("an artifact is checked against the Action's limits and a destination's before anything is uploaded", () => {
+  // The writer's limits are the CLI's: a manifest of 60 failures with every diagnostic at its bound exceeds 1 MiB.
+  const failure = index => ({
+    id: `p${index}`,
+    status: 'error',
+    diagnostics: Array.from({length: 20}, () => ({severity: 'error', code: 'X', path: 'p'.repeat(1024), message: 'm'.repeat(4096)})),
+  })
+  const failures = {
+    format: 'projections.batch',
+    version: 0,
+    operation: 'show',
+    failed: 60,
+    results: Array.from({length: 60}, (_, index) => failure(index)),
+  }
+  assert.equal(writerProfile.manifestBytes, 1024 * 1024)
+  assert.throws(
+    () => splitBatch(failures, splitOptions),
+    /exceeds what the Action writes: The manifest, projections\.artifact\.json, is \d+ bytes, more than 1 MiB/u,
+  )
+
+  // A destination that takes fewer files, a smaller verification and a smaller total names each limit it exceeds.
+  const limits = {
+    projections: 60,
+    files: 4,
+    manifestBytes: 256 * 1024,
+    documentBytes: {extraction: 8 * 1024 * 1024, verification: 100},
+    totalBytes: 600,
+  }
+  const batch = verifiedBatch(['api', 'api.verification'])
+  const {manifest, files} = splitBatch(batch, splitOptions)
+  assert.deepEqual(artifactProblems(manifest, files, limits), [
+    'The number of files is 5, more than 4',
+    `The verification of api, verifications/api.json, is ${files.get('verifications/api.json').length} bytes, more than 100 bytes`,
+    `The verification of api.verification, verifications/api.verification.json, is ${files.get('verifications/api.verification.json').length} bytes, more than 100 bytes`,
+    `The total size of its files is ${[...files.values()].reduce((sum, bytes) => sum + bytes.length, 0)} bytes, more than 600 bytes`,
+  ])
+  assert.throws(
+    () => splitBatch(batch, {...splitOptions, profile: {name: 'destination.json', limits}}),
+    /exceeds the artifact profile destination\.json, so it isn't uploaded: The number of files is 5, more than 4; /u,
+  )
+  // Within the destination's limits, the same artifact is written.
+  const roomy = {...limits, files: 5, documentBytes: {...limits.documentBytes, verification: 200}, totalBytes: undefined}
+  assert.deepEqual(splitBatch(batch, {...splitOptions, profile: {name: 'destination.json', limits: roomy}}).manifest, manifest)
+
+  // A profile file is read whole, or refused.
+  const directory = mkdtempSync(path.join(tmpdir(), 'projections-profile-'))
+  const file = path.join(directory, 'profile.json')
+  writeFileSync(file, JSON.stringify(limits))
+  assert.deepEqual(readProfile(file), limits)
+  writeFileSync(file, JSON.stringify({...limits, documentBytes: {extraction: 1}}))
+  assert.throws(() => readProfile(file), /must give positive whole numbers/u)
+  assert.throws(() => readProfile(path.join(directory, 'missing.json')), /couldn't be read/u)
+})
+
 test('the summary lists each extraction, escapes repository text and fits the limit', () => {
   const entity = (id, label) => ({id, kind: 'service', label})
   const manifest = {
@@ -392,6 +496,51 @@ test('the collect script shows every projection of a pushed commit', () => {
   )
   const extraction = JSON.parse(readFileSync(path.join(outputs.directory, manifest.projections[0].path), 'utf8'))
   assert.equal(extraction.provenance.revision.commit, head)
+})
+
+test('the CLI reuses every extraction of the artifact the collect script writes, whatever the IDs and verifications', () => {
+  const {directory, repo} = repository()
+  // A projection's verification and another's extraction once shared a path; IDs past 87 characters overflowed it.
+  const ids = ['api', 'api.verification', 'x'.repeat(87), 'y'.repeat(88), 'z'.repeat(100)]
+  const rules =
+    'format: projections.rules\nversion: 0\nrules:\n  - id: readme-alone\n    description: Nothing reaches the README.\n    enforcement: advisory\n    never:\n      select: {to: {name: README.md}}\n      reach: direct\n'
+  for (const id of ids) {
+    define(repo, id, {id, title: id, extractor: 'repository-map', renderer: 'tree'})
+    writeFileSync(path.join(repo, '.github/projections', id, 'rules.yaml'), rules)
+  }
+  git(repo, 'add', '-A')
+  git(repo, 'commit', '-qm', 'rules')
+  const commit = git(repo, 'rev-parse', 'HEAD')
+  const {outputs} = collect(directory, repo, 'push', {after: commit}, 'refs/heads/feature')
+  const manifest = JSON.parse(readFileSync(outputs.manifest, 'utf8'))
+  assert.equal(validateManifest(manifest), true, JSON.stringify(validateManifest.errors))
+  // The repository's own `files` (no rules) and `flags` (not trusted) are there too.
+  const ruled = manifest.projections.filter(entry => ids.includes(entry.id))
+  assert.deepEqual(
+    ruled.map(entry => [entry.id, entry.status, entry.verification?.path]).toSorted(),
+    ids.map(id => [id, 'extracted', `verifications/${id}.json`]).toSorted(),
+  )
+  // Every document the manifest lists is a file of the artifact, and nothing else is.
+  const listed = manifest.projections.flatMap(entry => [entry.path, entry.verification?.path].filter(Boolean))
+  const written = ['projections', 'verifications'].flatMap(folder =>
+    readdirSync(path.join(outputs.directory, folder)).map(file => `${folder}/${file}`),
+  )
+  assert.deepEqual(written.toSorted(), listed.toSorted())
+
+  const result = path.join(directory, 'reused.json')
+  const reuse = spawnSync(
+    cli,
+    ['-C', repo, 'show', '--all', commit, '--artifact', outputs.directory, '--json', '--output', result, '--no-cache'],
+    {
+      encoding: 'utf8',
+      env: {...process.env, PROJECTIONS_CACHE_DIR: path.join(directory, 'empty-cache')},
+    },
+  )
+  // `flags` fails again, untrusted; every extraction the artifact holds is reused, not extracted again.
+  assert.ok(existsSync(result), reuse.stderr)
+  const reused = JSON.parse(readFileSync(result, 'utf8')).results.filter(item => item.status === 'extracted')
+  assert.deepEqual(reused.map(item => item.id).toSorted(), ['files', ...ids].toSorted())
+  for (const item of reused) assert.equal(item.extraction.provenance.execution.source, 'ci', item.id)
 })
 
 test('with sarif, the collect script has the CLI write SARIF for code scanning, except for a fork', () => {
@@ -1163,7 +1312,7 @@ test("the Action's presence reading gives the engine's answer on the shared corp
   }
 })
 
-test('the projection step writes each verification beside its extraction, annotates its violations and fails only when it fails', async () => {
+test('the projection step writes each verification with its extraction, annotates its violations and fails only when it fails', async () => {
   const {failedVerifications, verificationAnnotations} = await import('../src/verification.mjs')
   const violation = {
     from: 'a',
@@ -1231,10 +1380,10 @@ test('the projection step writes each verification beside its extraction, annota
   const options = {subject, repository: {id: 1, owner: 'o', name: 'r'}, run: {id: 1, attempt: 1}, cli: 'projections 0.0.0', trust: false}
   const {manifest, files} = splitBatch(batch, options)
   assert.equal(validateManifest(manifest), true, JSON.stringify(validateManifest.errors))
-  assert.ok(files.has('projections/services.verification.json'))
+  assert.ok(files.has('verifications/services.json'))
   assert.deepEqual(manifest.projections[0].verification, {
-    path: 'projections/services.verification.json',
-    sha256: sha256(files.get('projections/services.verification.json')),
+    path: 'verifications/services.json',
+    sha256: sha256(files.get('verifications/services.json')),
     enforcement: 'fail',
   })
   assert.equal(manifest.projections[1].verification.enforcement, 'fail')

@@ -1,32 +1,34 @@
 // Structural verification in the projection step: each projection's verification document (what enforcing its
-// rules found in the extraction) goes into the artifact beside the extraction, its violations become annotations,
+// rules found in the extraction) goes into the artifact with the extraction, its violations become annotations,
 // and the summary and comment list unexcepted violations first (with why an exception that matched one didn't accept
 // it), then stale, moved and loose exceptions (with what to do), then excepted ones.
 import {createHash} from 'node:crypto'
+import {artifactPath} from './artifact.mjs'
 
-const maxDocumentBytes = 32 * 1024 * 1024
 // The most annotations one rule adds: GitHub shows only so many a step, and the summary lists the rest.
 const maxRuleAnnotations = 20
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 const truncate = (value, length) => (value.length <= length ? value : `${value.slice(0, length - 1)}…`)
 
-/** The manifest fields of one batch result's verification, adding its file to `files`: `{verification}`, or none. */
-export function withVerification(id, item, files) {
+/**
+ * The manifest fields of one batch result's verification, placing its file with `place(path, bytes)`:
+ * `{verification}`, or none.
+ */
+export function withVerification(id, item, place) {
   const {entry, file} = verificationEntry(id, item)
-  if (file) files.set(...file)
+  if (file) place(...file)
   return entry ? {verification: entry} : {}
 }
 
 /**
- * The artifact entry and file of one batch result's verification, when its projection has rules: the document
- * written beside the extraction, or why the rules couldn't be enforced.
+ * The artifact entry and file of one batch result's verification, when its projection has rules: the document, at
+ * the path the artifact contract gives a verification, or why the rules couldn't be enforced.
  * @returns {{entry?: object, file?: [string, Buffer]}}
  */
 export function verificationEntry(id, item) {
   if (item.verification?.format === 'projections.verification') {
     const bytes = Buffer.from(`${JSON.stringify(item.verification)}\n`)
-    if (bytes.length > maxDocumentBytes) throw new Error(`Projection ${id}'s verification document exceeds ${maxDocumentBytes} bytes`)
-    const path = `projections/${id}.verification.json`
+    const path = artifactPath(id, 'verification')
     return {entry: {path, sha256: sha256(bytes), enforcement: item.verification.enforcement}, file: [path, bytes]}
   }
   if (Array.isArray(item.verificationDiagnostics) && item.verificationDiagnostics.length) {

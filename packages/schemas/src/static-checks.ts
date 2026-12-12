@@ -15,7 +15,8 @@ export type StaticChecks = [
   Check<Same<T.Provenance, Static<typeof S.ProvenanceSchema>>>,
   Check<Same<T.ExtractionDocument, Static<typeof S.ExtractionDocumentSchema>>>,
   Check<Same<T.ComparisonDocument, Static<typeof S.ComparisonDocumentSchema>>>,
-  Check<Same<T.ArtifactManifest, Static<typeof S.ArtifactManifestSchema>>>,
+  // A manifest is any version a reader accepts: the current schema's or version 0's.
+  Check<Same<T.ArtifactManifest, Static<typeof S.ArtifactManifestSchema> | Static<typeof S.ArtifactManifestV0Schema>>>,
   // A scenario is the schema's stricter `oneOf`: one extraction, or before and after.
   Check<[T.Scenario] extends [Static<typeof S.ScenarioSchema>] ? true : false>,
   Check<Same<T.ScenarioExtraction, Static<typeof S.ScenarioExtractionSchema>>>,

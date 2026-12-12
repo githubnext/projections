@@ -1,0 +1,96 @@
+//! The CI artifact contract, as the schemas package generates it from
+//! `packages/schemas/src/artifact.ts`: the manifest versions this reader
+//! accepts, where each document lives in each version's layout, and the
+//! limits of what the CLI imports. Nothing here restates a path or a limit.
+
+use serde::Deserialize;
+use std::{collections::BTreeMap, sync::LazyLock};
+
+/// Where a role's document lives: `<prefix><id><suffix>`.
+#[derive(Deserialize)]
+struct Location {
+    prefix: String,
+    suffix: String,
+}
+
+/// How much one artifact may hold.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Profile {
+    /// The most projections the manifest lists.
+    pub(super) projections: usize,
+    /// The largest manifest, in bytes.
+    pub(super) manifest_bytes: usize,
+    /// The largest document of each role, in bytes.
+    document_bytes: BTreeMap<String, usize>,
+}
+
+impl Profile {
+    /// The largest document of `role` (`extraction` or `verification`), in bytes.
+    pub(super) fn document_bytes(&self, role: &str) -> usize {
+        self.document_bytes[role]
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Profiles {
+    cli_import: Profile,
+}
+
+#[derive(Deserialize)]
+pub(super) struct Contract {
+    /// The manifest's path at an artifact's root.
+    pub(super) manifest: String,
+    /// The manifest versions a reader accepts.
+    versions: Vec<u64>,
+    /// Each version's layout: role to location.
+    layouts: BTreeMap<String, BTreeMap<String, Location>>,
+    profiles: Profiles,
+}
+
+impl Contract {
+    /// `version` when a reader accepts manifests of it.
+    pub(super) fn readable(&self, version: &serde_json::Value) -> Option<u64> {
+        version.as_u64().filter(|version| self.versions.contains(version))
+    }
+
+    /// The path of projection `id`'s `role` document in an artifact of manifest `version`.
+    pub(super) fn path(&self, id: &str, role: &str, version: u64) -> String {
+        let location = &self.layouts[&version.to_string()][role];
+        format!("{}{id}{}", location.prefix, location.suffix)
+    }
+
+    /// What the CLI imports.
+    pub(super) fn import(&self) -> &Profile {
+        &self.profiles.cli_import
+    }
+}
+
+/// The contract, from `packages/schemas/fixtures/artifact-contract.json`.
+pub(super) static CONTRACT: LazyLock<Contract> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../../schemas/fixtures/artifact-contract.json"))
+        .expect("the generated artifact contract is valid")
+});
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_contract_places_every_role_where_its_version_says_and_imports_what_the_engine_reads() {
+        assert_eq!(CONTRACT.manifest, "projections.artifact.json");
+        assert_eq!(CONTRACT.readable(&serde_json::json!(0)), Some(0));
+        assert_eq!(CONTRACT.readable(&serde_json::json!(1)), Some(1));
+        assert_eq!(CONTRACT.readable(&serde_json::json!(2)), None);
+        assert_eq!(CONTRACT.path("api", "extraction", 1), "projections/api.json");
+        assert_eq!(CONTRACT.path("api", "verification", 1), "verifications/api.json");
+        // Version 0's verification of `api` is version 0's extraction of `api.verification`: why version 1 exists.
+        assert_eq!(
+            CONTRACT.path("api", "verification", 0),
+            CONTRACT.path("api.verification", "extraction", 0)
+        );
+        // An extraction the CLI imports is a document it reads back whole.
+        assert_eq!(CONTRACT.import().document_bytes("extraction"), crate::artifact::MAX_DOCUMENT_BYTES);
+    }
+}

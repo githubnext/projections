@@ -44,7 +44,7 @@ Register all referenced schemas together when validating.
 | `comparison` | `https://schemas.projections.githubnext.com/comparison/v0.json` | Comparator output |
 | `comparison-document` | `https://schemas.projections.githubnext.com/comparison-document/v0.json` | Saved comparison |
 | `scenarios` | `https://schemas.projections.githubnext.com/scenarios/v0.json` | Authored renderer scenarios (`scenarios.json`) |
-| `artifact` | `https://schemas.projections.githubnext.com/artifact/v0.json` | [CI artifact](contracts/saved-documents.md#ci-artifacts) manifest, `projections.artifact.json` |
+| `artifact` | `https://schemas.projections.githubnext.com/artifact/v1.json` (and `v0.json`, still read) | [CI artifact](contracts/saved-documents.md#ci-artifacts) manifest, `projections.artifact.json` |
 | `rules` | `https://schemas.projections.githubnext.com/rules/v0.json` | [Structural rules](contracts/structural-rules.md), `<id>/rules.yaml` |
 | `rule-tests` | `https://schemas.projections.githubnext.com/rule-tests/v0.json` | [Rule tests](contracts/structural-rules.md#rule-tests), `<id>/rules.test.yaml` |
 | `verification` | `https://schemas.projections.githubnext.com/verification/v0.json` | [Verification document](contracts/structural-rules.md#the-verification-document), what enforcing rules found |

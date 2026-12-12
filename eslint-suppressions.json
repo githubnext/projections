@@ -5241,7 +5241,7 @@
   },
   "packages/schemas/src/typebox/documents.ts": {
     "constants/no-bare-numbers": {
-      "count": 19
+      "count": 18
     }
   },
   "packages/schemas/src/typebox/domains.ts": {

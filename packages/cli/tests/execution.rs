@@ -412,8 +412,13 @@ fn a_stale_extraction_is_never_cached() {
     assert_eq!(runner.cache_hits(), 0);
 }
 
-/// Writes a CI artifact holding `documents` (projection ID → document).
+/// Writes a CI artifact holding `documents` (projection ID → document), as the Action writes one.
 fn artifact(directory: &Path, documents: &[(&str, &Value)]) {
+    artifact_of(directory, documents, 1);
+}
+
+/// Writes a CI artifact of manifest `version` holding `documents` (projection ID → document).
+fn artifact_of(directory: &Path, documents: &[(&str, &Value)], version: u64) {
     fs::create_dir_all(directory.join("projections")).unwrap();
     let mut projections = Vec::new();
     for (id, document) in documents {
@@ -425,7 +430,7 @@ fn artifact(directory: &Path, documents: &[(&str, &Value)]) {
     }
     fs::write(
         directory.join("projections.artifact.json"),
-        serde_json::to_vec(&json!({"format": "projections.artifact", "version": 0, "protocolVersion": 0,
+        serde_json::to_vec(&json!({"format": "projections.artifact", "version": version, "protocolVersion": 0,
             "producer": {"cli": "projections 0.0.0"},
             "repository": {"provider": "github", "id": 1, "owner": "acme", "name": "demo"},
             "run": {"id": 4242, "attempt": 1},
@@ -508,6 +513,47 @@ fn a_verified_ci_artifact_supplies_a_commit_without_running_anything() {
         .unwrap();
     assert!(repository.probe_ran());
     assert_ne!(document["provenance"]["execution"]["source"], "ci");
+}
+
+#[test]
+fn ci_artifacts_of_every_version_the_contract_reads_are_reused_and_others_are_refused() {
+    let repository = Repository::new("");
+    let first = git(repository.path(), &["rev-parse", "HEAD"]);
+    fs::write(repository.path().join("file.txt"), "second").unwrap();
+    commit(repository.path());
+    let extracted = repository.runner().show("probe", &first, None).unwrap();
+    assert!(repository.probe_ran());
+    let show = |directory: &Path| {
+        repository
+            .runner()
+            .with_artifacts(vec![directory.into()], false)
+            .show("probe", &first, None)
+    };
+
+    // An artifact the Action wrote before version 1 is still reused.
+    let legacy = tempfile::tempdir().unwrap();
+    artifact_of(legacy.path(), &[("probe", &extracted)], 0);
+    assert_eq!(show(legacy.path()).unwrap()["provenance"]["execution"]["source"], "ci");
+    assert!(!repository.probe_ran());
+
+    // A version this CLI doesn't read is refused, never guessed at.
+    let future = tempfile::tempdir().unwrap();
+    artifact_of(future.path(), &[("probe", &extracted)], 2);
+    let error = format!("{:#}", show(future.path()).unwrap_err());
+    assert!(
+        error.contains("not a projections.artifact manifest of a version this CLI reads"),
+        "{error}"
+    );
+
+    // An extraction must be where its version's layout puts it: here, at a verification's path.
+    let misplaced = tempfile::tempdir().unwrap();
+    artifact(misplaced.path(), &[("probe", &extracted)]);
+    let manifest_path = misplaced.path().join("projections.artifact.json");
+    let mut manifest: Value = serde_json::from_slice(&fs::read(&manifest_path).unwrap()).unwrap();
+    manifest["projections"][0]["path"] = json!("verifications/probe.json");
+    fs::write(&manifest_path, serde_json::to_vec(&manifest).unwrap()).unwrap();
+    let error = format!("{:#}", show(misplaced.path()).unwrap_err());
+    assert!(error.contains("Invalid document path verifications/probe.json"), "{error}");
 }
 
 /// A stand-in for gh answering `responses` (a shell `case` pattern over its

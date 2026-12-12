@@ -104,13 +104,13 @@ a single envelope format, the [CI artifact](#ci-artifacts).
 
 The GitHub Action uploads an Actions artifact named `projections` with the
 extractions of the one commit its run projected: `projections.artifact.json`
-(`format: "projections.artifact"`, `version: 0`,
-[schema](../../packages/schemas/schemas/artifact/v0.json)) at its root and one
+(`format: "projections.artifact"`, `version: 1`,
+[schema](../../packages/schemas/schemas/artifact/v1.json)) at its root and one
 saved document per projection at `projections/<id>.json`:
 
 ```json
 {
-  "format": "projections.artifact", "version": 0, "protocolVersion": 0,
+  "format": "projections.artifact", "version": 1, "protocolVersion": 0,
   "producer": {"cli": "projections 0.1.0", "action": "githubnext/projections@v0"},
   "repository": {"provider": "github", "id": 123, "owner": "octo-org", "name": "delivery"},
   "run": {"id": 456, "attempt": 1},
@@ -125,11 +125,19 @@ saved document per projection at `projections/<id>.json`:
 ```
 
 A projection with [structural rules](structural-rules.md) also has its
-verification document beside its extraction, at
-`projections/<id>.verification.json`, and its entry records it:
-`"verification": {"path": "projections/<id>.verification.json", "sha256": "<hex>", "enforcement": "pass"}`,
+verification document, at `verifications/<id>.json`, and its entry records it:
+`"verification": {"path": "verifications/<id>.json", "sha256": "<hex>", "enforcement": "pass"}`,
 or `{"enforcement": "fail", "diagnostics": [...]}` when its rules couldn't be
 enforced.
+
+Each kind of document has its own directory, so no two documents share a path
+whatever the projections' IDs, and every path's file name is an ID and `.json`.
+Where each kind goes, and the limits below, are one contract
+([`packages/schemas/src/artifact.ts`](../../packages/schemas/src/artifact.ts),
+also generated as
+[`fixtures/artifact-contract.json`](../../packages/schemas/fixtures/artifact-contract.json))
+that the Action writes by and the CLI reads by. A reader checks that each
+document's path is the one its manifest version's layout gives its projection.
 
 For a push event, `subject` is
 `{"kind": "push", "ref": "refs/heads/main", "revision": "<sha>"}`. A pull
@@ -161,8 +169,34 @@ Earlier artifacts could also record a comparison (`subject` with `mergeBase` and
 `definition`, and statuses `changed`, `unchanged`, `head-only` and `base-only`).
 Version 0 of the schema no longer describes them, but consumers still accept
 their documents: the CLI reads both sides of an older artifact's saved
-comparison as extractions of those commits. Artifacts hold at most 60
-projections and 320 MiB per document.
+comparison as extractions of those commits.
+
+Version 0 of the manifest
+([schema](../../packages/schemas/schemas/artifact/v0.json)), which earlier
+Actions wrote, is the same but for where a verification went: beside its
+extraction, at `projections/<id>.verification.json`. That path is also the
+extraction of a projection whose ID ends in `.verification`, and is too long for
+an ID of more than 87 characters, so version 1 gave verifications their own
+directory. Readers still accept version 0 artifacts.
+
+### Limits and profiles
+
+How much an artifact may hold is a named profile: the most projections its
+manifest lists, the most files, the largest manifest, the largest document of
+each kind and, optionally, the largest total. The Action checks what it is about
+to upload against its own profile, `writer`, which is everything the CLI imports
+(`cliImport`): at most 60 projections, 121 files, a 1 MiB manifest, a 320 MiB
+extraction and a 32 MiB verification. A destination that accepts less, a hosted
+view say, publishes its own profile as JSON:
+
+```json
+{"projections": 60, "files": 64, "manifestBytes": 262144, "documentBytes": {"extraction": 8388608, "verification": 8388608}, "totalBytes": 25165824}
+```
+
+The Action's `artifact-profile` input names such a file. The artifact is then
+checked against it too, before it is uploaded, and the step fails with what
+exceeds which limit rather than publish an artifact the destination would
+reject. A reader still enforces its own limits on what it reads.
 
 A hosted view only accepts an artifact after GitHub independently verifies every
 part of its identity:

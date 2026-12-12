@@ -99,3 +99,24 @@ export const maxReleaseLength = 100
 export const attributionParts = ['configuration', 'identity', 'release'] as const
 /** A comparison's two sides. */
 export const comparisonSides = ['before', 'after'] as const
+
+// CI artifacts (src/artifact.ts). Each profile's limits are named here; `artifactProfiles` assembles them.
+
+/** A mebibyte, in bytes: the unit the artifact limits are stated in. */
+const mebibyte = 1024 * 1024
+/**
+ * The most projections one artifact lists: one workflow run's. A run that defines more splits them across runs (or
+ * across jobs' artifacts) rather than one consumer reading an unbounded manifest.
+ */
+export const maxArtifactProjections = 60
+/** The documents an artifact holds per extracted projection: its extraction and its verification. */
+export const artifactDocumentsPerProjection = 2
+/** The largest manifest the CLI imports, in bytes: room for every projection's bounded diagnostics and notices. */
+export const maxArtifactManifestBytes = mebibyte
+/**
+ * The largest extraction document in an artifact, in bytes: the Engine's ceiling for a saved document
+ * (`MAX_JSON_BYTES`, twice its 128 MiB extraction ceiling and 64 MiB more), which the CLI reads back.
+ */
+export const maxArtifactExtractionBytes = 320 * mebibyte
+/** The largest verification document in an artifact, in bytes: what enforcing rules found is far smaller than its extraction. */
+export const maxArtifactVerificationBytes = 32 * mebibyte

@@ -697,6 +697,62 @@ fn a_wide_card_widens_to_its_content_unless_the_width_is_given() {
     assert!(notes.contains("% of its size or less to fit 4000 px of width"), "{notes}");
 }
 
+/// A data table wider than its card scrolls sideways inside the renderer's frame, which a static image can't scroll: at a
+/// given `--width` too narrow for it, the warning names the columns the image hides; at the width the image fits, the
+/// table fits and nothing is said.
+#[test]
+fn a_table_that_scrolls_sideways_is_named_when_the_width_hides_its_columns() {
+    let Some(browser) = prerequisites("snapshot of a scrolling table") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    fs::write(
+        definition_file(repo.path().join(".projections/languages/projection.json")),
+        serde_json::to_vec(&json!({"id": "languages", "title": "Languages", "renderer": "code-statistics",
+            "extractor": {"command": ["node", "-e", "0"]}, "presentation": {"rendererOptions": {"chart": "table"}}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../renderers/code-statistics/test/fixtures");
+    let fixture = |name: &str| fixtures.join(name).to_string_lossy().into_owned();
+    let (before, after) = (fixture("gateway-before.json"), fixture("gateway-after.json"));
+    let output = tempfile::tempdir().unwrap();
+    let png = output.path().join("table.png").to_string_lossy().into_owned();
+    let draw = |extra: &[&str]| {
+        let _ = fs::remove_file(&png);
+        let args = [
+            &[
+                "compare",
+                "--before-extraction",
+                &before,
+                "--after-extraction",
+                &after,
+                "-p",
+                "languages",
+                "--png",
+                &png,
+            ][..],
+            extra,
+        ];
+        let drawn = cli(repo.path(), &browser, &args.concat());
+        succeeded(&drawn);
+        (
+            dimensions(&fs::read(&png).unwrap()).0,
+            String::from_utf8_lossy(&drawn.stderr).into_owned(),
+        )
+    };
+    let (narrow, notes) = draw(&["--width", "390"]);
+    assert!(
+        narrow == 390
+            && notes.contains("warning: The image cuts off part of the Languages projection (languages)")
+            && notes.contains("a table in it scrolls sideways, hiding its ")
+            && notes.contains("All lines"),
+        "{narrow} px: {notes}"
+    );
+    let (fitted, notes) = draw(&[]);
+    assert!(fitted == 1280 && !notes.contains("warning:"), "{fitted} px: {notes}");
+}
+
 /// A NestJS-shaped dependency-injection container of `count` providers in modules of 45, each class injecting the
 /// next two providers of its module: the size of a real application's container whose image once came out blank.
 fn container(count: usize) -> serde_json::Value {

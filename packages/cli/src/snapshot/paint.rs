@@ -71,7 +71,7 @@ const SETTLING: &str = "__projectionsSettling";
 
 /// The renderers' frames on the page whose session is `session`, each a DevTools target: the out-of-process frames in
 /// the page's browser context.
-fn frames(browser: &mut Browser, session: &str, deadline: Instant) -> Result<Vec<String>> {
+pub(super) fn frames(browser: &mut Browser, session: &str, deadline: Instant) -> Result<Vec<String>> {
     let page = browser.call("Target.getTargetInfo", json!({}), Some(session), deadline)?;
     let context = page["targetInfo"]["browserContextId"]
         .as_str()

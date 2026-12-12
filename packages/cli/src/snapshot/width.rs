@@ -26,7 +26,7 @@ use std::{
 use anyhow::{Context, Result};
 use serde_json::json;
 
-use super::{Browser, Capture, MAX_PIXELS, evaluate_string, hugging, late, navigate, paint, pause, raster, reuse};
+use super::{Browser, Capture, MAX_PIXELS, evaluate_string, hugging, late, navigate, paint, pause, raster, reuse, scrolled};
 
 /// The narrowest a fitted snapshot is, in CSS pixels: the width `--png` draws at when the content is narrower.
 pub const NARROWEST: u32 = 1280;
@@ -82,7 +82,7 @@ fn estimate(browser: &mut Browser, session: &str, deadline: Instant) -> Result<O
 }
 
 /// The renderers' frames on the page, left to right or top to bottom: each one's left edge, top edge, width and height.
-fn frames(browser: &mut Browser, session: &str, deadline: Instant) -> Result<Vec<[f64; 4]>> {
+pub(super) fn frames(browser: &mut Browser, session: &str, deadline: Instant) -> Result<Vec<[f64; 4]>> {
     let text = evaluate_string(
         browser,
         session,
@@ -484,20 +484,36 @@ fn widen(
     let given = options.width;
     // The height, in the image's pixels, the card grew to at this width (`hugging::open`).
     let grown = f64::from(options.height) * options.zoom;
+    // Read from the page as it was captured, before measuring opens it again.
+    let sideways = scrolled::sideways(browser, session, deadline)?;
     // Measuring lays the page out taller (`measure_at`); the image keeps the height it was captured at.
     let height_before = options.height;
     let needed = needed(browser, session, options, cache, deadline);
     options.height = height_before;
-    let Some(Needed { whole, full, fills }) = needed? else {
+    // Content a renderer scrolls sideways in its frame (a data table wider than its card) is cut off as surely as
+    // content running into the frame's edge: the image needs that much more width for each pane across the page.
+    let needed = needed?.or_else(|| {
+        sideways.as_ref().map(|sideways| {
+            let whole = sideways.whole(given);
+            Needed {
+                whole,
+                full: whole,
+                fills: false,
+            }
+        })
+    });
+    let Some(Needed { whole, full, fills }) = needed else {
         return Ok((false, None));
     };
     let projection = &options.projection;
+    // Which columns a scrolling table hides, when one does.
+    let hiding = scrolled::hiding(sideways.as_ref());
     if !options.fit_width {
         return Ok((
             false,
             Some(format!(
-                "The image cuts off part of {projection}, which may hide changed items: its content {} it is given; without \
-                 --width the image fits it, and {NARROW}",
+                "The image cuts off part of {projection}, which may hide changed items: its content {} it is given{hiding}; \
+                 without --width the image fits it, and {NARROW}",
                 needs(whole, given, "width")
             )),
         ));
@@ -515,7 +531,7 @@ fn widen(
             false,
             Some(format!(
                 "The image cuts off part of {projection}, which may hide changed items: its content {} the image can give \
-                 it; {NARROW}",
+                 it{hiding}; {NARROW}",
                 needs(whole, given, "width")
             )),
         ));

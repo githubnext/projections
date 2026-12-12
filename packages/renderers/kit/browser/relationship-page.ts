@@ -12,13 +12,13 @@ import {Code, Text} from '../src/react/type.js'
 import '../react.css'
 
 declare global {
-  var showRelationships: (emphasis: number, changes?: boolean) => void
+  var showRelationships: (emphasis: number, changes?: boolean, renamed?: boolean, volatile?: boolean) => void
 }
 
 const container = document.getElementById('root')
 if (!container) throw new Error('The page has no #root')
 const root = createRoot(container)
-globalThis.showRelationships = (emphasis, changes = false) => {
+globalThis.showRelationships = (emphasis, changes = false, renamed = false, volatile = false) => {
   const flag = (id: string, status: 'added' | 'removed', usage: string, as: 'div' | 'span' = 'div') =>
     h(RelationshipItem, {
       key: id,
@@ -110,7 +110,13 @@ globalThis.showRelationships = (emphasis, changes = false) => {
                       ? h(ValueChange, {key: 'type', variant: 'text', font: 'code', before: ': string', after: ': string | undefined'})
                       : ': string',
                   ),
-                  h(ChangeStatus, {key: 'status', change: {status}, emphasis}),
+                  // Renamed too (`renamed`), its status is two parts, which wrap in the status's width.
+                  // With `volatile`, a modified option's value varied beyond tolerance: its marker follows its word.
+                  h(ChangeStatus, {
+                    key: 'status',
+                    change: {status, renamed, ...(volatile ? {varied: [{path: '/data/type', within: false}]} : {})},
+                    emphasis,
+                  }),
                 ],
               }),
             )

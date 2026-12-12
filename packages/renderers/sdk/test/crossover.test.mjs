@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {showsAfter, shownSide} from '../dist/crossover.js'
+import {comparisonSide, showsAfter, shownSide} from '../dist/crossover.js'
 
 test('a crossfade shows its before side until the crossover, and its after side from it', () => {
   assert.equal(showsAfter(0), false)
@@ -18,4 +18,11 @@ test('a row on both sides turns at the crossover; a row on one side shows that s
     assert.equal(shownSide({after: 'a'}, progress), 'after')
     assert.equal(shownSide({before: 'b'}, progress), 'before')
   }
+})
+
+test("a frame shows one extraction's revision, a diff's both, and an animation's side by its progress", () => {
+  assert.equal(comparisonSide({comparing: false, diff: false, progress: 0}), 'after')
+  assert.equal(comparisonSide({comparing: true, diff: true, progress: 0}), 'diff')
+  assert.equal(comparisonSide({comparing: true, diff: false, progress: 0.49}), 'before')
+  assert.equal(comparisonSide({comparing: true, diff: false, progress: 0.5}), 'after')
 })

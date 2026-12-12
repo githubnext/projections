@@ -9,6 +9,7 @@ import {loadUnits} from '../../lib/packages.ts'
 import {tail} from '../../lib/problems.ts'
 import {git, run, type Command} from '../../lib/repo.ts'
 import {changeSet, split, UsageError} from './change-set.ts'
+import {fixChangedListed, fixFailureTailLines} from '../../constants.ts'
 
 /** Dirty files and their content hashes, to tell what a fix changed. */
 function dirtyHashes(root: string): Map<string, string> {
@@ -17,7 +18,7 @@ function dirtyHashes(root: string): Map<string, string> {
   const prefix = git(root, ['rev-parse', '--show-prefix']) ?? ''
   for (const line of status.split('\n')) {
     const path = line
-      .slice(3)
+      .slice('XY '.length)
       .replace(/^.* -> /u, '')
       .replaceAll(/^"|"$/gu, '')
     if (!path) continue
@@ -101,13 +102,18 @@ export async function fixReport(
     for (const command of step.commands) {
       const ran = await run(root, command)
       if (ran.exitCode !== 0) {
-        failed = ran.missing ? [`${ran.missing} is not installed`] : tail(ran.output, 6)
+        failed = ran.missing ? [`${ran.missing} is not installed`] : tail(ran.output, fixFailureTailLines)
         break
       }
     }
     const after = dirtyHashes(root)
     const changed = [...after].filter(([path, hash]) => before.get(path) !== hash).map(([path]) => path)
-    results.push({step: step.name, status: failed ? 'failed' : 'ran', changed: changed.slice(0, 30), ...(failed ? {tail: failed} : {})})
+    results.push({
+      step: step.name,
+      status: failed ? 'failed' : 'ran',
+      changed: changed.slice(0, fixChangedListed),
+      ...(failed ? {tail: failed} : {}),
+    })
   }
   const changed = [...new Set(results.flatMap(result => result.changed ?? []))]
   const failed = results.filter(result => result.status === 'failed')

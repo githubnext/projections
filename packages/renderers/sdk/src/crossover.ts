@@ -28,3 +28,13 @@ export function shownSide(sides: Sides<unknown>, progress: number): 'before' | '
   if (sides.before !== undefined && sides.after !== undefined) return showsAfter(progress) ? 'after' : 'before'
   return sides.after === undefined ? 'before' : 'after'
 }
+
+/**
+ * What a frame of a renderer that draws one revision at a time shows: one extraction's only revision (`after`), a
+ * diff's both, and in an animated comparison the side its progress has crossed to (`showsAfter`).
+ */
+export function comparisonSide(frame: {comparing: boolean; diff: boolean; progress: number}): 'diff' | 'before' | 'after' {
+  if (!frame.comparing) return 'after'
+  if (frame.diff) return 'diff'
+  return showsAfter(frame.progress) ? 'after' : 'before'
+}

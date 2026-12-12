@@ -10,7 +10,7 @@ import {useFrameSizing, useStageCover, useStageInset, useStageInsetBottom, useSt
 import {useOpeningFloor, useStageZoom} from '../zoom.js'
 import type {LaidOutGraphProps} from './drawing.js'
 import type {FocusArea} from '../../graph-canvas/focus.js'
-import {graphPadding, strokeRoom, cutCardMargin} from '../../constants.js'
+import {cutCardMargin, graphPadding, layoutEpsilon, pixelTolerance, strokeRoom} from '../../constants.js'
 
 /**
  * The space around a fitted graph, CSS px: `graphPadding`, or across the host's `stage-inset` (`styles/graph.css`
@@ -219,8 +219,11 @@ function focusOpening({
   // Asked for, the area is fitted (at most at full size, and not below the floor unless `fit`). Diff mode's own focus
   // fits its changes too where that keeps text at the floor, else stays at the floor; in a content-sized frame, which
   // takes the content's height at the floor, it stays there.
-  const scale = Math.max(fit, request?.fit ? fitted : request || !sized ? Math.max(fitted, floor) : floor)
-  const fits = fitted >= scale * (1 - 1e-6)
+  // A request to fit takes the fitted scale; otherwise it opens no smaller than the floor, or than fitted when it asks
+  // for a scale or the stage isn't sized yet.
+  const unfitted = request || !sized ? Math.max(fitted, floor) : floor
+  const scale = Math.max(fit, request?.fit ? fitted : unfitted)
+  const fits = fitted >= scale * (1 - layoutEpsilon)
   const centred: ScrollStart = ({scale: viewScale, width, height}) => ({
     left: (box.x + box.width / 2 - content.x) * viewScale + drawn.x - width / 2,
     // Centred in the room the bands leave, not the whole view.
@@ -298,18 +301,20 @@ function uncutStart(
           start - cutCardMargin - width,
         ]),
       ]
-        .filter(value => Math.abs(value - from) <= slack + 1e-6)
+        .filter(value => Math.abs(value - from) <= slack + layoutEpsilon)
         .map(value => Math.min(range[1], Math.max(range[0], value)))
-      const cut = (start: number, end: number, edge: number) => start < edge - 0.5 && edge + 0.5 < end
-      const cuts = (value: number) =>
-        cards.reduce(
-          (cost, [start, end, weight]) => cost + (cut(start, end, value) ? 2 * weight : cut(start, end, value + width) ? weight : 0),
-          0,
-        )
+      const cut = (start: number, end: number, edge: number) => start < edge - pixelTolerance && edge + pixelTolerance < end
+      // A card cut at the view's leading edge costs twice its weight; one cut at its trailing edge, its weight.
+      const cutCost = (start: number, end: number, weight: number, value: number) => {
+        if (cut(start, end, value)) return 2 * weight
+        return cut(start, end, value + width) ? weight : 0
+      }
+      const cuts = (value: number) => cards.reduce((cost, [start, end, weight]) => cost + cutCost(start, end, weight, value), 0)
       // A changed card the opening shows whole, clear of the host's bands, stays so: no edge is worth losing a change.
       const [near, far] = axis.position === 'y' ? [bands.top / scale, bands.bottom / scale] : [0, 0]
       const shows = (value: number, card: ContentBox) =>
-        card[axis.position] >= value + near - 0.5 && card[axis.position] + card[axis.size] <= value + width - far + 0.5
+        card[axis.position] >= value + near - pixelTolerance &&
+        card[axis.position] + card[axis.size] <= value + width - far + pixelTolerance
       const held = area.changed.filter(
         card => card[other.position] < high && card[other.position] + card[other.size] > low && shows(from, card),
       )

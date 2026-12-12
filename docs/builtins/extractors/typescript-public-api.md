@@ -96,7 +96,12 @@ generated code that `.gitignore` leaves out (a Prisma client from
 `prisma generate`), the proposal needs it generated: no revision a sweep or
 comparison reads has it, however long your working tree has. Declare a prepare
 step that generates it; the need names the package's script that does, when it
-has one.
+has one. Without that step, the extraction's failure says so instead of saying
+to install dependencies: it names the generating step for a known generated
+client whose generated output isn't there (`prisma generate` for
+`@prisma/client`), and a prepare step for a module the sources import by path
+that's missing. A JavaScript module without type declarations needs those
+instead.
 
 Several packages that all extract are proposed together, as one definition
 listing each package's entry points. A package that needs a build or
@@ -145,9 +150,10 @@ its tsconfig, and so does one that runs out of time.
   Subpaths exporting only data or styles (like `./package.json`) are skipped. A
   wildcard leaves out tests and tooling directories under its pattern, and
   reports each declaration once, however many of the modules it matches
-  re-export it. See [Export conditions](#export-conditions) for how conditions
-  become entries. A types entry that is a bundle of ambient module declarations,
-  one `.d.ts` of `declare module "pkg" { … }` and
+  re-export it. See [Excluded subpaths](#excluded-subpaths) for how `null`
+  leaves subpaths out. See [Export conditions](#export-conditions) for how
+  conditions become entries. A types entry that is a bundle of ambient module
+  declarations, one `.d.ts` of `declare module "pkg" { … }` and
   `declare module "pkg/sub" { … }` blocks as dts-buddy writes, gives each
   subpath the block declaring its own specifier: the package's name, followed by
   the subpath. Blocks for modules the package doesn't export are ignored. A
@@ -170,9 +176,11 @@ its tsconfig, and so does one that runs out of time.
   in a package selects only that package. Entry points add to the tsconfig's
   ambient `.d.ts` files instead of replacing them, and the program keeps the
   global type packages the whole tsconfig loads, such as an `@types/node` that
-  only a test file references, as `tsc -p` compiles it. Imports of referenced
-  projects read their sources without a build; a solution tsconfig
-  (`"files": []` with `references`) covers those projects.
+  only a test file references, as `tsc -p` compiles it. They add globals only,
+  so they belong to no package: a root `package.json` that has a workspace
+  package's name doesn't collide with it. Imports of referenced projects read
+  their sources without a build; a solution tsconfig (`"files": []` with
+  `references`) covers those projects.
 - **The compiler.** Uses your repository's installed `typescript` package (5.x
   or 6.x, or an npm alias to one such as
   `"typescript": "npm:@typescript/typescript6@^6"`; TypeScript 7 projects also
@@ -270,15 +278,61 @@ This package has two entries, `./query` from `src/query/index.ts` and
 components import is compared too. When explore names entry points, it names
 these labelled subpaths as well, and `inputs.entrypoints` accepts them as keys.
 
+### Excluded subpaths
+
+A package can exclude subpaths that a broader pattern would otherwise expose by
+mapping them to `null`, as Node does:
+
+```json
+{
+  "exports": {
+    ".": "./dist/index.js",
+    "./types/*": {"types": "./types/*"},
+    "./types/internal/*": null
+  }
+}
+```
+
+Each subpath a wildcard matches belongs to the key Node would resolve it
+through: a key naming that subpath exactly, or else the pattern whose text
+before the `*` is longest (and then the longest pattern), whatever order the
+keys are written in. So `./types/internal/state.js` is `./types/internal/*`'s,
+which excludes it, while `./types/payload.js` is `./types/*`'s. A subpath a more
+specific pattern or an exact key owns is read through that key, not the broader
+pattern.
+
+`inputs.entrypoints` takes `null` for a subpath with the same meaning, so a
+definition that mirrors a package's patterns can mirror its exclusions too:
+
+```json
+{
+  "entrypoints": {
+    ".": "src/index.ts",
+    "./types/*": "types/*",
+    "./types/internal/*": null
+  }
+}
+```
+
+A `null` names no source, so it adds no entry point, and `inputs.entrypoints`
+must still name at least one source path. A revision that lacks an entry point's
+source reads that subpath as excluded, so a pattern beside it doesn't reach the
+subpath from another file. Keys match as written, so to exclude a labelled
+subpath such as `./internal/* (node)`, map that label to `null`. When explore
+proposes a pattern entry point, it also maps to `null` each key of the manifest
+that takes subpaths from that pattern but that the proposal doesn't name itself:
+an exclusion (`./types/internal/*` beside `./types/*.js` too), or an export of
+data or styles (`./types/private.js` to a JSON file).
+
 ## Options
 
 <!-- generated: inputs -->
-
-| Input         | Meaning                                                                               |
-| ------------- | ------------------------------------------------------------------------------------- |
-| `entrypoints` | Source paths, an export subpath-to-source map, or several packages' maps in an array. |
-| `tsconfig`    | tsconfig.json path.                                                                   |
-| `tsconfigs`   | Several tsconfig.json paths, instead of tsconfig.                                     |
+<!-- prettier-ignore -->
+| Input | Meaning |
+|---|---|
+| `entrypoints` | Source paths, an export subpath-to-source map (null excludes a subpath, as in exports), or several packages' maps in an array. |
+| `tsconfig` | tsconfig.json path. |
+| `tsconfigs` | Several tsconfig.json paths, instead of tsconfig. |
 
 <!-- end generated: inputs -->
 
@@ -300,7 +354,8 @@ The default comparator tells you _that_ a declaration changed. To see what that
 change means for consumers, use the `api-compatibility` comparator file shipped
 with Projections. Copy
 [`api-compatibility.comparator.yaml`](../../../packages/comparators/api-compatibility/api-compatibility.comparator.yaml)
-into your repository and reference it in your definition:
+into the projection's folder as `comparator.yaml` and reference it in your
+definition:
 
 ```json
 {
@@ -308,7 +363,7 @@ into your repository and reference it in your definition:
   "title": "Public API",
   "extractor": "typescript-public-api",
   "renderer": "api",
-  "comparator": ".github/projections/api-compatibility.comparator.yaml"
+  "comparator": ".github/projections/api/comparator.yaml"
 }
 ```
 

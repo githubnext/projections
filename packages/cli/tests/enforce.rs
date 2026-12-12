@@ -198,6 +198,187 @@ fn record_add_writes_an_entry_whose_reason_someone_must_write() {
     assert!(String::from_utf8_lossy(&output.stderr).contains("Write a reason for each added exception"));
 }
 
+/// `rules` with one entry on `ui-never-uses-db`, written as `entry`.
+fn excepting(rules: &str, entry: &str) -> String {
+    format!("{rules}    exceptions:\n      - {entry}\n")
+}
+
+/// The rules file's text, which recording rewrites.
+fn rules_text(root: &Path) -> String {
+    fs::read_to_string(root.join(".github/projections/deps.rules.yaml")).unwrap()
+}
+
+#[test]
+fn record_moves_an_exception_to_the_ids_a_committed_rename_declares_and_keeps_its_reason() {
+    let directory = repository(&[("ui", "db")]);
+    let root = directory.path();
+    let excepted = excepting(RULES, "{from: ui, to: db, reason: The UI reads reports directly until they move.}");
+    fs::write(root.join(".github/projections/deps.rules.yaml"), &excepted).unwrap();
+    git(root, &["commit", "--quiet", "-am", "Except"]);
+    let (report, output) = enforce(root, &[]);
+    assert!(output.status.success(), "{report:#}");
+
+    // The next commit renames `db` to `store`, and the definition's correspondence says so.
+    let mut renamed = extraction(&[("ui", "store")]);
+    renamed["entities"][2]["id"] = json!("store");
+    fs::write(root.join("extraction.json"), renamed.to_string()).unwrap();
+    fs::write(
+        root.join(".github/projections/deps.json"),
+        json!({"id": "deps", "renderer": "graph", "extractor": {"command": ["node", "extract.mjs"]}, "correspondence": {"store": ["db"]}})
+            .to_string(),
+    )
+    .unwrap();
+    git(root, &["commit", "--quiet", "-am", "Rename"]);
+    let (report, output) = enforce(root, &[]);
+    assert_eq!(output.status.code(), Some(1), "{report:#}");
+    let result = &report["projections"][0]["results"][0];
+    assert_eq!(result["staleExceptions"], json!(["/rules/0/exceptions/0"]));
+    assert_eq!(
+        result["movedExceptions"],
+        json!([{"exception": "/rules/0/exceptions/0", "renames": {"db": "store"}}])
+    );
+
+    let (report, output) = enforce(root, &["--record"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{report:#}{stderr}");
+    assert!(
+        stderr.contains("Recorded .github/projections/deps.rules.yaml: 0 removed, 1 moved, 0 lowered, 0 added.\n"),
+        "{stderr}"
+    );
+    assert_eq!(rules_text(root), excepted.replace("to: db,", "to: store,"));
+    let (report, output) = enforce(root, &[]);
+    assert!(output.status.success(), "{report:#}");
+    let violation = &report["projections"][0]["results"][0]["violations"][0];
+    assert_eq!(violation["to"], "store");
+    assert_eq!(violation["reason"], "The UI reads reports directly until they move.");
+}
+
+#[test]
+fn record_brings_exceptions_recorded_with_another_identity_version_up_to_date() {
+    // A built-in extractor, which has an identity version: `ui` depends on `db`.
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    git(root, &["init", "--template=", "--quiet"]);
+    for (path, manifest) in [
+        (
+            "package.json",
+            json!({"name": "root", "private": true, "workspaces": ["packages/*"]}),
+        ),
+        (
+            "packages/ui/package.json",
+            json!({"name": "ui", "version": "1.0.0", "dependencies": {"db": "1.0.0"}}),
+        ),
+        ("packages/db/package.json", json!({"name": "db", "version": "1.0.0"})),
+        (
+            ".github/projections/deps.json",
+            json!({"id": "deps", "extractor": "workspace-dependencies", "renderer": "dependencies"}),
+        ),
+    ] {
+        fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+        fs::write(root.join(path), manifest.to_string()).unwrap();
+    }
+    let recorded_with = |version: &str| {
+        let rules = RULES.replacen(
+            "version: 0\n",
+            &format!("version: 0\nrecorded-with: {{extractor: workspace-dependencies, version: '{version}'}}\n"),
+            1,
+        );
+        excepting(
+            &rules,
+            "{from: 'workspace:./packages/ui', to: 'workspace:./packages/db', reason: The UI reads reports directly until they move.}",
+        )
+    };
+    fs::write(root.join(".github/projections/deps.rules.yaml"), recorded_with("0")).unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "--quiet", "-m", "Recorded with version 0"]);
+
+    // The extractor is at identity version 1: the exception still accepts its violation, but isn't current.
+    let (report, output) = enforce(root, &[]);
+    assert!(output.status.success(), "{report:#}");
+    let verification = &report["projections"][0];
+    assert_eq!(verification["enforcement"], "warn");
+    assert_eq!(verification["exceptions"]["current"], false);
+    assert_eq!(
+        verification["exceptions"]["extractor"],
+        json!({"extractor": "workspace-dependencies", "version": "1"})
+    );
+    let message = verification["exceptions"]["message"].as_str().unwrap();
+    assert!(message.contains("re-record them with `projections enforce --record`"), "{message}");
+
+    // Recording, without --add, writes the identity version the exceptions now hold for.
+    let (report, output) = enforce(root, &["--record"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{report:#}{stderr}");
+    assert!(
+        stderr.contains("Recorded .github/projections/deps.rules.yaml: 0 removed, 0 moved, 0 lowered, 0 added.\n"),
+        "{stderr}"
+    );
+    assert_eq!(rules_text(root), recorded_with("1"));
+    let (report, output) = enforce(root, &[]);
+    assert!(output.status.success(), "{report:#}");
+    let verification = &report["projections"][0];
+    assert_eq!(verification["enforcement"], "pass");
+    assert_eq!(verification["exceptions"]["current"], true);
+    assert!(verification["exceptions"].get("message").is_none(), "{report:#}");
+}
+
+#[test]
+fn record_leaves_violations_an_entry_matches_but_rejects_for_a_person_to_decide() {
+    let directory = repository(&[]);
+    let root = directory.path();
+    // Two violations from `ui`: `db`, and `reports`, which is named db too.
+    let mut two = extraction(&[("ui", "db"), ("ui", "reports")]);
+    two["entities"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id": "reports", "kind": "package", "label": "reports", "data": {"name": "db"}}));
+    fs::write(root.join("extraction.json"), two.to_string()).unwrap();
+    let budgeted = excepting(RULES, "{from: ui, max: 1, reason: One direct read while reports move.}");
+    fs::write(root.join(".github/projections/deps.rules.yaml"), &budgeted).unwrap();
+    git(root, &["commit", "--quiet", "-am", "Budget"]);
+
+    // Even with --add, a violation an entry matches but doesn't accept gets no entry: a person decides it.
+    let (report, output) = enforce(root, &["--record", "--add"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{report:#}{stderr}");
+    assert!(
+        stderr.contains("Recorded .github/projections/deps.rules.yaml: 0 removed, 0 moved, 0 lowered, 0 added.\n"),
+        "{stderr}"
+    );
+    for to in ["db", "reports"] {
+        let line = format!(
+            "  ui-never-uses-db: `ui` depends-on `{to}`: `ui` never reaches the rule's `to` (ui-never-uses-db). An entry matches it but doesn't accept it: /rules/0/exceptions/0 (2 violations on `ui`, more than the budget of 1). Decide by hand.\n"
+        );
+        assert!(stderr.contains(&line), "{line}{stderr}");
+    }
+    assert_eq!(rules_text(root), budgeted);
+    let violations = report["projections"][0]["results"][0]["violations"].as_array().unwrap();
+    assert_eq!(violations.len(), 2, "{report:#}");
+    for violation in violations {
+        assert_eq!(violation["rejectedBy"]["exception"], "/rules/0/exceptions/0");
+    }
+}
+
+#[test]
+fn record_refuses_a_rule_that_errs_and_leaves_the_file_as_it_was() {
+    let directory = repository(&[("ui", "api")]);
+    let root = directory.path();
+    // The exception is stale, which recording would remove, but `data.name` is no list, so the second rule errs.
+    let rules = format!(
+        "{}  - id: names-are-lists\n    description: No package name lists db.\n    enforcement: required\n    values: {{select: {{kind: package}}, field: data.name, none-of: [db]}}\n",
+        excepting(RULES, "{from: ui, to: db, reason: The UI reads reports directly until they move.}")
+    );
+    fs::write(root.join(".github/projections/deps.rules.yaml"), &rules).unwrap();
+    git(root, &["commit", "--quiet", "-am", "Erring rule"]);
+    let (report, output) = enforce(root, &["--record"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{report:#}{stderr}");
+    assert_eq!(rules_text(root), rules);
+    assert!(!stderr.contains("Recorded"), "{stderr}");
+    let message = report["projections"][0]["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains("Rule names-are-lists can't be recorded"), "{report:#}");
+}
+
 #[test]
 fn check_runs_the_rule_tests_and_the_rules_and_show_all_carries_the_verification() {
     let directory = repository(&[("ui", "db")]);

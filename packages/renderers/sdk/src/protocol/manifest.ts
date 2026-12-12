@@ -2,6 +2,7 @@
 import {domainSchemas, vocabularyNames, type DomainSchema, type ExtractionOf, type Vocabulary} from '@githubnext/projections-schemas'
 import {parseComparisonModes, type ComparisonMode} from './comparison-modes.js'
 import {record, keys} from './validation.js'
+import {protocolLimits} from '../constants.js'
 
 /** Manifest each renderer bundle ships as `renderer.json` beside its `index.html`. */
 export interface RendererManifest {
@@ -61,7 +62,7 @@ export function describeAccepts(accepts: readonly RendererAccepts[]): string {
 
 /** Distinct, known `accepts` entries, or undefined. */
 export function parseAccepts(value: unknown): RendererAccepts[] | undefined {
-  if (!Array.isArray(value) || !value.length || value.length > 32) return undefined
+  if (!Array.isArray(value) || !value.length || value.length > protocolLimits.accepts) return undefined
   const seen = new Set<string>()
   const result: RendererAccepts[] = []
   for (const item of value) {
@@ -99,7 +100,7 @@ export function parseRendererManifest(value: unknown): RendererManifest {
   }
   // Characters (code points), as the manifest schema's maxLength counts them.
   // eslint-disable-next-line @typescript-eslint/no-misused-spread -- Spreading a string yields its code points, which this counts.
-  if (typeof title !== 'string' || !title.trim() || [...title].length > 200) {
+  if (typeof title !== 'string' || !title.trim() || [...title].length > protocolLimits.title) {
     throw new Error('Renderer manifest title must be 1-200 characters')
   }
   if (!rendererNames(handles)) throw new Error('Renderer manifest handles must be renderer names')
@@ -124,7 +125,7 @@ export function parseRendererManifest(value: unknown): RendererManifest {
 function rendererNames(value: unknown): value is string[] {
   return (
     Array.isArray(value) &&
-    value.length <= 100 &&
+    value.length <= protocolLimits.handles &&
     value.every(item => typeof item === 'string' && /^[a-z0-9][a-z0-9/.-]{0,63}$/u.test(item))
   )
 }

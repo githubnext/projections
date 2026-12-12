@@ -116,7 +116,12 @@ pub(super) fn prepare(
         .map(|entry| package(files, entry))
         .or_else(|| application(files, matched));
     let start = entry.as_deref().map(directory).or(application).unwrap_or("");
-    needs.extend(super::typescript::installed(&project, start, committed));
+    needs.extend(super::typescript::installed(
+        &project,
+        start,
+        committed,
+        adopted.unwrap_or(&*definition),
+    ));
     if let Some(application) = application {
         needs.extend(core(&project, application, committed));
         needs.extend(root::unbuilt(

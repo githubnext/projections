@@ -9,6 +9,10 @@
 - [ ] Documentation that this change affects is updated, and generated reference
       pages are regenerated (`npm run docs:generate`).
 - [ ] Fixes include a regression test.
+- [ ] A new or changed built-in extractor or renderer stays decomposable: a thin
+      composition of its public library, with an extension conformance test and
+      an "Extending" README section, declared in `.built-ins.yaml` (see
+      docs/design/decomposable-built-ins.md).
 - [ ] A changelog fragment at `changelog.d/<this PR's number>.md` describes what
       users will notice, or the PR has the `no changelog` label (see
       changelog.d/README.md).

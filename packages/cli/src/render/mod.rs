@@ -3,6 +3,9 @@
 //! screen readers.
 
 pub mod labels;
+mod no_changes;
+
+pub use no_changes::{NoChangesWords, document_no_changes, no_changes_words};
 
 use crate::runtime::short;
 use labels::{Labels, describe};
@@ -127,6 +130,12 @@ pub fn shown_path(path: &std::path::Path) -> String {
     format!("…{tail}")
 }
 
+/// A file's name without its directories, for a document that leaves the machine (a saved comparison's notice): at
+/// most [`SHOWN_PATH`] characters, like [`shown_path`]. The path itself for one that has no name.
+pub fn file_name(path: &std::path::Path) -> String {
+    shown_path(path.file_name().map_or(path, std::path::Path::new))
+}
+
 /// A side of a comparison read from a file (`compare --before-extraction`):
 /// the file as given, and the commit it was extracted from when the extraction
 /// records one, such as "before.json (extracted from commit 1a2b3c4d5e6f)".
@@ -183,13 +192,16 @@ pub fn comparison_of(document: &Value, notices: &[String], sides: Option<(&str, 
         text(&comparator["id"]),
         text(&before["provenance"]["definitionDigest"])
     );
-    for notice in notices {
+    // What produced the extractions, when it differs besides the code, qualifies every change: it leads, whether or not
+    // the caller's notices hold it.
+    for notice in crate::artifact::ordered_notices(document, notices, usize::MAX) {
         let _ = writeln!(out, "Note: {notice}");
     }
     // A change that adds or removes what the projection describes changes every item: said once, not counted.
     let presence = crate::artifact::presence_summary(document);
     if changes.is_empty() {
-        let _ = writeln!(out, "\n{}", presence.as_deref().unwrap_or("No changes."));
+        let message = presence.unwrap_or_else(|| document_no_changes(document).sentence);
+        let _ = writeln!(out, "\n{message}");
         return out;
     }
     if let Some(presence) = presence {
@@ -308,6 +320,8 @@ mod tests {
             "dirty.json (extracted from uncommitted changes on 1a2b3c4d5e6f)"
         );
         assert_eq!(saved_side("bare.json", &json!({})), "bare.json");
+        assert_eq!(file_name(std::path::Path::new("/runner/work/out/before.json")), "before.json");
+        assert_eq!(file_name(std::path::Path::new("before.json")), "before.json");
         let supplied = json!({"provenance": {"revision": {"kind": "working-tree", "commit": commit, "dirty": true},
             "limitations": ["Supplied as extractor output in raw.json; no extractor ran, so the revision names only the definition's."]}});
         assert_eq!(saved_side("raw.json", &supplied), "raw.json (extractor output)");

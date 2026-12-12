@@ -4,6 +4,7 @@ import {CliErrorReportSchema, Count, DefinitionDiagnosticSchema, Document, Nulla
 import {Identifier} from './definition.js'
 import {annotated, Closed, define, Dictionary} from './support.js'
 import {VerificationSchema} from './verification.js'
+import {fullPercent} from '../constants.js'
 
 // Check ----------------------------------------------------------------------------------------------------------
 
@@ -76,7 +77,10 @@ export const ComparatorCoverageSchema = define(
   Closed({
     comparator: Type.String({description: 'The comparator file.'}),
     summary: Type.Union(
-      [Dictionary(Closed({covered: Count, total: Count, excluded: Count, percent: Type.Number({minimum: 0, maximum: 100})})), Type.Null()],
+      [
+        Dictionary(Closed({covered: Count, total: Count, excluded: Count, percent: Type.Number({minimum: 0, maximum: fullPercent})})),
+        Type.Null(),
+      ],
       {description: 'Covered of total, by category (functions, expressions, branches); `null` when nothing ran.'},
     ),
     uncovered: Type.Optional(Type.Array(CoverageEntry)),

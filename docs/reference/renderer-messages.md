@@ -1052,6 +1052,7 @@ The projection a renderer presents, as `init` names it.
 |---|---|---|
 | `id` | `id: string` | The projection definition's ID, stable across documents of the same projection. |
 | `kinds` | `kinds?: Record<string, RendererKind>` | How the definition presents extraction kinds (`presentation.kinds`), keyed by kind: a color for renderers that color items by kind (a meaning or a categorical hue, painted with theme tokens) and the summary bar's noun. Hosts send it when the definition sets it; renderers ignore kinds they don't draw. |
+| `noun` | `noun?: { plural: string; singular: string }` | What the projection tracks (`presentation.noun`), when the definition declares it: the words a comparison without changes says (`noChangesWords`), "No workflow changes". Hosts send it when the definition sets it. |
 | `renderer` | `renderer: string` | The definition's renderer: its renderer name (for example `graph-horizontal`), or the bundle path of a custom renderer. A bundle that handles several names uses it to choose a variant. |
 | `title` | `title: string` | The definition's title, for headings and accessible names. |
 

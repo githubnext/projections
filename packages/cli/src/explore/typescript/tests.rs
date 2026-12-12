@@ -398,6 +398,127 @@ fn proposals_name_entry_points_the_extractor_would_not_find_by_itself() {
 }
 
 #[test]
+fn a_written_pattern_keeps_out_data_exports_and_null_patterns_overlapping_it() {
+    let (root, files) = repository(&[
+        // `./types/private.js` is JSON, and `./types/internal/*` shares `./types/internal/secret.js` with
+        // `./types/*.js` without being under it: Node resolves each through the more specific key.
+        (
+            "p/package.json",
+            r#"{"name": "p", "exports": {"./types/*.js": "./src/*.js", "./types/private.js": "./metadata.json", "./types/internal/*": null, "./unrelated/*": null}}"#,
+        ),
+        ("p/tsconfig.json", r#"{"include": ["src"]}"#),
+        ("p/metadata.json", r#"{"data": true}"#),
+        ("p/src/public.ts", "export const api = 1;"),
+        ("p/src/private.ts", "export const hidden = 1;"),
+        ("p/src/internal/secret.ts", "export const secret = 1;"),
+    ]);
+    let found = proposals(root.path(), &files);
+    assert_eq!(
+        found[0]["definition"]["inputs"]["entrypoints"],
+        json!({"./types/*.js": "p/src/*.ts", "./types/private.js": null, "./types/internal/*": null})
+    );
+}
+
+#[test]
+fn a_labelled_pattern_keeps_out_what_an_unlabelled_export_takes() {
+    let (root, files) = repository(&[
+        // Under `browser`, `./private` is the exact export's (whose sources don't differ by condition), not the pattern's.
+        (
+            "p/package.json",
+            r#"{"name": "p", "exports": {"./*": {"browser": "./src/browser/*.js", "default": "./src/node/*.js"}, "./private": "./src/private.js"}}"#,
+        ),
+        ("p/tsconfig.json", r#"{"include": ["src"]}"#),
+        ("p/src/private.ts", "export const private_ = 1;"),
+        ("p/src/browser/one.ts", "export const one = 1;"),
+        ("p/src/browser/private.ts", "export const hidden = 1;"),
+        ("p/src/node/one.ts", "export const one = 2;"),
+    ]);
+    let found = proposals(root.path(), &files);
+    assert_eq!(
+        found[0]["definition"]["inputs"]["entrypoints"],
+        json!({"./*": "p/src/node/*.ts", "./* (browser)": "p/src/browser/*.ts", "./private": "p/src/private.ts", "./private (browser)": null})
+    );
+}
+
+#[test]
+fn a_pattern_whose_matches_are_all_excluded_needs_nothing_and_reads_none() {
+    let (root, files) = repository(&[
+        // Every match of `./internal/*` is excluded, and the one that imports an unbuilt package isn't read for it.
+        (
+            "packages/p/package.json",
+            r#"{"name": "@acme/p", "exports": {".": "./src/index.js", "./internal/*": "./src/internal/*.js", "./internal/private/*": null}, "dependencies": {"@acme/core": "1"}}"#,
+        ),
+        ("packages/p/tsconfig.json", r#"{"include": ["src"]}"#),
+        ("packages/p/src/index.ts", "export const index = 1;"),
+        ("packages/p/src/internal/private/secret.ts", "export {core} from '@acme/core';"),
+        (
+            "packages/core/package.json",
+            r#"{"name": "@acme/core", "types": "./dist/index.d.ts"}"#,
+        ),
+    ]);
+    let found = proposals(root.path(), &files);
+    let p = found.iter().find(|proposal| proposal["id"] == "typescript-public-api-p").unwrap();
+    assert_eq!(p["needs"], json!([]), "{p}");
+}
+
+#[test]
+fn a_package_whose_exclusions_leave_no_entry_point_needs_them_named() {
+    let (root, files) = repository(&[
+        (
+            "p/package.json",
+            r#"{"name": "p", "exports": {"./*": "./src/*.ts", "./internal/*": null}}"#,
+        ),
+        ("p/tsconfig.json", r#"{"include": ["src"]}"#),
+        ("p/src/internal/secret.ts", "export const secret = 1;"),
+    ]);
+    let found = proposals(root.path(), &files);
+    let message = found[0]["needs"][0]["message"].as_str().unwrap_or_default();
+    assert!(
+        message.starts_with("its package.json excludes every module its pattern exports match"),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_pattern_proposal_keeps_what_the_manifest_excludes_with_null_out() {
+    let src = r#"{"include": ["src"]}"#;
+    let (root, files) = repository(&[
+        // A pattern written as one entry carries the exclusion under it; one listed leaves the excluded matches out.
+        (
+            "written/package.json",
+            r#"{"name": "written", "exports": {"./internal/*": null, "./*": "./src/*.js", "./other/*": null}}"#,
+        ),
+        ("written/tsconfig.json", src),
+        ("written/src/one.ts", "export const one = 1;"),
+        ("written/src/internal/hidden.ts", "export const hidden = 1;"),
+        (
+            "listed/package.json",
+            r#"{"name": "listed", "exports": {"./*": {"browser": "./src/browser/*.ts", "default": "./src/node/*.ts"}, "./internal/*": null, "./package.json": "./package.json"}}"#,
+        ),
+        ("listed/tsconfig.json", src),
+        ("listed/src/browser/two.ts", "export const two = 2;"),
+        ("listed/src/node/one.ts", "export const one = 1;"),
+        ("listed/src/node/internal/hidden.ts", "export const hidden = 1;"),
+    ]);
+    let found = proposals(root.path(), &files);
+    let entrypoints = |id: &str| {
+        found
+            .iter()
+            .find(|proposal| proposal["id"] == format!("typescript-public-api-{id}"))
+            .unwrap()["definition"]["inputs"]["entrypoints"]
+            .clone()
+    };
+    assert_eq!(
+        entrypoints("written"),
+        json!({"./*": "written/src/*.ts", "./internal/*": null, "./other/*": null})
+    );
+    assert_eq!(
+        entrypoints("listed"),
+        json!({"./one": "listed/src/node/one.ts", "./two": "listed/src/browser/two.ts"})
+    );
+}
+
+#[test]
 fn a_tsconfig_broader_than_the_entry_points_gets_them_named() {
     let (root, files) = repository(&[
         // Its tests, which explore doesn't list, may not compile with its options.
@@ -1308,5 +1429,92 @@ fn a_bundle_its_tsconfig_includes_still_names_the_subpaths_it_declares() {
         found[0]["definition"]["inputs"],
         json!({"tsconfig": "kit/tsconfig.json"}),
         "{found:?}"
+    );
+}
+
+#[test]
+fn a_pattern_export_reaches_committed_declarations_as_typescript_resolves_them() {
+    // `./types/*` maps to the declarations as written, which the package's sources import through `#types/*`.
+    let (root, files) = repository(&[
+        (
+            "packages/x/package.json",
+            r##"{"name": "x", "exports": {".": "./src/index.ts", "./types/*": {"types": "./types/*"}}, "imports": {"#types/*": "./types/*.d.ts"}}"##,
+        ),
+        ("packages/x/tsconfig.json", r#"{"include": ["src"]}"#),
+        (
+            "packages/x/src/index.ts",
+            "import type {Payload} from '#types/payload';\nexport type {Payload};\n",
+        ),
+        ("packages/x/types/payload.d.ts", "export interface Payload {\n  kind: string;\n}\n"),
+    ]);
+    let found = proposals(root.path(), &files);
+    assert_eq!(found[0]["needs"], json!([]), "{found:?}");
+    assert_eq!(
+        found[0]["definition"]["inputs"]["entrypoints"],
+        json!({".": "packages/x/src/index.ts", "./types/*": "packages/x/types/*"})
+    );
+}
+
+#[test]
+fn an_adopted_definition_needs_what_its_own_inputs_need_not_what_the_exports_do() {
+    let (root, files) = repository(&[
+        (
+            "packages/x/package.json",
+            r#"{"name": "x", "exports": {".": "./src/index.ts", "./module-runner": "./dist/node/module-runner.js"}}"#,
+        ),
+        ("packages/x/tsconfig.json", r#"{"include": ["src"]}"#),
+        ("packages/x/src/index.ts", "export const x = 1;\n"),
+        ("packages/x/src/runner/index.ts", "export const runner = 1;\n"),
+        ("packages/x/types/payload.d.ts", "export interface Payload {\n  kind: string;\n}\n"),
+    ]);
+    let proposed = |authored: &[&Value]| {
+        let (found, _) = packages(
+            root.path(),
+            &descriptor(),
+            &files,
+            &files,
+            &Committed::working_tree(root.path()),
+            authored,
+        );
+        found.into_iter().next().unwrap().proposal
+    };
+    // Proposed, the export's entry point isn't committed.
+    let proposal = proposed(&[]);
+    assert!(
+        proposal["needs"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("dist/node/module-runner.js isn't committed"),
+        "{proposal}"
+    );
+    // Adopted with its own entry points, which the extractor reads instead of the exports, it needs nothing.
+    let adopted = |entrypoints: Value| {
+        json!({"id": "typescript-public-api-x", "extractor": EXTRACTOR,
+            "inputs": {"tsconfig": "packages/x/tsconfig.json", "entrypoints": entrypoints}})
+    };
+    let own = adopted(json!({
+        ".": "packages/x/src/index.ts",
+        "./module-runner": "packages/x/src/runner/index.ts",
+        "./types/*": "packages/x/types/*",
+    }));
+    let proposal = proposed(&[&own]);
+    assert_eq!(proposal["adopted"], "typescript-public-api-x");
+    assert_eq!(proposal["needs"], json!([]), "{proposal}");
+    // What its own entry points name must be committed.
+    let own = adopted(json!({".": "packages/x/dist/index.js", "./types/*": "packages/x/missing/*"}));
+    let messages: Vec<String> = proposed(&[&own])["needs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|need| need["message"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(messages.len(), 2, "{messages:?}");
+    assert!(
+        messages[0].contains("names packages/x/dist/index.js, which isn't committed"),
+        "{messages:?}"
+    );
+    assert!(
+        messages[1].contains("pattern packages/x/missing/* matches no committed module"),
+        "{messages:?}"
     );
 }

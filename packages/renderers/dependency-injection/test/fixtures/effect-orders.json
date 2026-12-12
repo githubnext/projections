@@ -1,0 +1,170 @@
+{
+  "protocolVersion": 0,
+  "schema": "architecture/v0",
+  "entities": [
+    {
+      "id": "implementation:orders.ts:DatabaseLive:orders.ts:serve:1:1",
+      "kind": "implementation",
+      "label": "DatabaseLive",
+      "data": {
+        "factory": "DatabaseLive"
+      },
+      "evidence": [
+        {
+          "kind": "typescript",
+          "source": "orders.ts",
+          "location": {
+            "line": 5,
+            "column": 22
+          }
+        }
+      ]
+    },
+    {
+      "id": "implementation:orders.ts:Orders.Default:orders.ts:serve:1:1",
+      "kind": "implementation",
+      "label": "Orders.Default",
+      "data": {
+        "factory": "Orders.Default"
+      },
+      "evidence": [
+        {
+          "kind": "typescript",
+          "source": "orders.ts",
+          "location": {
+            "line": 10,
+            "column": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "service:orders%2FDatabase",
+      "kind": "service",
+      "label": "Database",
+      "data": {
+        "type": "Database",
+        "token": "orders/Database",
+        "tokenKind": "effect-tag"
+      },
+      "evidence": [
+        {
+          "kind": "typescript",
+          "source": "orders.ts",
+          "location": {
+            "line": 3,
+            "column": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "service:orders%2FDatabase:registration:orders.ts:serve:1:1",
+      "kind": "registration",
+      "label": "serve",
+      "data": {
+        "lifetime": "scoped",
+        "scope": "memoized per run",
+        "module": "orders.ts",
+        "ordinal": 1,
+        "registrationKind": "factory",
+        "implementation": "DatabaseLive",
+        "resourceScope": "Layer.scoped"
+      },
+      "evidence": [
+        {
+          "kind": "typescript",
+          "source": "orders.ts",
+          "location": {
+            "line": 18,
+            "column": 22
+          }
+        }
+      ]
+    },
+    {
+      "id": "service:orders%2FOrders",
+      "kind": "service",
+      "label": "Orders",
+      "data": {
+        "type": "Orders",
+        "token": "orders/Orders",
+        "tokenKind": "effect-tag"
+      },
+      "evidence": [
+        {
+          "kind": "typescript",
+          "source": "orders.ts",
+          "location": {
+            "line": 10,
+            "column": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "service:orders%2FOrders:registration:orders.ts:serve:1:1",
+      "kind": "registration",
+      "label": "serve",
+      "data": {
+        "lifetime": "scoped",
+        "scope": "memoized per run",
+        "module": "orders.ts",
+        "ordinal": 1,
+        "registrationKind": "factory",
+        "implementation": "Orders.Default"
+      },
+      "evidence": [
+        {
+          "kind": "typescript",
+          "source": "orders.ts",
+          "location": {
+            "line": 18,
+            "column": 22
+          }
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "implementation:orders.ts:Orders.Default:orders.ts:serve:1:1:dependsOn:service:orders%2FDatabase",
+      "kind": "dependsOn",
+      "from": "implementation:orders.ts:Orders.Default:orders.ts:serve:1:1",
+      "to": "service:orders%2FDatabase",
+      "confidence": "derived"
+    },
+    {
+      "id": "service:orders%2FDatabase:registration:orders.ts:serve:1:1:binds",
+      "kind": "registration",
+      "from": "service:orders%2FDatabase",
+      "to": "service:orders%2FDatabase:registration:orders.ts:serve:1:1",
+      "confidence": "derived"
+    },
+    {
+      "id": "service:orders%2FDatabase:registration:orders.ts:serve:1:1:implements",
+      "kind": "implements",
+      "from": "service:orders%2FDatabase:registration:orders.ts:serve:1:1",
+      "to": "implementation:orders.ts:DatabaseLive:orders.ts:serve:1:1",
+      "confidence": "derived"
+    },
+    {
+      "id": "service:orders%2FOrders:registration:orders.ts:serve:1:1:binds",
+      "kind": "registration",
+      "from": "service:orders%2FOrders",
+      "to": "service:orders%2FOrders:registration:orders.ts:serve:1:1",
+      "confidence": "derived"
+    },
+    {
+      "id": "service:orders%2FOrders:registration:orders.ts:serve:1:1:implements",
+      "kind": "implements",
+      "from": "service:orders%2FOrders:registration:orders.ts:serve:1:1",
+      "to": "implementation:orders.ts:Orders.Default:orders.ts:serve:1:1",
+      "confidence": "derived"
+    }
+  ],
+  "metadata": {
+    "ecosystem": "effect"
+  },
+  "vocabularies": ["dependency-injection/v0"]
+}

@@ -2,6 +2,7 @@
 // the optional native toolchains the CI check action installs) against what is installed.
 import {probe, readJson, readText} from './repo.ts'
 import {compareVersions, satisfies, versionIn} from './versions.ts'
+import {firstGroups, isString, optional, shape} from './guards.ts'
 
 export type Status = 'ok' | 'warn' | 'fail'
 
@@ -19,20 +20,20 @@ export function rustToolchainFile(root: string): {channel: string; targets: stri
   const text = readText(root, 'rust-toolchain.toml')
   const channel = text && /^channel\s*=\s*"([^"]+)"/mu.exec(text)?.[1]
   if (!text || !channel) return undefined
-  const targets = [...(/targets\s*=\s*\[([^\]]*)\]/u.exec(text)?.[1]?.matchAll(/"([^"]+)"/gu) ?? [])].map(match => match[1]!)
+  const targets = firstGroups(/targets\s*=\s*\[([^\]]*)\]/u.exec(text)?.[1] ?? '', /"([^"]+)"/gu)
   return {channel, targets}
 }
 
 /** Installed rustup toolchains (names such as `1.97.1-aarch64-apple-darwin`), or undefined without rustup. */
 export function rustupToolchains(root: string): string[] | undefined {
   const list = probe(root, ['rustup', 'toolchain', 'list'])
-  return list === undefined ? undefined : list.split('\n').map(line => line.split(' ')[0]!)
+  return list === undefined ? undefined : list.split('\n').map(line => line.replace(/ .*/su, ''))
 }
 
 /** The toolchains this repository uses, required versus installed. */
 export function toolchains(root: string, options: {optional?: boolean} = {}): Toolchain[] {
   const found: Toolchain[] = []
-  const engines = readJson<{engines?: {node?: string}}>(root, 'package.json')?.engines?.node
+  const engines = readJson(root, 'package.json', shape({engines: optional(shape({node: optional(isString)}))}))?.engines?.node
   const pinned = readText(root, '.node-version')?.trim()
   const node = process.versions.node
   const nodeOk = (!engines || satisfies(node, engines)) && (!pinned || satisfies(node, `>=${pinned}`))
@@ -68,7 +69,7 @@ export function toolchains(root: string, options: {optional?: boolean} = {}): To
       optional: false,
     })
   }
-  const globalJson = readJson<{sdk?: {version?: string}}>(root, 'global.json')
+  const globalJson = readJson(root, 'global.json', shape({sdk: optional(shape({version: optional(isString)}))}))
   if (globalJson?.sdk?.version) {
     const installed = versionIn(probe(root, ['dotnet', '--version']))
     found.push({
@@ -96,10 +97,10 @@ export function optionalToolchains(root: string, skipDotnet = false): Toolchain[
     ['terraform', pin('terraform_version'), ['terraform', 'version']],
   ]
   return tools
-    .filter(([name, required]) => !!required && !(skipDotnet && name === 'dotnet'))
-    .map(([name, required, argv]) => {
+    .flatMap(([name, required, argv]) => (required && !(skipDotnet && name === 'dotnet') ? [{name, required, argv}] : []))
+    .map(({name, required, argv}) => {
       const installed = versionIn(probe(root, argv))
-      const wanted = required!.replace(/\.x$/u, '')
+      const wanted = required.replace(/\.x$/u, '')
       return {
         name,
         required,

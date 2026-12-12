@@ -10,7 +10,7 @@ use anyhow::{Context, Result, bail, ensure};
 use clap::{Args, Subcommand, ValueEnum};
 use serde_json::{Value, json};
 
-use super::{Execution, install_cancellation, output, reported};
+use super::{Execution, argv::command_argv, install_cancellation, output, reported};
 use crate::{artifact, browser, check, engine, fixtures, help_text, runtime::Runner, scaffold};
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -62,7 +62,7 @@ pub struct Init {
     /// A built-in renderer name (for example graph, dag, database; projections help authoring lists them), or `custom` to scaffold one
     #[arg(long, value_name = "NAME|custom", requires = "id")]
     pub renderer: Option<String>,
-    /// Scaffold a custom comparator: a starter comparator file (<ID>.comparator.yaml) and its tests
+    /// Scaffold a custom comparator: a starter comparator file (<ID>/comparator.yaml) and its tests
     #[arg(long, value_name = "custom", value_parser = ["custom"], requires = "id")]
     pub comparator: Option<String>,
     /// Where the definition goes
@@ -114,8 +114,9 @@ pub struct Check {
     /// PROJECTIONS_BROWSER_NO_SANDBOX is 1
     #[arg(long)]
     pub browser_no_sandbox: bool,
-    /// Seconds the renderer checks may take on each scenario. Default: 60 times the scenario's first render, at least 120
-    /// and at most 900. When it runs out, the checks that finished keep their results and the running one fails
+    /// Seconds the renderer checks may take on each scenario. Default: for each check the scenario runs, 3 seconds and 3
+    /// times its first render, at least 120 and at most 900. When it runs out, the checks that finished keep their results
+    /// and the running one fails
     #[arg(long, value_name = "SECONDS")]
     pub timeout: Option<u64>,
     /// Write or rewrite the snapshots of comparator tests (never their expectations)
@@ -177,9 +178,7 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
     let extractor = match (args.extractor, args.command, args.language) {
         (Some(id), _, _) if args.inputs.is_empty() => Some(scaffold::Extractor::Builtin(id)),
         (Some(id), _, _) => Some(scaffold::Extractor::BuiltinWith(id, inputs(&args.inputs)?)),
-        (None, Some(command), _) => Some(scaffold::Extractor::Command(
-            artifact::parse(&command).context("--command must be a JSON array of strings")?,
-        )),
+        (None, Some(command), _) => Some(scaffold::Extractor::Command(command_argv(&command)?)),
         (None, None, Some(language)) => Some(scaffold::Extractor::Starter(Some(match language {
             Language::Node => scaffold::Language::Node,
             Language::Python => scaffold::Language::Python,
@@ -268,7 +267,15 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
             ));
         }
         steps.push(("Extract the working tree and print it", format!("projections show -p {id}{trust}")));
-        steps.push(("Check it end to end", format!("projections check -p {id}{trust}")));
+        steps.push((
+            "Check without opening a browser while editing",
+            format!("projections check -p {id}{trust} --no-render"),
+        ));
+        steps.push((
+            "Check the working-tree renderer scenario while iterating on the renderer",
+            format!("projections check -p {id}{trust} --scenario working-tree"),
+        ));
+        steps.push(("Run the full check before committing", format!("projections check -p {id}{trust}")));
         steps.push((
             "Open it in the Projections viewer (in your agent's browser, or a standalone browser with --open)",
             format!("projections view show -p {id}{trust} --open"),
@@ -282,20 +289,27 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
         }
     }
     // Adding parts to an existing projection asks for those parts, not the projection.
-    let extended = id
-        .as_deref()
-        .filter(|id| report.updated.iter().any(|path| path.ends_with(&format!("/{id}.json"))));
+    let extended = id.as_deref().filter(|id| {
+        report
+            .updated
+            .iter()
+            .any(|path| path.ends_with(&format!("/{id}/{}", crate::layout::DEFINITION)) || path.ends_with(&format!("/{id}.json")))
+    });
     let prompt = match extended {
         Some(id) => scaffold::parts_prompt(id, report.renderer.as_deref(), args_comparator),
         None => {
             let definition = report.created.first().cloned().unwrap_or_default();
-            // The projection's own directory, when init created files in it.
-            let directory = definition.strip_suffix(".json").map(str::to_owned);
+            // The projection's own directory, when init created files in it other than the definition.
+            let directory = definition
+                .strip_suffix(&format!("/{}", crate::layout::DEFINITION))
+                .or_else(|| definition.strip_suffix(".json"))
+                .map(str::to_owned);
             let scaffold = directory.filter(|directory| {
                 report
                     .created
                     .iter()
                     .chain(&report.renderer)
+                    .filter(|path| **path != definition)
                     .any(|path| path.starts_with(&format!("{directory}/")) || path == directory)
             });
             scaffold::project_prompt(id.as_deref(), scaffold.as_deref(), &definition)

@@ -1,5 +1,15 @@
 import Type from 'typebox'
-import {domainSchemas, vocabularyNames, type Json} from '../constants.js'
+import {
+  domainSchemas,
+  maxEntities,
+  maxMissingInputs,
+  maxPathLength,
+  maxPointerLength,
+  maxRelationships,
+  maxVolatileDeclarations,
+  type Json,
+  vocabularyNames,
+} from '../constants.js'
 import {annotated, Closed, define, Dictionary, NonBlank} from './support.js'
 
 const document = 'extraction'
@@ -74,7 +84,7 @@ export const RelationshipSchema = define(
 
 const Pointer = Type.String({
   pattern: '^/data/([^~]|~[01])*$',
-  maxLength: 1024,
+  maxLength: maxPointerLength,
 })
 const Bound = Type.Number({minimum: 0})
 /**
@@ -165,21 +175,21 @@ export const ExtractionSchema = define(
         }),
       ),
       entities: Type.Array(EntitySchema, {
-        maxItems: 250_000,
+        maxItems: maxEntities,
         description:
           "The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at most 250,000.",
       }),
-      relationships: Type.Array(RelationshipSchema, {maxItems: 500_000}),
+      relationships: Type.Array(RelationshipSchema, {maxItems: maxRelationships}),
       volatile: Type.Optional(
         Type.Array(VolatileSchema, {
-          maxItems: 256,
+          maxItems: maxVolatileDeclarations,
           description:
             'Data that may vary between runs at the same revision, such as durations or measurements, and how much. Part of the digest.',
         }),
       ),
       missingInputs: Type.Optional(
-        Type.Array(NonBlank({maxLength: 1024}), {
-          maxItems: 256,
+        Type.Array(NonBlank({maxLength: maxPathLength}), {
+          maxItems: maxMissingInputs,
           uniqueItems: true,
           description:
             "Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest.",

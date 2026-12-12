@@ -1,22 +1,22 @@
 import {useEffect, useMemo, useState} from 'react'
+import {countText, entityKindLine, statusGlyphs, statusIcons, stepEmphasis, type StatusPart} from '@githubnext/projections-renderer-kit'
 import {
-  countText,
-  entityKindLine,
-  fieldLines,
-  statusGlyphs,
-  statusIcons,
-  stepEmphasis,
-  type StatusPart,
-} from '@githubnext/projections-renderer-kit'
-import {GraphCanvas, graphCanvasControls, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+  GraphCanvas,
+  graphCanvasControls,
+  KindNouns,
+  useKindNoun,
+  type GraphAnchor,
+  type RendererProps,
+} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
-import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import {dependencyView, type DependencyView, type FoldReach} from './model.js'
-import {isCollapseCard, isRootEntity, isTransitiveSummary, kindIcon, summaryOwner} from './kinds.js'
-import {declaredRangeKey, shownVersionOf, versionStatus} from './versions.js'
+import {isCollapseCard, isCompactSummary, isTransitiveSummary, kindIcon, summaryOwner} from './kinds.js'
+import {shownVersionOf, versionStatus} from './versions.js'
 import {foldedFramework} from './fold.js'
-import {rootChanges} from './project-data.js'
+import {namedGroups} from './groups.js'
+import {drawnNouns} from './drawn-nouns.js'
+import {packageFields} from './package-fields.js'
 import {packageLabelLines, reachNoteNameLimit} from '../constants.js'
 export {packageLabelLines} from '../constants.js'
 
@@ -55,11 +55,18 @@ export function DependencyGraph(props: RendererProps) {
   useEffect(() => declareControls(dependencyControls), [declareControls])
   const whole = props.scope?.all ?? model
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
+  // The summary card last activated: it keeps its place on screen while the packages it opens or folds move around it.
+  const [anchor, setAnchor] = useState<GraphAnchor>()
   const all = props.controls.transitive === true
   const paths = props.controls.paths === true ? 'all' : 'primary'
+  // The Changes scope's group cards count their members as the graph names them (`namedGroups`).
+  const named = useMemo(() => namedGroups(model, props.scope), [model, props.scope])
+  // A card counting cards of one kind, such as a fold of packages removed together, says them as the graph draws them.
+  const frameNoun = useKindNoun()
+  const nouns = useMemo(() => drawnNouns(whole, frameNoun), [whole, frameNoun])
   const view = useMemo(
-    () => dependencyView(model, schedule, all ? 'all' : expanded, paths, whole),
-    [model, schedule, all, expanded, paths, whole],
+    () => dependencyView(named, schedule, all ? 'all' : expanded, paths, whole),
+    [named, schedule, all, expanded, paths, whole],
   )
   const emphasis = useMemo(
     () => stepEmphasis(view.schedule, progress, highlighting, props.pane),
@@ -87,6 +94,7 @@ export function DependencyGraph(props: RendererProps) {
       return
     }
     const owner = summaryOwner(id)
+    setAnchor({from: id, to: id})
     if (!expanded.has(owner)) {
       setExpanded(new Set([...expanded, owner]))
       return
@@ -95,7 +103,7 @@ export function DependencyGraph(props: RendererProps) {
     rest.delete(owner)
     setExpanded(rest)
     // A selected package the collapse hides is no longer selected.
-    if (selectedId && !shows(dependencyView(model, schedule, rest, paths, whole), selectedId)) onSelect(null)
+    if (selectedId && !shows(dependencyView(named, schedule, rest, paths, whole), selectedId)) onSelect(null)
   }
   // A summary card names what it opens or closes: `Collapse 6 transitive packages of body-parser`.
   const syntheticAction = (entity: Entity) => {
@@ -139,61 +147,43 @@ export function DependencyGraph(props: RendererProps) {
     }
   }, [selectedId, view, locale])
   return (
-    <GraphCanvas
-      {...props}
-      model={view.model}
-      schedule={view.schedule}
-      selectedId={selectedId}
-      focusRequest={focusRequest}
-      aliases={aliases}
-      emphasis={emphasis}
-      onSelect={select}
-      orientation="horizontal"
-      detail={entity => (entity.kind === 'transitive' ? undefined : (shownVersionOf(entity) ?? foldedFramework(entity)))}
-      kindLine={kindLine}
-      icon={kindIcon}
-      focus={focus}
-      describeStatus={node => {
-        // A card holding folded changes says how many, in place of a status of its own.
-        const count = view.held.get(node.id)
-        if (count !== undefined) return heldStatus(count, locale)
-        return diff ? bumpStatus(node) : versionStatus(node)
-      }}
-      holdsChanges={id => view.held.has(id)}
-      changedFields={packageFields}
-      labelLines={packageLabelLines}
-      prose={entity => entity.kind === 'transitive'}
-      synthetic={id => id.startsWith('transitive')}
-      syntheticAction={syntheticAction}
-      source={model}
-    />
+    <KindNouns value={nouns}>
+      <GraphCanvas
+        {...props}
+        model={view.model}
+        schedule={view.schedule}
+        selectedId={selectedId}
+        focusRequest={focusRequest}
+        aliases={aliases}
+        emphasis={emphasis}
+        onSelect={select}
+        orientation="horizontal"
+        detail={entity => (entity.kind === 'transitive' ? undefined : (shownVersionOf(entity) ?? foldedFramework(entity)))}
+        kindLine={kindLine}
+        icon={kindIcon}
+        focus={focus}
+        describeStatus={node => {
+          // A card holding folded changes says how many, in place of a status of its own.
+          const count = view.held.get(node.id)
+          if (count !== undefined) return heldStatus(count, locale)
+          return diff ? bumpStatus(node) : versionStatus(node)
+        }}
+        holdsChanges={id => view.held.has(id)}
+        changedFields={packageFields}
+        labelLines={packageLabelLines}
+        prose={entity => entity.kind === 'transitive'}
+        compact={isCompactSummary}
+        anchor={anchor}
+        synthetic={id => id.startsWith('transitive')}
+        syntheticAction={syntheticAction}
+        source={model}
+      />
+    </KindNouns>
   )
 }
 
 /** A Git commit as Git abbreviates it, its first 12 hex digits: a whole object name is wider than a card. */
 /** A full Git commit as Git abbreviates it; any other value, or none, as it is. */
-function shortCommit(value: string | undefined): string | undefined {
-  if (value === undefined || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(value)) return value
-  return value.slice(0, 12)
-}
-
-/**
- * Diff mode: what changed in a package whose card shows no new version, such as a Git dependency's revision (abbreviated
- * as Git abbreviates it), on its card, and what changed about a workspace member or project itself (`rootChanges`). A version change is its card's detail (`1.8.1 → 1.9.1`), and the fields that follow
- * it (a resolved URL, an integrity hash) would only repeat it.
- */
-function packageFields(row: EntityChange<Entity>) {
-  // A workspace member or project says what changed about it itself (`rootChanges`).
-  const entity = row.after ?? row.before
-  if (entity && isRootEntity(entity)) return rootChanges(row)
-  if (shownVersionOf(row.before) !== shownVersionOf(row.after)) return undefined
-  return fieldLines(row, {exclude: ['version', declaredRangeKey]}).map(line => ({
-    ...line,
-    before: shortCommit(line.before),
-    after: shortCommit(line.after),
-  }))
-}
-
 function shows(view: DependencyView, id: string) {
   return view.model.entities.some(row => row.id === id) || view.model.relationships.some(row => row.id === id)
 }

@@ -5,8 +5,12 @@ icon: workflow
 
 # Projections GitHub Action
 
-`action.yml` at the repository root; these are its dependency-free Node scripts.
-Usage, inputs, permissions, trust and retention are in the
+The Action's commands are composite actions, in GitHub's pattern for a
+repository of several actions: the project command, `action.yml` at the
+repository root (`githubnext/projections@v0`), and the publish command,
+[`publish/action.yml`](../../../publish/README.md)
+(`githubnext/projections/publish@v0`). These are their dependency-free Node
+scripts. Usage, inputs, permissions, trust and retention are in the
 [setup guide](../../../docs/setup/ci.md); the artifact format is in the
 [contracts](../../../docs/contracts/saved-documents.md#ci-artifacts).
 
@@ -22,7 +26,9 @@ the job checked out (`GITHUB_SHA`: on a pull request, GitHub's merge commit), in
 place, uploads its extractions and summarizes them. It runs no Git command and
 looks up no other run, so its outcome depends only on that commit. Comparing is
 for consumers of the artifacts: `projections compare --ci`, the viewer, VS Code
-and hosted views.
+and hosted views. This is one of the repository's
+[invariants](../../../AGENTS.md#invariants), which `test/own-commit.test.mjs`
+guards.
 
 - `src/install.mjs`: Downloads `gh-projections-<os>-<arch>[.exe]` and its
   `.sha256` from the release (`gh release download`), checks the SHA-256, then
@@ -33,30 +39,44 @@ and hosted views.
 - `src/collect.mjs`: Reads the `pull_request` or `push` event and runs
   `show --all <commit> --json --in-place` on the checked-out commit
   (`GITHUB_SHA`, or a push's commit). `--trust` is passed only when
-  `trust: true`. It splits the batch into `projections/<id>.json` plus
-  `projections.artifact.json`. Failed projections become error annotations and
-  manifest entries with diagnostics; a projection whose build outputs the job
-  didn't produce (`BUILD_OUTPUTS_UNAVAILABLE`) becomes a warning and a
-  `not-produced` entry, which `fail-on-error` doesn't count. Each structural
-  rule violation becomes an annotation on the code the CLI located it at; with
-  `sarif: true` (and not from a fork's pull request), the CLI also writes the
-  verification as SARIF (`--sarif`), which the next step uploads to code
-  scanning with `github/codeql-action/upload-sarif` (category `projections`),
-  and the violations aren't annotated.
+  `trust: true`. It splits the batch into `projections/<id>.json` (and, for a
+  projection with structural rules, `verifications/<id>.json`) plus
+  `projections.artifact.json`, at the paths the artifact contract
+  (`artifact-contract.generated.mjs`, generated from
+  `packages/schemas/src/artifact.ts`) gives each role, and refuses to write two
+  documents at one path, or at paths that differ only in case. Before anything
+  is uploaded, it checks the artifact against the Action's own limits, which are
+  what the CLI imports, and, with `artifact-profile`, against a destination's,
+  failing the step with what exceeds which limit. Failed projections become
+  error annotations and manifest entries with diagnostics; a projection whose
+  build outputs the job didn't produce (`BUILD_OUTPUTS_UNAVAILABLE`) becomes a
+  warning and a `not-produced` entry, which `fail-on-error` doesn't count. Each
+  structural rule violation becomes an annotation on the code the CLI located it
+  at; with `sarif: true` (and not from a fork's pull request), the CLI also
+  writes the verification as SARIF (`--sarif`), which the next step uploads to
+  code scanning with `github/codeql-action/upload-sarif` (category
+  `projections`), and the violations aren't annotated.
 - `src/snapshot.mjs`: With `snapshots`, renders each listed projection from the
   collected documents with `projections snapshot --from` (no extractor runs
   again; no token in its environment): the projected commit's extractions, light
   and dark, into `<id>.<theme>.png` plus a `snapshots.json` index. Failures are
   warnings.
-- `src/publish.mjs`: Commits the snapshots through the Git database API (blobs,
-  tree, commit, ref; never forced, no credentials on disk): on a push to the
-  default branch with `snapshots-commit`, into `snapshots-path`, unless
-  unchanged or the branch moved on; on a pull request from this repository with
-  `snapshots-branch`, under `pull/<number>/` on that branch. Outputs the
-  commit-pinned image URLs. A read-only token produces a warning.
+- `src/publish.mjs`: The publish command. Checks each snapshot is the PNG its
+  `snapshots.json` lists, then commits them through the Git database API (blobs,
+  tree, commit, ref; never forced, no credentials on disk): a push to the
+  default branch's into `path` on that branch, unless unchanged or the branch
+  moved on, or on the dedicated `branch`; a pull request's under
+  `pull/<number>/` on `branch`, never from a fork's `pull_request` run. Outputs
+  the commit-pinned image URLs. A read-only token produces a warning. The
+  project command runs it too for its deprecated `snapshots-commit` and
+  `snapshots-branch` inputs, with their old behaviour, until they are removed.
+- `src/deprecations.mjs`: Warns about each deprecated input a workflow sets,
+  naming the command that replaces it with an example job.
 - `src/summary.mjs`: Writes the job summary from the collected documents alone
   (no token in its environment): what was projected, a table of results, why
-  each failed or wasn't produced, and how to compare the run's extractions
+  each failed or wasn't produced, the configuration files each extraction
+  recorded (such as an OpenRewrite recipe, whose changes a comparison
+  attributes), and how to compare the run's extractions
   (`projections compare --ci`) or open one (**Projections: Open Artifact…** in
   VS Code). Repository text is escaped and can't mention anyone; details that
   don't fit GitHub's limit are left out with a note. A hosted view is linked
@@ -92,8 +112,17 @@ outputs weren't produced), check with a stand-in CLI and a failing `git` and
 with the built CLI and the local Chrome, Chromium or Edge (skipped with a
 message when none is installed, except in CI), run `publish.mjs` against an
 in-memory stand-in for GitHub's Git database API, and run `install.mjs` with a
-fake `gh` to prove the checksum is enforced before the attestation. To run the
-Action itself in CI on a synthetic repository (with `build-from-source: true`),
+fake `gh` to prove the checksum is enforced before the attestation.
+`own-commit.test.mjs` fails when `action.yml` or a script it runs could check
+out, fetch, extract or compare a commit other than the one the job checked out,
+write anything but its own output, or use an action no one has reviewed; and
+when another command could check out, fetch or extract a commit.
+`commands.test.mjs` fails when an `action.yml` declares an input none of its
+steps reads (each declares only its own), or the project command's inputs that
+belong to another command aren't deprecated, naming it. To run the Action itself
+in CI on a synthetic repository (with `build-from-source: true`, on a depth-1
+checkout of one commit with no remote or refs, as `test/e2e/` does),
 `PROJECTIONS_TEST_EVENT_NAME`, `PROJECTIONS_TEST_EVENT_PATH`,
 `PROJECTIONS_TEST_REF` and `PROJECTIONS_TEST_SHA` replace the workflow's own
-event; they are for that test only.
+event, and `PROJECTIONS_TEST_API_URL` GitHub's API for publish
+(`test/fake-github.mjs`); they are for that test only.

@@ -1,4 +1,5 @@
 import {diffCardMetrics, wrapText} from '@githubnext/projections-renderer-kit'
+import {fitRounding, headerLift} from './constants.js'
 import {dependencyLines, facetLines} from './flow.js'
 import {
   diLineHeight,
@@ -22,14 +23,15 @@ import {
  * separators (the kit's `wrapText`), never inside a word.
  */
 
-const charsIn = (width: number, perChar: number) => Math.max(1, Math.floor(width / perChar + 1e-9))
+/** How many characters `perChar` wide fit in `width`, at least one. */
+export const charsIn = (width: number, perChar: number) => Math.max(1, Math.floor(width / perChar + fitRounding))
 
 /** The width of spans of text, in card units. */
-const spansWidth = (spans: readonly DiSpan[]) =>
+export const spansWidth = (spans: readonly DiSpan[]) =>
   spans.reduce((sum, span) => sum + span.text.length * (span.code ? monoAdvance : sansAdvance), 0)
 
 /** A value that changed, on one line: the old one struck through, an arrow, then the new one. */
-const inlineChange = (before: string, after: string, code: boolean): DiSpan[] => [
+export const inlineChange = (before: string, after: string, code: boolean): DiSpan[] => [
   {text: before, code, tone: 'was'},
   {text: ' → ', code: false, tone: 'arrow'},
   {text: after, code, tone: 'now'},
@@ -98,10 +100,10 @@ export function diCardText(input: DiCardTextInput): DiCardText {
     const values = wrapText(after, charsIn(lineRoom, code ? monoAdvance : sansAdvance))
     for (const text of values) push('lifetime', [{text, code}], 'start', next(), group('lifetime', values.length))
   }
-  const split = y + (labelBaseline - kindBaseline) / 2 - 3
+  const split = y + (labelBaseline - kindBaseline) / 2 - headerLift
   const registration = beside
     ? {x: diMetrics.width - registrationWidth(lifetimeWidth), y: 0, width: registrationWidth(lifetimeWidth), height: split}
-    : {x: 0, y: kindEnd + diLineHeight / 2 - 3, width: diMetrics.width, height: split - (kindEnd + diLineHeight / 2 - 3)}
+    : {x: 0, y: kindEnd + diLineHeight / 2 - headerLift, width: diMetrics.width, height: split - (kindEnd + diLineHeight / 2 - headerLift)}
 
   // The implementation, with the key or note at the right of its first line when it fits there.
   const chars = charsIn(lineRoom, monoAdvance)

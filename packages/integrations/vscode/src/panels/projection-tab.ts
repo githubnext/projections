@@ -441,11 +441,11 @@ export class ProjectionTab extends InspectorWebview {
       await this.pinTo({...this.model.identify(pair), pair})
     } else {
       const model = this.model
-      if (model.pair) model.setPair(swapped(model.pair))
+      if (model.pair) void model.setPair(swapped(model.pair))
     }
   }
 
-  /** What the agent's current view says of this tab (`currentViewText`), and its tools default to (`tabDefaults`). */
+  /** What the agent's current view says of this tab (`currentViewText`), and its tools default to (`tabView`). */
   viewFacts(inFront: boolean, {page: ask = true}: {page?: boolean} = {}): Promise<TabFacts> {
     return tabFacts(this, inFront, ask, () => [...ProjectionTab.tabs].filter(tab => tab !== this).map(tab => tab.title))
   }

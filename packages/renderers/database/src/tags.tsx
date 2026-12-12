@@ -17,7 +17,8 @@ import {StatusTab, ValueChange, type RendererProps, useSelectControl} from '@git
 import type {DatabaseTransition} from './transition.js'
 import type {FrameTag, SchemaFrame} from './frame.js'
 import {isOpenFold, useFoldAttributes} from './mass-folds.js'
-import {tagLimit, resizeHysteresis, tagValueLimit} from './constants.js'
+import {tagLimit, resizeHysteresis, tagValueLimit, renameFade} from './constants.js'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 export {tagLimit} from './constants.js'
 
 const unchanged = {status: 'unchanged'} as const
@@ -217,13 +218,13 @@ function TagPill({tag, slot, props, diff}: {tag: FrameTag; slot: TagSlot | undef
   const id = tag.change.id
   const emphasis = props.emphasis(tag.change)
   const renamed = tag.label.from !== tag.label.to
-  const shown = tag.label.mix < 0.5 ? tag.label.from : tag.label.to
+  const shown = showsAfter(tag.label.mix) ? tag.label.to : tag.label.from
   // In the diff a tag reads its After name; a former name is said in words.
   const former =
     diff && tag.change.before && tag.change.after && tag.change.before.label !== tag.change.after.label
       ? tag.change.before.label
       : undefined
-  const fade = renamed ? easeWithin(tag.label.mix, 0.1, 0.9) : 0
+  const fade = renamed ? easeWithin(tag.label.mix, ...renameFade) : 0
   // Placed by its offsets, not a transform: WebKit keeps a transformed slot's old place in the block's scrollable
   // overflow after the slots move (to a narrower width), so the block would still scroll to where it was.
   const geometry: CSSProperties = slot ? {left: slot.x, top: slot.y, width: slot.width} : {visibility: 'hidden'}

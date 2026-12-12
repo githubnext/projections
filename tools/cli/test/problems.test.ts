@@ -3,6 +3,7 @@ import test from 'node:test'
 import {normalizePath, parseConsidered, parseFormatCheck, parseProblems, parseStalePages, tail} from '../src/lib/problems.ts'
 import {counts} from '../src/commands/work/test.ts'
 import {compareVersions, satisfies} from '../src/lib/versions.ts'
+import {isString, parseJson, present, recordOf, shape} from '../src/lib/guards.ts'
 
 const root = '/repo'
 
@@ -173,13 +174,17 @@ test('npm run check and tools check run the same gates: each step of the check s
   const path = await import('node:path')
   const {gates} = await import('../src/lib/gates.ts')
   const {workspaceRoot} = await import('../src/lib/repo.ts')
-  const {scripts} = JSON.parse(readFileSync(path.join(workspaceRoot, 'package.json'), 'utf8')) as {scripts: Record<string, string>}
+  const {scripts} = parseJson(
+    readFileSync(path.join(workspaceRoot, 'package.json'), 'utf8'),
+    shape({scripts: recordOf(isString)}),
+    'package.json',
+  )
   const split = (script: string): string[] =>
     script
       .split('&&')
       .map(step => step.trim().replace(/^npm (?:run )?/u, ''))
-      .flatMap(step => (step === 'check:no-test' ? split(scripts[step]!) : [step]))
-  const steps = split(scripts.check!)
+      .flatMap(step => (step === 'check:no-test' ? split(present(scripts[step], 'The check:no-test script')) : [step]))
+  const steps = split(present(scripts.check, 'The check script'))
   // `npm test` runs the unit suites, which `tools test` covers rather than `tools check`.
   const gateOf = (step: string) => (step === 'test' ? undefined : step.replace(/^check:/u, '').replace(/^format:check$/u, 'format'))
   const names = new Set(gates.map(gate => gate.name))

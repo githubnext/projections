@@ -230,6 +230,26 @@ test('parseHostMessage validates structure and envelope', () => {
     parseHostMessage(envelope({...init, projection: {...init.projection, kinds: 'red'}}), channel).projection,
     init.projection,
   )
+  // The definition's noun (`presentation.noun`) passes when both its words do, and is dropped otherwise.
+  const noun = {singular: 'workflow', plural: 'workflows'}
+  assert.deepEqual(parseHostMessage(envelope({...init, projection: {...init.projection, noun}}), channel).projection, {
+    ...init.projection,
+    noun,
+  })
+  // Its limit is in characters, as the definition schema's: 64 astral characters are 128 UTF-16 units.
+  const astral = {singular: '𝒲'.repeat(64), plural: '𝒲'.repeat(64)}
+  assert.deepEqual(parseHostMessage(envelope({...init, projection: {...init.projection, noun: astral}}), channel).projection.noun, astral)
+  for (const malformed of [
+    {singular: 'workflow'},
+    {singular: ' ', plural: 'workflows'},
+    'workflow',
+    {singular: 'w'.repeat(65), plural: 'w'},
+  ]) {
+    assert.deepEqual(
+      parseHostMessage(envelope({...init, projection: {...init.projection, noun: malformed}}), channel).projection,
+      init.projection,
+    )
+  }
 
   // A focus for the opening view: changes or everything, one item, fitted whatever its text size.
   const focused = {...init, focus: {on: 'changes', id: 'service:api', fit: true}}

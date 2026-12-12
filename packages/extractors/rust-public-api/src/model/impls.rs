@@ -23,9 +23,10 @@ const AUTO_TRAITS: [&str; 5] = ["Send", "Sync", "Unpin", "UnwindSafe", "RefUnwin
 /// Compiler-internal marker traits that derives implement.
 const INTERNAL_TRAITS: [&str; 3] = ["StructuralPartialEq", "Freeze", "UnsafeUnpin"];
 
-/// The standard library's fundamental types: rustdoc lists an implementation for
-/// `Box<T>` or `Pin<T>` under `T`, as it lists one for `&T`.
-const FUNDAMENTAL_TYPES: [&str; 2] = ["Box", "Pin"];
+/// The standard library's fundamental types, by the paths that define them:
+/// rustdoc lists an implementation for `Box<T>` or `Pin<T>` under `T`, as it
+/// lists one for `&T`. Another crate's `Box` is an ordinary type.
+const FUNDAMENTAL_TYPES: [[&str; 3]; 2] = [["alloc", "boxed", "Box"], ["core", "pin", "Pin"]];
 
 impl Builder<'_> {
     /// Inherent methods and associated constants, and trait implementations, of
@@ -83,9 +84,8 @@ impl Builder<'_> {
         if let Some(item) = self.item(&id).filter(|item| item["crate_id"] == 0) {
             return matches!(inner(item), Some(("struct" | "enum" | "union", _))).then_some(id);
         }
-        let name = path(resolved, self);
-        let wrapper = name.split('<').next().unwrap_or_default();
-        if !fundamental || !FUNDAMENTAL_TYPES.contains(&wrapper) {
+        let defined = self.paths().and_then(|paths| paths.get(&id)).map(|known| &known["path"]);
+        if !fundamental || !defined.is_some_and(|defined| FUNDAMENTAL_TYPES.iter().any(|path| defined == &json!(path))) {
             return None;
         }
         let wrapped = resolved["args"]["angle_bracketed"]["args"]
@@ -213,8 +213,8 @@ mod tests {
             0,
             vec![
                 module(0, "routes", true, &[1, 2]),
-                structure(1, "Router", &[4, 45, 48, 52, 59, 61]),
-                structure(2, "Nested", &[45, 61]),
+                structure(1, "Router", &[4, 45, 48, 52, 59, 61, 62]),
+                structure(2, "Nested", &[45, 61, 62]),
                 implementation(4, path("Send", 5, Value::Null), router.clone(), true),
                 // `impl<S> From<Router<S>> for Nested<S>`: `Nested`'s, not `Router`'s.
                 implementation(45, from_router.clone(), nested.clone(), false),
@@ -235,6 +235,14 @@ mod tests {
                     json!({"resolved_path": path("Box", 70, argument(&router))}),
                     false,
                 ),
+                // For a dependency's own `Box<Router<S>>`, an ordinary foreign type: `Nested`'s, the type its
+                // trait names.
+                implementation(
+                    62,
+                    path("Mount", 50, argument(&nested)),
+                    json!({"resolved_path": path("Box", 71, argument(&router))}),
+                    false,
+                ),
             ],
             json!({
                 "0": {"crate_id": 0, "path": ["routes"], "kind": "module"},
@@ -245,9 +253,10 @@ mod tests {
                 "50": {"crate_id": 0, "path": ["routes", "Mount"], "kind": "trait"},
                 "53": {"crate_id": 2, "path": ["alloc", "string", "String"], "kind": "struct"},
                 "58": {"crate_id": 1, "path": ["core", "iter", "traits", "collect", "IntoIterator"], "kind": "trait"},
-                "70": {"crate_id": 2, "path": ["alloc", "boxed", "Box"], "kind": "struct"}
+                "70": {"crate_id": 2, "path": ["alloc", "boxed", "Box"], "kind": "struct"},
+                "71": {"crate_id": 3, "path": ["widgets", "Box"], "kind": "struct"}
             }),
-            json!({"1": {"name": "core"}, "2": {"name": "alloc"}}),
+            json!({"1": {"name": "core"}, "2": {"name": "alloc"}, "3": {"name": "widgets"}}),
         );
         let extraction = api(&document, &[], ".").unwrap();
         let implementations: Vec<(&str, &str, &str)> = extraction["entities"]
@@ -267,6 +276,11 @@ mod tests {
                     "rust:routes::Nested: From<Router<S>>",
                     "impl From<Router<S>>",
                     "impl<S> From<Router<S>> for Nested<S>"
+                ),
+                (
+                    "rust:routes::Nested: Mount<Nested<S>> for Box<Router<S>>",
+                    "impl Mount<Nested<S>> for Box<Router<S>>",
+                    "impl<S> Mount<Nested<S>> for Box<Router<S>>"
                 ),
                 (
                     "rust:routes::Router: From<Router<S>> for String",

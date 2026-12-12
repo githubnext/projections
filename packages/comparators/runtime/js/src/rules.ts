@@ -10,6 +10,7 @@ import {ComparatorRuntimeError, PAGE_BYTES, RULES_INSPECT_EXPORT, abortable, can
 import {encodeInput} from './input.js'
 import {inspectModule} from './module-check/inspect.js'
 import type {ExecuteRequest} from './execute.js'
+import {checkCacheCapacity, hexRadix, maxScaledInputBytes, maxScaledOutputBytes, memoryPerInputByte} from './constants.js'
 
 /** Whether a path names a comparator file: `comparator.yaml` (a projection folder's), or `<name>.comparator.yaml`; or `.yml`. */
 export function isComparatorFile(path: string): boolean {
@@ -55,7 +56,7 @@ export class RulesError extends ComparatorRuntimeError {
   }
 }
 
-const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map(byte => byte.toString(hexRadix).padStart(2, '0')).join('')
 
 async function sha256(bytes: Uint8Array): Promise<string> {
   return `sha256:${hex(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>))}`
@@ -127,19 +128,8 @@ export function inspectRequest(
   return {module: interpreter.module, input: new Uint8Array(rules), entry: RULES_INSPECT_EXPORT, maxMemoryPages, maxOutputBytes}
 }
 
-/**
- * The largest input a comparison grows its bounds for, as the Rust runtime's `Limits::for_input` does: two
- * extractions at the Engine's 128 MiB ceiling, and 64 MiB more.
- */
-const maxScaledInputBytes = 320 * 1024 * 1024
-/** The largest output a grown comparison may return. */
-const maxScaledOutputBytes = 256 * 1024 * 1024
-
-/**
- * Linear memory a comparison gets per byte of input, as the Rust runtime's `MEMORY_PER_INPUT_BYTE`: a comparator holds
- * an extraction's parsed JSON and its typed model, so it peaks at up to about 15 times its input.
- */
-export const MEMORY_PER_INPUT_BYTE = 24
+/** Linear memory a comparison gets per byte of input, as the Rust runtime's `MEMORY_PER_INPUT_BYTE` (see `constants.ts`). */
+export const MEMORY_PER_INPUT_BYTE = memoryPerInputByte
 
 /**
  * The memory pages for an input of `bytes`, as the Rust runtime's `Limits::memory_for_input`: `MEMORY_PER_INPUT_BYTE`
@@ -244,7 +234,7 @@ export interface RulesRuntime {
  */
 export function cachedChecks(
   check: (rules: Uint8Array, options?: RulesCallOptions) => Promise<CheckedRules>,
-  capacity = 64,
+  capacity = checkCacheCapacity,
 ): (rules: Uint8Array, options?: RulesCallOptions) => Promise<CheckedRules> {
   const cache = new Map<string, Promise<CheckedRules>>()
   const succeeded = new WeakSet<Promise<CheckedRules>>()

@@ -9,9 +9,13 @@ use std::collections::BTreeMap;
 pub(crate) const SENSITIVE: &str = "(sensitive value)";
 
 /// A body's arguments, one line each, keyed by their path: nested blocks by
-/// type and labels (`dynamic.ingress.content.from_port`), numbered when a type
-/// repeats (`statement[1].actions`). Strings written out in full under a
-/// secret-sounding name (`password`, `token`, …) read `(sensitive value)`.
+/// type and labels, always numbered by their position among the blocks of that
+/// type and labels (`ingress[0].from_port`, `dynamic.ingress[0].content[0].from_port`),
+/// lone or not, so adding a block after the last one leaves the others' keys
+/// alone. Inserting one before, removing one from the middle or reordering them
+/// shifts the later ones' numbers, since nothing else names a block. Strings
+/// written out in full under a secret-sounding name (`password`, `token`, …)
+/// read `(sensitive value)`.
 pub(crate) fn values(body: &Body, prefix: &str, out: &mut BTreeMap<String, String>) {
     let key = |block: &Block| {
         std::iter::once(block.ident.as_str())
@@ -19,12 +23,6 @@ pub(crate) fn values(body: &Body, prefix: &str, out: &mut BTreeMap<String, Strin
             .collect::<Vec<_>>()
             .join(".")
     };
-    let mut repeats: BTreeMap<String, usize> = BTreeMap::new();
-    for structure in body.iter() {
-        if let Structure::Block(block) = structure {
-            *repeats.entry(key(block)).or_default() += 1;
-        }
-    }
     let mut seen: BTreeMap<String, usize> = BTreeMap::new();
     for structure in body.iter() {
         match structure {
@@ -35,11 +33,7 @@ pub(crate) fn values(body: &Body, prefix: &str, out: &mut BTreeMap<String, Strin
             Structure::Block(block) => {
                 let base = key(block);
                 let index = seen.entry(base.clone()).or_default();
-                let path = if repeats[&base] > 1 {
-                    format!("{prefix}{base}[{index}]")
-                } else {
-                    format!("{prefix}{base}")
-                };
+                let path = format!("{prefix}{base}[{index}]");
                 *index += 1;
                 if block.body.is_empty() {
                     out.insert(path, "{}".into());

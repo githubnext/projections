@@ -57,8 +57,13 @@ No input needs `--trust`.
   `type` and `provider` (the `required_providers` source, or Terraform's default
   `hashicorp/<name>`). Every declaration carries `values`: its arguments and
   nested blocks' arguments as written, one canonical line each
-  (`ingress[0].from_port`, `dynamic.route.content.nat_gateway_id`), so a change
-  to the code shows which argument changed. Evidence gives the file and line.
+  (`ingress[0].from_port`, `dynamic.route[0].content[0].nat_gateway_id`), so a
+  change to the code shows which argument changed. Each nested block is numbered
+  by its position among the blocks of its type and labels, from `[0]` even when
+  it's the only one, so adding one after the others leaves their keys alone;
+  inserting one before them, removing one from the middle or reordering them
+  shifts the later ones' numbers, and a comparison shows those blocks as
+  modified. Evidence gives the file and line.
 
 - **Relationships:** `references` from a declaration to each declaration its
   expressions name (`var.*`, `local.*`, `module.<name>`, `data.*` and resource

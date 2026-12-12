@@ -5,6 +5,7 @@ import {decodeResponse} from './decoding.js'
 import {encode} from './encoding.js'
 import {engine} from './engine.js'
 import {EngineTransportError} from './transport.js'
+import {defaultTimeoutMs, maxTimeoutMs} from './constants.js'
 
 export {EngineError, EngineTransportError, limits} from './transport.js'
 
@@ -57,9 +58,9 @@ interface Pending {
  * ```
  */
 export async function createWorkerEngine(options: WorkerEngineOptions = {}): Promise<WorkerEngine> {
-  const timeoutMs = options.timeoutMs ?? 30_000
-  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 300_000) {
-    throw new RangeError('timeoutMs must be between 1 and 300000')
+  const timeoutMs = options.timeoutMs ?? defaultTimeoutMs
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > maxTimeoutMs) {
+    throw new RangeError(`timeoutMs must be between 1 and ${maxTimeoutMs}`)
   }
   const worker = new Worker(options.workerUrl ?? new URL('./worker-entry.js', import.meta.url), {type: 'module'})
   const pending = new Map<number, Pending>()

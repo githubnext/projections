@@ -11,6 +11,9 @@ use projections_cli::{
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+#[path = "../src/test_support.rs"]
+mod test_support;
+
 fn git(root: &Path, arguments: &[&str]) {
     let output = Command::new("git")
         .args(["--no-pager", "-c", "core.hooksPath=/dev/null"])
@@ -832,4 +835,104 @@ fn canvas_install_writes_the_copilot_extension_once() {
     assert!(install(&["--force"]).status.success());
     assert_eq!(fs::read_to_string(&file).unwrap(), source);
     let _ = fs::remove_dir_all(&root);
+}
+
+/// `GET /api/definitions` decides each custom renderer's trust from its definition alone, so the Git processes it
+/// runs don't grow with the custom renderers it lists (#928). It used to compare each bundle with the one at the merge
+/// base with the default branch, dozens of Git processes per definition.
+#[test]
+#[cfg(unix)]
+fn listing_definitions_runs_no_git_per_custom_renderer() {
+    use std::io::{BufRead, BufReader, Write};
+    let real = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+        .map(|directory| directory.join("git"))
+        .find(|file| file.is_file())
+        .unwrap()
+        .canonicalize()
+        .unwrap();
+    let git_processes = |renderers: usize| -> usize {
+        let root = std::env::current_dir()
+            .unwrap()
+            .join("target")
+            .join(format!("definitions-git-test-{}", Uuid::new_v4()));
+        let repo = root.join("repo");
+        assets(&root.join("assets"));
+        fs::create_dir_all(repo.join(".projections")).unwrap();
+        for index in 0..renderers {
+            let bundle = repo.join(format!("ui{index}"));
+            fs::create_dir_all(&bundle).unwrap();
+            fs::write(
+                bundle.join("renderer.json"),
+                r#"{"format":"projections.renderer","version":0,"name":"cards","title":"Cards","handles":[]}"#,
+            )
+            .unwrap();
+            fs::write(bundle.join("index.html"), format!("<!doctype html><p>{index}</p>")).unwrap();
+            fs::write(
+                repo.join(format!(".projections/custom{index}.json")),
+                json!({"id": format!("custom{index}"), "extractor": "repository-map", "renderer": {"bundle": format!("ui{index}")}})
+                    .to_string(),
+            )
+            .unwrap();
+        }
+        git(&repo, &["init", "--quiet", "--initial-branch=main"]);
+        git(&repo, &["add", "."]);
+        git(&repo, &["commit", "--quiet", "-m", "Start"]);
+        // The default branch holds these very bundles, which the comparison used to look for.
+        git(&repo, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+        git(&repo, &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
+        let tools = root.join("tools");
+        let log = root.join("git.log");
+        fs::create_dir_all(&tools).unwrap();
+        test_support::write_executable(
+            &tools.join("git"),
+            &format!("#!/bin/sh\necho >> '{}'\nexec '{}' \"$@\"\n", log.display(), real.display()),
+        );
+        let path = std::env::join_paths(std::iter::once(tools).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
+        let mut child = Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(["serve", "--stdio", "-C"])
+            .arg(&repo)
+            .env("PATH", path)
+            .env("PROJECTIONS_CACHE_DIR", root.join("cache"))
+            .env("PROJECTIONS_INSPECTOR_ASSETS", root.join("assets"))
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut input = child.stdin.take().unwrap();
+        let mut output = BufReader::new(child.stdout.take().unwrap());
+        let mut call = |id: u64, method: &str, params: Value| -> Value {
+            writeln!(input, "{}", json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})).unwrap();
+            input.flush().unwrap();
+            loop {
+                let mut line = String::new();
+                assert!(output.read_line(&mut line).unwrap() > 0, "the backend exited");
+                let message: Value = serde_json::from_str(&line).unwrap();
+                if message["id"] == id {
+                    return message["result"].clone();
+                }
+            }
+        };
+        let logged = || fs::read_to_string(&log).map_or(0, |text| text.lines().count());
+        call(1, "initialize", json!({}));
+        // Startup may still be running Git of its own: the fewest of a few reads is the request's own.
+        let fewest = (2..5)
+            .map(|id| {
+                let before = logged();
+                let response = call(id, "request", json!({"method": "GET", "path": "/api/definitions?ref=working-tree"}));
+                assert_eq!(response["status"], 200, "{response}");
+                let policies = response["body"]["policies"].as_array().unwrap();
+                assert_eq!(policies.len(), renderers, "{response}");
+                assert!(policies.iter().all(|policy| policy["rendererRequiresTrust"] == true), "{response}");
+                logged() - before
+            })
+            .min()
+            .unwrap();
+        drop(input);
+        child.wait().unwrap();
+        let _ = fs::remove_dir_all(&root);
+        fewest
+    };
+    let (one, six) = (git_processes(1), git_processes(6));
+    assert!(six <= one + 2, "{one} Git processes listing one custom renderer, {six} listing six");
 }

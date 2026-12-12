@@ -82,7 +82,10 @@ export function schemaUrl(name: string, version = 0): string {
   return `${schemaBaseUrl}${name}/v${version}.json`
 }
 
-/** The longest repository path or glob a definition or a saved document names, in characters. */
+/**
+ * The longest path or glob a document names, in characters: a definition's, an environment's, a scenarios file's or a
+ * saved document's.
+ */
 export const maxPathLength = 1024
 /** The most globs a definition's `configuration` lists. */
 export const maxConfigurationGlobs = 32
@@ -99,6 +102,128 @@ export const maxReleaseLength = 100
 export const attributionParts = ['configuration', 'identity', 'release'] as const
 /** A comparison's two sides. */
 export const comparisonSides = ['before', 'after'] as const
+
+// The bounds the TypeBox schemas, and so the published JSON Schemas, put on documents. Those marked as the engine's
+// mirror a Rust constant, so a document the schema accepts isn't then rejected for its size.
+
+/** A percentage: its bound in coverage reports and coverage gates. */
+export const fullPercent = 100
+/**
+ * The longest `execution.timeoutMs` a definition, or `timeoutMs` a prepare step, may set, in milliseconds: an hour,
+ * enough for a toolchain's cold first run.
+ */
+export const maxTimeoutMs = 3_600_000
+
+// Bookmarks, scenarios and renderer manifests
+
+/** The longest Git revision a bookmark names (a commit, branch or tag), in characters. */
+export const maxRevisionLength = 1024
+/** The longest title a bookmark or scenario has, in characters: a sentence or two, never a document. */
+export const maxTitleLength = 1000
+/**
+ * The longest name a host shows in its menus and messages, in characters: a renderer's title, and in a CI artifact a
+ * projection's title and the action that produced it.
+ */
+export const maxDisplayNameLength = 200
+/** The most bookmarks a repository's `.projections-bookmarks.json` holds. */
+export const maxBookmarks = 100
+/** The longest scenario description, in characters. */
+export const maxDescriptionLength = 4096
+/** The most scenarios one scenarios file holds. */
+export const maxScenarios = 1000
+/** The most definition renderer names one renderer bundle handles (`handles`). */
+export const maxRendererHandles = 100
+/** The most domain schema and vocabulary pairs one renderer bundle accepts (`accepts`). */
+export const maxRendererAccepts = 32
+
+// Definitions
+
+/** The most `sources` a command extractor lists. */
+export const maxSources = 256
+/** The most arguments a command extractor's `command` has, the program included. */
+export const maxCommandArguments = 256
+/** The most built-in extractions a command extractor builds on (`upstream`). */
+export const maxUpstreamExtractions = 8
+/** The longest noun a kind's presentation gives it for the summary bar, in characters. */
+export const maxKindNounLength = 64
+/** The most kinds a definition's `presentation.kinds` presents. */
+export const maxKinds = 64
+/** The longest kind a definition's `presentation.kinds` names, in characters. */
+export const maxKindLength = 256
+/** The shortest playback `presentation.durationMs` may set, in milliseconds: half a second. */
+export const minDurationMs = 500
+/** The longest playback `presentation.durationMs` may set, in milliseconds: two minutes. */
+export const maxDurationMs = 120_000
+/** The most renderer controls a definition's `presentation.rendererOptions` sets. */
+export const maxRendererOptions = 32
+/** The most data attributes `presentation.versionAttributes` names. */
+export const maxVersionAttributes = 16
+/** The longest data attribute `presentation.versionAttributes` names, in characters. */
+export const maxAttributeNameLength = 64
+/** The most entries an extractor's `execution.scope` lists. */
+export const maxScopeEntries = 100
+/** The most globs an extractor's `execution.buildOutputs` lists. */
+export const maxBuildOutputGlobs = 50
+/**
+ * The most prepare step IDs an extractor's `execution.prepare` names, and a saved extraction's
+ * `provenance.environment.prepared` records.
+ */
+export const maxPrepareStepIds = 50
+/** The most globs a definition's `relevance` lists. */
+export const maxRelevanceGlobs = 100
+
+// Environments
+
+/** The most arguments a prepare step's `run` or a toolchain command has, the program included. */
+export const maxStepArguments = 100
+/** The most globs a prepare step's `key` lists. */
+export const maxKeyGlobs = 50
+/** The most prepare steps an environment file declares. */
+export const maxPrepareSteps = 20
+/** The most toolchain commands an environment file lists. */
+export const maxToolchainCommands = 10
+
+// Extractions and comparisons
+
+/** The most entities an extraction holds, and the highest `execution.maxEntities`: the engine's `MAX_ENTITIES`. */
+export const maxEntities = 250_000
+/** The most relationships an extraction holds: the engine's `MAX_RELATIONSHIPS`. */
+export const maxRelationships = 500_000
+/** The most an extractor may write to stdout, and the highest `execution.maxOutputBytes`: the engine's `MAX_EXTRACTION_BYTES`, 128 MiB. */
+export const maxExtractionBytes = 128 * 1024 * 1024
+/** The most `volatile` declarations an extraction makes: the engine's `MAX_DECLARATIONS`. */
+export const maxVolatileDeclarations = 256
+/** The longest JSON Pointer a `volatile` declaration names, in characters, as the engine's `MAX_POINTER_BYTES` bounds its bytes. */
+export const maxPointerLength = 1024
+/** The most `missingInputs` an extraction lists: the engine's `MAX_MISSING_INPUTS`. */
+export const maxMissingInputs = 256
+/** The most item IDs one side of a change names. */
+export const maxChangeIds = 60_000
+/** The most volatile values a change lists as differing (`varied`). */
+export const maxVariedValues = 60_000
+/** The most context IDs a change lists: the engine's `MAX_CONTEXT`. */
+export const maxContextIds = 1_000
+/** The most changes a comparison lists, and so the most a step or a comparison's steps hold. */
+export const maxComparisonChanges = 120_000
+
+// Saved documents and CI artifacts
+
+/** The longest notice or diagnostic message, in characters. */
+export const maxMessageLength = 4096
+/** The most build output files a saved extraction or an extractor request lists. */
+export const maxBuildOutputFiles = 10_000
+/** The most notices a comparison or an artifact's projection carries. */
+export const maxNotices = 20
+/** The most diagnostics an artifact's projection carries. */
+export const maxDiagnostics = 20
+/** The longest diagnostic code in a CI artifact, in characters. */
+export const maxDiagnosticCodeLength = 100
+/** The longest diagnostic path (a JSON Pointer) in a CI artifact, in characters. */
+export const maxDiagnosticPathLength = 1024
+/** The longest CLI version a CI artifact names as its producer, in characters. */
+export const maxProducerLength = 100
+/** The longest GitHub owner or repository name, in characters: GitHub allows repository names of up to 100. */
+export const maxGitHubNameLength = 100
 
 // CI artifacts (src/artifact.ts). Each profile's limits are named here; `artifactProfiles` assembles them.
 

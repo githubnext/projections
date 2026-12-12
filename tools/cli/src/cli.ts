@@ -26,6 +26,7 @@ import {exitCodes, guard, next, progress, settle} from './outcome.ts'
 import {ciCommands} from './ci.ts'
 import {releaseCommands} from './release.ts'
 import {setupCommands} from './setup.ts'
+import {buildProblemLimit, docsReadMaxLines, docsSearchResults, gateProblemLimit, testFailureLimit} from './constants.ts'
 
 const root = process.env.TOOLS_ROOT ?? workspaceRoot
 const {version} = JSON.parse(readFileSync(join(import.meta.dirname, '../package.json'), 'utf8')) as {version: string}
@@ -136,7 +137,7 @@ const docs = Cli.create('docs', {description: 'Search and read the repository’
 docs.command('search', {
   description: 'Rank Markdown files by the query words (titles, headings, descriptions and text)',
   args: z.object({query: z.string().describe('Words to look for')}),
-  options: z.object({limit: z.number().default(8).describe('Most results')}),
+  options: z.object({limit: z.number().default(docsSearchResults).describe('Most results')}),
   examples: [{args: {query: 'comparator tests'}, description: 'Where comparator tests are described'}],
   output: z.object({
     query: z.string(),
@@ -150,7 +151,7 @@ docs.command('read', {
   args: z.object({target: z.string().describe('A path (or unique suffix) or a title')}),
   options: z.object({
     section: z.string().optional().describe('Only the section under this heading'),
-    maxLines: z.number().default(200).describe('Most lines to print; the rest is summarised by its headings'),
+    maxLines: z.number().default(docsReadMaxLines).describe('Most lines to print; the rest is summarised by its headings'),
   }),
   examples: [
     {args: {target: 'CONTRIBUTING.md'}, options: {section: 'Invariants'}, description: 'One section'},
@@ -217,7 +218,7 @@ cli.command('check', {
     since,
     only: z.array(z.string()).optional().describe(`Only these gates (repeat or comma-separate): ${gateNames}`),
     clippy: z.boolean().default(false).describe('Also run clippy'),
-    limit: z.number().default(5).describe('Most problems listed per gate'),
+    limit: z.number().default(gateProblemLimit).describe('Most problems listed per gate'),
   }),
   examples: [
     {options: {fast: true}, description: 'First: the cheap gates over what changed'},
@@ -253,7 +254,7 @@ cli.command('build', {
     since,
     force: z.boolean().default(false).describe('Rebuild every dependency, current or not'),
     dryRun: z.boolean().default(false).describe('List what would be built, and why, without building'),
-    limit: z.number().default(8).describe('Most problems listed for a failed build'),
+    limit: z.number().default(buildProblemLimit).describe('Most problems listed for a failed build'),
   }),
   examples: [
     {args: {target: 'packages/renderers/graph'}, description: 'A renderer and what it needs'},
@@ -309,7 +310,7 @@ cli.command('test', {
       .describe(
         "Only tests whose name matches (node's --test-name-pattern, cargo test's filter, Playwright's --grep); needs a target or --affected",
       ),
-    limit: z.number().default(8).describe('Most failures listed per run'),
+    limit: z.number().default(testFailureLimit).describe('Most failures listed per run'),
     coverage: z.boolean().default(false).describe("Node tests' line, branch and function coverage into coverage/ (no target: renderers)"),
   }),
   examples: [

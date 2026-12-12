@@ -236,23 +236,17 @@ trust.**
   trust.
 - A **comparator** never needs trust, because comparator files are declarative
   data executed inside a sandboxed interpreter.
-- A **custom renderer** bundle is repository code, so it requires trust
-  (`rendererRequiresTrust`) regardless of which revision supplies it—the working
-  tree, `HEAD`, a base, or a head. There is one exception: if a bundle's
-  `index.html` and `renderer.json` bytes match the bundle declared by the same
-  projection at the revision's merge base with the repository's default branch
-  (`refs/remotes/origin/HEAD`, or `HEAD`'s merge base for the working tree), it
-  runs without extra trust. That bundle was already merged by the repository's
-  maintainers, and everything it receives comes from the same repository. If a
-  checkout lacks `refs/remotes/origin/HEAD` (you can set it with
-  `git remote set-head origin --auto`), the exception does not apply. Checking
-  out a pull request does not change the default branch, so any renderer added
-  or modified by a pull request still requires trust. Every host enforces this
-  rule: the Inspector and viewer, VS Code (where a trusted workspace passes
-  `--trust`), `show`/`compare --png`, the `screenshot` tool, and `check`'s
-  renderer checks. Because a renderer development server serves live package
-  sources rather than the compared bundle, the Inspector only connects to one
-  with `--trust`. Bundles referenced by a scenarios document follow
+- A **custom renderer** bundle is repository code, so it always requires trust
+  (`rendererRequiresTrust`), whichever revision supplies it—the working tree,
+  `HEAD`, a base, a head, or the default branch—just like an extractor that runs
+  repository code. One grant (`--trust`) covers a projection's extractor and
+  renderer. Without trust, the host draws with the built-in renderer for the
+  extraction's schema and says why. Every host enforces this rule: the Inspector
+  and viewer, VS Code (where a trusted workspace passes `--trust`),
+  `show`/`compare --png`, the `screenshot` tool, and `check`'s renderer checks.
+  Because a renderer development server serves live package sources rather than
+  the committed bundle, the Inspector only connects to one with `--trust`.
+  Bundles referenced by a scenarios document follow
   [the scenarios rule](contracts/scenarios.md).
 
 Renderer iframes run with `sandbox="allow-scripts"` and a content security

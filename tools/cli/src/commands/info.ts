@@ -9,6 +9,7 @@ import {clip, describe, firstParagraph, listItems, section} from '../lib/markdow
 import {findUnit, loadUnits, ownerOf, type Unit} from '../lib/packages.ts'
 import {readText, relativeTo} from '../lib/repo.ts'
 import {toolchains} from '../lib/toolchains.ts'
+import {areaDescriptionLength, contextCommitLength, contextPackagesListed, purposeLength, relatedTestsListed} from '../constants.ts'
 
 /** Where the repository's invariants live: a section of a contributor document, never this CLI. */
 export const INVARIANTS = {file: 'CONTRIBUTING.md', heading: 'Invariants'}
@@ -36,7 +37,7 @@ export function areas(root: string, units: readonly Unit[]): Area[] {
     const own = existsSync(join(root, path, 'README.md')) ? describe(readText(root, `${path}/README.md`)).description : undefined
     const fallback = members.length === 1 ? members[0]?.description : undefined
     const list = members.map(member => member.path.slice(path.length + 1) || member.path)
-    return {path, packages: members.length, description: clip(own ?? fallback ?? list.join(', '), 140)}
+    return {path, packages: members.length, description: clip(own ?? fallback ?? list.join(', '), areaDescriptionLength)}
   })
 }
 
@@ -56,7 +57,7 @@ export function contextReport(root: string) {
     `${TOOLS} docs search <words>`,
   ]
   return {
-    purpose: clip(firstParagraph(readText(root, 'README.md') ?? '') ?? '(README.md has no first paragraph)', 400),
+    purpose: clip(firstParagraph(readText(root, 'README.md') ?? '') ?? '(README.md has no first paragraph)', purposeLength),
     areas: areas(root, units),
     toolchains: tools.map(tool => ({
       name: tool.name,
@@ -69,11 +70,11 @@ export function contextReport(root: string) {
       head: git.head ?? 'unknown',
       dirty: git.dirty,
       untracked: git.untracked,
-      base: base ? `${base.ref} (${base.commit.slice(0, 8)}, ${base.reason})` : 'none found',
+      base: base ? `${base.ref} (${base.commit.slice(0, contextCommitLength)}, ${base.reason})` : 'none found',
     },
     changed: {
       files: changes.length,
-      packages: change.changed.slice(0, 20),
+      packages: change.changed.slice(0, contextPackagesListed),
       dependants: change.dependants.length,
       other: change.unowned.length,
     },
@@ -124,7 +125,7 @@ function testsFor(root: string, path: string, unit: Unit | undefined): string[] 
         .filter(dir => existsSync(join(root, dir)) && statSync(join(root, dir)).isDirectory())
         .map(dir => `${dir}/`)
     : []
-  return [...found, ...suites].slice(0, 12)
+  return [...found, ...suites].slice(0, relatedTestsListed)
 }
 
 export function explainReport(root: string, target: string) {

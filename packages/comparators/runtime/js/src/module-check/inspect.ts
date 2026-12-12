@@ -5,6 +5,7 @@
 
 import {ALLOC_EXPORT, COMPARE_EXPORT, MEMORY_EXPORT, fail, type ModuleInfo} from '../abi.js'
 import {readSections, type ExportKind, type Sections} from './sections.js'
+import {limitsMemory64, listedImports} from '../constants.js'
 
 /**
  * Checks the module structure against the ABI. Expects bytes that
@@ -15,10 +16,10 @@ export function inspectModule(bytes: Uint8Array): ModuleInfo {
   const sections = readSections(bytes)
   if (sections.imports.length > 0) {
     const {imports} = sections
-    const listed = imports.slice(0, 5).join(', ')
+    const listed = imports.slice(0, listedImports).join(', ')
     fail(
       'forbidden-import',
-      `comparator modules must have zero imports, but this module has ${imports.length}: ${listed}${imports.length > 5 ? ', …' : ''}`,
+      `comparator modules must have zero imports, but this module has ${imports.length}: ${listed}${imports.length > listedImports ? ', …' : ''}`,
     )
   }
   return checkExports(sections)
@@ -33,14 +34,14 @@ function checkExports({types, importedFunctions, importedMemories, functions, me
       return type ? `a function (${type.params.join(', ')}) -> (${type.results.join(', ')})` : 'a function'
     }
     if (exported.kind === 'memory') {
-      return (memories[exported.index - importedMemories]?.flags ?? 0) & 0x04 ? 'a 64-bit linear memory' : 'a linear memory'
+      return (memories[exported.index - importedMemories]?.flags ?? 0) & limitsMemory64 ? 'a 64-bit linear memory' : 'a linear memory'
     }
     return `a ${exported.kind}`
   }
 
   const memory = exports.get(MEMORY_EXPORT) ?? fail('missing-export', `comparator module does not export \`${MEMORY_EXPORT}\``)
   const limitsOfMemory = memory.kind === 'memory' ? memories[memory.index - importedMemories] : undefined
-  if (!limitsOfMemory || limitsOfMemory.flags & 0x04) {
+  if (!limitsOfMemory || limitsOfMemory.flags & limitsMemory64) {
     fail('invalid-export', `comparator export \`${MEMORY_EXPORT}\` must be a 32-bit linear memory, but is ${describe(memory)}`)
   }
   for (const [name, params, results] of [

@@ -1,6 +1,15 @@
 // Turning tool output into `{file, line, message}` problems: TypeScript, ESLint, oxfmt, rustc/clippy, rustfmt, cargo
 // test, node:test, the repository's check scripts, and a generic `path:line` fallback.
 import {posix} from './repo.ts'
+import {
+  nodeTestBlockReach,
+  panicMessageReach,
+  problemMessageLength,
+  rustcLocationReach,
+  specReporterBlockReach,
+  tailLines,
+  tailLineWidth,
+} from '../constants.ts'
 
 /** Text that YAML may have quoted in single quotes, without them. */
 const unquoted = (text: string) => text.replace(/^'/u, '').replace(/'$/u, '')
@@ -38,7 +47,7 @@ function push(problems: Problem[], seen: Set<string>, problem: Problem) {
   const key = `${problem.file}:${problem.line}:${problem.message}`
   if (seen.has(key)) return
   seen.add(key)
-  problems.push({...problem, message: problem.message.trim().slice(0, 300)})
+  problems.push({...problem, message: problem.message.trim().slice(0, problemMessageLength)})
 }
 
 /** Every problem found in `output`, in order and deduplicated. `cwd` is the directory relative paths start from. */
@@ -68,7 +77,7 @@ export function parseProblems(output: string, root: string, cwd = ''): Problem[]
     // rustc and clippy: error[E0308]: message / warning: message, then `  --> path:line:col`
     match = /^(error|warning)(\[[^\]]+\])?: (.+)$/u.exec(line)
     if (match && !/^(?:error|warning): (?:could not compile|aborting|build failed|\d+ warnings? emitted|unused manifest key)/u.test(line)) {
-      const location = lines.slice(index + 1, index + 4).find(next => /^\s+--> /u.test(next))
+      const location = lines.slice(index + 1, index + rustcLocationReach).find(next => /^\s+--> /u.test(next))
       const at = location ? /--> (.+?):(\d+):\d+/u.exec(location) : null
       if (at) {
         push(problems, seen, {
@@ -99,7 +108,7 @@ export function parseProblems(output: string, root: string, cwd = ''): Problem[]
     match = /^thread '(.+?)' panicked at (.+?\.rs):(\d+):\d+:?$/u.exec(line)
     if (match) {
       const message = lines
-        .slice(index + 1, index + 4)
+        .slice(index + 1, index + panicMessageReach)
         .filter(next => next !== '' && !next.startsWith('note:') && !next.startsWith('stack backtrace'))
         .join(' ')
       push(problems, seen, {file: normalizePath(match[2]!, root), line: Number(match[3]), message: `${match[1]}: ${message}`})
@@ -108,7 +117,7 @@ export function parseProblems(output: string, root: string, cwd = ''): Problem[]
     // node:test failures: `not ok N - name` with a YAML block holding `location: 'path:line:col'` and `error: '...'`
     match = /^\s*not ok \d+ - (.+)$/u.exec(line)
     if (match) {
-      const block = lines.slice(index + 1, index + 40)
+      const block = lines.slice(index + 1, index + nodeTestBlockReach)
       const end = block.findIndex(next => /^\s*(?:not )?ok \d+ /u.test(next))
       const body = end >= 0 ? block.slice(0, end) : block
       const location = body.map(next => /location: '(.+?):(\d+):\d+'/u.exec(next)).find(Boolean)
@@ -131,7 +140,7 @@ export function parseProblems(output: string, root: string, cwd = ''): Problem[]
     match = /^test at (.+?):(\d+):\d+$/u.exec(line)
     if (match && (lines[index + 1] ?? '').startsWith('✖ ')) {
       const name = lines[index + 1]!.replace(/^✖ /u, '').replace(/ \([\d.]+m?s\)$/u, '')
-      const block = lines.slice(index + 2, index + 60)
+      const block = lines.slice(index + 2, index + specReporterBlockReach)
       const end = block.findIndex(next => next.startsWith('test at ') || next.startsWith('ℹ '))
       const body = end >= 0 ? block.slice(0, end) : block
       const error =
@@ -246,12 +255,12 @@ export function parseStalePages(output: string): Problem[] {
 }
 
 /** The last `count` non-empty lines, for failures nothing could be parsed from. */
-export function tail(output: string, count = 12): string[] {
+export function tail(output: string, count = tailLines): string[] {
   return output
     .replaceAll(ansi, '')
     .split('\n')
     .map(line => line.trimEnd())
     .filter(line => line.trim())
     .slice(-count)
-    .map(line => (line.length > 240 ? `${line.slice(0, 239)}…` : line))
+    .map(line => (line.length > tailLineWidth ? `${line.slice(0, tailLineWidth - 1)}…` : line))
 }

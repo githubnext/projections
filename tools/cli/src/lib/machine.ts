@@ -4,20 +4,21 @@ import {freemem, homedir, totalmem} from 'node:os'
 import {join} from 'node:path'
 import {spawnSync} from 'node:child_process'
 import {readJson} from './repo.ts'
+import {bytesPerGigabyte, bytesPerKibibyte, defaultMacPageBytes} from '../constants.ts'
 
 /** Available memory in bytes. macOS's free memory excludes reclaimable inactive and purgeable pages; count them. */
 export function availableMemory(): {available: number; total: number} {
   const total = totalmem()
   if (process.platform === 'darwin') {
     const vm = (spawnSync('vm_stat', {encoding: 'utf8'}).stdout as string | null) ?? ''
-    const page = Number(/page size of (\d+) bytes/u.exec(vm)?.[1] ?? 16384)
+    const page = Number(/page size of (\d+) bytes/u.exec(vm)?.[1] ?? defaultMacPageBytes)
     const pages = (label: string) => Number(new RegExp(`${label}:\\s+(\\d+)`).exec(vm)?.[1] ?? 0)
     const available = (pages('Pages free') + pages('Pages inactive') + pages('Pages speculative') + pages('Pages purgeable')) * page
     if (available > 0) return {available, total}
   }
   if (process.platform === 'linux' && existsSync('/proc/meminfo')) {
     const kib = /MemAvailable:\s+(\d+)/u.exec(readFileSync('/proc/meminfo', 'utf8'))?.[1]
-    if (kib) return {available: Number(kib) * 1024, total}
+    if (kib) return {available: Number(kib) * bytesPerKibibyte, total}
   }
   return {available: freemem(), total}
 }
@@ -49,5 +50,5 @@ export function playwrightBrowsers(root: string): {name: string; revision: strin
 }
 
 export function gigabytes(bytes: number): string {
-  return `${(bytes / 1024 ** 3).toFixed(1)} GB`
+  return `${(bytes / bytesPerGigabyte).toFixed(1)} GB`
 }

@@ -21,6 +21,14 @@ import {findUnit, inDependencyOrder, loadUnits, type Unit} from '../../lib/packa
 import {parseProblems, tail, type Problem} from '../../lib/problems.ts'
 import {run} from '../../lib/repo.ts'
 import {changeSet, UsageError} from './change-set.ts'
+import {
+  buildProblemLimit,
+  failedStepTailLines,
+  millisecondsPerSecond,
+  millisecondsPerTenthOfSecond,
+  oneDecimalPlace,
+  suggestedTestCommands,
+} from '../../constants.ts'
 
 export interface BuildOptions {
   target?: string | undefined
@@ -165,16 +173,16 @@ export async function buildReport(root: string, options: BuildOptions, progress?
     const previous = buildRecords(root)[unit.path] ?? {}
     recordBuild(root, unit.path, {...previous, building: true})
     const ran = await run(root, {argv: ['npm', 'run', 'build', '--workspace', unit.names[0]!]})
-    const seconds = Math.round(ran.durationMs / 100) / 10
+    const seconds = Math.round(ran.durationMs / millisecondsPerTenthOfSecond) / oneDecimalPlace
     if (ran.exitCode === 0) {
       const unchanged = recordSuccess(root, unit, inputs, before, started)
       // Unchanged outputs from changed inputs still change what a dependant reads of it (see `BuildRecord.changed`).
       if (!unchanged || inputsChanged(previous, inputs)) rebuilt.add(unit.path)
-      progress?.(`  ${unchanged ? 'unchanged' : 'built'} (${Math.round(ran.durationMs / 1000)}s)`)
+      progress?.(`  ${unchanged ? 'unchanged' : 'built'} (${Math.round(ran.durationMs / millisecondsPerSecond)}s)`)
       steps.push({workspace: unit.path, status: unchanged ? 'unchanged' : 'built', reason, seconds})
       continue
     }
-    progress?.(`  failed (${Math.round(ran.durationMs / 1000)}s)`)
+    progress?.(`  failed (${Math.round(ran.durationMs / millisecondsPerSecond)}s)`)
     failed = true
     const problems = parseProblems(ran.output, root, unit.path)
     steps.push({
@@ -182,8 +190,8 @@ export async function buildReport(root: string, options: BuildOptions, progress?
       status: 'failed',
       reason,
       seconds,
-      ...bound(problems, options.limit ?? 8),
-      ...(problems.length ? {} : {tail: ran.missing ? [`${ran.missing} is not installed`] : tail(ran.output, 15)}),
+      ...bound(problems, options.limit ?? buildProblemLimit),
+      ...(problems.length ? {} : {tail: ran.missing ? [`${ran.missing} is not installed`] : tail(ran.output, failedStepTailLines)}),
     })
   }
   const notes = targets.length ? [] : ['No workspace changed.']
@@ -196,6 +204,6 @@ export async function buildReport(root: string, options: BuildOptions, progress?
       ? [...(first ? [`${TOOLS} explain ${first}`] : []), `${TOOLS} build ${options.target ?? '--affected'}`]
       : options.dryRun
         ? [`${TOOLS} build ${options.target ?? '--affected'}`]
-        : [...targets.slice(0, 3).map(unit => `${TOOLS} test ${unit.path}`), `${TOOLS} check --affected`],
+        : [...targets.slice(0, suggestedTestCommands).map(unit => `${TOOLS} test ${unit.path}`), `${TOOLS} check --affected`],
   }
 }

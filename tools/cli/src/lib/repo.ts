@@ -2,6 +2,7 @@
 import {spawn, spawnSync} from 'node:child_process'
 import {existsSync, readFileSync, readdirSync, statSync} from 'node:fs'
 import {isAbsolute, join, relative, resolve, sep} from 'node:path'
+import {capturedOutputLimit, commandNotFoundExitCode, gitOutputBytes, probeTimeoutMs} from '../constants.ts'
 
 /** The workspace root: the directory holding this package's parent, `tools/` (this package is `tools/cli/`). */
 export const workspaceRoot = resolve(import.meta.dirname, '../../../..')
@@ -120,7 +121,7 @@ export function matches(path: string, globs: readonly string[]): boolean {
 /** Expands a Cargo or npm workspace member pattern: a literal directory or one trailing `/*` level. */
 export function expandMember(root: string, pattern: string, marker: string): string[] {
   if (!pattern.endsWith('/*')) return existsSync(join(root, pattern, marker)) ? [pattern] : []
-  const parent = pattern.slice(0, -2)
+  const parent = pattern.slice(0, -'/*'.length)
   try {
     return readdirSync(join(root, parent), {withFileTypes: true})
       .filter(entry => entry.isDirectory() && existsSync(join(root, parent, entry.name, marker)))
@@ -134,7 +135,7 @@ export function expandMember(root: string, pattern: string, marker: string): str
 // ── git ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export function git(root: string, args: readonly string[]): string | undefined {
-  const result = spawnSync('git', args, {cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024})
+  const result = spawnSync('git', args, {cwd: root, encoding: 'utf8', maxBuffer: gitOutputBytes})
   return result.status === 0 ? result.stdout.trimEnd() : undefined
 }
 
@@ -176,7 +177,7 @@ function executable(name: string): {file: string; prefix: string[]} {
 
 /** Runs a command to completion, capturing interleaved output (bounded to the last `limit` bytes). */
 export function run(root: string, command: Command, options: {limit?: number; echo?: boolean} = {}): Promise<Ran> {
-  const limit = options.limit ?? 4 * 1024 * 1024
+  const limit = options.limit ?? capturedOutputLimit
   const started = Date.now()
   const [name, ...args] = command.argv
   const {file, prefix} = executable(name!)
@@ -197,7 +198,7 @@ export function run(root: string, command: Command, options: {limit?: number; ec
     child.on('error', (error: NodeJS.ErrnoException) => {
       resolvePromise({
         command: display(command),
-        exitCode: 127,
+        exitCode: commandNotFoundExitCode,
         output: error.message,
         durationMs: Date.now() - started,
         ...(error.code === 'ENOENT' ? {missing: name!} : {}),
@@ -213,7 +214,7 @@ export function run(root: string, command: Command, options: {limit?: number; ec
 export function probe(root: string, argv: readonly string[]): string | undefined {
   const [name, ...args] = argv
   const {file, prefix} = executable(name!)
-  const result = spawnSync(file, [...prefix, ...args], {cwd: root, encoding: 'utf8', timeout: 20_000})
+  const result = spawnSync(file, [...prefix, ...args], {cwd: root, encoding: 'utf8', timeout: probeTimeoutMs})
   return result.status === 0 ? `${result.stdout}${result.stderr}`.trim() : undefined
 }
 

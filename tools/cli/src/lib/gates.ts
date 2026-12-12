@@ -12,7 +12,7 @@ import {changelogProblems, fragmentDirectory, fragmentFiles} from './changelog.t
 import {releaseSince} from './release-fragments.ts'
 import {spawnSync} from 'node:child_process'
 import {existsSync} from 'node:fs'
-import {goToolOutputBytes} from '../constants.ts'
+import {filesShownPerCommand, gateProblemLimit, goToolOutputBytes} from '../constants.ts'
 import {join} from 'node:path'
 
 export {TOOLS}
@@ -435,7 +435,7 @@ export function bound(problems: readonly Problem[], limit: number): {problems: P
 }
 
 /** A command for display, with long file lists shortened. */
-export function abbreviate(command: Command, keep = 4): string {
+export function abbreviate(command: Command, keep = filesShownPerCommand): string {
   const files = command.argv.filter(word => /\.\w+$/u.test(word) && !word.startsWith('-'))
   if (files.length <= keep) return display(command)
   const shown = new Set(files.slice(0, keep))
@@ -457,7 +457,7 @@ export async function runGate(
       gate: gate.name,
       status: problems.length ? 'fail' : 'pass',
       durationMs: Date.now() - started,
-      ...(problems.length ? bound(problems, options.limit ?? 5) : {}),
+      ...(problems.length ? bound(problems, options.limit ?? gateProblemLimit) : {}),
     }
   }
   const commands: string[] = []
@@ -474,7 +474,7 @@ export async function runGate(
         status: 'fail',
         durationMs: Date.now() - started,
         commands,
-        ...bound(problems, options.limit ?? 5),
+        ...bound(problems, options.limit ?? gateProblemLimit),
         ...(problems.length ? {} : {tail: tail(ran.output)}),
         ...(gate.fix ? {fix: gate.fix} : {}),
         ...(plan.note ? {reason: plan.note} : {}),

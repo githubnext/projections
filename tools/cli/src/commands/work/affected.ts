@@ -1,6 +1,7 @@
 // `affected`: the changed workspaces and crates, their dependants and what to regenerate.
 import {TOOLS} from '../../lib/gates.ts'
 import {changeSet} from './change-set.ts'
+import {otherFilesListed, shortCommitLength, suggestedTestCommands} from '../../constants.ts'
 
 export function affectedReport(root: string, since?: string) {
   const {base, changes, units, affected: change} = changeSet(root, since)
@@ -15,13 +16,13 @@ export function affectedReport(root: string, since?: string) {
   })
   return {
     base: base
-      ? {ref: base.ref, commit: base.commit.slice(0, 12), reason: base.reason}
+      ? {ref: base.ref, commit: base.commit.slice(0, shortCommitLength), reason: base.reason}
       : {ref: 'HEAD', commit: '', reason: 'no base found; uncommitted changes only'},
     files: changes.length,
     changed: change.changed.map(label),
     dependants: change.dependants.map(label),
-    other: change.unowned.slice(0, 20),
-    ...(change.unowned.length > 20 ? {moreOther: change.unowned.length - 20} : {}),
+    other: change.unowned.slice(0, otherFilesListed),
+    ...(change.unowned.length > otherFilesListed ? {moreOther: change.unowned.length - otherFilesListed} : {}),
     regenerate: change.regenerate,
     kinds: change.kinds,
     next: changes.length
@@ -29,7 +30,7 @@ export function affectedReport(root: string, since?: string) {
           `${TOOLS} check --affected${since ? ` --since ${since}` : ''}`,
           `${TOOLS} test --affected${since ? ` --since ${since}` : ''}${change.kinds.includes('rust') ? ' --rust' : ''}`,
           ...change.regenerate.map(generator => `${TOOLS} generated check --only ${generator.name}`),
-          ...tests.slice(0, 3).map(path => `${TOOLS} test ${path}`),
+          ...tests.slice(0, suggestedTestCommands).map(path => `${TOOLS} test ${path}`),
         ]
       : [`${TOOLS} check`],
   }

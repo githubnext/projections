@@ -5,6 +5,7 @@ import {existsSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import type {Problem} from './problems.ts'
 import {readText} from './repo.ts'
+import {decimalRadix} from '../constants.ts'
 
 export const fragmentDirectory = 'changelog.d'
 export const changelogFile = 'CHANGELOG.md'
@@ -66,7 +67,7 @@ export function sectionHeading(key: SectionKey, version: string | undefined): st
 
 /** Orders fragments: pull request numbers ascending, then slugs alphabetically. */
 function byName(left: string, right: string): number {
-  const number = (name: string) => (/^\d+\.md$/u.test(name) ? Number.parseInt(name, 10) : Number.POSITIVE_INFINITY)
+  const number = (name: string) => (/^\d+\.md$/u.test(name) ? Number.parseInt(name, decimalRadix) : Number.POSITIVE_INFINITY)
   return number(left) - number(right) || (left < right ? -1 : left > right ? 1 : 0)
 }
 

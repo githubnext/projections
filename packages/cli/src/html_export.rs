@@ -33,7 +33,7 @@ pub struct Request {
     pub document: Value,
     /// The repository a custom renderer bundle is read from.
     pub repo: PathBuf,
-    /// Whether custom renderers that differ from the default branch's may run.
+    /// Whether custom renderers, which are repository code, may run.
     pub trust: bool,
     /// Which revision's definition explains a comparison; it supplies the custom renderer.
     pub definition: DefinitionSource,

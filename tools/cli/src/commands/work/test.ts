@@ -11,6 +11,7 @@ import {availableMemory, gigabytes} from '../../lib/machine.ts'
 import {builds, cargoDecides} from '../../lib/builds.ts'
 import {buildReport} from './build.ts'
 import {changeSet, UsageError} from './change-set.ts'
+import {failedStepTailLines, lowMemoryBytes, millisecondsPerSecond, testFailureLimit, testNextCommands} from '../../constants.ts'
 
 export interface TestOptions {
   target?: string | undefined
@@ -146,7 +147,7 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
       if (!playwright) notes.push(`${unit.path}'s browser suite isn't Playwright; it runs as its script defines.`)
     }
     const memory = availableMemory()
-    if (memory.available < 4 * 1024 ** 3) {
+    if (memory.available < lowMemoryBytes) {
       notes.push(
         `Only ${gigabytes(memory.available)} memory available; browser suites run one at a time with ${MAX_BROWSER_WORKERS} workers.`,
       )
@@ -259,15 +260,17 @@ export async function testReport(root: string, options: TestOptions, progress?: 
     const cwd = units.find(unit => unit.path === target)?.path ?? ''
     const problems =
       status === 'fail' ? parseProblems(ran.output, root, cwd).filter(problem => !/subtests? failed/u.test(problem.message)) : []
-    progress?.(`  ${status} (${Math.round(ran.durationMs / 1000)}s)`)
+    progress?.(`  ${status} (${Math.round(ran.durationMs / millisecondsPerSecond)}s)`)
     results.push({
       target,
       command: ran.command,
       status,
       durationMs: ran.durationMs,
       ...counts(ran.output),
-      ...(status === 'fail' ? bound(problems, options.limit ?? 8) : {}),
-      ...(status === 'fail' && !problems.length ? {tail: ran.missing ? [`${ran.missing} is not installed`] : tail(ran.output, 15)} : {}),
+      ...(status === 'fail' ? bound(problems, options.limit ?? testFailureLimit) : {}),
+      ...(status === 'fail' && !problems.length
+        ? {tail: ran.missing ? [`${ran.missing} is not installed`] : tail(ran.output, failedStepTailLines)}
+        : {}),
       ...(recording === undefined ? {} : {coverage: await measured(root, target, recording)}),
     })
     if (recording !== undefined && status === 'fail') notes.push(`${target}'s tests failed: its coverage counts only what ran.`)
@@ -287,7 +290,7 @@ export async function testReport(root: string, options: TestOptions, progress?: 
       ? [
           ...failed.flatMap(result => result.problems?.slice(0, 1).map(problem => `${TOOLS} explain ${problem.file}`) ?? []),
           `${TOOLS} test ${options.target ?? '--affected'}`,
-        ].slice(0, 4)
+        ].slice(0, testNextCommands)
       : [options.browser ? `${TOOLS} check --affected` : `${TOOLS} check --affected`],
   }
 }

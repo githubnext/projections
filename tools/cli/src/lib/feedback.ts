@@ -1,6 +1,7 @@
 // Agent feedback as a GitHub issue: a draft built from what the agent was doing and the environment, redacted of
 // absolute paths and anything resembling a credential. Nothing is filed without an explicit `--submit`.
 import {release} from 'node:os'
+import {feedbackFieldLength, feedbackTitleLength} from '../constants.ts'
 
 export const FEEDBACK_LABEL = 'agent-feedback'
 export const FEEDBACK_TEMPLATE = 'agent-feedback.yml'
@@ -92,10 +93,10 @@ export function currentOs(): string {
   return `${process.platform} ${release()} (${process.arch})`
 }
 
-const MAX_FIELD = 1800
-
 function bounded(text: string): string {
-  return text.length > MAX_FIELD ? `${text.slice(0, MAX_FIELD)}\n… (${text.length - MAX_FIELD} more characters)` : text
+  return text.length > feedbackFieldLength
+    ? `${text.slice(0, feedbackFieldLength)}\n… (${text.length - feedbackFieldLength} more characters)`
+    : text
 }
 
 /**
@@ -109,7 +110,7 @@ export function buildDraft(
 ): Draft {
   const clean = (text: string | undefined) => (text?.trim() ? bounded(redact(text.trim(), options.root, options.home)) : undefined)
   const summary = clean(input.summary)?.replaceAll(/\s+/gu, ' ') ?? 'Agent feedback'
-  const title = `[agent feedback] ${summary.length > 90 ? `${summary.slice(0, 89)}…` : summary}`
+  const title = `[agent feedback] ${summary.length > feedbackTitleLength ? `${summary.slice(0, feedbackTitleLength - 1)}…` : summary}`
   const fields: Record<string, string> = {
     summary,
     details: clean(input.details) ?? '',

@@ -152,6 +152,16 @@ fn trimming_the_module_cache_removes_whole_least_recently_used_versions_read_onl
         .unwrap()
         .set_modified(downloaded)
         .unwrap();
+    // What the Go extractors were copying from the user's cache when they were stopped.
+    let staged = cache.join("cache/download/sumdb/sum.golang.org/lookup/.record.1-0.projections-copy");
+    fs::create_dir_all(staged.parent().unwrap()).unwrap();
+    fs::write(&staged, vec![0u8; 100]).unwrap();
+    fs::File::options()
+        .write(true)
+        .open(&staged)
+        .unwrap()
+        .set_modified(downloaded)
+        .unwrap();
     let checkout = cache.join("cache/vcs/0123abcd");
     fs::create_dir_all(&checkout).unwrap();
     fs::write(checkout.join("HEAD"), vec![0u8; 400]).unwrap();
@@ -160,16 +170,17 @@ fn trimming_the_module_cache_removes_whole_least_recently_used_versions_read_onl
         .unwrap()
         .set_modified(SystemTime::now() - Duration::from_secs(3500))
         .unwrap();
-    // 3000 bytes of extracted versions and zips, 100 of a download, 100 abandoned, 400 of a checkout: down to 1500 of
+    // 3000 bytes of extracted versions and zips, 100 each of a download, an abandoned one and a staged copy, 400 of a
+    // checkout: down to 1500 of
     // 2000.
-    assert_eq!(size(&GO_MODULES, &cache), 3600);
+    assert_eq!(size(&GO_MODULES, &cache), 3700);
     let trimmed = settled(&GO_MODULES, base.path(), 2000);
     assert_eq!(
         (trimmed.before, trimmed.after, trimmed.removed, trimmed.busy),
-        (3600, 1000, 5, false)
+        (3700, 1000, 6, false)
     );
     let downloads = cache.join("cache/download/example.test/heavy/@v");
-    for gone in [&oldest, &older, &checkout, &abandoned] {
+    for gone in [&oldest, &older, &checkout, &abandoned, &staged] {
         assert!(!gone.exists(), "{}", gone.display());
     }
     for extension in ["zip", "ziphash"] {

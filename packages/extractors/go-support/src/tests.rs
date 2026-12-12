@@ -379,6 +379,32 @@ fn a_module_cache_the_user_set_and_granted_is_used_as_it_is() {
 }
 
 #[test]
+fn a_workspace_member_names_versions_through_its_own_go_sum() {
+    let go_work = "go 1.24\n\nuse ./api // the API\nuse (\n\t./store\n\t\"./tools/gen\"\n\t../outside\n)\n";
+    assert_eq!(super::modules::members_of(go_work), ["./api", "./store", "./tools/gen"]);
+    let root = scratch();
+    fs::create_dir_all(root.join("store")).unwrap();
+    fs::write(root.join("go.work"), go_work).unwrap();
+    let sums = super::modules::sums(&root, &root.join("store"));
+    let expected: Vec<PathBuf> = [
+        root.join("store").join("go.sum"),
+        root.join("go.work.sum"),
+        root.join("./api").join("go.sum"),
+        root.join("./store").join("go.sum"),
+        root.join("./tools/gen").join("go.sum"),
+    ]
+    .into();
+    assert_eq!(sums, expected);
+    // Outside a workspace, only the module's own.
+    fs::remove_file(root.join("go.work")).unwrap();
+    assert_eq!(
+        super::modules::sums(&root, &root.join("store")),
+        [root.join("store").join("go.sum")]
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
 fn a_checksum_record_another_cell_linked_is_never_written_to() {
     let root = scratch();
     let (source, target) = (root.join("record"), root.join("linked"));

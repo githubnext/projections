@@ -64,17 +64,55 @@ pub(crate) fn seed(cx: &Context, cwd: &Path, executable: &str, env: &BTreeMap<St
 }
 
 /// The checksum files that name the module versions a load of the module in
-/// `directory` may need: its `go.sum`, and a workspace's `go.work.sum` in it or a
-/// directory above it within `root`.
+/// `directory` may need: its `go.sum` and, when a `go.work` in it or a directory
+/// above it within `root` makes it part of a workspace, the workspace's
+/// `go.work.sum` and each member module's `go.sum`.
 pub(crate) fn sums(root: &Path, directory: &Path) -> Vec<PathBuf> {
     let mut sums = vec![directory.join("go.sum")];
-    sums.extend(
-        directory
-            .ancestors()
-            .take_while(|ancestor| ancestor.starts_with(root))
-            .map(|ancestor| ancestor.join("go.work.sum")),
-    );
+    let workspace = directory
+        .ancestors()
+        .take_while(|ancestor| ancestor.starts_with(root))
+        .find(|ancestor| ancestor.join("go.work").is_file());
+    if let Some(workspace) = workspace {
+        sums.push(workspace.join("go.work.sum"));
+        // A go.work it can't read names no more members: their versions are only fetched.
+        if let Ok(go_work) = fs::read_to_string(workspace.join("go.work")) {
+            sums.extend(members_of(&go_work).into_iter().map(|member| workspace.join(member).join("go.sum")));
+        }
+    }
     sums
+}
+
+/// The member module directories a `go.work` file's `use` directives name, relative
+/// to it, both `use ./a` and `use ( ./a ./b )`. One that leaves the workspace's
+/// directory is left out: its `go.sum` is no business of the repository's.
+pub(crate) fn members_of(go_work: &str) -> Vec<String> {
+    let mut members = Vec::new();
+    let mut block = false;
+    for line in go_work.lines() {
+        let line = line.split("//").next().unwrap_or_default().trim();
+        let member = match (block, line.strip_prefix("use")) {
+            (true, _) if line == ")" => {
+                block = false;
+                continue;
+            }
+            (true, _) => line,
+            (false, Some(rest)) if rest.trim() == "(" => {
+                block = true;
+                continue;
+            }
+            (false, Some(rest)) if rest.starts_with(char::is_whitespace) => rest.trim(),
+            _ => continue,
+        };
+        let member = member.trim_matches(|character| character == '"' || character == '`');
+        let inside = Path::new(member)
+            .components()
+            .all(|component| matches!(component, std::path::Component::Normal(_) | std::path::Component::CurDir));
+        if !member.is_empty() && inside {
+            members.push(member.to_owned());
+        }
+    }
+    members
 }
 
 /// The module versions `sums` name, each once: its path, version, and whether a

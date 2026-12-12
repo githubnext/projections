@@ -1342,6 +1342,21 @@ test('an unanswered stage request says what the page and its renderer frame are 
     }),
     error => /Asking the page what it is doing failed: Error: page closed\.$/u.test(error.message),
   )
+  // A request answered while the page is being asked still failed: it timed out first.
+  let answer
+  const late = new Promise(resolve => {
+    answer = resolve
+  })
+  await assert.rejects(
+    bounded(record, 'seek(0.72)', late, 50, async () => {
+      answer({status: 'ready', progress: 0.72, errors: []})
+      await new Promise(resolve => {
+        setTimeout(resolve, 20)
+      })
+      return 'the stage page paints'
+    }),
+    error => /didn't answer seek\(0\.72\) within 0\.05 s: .* Now: the stage page paints\.$/u.test(error.message),
+  )
 })
 
 test('stage liveness tells a progress the renderer never applied from a page that stopped running', async () => {

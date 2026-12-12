@@ -39,6 +39,9 @@ export class StageRecord {
   }
 }
 
+/** What `bounded`'s timer settles with: the request timed out, and fails whatever it does after. */
+const timedOut = Symbol('timed out')
+
 /** How long each question `stageLiveness` asks may go unanswered, ms. */
 export const livenessTimeoutMs = 5_000
 
@@ -131,26 +134,28 @@ export async function bounded<T>(
   inspect?: () => Promise<string>,
 ): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
-  const expired = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      request.catch(noop)
-      const scenario = record.scenario ? ` for ${record.scenario}` : ''
-      const message = `The stage page didn't answer ${what}${scenario} within ${timeoutMs / 1000} s: a renderer that never acknowledged its paint, or a page (with the renderer frame in its process) that stopped running. Last known: ${record.describe()}.`
-      if (!inspect) {
-        reject(new Error(message))
-        return
-      }
-      inspect().then(
-        found => reject(new Error(`${message} Now: ${found}.`)),
-        (error: unknown) => reject(new Error(`${message} Asking the page what it is doing failed: ${String(error)}.`)),
-      )
-    }, timeoutMs)
+  const expired = new Promise<typeof timedOut>(resolve => {
+    timer = setTimeout(() => resolve(timedOut), timeoutMs)
   })
   try {
     const value = await Promise.race([request, expired])
-    record.heard(what, value)
-    return value
+    if (value !== timedOut) {
+      record.heard(what, value)
+      return value
+    }
   } finally {
     clearTimeout(timer)
   }
+  // Timed out, whatever the request does from now on: it fails, after asking the page what it is doing.
+  request.catch(noop)
+  const scenario = record.scenario ? ` for ${record.scenario}` : ''
+  const message = `The stage page didn't answer ${what}${scenario} within ${timeoutMs / 1000} s: a renderer that never acknowledged its paint, or a page (with the renderer frame in its process) that stopped running. Last known: ${record.describe()}.`
+  if (!inspect) throw new Error(message)
+  let found: string
+  try {
+    found = `Now: ${await inspect()}.`
+  } catch (error) {
+    found = `Asking the page what it is doing failed: ${String(error)}.`
+  }
+  throw new Error(`${message} ${found}`)
 }

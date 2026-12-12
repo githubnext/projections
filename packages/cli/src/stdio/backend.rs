@@ -64,6 +64,28 @@ pub(crate) fn tool_params(params: &Value) -> Result<(String, Value), &'static st
     Ok((name.to_owned(), arguments))
 }
 
+/// `tools/defaults`: `{name, arguments?, view?, absent?: {missing, suggested}}` to `{input, note?}`: the tool's input with
+/// what it omitted taken from the host's view ([`crate::tools::with_host_defaults`]). A tool that takes nothing from the
+/// view comes back as it was.
+pub(crate) fn tool_defaults(params: &Value) -> Result<Value, String> {
+    let (name, arguments) = tool_params(params).map_err(|_| "tools/defaults takes {name, arguments?, view?, absent?}".to_owned())?;
+    if !crate::tools::VIEW_DEFAULTED.contains(&name.as_str()) && name != "open_projection" {
+        return Ok(json!({"input": arguments}));
+    }
+    let shown = params.get("view").and_then(crate::view::surface::parse_defaults);
+    let text = |key: &str, fallback: &'static str| params["absent"][key].as_str().unwrap_or(fallback).to_owned();
+    let (missing, suggested) = (
+        text("missing", crate::tools::VIEWER_ABSENT.missing),
+        text("suggested", crate::tools::VIEWER_ABSENT.suggested),
+    );
+    let absent = crate::tools::Absent {
+        missing: &missing,
+        suggested: &suggested,
+    };
+    let (input, note) = crate::tools::with_host_defaults(&name, arguments, shown.as_ref(), absent)?;
+    Ok(json!({"input": input, "note": note}))
+}
+
 /// `{status, contentType, headers?, body}`: `body` is the parsed JSON of a
 /// JSON response, `{"base64"}` for a binary one and text otherwise; `headers`
 /// carries the security headers a host presenting the response applies.

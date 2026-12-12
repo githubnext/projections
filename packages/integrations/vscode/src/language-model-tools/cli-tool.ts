@@ -1,7 +1,6 @@
 import * as vscode from 'vscode'
 import {cliArguments, confirmation, invocationMessage, onboardingTag, writeTag} from '../agent-tools.js'
-import {projectionDefaulted, withTabDefaults} from '../current-view/tool-input.js'
-import {tabDefaults} from '../current-view/tab-defaults.js'
+import {noTab, tabView} from '../current-view/tab-defaults.js'
 import {InspectorPanel} from '../panels/inspector-panel.js'
 import {viewedTab} from '../panels/projection-editor.js'
 import {toolText} from '../runner.js'
@@ -33,13 +32,20 @@ export class Asked {
   }
 }
 
-/** The input with what it omitted taken from the projection tab the person is looking at, and where from. */
-async function defaulted(name: string, input: ToolInput): Promise<{input: ToolInput; note?: string}> {
-  if (!projectionDefaulted.has(name) && name !== 'describe_part') return {input}
-  const viewed = viewedTab(toolFolder(input.folder))
+/** The tools whose omitted projection (and revisions) come from the projection tab the person is looking at. */
+const viewDefaulted = new Set(['compare', 'check', 'open_projection', 'set_part', 'screenshot', 'describe_part'])
+
+/**
+ * The input with what it omitted taken from the projection tab the person is looking at, and where from: the CLI's one
+ * defaults pass, the same the viewer's tools take, given what the tab shows.
+ */
+async function defaulted(services: Services, name: string, input: ToolInput): Promise<{input: ToolInput; note?: string}> {
+  if (!viewDefaulted.has(name)) return {input}
+  const folder = toolFolder(input.folder)
+  const viewed = viewedTab(folder)
   // A screenshot is of what the person sees: the page's mode, playback, theme and size.
   const facts = viewed ? await viewed.tab.viewFacts(viewed.inFront, {page: name === 'screenshot'}) : undefined
-  return withTabDefaults(name, input, facts ? tabDefaults(facts) : undefined)
+  return services.withBackend(folder, runner => runner.toolDefaults(name, input, facts ? tabView(facts) : undefined, noTab))
 }
 
 /** What a write that wasn't confirmed needs, after its preview. */
@@ -57,7 +63,8 @@ export function cliTool(services: Services, tool: Contributed, name: string, ask
   const write = tool.tags?.includes(writeTag) ?? false
   const onboarding = tool.tags?.includes(onboardingTag) ?? false
   const prepare = async (given: ToolInput, token?: vscode.CancellationToken): Promise<Prepared> => {
-    const input = name === 'current_view' || name === 'refresh' ? given : (await defaulted(name, given).catch(() => ({input: given}))).input
+    const input =
+      name === 'current_view' || name === 'refresh' ? given : (await defaulted(services, name, given).catch(() => ({input: given}))).input
     const message = invocationMessage(tool.displayName, input)
     if (!write) return {invocationMessage: message}
     const folder = toolFolder(input.folder)
@@ -88,5 +95,5 @@ export function cliTool(services: Services, tool: Contributed, name: string, ask
     const image = result.content.find(part => part.type === 'image' && typeof part.data === 'string')
     return image ? {text, image: {data: image.data!, mimeType: image.mimeType ?? 'image/png'}} : text
   }
-  return {prepare, call, defaulted: (input: ToolInput) => defaulted(name, input)}
+  return {prepare, call, defaulted: (input: ToolInput) => defaulted(services, name, input)}
 }

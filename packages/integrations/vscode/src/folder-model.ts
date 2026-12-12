@@ -16,10 +16,12 @@ import {
 } from './projections/definitions.js'
 import {parsePairs} from './projections/pair-list.js'
 import {samePair, type RevisionPair, type PairList} from './projections/pairs.js'
+import type {ViewDescription} from '@githubnext/projections-schemas/runner'
 import {choiceDetail, choiceIcon, choiceName, choiceText} from './choices/names.js'
 import {isChoice, sameChoice, type Choice, type RepositoryFacts} from './choices/model.js'
-import {effectiveChoice, identifyPair} from './choices/resolve.js'
-import {definitionEdits, describePair, workingFacts, type PairLabels} from './refs.js'
+import {effectiveChoice, identifyPair, resolveChoice} from './choices/resolve.js'
+import {definitionEdits, describeView, type ViewInput} from './cli-facts.js'
+import {sideLabels, viewInput, type PairLabels} from './folder-model/view.js'
 import type {EditState} from './edits.js'
 import {PairSummaries} from './updates.js'
 import type {ChangeRecord, Staleness, WorkingIdentity} from './staleness.js'
@@ -27,8 +29,6 @@ import type {TabSummary} from './projections/rows.js'
 import {noop} from './noop.ts'
 
 const refreshDelayMs = 300
-
-const pairKey = (pair: RevisionPair) => `${pair.before ?? ''}..${pair.after}`
 
 /** One workspace folder's projections, read from its shared backend and refreshed on its `changes` notifications. */
 export class FolderModel implements vscode.Disposable {
@@ -43,8 +43,10 @@ export class FolderModel implements vscode.Disposable {
   automatic = true
   /** The choice's Before → After pair, which every unpinned projection tab follows. */
   pair: RevisionPair | undefined
-  /** Uncommitted files and commits ahead of the merge base, from git, for the choices' labels. */
-  private working: {changes?: number; ahead?: number} = {}
+  /** What the folder's tabs show, as the CLI describes it, with every choice it offers (`GET /api/view`). */
+  view: ViewDescription | undefined
+  /** The project's directory in the repository (`packages/app/`), or empty at its root, as the CLI says. */
+  prefix = ''
   /**
    * Change counts Compare All found, by projection, for the pair they were counted on, with the generation and `HEAD`
    * they were counted at and whether a change since made them out of date.
@@ -83,7 +85,8 @@ export class FolderModel implements vscode.Disposable {
   private unsubscribe: (() => void) | undefined
   private loading: Promise<void> | undefined
   private readonly stopListening: () => void
-  private readonly described = new Map<string, PairLabels | Promise<void>>()
+  /** Descriptions of choices and pairs other than the folder's (a pinned tab's), by choice and pair. */
+  private readonly described = new Map<string, ViewDescription | Promise<void>>()
 
   readonly folder: vscode.WorkspaceFolder
   private readonly lease: Lease
@@ -140,15 +143,16 @@ export class FolderModel implements vscode.Disposable {
       this.candidates = explore.status === 200 ? parseCandidates(explore.body) : []
       this.pairs = pairs.status === 200 ? parsePairs(pairs.body) : undefined
       this.readCommitted(committedDefinitions(committed, Boolean(this.pairs?.refs?.head?.commit)))
-      const [working, edits] = await Promise.all([
-        workingFacts(this.folder.uri.fsPath, this.pairs?.refs?.mergeBase),
-        definitionEdits(this.folder.uri.fsPath, this.projections),
+      const [view, edits] = await Promise.all([
+        describeView(runner, {...viewInput(this.remembered), choices: true}),
+        definitionEdits(runner),
       ])
-      this.working = working
       this.edits = edits.states
       this.editKeys = edits.keys
+      this.prefix = edits.prefix ? `${edits.prefix}/` : ''
       this.described.clear()
-      // Refs move (a commit, a new merge base): the choice resolves again.
+      // Refs move (a commit, a new merge base): the CLI resolved the choice again.
+      this.view = view
       this.resolve('refs')
       this.error = undefined
     } catch (error) {
@@ -166,25 +170,52 @@ export class FolderModel implements vscode.Disposable {
     this.committedFailure = failure
   }
 
-  /** A pair's sides named for people (a branch, tag or the working tree, with the subject and age), once git answers. */
-  labels(pair: RevisionPair | undefined = this.pair): PairLabels | undefined {
-    if (!pair) return undefined
-    const key = pairKey(pair)
+  /**
+   * The CLI's description of a choice and pair other than the folder's (a pinned tab's), once it answers: asked once
+   * per choice and pair until the repository changes.
+   */
+  private describedOther(input: ViewInput): ViewDescription | undefined {
+    const key = JSON.stringify(input)
     const cached = this.described.get(key)
     if (cached && !(cached instanceof Promise)) return cached
     if (!cached) {
       this.described.set(
         key,
-        describePair(this.folder.uri.fsPath, pair, this.pairs?.refs ?? {}).then(
-          labels => {
-            this.described.set(key, labels)
-            this.changed.fire()
-          },
-          () => void this.described.delete(key),
-        ),
+        this.lease
+          .current()
+          .then(runner => describeView(runner, {...input, pinned: true}))
+          .then(
+            view => {
+              this.described.set(key, view)
+              this.changed.fire()
+            },
+            () => void this.described.delete(key),
+          ),
       )
     }
     return undefined
+  }
+
+  /** A pair's sides named for people (a branch, tag or the working tree, with the subject and age), as the CLI names them. */
+  labels(pair: RevisionPair | undefined = this.pair): PairLabels | undefined {
+    if (!pair) return undefined
+    const view = this.view
+    if (view && samePair({...(view.pair.before ? {before: view.pair.before} : {}), after: view.pair.after}, pair)) return sideLabels(view)
+    const other = this.describedOther({pair})
+    return other ? sideLabels(other) : undefined
+  }
+
+  /** A pair's sides as the CLI names them, waiting for its answer when it hasn't given one yet. */
+  async labelsFor(pair: RevisionPair): Promise<PairLabels | undefined> {
+    const known = this.labels(pair)
+    if (known) return known
+    const runner = await this.lease.current()
+    return describeView(runner, {pair, pinned: true}).then(sideLabels, () => undefined)
+  }
+
+  /** The folder's backend, for asking the CLI a fact. */
+  runner() {
+    return this.lease.current()
   }
 
   /** What the repository says, for resolving and naming choices. */
@@ -196,16 +227,19 @@ export class FolderModel implements vscode.Disposable {
       ...(pairs?.head?.branch ? {branch: pairs.head.branch} : {}),
       ...(pairs?.defaultBranch ? {defaultBranch: pairs.defaultBranch} : {}),
       ...(refs?.mergeBase ? {mergeBase: refs.mergeBase} : {}),
-      dirty: pairs?.head?.dirty ?? Boolean(this.working.changes),
-      ...this.working,
+      dirty: pairs?.head?.dirty ?? Boolean(this.view?.head.dirty),
       suggestions: pairs?.suggestions ?? [],
       bookmarks: pairs?.bookmarks ?? [],
+      view: this.view,
     }
   }
 
-  /** Resolves the remembered (or automatic) choice again; tabs that follow the repository move with its pair. */
+  /** Takes the choice the CLI resolved; tabs that follow the repository move with its pair. */
   private resolve(cause: 'pick' | 'refs') {
-    const effective = effectiveChoice(this.remembered, this.facts())
+    this.follow(effectiveChoice(this.remembered, this.facts()), cause)
+  }
+
+  private follow(effective: {choice: Choice; pair: RevisionPair; automatic: boolean}, cause: 'pick' | 'refs') {
     if (!samePair(effective.pair, this.pair)) {
       this.counting?.abort()
       // Tabs follow a pick at once; a pair that moved with the refs makes their results out of date instead.
@@ -219,12 +253,14 @@ export class FolderModel implements vscode.Disposable {
   /** A choice named as the header line, a tab's control and the status bar show it: `My branch · 3 commits + uncommitted`. */
   describe(choice: Choice = this.choice, pair: RevisionPair | undefined = choice === this.choice ? this.pair : undefined) {
     const facts = this.facts()
-    const labels = pair ? this.labels(pair) : undefined
+    const own = sameChoice(choice, this.choice) && (!pair || samePair(pair, this.pair))
+    const described = own ? undefined : this.describedOther({...viewInput(choice), ...(pair ? {pair} : {})})
+    const labels = described ? sideLabels(described) : pair && this.labels(pair)
     return {
-      name: choiceName(choice, facts),
-      detail: choiceDetail(choice, facts, labels, pair),
-      text: choiceText(choice, facts, labels, pair),
-      icon: choiceIcon(choice),
+      name: choiceName(choice, facts, described),
+      detail: choiceDetail(choice, facts, described),
+      text: choiceText(choice, facts, described),
+      icon: choiceIcon(choice, facts, described),
       backwards: Boolean(labels?.backwards),
     }
   }
@@ -293,8 +329,19 @@ export class FolderModel implements vscode.Disposable {
     const same = sameChoice(choice, this.remembered) && !this.automatic
     this.remembered = choice
     void this.memento.update(this.choiceKey, choice)
-    this.resolve('pick')
+    // Tabs follow a pick at once, to the pair the CLI resolved it to; the CLI then describes it again.
+    const pair = resolveChoice(choice, this.facts())
+    if (pair) this.follow({choice, pair, automatic: false}, 'pick')
     if (!same) this.changed.fire()
+    void this.lease
+      .current()
+      .then(runner => describeView(runner, {...viewInput(choice), choices: true}))
+      .then(view => {
+        if (this.remembered !== choice) return
+        this.view = view
+        this.resolve('pick')
+        this.changed.fire()
+      }, noop)
   }
 
   /** Sets the repository's choice to the one a pair is (from Swap or an agent tool), else two revisions. */

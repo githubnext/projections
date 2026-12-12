@@ -70,6 +70,7 @@ async fn dispatch(state: &Arc<ServiceState>, request: Request) -> Result<Respons
             "/api/sweep" => return sweep(state, request).await,
             "/api/prepare" => return prepare::start(state, request).await,
             "/api/jobs" => return jobs::start(state, request).await,
+            "/api/pulls/pair" => return pull_pair(state, request).await,
             _ => {}
         }
     }
@@ -98,6 +99,16 @@ async fn onboard(state: &Arc<ServiceState>, request: Request) -> Result<Response
     repository::onboarding::write(state, &body)
         .await
         .map(|value| json_response(StatusCode::OK, value))
+}
+
+/// `POST /api/pulls/pair`: the pair a pull request compares here, fetching its head when it isn't here yet.
+async fn pull_pair(state: &Arc<ServiceState>, request: Request) -> Result<Response, HttpError> {
+    if state.document.is_some() {
+        return Err(HttpError::new(StatusCode::FORBIDDEN, "Offline review has no repository"));
+    }
+    let body = request_body(request).await?;
+    let pair = super::state::blocking_runner(state, move |runner| crate::history::pulls::pair(&runner, &body)).await?;
+    Ok(json_response(StatusCode::OK, pair))
 }
 
 /// `POST /api/sweep`: starts a sweep over recent changes.

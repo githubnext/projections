@@ -77,6 +77,27 @@ async fn pairs_list_history_and_choose_a_default_with_changes() {
     let compact = view(&fixture, "choice=last-commit&verbosity=compact").await;
     assert_eq!(compact["text"], "Last commit");
     assert_eq!(fixture.get("/api/view?opening=sideways").await.status, 400);
+    assert_eq!(described["base"]["ahead"], 1);
+    // The other facts hosts ask the CLI for instead of Git: changed files, a definition's edits, a scope's identity
+    // and the open pull requests (none to list without a remote).
+    let changed = fixture.get("/api/files?from=master&to=working-tree").await.json();
+    conforms("files", &changed);
+    assert_eq!(changed["files"], json!(["data.txt"]));
+    let scoped = fixture
+        .get(&format!(
+            "/api/scoped-tree?tree={}&scope=%5B%22data.txt%22%5D",
+            changed["to"].as_str().unwrap()
+        ))
+        .await
+        .json();
+    conforms("scopedTree", &scoped);
+    conforms("definitionEdits", &fixture.get("/api/definition-edits").await.json());
+    let pulls = fixture.get("/api/pulls").await.json();
+    conforms("pulls", &pulls);
+    assert_eq!(
+        (pulls["available"].as_bool(), pulls["reason"].as_str()),
+        (Some(false), Some("this repository has no remote"))
+    );
     assert!(
         feature["branches"]
             .as_array()

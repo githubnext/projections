@@ -1,12 +1,14 @@
 /*
  * What projection tabs look at, as one choice rather than two revisions: Current state (your files alone), Uncommitted
  * changes, Branch changes, a pull request, Last commit, a release, a bookmark, a recent commit, or two revisions. A choice
- * resolves to a Before → After pair from what the repository says (`GET /api/pairs` and git; `resolve.ts`), and keeps its identity
+ * resolves to a Before → After pair from what the CLI says (`GET /api/view`, which resolves and names every choice for
+ * every surface; `resolve.ts` and `names.ts` only look its answer up), and keeps its identity
  * (`now`, `uncommitted`, `branch`, … stay internal) so the Viewing control and the status bar name the choice rather
  * than its refs. Nothing here imports VS Code, so it is unit tested on its own: its modules import each other with `.ts`
  * specifiers, which Node loads from source.
  */
 
+import type {ViewDescription} from '@githubnext/projections-schemas/runner'
 import {type RevisionPair, type SuggestedPair, samePair} from '../projections/pairs.ts'
 
 /**
@@ -32,13 +34,14 @@ export interface RepositoryFacts {
   mergeBase?: string
   /** Whether the working tree has uncommitted changes. */
   dirty: boolean
-  /** How many files are uncommitted (changed and untracked). */
-  changes?: number
-  /** How many commits `HEAD` is ahead of the merge base. */
-  ahead?: number
   /** `GET /api/pairs`' suggestions (by `source`: `merge-base`, `working-tree`, `parent`, `tag`, `bookmark`). */
   suggestions: SuggestedPair[]
   bookmarks: (SuggestedPair & {id?: string})[]
+  /**
+   * The CLI's description of what the folder's tabs show (`GET /api/view`, opening on the person's own work), with every
+   * choice it offers and whether each applies here: what every choice is called and resolves to.
+   */
+  view?: ViewDescription | undefined
 }
 
 /** A pair choice's identity, `pair:<before>..<after>`, for a recent commit chosen in the Viewing view. */

@@ -163,6 +163,16 @@ pub(super) async fn session<B: Backend>(
             "tools/list" => {
                 let _ = output.send(reply(&id, backend.tools())).await;
             }
+            // One defaults pass for every host: what a tool omits comes from the view the host shows (`view`, as the
+            // viewer's `control/defaults` carries it, naming its `surface`), and a note says so.
+            "tools/defaults" => {
+                let _ = output
+                    .send(match super::backend::tool_defaults(&params) {
+                        Ok(defaulted) => reply(&id, defaulted),
+                        Err(message) => error(&id, INVALID_PARAMS, &message),
+                    })
+                    .await;
+            }
             "tools/call" if shut_down => {
                 let _ = output.send(error(&id, INVALID_REQUEST, "The backend is shutting down")).await;
             }

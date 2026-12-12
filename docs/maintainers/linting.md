@@ -179,6 +179,18 @@ Left out:
   different places (a comparison's midpoint, an emphasis that is visible, a
   percentage, milliseconds, a size in bytes), which is what a name says. Numbers
   inside strings (`'12px'`) aren't literals and aren't reported.
+- Local hosts ask the CLI (`eslint.config.js`'s `localHosts`: the VS Code
+  extension and the Copilot canvas). Every fact about the repository, its
+  revisions and GitHub comes from the CLI (`GET /api/view`, `/api/files`,
+  `/api/definition-edits`, `/api/pulls` and the like, through the host's
+  backend), so every surface shows the same facts. `no-restricted-imports` bans
+  `node:child_process` and `no-restricted-globals` bans `fetch` there, except in
+  an explicit allowlist: the files that launch the CLI (`launchesTheCli`:
+  `runner.ts`, New Projection's `wizard.ts`, the canvas's `extension.mjs`) and
+  the webview's loading of its own local resources (`fetchesLocalResources`).
+  `no-restricted-syntax` bans starting `git` or `gh` everywhere in them, the
+  allowlist included. When a host needs a new fact, add a CLI endpoint; when
+  surfaces should differ, make the difference an input to it.
 - `considered/regex-backtick` (`tools/scripts/considered-rule.mjs`): a backtick
   in a regular expression literal is written `\x60`. Considered's scc provider
   reads a bare one as the start of a template string and stops counting the

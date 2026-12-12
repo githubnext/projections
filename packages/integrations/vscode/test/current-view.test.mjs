@@ -1,11 +1,10 @@
 // Unit tests of the agent's current view, loaded from source with Node's type stripping: what `current_view` says of
-// the projection tab in front, and the projection and revisions the other tools take from it.
+// the projection tab in front. What the other tools take from it is the CLI's (`tools/defaults`), replayed by
+// `agent-views.test.mjs`.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {currentViewText, noProjectionTab} from '../src/current-view/text.ts'
 import {figureText} from '../src/current-view/page-text.ts'
-import {tabDefaults} from '../src/current-view/tab-defaults.ts'
-import {withTabDefaults} from '../src/current-view/tool-input.ts'
 
 const before = 'caf6ab7e0123456789abcdef0123456789abcdef'
 const after = 'd698c1620123456789abcdef0123456789abcdef'
@@ -120,97 +119,6 @@ test('the current view says when the tab is out of date, uses edits, shows one r
   assert.match(now, /chose Show committed: this result applies the committed one/u)
   assert.match(noProjectionTab, /No projection tab is open/u)
   assert.equal(figureText({noun: {singular: 'step', plural: 'steps'}, count: 3, modified: 2}), '3 steps (~2)')
-})
-
-test("compare without revisions compares the tab's, and says so; given ones say whether they are the tab's", () => {
-  const tab = tabDefaults(ci)
-  assert.deepEqual(tab.pair, {before, after})
-  const omitted = withTabDefaults('compare', {}, tab)
-  // The tab's pair compares with the definition the tab applies, as on screen.
-  assert.deepEqual(omitted.input, {projection: 'ci-jobs', before, after, definitionRevision: 'HEAD'})
-  assert.match(omitted.note, /^Projection: ci-jobs, the one the "CI pipeline" tab shows\./u)
-  assert.match(
-    omitted.note,
-    /Revisions: caf6ab7e → d698c162, the ones the "CI pipeline" tab shows \(Branch changes\)\. This is the comparison on the person's screen\./u,
-  )
-  // Another projection on the tab's revisions, with the working tree's definition, as a tab would apply it.
-  assert.deepEqual(withTabDefaults('compare', {projection: 'deps'}, tab).input, {
-    projection: 'deps',
-    before,
-    after,
-    definitionRevision: 'working-tree',
-  })
-  // A chosen definition stands.
-  assert.deepEqual(withTabDefaults('compare', {definition: 'head'}, tab).input, {
-    projection: 'ci-jobs',
-    before,
-    after,
-    definition: 'head',
-  })
-  const same = withTabDefaults('compare', {projection: 'ci-jobs', before: 'caf6ab7e', after}, tab)
-  assert.match(same.note, /^Revisions: caf6ab7e → d698c162, the ones the "CI pipeline" tab shows\.$/u)
-  const other = withTabDefaults('compare', {projection: 'ci-jobs', before: 'HEAD~1', after: 'HEAD'}, tab)
-  assert.deepEqual(other.input, {projection: 'ci-jobs', before: 'HEAD~1', after: 'HEAD'})
-  assert.match(
-    other.note,
-    /Not the comparison the "CI pipeline" tab shows \(Branch changes: caf6ab7e → d698c162\): don't present it as the one on screen\./u,
-  )
-  // A pinned tab's pair, named as pinned.
-  assert.match(withTabDefaults('compare', {}, {...tab, pinned: true}).note, /\(Branch changes, pinned to the tab\)/u)
-  // One revision: the suggested pair, said not to be what's on screen.
-  const single = withTabDefaults('compare', {}, {...tab, choice: 'Current state', pair: {after: 'working-tree'}})
-  assert.deepEqual(single.input, {projection: 'ci-jobs'})
-  assert.match(
-    single.note,
-    /shows one revision \(Current state: working-tree\) and compares nothing, so these are the revisions Projections suggests: not what is on the person's screen\./u,
-  )
-  // No tab: the suggested pair, and a projection is needed.
-  assert.deepEqual(withTabDefaults('compare', {projection: 'deps'}, undefined), {
-    input: {projection: 'deps'},
-    note: 'Revisions: the ones Projections suggests (no projection tab is open).',
-  })
-  assert.throws(() => withTabDefaults('compare', {}, undefined), /Name a projection: no projection tab is open/u)
-})
-
-test('check, open_projection, set_part and describe_part take the tab’s projection; others are left alone', () => {
-  const tab = tabDefaults(ci)
-  const checked = withTabDefaults('check', {render: true}, tab)
-  assert.deepEqual(checked.input, {render: true, projections: ['ci-jobs']})
-  assert.match(checked.note, /name projections to check others/u)
-  assert.deepEqual(withTabDefaults('check', {projections: ['deps']}, tab), {input: {projections: ['deps']}})
-  assert.deepEqual(withTabDefaults('check', {}, undefined), {input: {}})
-  assert.deepEqual(withTabDefaults('open_projection', {entity: 'job:test'}, tab).input, {entity: 'job:test', projection: 'ci-jobs'})
-  assert.deepEqual(withTabDefaults('set_part', {renderer: 'graph'}, tab).input, {renderer: 'graph', projection: 'ci-jobs'})
-  assert.throws(() => withTabDefaults('set_part', {renderer: 'graph'}, undefined), /Name a projection/u)
-  const described = withTabDefaults('describe_part', {part: 'renderer'}, tab)
-  assert.deepEqual(described.input, {part: 'renderer'})
-  assert.match(described.note, /uses the renderer \x60dag\x60; pass its ID to describe it\./u)
-  assert.match(withTabDefaults('describe_part', {part: 'comparator'}, tab).note, /uses the default comparator; pass its ID/u)
-  assert.deepEqual(withTabDefaults('describe_part', {part: 'renderer', id: 'graph'}, tab), {input: {part: 'renderer', id: 'graph'}})
-  assert.deepEqual(withTabDefaults('sweep', {}, tab), {input: {}})
-  assert.deepEqual(withTabDefaults('run_comparator_tests', {}, tab), {input: {}})
-})
-
-test("a screenshot takes the tab's projection, revisions, mode, playback, theme and size", () => {
-  const facts = {...ci, page: {...ci.page, mode: 'animated', progress: 0.25, colorMode: 'dark', width: 3000, height: 700}}
-  const {input, note} = withTabDefaults('screenshot', {}, tabDefaults(facts))
-  assert.deepEqual(input, {projection: 'ci-jobs', before, after, mode: 'animated', progress: 0.25, theme: 'dark', width: 2560, height: 700})
-  assert.match(note, /^Projection: ci-jobs, the one the "CI pipeline" tab shows\. Revisions: caf6ab7e → d698c162/u)
-  // Given values win; swipe has no image of its own; another projection keeps the tab's revisions but not its view.
-  assert.equal(withTabDefaults('screenshot', {theme: 'light'}, tabDefaults(facts)).input.theme, 'light')
-  const swiped = {...facts, page: {...facts.page, mode: 'swipe'}}
-  assert.equal(withTabDefaults('screenshot', {}, tabDefaults(swiped)).input.mode, undefined)
-  const other = withTabDefaults('screenshot', {projection: 'deps'}, tabDefaults(facts)).input
-  assert.deepEqual(other, {projection: 'deps', before, after})
-  const single = withTabDefaults('screenshot', {}, {...tabDefaults(facts), pair: {after: 'working-tree'}})
-  assert.equal(single.input.after, 'working-tree')
-  assert.match(single.note, /Revision: working-tree, the one the "CI pipeline" tab shows/u)
-  assert.throws(() => withTabDefaults('screenshot', {}, undefined), /Name a projection/u)
-  // A scenario takes none of the tab's revisions.
-  const scenario = withTabDefaults('screenshot', {scenario: 'core-edit'}, tabDefaults(facts)).input
-  assert.equal(scenario.before, undefined)
-  assert.equal(scenario.after, undefined)
-  assert.equal(scenario.scenario, 'core-edit')
 })
 
 test('the current view says the notices the tab shows, such as a declared input missing before', () => {

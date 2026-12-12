@@ -5,8 +5,7 @@
 import {presentationFiles} from '../../edits.js'
 import type {FolderModel} from '../../folder-model.js'
 import type {TabSummary} from '../../projections/rows.js'
-import {changedFiles, checkoutLocation, workingTreeTree} from '../../refs.js'
-import {scopedTreeOf} from '../../scope.js'
+import {changedFiles, scopedTree} from '../../cli-facts.js'
 import {observation, relevantFiles, staleness, type ResultStamp, type Staleness} from '../../staleness.js'
 import {stampTree} from '../../staleness/notices.js'
 
@@ -155,19 +154,19 @@ export class Freshness {
 
   /** The trees a result's changes count from: a scoped side's own scope identity, and the result's tree. */
   private async identify(stamp: ResultStamp) {
-    const cwd = this.host.folder.uri.fsPath
+    const runner = await this.host.model().runner()
     // A scoped result's own scope identity, to compare with the working tree's once the scope is verified (M5).
     await Promise.all(
       stamp.sides.map(async side => {
         const {tree, scope} = side.execution ?? {}
         if (side.ref !== 'working-tree' || !tree || !Array.isArray(scope)) return
-        const scoped = await scopedTreeOf(cwd, tree, scope)
+        const scoped = await scopedTree(runner, tree, scope)
         if (scoped) side.scopedTree = scoped
       }),
     )
     // "N files changed" counts from the result's own tree (local execution's `provenance.execution.tree`), else this.
     if (!stampTree(stamp)) {
-      const tree = await workingTreeTree(cwd)
+      const tree = (await changedFiles(runner, 'working-tree', 'working-tree'))?.to
       if (tree) stamp.tree = tree
     }
   }
@@ -213,14 +212,14 @@ export class Freshness {
       this.set(undefined)
       return true
     }
-    const cwd = this.host.folder.uri.fsPath
     const from = stampTree(stamp)
-    const to = identity?.tree ?? (await workingTreeTree(cwd))
-    const changed = from && to ? await changedFiles(cwd, from, to) : undefined
+    const runner = await model.runner()
+    // The CLI compares the result's tree with the working tree's (the identity's, when the backend reported one).
+    const changed = from ? (await changedFiles(runner, from, identity?.tree ?? 'working-tree'))?.files : undefined
     // Its renderer's and comparator's files present the result: editing them reloads the view or compares again.
     const definition = model.definition(this.host.projection)
-    // Its paths are relative to the project (this folder); git's are repository-relative.
-    const prefix = definition && changed ? ((await checkoutLocation(cwd))?.prefix ?? '') : ''
+    // Its paths are relative to the project (this folder); the CLI's are repository-relative.
+    const prefix = model.prefix
     const files = changed ? relevantFiles(stamp, changed, applies, definition ? presentationFiles(definition, prefix) : []) : undefined
     if (this.superseded(stamp)) return false
     this.set(unaffected(found, stamp, model.head, changed, files) ? undefined : {...found, files: files?.length})

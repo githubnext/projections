@@ -139,6 +139,19 @@ fn branch_detail(facts: &Facts, ahead: Option<u64>) -> String {
     }
 }
 
+/// What a choice adds up to, for a summary of it: what `HEAD` adds on a branch (Branch changes), or how many files are
+/// uncommitted (Uncommitted changes, when any are); none for the others.
+pub fn size(choice: &Choice, facts: &Facts) -> Option<String> {
+    match choice.id.as_str() {
+        "branch" => Some(branch_detail(facts)),
+        "uncommitted" => match changes(facts) {
+            0 => None,
+            count => Some(format!("{} uncommitted", counted(i64::try_from(count).unwrap_or(i64::MAX), "file"))),
+        },
+        _ => None,
+    }
+}
+
 /// The working tree as a pair's last side reads in a choice's detail: "your files".
 fn with_your_files(names: &str) -> String {
     if names == "working tree" {

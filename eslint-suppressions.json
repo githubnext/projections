@@ -1946,25 +1946,12 @@
       "count": 2
     }
   },
-  "packages/integrations/vscode/src/choices/names.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
-    },
-    "no-nested-ternary": {
-      "count": 3
-    }
-  },
   "packages/integrations/vscode/src/choices/recent.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
     "constants/no-bare-numbers": {
       "count": 3
-    }
-  },
-  "packages/integrations/vscode/src/choices/resolve.ts": {
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/integrations/vscode/src/choices/status-names.ts": {
@@ -1982,7 +1969,7 @@
   },
   "packages/integrations/vscode/src/choices/tooltips.ts": {
     "no-nested-ternary": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/integrations/vscode/src/choices/viewing-rows.ts": {
@@ -2039,26 +2026,11 @@
       "count": 2
     }
   },
-  "packages/integrations/vscode/src/current-view/revision-notes.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "packages/integrations/vscode/src/current-view/tab-defaults.ts": {
-    "constants/no-bare-numbers": {
-      "count": 4
-    }
-  },
   "packages/integrations/vscode/src/current-view/text.ts": {
     "constants/no-bare-numbers": {
       "count": 1
     },
     "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/integrations/vscode/src/current-view/tool-input.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
     }
   },
@@ -2178,7 +2150,7 @@
   },
   "packages/integrations/vscode/src/labels.ts": {
     "constants/no-bare-numbers": {
-      "count": 14
+      "count": 13
     }
   },
   "packages/integrations/vscode/src/language-model-tools.ts": {
@@ -2304,11 +2276,6 @@
       "count": 1
     }
   },
-  "packages/integrations/vscode/src/panels/projection-tab/labels.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
   "packages/integrations/vscode/src/panels/projection-tab/revision.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -2365,22 +2332,6 @@
   "packages/integrations/vscode/src/protocol.ts": {
     "constants/no-bare-numbers": {
       "count": 1
-    }
-  },
-  "packages/integrations/vscode/src/pulls.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 4
-    },
-    "constants/no-bare-numbers": {
-      "count": 4
-    }
-  },
-  "packages/integrations/vscode/src/refs.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 13
     }
   },
   "packages/integrations/vscode/src/renderer-build-model.ts": {

@@ -18,7 +18,7 @@ function noted(answer: ToolAnswer, note: string | undefined): ToolAnswer {
  * with the preview; once they approve, `invoke` writes with that preview's confirm token, so it writes what they saw
  * (or previews again if the files changed). Trust is the backend's: a write the workspace can't make isn't offered.
  * `open_projection` opens a projection tab instead, and `current_view` says what the one in front shows; the others take
- * an omitted projection (and compare's revisions) from that tab, and say so (`withTabDefaults`).
+ * an omitted projection (and compare's revisions) from that tab, and say so (the CLI's `tools/defaults`).
  */
 export function agentTools(
   services: Services,

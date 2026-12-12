@@ -365,3 +365,50 @@ fn modes_are_listed_in_the_order_hosts_offer_them() {
         .collect();
     assert_eq!(modes, ["diff", "side-by-side", "animated", "swipe"]);
 }
+
+#[test]
+fn a_pairs_direction_comes_from_history_even_when_commit_dates_are_out_of_order() {
+    let directory = repository();
+    let root = directory.path();
+    let dated = |message: &str, date: &str| {
+        write(root, "file.txt", message);
+        git(root, &["add", "--all"]);
+        let runner = Runner::new(root.into(), false);
+        runner
+            .git_with(
+                root,
+                &[
+                    "-c",
+                    "user.name=T",
+                    "-c",
+                    "user.email=t@e",
+                    "-c",
+                    "commit.gpgsign=false",
+                    "commit",
+                    "--quiet",
+                    "-m",
+                    message,
+                ],
+                None,
+                1024,
+                &[("GIT_AUTHOR_DATE", date), ("GIT_COMMITTER_DATE", date)],
+            )
+            .unwrap();
+        git(root, &["rev-parse", "HEAD"])
+    };
+    // The later commit is dated before the earlier one, as a rebase or an imported history can leave them.
+    let first = dated("First", "2026-11-05T12:00:00Z");
+    let second = dated("Second", "2026-11-01T12:00:00Z");
+    let runner = Runner::new(root.into(), false);
+    let backwards = |before: &str, after: &str| crate::history::direction(&runner, root, before, after);
+    assert!(!backwards(&first, &second), "history says forward, though the dates say otherwise");
+    assert!(backwards(&second, &first));
+    assert!(!backwards(&first, &first));
+    assert!(backwards("working-tree", &first), "the working tree is the newest");
+    assert!(!backwards(&first, "working-tree"));
+    // Diverged commits: by date.
+    git(root, &["checkout", "--quiet", "-b", "side", &first]);
+    let side = dated("Side", "2026-11-10T12:00:00Z");
+    assert!(backwards(&side, &second), "{side} is newer than {second}");
+    assert!(!backwards(&second, &side));
+}

@@ -1,11 +1,9 @@
 import * as vscode from 'vscode'
-import {sourceRoot} from '../backend-sources.js'
 import {InspectorPanel} from '../panels/inspector-panel.js'
 import {chooseFolder} from '../pickers.js'
 import type {ControlRequest} from '../protocol.js'
-import {defaultBranch} from '../refs.js'
+import {describeView} from '../cli-facts.js'
 import type {Services} from '../services.js'
-import {execFileOutput as run} from '../exec.ts'
 
 /**
  * The Inspector's commands: the repository's Inspector and Explore views, Compare Branch with Default, a saved
@@ -25,12 +23,15 @@ export function inspectorCommands(services: Services): vscode.Disposable[] {
       const panel = await open('inspect')
       if (!panel) return
       try {
-        const cwd = sourceRoot(panel.source).fsPath
-        const base = await defaultBranch(cwd)
-        const {stdout} = await run('git', ['merge-base', base, 'HEAD'], {cwd})
-        const before = stdout.trim()
+        if (panel.source.kind !== 'repository') return
+        // The default branch and the merge base, by the one policy every surface uses: the CLI's.
+        const {base} = await services.withBackend(panel.source.folder, runner => describeView(runner, {}))
+        if (!base.ref) throw new Error('This repository has no origin/HEAD, main or master branch to compare with')
+        // On the default branch itself, where there is no merge base to leave, its own commit.
+        const before = base.mergeBase ?? base.commit
+        if (!before) throw new Error(`${base.ref} doesn't name a commit here`)
         await panel.control({op: 'setPair', before, after: 'HEAD'})
-        output.info(`Comparing ${base} (merge base ${before.slice(0, 8)}) → HEAD`)
+        output.info(`Comparing ${base.ref} (merge base ${before.slice(0, 8)}) → HEAD`)
       } catch (error) {
         void vscode.window.showErrorMessage(`Projections: ${error instanceof Error ? error.message : String(error)}`)
       }

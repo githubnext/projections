@@ -1,0 +1,127 @@
+{
+  "about": "One view replayed through both agent adapters: the viewer's tools (projections mcp) read `viewer`, VS Code's language-model tools read `tab` (its projection tab's facts), which `tabView` makes into `view` for the CLI's one defaults pass (`tools/defaults`). Both must resolve the same arguments and definition, and their page reports must read the same. packages/cli/src/tools/replay.rs and packages/integrations/vscode/test/agent-views.test.mjs replay it.",
+  "views": {
+    "branch": {
+      "tab": {
+        "inFront": true,
+        "folder": "acme",
+        "projection": "ci-jobs",
+        "title": "CI pipeline",
+        "parts": {"extractor": "github-actions-jobs", "renderer": "dag"},
+        "choice": {"id": "branch", "name": "Branch changes", "detail": "main → your files · 2 commits"},
+        "pinned": false,
+        "before": {"ref": "caf6ab7e0123456789abcdef0123456789abcdef", "commit": "caf6ab7e0123456789abcdef0123456789abcdef", "text": "main · \"Set up CI\" · 3 days ago"},
+        "after": {"ref": "HEAD", "commit": "d698c1620123456789abcdef0123456789abcdef", "text": "feature/ci · \"Deploy\" · just now"},
+        "definitionRevision": "HEAD",
+        "page": {"status": "ok", "mode": "animated", "modes": ["animated", "diff"], "progress": 0.25, "colorMode": "dark", "width": 3000, "height": 700}
+      },
+      "view": {
+        "projection": "ci-jobs",
+        "title": "CI pipeline",
+        "compared": "Branch changes",
+        "pair": {"before": "caf6ab7e0123456789abcdef0123456789abcdef", "after": "d698c1620123456789abcdef0123456789abcdef"},
+        "parts": {"extractor": "github-actions-jobs", "renderer": "dag"},
+        "mode": "animated",
+        "progress": 0.25,
+        "theme": "dark",
+        "width": 3000,
+        "height": 700,
+        "definitionRevision": "HEAD",
+        "surface": "the \"CI pipeline\" tab"
+      },
+      "viewer": {
+        "projection": "ci-jobs",
+        "title": "CI pipeline",
+        "compared": "Branch changes",
+        "pair": {"before": "caf6ab7e0123456789abcdef0123456789abcdef", "after": "d698c1620123456789abcdef0123456789abcdef"},
+        "parts": {"extractor": "github-actions-jobs", "renderer": "dag"},
+        "mode": "animated",
+        "progress": 0.25,
+        "theme": "dark",
+        "width": 3000,
+        "height": 700,
+        "definitionRevision": "HEAD"
+      }
+    },
+    "unborn": {
+      "tab": {
+        "inFront": true,
+        "folder": "fresh",
+        "projection": "ci-jobs",
+        "title": "CI pipeline",
+        "choice": {"id": "now", "name": "Current state", "detail": "your files as they are now"},
+        "pinned": false,
+        "after": {"ref": "working-tree", "text": "Working tree · 3 untracked"}
+      },
+      "view": {
+        "projection": "ci-jobs",
+        "title": "CI pipeline",
+        "compared": "Current state",
+        "pair": {"before": null, "after": "working-tree"},
+        "parts": null,
+        "mode": null,
+        "progress": null,
+        "theme": null,
+        "width": null,
+        "height": null,
+        "definitionRevision": null,
+        "surface": "the \"CI pipeline\" tab"
+      },
+      "viewer": {
+        "projection": "ci-jobs",
+        "title": "CI pipeline",
+        "compared": "Current state",
+        "pair": {"before": null, "after": "working-tree"}
+      }
+    }
+  },
+  "cases": [
+    {"view": "branch", "tool": "compare", "arguments": {}, "input": {"projection": "ci-jobs", "before": "caf6ab7e0123456789abcdef0123456789abcdef", "after": "d698c1620123456789abcdef0123456789abcdef", "definitionRevision": "HEAD"}},
+    {"view": "branch", "tool": "compare", "arguments": {"projection": "deps"}, "input": {"projection": "deps", "before": "caf6ab7e0123456789abcdef0123456789abcdef", "after": "d698c1620123456789abcdef0123456789abcdef", "definitionRevision": "working-tree"}},
+    {"view": "branch", "tool": "compare", "arguments": {"definition": "head"}, "input": {"projection": "ci-jobs", "before": "caf6ab7e0123456789abcdef0123456789abcdef", "after": "d698c1620123456789abcdef0123456789abcdef", "definition": "head"}},
+    {"view": "branch", "tool": "screenshot", "arguments": {}, "input": {"projection": "ci-jobs", "before": "caf6ab7e0123456789abcdef0123456789abcdef", "after": "d698c1620123456789abcdef0123456789abcdef", "definitionRevision": "HEAD", "mode": "animated", "progress": 0.25, "theme": "dark", "width": 2560, "height": 700}},
+    {"view": "branch", "tool": "screenshot", "arguments": {"projection": "deps"}, "input": {"projection": "deps", "before": "caf6ab7e0123456789abcdef0123456789abcdef", "after": "d698c1620123456789abcdef0123456789abcdef"}},
+    {"view": "branch", "tool": "check", "arguments": {"render": true}, "input": {"render": true, "projections": ["ci-jobs"]}},
+    {"view": "branch", "tool": "open_projection", "arguments": {"entity": "job:test"}, "input": {"entity": "job:test", "projection": "ci-jobs"}},
+    {"view": "branch", "tool": "open_projection", "arguments": {"document": "reviews/saved.json"}, "input": {"document": "reviews/saved.json"}},
+    {"view": "branch", "tool": "set_part", "arguments": {"renderer": "graph"}, "input": {"renderer": "graph", "projection": "ci-jobs"}},
+    {"view": "branch", "tool": "describe_part", "arguments": {"part": "renderer"}, "input": {"part": "renderer"}},
+    {"view": "unborn", "tool": "compare", "arguments": {}, "input": {"projection": "ci-jobs"}},
+    {"view": "unborn", "tool": "screenshot", "arguments": {}, "input": {"projection": "ci-jobs", "after": "working-tree"}}
+  ],
+  "page": {
+    "view": {
+      "status": "ok",
+      "compared": true,
+      "rows": 7,
+      "changes": {"added": 5, "removed": 1, "unchanged": 1},
+      "items": [
+        {"id": "job:test", "label": "Test", "kind": "job", "status": "removed"},
+        {"id": "job:build", "label": "Build", "kind": "job", "status": "unchanged", "correspondence": "split"}
+      ],
+      "figures": [{"noun": {"singular": "job", "plural": "jobs"}, "count": 7, "added": 5, "removed": 1}],
+      "mode": "animated",
+      "modes": ["swipe", "animated", "diff", "side-by-side"],
+      "showAs": "renderer",
+      "selection": {"id": "job:test", "label": "Test", "kind": "job", "status": "removed"}
+    },
+    "lines": [
+      "Mode: Animated (of Diff, Side by side, Animated, Swipe).",
+      "Summary bar: 7 jobs (+5 −1).",
+      "Changes: 5 added, 1 removed of 7 items.",
+      "Changed items (status, kind, label [ID]), each with its context: the items the Changes scope shows to read it:",
+      "- removed job Test [job:test]",
+      "- unchanged (split) job Build [job:build]",
+      "Selected: job Test [job:test], removed."
+    ],
+    "split": {
+      "view": {"status": "ok", "compared": true, "rows": 3, "changes": {"unchanged": 3}, "items": [{"id": "m:a", "label": "a", "kind": "module", "status": "unchanged", "correspondence": "split"}]},
+      "lines": [
+        "Changes: none of 3 items.",
+        "Changed items (status, kind, label [ID]), each with its context: the items the Changes scope shows to read it:",
+        "- unchanged (split) module a [m:a]",
+        "Selected: nothing."
+      ]
+    }
+  }
+}

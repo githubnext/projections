@@ -7,12 +7,13 @@ import {
   keyed,
   kindAttribute,
   kindNoteAttribute,
+  labelRun,
   wrapAttribute,
 } from '@githubnext/projections-renderer-sdk/presentation'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {TransitionNode} from '../../graph-transition.js'
 import {entityKindLine, kindText, noteParts, type KindLineText} from '../../card-text.js'
-import type {DiffCardText} from '../../diff-card/metrics.js'
+import type {DiffCardSpan, DiffCardText} from '../../diff-card/metrics.js'
 import {crossfaded} from '@githubnext/projections-renderer-sdk/crossover'
 
 export function displayed(node: TransitionNode): Entity {
@@ -61,8 +62,18 @@ export function groupHeading(given: KindLineText | undefined, fallback: string, 
 }
 
 /**
- * A diff card's text, laid out whole by `diffCardText`: each line in its own style, values struck or added. A line
- * holding only a note that describes the view around the card is marked as context whole, its paint with it.
+ * The font a diff card span sets: a label run's on a line mixing code and text (an identifier for code, the label's
+ * sans for text), marked as that run (`labelRun`), as a card in the other comparison modes sets it; none otherwise.
+ */
+function spanFont(span: DiffCardSpan): object {
+  if (!span.format) return {}
+  return {...(span.format === 'code' ? identifier : {}), ...labelRun(span.format)}
+}
+
+/**
+ * A diff card's text, laid out whole by `diffCardText`: each line in its own style, values struck or added, and a
+ * label mixing code and text run by run, each run in its own font. A line holding only a note that describes the view
+ * around the card is marked as context whole, its paint with it.
  */
 export function DiffCardLines({card, top, left}: {card: DiffCardText; top: number; left: number}) {
   const tones = {was: 'pk-svg-was', now: 'pk-svg-now', arrow: 'pk-svg-arrow', note: 'node-note'} as const
@@ -84,6 +95,7 @@ export function DiffCardLines({card, top, left}: {card: DiffCardText; top: numbe
               <tspan
                 key={at}
                 className={tones[span.tone]}
+                {...spanFont(span)}
                 {...(span.tone === 'note' && line.className === 'node-kind'
                   ? span.context
                     ? contextNoteAttributes
@@ -94,7 +106,7 @@ export function DiffCardLines({card, top, left}: {card: DiffCardText; top: numbe
                 {span.text}
               </tspan>
             ) : (
-              <tspan key={at} {...(line.className === 'node-kind' ? kindAttributes : {})}>
+              <tspan key={at} {...(line.className === 'node-kind' ? kindAttributes : {})} {...spanFont(span)}>
                 {span.text}
               </tspan>
             ),

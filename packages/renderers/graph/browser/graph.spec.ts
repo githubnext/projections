@@ -234,6 +234,44 @@ test('node names are monospace identifiers that stay inside their cards; kinds s
   })
 })
 
+test('a mixed label keeps each run in its font in every comparison mode, Diff included', async ({page}) => {
+  const task = (id: string, label: string, labelParts?: {text: string; format: 'text' | 'code'}[]) => ({
+    id,
+    kind: 'task',
+    label,
+    ...(labelParts ? {labelParts} : {}),
+  })
+  const nightly = task('task:nightly', 'Nightly backup', [{text: 'Nightly backup', format: 'text'}])
+  const cleanup = task('task:user-cleanup', 'Run user.id cleanup', [
+    {text: 'Run ', format: 'text'},
+    {text: 'user.id', format: 'code'},
+    {text: ' cleanup', format: 'text'},
+  ])
+  const graph = (entities: ReturnType<typeof task>[]) => ({
+    protocolVersion: 0 as const,
+    schema: 'graph/v0' as const,
+    entities,
+    relationships: [],
+  })
+  const [before, after] = [graph([nightly]), graph([nightly, cleanup])]
+  const runs = new Map<string, string[]>()
+  for (const comparisonMode of ['animated', 'diff'] as const) {
+    const renderer = await openRenderer(page, {renderer: 'graph', before, after, comparisonMode, progress: 1})
+    const drawn = await renderer.frame
+      .locator('.graph-node[data-entity-id="task:user-cleanup"] .node-label [data-projections-label-run]')
+      .evaluateAll(spans => spans.map(run => ({text: run.textContent, font: getComputedStyle(run).fontFamily})))
+    // Each run as drawn, its font named by the code run's: `code` in the code run's font, `text` in another.
+    const code = drawn.find(run => run.text === 'user.id')?.font
+    runs.set(
+      comparisonMode,
+      drawn.map(run => `${run.font === code ? 'code' : 'text'}:${run.text}`),
+    )
+    expect(new Set(drawn.map(run => run.font)).size, comparisonMode).toBe(2)
+  }
+  expect(runs.get('animated')).toEqual(['text:Run ', 'code:user.id', 'text: cleanup'])
+  expect(runs.get('diff')).toEqual(runs.get('animated'))
+})
+
 test('a wide fan-out wraps into a block whose relationships enter and leave its tray as one', async ({page}) => {
   const {before, after} = wideFanOut()
   for (const request of [{extraction: after}, {before, after, progress: 1}, {before, after, comparisonMode: 'diff' as const}]) {

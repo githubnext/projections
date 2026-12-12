@@ -1,4 +1,5 @@
-import type {Entity} from '@githubnext/projections-schemas'
+import type {Entity, LabelFormat} from '@githubnext/projections-schemas'
+import type {LabelRun} from '../label-runs.js'
 import {cardTextMetrics} from '../card-text.js'
 import type {FieldLine} from '../diff/lines.js'
 import type {StatusPart} from '../emphasis.js'
@@ -62,6 +63,11 @@ export interface DiffCardSpan {
   tone?: 'was' | 'now' | 'arrow' | 'note'
   /** A note that describes the view around the card rather than the card (see `KindLineText.context`). */
   context?: boolean
+  /**
+   * The format of the label run the span is part of, on a label line that mixes code and text (see
+   * `DiffCardInput.labelRuns`): the span sets that run's font. Absent, the span is in its line's font.
+   */
+  format?: LabelFormat
 }
 
 /** What `diffCardText` lays out: an entity row's two versions and the renderer's card text for it. */
@@ -76,8 +82,13 @@ export interface DiffCardInput {
   icon?: boolean | undefined
   /** A short identifier at the right of the kind line, per revision (see `GraphCanvasProps.detail`). */
   detail?: ((entity: Entity) => string | undefined) | undefined
-  /** The label is human language, drawn in sans. */
+  /** The label is human language, drawn in sans; read only without `labelRuns`. */
   prose?: boolean
+  /**
+   * Each revision's label as runs (see `GraphCanvasProps.labelRuns`), each drawn in its own font, as a card in the
+   * other comparison modes draws it. Absent, a label is one run: text when `prose`, else code.
+   */
+  labelRuns?: ((entity: Entity) => readonly LabelRun[]) | undefined
   /**
    * Most lines the label's width is measured on (see `GraphCanvasProps.labelLines`), by the card label width rule
    * (`cardLabelWidth`): a label longer than the widest card holds on one line needs only the widest line of the block
@@ -123,4 +134,6 @@ export const diffCardMetrics = {
   proseCharWidth: cardTextMetrics.proseAdvance,
   /** A field value longer than this many lines is left to the detail panel: the card says so instead of showing part of it. */
   valueLineLimit: 6,
+  /** A label is laid out whole, on as many lines as it needs (see `DiffCardText`). */
+  labelLines: Number.POSITIVE_INFINITY,
 } as const

@@ -7,6 +7,7 @@ import {
   cardTextMetrics,
   comparisonModel,
   cutRuns,
+  diffCardText,
   graphCardWidth,
   labelRunLines,
   labelRunsCardWidth,
@@ -151,6 +152,50 @@ test('a cut keeps whole graphemes, at either end', () => {
   }
   // A label that starts with a grapheme wider than its room keeps that grapheme whole.
   assert.deepEqual(cutRuns([words('🚀 go'), code('/v1')], 1), [words('🚀…')])
+})
+
+test('a diff card draws a mixed label run by run, each run in its font, and wraps it whole', () => {
+  const runs = [words('Run '), code('user.id'), words(' cleanup')]
+  const entity = {id: 't', kind: 'task', label: 'Run user.id cleanup'}
+  const labelLine = card => card.lines.filter(line => line.className === 'node-label')
+  const one = diffCardText({after: entity, labelRuns: () => runs})
+  assert.deepEqual(
+    labelLine(one).map(line => ({identifier: line.identifier, spans: line.spans})),
+    [
+      {
+        identifier: false,
+        spans: [
+          {text: 'Run ', format: 'text'},
+          {text: 'user.id', format: 'code'},
+          {text: ' cleanup', format: 'text'},
+        ],
+      },
+    ],
+  )
+  // The card is as wide as the label needs run by run, as in the other comparison modes.
+  assert.ok(one.width < diffCardText({after: entity}).width)
+  // A changed label shows both, struck and added, each run in its font.
+  const renamed = diffCardText({
+    before: entity,
+    after: {...entity, label: 'Run user.email cleanup'},
+    labelRuns: item => (item.label === entity.label ? runs : [words('Run '), code('user.email'), words(' cleanup')]),
+  })
+  assert.deepEqual(
+    labelLine(renamed).flatMap(line => line.spans.map(span => `${span.tone}:${span.format}:${span.text}`)),
+    ['was:text:Run ', 'was:code:user.id', 'was:text: cleanup', 'now:text:Run ', 'now:code:user.email', 'now:text: cleanup'],
+  )
+  // On a narrow card it wraps between its runs, each line keeping the runs' fonts, and joins to the label.
+  const narrow = diffCardText({after: entity, labelRuns: () => runs, width: 100})
+  const lines = labelLine(narrow)
+  assert.ok(lines.length > 1)
+  assert.equal(lines.map(line => line.spans.map(span => span.text).join('')).join(''), entity.label)
+  assert.ok(lines.every(line => line.wrap === 'label-0' && line.spans.every(span => span.format)))
+  assert.deepEqual(narrow.cut, [])
+  // Without runs a label is one font whole, as before.
+  assert.deepEqual(
+    labelLine(diffCardText({after: entity, prose: true})).map(line => [line.identifier, line.spans]),
+    [[false, [{text: 'Run user.id cleanup'}]]],
+  )
 })
 
 test('a card is as wide as its mixed label needs, each run in its font', () => {

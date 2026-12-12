@@ -1,7 +1,7 @@
 // The graph canvas: lays out each comparison step, then draws the transition.
 import {useEffect, useMemo, useState} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
-import {runsFormat, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {statusParts} from '../../emphasis.js'
 import {createGraphTransition} from '../../graph-transition/create.js'
 import type {GraphTransition, TransitionNode} from '../../graph-transition.js'
@@ -136,8 +136,8 @@ function Canvas(props: GraphCanvasProps) {
         kind: kindLine?.(entity) ?? entityKindLine(entity.kind),
         icon: hasIcon(row, icon),
         detail,
-        // A diff card sets a label in one font: words when every run is text, else code.
-        prose: runsFormat(runsOf(entity)) === 'text',
+        // Each revision's label run by run, in the fonts the other comparison modes draw it in.
+        labelRuns: runsOf,
         labelLines: text.props.labelLines,
         fields: fields?.get(row.id),
         status: describeStatus?.(statusNode(row)) ?? statusParts(row),

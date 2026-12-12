@@ -82,8 +82,11 @@ test("each value's font is the caller's to choose: words by default, code with f
   assert.doesNotMatch(html(createElement(Fields, null, createElement(Field, {name: 'runsOn'}, 'ubuntu'))), declared)
   assert.doesNotMatch(list({}), declared)
   assert.match(list({font: 'text'}), /<ul class="pk-value-list" data-projections-font="text"/u)
-  // As chips too: each chip's label is in the font declared.
-  assert.match(list({font: 'text', display: 'chips'}), /<span data-projections-font="text">throttle:60<\/span>/u)
+  // As chips too: each chip's label is in the font declared, marked on the label itself, which is still data text.
+  assert.match(
+    list({font: 'text', display: 'chips'}),
+    /<span class="pk-chip-label pk-label" data-projections-font="text"><span class="pk-breakable">throttle:/u,
+  )
   assert.doesNotMatch(list({display: 'chips'}), declared)
   assert.match(html(createElement(Tag, {font: 'code'}, 'scoped')), /data-projections-font="code"/u)
   // A relationship's label and a card's subtitle, too.
@@ -107,7 +110,7 @@ test("each value's font is the caller's to choose: words by default, code with f
   assert.match(card({}), /<span class="pk-entity-card-subtitle pk-type-meta">GET \/api\/embeds<\/span>/u)
   assert.match(
     card({subtitleFont: 'code'}),
-    /<span class="pk-entity-card-subtitle pk-type-meta" data-projections-identifier=""><span class="pk-breakable">GET <span class="pk-wbr"><\/span>\/<span class="pk-wbr"><\/span>api\/<span class="pk-wbr"><\/span>embeds<\/span><\/span>/u,
+    /<span class="pk-entity-card-subtitle pk-type-meta" data-projections-identifier=""><span class="pk-breakable">GET <span class="pk-wbr"><\/span><span class="pk-token">\/<span class="pk-wbr"><\/span>api\/<span class="pk-wbr"><\/span>embeds<\/span><\/span><\/span>/u,
   )
 })
 
@@ -297,7 +300,7 @@ test('a changed card is a change region in every mode: the diff, a transition an
   assert.match(card(added, undefined, 0.5), /class="pk-entity-card pk-frame pk-region"[^>]* data-change="added" style="--emphasis:0.5"/u)
   assert.match(
     card(added, undefined, 0),
-    /^<li class="pk-entity-card pk-frame" data-entity-id="job" data-projections-unit="" data-projections-surface="card" style="--emphasis:0">/u,
+    /^<li class="pk-entity-card pk-frame" data-entity-id="job" data-projections-unit="" data-projections-surface="card" data-projections-listed="1" style="--emphasis:0">/u,
   )
   // A pane never marks the other side's change, and an unchanged card is no region.
   const opening = markup => /^<li[^>]*>/u.exec(markup)[0]
@@ -364,13 +367,46 @@ test('code breaks only at its break opportunities, and a long word is cut withou
   const markup = html(createElement(BreakableText, {text: 'f(): abcdefghijkl\nf(x: number): abcdefghijkl'}))
   // The line break stays outside the nonwrapping word, so a `pre-wrap` signature keeps its lines, with no break
   // opportunity after it: CSS would remove a collapsible line break beside its zero-width space.
-  assert.match(markup, /<span class="pk-unbreakable" title="[^"]*"><span class="pk-unbreakable-text">abcdefghijkl<\/span><\/span>\nf/u)
+  assert.match(
+    markup,
+    /<span class="pk-unbreakable" title="[^"]*"><span class="pk-unbreakable-text">abcdefghijkl<\/span><\/span>\n(?:<span class="pk-token">)?f/u,
+  )
   assert.equal(plain(markup), 'f(): abcdefghijkl\nf(x: number): abcdefghijkl')
   // Nor after a short word's line break, or at the end of a run that ends in one.
   assert.doesNotMatch(html(createElement(BreakableText, {text: 'follows the\nteam'})), /\n<span class="pk-wbr">/u)
   assert.doesNotMatch(html(createElement(BreakableText, {text: 'the\n  ', next: 'team'})), /pk-wbr/u)
   // A short word is still in its element, which turns off breaking anywhere.
   assert.equal(html(createElement(BreakableText, {text: 'abcdefghij'})), '<span class="pk-breakable">abcdefghij</span>')
+  // A long word's title is the whole text, or what the text stands for where it shows less.
+  assert.match(html(createElement(BreakableText, {text: 'GET /notifications'})), /title="GET \/notifications"/u)
+  const scoped = html(createElement(BreakableText, {text: 'GET /notifications', title: 'GET (/locale/:locale)/notifications'}))
+  assert.match(scoped, /<span class="pk-unbreakable" title="GET \(\/locale\/:locale\)\/notifications">/u)
+  assert.equal(plain(scoped), 'GET /notifications')
+  // A hash in mixed case is set whole as a hash, not split at its capitals.
+  assert.match(html(createElement(BreakableText, {text: 'aAbB'.repeat(16)})), /pk-hash/u)
+})
+
+test("a hash in a list keeps room beside it for its separator's characters, and none after the last item", () => {
+  const hash = 'aAbB'.repeat(16)
+  const items = [
+    {key: 'a', label: hash},
+    {key: 'b', label: hash},
+  ]
+  const suffixes = separator =>
+    [...html(createElement(ValueList, {label: 'x', separator, items})).matchAll(/--pk-hash-suffix:(\d+)ch/gu)].map(([, length]) => length)
+  assert.deepEqual(suffixes('comma'), ['1', '0'])
+  assert.deepEqual(suffixes('dot'), ['2', '0'])
+})
+
+test('the token rule: a token of several segments moves to the next line whole, breaking inside only alone', () => {
+  // pydantic trial F-9c5358ce04be: `function: WithInfoValidatorFunction` broke at its hump, not before it.
+  const markup = html(createElement(BreakableText, {text: 'function: WithInfoValidatorFunction, schema: CoreSchema'}))
+  assert.match(markup, /<span class="pk-token">With<span class="pk-wbr"><\/span>Info<span class="pk-wbr"><\/span>Validator/u)
+  // The space after a token is outside it, where the line may break.
+  assert.match(markup, /Function,<\/span> <span class="pk-wbr"><\/span>schema: /u)
+  assert.equal(plain(markup), 'function: WithInfoValidatorFunction, schema: CoreSchema')
+  // Text of one token keeps its break opportunities as they were, with no token around them.
+  assert.doesNotMatch(html(createElement(BreakableText, {text: 'WithInfoValidatorFunction'})), /pk-token/u)
 })
 
 test('a run of a longer value breaks after itself only where the whole value may', () => {

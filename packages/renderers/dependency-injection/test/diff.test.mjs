@@ -11,7 +11,8 @@ import {diCardText} from '../node_modules/.cache/test/diff-text.js'
 import {dependencyLines, facetLines} from '../node_modules/.cache/test/flow.js'
 import {layoutDiModel} from '../node_modules/.cache/test/layout.js'
 import {buildDiModel} from '../node_modules/.cache/test/model.js'
-import {dependencyWords, facetWords, unitStatusParts, unitTone} from '../node_modules/.cache/test/diff.js'
+import {dependencyWords, facetWords, unitStatusParts} from '../node_modules/.cache/test/diff.js'
+import {unitTone} from '../node_modules/.cache/test/tone.js'
 import {DependencyInjectionRenderer} from '../node_modules/.cache/test/renderer.js'
 import {compared} from './engine.mjs'
 import {loadPair, scenarios} from './fixtures.mjs'
@@ -33,6 +34,8 @@ test("the summary bar's facts say what changed about units in both revisions; ad
     'nestjs-orders': ['1 implementation changed', '1 lifetime changed'],
     'spring-orders': ['1 implementation changed', '1 lifetime changed'],
     wide: ['1 lifetime changed'],
+    // Registrations appended and inserted: no implementation swapped, no lifetime changed.
+    'forwarded-headers': [],
   }
   for (const scenario of scenarios) {
     const {model} = await diffOf(scenario)
@@ -156,8 +159,8 @@ test('the diff is the transition’s union layout: every unit once, nothing over
       assert.equal(link.to.y, byId.get(link.toId).y - diMetrics.height / 2)
     }
   }
-  // With no change lines, positions are exactly the layout's.
-  const {after} = loadPair('orders')
+  // With no change lines (and no card listing registrations), positions are exactly the layout's.
+  const {after} = loadPair('scoring')
   const {model} = await compared(after, after)
   const positions = layoutDiModel(buildDiModel(after))
   for (const unit of createDiDiff(model).units) assert.deepEqual([unit.x, unit.y], [positions.get(unit.id).x, positions.get(unit.id).y])

@@ -259,6 +259,61 @@ test('cards in a layer share its depth, the same at every progress of a transiti
 })
 
 /**
+ * In the diff, each card keeps its own depth (see `bandsLayers`): b grows for its field lines (wider, left to right) and
+ * c, unchanged beside it, doesn't grow with it. The layer still reads as a row, its cards starting together, and every
+ * route still meets its cards' own faces, c's included.
+ */
+test('in the diff, a card keeps its own depth beside a deeper one in its layer, and its routes meet its own faces', async () => {
+  const graph = (ids, links) =>
+    extraction(
+      'graph/v0',
+      ids.map(id => entity(id)),
+      links.map(([from, to]) => relationship(`${from}->${to}`, from, to)),
+    )
+  const before = graph(
+    ['a', 'b', 'c', 'e'],
+    [
+      ['a', 'b'],
+      ['a', 'c'],
+      ['c', 'e'],
+    ],
+  )
+  const after = graph(
+    ['a', 'b', 'c', 'e'],
+    [
+      ['a', 'b'],
+      ['a', 'c'],
+      ['c', 'e'],
+      ['b', 'e'],
+    ],
+  )
+  const model = comparisonModel(before, after, await compare(before, after))
+  for (const orientation of ['vertical', 'horizontal']) {
+    const [flow, depth] = orientation === 'vertical' ? ['y', 'height'] : ['x', 'width']
+    const grown = orientation === 'vertical' ? {diffOnly: {heights: new Map([['b', 124]])}} : {diffOnly: {}, widths: new Map([['b', 280]])}
+    const {diff} = await createGraphTransition(model, [], {orientation, ...grown})
+    const nodes = new Map(diff.nodes.map(node => [node.id, node]))
+    const [b, c] = [nodes.get('b'), nodes.get('c')]
+    const start = node => node[flow] - node[depth] / 2
+    const end = node => node[flow] + node[depth] / 2
+    assert.ok(c[depth] < b[depth], `${orientation}: c (${c[depth]}) keeps its own depth beside b (${b[depth]})`)
+    assert.ok(Math.abs(start(b) - start(c)) < 0.5, `${orientation}: b and c start together (${start(b)}, ${start(c)})`)
+    for (const edge of diff.edges) {
+      const [from, to] = [nodes.get(edge.fromId), nodes.get(edge.toId)]
+      const [first, last] = [edge.points[0], edge.points.at(-1)]
+      assert.ok(
+        Math.abs(first[flow] - end(from)) < 1,
+        `${orientation}: ${edge.key} leaves ${edge.fromId}'s face (${first[flow]}, ${end(from)})`,
+      )
+      assert.ok(
+        Math.abs(last[flow] - start(to)) <= arrowHeadLength + 1,
+        `${orientation}: ${edge.key} meets ${edge.toId}'s face (${last[flow]}, ${start(to)})`,
+      )
+    }
+  }
+})
+
+/**
  * Three teams over the flags they own: design over dark-mode, payments over checkout-v2, identity over passkeys,
  * which payments co-owns. As one revision (no status footers), as the After of a comparison, and with dark-mode's card
  * taller than the rest of its layer (as diff mode sizes cards to their text).
@@ -1684,7 +1739,7 @@ test('a card titled with a long code name breaks it only between its words, as I
   )
   assert.match(
     card,
-    /<span class="pk-entity-card-label pk-type-title" data-projections-identifier=""><span class="pk-breakable">Order<span class="pk-wbr"><\/span>Pending<span class="pk-wbr"><\/span>Review_<span class="pk-wbr"><\/span>Delete<span class="pk-wbr"><\/span>By<span class="pk-wbr"><\/span>Collection<span class="pk-wbr"><\/span>Id<\/span><\/span>/u,
+    /<span class="pk-entity-card-label pk-type-title pk-label" data-projections-identifier=""><span class="pk-breakable">Order<span class="pk-wbr"><\/span>Pending<span class="pk-wbr"><\/span>Review_<span class="pk-wbr"><\/span>Delete<span class="pk-wbr"><\/span>By<span class="pk-wbr"><\/span>Collection<span class="pk-wbr"><\/span>Id<\/span><\/span>/u,
   )
 })
 
@@ -1704,7 +1759,7 @@ test('a card leads with its title, its kind above it, a subtitle under it and an
   )
   assert.match(
     card,
-    /<span class="pk-entity-card-top"><span class="pk-entity-card-kind pk-type-kind">Matrix job<\/span><span class="pk-entity-card-aside pk-type-meta">40 min<\/span><\/span><span class="pk-name-line"><span class="pk-name"><span class="pk-entity-card-label pk-type-title" data-projections-identifier=""><span class="pk-breakable">build<\/span><\/span><\/span><\/span><span class="pk-entity-card-subtitle pk-type-meta">6 runs<\/span>/u,
+    /<span class="pk-entity-card-top"><span class="pk-entity-card-kind pk-type-kind">Matrix job<\/span><span class="pk-entity-card-aside pk-type-meta">40 min<\/span><\/span><span class="pk-name-line"><span class="pk-name"><span class="pk-entity-card-label pk-type-title pk-label" data-projections-identifier=""><span class="pk-breakable">build<\/span><\/span><\/span><\/span><span class="pk-entity-card-subtitle pk-type-meta">6 runs<\/span>/u,
   )
   // Given a change, it shows status in a band at its foot, framed; renamed and changed, it is drawn neutral (a region
   // whose hues `pk-mixed-change` drains).
@@ -2154,7 +2209,7 @@ test('a compact card draws one line: its icon, its label and its expander, with 
       selectedId: null,
       emphasis: () => 0,
       icon: () => 'package',
-      compact: id => id === 'group',
+      compact: row => row.id === 'group',
       synthetic: id => id === 'group',
       syntheticAction: row => (row.id === 'group' ? {label: `Show ${row.label}`, expanded: false} : undefined),
     }),
@@ -2169,4 +2224,70 @@ test('a compact card draws one line: its icon, its label and its expander, with 
   assert.match(card[1], /class="node-expander"/u)
   assert.doesNotMatch(card[1], /node-kind|node-label|node-footer|node-status/u)
   assert.match(card[1], new RegExp(`<rect class="node-surface"[^>]* height="${compactCardMetrics.height}"`, 'u'))
+})
+
+test('a trunk swap begun with the polish budget spent counts no crossings and moves nothing', async () => {
+  const {swapTrunks} = await import('../dist/layout/routing/trunk-swaps.js')
+  const {runAt} = await import('../dist/layout/routing/runs.js')
+  // Two direct routes into one card, each turning in its own gap: each is its own trunk.
+  const a = {key: 'a', from: 'p', to: 'q', lead: true, start: {x: 0, y: 0}, end: {x: 300, y: 400}, band: [40, 360], run: 120}
+  const b = {key: 'b', from: 'r', to: 'q', lead: true, start: {x: 600, y: 0}, end: {x: 320, y: 400}, band: [40, 360], run: 240}
+  let counted = 0
+  const ctx = {
+    axis: {x: 0, y: 1},
+    along: point => point.y,
+    across: point => point.x,
+    all: () => [a, b],
+    crossingsOf: () => ++counted,
+    polishing: () => false,
+  }
+  assert.ok(!Number.isNaN(runAt(ctx, a)) && !Number.isNaN(runAt(ctx, b)), 'both routes turn')
+  assert.equal(swapTrunks(ctx, a, b), false)
+  assert.equal(counted, 0)
+  assert.deepEqual([a.run, b.run], [120, 240])
+})
+
+test('a corridor attempt the polish budget runs out on tests no more routes and is dropped', async () => {
+  const {corridorAttempt} = await import('../dist/layout/routing/corridor-attempt.js')
+  const segment = {key: 's', from: 'p', to: 'q', lead: true, start: {x: 0, y: 0}, end: {x: 400, y: 800}}
+  // Hundreds of routes into the same card, as round a hub.
+  const others = Array.from({length: 300}, (_, index) => ({
+    key: `o${index}`,
+    from: `r${index}`,
+    to: 'q',
+    lead: true,
+    start: {x: 10 * index, y: 0},
+    end: {x: 400, y: 800},
+    route: [
+      {x: 10 * index, y: 0},
+      {x: 10 * index, y: 400},
+      {x: 400, y: 400},
+      {x: 400, y: 800},
+    ],
+  }))
+  let tested = 0
+  let polishing = false
+  const ctx = {
+    axis: {x: 0, y: 1},
+    along: point => point.y,
+    across: point => point.x,
+    at: (along, across) => ({x: across, y: along}),
+    clear: () => true,
+    crossRuns: () => [],
+    quickCross: () => {
+      tested++
+      return false
+    },
+    sharingAnEnd: () => others,
+    firstGap: () => 0,
+    all: () => [],
+    polishing: () => polishing,
+  }
+  const attempt = corridorAttempt(ctx, segment, [], 200, 600, segment.end)
+  assert.equal(attempt.route(300, 200, 600), undefined)
+  assert.equal(tested, 0)
+  // With budget left, the same attempt is scored against every route.
+  polishing = true
+  assert.ok(attempt.route(300, 200, 600))
+  assert.equal(tested, others.length)
 })

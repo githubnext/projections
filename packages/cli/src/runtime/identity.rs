@@ -35,9 +35,9 @@ impl Runner {
 
     /// The working tree's current identity for projection `id`, which a result
     /// of it can be compared with to tell whether it is out of date:
-    /// `{"tree", "definitionDigest"}`, and the scope's identity and the
-    /// declared build outputs (`{path, sha256}` each) where it has them. It
-    /// runs nothing.
+    /// `{"tree", "definitionDigest"}`, and the scope's identity, the declared
+    /// build outputs and the configuration files (`{path, sha256}` each) where
+    /// it has them. It runs nothing.
     pub fn working_identity(&self, id: &str) -> Result<Value> {
         let revision = self.capture("working-tree")?;
         let definition = self.definition(&revision, id)?;
@@ -54,6 +54,10 @@ impl Runner {
         // Build outputs aren't in the tree: rebuilding them leaves it as it was.
         if !super::build_outputs::declared(&definition).is_empty() {
             identity["buildOutputs"] = json!(super::build_outputs::current(&self.repository_root()?, &definition)?);
+        }
+        // Configuration files shape a result without being in its scope: editing one leaves the scope's identity as it was.
+        if !super::configuration::declared(&definition).is_empty() {
+            identity["configuration"] = self.configuration_record(&revision, &definition)?["files"].take();
         }
         Ok(identity)
     }
@@ -75,7 +79,8 @@ impl Runner {
     /// The persistent cache key of an extraction (see [`super::cache_key::KeyParts`]):
     /// who makes it, the definition digest (and a nested definition's project), the
     /// examined tree (and the definition revision's, when it differs), the access
-    /// mode and the environment the extractor receives.
+    /// mode, the environment the extractor receives and the executables it runs
+    /// from absolute paths.
     pub(super) fn cache_key(
         &self,
         examined: &Revision,
@@ -100,6 +105,7 @@ impl Runner {
             Some(self.identity(program)?)
         };
         let tree = self.keyed_tree(examined, definition, digest, files_only)?;
+        let executables = super::executables::identities(definition);
         super::cache_key::cache_key(&super::cache_key::KeyParts {
             producer: super::cache_key::Producer::of(definition),
             definition_digest: digest,
@@ -109,6 +115,7 @@ impl Runner {
             environment,
             isolation: self.isolation.as_ref().map(|(engine, image)| format!("{engine} {image}")),
             project: crate::project::prefix(),
+            executables,
         })
     }
 
@@ -184,14 +191,29 @@ impl Runner {
             }
         }
         let paths = revision.scope(definition).unwrap_or_default();
-        // Every path's object in one Git process, however many a glob matched: `<object> <type> <size>`, or `missing`.
-        let queries: String = paths.iter().map(|path| format!("{tree}:{path}\n")).collect();
+        // A file's blob is the one the commit's tree lists. Asking Git for it would read the blob, which a partial
+        // clone fetches from the remote, one request at a time, before anything has fetched them in one.
+        let listed = |path: &str| {
+            revision.tree.as_ref()?;
+            revision.entries.get(path).and_then(|(_, blob)| blob.as_deref())
+        };
+        // Every other path's object (a directory's tree, or none) in one Git process, however many a glob matched:
+        // `<object> <type> <size>`, or `missing`.
+        let queries: String = paths
+            .iter()
+            .filter(|path| listed(path).is_none())
+            .map(|path| format!("{tree}:{path}\n"))
+            .collect();
         let found = self.git(&root, &["cat-file", "--batch-check"], Some(queries.as_bytes()), super::MAX_BYTES)?;
         let found = String::from_utf8_lossy(&found);
-        for (path, line) in paths.iter().zip(found.lines()) {
-            let object = match line.split_once(' ') {
-                Some((object, kind)) if !kind.ends_with("missing") => object,
-                _ => "absent",
+        let mut found = found.lines();
+        for path in &paths {
+            let object = match listed(path) {
+                Some(blob) => blob,
+                None => match found.next().and_then(|line| line.split_once(' ')) {
+                    Some((object, kind)) if !kind.ends_with("missing") => object,
+                    _ => "absent",
+                },
             };
             hasher.update(path.as_bytes());
             hasher.update(b"=");

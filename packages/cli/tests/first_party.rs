@@ -224,7 +224,21 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
             &helper,
             "#!/bin/sh\nprintf '%s' '{\"protocolVersion\":0,\"schema\":\"api/v0\",\"entities\":[{\"id\":\"go:example.Reader\",\"kind\":\"interface\",\"label\":\"Reader\",\"data\":{\"signature\":\"type Reader interface{ Read() }\"}}],\"relationships\":[],\"metadata\":{\"ecosystem\":\"go\"}}'\n",
         );
-        cases.push(("go-public-api", json!({"goHelperPath": helper, "patterns": ["./..."]})));
+        // The repository's Go module is the go-dependencies fixture's, below `go`.
+        cases.push((
+            "go-public-api",
+            json!({"goHelperPath": helper, "module": "go", "patterns": ["./..."]}),
+        ));
+        // A stand-in for its flows mode: one route and the handler that serves it.
+        let flows = root.join("tools/go-flows-helper");
+        test_support::write_executable(
+            &flows,
+            "#!/bin/sh\nprintf '%s' '{\"protocolVersion\":0,\"schema\":\"architecture/v0\",\"entities\":[{\"id\":\"route:GET /health\",\"kind\":\"route\",\"label\":\"GET /health\",\"data\":{\"method\":\"GET\",\"path\":\"/health\"}},{\"id\":\"func:api.health\",\"kind\":\"handler\",\"label\":\"health\",\"data\":{\"function\":\"func:api.health\"}}],\"relationships\":[{\"id\":\"calls:route:GET /health->func:api.health\",\"kind\":\"calls\",\"from\":\"route:GET /health\",\"to\":\"func:api.health\"}],\"metadata\":{\"ecosystem\":\"go\"}}'\n",
+        );
+        cases.push((
+            "go-request-flows",
+            json!({"goHelperPath": flows, "module": "go", "patterns": ["./..."]}),
+        ));
         cases.push((
             "command-output",
             json!({"commands": [{"id": "greeting", "label": "Greeting", "command": ["/bin/sh", "-c", "printf 'hello\\n'"]}]}),
@@ -246,16 +260,25 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ] {
             copy(&opensource.join(file), &root.join("api").join(file));
         }
-        // The project's own TypeScript and the schemas' TypeBox, installed in the working checkout.
-        for package in ["node_modules/typescript", "node_modules/typebox"] {
+        // The compiler and project dependencies, installed from this workspace's lockfile.
+        for package in [
+            "node_modules/typescript",
+            "node_modules/typebox",
+            "node_modules/effect",
+            "node_modules/@standard-schema/spec",
+            "node_modules/fast-check",
+            "node_modules/pure-rand",
+        ] {
             copy(&opensource.join(package), &root.join(package));
         }
         cases.push((
             "typescript-public-api",
             json!({"tsconfig": "api/packages/schemas/tsconfig.json", "entrypoints": {".": "api/packages/schemas/src/index.ts"}}),
         ));
+        copy(&extractors().join("typescript-support/test/fixtures/effect"), &root.join("effects"));
+        cases.push(("effect-di", json!({"tsconfig": "effects/tsconfig.json"})));
     } else {
-        eprintln!("typescript-public-api is not compared: it needs Node.js and the built Node helper (npm run build)");
+        eprintln!("typescript-public-api and effect-di are not compared: they need Node.js and the built Node helper (npm run build)");
     }
     cases
 }
@@ -301,8 +324,8 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
     let expected: BTreeSet<&str> = extractors::IDS
         .iter()
         .copied()
-        .filter(|id| cfg!(unix) || !["go-public-api", "command-output"].contains(id))
-        .filter(|id| node_toolchain() || *id != "typescript-public-api")
+        .filter(|id| cfg!(unix) || !["go-public-api", "go-request-flows", "command-output"].contains(id))
+        .filter(|id| node_toolchain() || !["typescript-public-api", "effect-di"].contains(id))
         .filter(|id| python_toolchain() || *id != "python-public-api")
         .collect();
     assert_eq!(covered, expected, "every built-in extractor is compared");

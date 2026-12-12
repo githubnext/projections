@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {balancedWrap, greedyWrap, joinedRuns, textSegments} from '../dist/index.js'
+import {balancedWrap, greedyWrap, isOpaqueHash, joinedRuns, textSegments, wrapText} from '../dist/index.js'
 
 const topHeavy = widths => widths.every((width, index) => index === 0 || widths[index - 1] >= width)
 const order = lines => lines.flat()
@@ -140,4 +140,43 @@ test('a run of separators in a segment is a part of its own, set whole', () => {
 test('a space or line break lets the next line start, even with a separator', () => {
   assert.deepEqual(textSegments('run --flag'), ['run ', '--', 'flag'])
   assert.deepEqual(textSegments('longcommandname\n--flag'), ['longcommandname\n', '--', 'flag'])
+})
+
+test('the hash rule: a digest is one token, cut only past a whole line, at a stable start', () => {
+  const digest = '6c415b0ea1c1d843a782fcc27976fefa1cc9032eb17e997cf94a1ba400f5d24b'
+  assert.equal(isOpaqueHash(digest), true)
+  assert.equal(isOpaqueHash(`${digest},`), true)
+  // A closing bracket or quote after it, as `hashRuns` reads it: still a hash, cut at the same stable start.
+  assert.equal(isOpaqueHash(`${digest})`), true)
+  assert.equal(isOpaqueHash(`${digest}"`), true)
+  assert.equal(wrapText(`(sha256:${digest})`, 40).at(-1), `${digest.slice(0, 12)}…`)
+  assert.equal(isOpaqueHash('6c415b0'), false, 'a short commit is a word')
+  assert.equal(isOpaqueHash('prombench'), false)
+  const pinned = `docker://prominfra/prombench:master@sha256:${digest}`
+  // Never broken inside: the digest is a segment of its own.
+  assert.ok(textSegments(pinned).includes(digest), textSegments(pinned).join('|'))
+  // On lines wide enough for it, it takes a line of its own, whole.
+  assert.deepEqual(wrapText(pinned, 64).at(-1), digest)
+  // On narrower lines it is cut at its first 12 digits, whatever the width.
+  assert.equal(wrapText(pinned, 40).at(-1), `${digest.slice(0, 12)}…`)
+  assert.equal(wrapText(pinned, 30).at(-1), `${digest.slice(0, 12)}…`)
+  // A hash in mixed case is one hash too, recognised before camelCase breaks would split it at its capitals.
+  const mixed = 'aAbB'.repeat(16)
+  assert.deepEqual(textSegments(mixed), [mixed])
+  assert.deepEqual(wrapText(mixed, 30), [`${mixed.slice(0, 12)}…`])
+  // Only a whole run: the same digits after a letter are part of a name, and break as one.
+  assert.ok(textSegments(`x${mixed}`).length > 1)
+  // An opening bracket or quote before it, as `hashRuns` reads it: still a hash, its 12 digits shown after it.
+  assert.equal(isOpaqueHash(`[${mixed}]`), true)
+  assert.equal(isOpaqueHash(`"${digest}"`), true)
+  assert.deepEqual(wrapText(`[${mixed}]`, 30), [`[${mixed.slice(0, 12)}…`])
+})
+
+test('the token rule: a line breaks between tokens where one fits, inside a token only where it alone is too long', () => {
+  // pydantic trial F-9c5358ce04be.
+  assert.deepEqual(wrapText('function: WithInfoValidatorFunction', 30), ['function: ', 'WithInfoValidatorFunction'])
+  // Too long for a line alone, the token starts its own line and breaks at its hump there.
+  assert.deepEqual(wrapText('-> AfterValidatorFunctionSchema', 26), ['-> ', 'AfterValidatorFunction', 'Schema'])
+  // A token longer than a whole line still breaks inside, at its separators.
+  assert.deepEqual(wrapText('data aws_iam_policy_document.assume', 24), ['data ', 'aws_iam_policy_document.', 'assume'])
 })

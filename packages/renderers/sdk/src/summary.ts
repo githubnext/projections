@@ -1,6 +1,7 @@
 import type {Comparison, Entity, Extraction, Relationship} from '@githubnext/projections-schemas'
 import {rendererLimits, type SummaryItem, type SummaryNoun} from './protocol.js'
 import {humanizeKind} from './kind-nouns.js'
+import {compareIds} from './order.js'
 import {isKindCount, keyedFact, keyedFactId, type SummaryKindCount} from './summary-distinct.js'
 
 export {adjectivalKind, humanizeKind, kindWords, pluralWord, sentenceCase} from './kind-nouns.js'
@@ -86,9 +87,7 @@ export function summaryCounts(subject: SummarySubject): SummaryCount[] {
     }
   }
   const order = (collection: Collection) =>
-    [...counts.values()]
-      .filter(item => item.collection === collection)
-      .toSorted((a, b) => b.count - a.count || (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0))
+    [...counts.values()].filter(item => item.collection === collection).toSorted((a, b) => b.count - a.count || compareIds(a.kind, b.kind))
   return [...order('entities'), ...order('relationships')]
 }
 
@@ -134,9 +133,12 @@ export function summaryCountText(count: number, noun: SummaryNoun, locale?: stri
   return `${count.toLocaleString(locale)} ${count === 1 ? noun.singular : noun.plural}`
 }
 
+/** The sign before each kind of change count: plus, a minus sign (U+2212), or a tilde. */
+const deltaSigns: Record<SummaryDelta, string> = {added: '+', removed: '\u2212', modified: '~'}
+
 /** A change count as a summary bar shows it: `+2` added, `−1` removed (a minus sign), `~3` modified. */
 export function summaryDeltaText(delta: SummaryDelta, count: number, locale?: string): string {
-  return `${delta === 'added' ? '+' : delta === 'removed' ? '\u2212' : '~'}${count.toLocaleString(locale)}`
+  return `${deltaSigns[delta]}${count.toLocaleString(locale)}`
 }
 
 /** A change count in words, for accessible names: `2 added`, `1 removed`, `3 modified`. */

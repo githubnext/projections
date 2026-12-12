@@ -382,6 +382,9 @@ report.
   manifest. Set `hosted-url` to that service's origin (for example,
   `https://projections.example`), and both the job summary and pull request
   comment will link straight to its view of the pull request or commit.
+  Projections doesn't provide such a service;
+  [viewing saved documents outside the CLI](../guides/embedding.md#viewing-saved-documents-outside-the-cli)
+  covers what is supported today.
 - **Without CI:** [`projections pr <number>`](../runner/pull-requests.md)
   compares a pull request's merge base with its head on your machine, from Git
   objects, without trusting the pull request's code. It's a local tool and
@@ -418,6 +421,14 @@ head, and uses the one whose artifact's manifest names that merge commit. The
 job summary prints these commands with the commits filled in. CI's extractions
 are available for as long as GitHub keeps their artifacts (`retention-days`).
 
+When what produced the two sides differs besides the code (a changed
+[configuration file](../contracts/definitions.md#configuration) such as an
+OpenRewrite recipe, or another release of the extractor), the comparison leads
+with it: "The extractor's configuration changed (`rewrite.yml`): these 52
+changes may come from it rather than from the code." It reads that from the two
+extractions alone, so nothing is extracted again. The job summary names the
+configuration files each extraction recorded.
+
 Comparing two extractions that separate runs produced, even on different
 machines, is sound because noisy values are declared: an extraction marks values
 that vary between runs or machines, such as timings or counts,
@@ -440,6 +451,11 @@ with one of these reasons:
 - The run projected it with another definition.
 - No run of the Projections workflow ran for that commit: its triggers, such as
   a `paths` filter, skipped it.
+- A run of a workflow file that uses the Action at that commit ran for it, but
+  `--ci` didn't count it as the Projections workflow: the file isn't on the
+  default branch yet, doesn't use the Action there, or `ciWorkflows` doesn't
+  name it. The notice names the run and suggests merging the file or naming it
+  with `--ci-workflow`.
 - No run of the Projections workflow has published an artifact for that commit.
 
 If the side can't be extracted locally either (its build output exists only in

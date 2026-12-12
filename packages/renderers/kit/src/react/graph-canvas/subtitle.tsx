@@ -1,6 +1,6 @@
 // A card's subtitle: a few lines of human text under its label, such as what the entity is for.
 import type {Entity} from '@githubnext/projections-schemas'
-import {type EntityChange, keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {type EntityChange, keyed, wrapAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import type {TransitionNode} from '../../graph-transition.js'
 import {cardTextMetrics, proseLines, subtitleMetrics} from '../../card-text.js'
 import type {Drawing} from './drawing.js'
@@ -9,7 +9,11 @@ import {isShown} from '../../policy/emphasis.js'
 /** The width a card's subtitle may take: its text's room. */
 const subtitleRoom = (cardWidth: number) => cardWidth - 2 * cardTextMetrics.inset
 
-/** A row's subtitle lines in one revision, on a card `width` wide. */
+/**
+ * A row's subtitle lines in one revision, on a card `width` wide. Each line but the last keeps the space it broke at,
+ * as a wrapped label's do (`wrapText`), so the lines, marked one wrapped text (`wrapAttribute`), read as the words they
+ * hold and never as one word broken across lines.
+ */
 export function subtitleOf(
   entity: Entity | undefined,
   subtitle: (entity: Entity) => string | undefined,
@@ -17,7 +21,9 @@ export function subtitleOf(
   textScale: number,
 ): string[] {
   const text = entity && subtitle(entity)
-  return text ? proseLines(text, subtitleRoom(width), textScale) : []
+  if (!text) return []
+  const lines = proseLines(text, subtitleRoom(width), textScale)
+  return lines.map((line, index) => (index < lines.length - 1 ? `${line} ` : line))
 }
 
 /**
@@ -41,7 +47,8 @@ export function subtitleGrowth(
 
 /**
  * A card's subtitle under the text above it (`baseline` is that text's last baseline, from the card's centre): the
- * shown revision's, crossfading with the card's own step when it changes. The diff shows the After revision's (a
+ * shown revision's, crossfading with the card's own step when it changes. Each line is marked part of its wrapped
+ * subtitle (`wrapAttribute`), as a label's are, so the lines are read as one text on that many lines. The diff shows the After revision's (a
  * removed card's Before), its change listed with the card's other field changes.
  */
 export function CardSubtitle({node, drawing, baseline}: {node: TransitionNode; drawing: Drawing; baseline: number}) {
@@ -54,7 +61,12 @@ export function CardSubtitle({node, drawing, baseline}: {node: TransitionNode; d
     isShown(opacity) ? (
       <text key={key} className="node-subtitle" opacity={opacity}>
         {keyed(lines(entity), line => line).map(([lineKey, line], index) => (
-          <tspan key={lineKey} x={left} y={baseline + subtitleMetrics.gap + index * subtitleMetrics.line}>
+          <tspan
+            key={lineKey}
+            x={left}
+            y={baseline + subtitleMetrics.gap + index * subtitleMetrics.line}
+            {...{[wrapAttribute]: key === 'subtitle' ? key : `subtitle-${key}`}}
+          >
             {line}
           </tspan>
         ))}

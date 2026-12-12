@@ -6,7 +6,7 @@ import {entryMappings, inputs, native, slash, sourceExtension, strings, type Pro
 import {SourceFiles} from './files.js'
 import {createHosts, readLibraries} from './hosts.js'
 import {apiPackages} from './packages.js'
-import {exposed, patternMatch} from './patterns.js'
+import {patternMatches} from './patterns.js'
 import {buildPrograms} from './programs.js'
 import {AddsNothingAlone, foundPackage, readAlone} from './alone.js'
 import type {Selection} from './selection.js'
@@ -74,11 +74,8 @@ function nearestConfigs(files: SourceFiles, entryFiles: string[]): Selection {
 function patternFiles(tracked: readonly string[], pattern: string): string[] {
   // As a path is: `./src/./*.ts` is `src/*.ts`, as the entries it gives are resolved.
   const normalized = slash(path.normalize(pattern))
-  return tracked.filter(file => {
-    if (!sourceExtension.test(file) || file.split('/').includes('node_modules')) return false
-    const star = patternMatch(normalized, file)
-    return star !== undefined && exposed(normalized, file)
-  })
+  const sources = tracked.filter(file => sourceExtension.test(file) && !file.split('/').includes('node_modules'))
+  return patternMatches(normalized, sources).map(({file}) => file)
 }
 
 /**
@@ -151,9 +148,9 @@ export async function projectFor(requested: ExtractorContext): Promise<Project> 
   }
   const libraries = await readLibraries()
   const hosts = createHosts(files, libraries)
-  const {programs, errors, roots} = await buildPrograms(files, hosts, configs, entryFiles, owners, adopt, requested.only)
+  const {programs, errors, roots, ownRoots} = await buildPrograms(files, hosts, configs, entryFiles, owners, adopt, requested.only)
   // The group's packages, chosen from all its roots, of those the programs built own.
-  const packages = apiPackages(files, programs, entryFiles, configs, roots)
+  const packages = apiPackages(files, ownRoots, entryFiles, configs, roots)
   // Without entry points, the API packages found, not the stand-in for the repository root `apiPackages` adds when none
   // is its root; with them, the stand-in may hold their API.
   if (requested.only !== undefined && !entryFiles.length && !packages.some(foundPackage)) throw new AddsNothingAlone()

@@ -187,6 +187,20 @@ jobs:
       - uses: dollarlint/dollarlint@v0.1.28
         with:
           upload-sarif: ${{ github.event_name != 'merge_group' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+  # A release leaves no changelog fragment behind (docs/maintainers/releasing.md#cutting-a-release): when the commit
+  # changes the release version, the release-fragments gate fails for each fragment still in changelog.d/, one that
+  # merged after the release's bump. It runs on every event, outside the plan, and matters most in the merge queue: a
+  # fragment that merges while the release pull request waits bounces it out of the queue, through ci-ok, instead of
+  # shipping its change with its note left for the next release. Its checkout's two commits hold a pull request's base.
+  release-fragments:
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: $/.github/actions/release-fragments
   # The vulnerability gate: a pull request may not add a dependency with a known high or critical advisory (npm, Cargo
   # and the other manifests GitHub's dependency graph reads). It uses the dependency graph, not an npm audit endpoint;
   # Dependabot (.github/dependabot.yml) covers what is already locked.
@@ -573,6 +587,7 @@ jobs:
       - browser
       - package
       - release-config
+      - release-fragments
       - windows
       - windows-node
       - windows-integration
@@ -615,6 +630,7 @@ jobs:
       - browser
       - package
       - release-config
+      - release-fragments
       - windows
       - windows-node
       - windows-integration

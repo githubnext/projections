@@ -322,6 +322,8 @@
         {"name":"declaredLifetime","type":"string","required":false},
         {"name":"ordinal","type":"number","required":false},
         {"name":"implementation","type":"string","required":false},
+        {"name":"registrationKind","type":"string","required":false},
+        {"name":"factory","type":"string","required":false},
         {"name":"module","type":"string","required":false}
       ]
     },
@@ -331,6 +333,13 @@
       "collection": "entities",
       "kinds": ["implementation"],
       "fields": [{"name":"type","type":"string","required":false}]
+    },
+    {
+      "schema": "architecture/v0",
+      "vocabulary": "dependency-injection/v0",
+      "collection": "relationships",
+      "kinds": ["registration"],
+      "fields": [{"name":"ordinal","type":"number","required":false}]
     },
     {
       "schema": "architecture/v0",

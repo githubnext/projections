@@ -16,7 +16,7 @@ export function compactCards(
   const cards = new Map<string, CompactCard>()
   for (const row of model.entities) {
     const entity: Entity | undefined = row.after ?? row.before
-    if (!entity || !compact(row.id)) continue
+    if (!entity || !compact(row)) continue
     const expander = props.syntheticAction?.(entity)?.expanded !== undefined
     cards.set(row.id, compactCard({label: entity.label, icon: hasIcon(row, props.icon), expander, textScale}))
   }

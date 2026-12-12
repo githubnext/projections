@@ -94,6 +94,13 @@ const longRows: TableRow<Package>[] = [
     after: {name: 'Linter', version: '3.0.0', files: 9, summary: summary('the second release, with fixes')},
     status: 'modified',
   },
+  // A summary that appears: from no value to one, a lone added pill (pydantic trial F-303c31f9c3d6).
+  {
+    id: 'schema',
+    before: {name: 'Schema', version: '1.0.0', files: 1},
+    after: {name: 'Schema', version: '1.0.0', files: 1, summary: 'extra_fields_behavior'},
+    status: 'modified',
+  },
   // An added row whose summary wraps onto a second line, so its height comes from the text, not the cell's minimum.
   {
     id: 'formatter',
@@ -104,6 +111,24 @@ const longRows: TableRow<Package>[] = [
       summary: 'Formats every workflow file it reads in the repository style and reports each line it changed',
     },
     status: 'added',
+  },
+  // A row whose version changed and whose unchanged summary wraps onto a second line: a row taller than one line, whose
+  // height needn't be even, with the version's pills centred down it.
+  {
+    id: 'parser',
+    before: {
+      name: 'Parser',
+      version: '2.0.0',
+      files: 6,
+      summary: 'Reads each workflow file into a tree of jobs, steps and the actions every step uses',
+    },
+    after: {
+      name: 'Parser',
+      version: '2.1.0',
+      files: 6,
+      summary: 'Reads each workflow file into a tree of jobs, steps and the actions every step uses',
+    },
+    status: 'modified',
   },
   // An identifier with no spaces, longer than its column, unchanged.
   {

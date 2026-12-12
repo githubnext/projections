@@ -1,5 +1,6 @@
 import type {Entity, Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {isNeighbourGroup} from '@githubnext/projections-renderer-kit'
 
 /** Row ID prefix of a summary card standing for the transitive packages a visible package pulls in. */
 export const transitivePrefix = 'transitive:'
@@ -38,8 +39,13 @@ export function displayKind(entity: Entity): string {
 }
 
 export const displayed = (row: EntityChange<Entity>): EntityChange<Entity> => {
+  // A neighbour group's label names its members' kind as the kit read it: an installed package's is `package` here.
+  const label = (entity: Entity) =>
+    isNeighbourGroup(entity.id) && entity.kind === 'external-package'
+      ? entity.label.replace(/ external (packages?)$/u, ' $1')
+      : entity.label
   const show = (entity: Entity | undefined) =>
-    entity && (displayKind(entity) === entity.kind ? entity : {...entity, kind: displayKind(entity)})
+    entity && (displayKind(entity) === entity.kind ? entity : {...entity, kind: displayKind(entity), label: label(entity)})
   const before = show(row.before),
     after = show(row.after)
   return {...row, ...(before ? {before} : {}), ...(after ? {after} : {})}

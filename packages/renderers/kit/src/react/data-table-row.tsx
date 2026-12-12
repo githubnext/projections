@@ -2,6 +2,7 @@
 // changed cells as value changes and, in a comparison, its change in words.
 import type {ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
+import {shownSide} from '@githubnext/projections-renderer-sdk/crossover'
 import {changeMark} from '../diff/model.js'
 import {isChanged} from '../emphasis.js'
 import {useDrawnItem} from './drawn-report.js'
@@ -54,14 +55,7 @@ export function Row<T>({
   const changed = isChanged(row)
   // The diff marks every change, its hue following emphasis; the progress modes mark one only while it is emphasized.
   const marked = changed && (diff || emphasis > 0)
-  const side =
-    row.before !== undefined && row.after !== undefined
-      ? progress < 0.5
-        ? 'before'
-        : 'after'
-      : row.after !== undefined
-        ? 'after'
-        : 'before'
+  const side = shownSide(row, progress)
   const item = diff ? sortedVersion(row) : (row[side] ?? sortedVersion(row))
   // An entering or leaving row keeps its slot, fading in or out with its step.
   const presence = rowPresence(row, progress, diff)
@@ -133,13 +127,26 @@ export function Row<T>({
         // emphasis draws them, so a value that wraps keeps the row's height whether or not it is marked.
         if (!diff) {
           const other = (side === 'before' ? row.after : row.before) ?? item
+          // A version with no value reserves nothing: an empty label isn't trimmed to capitals it lacks, so it would
+          // stand taller than the text and make its row taller, off the whole pixels its pills are centred on.
+          const has = (version: T) => {
+            const value = read(version)
+            return shown(value) && value !== ''
+          }
           content = (
             <CellReserve
               shown={content}
-              other={toned(other, true)}
+              other={has(other) ? toned(other, true) : undefined}
               otherCode={codeCell(column, other)}
               label={textLabel}
-              pills={differs ? [pill(item, side, true), pill(other, side === 'before' ? 'after' : 'before', true)] : undefined}
+              pills={
+                differs
+                  ? [
+                      has(item) ? pill(item, side, true) : undefined,
+                      has(other) ? pill(other, side === 'before' ? 'after' : 'before', true) : undefined,
+                    ]
+                  : undefined
+              }
             />
           )
         }

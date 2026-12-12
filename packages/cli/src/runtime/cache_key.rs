@@ -1,13 +1,17 @@
 //! The persistent extraction cache's key: every part an extraction must match
 //! to be reused, and who made it.
 
+use std::collections::BTreeMap;
+
 use anyhow::Result;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 /// The key's format, raised whenever its parts change so that no entry keyed
 /// the old way is read as keyed the new way. 2: keys name the build's reported
-/// version and the extractor's identity version.
+/// version and the extractor's identity version. A part a key names only when
+/// it has one (a nested project, the executables) needs no new format: a key
+/// without it means what it always did.
 const KEY_FORMAT: u32 = 2;
 
 /// The extractor identity version recorded for a custom program, which has none.
@@ -79,6 +83,9 @@ pub struct KeyParts<'a> {
     pub isolation: Option<String>,
     /// A nested project's prefix, empty for the repository's own.
     pub project: &'a str,
+    /// The executables the extractor runs from an absolute path (a prebuilt helper), each with
+    /// its file's identity: replacing one at the same path changes the extraction.
+    pub executables: BTreeMap<String, Value>,
 }
 
 /// The persistent cache key: `parts`, hashed.
@@ -98,6 +105,9 @@ pub fn cache_key(parts: &KeyParts) -> Result<String> {
     if !parts.project.is_empty() {
         key["project"] = json!(parts.project);
     }
+    if !parts.executables.is_empty() {
+        key["executables"] = json!(parts.executables);
+    }
     Ok(format!("{:x}", Sha256::digest(serde_json::to_vec(&key)?)))
 }
 
@@ -115,6 +125,7 @@ mod tests {
             environment: Some(json!(["sha256:environment", null])),
             isolation: None,
             project: "",
+            executables: BTreeMap::new(),
         })
         .unwrap()
     }

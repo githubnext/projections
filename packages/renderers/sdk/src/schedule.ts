@@ -1,6 +1,7 @@
 // Placing presented steps on the progress axis: windows, holds, reading time and emphasis.
 import type {PresentedStep} from './steps.js'
-import {STEP_GAP, EDGE_HEADROOM, stepHoldShare, READ_RISE, EMPHASIS_RISE} from './constants.js'
+import {EDGE_HEADROOM, EMPHASIS_RISE, READ_RISE, STEP_GAP, stepHoldShare, timelineMiddle} from './constants.js'
+import {windowProgress} from './timing.js'
 export {stepHoldShare} from './constants.js'
 
 /**
@@ -85,7 +86,7 @@ export function compileTimeline<T>(
     before += lead + tail
     return {
       ...step,
-      time: 0.5 - (last * gap) / 2 + index * gap + shift,
+      time: timelineMiddle - (last * gap) / 2 + index * gap + shift,
       radius: (motion + gap * (lead + tail)) / 2,
       hold: gap * stepHoldShare,
       lead: gap * lead,
@@ -150,7 +151,11 @@ export function emphasisRise(step: Timed | undefined, progress: number): number 
   const reading = Math.max(0, (backward ? step.tail : step.lead) ?? 0)
   const length = reading > 0 ? reading * READ_RISE : 2 * motionWindow(step).radius * EMPHASIS_RISE
   const entered = backward ? step.time + step.radius - t : t - (step.time - step.radius)
-  const share = length > 0 ? Math.max(0, Math.min(1, entered / length)) : entered < 0 || (entered === 0 && backward) ? 0 : 1
+  const enteredShare = () => {
+    if (length > 0) return Math.max(0, Math.min(1, entered / length))
+    return entered < 0 || (entered === 0 && backward) ? 0 : 1
+  }
+  const share = enteredShare()
   return share * share * (3 - 2 * share)
 }
 
@@ -203,7 +208,7 @@ export function motionWindow(step: Timed): {time: number; radius: number} {
 export function stepProgress(step: Timed, progress: number): number {
   const t = unit(progress)
   const {time, radius} = motionWindow(step)
-  return radius > 0 ? Math.max(0, Math.min(1, 0.5 + (t - time) / (2 * radius))) : t < time ? 0 : 1
+  return windowProgress(t, time, radius)
 }
 
 /**

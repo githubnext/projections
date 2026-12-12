@@ -2,6 +2,7 @@
 // value's change reads, and (word-diff.ts) a word diff for the optional comparison of two passages. See
 // docs/design/generated-values.md.
 import type {Varied} from '@githubnext/projections-schemas'
+import {compareIds} from './order.js'
 
 /** The accessible name and visible word of the mark every generated field carries. */
 export const generatedLabel = 'Generated'
@@ -59,11 +60,11 @@ function expand(item: unknown, pattern: readonly string[], path = '', bound: str
   if (!pattern.length) return [[path, bound]]
   const [head, ...rest] = pattern
   if (head !== '*') return expand(child(item, head!), rest, `${path}/${escape(head!)}`, bound)
-  const keys = Array.isArray(item)
-    ? item.map((_, index) => String(index))
-    : item !== null && typeof item === 'object'
-      ? Object.keys(item)
-      : []
+  const keysOf = () => {
+    if (Array.isArray(item)) return item.map((_, index) => String(index))
+    return item !== null && typeof item === 'object' ? Object.keys(item) : []
+  }
+  const keys = keysOf()
   return keys.flatMap(key => expand(child(item, key), rest, `${path}/${escape(key)}`, [...bound, key]))
 }
 
@@ -98,7 +99,7 @@ export function generatedPaths(
     const basis = segments(declaration.basis)
     for (const [path, bound] of expand(item, segments(declaration.path))) found.set(path, render(basis, bound))
   }
-  return [...found].map(([path, basis]) => ({path, basis})).toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+  return [...found].map(([path, basis]) => ({path, basis})).toSorted((a, b) => compareIds(a.path, b.path))
 }
 
 /** A basis value as the extraction records it: named parts. */

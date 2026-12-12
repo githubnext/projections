@@ -1,5 +1,5 @@
 // Presentations the checks share: what an untouched presentation measures is measured once, and loaded only when needed.
-import type {ProbeCall, StageState, StageSubject} from '../types.js'
+import type {CheckId, ProbeCall, StageState, StageSubject} from '../types.js'
 import type {CheckDriver} from './catalog.js'
 
 /**
@@ -29,6 +29,10 @@ const readOnly: ReadonlySet<ProbeCall> = new Set<ProbeCall>([
   'stageInsets',
   'statusRoom',
   'cardInsets',
+  'stageFrame',
+  'revealTarget',
+  'revealed',
+  'headerCounts',
   'accents',
   'dashes',
   'frames',
@@ -43,7 +47,31 @@ const readOnly: ReadonlySet<ProbeCall> = new Set<ProbeCall>([
   'kindLines',
   'subjectIcons',
   'labelLines',
+  'textCuts',
   'viewport',
+])
+
+/**
+ * Cheap reads of a settled presentation's layout, each taken by a check of its own that loads a view, settles it and
+ * reads it once: the text checks, card and stage insets, header counts, label centring. Their checks load the same
+ * views (the diff, the extraction, each at full and phone width), and on a large document one load costs dozens of
+ * times what all of these reads together do. So the first of them taken of a settled, untouched presentation takes the rest
+ * with it (`sharingPresentations`), and a later check that only reads one of them there is answered without loading it
+ * again. Each is the read of one check (the value), and a run takes along only the reads of the checks it runs.
+ */
+const settledReads: ReadonlyMap<ProbeCall, CheckId> = new Map<ProbeCall, CheckId>([
+  ['textBreaks', 'text-breaks'],
+  ['textCuts', 'wrap-before-cut'],
+  ['kindLines', 'kind-lines'],
+  ['subjectIcons', 'subject-icons'],
+  ['labelLines', 'label-lines'],
+  ['statusRoom', 'extraction-status'],
+  ['cardInsets', 'card-insets'],
+  ['contentTop', 'content-top'],
+  ['identifiers', 'identifiers'],
+  ['headerCounts', 'header-counts'],
+  ['stageInsets', 'stage-insets'],
+  ['labels', 'label-centring'],
 ])
 
 /**
@@ -56,9 +84,9 @@ const snapshots: ReadonlySet<ProbeCall> = new Set<ProbeCall>([
   'selectable',
   'styles',
   'statusText',
-  'identifiers',
   // The link routes and how they meet boundaries, which `link-routes` and `link-craft` both read in the same views.
   'routes',
+  ...settledReads.keys(),
 ])
 
 type LoadOptions = Parameters<CheckDriver['load']>[1]
@@ -89,7 +117,8 @@ interface Known {
  * A presentation loaded into a reused frame (`reuse`) serves only another load that allows reuse; a fresh frame serves
  * either. The same pair of revisions is compared once, so checks that compare a revision with itself share it.
  */
-export function sharingPresentations(driver: CheckDriver): CheckDriver {
+export function sharingPresentations(driver: CheckDriver, checks?: readonly CheckId[]): CheckDriver {
+  const along = [...settledReads].filter(([, check]) => !checks || checks.includes(check)).map(([call]) => call)
   const ids = new WeakMap<object, number>()
   let counted = 0
   const idOf = (value: object) => {
@@ -123,13 +152,28 @@ export function sharingPresentations(driver: CheckDriver): CheckDriver {
     shown = {key, fresh, settled: false}
     return state
   }
+  /** Takes the settled reads of the run's checks (`along`) the shown presentation hasn't answered yet, for when they ask. */
+  const readAlong = async (kept: Map<string, unknown>) => {
+    for (const other of along) {
+      const key = answerKey(other, undefined)
+      if (kept.has(key)) continue
+      try {
+        kept.set(key, structuredClone(await driver.measure(other)))
+      } catch {
+        // Left to the check that asks for it, which measures it itself and reports what fails.
+      }
+    }
+  }
   /** A real measurement of what the stage shows; a snapshot of a settled, untouched presentation is kept. */
   const measured = async <T>(call: ProbeCall, args?: unknown): Promise<T> => {
     if (!readOnly.has(call)) shown = undefined
     const result = await driver.measure<T>(call, args)
     if (!shown) return result
     if (call === 'settle') shown.settled = true
-    if (shown.settled && snapshots.has(call)) known.get(shown.key)?.measured.set(answerKey(call, args), structuredClone(result))
+    if (!shown.settled || !snapshots.has(call)) return result
+    const kept = known.get(shown.key)?.measured
+    kept?.set(answerKey(call, args), structuredClone(result))
+    if (kept && args === undefined && settledReads.has(call)) await readAlong(kept)
     return result
   }
   /** Loads what the last load asked for, if it was answered without loading, and settles it if the check did. */

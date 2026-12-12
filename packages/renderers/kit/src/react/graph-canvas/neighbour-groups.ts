@@ -2,6 +2,7 @@
 // as one card that counts them and opens in place (`connectingContext`, `ScopeView.groups`).
 import {useMemo, useState} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
+import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {GraphAnchor, GraphCanvasProps} from './props.js'
 import {isNeighbourGroup} from '../../scope-neighbourhood.js'
 
@@ -37,7 +38,7 @@ export function useNeighbourGroups(props: GraphCanvasProps): GraphCanvasProps {
         const open = entity.data?.open === true
         return {label: open ? `Hide ${entity.label.replace(/^Unchanged: /u, '')}` : `Show ${entity.label}`, expanded: open}
       },
-      compact: (id: string) => isNeighbourGroup(id) || (compact?.(id) ?? false),
+      compact: (row: EntityChange<Entity>) => isNeighbourGroup(row.id) || (compact?.(row) ?? false),
       onSelect: (id: string | null) => {
         if (id === null || !isNeighbourGroup(id)) {
           onSelect(id)

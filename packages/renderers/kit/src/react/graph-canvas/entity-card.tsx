@@ -33,7 +33,7 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   const opens = synthetic || isMassFold(node.id)
   const action = opens ? (props.syntheticAction?.(entity) ?? {label: `Show ${entity.label}`}) : undefined
   const expander = action?.expanded !== undefined
-  const compact = props.compact?.(node.id) ?? false
+  const compact = props.compact?.(node) ?? false
   const text = cardLinesLayout(node, entity, drawing, Boolean(card), expander ? expanderMetrics.size + 4 : 0)
   const {fileNode, top, labelY} = text
   // Text cut short with an ellipsis, whole, for the tooltip: a diff card's long words, else the card's own text.

@@ -1,5 +1,5 @@
 import {codeSpan, escapeProse, type Entity} from '@githubnext/projections-schemas'
-import type {IconName} from '@githubnext/projections-renderer-kit'
+import {compareIds, type IconName} from '@githubnext/projections-renderer-kit'
 import {otherChanges} from './also-changed.js'
 
 /**
@@ -40,11 +40,16 @@ type Data = Record<string, unknown>
 
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 const record = (value: unknown): Data => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Data) : {})
-const text = (value: unknown): string =>
-  typeof value === 'string' ? value : value === undefined || value === null ? '' : JSON.stringify(value)
+function text(value: unknown): string {
+  if (typeof value === 'string') return value
+  return value === undefined || value === null ? '' : JSON.stringify(value)
+}
 const code = (value: unknown) => codeSpan(text(value))
 /** A list's items as text; a single value is a list of one, as gh-aw reads a scalar `workflows` or `allowed`. */
-const strings = (value: unknown) => (value === undefined || value === null ? [] : Array.isArray(value) ? value : [value]).map(text)
+function strings(value: unknown): string[] {
+  if (value === undefined || value === null) return []
+  return (Array.isArray(value) ? value : [value]).map(text)
+}
 
 /** Where an item came from when an import added it: ` via `shared/otlp.md``. */
 function via(data: Data, key: string): string {
@@ -118,7 +123,7 @@ function permissions(data: Data): Value[] {
     return [{key: 'permissions:none', text: 'none (`permissions: {}`)'}]
   }
   return Object.entries(record(declared))
-    .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .toSorted(([a], [b]) => compareIds(a, b))
     .map(([scope, level]) => ({key: `permission:${scope}`, text: codeSpan(`${scope}: ${text(level)}`)}))
 }
 

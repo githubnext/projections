@@ -5,6 +5,7 @@ import type {ComparisonModel} from '../model.js'
 import {type ScheduledStep, stepProgress} from '../timeline.js'
 import {unitProgress} from '../motion.js'
 import {stepWindows, unscheduledWindow, type StepWindows, type Window} from '../stages.js'
+import {current} from '../emphasis.js'
 
 /** A relationship's endpoints, as entity row IDs. */
 export interface Ends {
@@ -58,8 +59,7 @@ export function transitionTiming(
     // A row no step changes is the same on both sides; it never moves.
     return entry ? stepProgress(entry.step, unitProgress(t)) : 0
   }
-  const displayed = <T>(row: EntityChange<T>, moment: number): T =>
-    (local(row.id, moment) < 0.5 ? (row.before ?? row.after) : (row.after ?? row.before))!
+  const displayed = <T>(row: EntityChange<T>, moment: number): T => current(row, local(row.id, moment))
 
   const entering = (id: string) => (!rows.get(id)?.before ? stepOf.get(id)?.fadeIn : undefined)
   const leaving = (id: string) => (!rows.get(id)?.after ? stepOf.get(id)?.fadeOut : undefined)
@@ -81,20 +81,19 @@ function edgeAlias(
   const included = (edge?: Ends) => !edge || (rows.has(edge.from) && rows.has(edge.to))
   if (!included(old) || !included(next)) return []
   const same = Boolean(old && old.from === next?.from && old.to === next.to)
-  const oldWindow = !old
-    ? undefined
-    : entry
-      ? change.after
-        ? entry.rewire
-        : entry.fadeOut
-      : (leaving(old.from) ?? leaving(old.to) ?? fallback)
-  const nextWindow = !next
-    ? undefined
-    : entry
-      ? change.before
-        ? entry.rewire
-        : entry.fadeIn
-      : (entering(next.from) ?? entering(next.to) ?? fallback)
+  // When the old route leaves and the new one arrives: by its own step (rewired, or faded out or in), else with its cards.
+  const oldWindowOf = () => {
+    if (!old) return undefined
+    if (!entry) return leaving(old.from) ?? leaving(old.to) ?? fallback
+    return change.after ? entry.rewire : entry.fadeOut
+  }
+  const nextWindowOf = () => {
+    if (!next) return undefined
+    if (!entry) return entering(next.from) ?? entering(next.to) ?? fallback
+    return change.before ? entry.rewire : entry.fadeIn
+  }
+  const oldWindow = oldWindowOf()
+  const nextWindow = nextWindowOf()
   return [
     {
       change,

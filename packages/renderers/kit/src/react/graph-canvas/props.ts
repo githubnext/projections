@@ -43,13 +43,15 @@ export interface GraphCanvasProps extends RendererProps {
    */
   detail?: ((entity: Entity) => string | undefined) | undefined
   /**
-   * Most lines a card's label takes (default 1). A label longer than the widest card holds on one line wraps after its
-   * dots, slashes and other separators onto up to this many lines (see `cardLabelLines`), the last ending in an
-   * ellipsis if that isn't enough, instead of being cut on one; the card grows a line (`cardTextMetrics.labelLine`) for
-   * each line beyond the first either revision needs, and the graph's shared card width holds only its labels' widest
-   * wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows
-   * them whole. A file card's path stays on one line; a diff card's label wraps whole, however many lines it takes, but
-   * its width likewise holds only the widest line of the block it wraps onto in this many lines.
+   * Most lines a card's label takes (`titleLines`, 3, by default), by the wrap-before-truncating rule. A label longer
+   * than the widest card holds on one line wraps between its words, after its dots, slashes and other separators, onto
+   * up to this many lines (see `cardLabelLines`), and only a label that needs more is cut, keeping its end
+   * (`cutKeepingEnd`); the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either
+   * revision needs, and the layout places it at that height. The graph's shared card width holds only its labels'
+   * widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and
+   * shows them whole. A file card's path stays on one line; a diff card's label wraps whole, however many lines it
+   * takes, but its width likewise holds only the widest line of the block it wraps onto in this many lines. Pass 1
+   * only where a card has no room to grow.
    */
   labelLines?: number | undefined
   /**
@@ -63,9 +65,10 @@ export interface GraphCanvasProps extends RendererProps {
   /**
    * Cards drawn compact (see `compactCard`): one quiet line, the card's icon, its label in the text font and its
    * expander, without a kind line or a status footer. For a card that stands for items with no change of their own,
-   * such as a group of unchanged neighbours (`ScopeView.groups`), which can have no status to show.
+   * such as a group of unchanged neighbours (`ScopeView.groups`), which can have no status to show. Asked of the row a
+   * card is drawn from, so a card fading out of a view that no longer has it is drawn as it was in the view it leaves.
    */
-  compact?: ((id: string) => boolean) | undefined
+  compact?: ((row: EntityChange<Entity>) => boolean) | undefined
   /**
    * Presentation-only cards and links that stand for no extracted entity or
    * relationship, such as a summary of collapsed items: drawn and activated

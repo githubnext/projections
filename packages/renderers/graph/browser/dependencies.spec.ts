@@ -113,6 +113,48 @@ test('a compact summary card stays where it is on screen in every frame while it
   await page.clock.resume()
 })
 
+/**
+ * A compact summary card that fades out stays compact: collapsing express leaves out body-parser and its summary, which
+ * fade from the view they were in, where that summary counted no change. Judged by the view it leaves, it once drew as
+ * a full card in its compact layout, its label running out of its surface.
+ */
+test('a compact summary card stays compact, its label inside it, while it fades out', async ({page}) => {
+  await page.clock.install()
+  const renderer = await openRenderer(page, {renderer: 'dependencies', extraction: after, height: 650})
+  const frame = renderer.frame
+  const express = frame.locator('[data-graph-synthetic="transitive:package:express"]')
+  await express.dispatchEvent('click')
+  const card = frame.locator('[data-graph-synthetic="transitive:package:body-parser"]')
+  await expect(card).toHaveClass(/pk-compact/u)
+  await page.clock.pauseAt(new Date(Date.now() + 60_000))
+  await express.dispatchEvent('click')
+  let seen = 0
+  for (let step = 0; step < 24; step++) {
+    await page.clock.runFor(30)
+    if (!(await card.count())) break
+    seen++
+    const fit = await card.evaluate(node => {
+      const surface = node.querySelector('rect.node-surface')?.getBoundingClientRect()
+      const label = node.querySelector('text')?.getBoundingClientRect()
+      return {
+        compact: node.classList.contains('pk-compact'),
+        inside: Boolean(
+          surface &&
+          label &&
+          label.left >= surface.left - 1 &&
+          label.right <= surface.right + 1 &&
+          label.top >= surface.top - 1 &&
+          label.bottom <= surface.bottom + 1,
+        ),
+      }
+    })
+    expect(fit, `${step * 30} ms`).toEqual({compact: true, inside: true})
+  }
+  expect(seen, 'the summary was drawn while it faded').toBeGreaterThan(0)
+  await page.clock.resume()
+  await expect(card).toHaveCount(0)
+})
+
 test('the "All packages" control shows every transitive package', async ({page}) => {
   const renderer = await openRenderer(page, {renderer: 'dependencies', extraction: after})
   const state = await renderer.state()

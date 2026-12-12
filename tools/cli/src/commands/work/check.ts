@@ -24,6 +24,7 @@ export async function checkReport(root: string, options: CheckOptions, progress?
     affected: scoped ? set.affected : undefined,
     files: scoped ? set.changes.filter(change => change.status !== 'deleted').map(change => change.path) : undefined,
     fast,
+    base: set.base?.commit,
   }
   const selected = gates.filter(gate =>
     fast

@@ -308,15 +308,25 @@ SDK: its starter decodes the request and encodes the extraction itself, with
 Foundation. The starter extractor, which lists the
 top-level directories, is a placeholder: rewrite it in place into the
 projection's real extractor rather than adding another projection beside it.
-Files go under `.github/projections/`:
+Each projection is a folder named for its ID, `.github/projections/<id>/`:
 
 | File | What it is |
 |---|---|
-| `<id>.json` | The definition: title, extractor command, renderer, comparator |
+| `<id>/projection.json` | The definition: title, extractor command, renderer, comparator; its `id` is the folder's name |
 | `<id>/extract.mjs`, `.py` or `.go` | The extractor |
 | `<id>/renderer/` | A custom renderer: an npm package (TypeScript, Vite, React) |
-| `<id>/<id>.comparator.yaml` | A custom comparator: its comparator file |
-| `<id>/<id>.comparator.test.yaml` | The comparator's tests: cases and what each comparison must be |
+| `<id>/comparator.yaml` | A custom comparator: its comparator file |
+| `<id>/comparator.test.yaml` | The comparator's tests: cases and what each comparison must be |
+| `<id>/rules.yaml`, `<id>/rules.test.yaml` | Structural rules and their tests |
+
+`environment.json` stays directly in `.github/projections/`. The older flat
+layout (`<id>.json`, `<id>.rules.yaml`, `<id>.comparator.yaml` side by side) is
+deprecated: it still loads for one release, with a warning, and the same ID in
+both layouts is an invalid definition. If you find it, run
+`projections migrate --dry-run`, then `projections migrate`: it moves each
+projection's files into its folder with `git mv`, rewrites the paths that name
+them, and is safe to rerun (`-C <dir>` for a nested project). Never create a
+flat-layout file.
 
 **Make the files the repository's own.** `projections init` writes them in
 Projections' style (two-space indentation, single quotes), which may not match
@@ -408,7 +418,11 @@ compared and what you couldn't verify.
    `--definition-revision working-tree` does.
 
 5. **Check it end to end** before you say it works (the `check` tool runs
-   the same checks, and `render: true` adds the renderer checks):
+   the same checks, and `render: true` adds the renderer checks). While editing
+   the definition, extractor, or comparator, use
+   `projections check -p <id> --trust --no-render`. For renderer changes, use
+   `projections check -p <id> --trust --scenario working-tree` to check one
+   scenario. Run the full check before committing:
 
    ```sh
    projections check -p <id> --trust                       # every check, pass/fail/warn/skip
@@ -654,6 +668,16 @@ renderer, and `projections show -p <id> --png FILE` shows how one draws your
 extraction. A definition naming an unknown renderer shows the host's table
 view, with a notice.
 
+The `architecture` renderer nests by kind: only an entity of kind `module`,
+`package` or `app-host` that takes part in nothing but `contains` relationships,
+to children no other entity contains, is drawn as a boundary round them. Any
+other container (a `service` holding its endpoints, say) is a card with an arrow
+to each child, which for more than a few children is a tangle. So when your
+system has containers people think of as boundaries (services, projects,
+layers), give them one of those kinds (a service as `module`, with its own word
+in the label or data), keep their other relationships on their children, and
+let `contains` express only the nesting.
+
 ## Custom renderer
 
 A custom renderer is web development: an npm package in `<id>/renderer/`
@@ -678,7 +702,8 @@ expect.
 `ContentView` sets its cards and tables in from the frame by the same stage
 padding on all four sides, as every host expects; don't pad or margin around it. The
 checks fail on any color, font size, spacing or radius that isn't a theme
-token, and name the token to use. `/renderer` is the host protocol client
+token (spacing with text on one side excepted: text has no hard edge), and name
+the token to use. `/renderer` is the host protocol client
 underneath it (`/renderer/react` its React hooks), `/vite` the build,
 `/testing` the checks and `/schemas` the document types. It needs Node and npm,
 like any front end. (npm 11 may warn that esbuild's install script isn't covered by
@@ -970,6 +995,13 @@ tokens, but they can't tell whether it reads well:
   word like "Job" or "Service") above it and at most one muted line below.
   Everything else in the card is quieter. A count or note belongs beside a
   label, never alone on a line.
+- **Wrap before you cut.** A title or value that doesn't fit its line wraps
+  between its words and its box grows (up to three lines for a title); cut it
+  with an ellipsis only past that, keeping the part that tells it apart (the
+  kit's `BreakableText`, `cardLabelLines` and `cutKeepingEnd`; see
+  [wrap before truncating](https://github.com/githubnext/projections/blob/main/docs/guides/renderer-kit-type.md#wrap-before-truncating)).
+  Never cut text on one line with CSS (`text-overflow: ellipsis`) where its row
+  could take another line; `wrap-before-cut` fails it.
 - **An icon says what kind of thing, and only that.** A projection is mostly
   text, so a small icon lets the eye land on what kind of thing changed before
   reading. Use the SDK's subjects (`subjectIconNames`: `route`, `command`,
@@ -1024,7 +1056,7 @@ extraction can't say alone, because only the comparator sees both revisions:
   sequence.
 
 Every renderer and view then shows it, with no renderer change. A custom
-comparator is a **comparator file**, `<name>.comparator.yaml`: YAML declarations
+comparator is a **comparator file**, `<id>/comparator.yaml` (or `<name>.comparator.yaml`): YAML declarations
 and CEL expressions (its comparator rules) over the default comparator, run sandboxed (no files, network, clock or
 randomness). `identity` passes pair items the default matching left
 unmatched (by a `key`, or the IDs items `claims`); `classify` writes a
@@ -1056,9 +1088,9 @@ the check warns at three, and `match(kind, {'a': x, …}, default)` (a table),
 (ordered conditions), `template('{name} moved', {'name': n})` (text) or a
 named function read better.
 
-You MUST write tests beside the comparator file: `<id>.comparator.test.yaml` for
-`<id>.comparator.yaml` (`projections init <id> --comparator custom` scaffolds
-both). Each case gives `before` and `after` (fixture files relative to the
+You MUST write tests beside the comparator file: `comparator.test.yaml` for
+`comparator.yaml` (`X.comparator.test.yaml` for `X.comparator.yaml`;
+`projections init <id> --comparator custom` scaffolds both). Each case gives `before` and `after` (fixture files relative to the
 test file, `{extraction: {...}}` inline, or `{revision: HEAD}`) and states the
 output you intend, before you write the comparator that produces it:
 
@@ -1106,7 +1138,7 @@ Examples of each kind:
 
 When the person states a constraint on the system ("the UI never depends on the
 database", "every route is authenticated"), write it as a rule over one
-extraction, in `.github/projections/<id>.rules.yaml` beside the definition, and
+extraction, in `.github/projections/<id>/rules.yaml` beside the definition, and
 the projection step enforces it. Name the sets a rule constrains as selectors,
 keep shared data in tables, and prefer the fixed bodies a reviewer reads without
 CEL: `never` (no such relationship, `reach: direct` or `transitive`), `only`
@@ -1130,7 +1162,7 @@ rules:
       reach: transitive
 ```
 
-Write `<id>.rules.test.yaml` beside it (format `projections.rule-tests`): each
+Write `rules.test.yaml` beside it (format `projections.rule-tests`): each
 case is one small extraction and, per rule, its `outcome` and every violation by
 its keys. Every rule needs a case where it fires and a conforming witness (an
 item it judges and doesn't report). `projections check -p <id> --no-render` runs
@@ -1144,6 +1176,8 @@ without the person's say. Reference:
 
 ## Definition
 
+`.github/projections/service-map/projection.json`:
+
 ```json
 {
   "id": "service-map",
@@ -1156,9 +1190,10 @@ without the person's say. Reference:
 
 A custom renderer is `{"bundle": ".github/projections/<id>/renderer/dist",
 "sources": [...]}`; a custom comparator is the comparator file's path,
-`".github/projections/<id>/<id>.comparator.yaml"`, or `{"file": ..., "options":
+`".github/projections/<id>/comparator.yaml"`, or `{"file": ..., "options":
 {...}}` with options (an object without `file` is the default comparator).
-Comparator files must end in `.comparator.yaml`.
+Comparator files are named `comparator.yaml` or end in `.comparator.yaml`.
+Paths are relative to the project, not to `projection.json`.
 `sources` list the files whose content belongs to each part, so a comparison
 can tell you when a revision changed it. Optional: `execution` (`timeoutMs`,
 `environment` allowlist, `determinism`, `scope`), `inputs`, `correspondence`
@@ -1175,3 +1210,5 @@ definition directory is the environment file, never a definition.
   (`npm run build` in its package).
 - `projections validate FILE` checks a saved extraction or comparison.
 - `projections doctor` lists what this checkout is missing, running nothing.
+- `uses the flat projection layout, which is deprecated`: run
+  `projections migrate` (see the files table above).

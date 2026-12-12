@@ -1,5 +1,6 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {fileCategory, plainCategory, type Category} from '@githubnext/projections-renderer-kit'
+import {byteRounding} from './constants.js'
 
 /** What a file's circle is sized by: its bytes, or its lines when the extraction counts them. */
 export type SizeMeasure = 'bytes' | 'lines'
@@ -56,8 +57,19 @@ export function flagsOf(entity: Entity | undefined): string[] {
 
 /** The legend title: what colors, dots and sizes mean. */
 export function legendTitle(mode: CategoryMode, measure: SizeMeasure, flags = false): string {
-  const colors = mode === 'files' ? 'Languages and file types' : flags ? 'Kinds, with flags as dots' : 'Kinds'
-  return `${colors}, sized by ${measure === 'lines' ? 'lines' : mode === 'files' ? 'bytes' : 'weight'}`
+  return `${legendColors(mode, flags)}, sized by ${legendSize(mode, measure)}`
+}
+
+/** What a packing's colors mean: a file's language or type, else its kind, with flags as dots when it draws them. */
+function legendColors(mode: CategoryMode, flags: boolean): string {
+  if (mode === 'files') return 'Languages and file types'
+  return flags ? 'Kinds, with flags as dots' : 'Kinds'
+}
+
+/** What a packing's circle sizes mean: lines, else a file's bytes or another kind's weight. */
+function legendSize(mode: CategoryMode, measure: SizeMeasure): string {
+  if (measure === 'lines') return 'lines'
+  return mode === 'files' ? 'bytes' : 'weight'
 }
 
 /**
@@ -127,8 +139,11 @@ export function formatSize(value: number, measure: SizeMeasure, locale = 'en-US'
   return `${rounded(value / 1024 / 1024, 1)} MB`
 }
 
+/** Whether a size difference rounds to no bytes: under `byteRounding` either way. */
+export const isNoSizeChange = (delta: number): boolean => Math.abs(delta) < byteRounding
+
 /** A signed size difference, for example `+1.2 KB` or `−340 B`. */
 export function formatDelta(delta: number, measure: SizeMeasure, locale = 'en-US'): string {
-  if (Math.abs(delta) < 0.5) return 'no size change'
+  if (isNoSizeChange(delta)) return 'no size change'
   return `${delta > 0 ? '+' : '−'}${formatSize(Math.abs(delta), measure, locale)}`
 }

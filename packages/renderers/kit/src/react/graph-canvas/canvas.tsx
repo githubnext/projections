@@ -119,7 +119,7 @@ function Canvas(props: GraphCanvasProps) {
   const {badges, icon, labelLines} = props
   // Which cards are compact, by value: a new but equivalent `compact` sizes nothing again, a changed one does.
   const compactIds = model.entities
-    .filter(row => props.compact?.(row.id) ?? false)
+    .filter(row => props.compact?.(row) ?? false)
     .map(row => row.id)
     .join('\n')
   const textInputs = [diff, model, fields, textScale, badges, icon, comparing, orientation, labelLines, compactIds]

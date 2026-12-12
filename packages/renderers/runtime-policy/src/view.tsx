@@ -8,6 +8,7 @@ import {Head} from './row.js'
 import {Agent, Kernel, Policy, Workload} from './tables.js'
 import {Lane} from './lanes.js'
 import {changedRows, foldUnchanged, unchangedControl, type Entry} from './fold.js'
+import {comparisonSide} from '@githubnext/projections-renderer-sdk/crossover'
 
 /** Folding: whether runs of unchanged rows fold (the `unchanged` control, in the All scope of a comparison), which folds are open, and how one opens or closes. */
 interface Folding {
@@ -75,12 +76,11 @@ function Rows<T extends Item>({
   })
 }
 
-const deploymentNoun = (run: readonly Item[]): readonly [string, string] =>
-  run.every(item => item.entity.kind === 'kernel')
-    ? ['kernel', 'kernels']
-    : run.every(item => item.entity.kind === 'agent')
-      ? ['agent', 'agents']
-      : ['row', 'rows']
+function deploymentNoun(run: readonly Item[]): readonly [string, string] {
+  if (run.every(item => item.entity.kind === 'kernel')) return ['kernel', 'kernels']
+  if (run.every(item => item.entity.kind === 'agent')) return ['agent', 'agents']
+  return ['row', 'rows']
+}
 
 /**
  * Runtime security policies: the agent and kernels, the policies and the
@@ -101,7 +101,7 @@ const deploymentNoun = (run: readonly Item[]): readonly [string, string] =>
  */
 export function RuntimePolicyView(props: RendererProps<typeof accepts>) {
   const {comparing, diff, model, declareControls} = props
-  const side: Side = !comparing ? 'after' : diff ? 'diff' : props.progress < 0.5 ? 'before' : 'after'
+  const side: Side = comparisonSide({comparing, diff, progress: props.progress})
   const metadata = props.init.mode === 'comparison' ? props.init.comparison.metadata : undefined
   const view = useMemo(() => buildModel(model, side, metadata), [model, side, metadata])
   useEffect(() => declareControls(comparing ? [unchangedControl] : []), [comparing, declareControls])
@@ -142,7 +142,7 @@ export function RuntimePolicyView(props: RendererProps<typeof accepts>) {
   return (
     <div className="rp-view pk-stage" data-side={side} data-comparing={comparing ? '' : undefined} data-projections-content="">
       {view.deployment.length > 0 && (
-        <Group title="Agent and kernels" icon="host" className="rp-panel">
+        <Group title="Agent and kernels" icon="host" className="rp-panel" flush>
           <ul className="rp-table rp-list" data-projections-unit="">
             <Rows
               items={view.deployment}
@@ -160,7 +160,7 @@ export function RuntimePolicyView(props: RendererProps<typeof accepts>) {
           </ul>
         </Group>
       )}
-      <Group title="Policies" icon="policy" className="rp-panel">
+      <Group title="Policies" icon="policy" className="rp-panel" flush>
         <ul className="rp-table rp-list" data-projections-unit="">
           <Head frame={frame} cells={['Policy', 'Applies to']} status={statusStrength(view.policies, frame)} />
           <Rows
@@ -173,7 +173,7 @@ export function RuntimePolicyView(props: RendererProps<typeof accepts>) {
         </ul>
       </Group>
       {view.workloads.length > 0 && (
-        <Group title="Workloads" icon="workload" className="rp-panel">
+        <Group title="Workloads" icon="workload" className="rp-panel" flush>
           <ul className="rp-table rp-list" data-projections-unit="">
             <Head frame={frame} cells={['Workload', 'Covered by']} status={statusStrength(view.workloads, frame)} />
             <Rows
@@ -189,7 +189,7 @@ export function RuntimePolicyView(props: RendererProps<typeof accepts>) {
       {/* A category is one table of hook lanes, each headed by its hook, then its column headers. A lane is taller than
           its fold, so even one unchanged hook folds. */}
       {view.categories.map(category => (
-        <Group key={category.id} title={category.title} icon={category.icon} className="rp-panel">
+        <Group key={category.id} title={category.title} icon={category.icon} className="rp-panel" flush>
           <div className="rp-table rp-lanes">
             {foldUnchanged(category.hooks, hook => folding.changed.has(hook.row.id), folding.on, folding.expanded, 1).map(entry =>
               entry.type === 'item' ? (

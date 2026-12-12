@@ -49,16 +49,26 @@ reused when every part of its key matches:
 - the access mode and container isolation setting
 - for an `environmental` extraction, the hashed environment fingerprint (the
   Projections build's version, `PATH`, and the granted variables' values)
+- each program a built-in extractor runs from an absolute path its inputs name
+  (`goHelperPath`, `terraformPath`, a command's program), by the file a launch
+  starts (on Windows, `helper.exe` for `helper`): its size, modification time,
+  file ID and change time (device, inode and status-change time on Unix; volume,
+  file ID and change time on Windows). Replacing a prebuilt helper at the same
+  path is a miss. A program found on `PATH` isn't identified this way; the
+  [toolchain commands](environments.md) identify it
 
 A `pure` extraction is keyed by the tree alone, besides the build, extractor and
 definition. An entry that records another Projections version or extractor
 identity version is never served, whatever its key. Several cases are never
-cached: `observed` extractions, `stale` extractions, and toolchain extractions
-of the working tree (since they can depend on ignored files like installed
-dependencies or generated code that the Git tree doesn't capture). Whenever a
-cached extraction is reused, it is revalidated (schema, digest, and definition
-digest) and retains the provenance of the run that originally produced it,
-including its timestamp.
+cached: `observed` extractions, `stale` extractions, toolchain extractions of
+the working tree (since they can depend on ignored files like installed
+dependencies or generated code that the Git tree doesn't capture), and
+extractions running a program from a relative path the examined tree doesn't
+hold as a regular file (an ignored helper, or a tracked symlink to one), since
+which file that is depends on where the extraction runs: your checkout, a fresh
+copy, or a persistent workspace. Whenever a cached extraction is reused, it is
+revalidated (schema, digest, and definition digest) and retains the provenance
+of the run that originally produced it, including its timestamp.
 
 To compute the working tree's identity without touching your index or refs, the
 CLI seeds a temporary index from your real one and writes the tree that
@@ -175,11 +185,14 @@ reason is one of: a run for that commit is still queued or in progress; the run
 finished without publishing the artifact; its artifact recorded the projection
 as not produced or failed (with its diagnostic); it projected it with another
 definition; no run of the Projections workflow ran for that commit, because its
-triggers (a `paths` filter, say) skipped it; or no run of the Projections
-workflow has published an artifact for that commit. If the side can't be
-extracted locally either, for example because its build outputs exist only in
-CI, the error leads with that reason. Older artifacts whose pull request runs
-stored comparisons still work: both sides of each comparison document are
+triggers (a `paths` filter, say) skipped it; a run of a workflow file that uses
+the Action at that commit ran, but isn't counted as the Projections workflow
+(its file isn't on the default branch, doesn't use the Action there, or
+`ciWorkflows` doesn't name it), named with how to count it; or no run of the
+Projections workflow has published an artifact for that commit. If the side
+can't be extracted locally either, for example because its build outputs exist
+only in CI, the error leads with that reason. Older artifacts whose pull request
+runs stored comparisons still work: both sides of each comparison document are
 reused.
 
 Only authenticated extractions are marked `official: true`. With `--ci`, the CLI

@@ -1,10 +1,11 @@
-import type {ChangeStatus, Entity, Relationship} from '@githubnext/projections-schemas'
+import type {Entity, Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {compareIds, isChanged} from '@githubnext/projections-renderer-kit'
 import type {DependencyGraph} from './graph.js'
 import {isCompactSummary, transitiveEdgePrefix, transitivePrefix} from './kinds.js'
 import type {Expansion} from './model.js'
 import {churn} from './churn.js'
+import {presenceStatus} from '@githubnext/projections-renderer-kit/policy'
 
 /**
  * Which rows show, and which hidden rows each shown one owns: every root and direct dependency, every changed row and
@@ -146,7 +147,7 @@ export function summaryCards(
         const row = rows.get(member)
         return row !== undefined && isChanged(row)
       })
-    const status = summaryStatus(counts, changes)
+    const status = presenceStatus(counts.before > 0, counts.after > 0, changes)
     const compact = isCompactSummary({id, status})
     const entity = (side: 'before' | 'after'): Entity | undefined => {
       const count = counts[side]
@@ -171,13 +172,6 @@ export function summaryCards(
     summaryOf.set(by, id)
   }
   return {summaries, summaryEdges, summaryOf}
-}
-
-/** A summary card's status: added or removed with its owner's packages, else modified when it counts a change. */
-function summaryStatus(counts: Record<'before' | 'after', number>, changes: boolean): ChangeStatus {
-  if (!counts.before) return 'added'
-  if (!counts.after) return 'removed'
-  return changes ? 'modified' : 'unchanged'
 }
 
 /**

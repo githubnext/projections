@@ -162,12 +162,18 @@ test('a first try that must grow to the widest gap stops routing, and the layout
   assert.deepEqual({routed: routingWork.routed - quiet.routed, stopped: routingWork.stopped - quiet.stopped}, {routed: 1, stopped: 0})
 })
 
-/** The layout `layoutGraph` gave before tries stopped early: every try routed to the end, the last one kept. */
+/**
+ * The layout `layoutGraph` gave before tries stopped early: every try routed to the end, the last one kept. A graph of
+ * more than 80 cards stops growing once a growth leaves its crowding as it was.
+ */
 async function routedToTheEnd(nodes, edges) {
   const widest = layerGap + layerGapGrowth
   let gap = layerGap
   let laid = await layOut(nodes, edges, {}, gap)
+  let last
   for (let attempt = 0; attempt < layerGapAttempts && laid.crowding > 0.5 && gap < widest; attempt++) {
+    if (last !== undefined && Math.abs(laid.crowding - last) <= 0.5) break
+    if (nodes.length > 80) last = laid.crowding
     gap = Math.min(widest, gap + Math.ceil(laid.crowding / 2) * 2)
     laid = await layOut(nodes, edges, {}, gap, laid.plan)
   }
@@ -201,6 +207,33 @@ test('a try that is redone stops routing once its crowding is final, and the lay
 })
 
 /**
+ * A large graph whose crowding a grown gap doesn't relieve (a trunk with nowhere to move off) keeps that gap: each further
+ * try would untangle its hubs again for the same crowding. A small graph grows on, since a second growth may relieve it.
+ */
+test('a large graph keeps the first grown gap that relieves none of its crowding; a small one grows on', async () => {
+  const layOutRenamed = async (name, prefix) => {
+    const graph = JSON.parse(await readFile(new URL(`graph/fixtures/${name}.json`, renderers), 'utf8'))
+    const renamed = id => `${prefix}:${id}`
+    const ids = new Set(graph.entities.map(node => node.id))
+    const entities = graph.entities.map(node => ({...node, id: renamed(node.id)}))
+    const relationships = graph.relationships
+      .filter(row => ids.has(row.from) && ids.has(row.to))
+      .map(row => ({...row, id: renamed(row.id), from: renamed(row.from), to: renamed(row.to)}))
+    const before = {...routingWork}
+    const layout = await layoutGraph(await sizedNodes(entities), relationships, {})
+    return {layout, cards: entities.length, routed: routingWork.routed - before.routed, stopped: routingWork.stopped - before.stopped}
+  }
+  // 195 cards, crowded by a track at the first gap and at every wider one.
+  const large = await layOutRenamed('npm-bundler-cleanup', 'unrelieved')
+  assert.ok(large.cards > 80, `${large.cards} cards`)
+  assert.equal(large.layout.layerGap, layerGap + 10)
+  assert.deepEqual({routed: large.routed, stopped: large.stopped}, {routed: 1, stopped: 1})
+  // 13 cards, crowded by a track at the first two gaps and not at the third.
+  const small = await layOutRenamed('nuget-before', 'relieved')
+  assert.equal(small.layout.layerGap, layerGap + 20)
+})
+
+/**
  * A wide fan-out routes as one: the GitHub MCP Server's 150 tools under 23 toolsets, most requiring the `repo` scope,
  * routed one by one into that hub took over a minute and hundreds of millions of segment tests. Wrapped into blocks
  * (see `GraphLayout.blocks`), each toolset's tools send one route into it.
@@ -223,4 +256,55 @@ test('a graph of a few hundred cards lays out within its budget', async () => {
   const compared = crossingWork.compared - before.compared
   assert.equal(layout.routes.size, large.relationships.length)
   assert.ok(compared <= 14_000_000, `${compared} segment pairs compared`)
+})
+
+/**
+ * Infrastructure as Terraform declares it: example modules, each calling one module (a hub) that a hundred locals feed
+ * and eighty outputs read, every output also reading a local of its own, and a root module whose wrapper call reads
+ * 250 variables. Polishing every route around those hubs walked over a billion samples; past the polish budget
+ * (`routePolishSamples`) the rest take their plain courses, and every route is still drawn.
+ */
+function terraformShaped() {
+  const entities = [],
+    relationships = []
+  const add = (id, kind, boundary) => {
+    entities.push(entity(id, kind))
+    if (boundary) relationships.push(relationship(`${boundary}/${id}`, boundary, id, 'contains'))
+  }
+  const reads = (from, to) => relationships.push(relationship(`${from}->${to}`, from, to, 'references'))
+  add('module:.', 'module')
+  add('module.wrapper', 'module', 'module:.')
+  for (let index = 0; index < 250; index++) {
+    add(`var.wrapped-${index}`, 'variable', 'module:.')
+    reads('module.wrapper', `var.wrapped-${index}`)
+  }
+  for (let example = 0; example < 6; example++) {
+    const boundary = `module:examples/${example}`
+    const hub = `examples/${example}:module.vpc`
+    add(boundary, 'module')
+    add(hub, 'module', boundary)
+    for (let index = 0; index < 100; index++) {
+      add(`examples/${example}:local.${index}`, 'local', boundary)
+      reads(hub, `examples/${example}:local.${index}`)
+    }
+    for (let index = 0; index < 80; index++) {
+      const output = `examples/${example}:output.${index}`
+      add(output, 'output', boundary)
+      reads(output, hub)
+      reads(output, `examples/${example}:local.${index}`)
+    }
+  }
+  return {entities, relationships}
+}
+
+test('a graph whose hubs hundreds of routes share lays out within its polish budget', async () => {
+  const {entities, relationships} = terraformShaped()
+  const before = {...crossingWork}
+  const layout = await layoutGraph(await sizedNodes(entities), relationships, {compound: ['module']})
+  const compared = crossingWork.compared - before.compared
+  const drawn = relationships.filter(row => row.kind !== 'contains')
+  assert.equal(layout.routes.size, drawn.length)
+  assert.ok([...layout.routes.values()].every(route => route.every(point => Number.isFinite(point.x) && Number.isFinite(point.y))))
+  // Polished in full, about 200 million.
+  assert.ok(compared <= 100_000_000, `${compared} segment pairs compared`)
 })

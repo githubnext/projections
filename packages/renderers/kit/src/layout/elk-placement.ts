@@ -7,6 +7,7 @@ import {alignedEdgeLimit, median} from './placement.js'
 import type {ElkInput} from './elk-input.js'
 import type {ElkRun} from './elk-run.js'
 import {wrapLayers, type WrapCells} from './wraps.js'
+import {pixelTolerance} from '../constants.js'
 
 /** What a layout's ELK placement run was given (see `layOut`), so a wider gap places the cards the same way. */
 export interface Plan {
@@ -109,7 +110,7 @@ export function placeCards(
     const straight = new Set(
       elkEdges.flatMap((edge, index) => {
         const [from, to] = [found.get(byElk.get(edge.sources[0]!) ?? ''), found.get(byElk.get(edge.targets[0]!) ?? '')]
-        return from && to && Math.abs(from[across] - to[across]) < 0.5 ? [index] : []
+        return from && to && Math.abs(from[across] - to[across]) < pixelTolerance ? [index] : []
       }),
     )
     return {result, plan, alignment: identifyAlignment(layered, lines, straight)}
@@ -127,7 +128,8 @@ export function placeCards(
     visit(result)
     return found
   }
-  return given ? place(given) : input.groups.size ? balanced(run, laidHints) : aligned(laidHints.size ? laidHints : undefined)
+  if (given) return place(given)
+  return input.groups.size ? balanced(run, laidHints) : aligned(laidHints.size ? laidHints : undefined)
 }
 
 async function balanced(run: ElkRun, laidHints: ReadonlyMap<string, Point>): Promise<Placement> {

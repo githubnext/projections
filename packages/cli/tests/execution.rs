@@ -352,6 +352,52 @@ fn a_cached_extraction_made_by_another_build_or_identity_version_is_never_served
     assert_eq!(runner.cache_hits(), 1);
 }
 
+/// A stand-in for the Go helper's api mode, at `path`, reporting one interface named `label`.
+fn go_helper(path: &Path, label: &str) {
+    test_support::write_executable(
+        path,
+        &format!(
+            "#!/bin/sh\nprintf '%s' '{{\"protocolVersion\":0,\"schema\":\"api/v0\",\"entities\":[{{\"id\":\"go:example.{label}\",\"kind\":\"interface\",\"label\":\"{label}\",\"data\":{{\"signature\":\"type {label} interface{{}}\"}}}}],\"relationships\":[],\"metadata\":{{\"ecosystem\":\"go\"}}}}'\n"
+        ),
+    );
+}
+
+#[test]
+fn replacing_a_prebuilt_helper_at_the_same_path_misses_the_cache() {
+    let repository = Repository::new("");
+    let cache = tempfile::tempdir().unwrap();
+    let tools = tempfile::tempdir().unwrap();
+    // Outside the repository, as a helper built once for several checkouts is.
+    let helper = tools.path().join("go-helper");
+    go_helper(&helper, "First");
+    fs::write(repository.path().join("go.mod"), "module example.com/m\n\ngo 1.24\n").unwrap();
+    fs::write(
+        repository.path().join(".projections/api.json"),
+        serde_json::to_vec(&json!({"id": "api", "extractor": "go-public-api", "renderer": "api",
+            "inputs": {"goHelperPath": helper}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let head = commit(repository.path());
+    let cached = || repository.runner().with_cache_in(cache.path()).unwrap();
+    let label = |document: &Value| document["extraction"]["entities"][0]["label"].clone();
+
+    let runner = cached();
+    assert_eq!(label(&runner.show("api", &head, None).unwrap()), "First");
+    let runner = cached();
+    assert_eq!(label(&runner.show("api", &head, None).unwrap()), "First");
+    assert_eq!(runner.cache_hits(), 1);
+
+    // The same commit and definition, and a helper of the same size rewritten in place at the same path.
+    go_helper(&helper, "Later");
+    let runner = cached();
+    assert_eq!(label(&runner.show("api", &head, None).unwrap()), "Later");
+    assert_eq!(runner.cache_hits(), 0);
+    let runner = cached();
+    assert_eq!(label(&runner.show("api", &head, None).unwrap()), "Later");
+    assert_eq!(runner.cache_hits(), 1);
+}
+
 #[test]
 fn a_stale_extraction_is_never_cached() {
     let repository = Repository::new("printf x >> file.txt;");
@@ -882,6 +928,87 @@ fn a_fork_pull_request_run_is_never_the_repository_ci() {
     assert!(!repository.probe_ran());
     assert_eq!(document["provenance"]["execution"]["official"], true);
     assert!(!log.exists());
+}
+
+#[test]
+fn a_projections_workflow_only_on_a_branch_is_named_rather_than_blamed_on_a_paths_filter() {
+    let (repository, first, _, published) = published();
+    // The commit's push run of a workflow file that uses the Action at that
+    // commit but isn't on the default branch, and an unrelated workflow's run.
+    let mut projections = serde_json::from_str::<Value>(&workflow_run(4242, "push", "acme/demo")).unwrap();
+    projections["path"] = json!(".github/workflows/projections.yml");
+    let unrelated = workflow_run(4241, "push", "acme/demo");
+    let lookup = |runs: &str, workflows: Vec<String>| {
+        let bin = tempfile::tempdir().unwrap();
+        let gh = fake_gh(
+            bin.path(),
+            &[
+                (&format!("*\"actions/runs?head_sha={first}\"*"), &format!("printf '%s' '{runs}'")),
+                (
+                    &format!("*\"contents/.github/workflows/projections.yml?ref={first}\"*"),
+                    USES_ACTION,
+                ),
+                (
+                    "*\"contents/.github/workflows/projections.yml\"*",
+                    "echo 'gh: Not Found (HTTP 404)' >&2; exit 1",
+                ),
+                ("*\"contents/.github/workflows/ci.yml\"*", "printf 'jobs: {}\\n'"),
+                (
+                    "*\"actions/runs/4242/artifacts\"*",
+                    r#"printf '%s' '{"artifacts":[{"name":"projections","expired":false}]}'"#,
+                ),
+                (
+                    "\"run download 4242\"*",
+                    &format!("shift 8; cp -R '{}/.' \"$1\"", published.path().display()),
+                ),
+                ("*", r#"printf '%s' '{"workflow_runs":[]}'"#),
+            ],
+        );
+        let runner = with_gh(&repository, &gh)
+            .with_cache_base(tempfile::tempdir().unwrap().path())
+            .with_ci_artifacts(Vec::new(), true, workflows);
+        let document = runner.show("probe", &first, None).unwrap();
+        let calls = fs::read_to_string(bin.path().join("calls.log")).unwrap();
+        (document, runner.take_ci_notices(), calls)
+    };
+    let notice = |reason: &str| {
+        format!(
+            "CI hasn't projected `probe` at `{}`: {reason}. It was extracted here instead.",
+            projections_cli::runtime::short(&first)
+        )
+    };
+
+    let (document, notices, _) = lookup(&format!("{{\"workflow_runs\":[{unrelated},{projections}]}}"), Vec::new());
+    assert!(repository.probe_ran());
+    assert_ne!(document["provenance"]["execution"]["source"], "ci");
+    assert_eq!(
+        notices,
+        [notice(
+            "run 4242 of `.github/workflows/projections.yml` ran for it, but that workflow file isn't on the repository's default branch, so `--ci` doesn't count it as the Projections workflow: merge it to the default branch, or name it with `--ci-workflow projections.yml`"
+        )]
+    );
+    assert!(!notices[0].contains("paths"), "{notices:?}");
+
+    // An unrelated workflow's run alone explains nothing.
+    let (_, notices, _) = lookup(&format!("{{\"workflow_runs\":[{unrelated}]}}"), Vec::new());
+    assert!(repository.probe_ran());
+    assert_eq!(
+        notices,
+        [notice(
+            "no run of the Projections workflow ran for it (its triggers, such as a `paths` filter, may have skipped it), so CI has no extraction of it"
+        )]
+    );
+
+    // Naming it accepts its run, without reading any branch's copy of a workflow file.
+    let (document, notices, calls) = lookup(
+        &format!("{{\"workflow_runs\":[{unrelated},{projections}]}}"),
+        vec!["projections.yml".into()],
+    );
+    assert!(!repository.probe_ran());
+    assert_eq!(document["provenance"]["execution"]["ci"]["run"], 4242);
+    assert_eq!(document["provenance"]["execution"]["official"], true);
+    assert!(notices.is_empty(), "{notices:?}");
+    assert!(!calls.contains("?ref="), "{calls}");
 }
 
 #[test]

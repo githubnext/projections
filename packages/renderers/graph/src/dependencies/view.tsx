@@ -1,22 +1,13 @@
 import {useEffect, useMemo, useState} from 'react'
-import {
-  countText,
-  entityKindLine,
-  fieldLines,
-  statusGlyphs,
-  statusIcons,
-  stepEmphasis,
-  type StatusPart,
-} from '@githubnext/projections-renderer-kit'
+import {countText, entityKindLine, statusGlyphs, statusIcons, stepEmphasis, type StatusPart} from '@githubnext/projections-renderer-kit'
 import {GraphCanvas, graphCanvasControls, type GraphAnchor, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
-import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import {dependencyView, type DependencyView, type FoldReach} from './model.js'
-import {isCollapseCard, isCompactSummary, isRootEntity, isTransitiveSummary, kindIcon, summaryOwner} from './kinds.js'
-import {declaredRangeKey, shownVersionOf, versionStatus} from './versions.js'
+import {isCollapseCard, isCompactSummary, isTransitiveSummary, kindIcon, summaryOwner} from './kinds.js'
+import {shownVersionOf, versionStatus} from './versions.js'
 import {foldedFramework} from './fold.js'
-import {rootChanges} from './project-data.js'
+import {packageFields} from './package-fields.js'
 import {packageLabelLines, reachNoteNameLimit} from '../constants.js'
 export {packageLabelLines} from '../constants.js'
 
@@ -112,11 +103,6 @@ export function DependencyGraph(props: RendererProps) {
       expanded: open,
     }
   }
-  // Summary cards that count no change are drawn compact, one line (`isCompactSummary`).
-  const compact = useMemo(() => {
-    const ids = new Set(view.model.entities.filter(row => isCompactSummary(row)).map(row => row.id))
-    return (id: string) => ids.has(id)
-  }, [view.model])
   // A package with dependents beyond the one its path comes from says how many on its kind line. The count is of what
   // this view shows, so it is context, not the package's change (see `KindLineText.context`).
   // A summary card counting a changed package that direct dependencies left out of the Changes scope also reach says
@@ -170,7 +156,7 @@ export function DependencyGraph(props: RendererProps) {
       changedFields={packageFields}
       labelLines={packageLabelLines}
       prose={entity => entity.kind === 'transitive'}
-      compact={compact}
+      compact={isCompactSummary}
       anchor={anchor}
       synthetic={id => id.startsWith('transitive')}
       syntheticAction={syntheticAction}
@@ -181,30 +167,6 @@ export function DependencyGraph(props: RendererProps) {
 
 /** A Git commit as Git abbreviates it, its first 12 hex digits: a whole object name is wider than a card. */
 /** A full Git commit as Git abbreviates it; any other value, or none, as it is. */
-function shortCommit(value: string | undefined): string | undefined {
-  if (value === undefined || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(value)) return value
-  return value.slice(0, 12)
-}
-
-/**
- * Diff mode: what changed in a package whose card shows no new version, such as a Git dependency's revision (abbreviated
- * as Git abbreviates it), on its card, and what changed about a workspace member or project itself (`rootChanges`). A version change is its card's detail (`1.8.1 → 1.9.1`), and the fields that follow
- * it (a resolved URL, an integrity hash) would only repeat it. A summary card has no fields: it says what it counts in
- * its label, in words (`8 → 10 more packages`), and its `count` is the fold's own bookkeeping, not a field of a package.
- */
-export function packageFields(row: EntityChange<Entity>) {
-  if (isTransitiveSummary(row.id)) return undefined
-  // A workspace member or project says what changed about it itself (`rootChanges`).
-  const entity = row.after ?? row.before
-  if (entity && isRootEntity(entity)) return rootChanges(row)
-  if (shownVersionOf(row.before) !== shownVersionOf(row.after)) return undefined
-  return fieldLines(row, {exclude: ['version', declaredRangeKey]}).map(line => ({
-    ...line,
-    before: shortCommit(line.before),
-    after: shortCommit(line.after),
-  }))
-}
-
 function shows(view: DependencyView, id: string) {
   return view.model.entities.some(row => row.id === id) || view.model.relationships.some(row => row.id === id)
 }

@@ -38,8 +38,9 @@
 /* A row occupies a fractional track, so a language that leaves shrinks its own
    slot to nothing and the rows below slide up instead of snapping into place.
    Clipping only while collapsing keeps focus rings intact at rest. Its column is
-   the list's width, never its content's, so on a phone a row's note gives way
-   (an ellipsis) rather than push the row past the list. */
+   the list's width, never its content's, so on a phone a row's label and note
+   wrap between their words (the kit's wrap-before-truncating rule) rather than
+   push the row past the list. */
 .stat-slot {
   display: grid;
   grid-template-rows: 1fr;
@@ -61,7 +62,12 @@
 }
 .stat-hit {
   display: grid;
-  grid-template-columns: minmax(0, var(--stat-label-columns, 150px)) minmax(0, 1fr) var(--stat-value-columns, var(--stat-value-width, 9rem));
+  /* The label column is never narrower than its longest short word (a long one, \`pk-unbreakable\`, is cut instead), so a
+     label wraps between its words and never runs past its column onto the bar. */
+  grid-template-columns: minmax(min-content, var(--stat-label-columns, 150px)) minmax(0, 1fr) var(
+      --stat-value-columns,
+      var(--stat-value-width, 9rem)
+    );
   align-items: center;
   gap: var(--projections-space-3);
   min-width: 0;
@@ -86,9 +92,7 @@ button.stat-hit {
   min-width: 0;
 }
 .stat-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
   font-size: var(--projections-font-size-xs);
 }
 /* What changed in a modified row whose count didn't (`+2 comment lines`): quiet, under a bar's label or after a row's. */
@@ -98,9 +102,6 @@ button.stat-hit {
 }
 .statistics-share .stat-note {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 /* The bar is a little thinner than a full spacing step, so rows read as separate. */
 .stat-track {
@@ -296,7 +297,7 @@ button.stat-hit {
     grid-template-columns: 1fr var(--pk-status-width);
   }
   .stat-hit {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(min-content, 1fr) auto;
     row-gap: var(--projections-space-1);
   }
   .stat-track {

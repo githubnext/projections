@@ -6,8 +6,16 @@ import {ValueChange, ValueText} from './diff-components.js'
 import {memberMark} from './changed-value.js'
 import {Chip} from './chip.js'
 import {Chips} from './chips.js'
+import {DeclaredChipFontContext} from './chips-context.js'
 import {breakable} from './breakable.js'
-import {holdsSeparator, separatorInside, ValueSeparator, type ValueListLayout, type ValueListSeparator} from './value-separator.js'
+import {
+  holdsSeparator,
+  separatorInside,
+  separatorText,
+  ValueSeparator,
+  type ValueListLayout,
+  type ValueListSeparator,
+} from './value-separator.js'
 import {Prose} from './components.js'
 import {reworded, RewordedLine} from './value-lines.js'
 import {useDiffEmphasis, useHeldPane, useSelectable} from './shell/frame.js'
@@ -48,6 +56,12 @@ export interface ValueItem {
    * before it (`drawsPrevious`): pass the value the step shows. Left out, the item is marked as its `change` says.
    */
   sign?: number | undefined
+}
+
+/** What follows an item's text on its last line: its separator (`BreakableText`'s `suffix`) and the characters it draws. */
+interface Suffix {
+  node: ReactNode
+  length: number
 }
 
 /**
@@ -112,7 +126,8 @@ export function ValueList({
   className?: string
 }) {
   const code = (font ?? (codeProp ? 'code' : 'text')) === 'code'
-  const declared = declaredFont(declaredFontOf(font, codeProp))
+  const declaredOwn = declaredFontOf(font, codeProp)
+  const declared = declaredFont(declaredOwn)
   // Where nothing can be selected, the items are text, not buttons (a chip sees to its own).
   const selectable = useSelectable()
   const pane = useHeldPane()
@@ -137,32 +152,37 @@ export function ValueList({
   if (display === 'chips') {
     // Chips wrap in a row, so `layout` and `separator` don't apply; everything else does.
     return (
-      <Chips label={label} {...(className !== undefined ? {className} : {})}>
-        {items.map(item => {
-          const change = item.change ?? 'unchanged'
-          const id = item.entityId
-          return (
-            <Chip
-              key={item.key}
-              label={<span {...declared}>{chipLabel(item)}</span>}
-              font={code ? 'code' : 'text'}
-              change={change}
-              sign={chipSign(item, sign)}
-              paint={item.paint ?? true}
-              {...(strength !== undefined ? {emphasis: strength} : {})}
-              {...(id !== undefined && onSelect ? {id, onSelect, selected: selectedId === id} : {})}
-            />
-          )
-        })}
-      </Chips>
+      // Each chip's label is marked with the declared font (`DeclaredChipFontContext`) rather than wrapped in an element
+      // of its own, so a plain string still reaches `Chip` as data text, which breaks only between its words.
+      <DeclaredChipFontContext value={declaredOwn}>
+        <Chips label={label} {...(className !== undefined ? {className} : {})}>
+          {items.map(item => {
+            const change = item.change ?? 'unchanged'
+            const id = item.entityId
+            return (
+              <Chip
+                key={item.key}
+                label={chipLabel(item)}
+                font={code ? 'code' : 'text'}
+                change={change}
+                sign={chipSign(item, sign)}
+                paint={item.paint ?? true}
+                {...(strength !== undefined ? {emphasis: strength} : {})}
+                {...(id !== undefined && onSelect ? {id, onSelect, selected: selectedId === id} : {})}
+              />
+            )
+          })}
+        </Chips>
+      </DeclaredChipFontContext>
     )
   }
   // An item wraps only between its words and separators (`BreakableText`), never inside a word; a line of prose wraps
   // as prose does, its inline code set as code (`Prose`).
   const prose = layout === 'lines'
-  const text = (content: ReactNode, suffix?: ReactNode) => {
+  const text = (content: ReactNode, suffix?: Suffix) => {
     if (prose) return typeof content === 'string' ? <Prose>{content}</Prose> : content
-    return code ? <CodeValue>{breakable(content, suffix)}</CodeValue> : breakable(content, suffix)
+    const value = breakable(content, {suffix: suffix?.node, suffixLength: suffix?.length})
+    return code ? <CodeValue>{value}</CodeValue> : value
   }
   /**
    * What an item draws, by the first rule that applies: a reworded line, as a word diff of its two wordings
@@ -174,7 +194,7 @@ export function ValueList({
     item: ValueItem,
     change: ChangeClassification,
     both: boolean,
-    suffix: ReactNode,
+    suffix: Suffix | undefined,
     growth: number | undefined,
   ): ReactNode => {
     if (reworded(layout, item)) {
@@ -257,12 +277,14 @@ export function ValueList({
         const growth = stepSign(item, pane, sign)
         const change = steppedChange(paneChange(item.change ?? 'unchanged', pane), growth)
         const id = item.entityId
-        const separated = <ValueSeparator layout={layout} separator={separator} last={index === items.length - 1} font={separatorFont} />
+        const last = index === items.length - 1
+        const separated = <ValueSeparator layout={layout} separator={separator} last={last} font={separatorFont} />
         const both = drawsPrevious(item, change, pane, growth)
         // The text it ends with: a modified item's new value, else its own.
         const inline = separatorInside(both ? item.label : own(item))
         // Every item holds its separator's place, drawn or not (`holdsSeparator`), so its parts don't depend on what follows.
-        const suffix = inline && holdsSeparator(layout, separator) ? separated : undefined
+        const suffix =
+          inline && holdsSeparator(layout, separator) ? {node: separated, length: separatorText(layout, separator, last).length} : undefined
         const value = valueOf(item, change, both, suffix, growth)
         const button = id !== undefined && onSelect !== undefined && selectable
         return (

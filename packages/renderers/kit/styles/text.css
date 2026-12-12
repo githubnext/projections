@@ -92,6 +92,35 @@
   /* Its text is a block that clips: a hanging indent of the text around it (a wrapped signature's) would shift its first line out of its box. */
   text-indent: 0;
 }
+/*
+ * A hash set whole (`isOpaqueHash`): as wide as all of it and what follows it in its box (`--pk-hash-length`, its digits
+ * in `ch`, which a monospace hash fills exactly, and `--pk-hash-suffix`, a list's separator) where a line holds them,
+ * else `--pk-hash-shown` digits after any bracket or quote it opens with (`--pk-hash-lead`), the ellipsis and the
+ * suffix, the same at every width, never wherever the line ends:
+ * `(100% - whole) * 999` is far past the whole where it fits, and far below the shown width where it doesn't.
+ */
+.pk .pk-unbreakable.pk-hash {
+  --pk-hash-shown: 13ch;
+  --pk-hash-whole: calc(var(--pk-hash-length) + var(--pk-hash-suffix, 0ch));
+  width: max(
+    calc(var(--pk-hash-shown) + var(--pk-hash-lead, 0ch) + var(--pk-hash-suffix, 0ch)),
+    min(var(--pk-hash-whole), var(--pk-hash-whole) + (100% - var(--pk-hash-whole)) * 999)
+  );
+}
+/*
+ * A token of several segments in text of several tokens (the token rule, `betweenTokens`): an inline block, so a line
+ * breaks between tokens where one fits, and the token moves to the next line whole, while the text's narrowest width
+ * is still its longest segment's. Its own line starts at its start, and it draws the strike or underline the text
+ * around it has, which doesn't reach into an inline block. One longer than a line (`data-pk-long`, measured by
+ * `useTokenFit`) is an inline box instead, breaking at its own break opportunities with the text around it: what
+ * follows it shares its last line, and its further lines start where the text's do, never in a block filling its line.
+ */
+.pk .pk-token:not([data-pk-long]) {
+  display: inline-block;
+  max-width: 100%;
+  text-indent: 0;
+  text-decoration: var(--pk-text-decoration, none);
+}
 .pk .pk-unbreakable-text {
   display: block;
   min-width: 0;

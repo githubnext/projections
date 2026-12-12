@@ -1,8 +1,10 @@
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {Children, Fragment, isValidElement, type ReactNode} from 'react'
 import {joinedRuns} from '../separator-runs.js'
-import {textBreaks, textSegments} from '../wrap.js'
+import {isOpaqueHash, textBreaks, textSegments} from '../wrap.js'
+import {hashLead} from '../hash.js'
 import {longSegment} from '../constants.js'
+import {useTokenFit} from './token-fit.js'
 
 /**
  * Where a line may break: a zero-width space the stylesheet draws (`pk-wbr`). Unlike `<wbr>`, which Chromium breaks at
@@ -35,13 +37,32 @@ function Segment({segment}: {segment: string}) {
  * baseline: its text in a box that clips, in an inline flex box that takes the text's baseline). Its spaces and
  * line breaks stay outside it, so text that keeps them (`white-space: pre-wrap`) still breaks its lines there.
  */
-function Unbreakable({segment, title, suffix}: {segment: string; title: string; suffix?: ReactNode}) {
+function Unbreakable({
+  segment,
+  title,
+  suffix,
+  suffixLength = 0,
+}: {
+  segment: string
+  title: string
+  suffix?: ReactNode
+  suffixLength?: number | undefined
+}) {
   const word = segment.trim()
   const start = segment.indexOf(word)
+  // A hash is whole on its line, or cut at a stable length where no line holds it (`pk-hash`, the hash rule).
+  // What follows it in its box (a list's separator) has room beside it, cut or whole.
+  // Its digits are counted after any bracket or quote it opens with, which a cut hash still shows (`--pk-hash-lead`).
+  const length: Record<string, string> = {
+    '--pk-hash-length': `${word.length}ch`,
+    '--pk-hash-lead': `${hashLead(word)}ch`,
+    '--pk-hash-suffix': `${suffixLength}ch`,
+  }
+  const hash = isOpaqueHash(word) ? {className: 'pk-unbreakable pk-hash', style: length} : {className: 'pk-unbreakable'}
   return (
     <>
       {segment.slice(0, start)}
-      <span className="pk-unbreakable" title={title}>
+      <span {...hash} title={title}>
         <span className="pk-unbreakable-text">{word}</span>
         {suffix}
       </span>
@@ -78,16 +99,37 @@ function breaksAfter(text: string, next: string | undefined): boolean {
  * Data text (an identifier, a path, a value) that wraps in HTML only where the kit's `wrapText` breaks it: a break
  * opportunity (`pk-wbr`) after each space or `, . _ / - :` and before a capital inside a camelCase name or a bracket opening arguments, an index or a generic (`textSegments`), and nowhere inside a
  * word. Its element (`pk-breakable`) turns off breaking anywhere else, and a long segment is set whole
- * (`pk-unbreakable`): where a line is too narrow for it, it ends in an ellipsis and its title has the whole text. Text
+ * (`pk-unbreakable`): where a line is too narrow for it, it ends in an ellipsis and its title has the whole text (`title`,
+ * the value `text` was cut from where it is a cut, so it never hides that value's own tooltip behind the cut). Text
  * that is one run of a longer value (a changed run of a signature) ends in a break opportunity when the value may
  * break after it: pass the text that follows it in `next` (or the rest of the value from there), so the break follows
  * the same rules across runs. A `suffix` (a list's separator) stays on its last line, inside its last segment, which is
- * set whole and cut short where the line is too narrow for both. A line
+ * set whole and cut short where the line is too narrow for both; pass the characters it draws in `suffixLength`, which
+ * a hash set whole keeps room for beside it (`pk-hash`). A line
  * break is its own break opportunity, with none drawn after it (`endsInLineBreak`), so it reads as a space where text
  * collapses white space and still ends the line where text keeps it.
+ * A `title` names what the text stands for when it shows less (a name without the prefix its list shows once): a long
+ * segment's title has it rather than the text, so hovering it says what hovering what holds it says.
  */
-export function BreakableText({text, next, suffix}: {text: string; next?: string | undefined; suffix?: ReactNode}) {
+export function BreakableText({
+  text,
+  next,
+  suffix,
+  suffixLength,
+  title = text,
+}: {
+  text: string
+  next?: string | undefined
+  suffix?: ReactNode
+  /** How many characters `suffix` draws: a component such as a list's separator has no text of its own to count. */
+  suffixLength?: number | undefined
+  /** The whole text a long segment's tooltip shows: `text` itself, or the value it was cut from. */
+  title?: string | undefined
+}) {
   const segments = textSegments(text)
+  const tokens = tokensOf(segments)
+  // Its tokens longer than their line are marked so, and break inside (`useTokenFit`).
+  const fit = useTokenFit(tokens.some(token => token.segments.length > 1))
   const trailing = breaksAfter(text, next) && !endsInLineBreak(text) ? <Break /> : null
   if (!text) return suffix === undefined ? text : <span className="pk-breakable">{suffix}</span>
   // What follows the text and stays on its last line, such as a list's separator: inside its last segment, set whole
@@ -106,27 +148,89 @@ export function BreakableText({text, next, suffix}: {text: string; next?: string
       </span>
     )
   }
+  const draw = (segment: string, index: number) =>
+    whole(segment, index) ? (
+      <Unbreakable segment={segment} title={title} {...(inside && index === segments.length - 1 ? {suffix, suffixLength} : {})} />
+    ) : (
+      <Segment segment={segment} />
+    )
+  const breakBefore = (index: number) => index > 0 && !endsInLineBreak(segments[index - 1] ?? '') && <Break />
   return (
-    <span className="pk-breakable">
-      {keyed(segments, segment => segment).map(([key, segment], index) => (
-        <Fragment key={key}>
-          {index > 0 && !endsInLineBreak(segments[index - 1] ?? '') && <Break />}
-          {whole(segment, index) ? (
-            <Unbreakable segment={segment} title={text} {...(inside && index === segments.length - 1 ? {suffix} : {})} />
-          ) : (
-            <Segment segment={segment} />
-          )}
-        </Fragment>
-      ))}
+    <span className="pk-breakable" ref={fit}>
+      {keyed(tokens, token => token.segments.join('')).map(([key, {first, segments: parts, after}]) =>
+        parts.length > 1 ? (
+          // A token of several segments in text of several tokens is drawn whole on its line (`pk-token`), moving to
+          // the next where it doesn't fit, and breaks inside, inline with the text around it, only where it alone is
+          // longer than a line (`useTokenFit`): the token rule (`betweenTokens`).
+          <Fragment key={key}>
+            {breakBefore(first)}
+            <span className="pk-token">
+              {keyed(parts, segment => segment).map(([part, segment], offset) => (
+                <Fragment key={part}>
+                  {offset > 0 && breakBefore(first + offset)}
+                  {draw(segment, first + offset)}
+                </Fragment>
+              ))}
+            </span>
+            {after}
+          </Fragment>
+        ) : (
+          <Fragment key={key}>
+            {breakBefore(first)}
+            {draw(`${parts[0] ?? ''}${after}`, first)}
+          </Fragment>
+        ),
+      )}
       {!inside && suffix}
       {trailing}
     </span>
   )
 }
 
+/** A token of data text: its segments, the index of its first, and the white space after it. */
+interface Token {
+  first: number
+  segments: string[]
+  after: string
+}
+
+/**
+ * Segments (`textSegments`) as the tokens of text that has several: each token's segments, the index of its first,
+ * and the white space after it, held outside it. Text of one token is one token of one segment each, drawn as before.
+ */
+function tokensOf(segments: readonly string[]): Token[] {
+  const tokens: Token[] = []
+  let current: Token | undefined
+  segments.forEach((segment, index) => {
+    current ??= {first: index, segments: [], after: ''}
+    const kept = segment.trimEnd()
+    current.segments.push(kept)
+    // White space ends a token: held outside it, where the line may break.
+    if (kept !== segment) {
+      current.after = segment.slice(kept.length)
+      tokens.push(current)
+      current = undefined
+    }
+  })
+  if (current) tokens.push(current)
+  // One token, or a token that is only white space: nothing kept whole apart from anything else.
+  if (tokens.length <= 1 || tokens.some(token => token.segments.join('') === '')) {
+    return segments.map((segment, index) => ({first: index, segments: [segment], after: ''}))
+  }
+  return tokens
+}
+
+/** What `breakable` passes on to `BreakableText`: a suffix and its length, and the whole text a cut value stands for. */
+export interface BreakableOptions {
+  suffix?: ReactNode
+  suffixLength?: number | undefined
+  title?: string | undefined
+}
+
 /** A value as data text: a string wraps only between its words (`BreakableText`); anything else is drawn as it is. */
-export function breakable(value: ReactNode, suffix?: ReactNode): ReactNode {
-  return typeof value === 'string' ? <BreakableText text={value} {...(suffix !== undefined ? {suffix} : {})} /> : value
+export function breakable(value: ReactNode, options: BreakableOptions = {}): ReactNode {
+  if (typeof value !== 'string') return value
+  return <BreakableText text={value} {...options} />
 }
 
 /** Children as React lays them out: an array, a fragment's children spread in place, or one child. */

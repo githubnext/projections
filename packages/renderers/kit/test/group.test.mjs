@@ -1,9 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {createElement} from 'react'
+import {createElement, Fragment} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {Group} from '../dist/react.js'
+import {DataTable, Fold, Group, Stack} from '../dist/react.js'
 import {plain} from './markup.mjs'
 
 const noop = () => undefined
@@ -16,7 +16,7 @@ test('a group is a titled panel: a heading inside its header band labels the sec
   assert.match(
     markup,
     new RegExp(
-      `<header class="pk-group-header" data-projections-surface="band"><h2 class="pk-group-title pk-type-heading" id="${labelled}"><span class="pk-group-label pk-label pk-truncate" title="Policies">Policies</span></h2></header><table class="body"></table></section>$`,
+      `<header class="pk-group-header" data-projections-surface="band"><h2 class="pk-group-title pk-type-heading" id="${labelled}"><span class="pk-group-label pk-label" title="Policies"><span class="pk-breakable">Policies</span></span></h2></header><table class="body"></table></section>$`,
     ),
   )
   // No status, actions, meta or entity without their props.
@@ -27,7 +27,7 @@ test('a group is a titled panel: a heading inside its header band labels the sec
 test('a code title is an identifier in the monospace font; a title in words keeps the UI font', () => {
   assert.match(
     html({title: 'parcel report', titleFont: 'code'}),
-    /<span class="pk-group-label pk-label pk-truncate" data-projections-identifier="" title="parcel report">/u,
+    /<span class="pk-group-label pk-label" data-projections-identifier="" title="parcel report">/u,
   )
   assert.doesNotMatch(html({title: 'Files'}), /data-projections-identifier/u)
 })
@@ -35,7 +35,7 @@ test('a code title is an identifier in the monospace font; a title in words keep
 test("the subject's icon leads the title, decorative, and only with the prop", () => {
   assert.match(
     html({title: 'Workloads', icon: 'workload'}),
-    /<h2 class="pk-group-title pk-type-heading" id="[^"]+"><span class="pk-group-icon"><span class="pk-icon" data-icon="workload" aria-hidden="true"><\/span><\/span><span class="pk-group-label pk-label pk-truncate" title="Workloads">Workloads<\/span><\/h2>/u,
+    /<h2 class="pk-group-title pk-type-heading" id="[^"]+"><span class="pk-group-icon"><span class="pk-icon" data-icon="workload" aria-hidden="true"><\/span><\/span><span class="pk-group-label pk-label" title="Workloads"><span class="pk-breakable">Workloads<\/span><\/span><\/h2>/u,
   )
   assert.doesNotMatch(html({title: 'Workloads'}), /data-icon/u)
 })
@@ -53,12 +53,37 @@ test('meta follows the title, and actions and the reserved status cell close the
   )
 })
 
+test("a counted group's header counts the entries its rows are drawn from, a closed fold's items included", () => {
+  const entries = [
+    {type: 'item', item: 'a'},
+    {type: 'fold', key: 'b', items: ['b', 'c', 'd']},
+    {type: 'fold', key: 'e', items: ['e', 'f'], open: true},
+    {type: 'item', item: 'e'},
+    {type: 'item', item: 'f'},
+  ]
+  const markup = html({title: 'Workflows', count: {entries, noun: count => (count === 1 ? 'workflow' : 'workflows')}})
+  assert.match(markup, /^<section class="pk-group" aria-labelledby="[^"]+" data-projections-count="6"/u)
+  assert.match(markup, /<span class="pk-group-meta pk-label" data-projections-count-label="">6 workflows<\/span>/u)
+  assert.match(html({title: 'Declarations', count: {entries: entries.slice(0, 1)}}), /data-projections-count-label="">1<\/span>/u)
+  // Cut short, it reads how many it lists of how many it is cut from, and names them; drawn whole, only the count.
+  const cut = html({title: 'Workflows', count: {entries, source: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], noun: () => 'workflows'}})
+  assert.match(
+    cut,
+    /data-projections-count="6" data-projections-count-total="8" data-projections-count-source="\[&quot;a&quot;,&quot;b&quot;,&quot;c&quot;,&quot;d&quot;,&quot;e&quot;,&quot;f&quot;,&quot;g&quot;,&quot;h&quot;\]"/u,
+  )
+  assert.match(cut, /data-projections-count-label="">6 of 8 workflows<\/span>/u)
+  assert.match(
+    html({title: 'Workflows', count: {entries, source: ['a', 'b', 'c', 'd', 'e', 'f']}}),
+    /data-projections-count-label="">6<\/span>/u,
+  )
+})
+
 test('in a comparison the status states the change in proportion to emphasis, and a removed group is marked', () => {
   const removed = {status: 'removed'}
   const shown = html({title: 'legacy', change: removed, emphasis: 1, mark: removed})
   assert.match(shown, /^<section class="pk-group" aria-labelledby="[^"]+" data-projections-surface="group" data-change="removed">/u)
   // The title is diff text, which the kit strikes through in a removed group.
-  assert.match(shown, /class="pk-group-label pk-label pk-truncate pk-diff-text"/u)
+  assert.match(shown, /class="pk-group-label pk-label pk-diff-text"/u)
   assert.equal(plain(shown.match(/<span class="pk-change-status pk-group-status".*?<\/header>/u)[0]), 'Removed')
   // At zero emphasis the cell stays reserved and empty, and nothing else changes.
   const quiet = html({title: 'legacy', change: removed, emphasis: 0, mark: removed})
@@ -81,18 +106,53 @@ test('a group that presents an item is its unit, and its title is the button tha
   assert.match(markup, /^<section class="pk-group" aria-labelledby="[^"]+" data-entity-id="version" data-projections-surface="group">/u)
   assert.match(
     markup,
-    /<button type="button" class="pk-group-label pk-label pk-truncate" data-projections-identifier="" title="parcel --version" aria-pressed="true">parcel --version<\/button>/u,
+    /<button type="button" class="pk-group-label pk-label" data-projections-identifier="" title="parcel --version" aria-pressed="true"><span class="pk-breakable">.*?<\/span><\/button>/u,
   )
   // Without onSelect the title is not a button.
   assert.doesNotMatch(html({title: 'Policies', id: 'policies'}), /<button/u)
 })
 
-test("a padded group insets its body by the band's inset; by default the body is flush", () => {
+test('bare captions keep their inset without insetting a table or fold in the same group', () => {
+  const table = createElement(DataTable, {label: 'Runs', columns: [], rows: []})
+  const fold = createElement(Fold, {noun: 'runs', count: 3, onToggle: noop})
+  const children = createElement(Fragment, null, 'Runs on ', createElement('code', null, 'ubuntu-latest'), '.', table, fold, 'Three runs.')
+  const markup = html({title: 'Test matrix'}, children)
+  assert.match(markup, /<\/header><div class="pk-group-body">Runs on <code>ubuntu-latest<\/code>\.<\/div><div class="pk-table-frame">/u)
+  assert.match(markup, /class="pk-fold[^"]*".*<div class="pk-group-body">Three runs\.<\/div><\/section>$/u)
+  assert.match(html({title: 'Test matrix', padded: true}, children), /<div class="pk-group-body">Runs on .*<div class="pk-table-frame">/u)
+  assert.doesNotMatch(html({title: 'Test matrix', flush: true}, children), /pk-group-body/u)
+})
+
+test('a table composed in a stack or element of its own stays outside the caption beside it', () => {
+  const table = createElement(DataTable, {label: 'Runs', columns: [], rows: []})
+  const stacked = createElement(Stack, {gap: 3}, table)
+  const wrapped = createElement('div', {className: 'own'}, table)
+  for (const holder of [stacked, wrapped]) {
+    const markup = html(
+      {title: 'Test matrix'},
+      createElement(Fragment, null, 'Runs on ', createElement('code', null, 'ubuntu'), '.', holder),
+    )
+    assert.match(markup, /<\/header><div class="pk-group-body">Runs on <code>ubuntu<\/code>\.<\/div><div class="(pk-stack|own)/u)
+  }
+})
+
+test("a padded group insets its body by the band's inset; a flush one runs the renderer's rows edge to edge", () => {
   assert.match(
     html({title: 'Notes', padded: true}),
     /<\/header><div class="pk-group-body"><table class="body"><\/table><\/div><\/section>$/u,
   )
   assert.match(html({title: 'Notes'}), /<\/header><table class="body"><\/table><\/section>$/u)
+  assert.match(html({title: 'Notes', flush: true}), /^<section class="pk-group pk-group-flush" /u)
+  // Words alone have no box for CSS to set in, so the group gives them its padded body, unless it is flush.
+  assert.match(html({title: 'Ledger'}, 'GET /v1/orders'), /<\/header><div class="pk-group-body">GET \/v1\/orders<\/div><\/section>$/u)
+  assert.match(html({title: 'Ledger', flush: true}, 'GET /v1/orders'), /<\/header>GET \/v1\/orders<\/section>$/u)
+  // So do words interpolated beside a value, or in a fragment, which arrive as arrays.
+  const count = renderToStaticMarkup(createElement(Group, {title: 'Count'}, 'Count: ', 3))
+  assert.match(count, /<\/header><div class="pk-group-body">Count: 3<\/div><\/section>$/u)
+  const fragment = renderToStaticMarkup(
+    createElement(Group, {title: 'Note'}, createElement(Fragment, null, 'held ', createElement('code', null, 'v2'))),
+  )
+  assert.match(fragment, /<\/header><div class="pk-group-body">held <code>v2<\/code><\/div><\/section>$/u)
   const css = readFileSync(new URL('../styles/layout.css', import.meta.url), 'utf8')
   assert.match(
     css,

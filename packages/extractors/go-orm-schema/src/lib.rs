@@ -125,7 +125,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
     let declares = read::declares(&sources);
     let registering: Vec<String> = sources
         .iter()
-        .filter(|file| file.registrations.iter().any(&declares))
+        .filter(|file| !file.unnamed_registries.is_empty() || file.registrations.iter().any(&declares))
         .map(|file| file.path.clone())
         .collect();
     // A revision that registers no models (before the application had any) has no schema.
@@ -175,7 +175,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
 /// Whether Go `source` registers a model with xorm or GORM, as this extractor reads registrations: explore proposes it
 /// only where some file does.
 pub fn registers_models(source: &str) -> bool {
-    !read::read("", source).registrations.is_empty()
+    read::read("", source).registers()
 }
 
 #[cfg(test)]

@@ -49,17 +49,17 @@ does (before the application had any) is
 ## Model
 
 `src/model.rs` reads the registrations that declare models: every one, unless
-some file calls `RegisterModel`, whose list then is the xorm models (a direct
-`Sync` or `Sync2` being a schema change, such as a migration's; GORM's
-`AutoMigrate` still declares its models). It resolves each registered type (in
-the registering file's package, or the imported package: under the module, from
-its `go.mod`, whose path the import path starts with, else the directory the
-import path ends with) and reads its fields, embedded structs' (xorm `extends`,
-GORM anonymous and `embedded` fields, `gorm.Model`) as its own. Any other field
-is one column: an xorm embedded struct without `extends` (a `JSON` column, say)
-as xorm's tag parser reads it, and a GORM field whose tag sets `type` or a
-serializer, which GORM never reads as an association. `src/build.rs` writes the
-extraction:
+some file calls `RegisterModel` (naming its models or not; `src/read.rs` skips a
+function's declared name), whose list then is the xorm models (a direct `Sync`
+or `Sync2` being a schema change, such as a migration's; GORM's `AutoMigrate`
+still declares its models). It resolves each registered type (in the registering
+file's package, or the imported package: under the module, from its `go.mod`,
+whose path the import path starts with, else the directory the import path ends
+with) and reads its fields, embedded structs' (xorm `extends`, GORM anonymous
+and `embedded` fields, `gorm.Model`) as its own. Any other field is one column:
+an xorm embedded struct without `extends` (a `JSON` column, say) as xorm's tag
+parser reads it, and a GORM field whose tag sets `type` or a serializer, which
+GORM never reads as an association. `src/build.rs` writes the extraction:
 
 <!-- prettier-ignore -->
 | Entity | `id` | `kind` | `data` |
@@ -85,7 +85,7 @@ shape of Gitea's (`GonicMapper`, an embedded `db.Base`, `TableName()`, composite
 has-many, many-to-many, named composite indexes, an unresolved model).
 `tests/schema.rs` checks both, and variants of them in scratch copies: struct
 fields stored as one column, a forge migration whose snapshots `Sync` adds no
-tables, and `exclude`. It writes the forge's extractions as the `database`
-renderer's `go-orm-forge` scenario (`PROJECTIONS_UPDATE_GOLDEN=1` rewrites
-them). The unit tests in each module cover the lexer, the reader, the tag
-readers and the naming rules.
+tables, a `RegisterModel` call passing a slice, and `exclude`. It writes the
+forge's extractions as the `database` renderer's `go-orm-forge` scenario
+(`PROJECTIONS_UPDATE_GOLDEN=1` rewrites them). The unit tests in each module
+cover the lexer, the reader, the tag readers and the naming rules.

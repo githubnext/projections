@@ -477,3 +477,29 @@ fn excluded_paths_are_not_read() {
             .all(|source| !source.as_str().unwrap().starts_with("exclude/migrations"))
     );
 }
+
+#[test]
+fn a_register_model_call_keeps_the_list_even_when_it_names_no_model() {
+    let source = |registers: &str| {
+        format!(
+            "package main\n\nimport \"xorm.io/xorm\"\n\ntype User struct {{\n\tID int64 `xorm:\"pk autoincr\"`\n}}\n\ntype userV2 struct {{\n\tID   int64\n\tName string\n}}\n\nfunc (userV2) TableName() string {{ return \"user\" }}\n\nvar models = []any{{new(User)}}\n\n// RegisterModel's declaration isn't a call to it.\nfunc RegisterModel(beans ...any) {{}}\n\n{registers}\nfunc migrate(x *xorm.Engine) error {{ return x.Sync(new(userV2)) }}\n"
+        )
+    };
+    let directory = std::env::temp_dir().join(format!("go-orm-schema-unnamed-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    std::fs::write(directory.join("main.go"), source("")).unwrap();
+    let synced = extract(&directory, json!({}));
+    std::fs::write(directory.join("main.go"), source("func init() { RegisterModel(models...) }\n")).unwrap();
+    let listed = extract(&directory, json!({}));
+    std::fs::remove_dir_all(&directory).unwrap();
+    // Without a list, the Sync declares its model.
+    assert_eq!(labels(&synced, "table"), ["user"]);
+    assert_eq!(entity(&synced, "table:user")["data"]["struct"], "userV2");
+    // A list passed as a slice still makes the Sync a schema change; the call it can't read is reported.
+    assert_eq!(listed["presence"], "present");
+    assert_eq!(labels(&listed, "table"), Vec::<String>::new());
+    assert_eq!(
+        listed["metadata"]["unresolved"][0]["reason"],
+        "calls RegisterModel with no model named as new(T), &T{} or T{}, so its models aren't read"
+    );
+}

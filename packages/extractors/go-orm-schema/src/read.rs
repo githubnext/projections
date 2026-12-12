@@ -96,6 +96,9 @@ pub struct File {
     /// `TableName()` methods returning a string literal, by receiver type: the table and the method's line.
     pub table_names: BTreeMap<String, (String, usize)>,
     pub registrations: Vec<Registration>,
+    /// The lines of `RegisterModel` calls whose arguments name no model as `new(T)`, `&T{}` or `T{}` (a slice or a
+    /// variable): the code still keeps its list of models.
+    pub unnamed_registries: Vec<usize>,
     /// The xorm name mappers it configures (`GonicMapper`, `SnakeMapper`, `SameMapper`), in order, with what each
     /// call names.
     pub mappers: Vec<(MapperTarget, String)>,
@@ -108,11 +111,20 @@ pub struct File {
 /// syncing its snapshot of a table), not a model. Without such a list, every registration declares one; GORM's
 /// `AutoMigrate`, which no such list covers, always does.
 pub fn declares(files: &[File]) -> impl Fn(&Registration) -> bool + use<> {
-    let listed = files
-        .iter()
-        .flat_map(|file| &file.registrations)
-        .any(|registration| registration.registry);
+    let listed = files.iter().any(File::lists_models);
     move |registration| registration.registry || registration.orm == Orm::Gorm || !listed
+}
+
+impl File {
+    /// Whether it calls `RegisterModel`, keeping a list of its models, whether or not the call names them.
+    pub fn lists_models(&self) -> bool {
+        !self.unnamed_registries.is_empty() || self.registrations.iter().any(|registration| registration.registry)
+    }
+
+    /// Whether it registers models, by any call this reads.
+    pub fn registers(&self) -> bool {
+        !self.unnamed_registries.is_empty() || !self.registrations.is_empty()
+    }
 }
 
 pub fn read(path: &str, source: &str) -> File {
@@ -133,11 +145,15 @@ pub fn read(path: &str, source: &str) -> File {
                 if let Some((receiver, table, line)) = table_name(&tokens, at + 1) {
                     file.table_names.insert(receiver, (table, line));
                 }
-                at += 1;
+                at = declared_name(&tokens, at + 1);
             }
             Some(name) if is_call(&tokens, at) => {
                 if let Some((_, orm)) = REGISTRATIONS.iter().find(|(call, _)| *call == name) {
-                    file.registrations.extend(registered(&tokens, at + 2, *orm, name == REGISTRY));
+                    let models = registered(&tokens, at + 2, *orm, name == REGISTRY);
+                    if name == REGISTRY && models.is_empty() {
+                        file.unnamed_registries.push(token.line);
+                    }
+                    file.registrations.extend(models);
                 } else if let Some((_, target)) = MAPPER_CALLS.iter().find(|(call, _)| *call == name) {
                     file.mappers
                         .extend(mapper(&tokens, at + 2).into_iter().map(|mapper| (*target, mapper)));
@@ -152,6 +168,20 @@ pub fn read(path: &str, source: &str) -> File {
         }
     }
     file
+}
+
+/// The index after a function declaration's name, from the token after `func` at `at` (past a method's receiver), so
+/// the name declared (a `RegisterModel` wrapper's own) isn't read as a call; `at` itself for a function literal.
+fn declared_name(tokens: &[Token], at: usize) -> usize {
+    let name = if tokens.get(at).is_some_and(|token| token.is('(')) {
+        closing(tokens, at)
+    } else {
+        at
+    };
+    match tokens.get(name) {
+        Some(token) if token.ident().is_some() && is_call(tokens, name) => name + 1,
+        _ => at,
+    }
 }
 
 /// Whether the identifier at `at` is called: an opening parenthesis follows it.

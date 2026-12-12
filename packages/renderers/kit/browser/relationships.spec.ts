@@ -188,8 +188,12 @@ for (const width of [0, 200, 160]) {
 
 test('a relationship holding its status keeps its height whether the status shows or not, one part or two', async ({page: target}) => {
   await target.setContent(await relationshipPage())
-  const heights = async (emphasis: number, renamed: boolean) => {
-    await target.evaluate(([shown, twice]) => globalThis.showRelationships(shown, true, twice), [emphasis, renamed] as const)
+  const heights = async (emphasis: number, renamed: boolean, volatile = false) => {
+    await target.evaluate(([shown, twice, varied]) => globalThis.showRelationships(shown, true, twice, varied), [
+      emphasis,
+      renamed,
+      volatile,
+    ] as const)
     await target.evaluate(() => document.fonts.ready)
     return target
       .locator('.pk-relationship[data-entity-id^="option-"]')
@@ -210,4 +214,8 @@ test('a relationship holding its status keeps its height whether the status show
     expect(await heights(0, renamed), `renamed: ${renamed}`).toEqual(shown)
     await expect(target.locator('[data-entity-id="option-added"] .pk-status-text')).toBeHidden()
   }
+  // One part beside the volatile marker, which wraps under it: laid out unseen together, so the row keeps its height.
+  const marked = await heights(1, false, true)
+  await expect(target.locator('[data-entity-id="option-modified"] [data-varied="beyond"]')).toBeVisible()
+  expect(await heights(0, false, true), 'volatile').toEqual(marked)
 })

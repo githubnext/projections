@@ -24,6 +24,17 @@ pub struct Edits {
     pub key: Option<String>,
 }
 
+/// `GET /api/definition-edits`: each projection's uncommitted edits (`{state, key}`), by ID, and the project's prefix in
+/// the repository.
+pub fn report(runner: &Runner) -> anyhow::Result<serde_json::Value> {
+    let root = runner.repository_root()?;
+    let edits: serde_json::Map<String, Value> = definition_edits(runner, &root)
+        .into_iter()
+        .map(|(id, edits)| (id, serde_json::json!({"state": edits.state, "key": edits.key})))
+        .collect();
+    Ok(serde_json::json!({"edits": edits, "prefix": crate::project::prefix()}))
+}
+
 /// The repository files a definition declares, repository-relative: its extractor script, comparator file, renderer
 /// bundle and `sources`.
 pub(crate) fn declared_files(definition: &Value) -> Vec<String> {

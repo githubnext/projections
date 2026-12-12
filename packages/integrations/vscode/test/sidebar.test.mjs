@@ -3,9 +3,11 @@
 // (`test-items.ts`); loaded from source with Node's type stripping.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {choiceFact, choiceTooltip, pairFact} from '../src/choices/tooltips.ts'
+import {choiceFact} from '../src/choices/names.ts'
+import {choiceTooltip} from '../src/choices/tooltips.ts'
 import {flatRows, viewingRows} from '../src/choices/viewing-rows.ts'
-import {recentChanges, recentTooltip, shortCommit} from '../src/choices/recent.ts'
+import {pairFact, recentChanges, recentTooltip, shortCommit} from '../src/choices/recent.ts'
+import {featureView, mainView} from './view-facts.mjs'
 import {badgeText, rowColors, rowDescription, rowPath, rowStatus} from '../src/row-status.ts'
 import {checkOutcomes, defaultChecks, testTree} from '../src/test-items.ts'
 
@@ -46,9 +48,10 @@ const feature = {
       source: 'bookmark',
     },
   ],
+  view: featureView,
 }
 /** On main, with one uncommitted file and nothing ahead. */
-const main = {head, branch: 'main', defaultBranch: 'main', dirty: true, changes: 1, suggestions: [], bookmarks: []}
+const main = {head, branch: 'main', defaultBranch: 'main', dirty: true, suggestions: [], bookmarks: [], view: mainView}
 const none = {status: 'none', changes: []}
 
 const shape = rows =>
@@ -202,20 +205,11 @@ test('Recent changes: the commits that change any projection, with what each cha
   assert.deepEqual(shape(viewingRows({facts: main, current: {id: 'now'}, recent: {status: 'done', changes: []}}))[3][2].at(-1), ['find'])
 })
 
-test('Viewing rows say short facts; their tooltips explain', () => {
+test('Viewing rows say the short facts the CLI gives; their tooltips explain', () => {
   assert.equal(choiceFact({id: 'now'}, feature), '')
   assert.equal(choiceFact({id: 'uncommitted'}, feature), '2 files')
-  assert.equal(choiceFact({id: 'uncommitted'}, {...feature, changes: 1}), '1 file')
   assert.equal(choiceFact({id: 'branch'}, feature), '3 commits')
-  assert.equal(choiceFact({id: 'last-commit'}, feature), 'aaaaaaa')
-  assert.equal(choiceFact({id: 'release'}, feature), '')
-  assert.equal(choiceFact({id: 'bookmark:auth-landed'}, feature), 'bbbbbbb')
-  assert.equal(choiceFact({id: 'custom', pair: {before: one, after: two}}, feature), '1111111 → 2222222')
   assert.equal(choiceFact({id: 'branch'}, main), 'unavailable')
-  // Every fact fits a narrow side bar.
-  for (const id of ['now', 'uncommitted', 'branch', 'last-commit', 'release', 'bookmark:auth-landed']) {
-    assert.ok(choiceFact({id}, feature).length <= 12, id)
-  }
   assert.equal(pairFact({before: 'main', after: 'working-tree'}), 'main → working tree')
   assert.equal(shortCommit(head), 'aaaaaaa')
   const tooltip = choiceTooltip({id: 'uncommitted'}, feature, {detail: 'last commit → your files · 2 files', selected: true})

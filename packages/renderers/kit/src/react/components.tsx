@@ -118,7 +118,7 @@ function StatusText({
           <span className={boxed ? 'pk-status-word pk-label' : 'pk-label'}>{part.label}</span>
         </span>
       ))}
-      {drawn && variedBeyond(change) && <VariedMarker />}
+      {variedBeyond(change) && <VariedMarker />}
     </span>
   )
 }

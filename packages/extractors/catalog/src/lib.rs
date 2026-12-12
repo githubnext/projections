@@ -191,6 +191,49 @@ pub const VERSION_ATTRIBUTES: &[(&str, &[&str])] = &[
     ("typescript-public-api", &["value"]),
 ];
 
+/// What a built-in extractor's projection tracks, `(singular, plural)`, where the noun is plain: the default
+/// `presentation.noun` of a definition that names the extractor and declares none, so a comparison without changes
+/// says "No request flow changes" rather than naming the projection's title. A definition's own noun replaces it.
+/// Extractors not listed have no default noun, and their definitions name their title.
+pub const NOUNS: &[(&str, (&str, &str))] = &[
+    ("go-request-flows", ("request flow", "request flows")),
+    ("github-actions-jobs", ("workflow", "workflows")),
+    // The database renderer's schemas, which its pane called "No schema changes".
+    ("django-migrations", ("schema", "schemas")),
+    ("django-schema", ("schema", "schemas")),
+    ("ecto-schema", ("schema", "schemas")),
+    ("efcore-schema", ("schema", "schemas")),
+    ("go-orm-schema", ("schema", "schemas")),
+    ("jpa-schema", ("schema", "schemas")),
+    ("prisma-schema", ("schema", "schemas")),
+    ("rails-schema", ("schema", "schemas")),
+    // Dependency graphs.
+    ("bundler-dependencies", ("dependency", "dependencies")),
+    ("cargo-dependencies", ("dependency", "dependencies")),
+    ("composer-dependencies", ("dependency", "dependencies")),
+    ("go-dependencies", ("dependency", "dependencies")),
+    ("mix-dependencies", ("dependency", "dependencies")),
+    ("nuget-dependencies", ("dependency", "dependencies")),
+    ("python-dependencies", ("dependency", "dependencies")),
+    ("swift-package-dependencies", ("dependency", "dependencies")),
+    ("workspace-dependencies", ("dependency", "dependencies")),
+    // Public APIs and the HTTP APIs a specification or router declares.
+    ("dotnet-public-api", ("API", "APIs")),
+    ("go-public-api", ("API", "APIs")),
+    ("python-public-api", ("API", "APIs")),
+    ("rust-public-api", ("API", "APIs")),
+    ("swift-public-api", ("API", "APIs")),
+    ("typescript-public-api", ("API", "APIs")),
+    ("openapi-spec", ("API", "APIs")),
+    ("phoenix-routes", ("route", "routes")),
+    ("rails-routes", ("route", "routes")),
+];
+
+/// The default noun of the built-in extractor `id`, `(singular, plural)` ([`NOUNS`]), or `None` when it has none.
+pub fn noun(id: &str) -> Option<(&'static str, &'static str)> {
+    NOUNS.iter().find(|(extractor, _)| *extractor == id).map(|(_, noun)| *noun)
+}
+
 fn template(descriptor: &Descriptor) -> Value {
     let mut template = json!({"id":descriptor.id,"title":descriptor.title,"extractor":descriptor.id,"renderer":descriptor.renderer});
     if let Some(inputs) = &descriptor.template_inputs {

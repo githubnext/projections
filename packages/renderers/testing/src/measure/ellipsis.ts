@@ -1,9 +1,8 @@
 // Whether a word cut short at a side ends in an ellipsis that shows (for the probe's `statusText`).
 import {rectSlop} from '../constants.js'
 
-/** Whether a box scrolls its overflow (`auto` or `scroll`), which a reader can bring into view. */
-export const scrolls = (style: CSSStyleDeclaration) =>
-  [style.overflowX, style.overflowY].some(value => value === 'auto' || value === 'scroll')
+/** Whether a box scrolls its overflow across (`overflow-x: auto` or `scroll`), which a reader can bring into view. */
+export const scrolls = (style: CSSStyleDeclaration) => style.overflowX === 'auto' || style.overflowX === 'scroll'
 
 /** How much a box is drawn scaled from its layout along one axis: 1 when it has no laid-out size. */
 export const scaleOf = (drawn: number, laidOut: number) => (laidOut > 0 ? drawn / laidOut : 1)

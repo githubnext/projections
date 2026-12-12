@@ -12,10 +12,11 @@ export const paints = (style: CSSStyleDeclaration) => !transparent(style.backgro
  * Whether an element is a band drawn as one: a row (`role="row"`, `tr`) or band surface (`data-projections-surface`
  * `band`) that paints a surface and draws a line above or below it, as a table's header and rows do; the other may be
  * drawn by the frame around it (a table's top line), and its sides by what it holds, so its top and bottom are its
- * edges, each as wide as its own line there, if any. A change region is measured as one instead.
+ * edges, each as wide as its own line there, if any. A marked row (`data-change`) is one too; a change region edged all
+ * round is measured as a region instead (`flushText`).
  */
 export function bandOf(element: Element): {top: number; bottom: number} | undefined {
-  if (element.hasAttribute('data-change') || element instanceof SVGElement) return undefined
+  if (element instanceof SVGElement) return undefined
   const style = getComputedStyle(element)
   if (style.display.startsWith('inline') || !paints(style)) return undefined
   const line = (side: string) =>

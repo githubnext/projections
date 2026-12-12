@@ -517,7 +517,7 @@
       "properties": {
         "choice": {
           "type": "object",
-          "required": ["id", "name", "detail", "text", "icon", "title", "meaning", "fact", "pairTitle", "automatic"],
+          "required": ["id", "name", "detail", "text", "icon", "title", "meaning", "fact", "size", "pairTitle", "automatic"],
           "properties": {
             "id": {
               "type": "string",
@@ -533,6 +533,15 @@
             "title": {"type": "string", "description": "The text and the pair, for a tooltip."},
             "meaning": {"type": "string"},
             "fact": {"type": "string"},
+            "size": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "What it adds up to: `3 commits + 1 uncommitted` (Branch changes), `2 files uncommitted`."
+                },
+                {"type": "null"}
+              ]
+            },
             "pairTitle": {
               "anyOf": [
                 {
@@ -624,7 +633,7 @@
         },
         "base": {
           "type": "object",
-          "required": ["ref", "commit", "mergeBase"],
+          "required": ["ref", "commit", "mergeBase", "headMergeBase", "ahead"],
           "properties": {
             "ref": {
               "anyOf": [
@@ -644,7 +653,17 @@
                 },
                 {"type": "null"}
               ]
-            }
+            },
+            "headMergeBase": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "`HEAD`'s merge base with the default branch wherever `HEAD` is: on it, on another branch or detached."
+                },
+                {"type": "null"}
+              ]
+            },
+            "ahead": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 9007199254740991}, {"type": "null"}]}
           }
         },
         "head": {
@@ -736,6 +755,91 @@
           }
         }
       }
+    },
+    "files": {
+      "x-request": "GET /api/files",
+      "type": "object",
+      "required": ["from", "to", "files", "prefix"],
+      "properties": {
+        "from": {
+          "type": "string",
+          "description": "`from`'s Git tree: the working tree's is the tree `git add -A` would commit."
+        },
+        "to": {"type": "string"},
+        "files": {"type": "array", "items": {"type": "string"}},
+        "prefix": {
+          "type": "string",
+          "description": "The project's directory in the repository (`packages/app`), or empty at its root."
+        }
+      }
+    },
+    "scopedTree": {
+      "x-request": "GET /api/scoped-tree",
+      "type": "object",
+      "required": ["scopedTree"],
+      "properties": {"scopedTree": {"type": "string"}}
+    },
+    "definitionEdits": {
+      "x-request": "GET /api/definition-edits",
+      "type": "object",
+      "required": ["edits", "prefix"],
+      "properties": {
+        "edits": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["state", "key"],
+            "properties": {
+              "state": {"enum": ["edited", "new"], "description": "`new`: `HEAD` doesn't have the definition."},
+              "key": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "An edited projection's edits: it changes whenever they do."
+                  },
+                  {"type": "null"}
+                ]
+              }
+            }
+          }
+        },
+        "prefix": {"type": "string"}
+      }
+    },
+    "pulls": {
+      "x-request": "GET /api/pulls",
+      "type": "object",
+      "required": ["available", "pulls", "branch"],
+      "properties": {
+        "available": {"type": "boolean"},
+        "reason": {"type": "string"},
+        "pulls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["number", "title", "headRefName", "baseRefName", "headRefOid", "isDraft", "author"],
+            "properties": {
+              "number": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+              "title": {"type": "string"},
+              "headRefName": {"type": "string"},
+              "baseRefName": {"type": "string"},
+              "headRefOid": {"type": "string"},
+              "isDraft": {"type": "boolean"},
+              "author": {"anyOf": [{"type": "string"}, {"type": "null"}]}
+            }
+          }
+        },
+        "branch": {
+          "anyOf": [{"type": "integer", "minimum": 0, "maximum": 9007199254740991}, {"type": "null"}],
+          "description": "The open pull request whose head is the current branch."
+        }
+      }
+    },
+    "pullPair": {
+      "x-request": "POST /api/pulls/pair",
+      "type": "object",
+      "required": ["before", "after"],
+      "properties": {"before": {"type": "string"}, "after": {"type": "string"}}
     },
     "definitions": {
       "x-request": "GET /api/definitions",

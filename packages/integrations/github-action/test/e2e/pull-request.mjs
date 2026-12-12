@@ -24,6 +24,7 @@ if (command === 'setup') {
         head_sha: pull.head.sha,
         head_branch: pull.head.ref,
         head_repository: repository,
+        pull_requests: [{number: pull.number}],
         status: 'completed',
         workflow_id: 1,
         artifacts: [{id: 1, name: artifactName, directory: path.dirname(manifestPath)}],

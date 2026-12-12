@@ -10,6 +10,7 @@ import {appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, wri
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {gitHub} from '../github.mjs'
+import {runPullRequest} from '../run-pull-request.mjs'
 import {unzip, writeFiles} from '../zip.mjs'
 import {artifactManifest, baseRuns, cliCandidates, manifestProblem, maxArtifactBytes, mergeParents, planFile, producerTag} from './lib.mjs'
 
@@ -67,11 +68,9 @@ if (!headManifest) skip(`run ${run.id} uploaded no ${artifactName} artifact`)
 const headProblem = manifestProblem(headManifest, {kind: 'pull-request', repository, run: run.id, head: run.head_sha})
 if (headProblem) skip(`run ${run.id}'s ${artifactName} artifact can't be compared: ${headProblem}`, 'warning')
 const {number, revision} = headManifest.subject
-const pull = await client.request(`/pulls/${number}`)
-if (pull.head?.repo?.full_name !== run.head_repository?.full_name) {
-  skip(`pull request #${number}'s head isn't the repository run ${run.id} ran for`, 'warning')
-}
-// A newer commit has been pushed: its run compares that one.
+// The pull request number is the artifact's: it must be the one GitHub associates with the run.
+const {pull, problem: unbound} = await runPullRequest(client.request, run, number)
+if (unbound) skip(unbound, 'warning')
 if (pull.head?.sha !== run.head_sha) skip(`pull request #${number} has moved on from ${run.head_sha.slice(0, 7)}`)
 
 // The base: the base branch commit the merge commit merges into, as GitHub's API (not the artifact) records it.

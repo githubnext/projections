@@ -121,8 +121,9 @@ export function comparisonComment(index, {images, artifactUrl, runUrl, server = 
   if (withImages.length && !published && artifactUrl) head.push('', `The images are in the [comparison artifact](${artifactUrl}).`)
 
   const sections = shown.map(projection => {
+    // A heading is Markdown: the title is escaped as Markdown, so it can't add an image or a link.
     const title = projection.title
-      ? `${htmlText(projection.title)} (<code>${htmlText(projection.id)}</code>)`
+      ? `${markdownText(projection.title)} (<code>${htmlText(projection.id)}</code>)`
       : `<code>${htmlText(projection.id)}</code>`
     const block = [
       '',

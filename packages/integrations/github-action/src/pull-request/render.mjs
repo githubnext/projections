@@ -126,6 +126,8 @@ function draw(id, document) {
     }
     if (result.error) throw result.error
     if (result.stderr) process.stderr.write(result.stderr)
+    // The CLI prints the change list before it draws, so it is kept even when drawing fails.
+    text ??= printedStart(printed).trim()
     if (result.status !== 0) {
       const message = failure(result)
       console.log(`::warning title=Projection ${id}::Couldn't draw it (${theme}): ${message}`)
@@ -137,7 +139,6 @@ function draw(id, document) {
       // The sandbox is the runner's own business.
       if (!/sandbox is off/u.test(note.message) && !notes.includes(note.message)) notes.push(note.message)
     }
-    text ??= printedStart(printed).trim()
     images.push({theme, path: name, sha256: sha256(readFileSync(path.join(out, name)))})
   }
   return {images, text, notes}

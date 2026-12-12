@@ -6,6 +6,7 @@
 import {appendFileSync, existsSync, readFileSync} from 'node:fs'
 import path from 'node:path'
 import {gitHub} from '../github.mjs'
+import {runPullRequest} from '../run-pull-request.mjs'
 import {checkIndex, comparisonComment, comparisonMarker} from './comment.mjs'
 import {comparisonIndex, notable} from './lib.mjs'
 
@@ -24,13 +25,21 @@ const index = checkIndex(JSON.parse(readFileSync(path.join(directory, comparison
 if (index.repository !== repository) throw new Error(`The comparison is ${index.repository}'s, not ${repository}'s`)
 const test = environment.PROJECTIONS_TEST_EVENT_PATH
 const event = JSON.parse(readFileSync(test || environment.GITHUB_EVENT_PATH || '', 'utf8'))
-// On a workflow_run, the comparison must be of the run that triggered this one.
-if (event.workflow_run && event.workflow_run.id !== index.head.run) throw new Error("The comparison isn't of the run this workflow ran for")
 const images = environment.PROJECTIONS_IMAGES ? JSON.parse(environment.PROJECTIONS_IMAGES) : undefined
 // Testing the comment command: a stand-in for GitHub's API.
 const client = gitHub({api: environment.PROJECTIONS_TEST_API_URL || environment.GITHUB_API_URL, repository, token: environment.GH_TOKEN})
 
-const pull = await client.request(`/pulls/${index.number}`)
+// The comparison comes from an artifact: before anything is written, its pull request must be the one GitHub
+// associates with the run it compared, at the head that run ran for. On a workflow_run that is the triggering run;
+// otherwise the API's record of it (which needs actions: read).
+const fail = why => {
+  throw new Error(`The comparison can't be commented: ${why}`)
+}
+if (event.workflow_run && event.workflow_run.id !== index.head.run) fail('it is not of the run that triggered this one')
+const run = event.workflow_run ?? (await client.request(`/actions/runs/${index.head.run}`))
+if (run.event !== 'pull_request' || run.head_sha !== index.head.head) fail(`it is not of a pull request at the head run ${run.id} ran for`)
+const {pull, problem: unbound} = await runPullRequest(client.request, run, index.number)
+if (unbound) fail(unbound)
 if (pull.head?.sha !== index.head.head) {
   console.log(`Pull request #${index.number} has moved on from ${index.head.head.slice(0, 7)}; its newer run comments.`)
   process.exit(0)

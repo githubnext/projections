@@ -184,7 +184,14 @@ test('the comment shows each changed projection, theme-aware, with its changes, 
   const body = comparisonComment(index, {images, artifactUrl: 'https://artifact', runUrl: 'https://run'})
   assert.ok(body.startsWith(`${comparisonMarker}\n### Projections\n`))
   assert.match(body, /affects 2 projections: \x60teams\x60, \x60services\x60\./u)
-  assert.match(body, /#### Teams &lt;script&gt;@\u2060everyone \(<code>teams<\/code>\)\n\n2 added, 1 removed\./u)
+  assert.match(body, /#### Teams \\<script\\>@\u2060everyone \(<code>teams<\/code>\)\n\n2 added, 1 removed\./u)
+  // A title is Markdown in a heading: it can't add an image or a link.
+  const injected = comparisonComment(
+    checkIndex(
+      comparison([{id: 'x', title: '![i](https://example.invalid/i.png) [l](https://example.invalid)', status: 'added', notable: true}]),
+    ),
+  )
+  assert.match(injected, /#### \\!\\\[i\\\]\\\(https:\/\/example\.invalid\/i\.png\\\) \\\[l\\\]/u)
   assert.match(
     body,
     /<picture><source media="\(prefers-color-scheme: dark\)" srcset="https:\/\/github\.com\/octo-org\/delivery\/raw\/1\/pull\/4\/compare\/teams\.dark\.png"><img src="[^"]+teams\.light\.png"/u,
@@ -453,6 +460,7 @@ test('end to end: compare joins a pull request run with its base run and draws w
       head_branch: 'change',
       head_repository: fork,
       status: 'completed',
+      pull_requests: [{number: 4}],
       workflow_id: 7,
       artifacts: [{id: 2, name: 'projections', directory: headArtifact}],
     },
@@ -587,6 +595,15 @@ test('end to end: compare joins a pull request run with its base run and draws w
   // Without published images, it links the artifact.
   assert.equal((await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_IMAGES: ''})).status, 0)
   assert.match(api.state.comments[0].body, /The images are in the \[comparison artifact\]/u)
+  // A comparison naming another pull request at the same head is refused before anything is written.
+  const otherPull = path.join(directory, 'other-pull')
+  cpSync(rendered.outputs.directory, otherPull, {recursive: true})
+  writeFileSync(path.join(otherPull, comparisonIndex), JSON.stringify({...index, number: 5}))
+  api.state.pulls.set(5, {number: 5, head: {sha: head, repo: fork}, base: {ref: 'release', sha: base}})
+  const claimed = await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: otherPull})
+  assert.notEqual(claimed.status, 0)
+  assert.match(claimed.stderr, /pull request #5 isn't the one run 200 ran for/u)
+  assert.equal(api.state.comments.filter(posted => posted.issue === 5).length, 0)
 
   // The pull request moved on: the older run leaves the comment to the newer one.
   api.state.pulls.set(4, {number: 4, head: {sha: sha('9'), repo: fork}, base: {ref: 'main', sha: base}})
@@ -626,6 +643,6 @@ test('end to end: compare joins a pull request run with its base run and draws w
   api.state.pulls.set(4, {number: 4, head: {sha: head, repo: {full_name: 'someone/else'}}, base: {ref: 'main', sha: base}})
   const mismatched = await script('pull-request/resolve.mjs', {...github, RUNNER_TEMP: temporary('resolve'), PROJECTIONS_TEST_CLI: cli})
   assert.equal(mismatched.outputs.skip, 'true')
-  assert.match(mismatched.stdout, /::warning .*isn't the repository run 200 ran for/u)
+  assert.match(mismatched.stdout, /::warning .*pull request #4's head isn't the repository run 200 ran for/u)
   rmSync(directory, {recursive: true, force: true})
 })

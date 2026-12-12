@@ -1351,7 +1351,7 @@ test("on a workflow_run, publish commits only the triggering run's pull request'
     // From a fork the run lists no pull request: the open ones from its head branch say which it is.
     const event = {
       repository: {default_branch: 'main'},
-      workflow_run: {head_sha: head, head_branch: 'feature', head_repository: repo, pull_requests: []},
+      workflow_run: {id: 300, head_sha: head, head_branch: 'feature', head_repository: repo, pull_requests: []},
     }
     const snapshots = number =>
       snapshotDirectory({kind: 'pull-request', number, base: repeatedSha('a'), head, revision: repeatedSha('e')}, [
@@ -1364,7 +1364,7 @@ test("on a workflow_run, publish commits only the triggering run's pull request'
     const before = api.refs.get('projections-snapshots')
     // Snapshots claiming another pull request are refused before anything is written, as is the pull request's base.
     const claimed = await run(snapshots(8), {INPUT_BRANCH: 'projections-snapshots'})
-    assert.match(claimed.stderr, /pull request #8 isn't the one its triggering run ran for/u)
+    assert.match(claimed.stderr, /pull request #8 isn't the one run 300 ran for/u)
     const base = await run(snapshots(7), {INPUT_BRANCH: 'release'})
     assert.match(base.stderr, /release is pull request #7's own branch/u)
     // A run GitHub associates with two pull requests is ambiguous.
@@ -1376,7 +1376,7 @@ test("on a workflow_run, publish commits only the triggering run's pull request'
         workflow_run: {...event.workflow_run, pull_requests: [{number: 7}, {number: 8}]},
       },
     )
-    assert.match(both.stderr, /associated with 2 pull requests, not one/u)
+    assert.match(both.stderr, /run 300 is associated with 2 pull requests, not one/u)
     assert.equal(api.refs.get('projections-snapshots'), before)
     assert.equal(api.refs.get('release'), undefined)
   } finally {

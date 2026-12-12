@@ -23,7 +23,9 @@ inputs:
     description: URL of the comparison artifact, for the comment to link (the compare command's artifact-url output)
     default: ''
   token:
-    description: Token that comments; it needs pull-requests write
+    description: >-
+      Token that comments; it needs pull-requests write, and actions read outside a workflow_run event, to read the
+      compared run
     default: ${{ github.token }}
 runs:
   using: composite

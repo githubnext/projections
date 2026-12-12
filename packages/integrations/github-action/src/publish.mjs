@@ -10,6 +10,7 @@ import {appendFileSync, existsSync, readFileSync, statSync} from 'node:fs'
 import path from 'node:path'
 import {gitBlobSha, snapshotIndex} from './lib.mjs'
 import {checkSnapshots, deprecatedPublishNames, deprecatedPublishOptions, publishTarget, subjectProblem} from './publish-target.mjs'
+import {runPullRequest} from './run-pull-request.mjs'
 
 const environment = process.env
 const output = (name, value) => {
@@ -111,18 +112,11 @@ if (eventName === 'workflow_run') {
   const fail = why => {
     throw new Error(`These snapshots can't be published from this run: ${why}`)
   }
-  const headRepository = run.head_repository
-  const listed = run.pull_requests?.length
-    ? run.pull_requests
-    : (
-        await request(`/pulls?state=open&per_page=100&head=${encodeURIComponent(`${headRepository?.owner?.login}:${run.head_branch}`)}`)
-      ).filter(pull => pull.head?.repo?.full_name === headRepository?.full_name)
-  const numbers = [...new Set(listed.map(pull => pull.number))]
-  if (numbers.length !== 1) fail(`its triggering run is associated with ${numbers.length} pull requests, not one`)
-  if (numbers[0] !== index.subject.number) fail(`pull request #${index.subject.number} isn't the one its triggering run ran for`)
-  const pull = await request(`/pulls/${index.subject.number}`)
-  if (pull.head?.sha !== run.head_sha || pull.head?.repo?.full_name !== headRepository?.full_name) {
-    fail(`pull request #${index.subject.number} isn't the one its triggering run ran for`)
+  const {pull, problem: unbound} = await runPullRequest(request, run, index.subject.number)
+  if (unbound) fail(unbound)
+  if (pull.head?.sha !== run.head_sha) {
+    console.log(`Pull request #${index.subject.number} has moved on from ${run.head_sha.slice(0, 7)}; its newer run publishes.`)
+    process.exit(0)
   }
   if ([pull.base?.ref, pull.head?.ref].includes(destination.branch)) {
     fail(`${destination.branch} is pull request #${index.subject.number}'s own branch, not a dedicated one`)

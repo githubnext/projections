@@ -5323,17 +5323,9 @@
       "count": 7
     }
   },
-  "tools/cli/src/ci.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
   "tools/cli/src/cli.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 5
     }
   },
   "tools/cli/src/commands/changelog.ts": {
@@ -5341,17 +5333,9 @@
       "count": 1
     }
   },
-  "tools/cli/src/commands/docs.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
   "tools/cli/src/commands/doctor.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 6
     },
     "no-nested-ternary": {
       "count": 3
@@ -5360,17 +5344,11 @@
   "tools/cli/src/commands/feedback.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 5
     }
   },
   "tools/cli/src/commands/info.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 5
     },
     "no-nested-ternary": {
       "count": 1
@@ -5383,17 +5361,11 @@
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
     },
-    "constants/no-bare-numbers": {
-      "count": 5
-    },
     "no-nested-ternary": {
       "count": 1
     }
   },
   "tools/cli/src/commands/link.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 1
     }
@@ -5401,9 +5373,6 @@
   "tools/cli/src/commands/update.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     },
     "no-nested-ternary": {
       "count": 2
@@ -5422,44 +5391,22 @@
   "tools/cli/src/commands/work/affected.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 5
     }
   },
   "tools/cli/src/commands/work/build.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
     },
-    "constants/no-bare-numbers": {
-      "count": 7
-    },
     "no-nested-ternary": {
       "count": 1
     }
   },
   "tools/cli/src/commands/work/check.ts": {
-    "constants/no-bare-numbers": {
-      "count": 6
-    },
     "no-nested-ternary": {
       "count": 4
     }
   },
-  "tools/cli/src/commands/work/ci.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
-  "tools/cli/src/commands/work/fix.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
   "tools/cli/src/commands/work/generated.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
-    },
     "no-nested-ternary": {
       "count": 1
     }
@@ -5470,14 +5417,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 7
-    }
-  },
-  "tools/cli/src/launch.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "tools/cli/src/lib/builds.ts": {
@@ -5486,20 +5425,9 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
-  "tools/cli/src/lib/changelog-notes.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "tools/cli/src/lib/changelog.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 1
     }
@@ -5512,9 +5440,6 @@
   "tools/cli/src/lib/ci-explain.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     },
     "no-nested-ternary": {
       "count": 1
@@ -5544,9 +5469,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 44
     }
   },
   "tools/cli/src/lib/ci-rules.ts": {
@@ -5557,17 +5479,11 @@
   "tools/cli/src/lib/docs.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "constants/no-bare-numbers": {
-      "count": 15
     }
   },
   "tools/cli/src/lib/feedback.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
     },
     "no-nested-ternary": {
       "count": 1
@@ -5577,15 +5493,7 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
     },
-    "constants/no-bare-numbers": {
-      "count": 3
-    },
     "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "tools/cli/src/lib/generated.ts": {
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },
@@ -5595,9 +5503,6 @@
     }
   },
   "tools/cli/src/lib/install.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 1
     }
@@ -5611,17 +5516,11 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
     },
-    "constants/no-bare-numbers": {
-      "count": 3
-    },
     "no-nested-ternary": {
       "count": 2
     }
   },
   "tools/cli/src/lib/machine.ts": {
-    "constants/no-bare-numbers": {
-      "count": 4
-    },
     "no-nested-ternary": {
       "count": 1
     }
@@ -5657,9 +5556,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 8
     }
   },
   "tools/cli/src/lib/release-bump.ts": {
@@ -5673,9 +5569,6 @@
     }
   },
   "tools/cli/src/lib/release-notes.ts": {
-    "constants/no-bare-numbers": {
-      "count": 4
-    },
     "no-nested-ternary": {
       "count": 1
     }
@@ -5694,9 +5587,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 9
     }
   },
   "tools/cli/src/lib/toolchains.ts": {
@@ -5710,16 +5600,6 @@
   "tools/cli/src/lib/typed-gates.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    }
-  },
-  "tools/cli/src/lib/versions.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
-  "tools/cli/src/outcome.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "tools/cli/test/build.test.ts": {

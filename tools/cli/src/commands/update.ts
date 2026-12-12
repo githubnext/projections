@@ -7,6 +7,7 @@ import {type Problem, tail} from '../lib/problems.ts'
 import {display, run, type Command} from '../lib/repo.ts'
 import {PrerequisiteError} from './install.ts'
 import {UsageError} from './work/change-set.ts'
+import {registryCommitLength} from '../constants.ts'
 
 export const SHADCN_SCRIPT = 'packages/host/core/scripts/shadcn/update.mjs'
 const COMPONENTS = 'packages/host/core/src/ui/components'
@@ -116,9 +117,15 @@ export function shadcnSummary(result: Exclude<ScriptResult, {error: unknown}>, o
     mode: result.mode,
     ours: result.ours,
     upstream: result.upstream,
-    registry: `${result.registry.repository} main@${result.registry.head.slice(0, 7)}`,
+    registry: `${result.registry.repository} main@${result.registry.head.slice(0, registryCommitLength)}`,
     ...(result.registry.moved.length
-      ? {moved: result.registry.moved.map(change => ({sha: change.sha.slice(0, 7), message: change.message, path: change.path}))}
+      ? {
+          moved: result.registry.moved.map(change => ({
+            sha: change.sha.slice(0, registryCommitLength),
+            message: change.message,
+            path: change.path,
+          })),
+        }
       : {}),
     components: result.components.map(({name, status, conflicts}) => ({
       name,

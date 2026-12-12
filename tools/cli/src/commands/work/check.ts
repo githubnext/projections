@@ -1,6 +1,14 @@
 // `check`: the repository's gates, for everything or for what a change touches.
 import {TOOLS, gates, runGate, type GateContext, type GateResult} from '../../lib/gates.ts'
 import {changeSet, split, UsageError} from './change-set.ts'
+import {
+  checkNextCommands,
+  gateProblemLimit,
+  millisecondsPerSecond,
+  millisecondsPerTenthOfSecond,
+  oneDecimalPlace,
+  suggestedTestCommands,
+} from '../../constants.ts'
 
 export interface CheckOptions {
   affected?: boolean | undefined
@@ -41,9 +49,9 @@ export async function checkReport(root: string, options: CheckOptions, progress?
       continue
     }
     progress?.(`▸ ${gate.name}`)
-    const result = await runGate(gate, context, {limit: options.limit ?? 5, ...(progress ? {progress} : {})})
+    const result = await runGate(gate, context, {limit: options.limit ?? gateProblemLimit, ...(progress ? {progress} : {})})
     progress?.(
-      `  ${result.status}${result.durationMs !== undefined ? ` (${Math.round(result.durationMs / 1000)}s)` : ''}${result.reason ? `: ${result.reason}` : ''}`,
+      `  ${result.status}${result.durationMs !== undefined ? ` (${Math.round(result.durationMs / millisecondsPerSecond)}s)` : ''}${result.reason ? `: ${result.reason}` : ''}`,
     )
     results.push(result)
   }
@@ -59,7 +67,7 @@ export async function checkReport(root: string, options: CheckOptions, progress?
       })
     : fast
       ? // The narrowest tests next, then the whole check of what the change touches.
-        [...set.affected.changed.slice(0, 3).map(path => `${TOOLS} test ${path}`), `${TOOLS} check --affected`]
+        [...set.affected.changed.slice(0, suggestedTestCommands).map(path => `${TOOLS} test ${path}`), `${TOOLS} check --affected`]
       : scoped
         ? [`${TOOLS} test --affected${set.affected.kinds.includes('rust') ? ' --rust' : ''}`]
         : [`${TOOLS} test`]
@@ -71,7 +79,7 @@ export async function checkReport(root: string, options: CheckOptions, progress?
     gates: results.map(result => ({
       gate: result.gate,
       status: result.status,
-      seconds: result.durationMs === undefined ? 0 : Math.round(result.durationMs / 100) / 10,
+      seconds: result.durationMs === undefined ? 0 : Math.round(result.durationMs / millisecondsPerTenthOfSecond) / oneDecimalPlace,
       note:
         result.status === 'fail'
           ? [`${(result.problems?.length ?? 0) + (result.moreProblems ?? 0)} problems`, result.reason].filter(Boolean).join('; ')
@@ -85,6 +93,6 @@ export async function checkReport(root: string, options: CheckOptions, progress?
       ...(result.tail ? {tail: result.tail} : {}),
       ...(result.fix ? {fix: result.fix} : {}),
     })),
-    next: [...new Set(next)].slice(0, 6),
+    next: [...new Set(next)].slice(0, checkNextCommands),
   }
 }

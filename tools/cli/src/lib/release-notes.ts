@@ -7,15 +7,9 @@ import {changelogFile, fragmentDirectory, readFragments} from './changelog.ts'
 import {assembleChangelog, notesVersion} from './changelog-notes.ts'
 import type {Problem} from './problems.ts'
 import {readText} from './repo.ts'
+import {distAllowance, fixesHeadingLevel, fixesLinkLength, releaseBodyLimit} from '../constants.ts'
 
-/** The most characters GitHub accepts in a release body, which tools/scripts/release-notes.mjs fits notes to. */
-export const releaseBodyLimit = 125_000
-
-/** Room left for what dist adds around the notes: its heading and install, download and attestation sections (3,081 characters for v0.3.5). */
-export const distAllowance = 5_000
-
-/** About how long the link that replaces a Fixes section is (tools/scripts/release-notes.mjs writes it). */
-const fixesLinkLength = 300
+export {distAllowance, releaseBodyLimit}
 
 /** A version's heading in CHANGELOG.md, which always starts a section: no fence runs across one. */
 const versionHeading = /^## v\d/u
@@ -69,7 +63,7 @@ function fixesLength(notes: string): number {
   const lines = fencedLines(notes)
   const start = lines.findIndex(entry => !entry.fenced && entry.line === '### Fixes')
   if (start < 0) return 0
-  const section = lines.slice(start, nextHeading(lines, start, 3)).map(entry => entry.line)
+  const section = lines.slice(start, nextHeading(lines, start, fixesHeadingLevel)).map(entry => entry.line)
   return section.join('\n').length
 }
 

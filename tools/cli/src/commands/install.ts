@@ -45,6 +45,7 @@ import {tail} from '../lib/problems.ts'
 import {display, git, probe, readJson, readText, run, type Command} from '../lib/repo.ts'
 import {doctorReport} from './doctor.ts'
 import {split, UsageError} from './work/change-set.ts'
+import {failedStepTailLines, lockfileSlackMs, millisecondsPerSecond} from '../constants.ts'
 
 /** vsce, run with npx through the committed registry rather than added as a dependency (see packages/integrations/vscode/README.md). */
 export const VSCE = '@vscode/vsce@4.1.0'
@@ -190,7 +191,12 @@ export async function installReport(root: string, options: InstallOptions, progr
           item.act()
         } catch (error) {
           if (error instanceof UsageError) throw error
-          steps.push({step, status: 'failed', detail: (error as Error).message, seconds: Math.round((Date.now() - started) / 1000)})
+          steps.push({
+            step,
+            status: 'failed',
+            detail: (error as Error).message,
+            seconds: Math.round((Date.now() - started) / millisecondsPerSecond),
+          })
           failed = true
           return false
         }
@@ -204,14 +210,20 @@ export async function installReport(root: string, options: InstallOptions, progr
           status: 'failed',
           detail: result.missing ? `${result.missing} is not installed` : `${result.command} exited ${result.exitCode}`,
           commands,
-          seconds: Math.round((Date.now() - started) / 1000),
-          tail: tail(result.output, 15),
+          seconds: Math.round((Date.now() - started) / millisecondsPerSecond),
+          tail: tail(result.output, failedStepTailLines),
         })
         failed = true
         return false
       }
     }
-    steps.push({step, status: 'ran', detail, ...(commands.length ? {commands} : {}), seconds: Math.round((Date.now() - started) / 1000)})
+    steps.push({
+      step,
+      status: 'ran',
+      detail,
+      ...(commands.length ? {commands} : {}),
+      seconds: Math.round((Date.now() - started) / millisecondsPerSecond),
+    })
     return true
   }
   const skip = (step: string, detail: string) => steps.push({step, status: 'skip', detail})
@@ -235,7 +247,7 @@ export async function installReport(root: string, options: InstallOptions, progr
 
   // ── dependencies and build ──
   const lock = join(root, 'node_modules/.package-lock.json')
-  const stale = !existsSync(lock) || statSync(join(root, 'package-lock.json')).mtimeMs > statSync(lock).mtimeMs + 1000
+  const stale = !existsSync(lock) || statSync(join(root, 'package-lock.json')).mtimeMs > statSync(lock).mtimeMs + lockfileSlackMs
   if (stale) {
     await perform('dependencies', 'package-lock.json changed since the last install', [{argv: ['npm', 'ci', '--no-audit', '--no-fund']}])
   } else skip('dependencies', 'node_modules matches package-lock.json')

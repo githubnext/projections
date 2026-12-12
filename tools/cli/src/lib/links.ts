@@ -6,6 +6,7 @@ import {posix, readText, walk} from './repo.ts'
 import {spawnSync} from 'node:child_process'
 import {statSync} from 'node:fs'
 import {dirname, join, normalize} from 'node:path'
+import {gitOutputBytes} from '../constants.ts'
 
 /** GitHub's heading anchor: lowercase, punctuation other than `-` and `_` dropped, each space a hyphen. */
 export function slug(text: string): string {
@@ -184,7 +185,7 @@ export function repositoryFiles(root: string): string[] {
   const listed = spawnSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
     cwd: root,
     encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
+    maxBuffer: gitOutputBytes,
   })
   if (listed.status !== 0) return walk(root)
   return [...new Set(listed.stdout.split('\0').filter(Boolean))].filter(path => kind(root, path) === 'file').toSorted()

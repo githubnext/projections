@@ -6,6 +6,7 @@ import {join, resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {canonical} from './lib/install.ts'
 import {findCheckout, findNode} from './lib/link.ts'
+import {prerequisiteExitCode} from './constants.ts'
 
 const linked = canonical(resolve(import.meta.dirname, '../../..'))
 const invokedFrom = process.cwd()
@@ -36,7 +37,7 @@ if (node.path === process.execPath) {
   }
   child.on('error', error => {
     say(`could not run ${node.path}: ${error.message}`)
-    process.exit(3)
+    process.exit(prerequisiteExitCode)
   })
   child.on('exit', (code, signal) => {
     if (signal) {

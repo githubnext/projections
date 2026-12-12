@@ -265,6 +265,7 @@ test('from All fitted to the view, switching to Changes keeps the card in view i
   // Fitted, All draws its cards smaller than the Changes scope's fit would.
   await stage.action('zoom-fit')
   const frame = await (await page.locator('#stage-frame iframe').elementHandle()).contentFrame()
+  if (!frame) throw new Error('no renderer frame')
   const frames = await switchScope(page, frame, changes)
   const {jumps, still} = problems(frames)
   expect(jumps, 'elements in view that jump').toEqual([])

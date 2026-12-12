@@ -315,12 +315,14 @@ definition that mirrors a package's patterns can mirror its exclusions too:
 ```
 
 A `null` names no source, so it adds no entry point, and `inputs.entrypoints`
-must still name at least one source path. Keys match as written, so to exclude a
-labelled subpath such as `./internal/* (node)`, map that label to `null`. When
-explore proposes a pattern entry point, it also maps to `null` each key of the
-manifest that takes subpaths from that pattern but that the proposal doesn't
-name itself: an exclusion (`./types/internal/*` beside `./types/*.js` too), or
-an export of data or styles (`./types/private.js` to a JSON file).
+must still name at least one source path. A revision that lacks an entry point's
+source reads that subpath as excluded, so a pattern beside it doesn't reach the
+subpath from another file. Keys match as written, so to exclude a labelled
+subpath such as `./internal/* (node)`, map that label to `null`. When explore
+proposes a pattern entry point, it also maps to `null` each key of the manifest
+that takes subpaths from that pattern but that the proposal doesn't name itself:
+an exclusion (`./types/internal/*` beside `./types/*.js` too), or an export of
+data or styles (`./types/private.js` to a JSON file).
 
 ## Options
 

@@ -462,6 +462,24 @@ fn a_pattern_whose_matches_are_all_excluded_needs_nothing_and_reads_none() {
 }
 
 #[test]
+fn a_package_whose_exclusions_leave_no_entry_point_needs_them_named() {
+    let (root, files) = repository(&[
+        (
+            "p/package.json",
+            r#"{"name": "p", "exports": {"./*": "./src/*.ts", "./internal/*": null}}"#,
+        ),
+        ("p/tsconfig.json", r#"{"include": ["src"]}"#),
+        ("p/src/internal/secret.ts", "export const secret = 1;"),
+    ]);
+    let found = proposals(root.path(), &files);
+    let message = found[0]["needs"][0]["message"].as_str().unwrap_or_default();
+    assert!(
+        message.starts_with("its package.json excludes every module its pattern exports match"),
+        "{found:?}"
+    );
+}
+
+#[test]
 fn a_pattern_proposal_keeps_what_the_manifest_excludes_with_null_out() {
     let src = r#"{"include": ["src"]}"#;
     let (root, files) = repository(&[

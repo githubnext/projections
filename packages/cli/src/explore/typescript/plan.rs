@@ -275,6 +275,15 @@ fn planned(
             )));
         }
     }
+    // Exclusions that leave a package of patterns no match at all leave the extractor no entry point.
+    if fixed.is_empty()
+        && expanded.iter().any(|expansion| expansion.matched)
+        && expanded.iter().all(|expansion| expansion.subpaths.is_empty())
+    {
+        needs.push(need(format!(
+            "its package.json excludes every module its pattern exports match (with null), so the extractor finds no entry point: {fix}"
+        )));
+    }
     // A pattern's match that is a fixed export's own source (`./index` beside `.`) is that export, spelled again.
     let fixed_files: BTreeSet<String> = found.iter().flat_map(|sources| sources.files.iter().cloned()).collect();
     for expansion in &mut expanded {

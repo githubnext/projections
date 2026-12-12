@@ -255,16 +255,16 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
 }
 
 /// Keeps the entries of a subpath map of `inputs.entrypoints` that `keep` finds present, with its `null`s, which exclude
-/// subpaths, while it still names a source: its `null`s alone, once the sources it named are gone, are no entry points.
+/// subpaths, and a `null` for each it doesn't, while it still names a source: its `null`s alone, once the sources it named are gone, are no entry points.
 /// A map that named no source, or still holds a value that is neither, is kept for the helper to reject. Whether the
 /// map is kept.
 fn keep_map(entries: &mut serde_json::Map<String, Value>, mut keep: impl FnMut(&Value) -> Result<bool>) -> Result<bool> {
     let named = names_source(entries);
     let mut kept = serde_json::Map::new();
     for (key, value) in std::mem::take(entries) {
-        if keep(&value)? {
-            kept.insert(key, value);
-        }
+        // A subpath whose source is missing stays out, so a pattern beside it doesn't reach it from another file.
+        let value = if keep(&value)? { value } else { Value::Null };
+        kept.insert(key, value);
     }
     let whole = !named || holds_entry(&kept);
     if whole {
@@ -427,7 +427,7 @@ mod tests {
         // A pattern that matches files is kept beside the fixed entry point; one that matches none is missing.
         assert_eq!(
             request["projection"]["definition"]["inputs"]["entrypoints"],
-            json!({".": "src/index.ts", "./*": "./src/./*.ts"})
+            json!({".": "src/index.ts", "./*": "./src/./*.ts", "./components/*": null})
         );
         assert_eq!(cx.missing_inputs(), ["components/*.tsx"]);
         // Outside a declared scope, a pattern can't be examined: that's an error, as it is for a path.
@@ -507,10 +507,11 @@ mod tests {
             }}),
         );
         let request = present_inputs(&cx).unwrap().unwrap();
-        // A package the revision lacks entirely drops out, its `null`s with it, and so does an entry point it lacks.
+        // A package the revision lacks entirely drops out, its `null`s with it, and an entry point it lacks is excluded,
+        // so no pattern beside it reaches it from another file.
         assert_eq!(
             request["projection"]["definition"]["inputs"],
-            json!({"tsconfigs": ["a/tsconfig.json"], "entrypoints": [{".": "a/src/index.ts", "./internal/*": null}, {".": "b/src/index.ts"}]})
+            json!({"tsconfigs": ["a/tsconfig.json"], "entrypoints": [{".": "a/src/index.ts", "./gone": null, "./internal/*": null}, {".": "b/src/index.ts"}]})
         );
         // One map's `null`s alone, once its sources are gone, are left out, while a map that never named a source, or
         // names something else, is kept for the helper to reject.
@@ -533,6 +534,11 @@ mod tests {
             inputs(json!({"./internal/*": null})),
             json!({"tsconfig": "a/tsconfig.json", "entrypoints": {"./internal/*": null}})
         );
+        // An exact entry point whose source is missing stays excluded beside a pattern that would reach it.
+        assert_eq!(
+            inputs(json!({"./*": "a/src/*.ts", "./index": "a/special.ts"})),
+            json!({"tsconfig": "a/tsconfig.json", "entrypoints": {"./*": "a/src/*.ts", "./index": null}})
+        );
         // Entry points written empty, or holding a value that is neither a path nor `null`, stay for the helper to reject.
         for entrypoints in [json!({}), json!([])] {
             assert_eq!(
@@ -542,11 +548,11 @@ mod tests {
         }
         assert_eq!(
             inputs(json!({".": "a/src/gone.ts", "./broken": false})),
-            json!({"tsconfig": "a/tsconfig.json", "entrypoints": {"./broken": false}})
+            json!({"tsconfig": "a/tsconfig.json", "entrypoints": {".": null, "./broken": false}})
         );
         assert_eq!(
             inputs(json!([{".": "a/src/gone.ts", "./broken": false}])),
-            json!({"tsconfig": "a/tsconfig.json", "entrypoints": [{"./broken": false}]})
+            json!({"tsconfig": "a/tsconfig.json", "entrypoints": [{".": null, "./broken": false}]})
         );
     }
 }

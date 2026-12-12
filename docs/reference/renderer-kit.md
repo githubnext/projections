@@ -4495,8 +4495,9 @@ shownStatusParts(change: { renamed?: boolean | undefined; status: ChangeStatus; 
 ```
 
 The status parts a status draws at `emphasis`, and whether it draws them: all of them while it does; while it doesn't,
-with `reserve`, those of a status of more than one part, laid out unseen, so a status that wraps keeps its height as
-it fades (a status of one part fits the line its holder keeps anyway); else none.
+with `reserve`, those of a status that may wrap (more than one part, or one beside the volatile marker), laid out
+unseen with the marker, so it keeps its height as it fades (a lone part fits the line its holder keeps anyway); else
+none.
 
 ### `showsNoChanges`
 

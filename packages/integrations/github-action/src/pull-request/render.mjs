@@ -5,16 +5,29 @@
 // artifacts don't carry). It extracts nothing and needs no repository. It writes the images, each comparison,
 // comparison.json for the comment command and snapshots.json, which lists the images for the publish command.
 import {spawnSync} from 'node:child_process'
-import {appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {
+  appendFileSync,
+  chmodSync,
+  closeSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  readSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
-import {sha256, snapshotIndex, snapshotNotes} from '../lib.mjs'
+import {projectionId, sha256, snapshotIndex, snapshotNotes} from '../lib.mjs'
 import {
   artifactManifest,
   changeCounts,
   comparisonIndex,
   imageName,
   maxChangeText,
+  maxCliOutput,
   maxDrawn,
   notable,
   planFile,
@@ -47,8 +60,18 @@ const load = side => {
 }
 const headManifest = load('head')
 const baseManifest = plan.base.missing ? undefined : load('base')
-const entries = manifest => new Map((manifest?.projections ?? []).map(entry => [entry.id, entry]))
-const [heads, bases] = [entries(headManifest), entries(baseManifest)]
+/** A side's projections by ID; an ID that isn't one could name a file outside the output, so it's refused. */
+function entries(side, manifest) {
+  return new Map(
+    (manifest?.projections ?? []).map(entry => {
+      if (typeof entry?.id !== 'string' || !projectionId.test(entry.id)) {
+        throw new Error(`The ${side} artifact lists a projection with the invalid ID ${JSON.stringify(entry?.id)}`)
+      }
+      return [entry.id, entry]
+    }),
+  )
+}
+const [heads, bases] = [entries('head', headManifest), entries('base', baseManifest)]
 
 /** A side's saved document for a projection, its bytes checked against the manifest. */
 function documentFile(side, entry) {
@@ -64,6 +87,17 @@ function failure(result) {
   return (lines.findLast(line => /^projections: (?!(?:note|warning): )/u.test(line)) ?? lines.at(-1)).replace(/^projections: /u, '')
 }
 
+/** The start of a file the CLI printed to: at most maxCliOutput bytes. */
+function start(file) {
+  const buffer = Buffer.alloc(maxCliOutput)
+  const descriptor = openSync(file, 'r')
+  try {
+    return buffer.subarray(0, readSync(descriptor, buffer, 0, maxCliOutput, 0)).toString('utf8')
+  } finally {
+    closeSync(descriptor)
+  }
+}
+
 /** Draws `document` light and dark into the output directory: its images, the CLI's text and notes. */
 function draw(id, document) {
   const notes = []
@@ -74,7 +108,22 @@ function draw(id, document) {
     // Never --trust or --browser-no-sandbox: renderer code draws in the browser's sandbox.
     const args = ['show', '--from', document, '--png', path.join(out, name), '--theme', theme]
     console.log(`projections ${args.join(' ')}`)
-    const result = spawnSync(cli, args, {cwd: work, encoding: 'utf8', env: {...environment, NO_COLOR: '1'}})
+    // The CLI prints the whole extraction or change list first, which can be far larger than a pipe's buffer: it goes
+    // to a file, of which only the start the comment shows is read.
+    const printed = path.join(work, `${id}.${theme}.txt`)
+    const descriptor = openSync(printed, 'w')
+    let result
+    try {
+      result = spawnSync(cli, args, {
+        cwd: work,
+        encoding: 'utf8',
+        env: {...environment, NO_COLOR: '1'},
+        stdio: ['ignore', descriptor, 'pipe'],
+        maxBuffer: maxCliOutput,
+      })
+    } finally {
+      closeSync(descriptor)
+    }
     if (result.error) throw result.error
     if (result.stderr) process.stderr.write(result.stderr)
     if (result.status !== 0) {
@@ -88,7 +137,7 @@ function draw(id, document) {
       // The sandbox is the runner's own business.
       if (!/sandbox is off/u.test(note.message) && !notes.includes(note.message)) notes.push(note.message)
     }
-    text ??= result.stdout.trim()
+    text ??= start(printed).trim()
     images.push({theme, path: name, sha256: sha256(readFileSync(path.join(out, name)))})
   }
   return {images, text, notes}
@@ -131,7 +180,8 @@ for (const id of ids) {
       comparison,
     ]
     console.log(`projections ${args.join(' ')}`)
-    const result = spawnSync(cli, args, {cwd: work, encoding: 'utf8'})
+    // --output writes the comparison; nothing it prints is needed but its error.
+    const result = spawnSync(cli, args, {cwd: work, encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'], maxBuffer: maxCliOutput})
     if (result.error) throw result.error
     if (result.status !== 0 || !existsSync(comparison)) {
       const message = failure(result)

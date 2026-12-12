@@ -91,7 +91,7 @@ Every input is optional.
 
 ## compare
 
-Compare a pull request's Projections run with the base branch's, from their artifacts alone: find both runs' artifacts, check them, compare each projection's saved extractions and draw what the pull request changes, light and dark. Uploads the comparison, with its images, as an artifact for the comment and publish commands. Never extracts, checks out or fetches a commit. Needs actions: read.
+Compare a pull request's Projections run with the base branch's, from their artifacts alone: find both runs' artifacts, check them, compare each projection's saved extractions and draw what the pull request changes, light and dark. Uploads the comparison, with its images, as an artifact for the comment and publish commands. Never extracts, checks out or fetches a commit. Needs actions: read and contents: read.
 
 ```yaml
 - uses: githubnext/projections/compare@v0

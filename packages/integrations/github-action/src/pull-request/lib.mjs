@@ -13,6 +13,8 @@ export const planFile = 'plan.json'
 export const maxArtifactBytes = 1024 * 1024 * 1024
 /** The most projections drawn: the comment shows each one's images, and GitHub limits how many a comment may hold. */
 export const maxDrawn = 20
+/** The most bytes of the CLI's output read: its error, and the start of a change list, which the comment cuts shorter. */
+export const maxCliOutput = 4 * 1024 * 1024
 /** The most characters of one projection's change list the comment shows. */
 export const maxChangeText = 4000
 /** The most bytes of one image the comment shows; a larger one stays in the artifact. */

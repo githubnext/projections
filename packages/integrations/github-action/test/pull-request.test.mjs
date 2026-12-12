@@ -354,6 +354,75 @@ function collect(directory, repo, eventName, event, env) {
   return path.join(temporary, 'projections-artifact')
 }
 
+/**
+ * The inputs resolve.mjs hands render.mjs, with a stand-in CLI that prints `printed` bytes before it draws: a base
+ * with no projections and a head with `head` (each `[id, document]`).
+ */
+function renderInputs(directory, head, printed) {
+  const inputs = path.join(directory, 'inputs')
+  mkdirSync(path.join(inputs, 'cli'), {recursive: true})
+  const cli = path.join(inputs, 'cli', 'projections')
+  writeFileSync(
+    cli,
+    `#!${process.execPath}
+const {writeFileSync} = require('node:fs')
+const args = process.argv.slice(2)
+process.stdout.write('x'.repeat(${printed}) + '\\n')
+writeFileSync(args[args.indexOf('--png') + 1], Buffer.from('\\x89PNG\\r\\n\\x1a\\n', 'latin1'))
+`,
+  )
+  const manifest = projections => ({format: 'projections.artifact', version: 1, projections})
+  const entries = head.map(([id, document]) => {
+    const file = `projections/${path.basename(String(id))}.json`
+    mkdirSync(path.join(inputs, 'head', 'projections'), {recursive: true})
+    writeFileSync(path.join(inputs, 'head', file), document)
+    return {id, status: 'extracted', path: file, sha256: sha256(Buffer.from(document))}
+  })
+  mkdirSync(path.join(inputs, 'base'), {recursive: true})
+  writeFileSync(path.join(inputs, 'head', 'projections.artifact.json'), JSON.stringify(manifest(entries)))
+  writeFileSync(path.join(inputs, 'base', 'projections.artifact.json'), JSON.stringify(manifest([])))
+  const plan = {
+    format: 'projections.pull-request-plan',
+    version: 0,
+    repository,
+    number: 4,
+    head: {revision: sha('c'), head: sha('b'), run: 11},
+    base: {revision: sha('a'), ref: 'main', run: 10},
+    cli: '0.5.0',
+    notes: [],
+  }
+  writeFileSync(path.join(inputs, planFile), JSON.stringify(plan))
+  return inputs
+}
+
+test(
+  "render refuses an artifact's invalid projection ID, and reads only the start of what the CLI prints",
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
+  async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-render-'))
+    const document = JSON.stringify({projection: {title: 'Teams'}})
+    // An ID that would write its images outside the output is refused before anything is drawn.
+    const escaped = await script('pull-request/render.mjs', {
+      PROJECTIONS_INPUTS: renderInputs(path.join(directory, 'escaped'), [['../escaped', document]], 1),
+      RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+    })
+    assert.notEqual(escaped.status, 0)
+    assert.match(escaped.stderr, /The head artifact lists a projection with the invalid ID "\.\.\/escaped"/u)
+    // Far more output than a pipe's buffer holds draws all the same.
+    const loud = await script('pull-request/render.mjs', {
+      PROJECTIONS_INPUTS: renderInputs(path.join(directory, 'loud'), [['teams', document]], 3 * 1024 * 1024),
+      RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+    })
+    assert.equal(loud.status, 0, loud.stderr)
+    const index = JSON.parse(readFileSync(path.join(loud.outputs.directory, comparisonIndex), 'utf8'))
+    assert.deepEqual(
+      index.projections[0].images.map(image => image.path),
+      ['teams.light.png', 'teams.dark.png'],
+    )
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
+
 test('end to end: compare joins a pull request run with its base run and draws what changed; publish and comment keep one comment', async t => {
   if (!existsSync(cli)) {
     t.skip(`build the CLI (${cli}) to run the comparison end to end`)

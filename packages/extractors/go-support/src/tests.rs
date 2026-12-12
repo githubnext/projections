@@ -15,26 +15,38 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-fn helper() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("helper")
+fn sdk() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../sdk-go")
+}
+
+/// Every Go source below `directory` that the module builds: Go ignores `testdata`, which holds modules of its own.
+fn go_sources(directory: &Path, found: &mut Vec<PathBuf>) {
+    for entry in fs::read_dir(directory).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() && path.file_name().is_some_and(|name| name == "testdata") {
+            continue;
+        }
+        if path.is_dir() {
+            go_sources(&path, found);
+        } else if path.extension().is_some_and(|extension| extension == "go") {
+            found.push(path);
+        }
+    }
 }
 
 #[test]
-fn helper_uses_only_the_standard_library() {
-    let go_mod = fs::read_to_string(helper().join("go.mod")).unwrap();
+fn the_go_sdk_uses_only_the_standard_library() {
+    let go_mod = fs::read_to_string(sdk().join("go.mod")).unwrap();
     let directive = go_mod.lines().find_map(|line| line.strip_prefix("go ")).unwrap();
     assert_eq!(go_version(&format!("go{directive}")), Some(MINIMUM_GO));
     assert!(!go_mod.contains("require"), "{go_mod}");
-    assert!(!helper().join("go.sum").exists());
-    assert!(!helper().join("vendor").exists());
-    let mut sources = 0;
-    for entry in fs::read_dir(helper()).unwrap() {
-        let file = entry.unwrap().path();
-        if file.extension().is_none_or(|extension| extension != "go") {
-            continue;
-        }
-        sources += 1;
-        let source = fs::read_to_string(&file).unwrap();
+    let module = go_mod.lines().find_map(|line| line.strip_prefix("module ")).unwrap().trim();
+    assert!(!sdk().join("go.sum").exists());
+    assert!(!sdk().join("vendor").exists());
+    let mut sources = vec![];
+    go_sources(&sdk(), &mut sources);
+    for file in &sources {
+        let source = fs::read_to_string(file).unwrap();
         // An import block, or single imports, or none.
         let imports = match source.split_once("import (") {
             Some((_, block)) => block.split_once(')').unwrap().0.to_owned(),
@@ -44,16 +56,17 @@ fn helper_uses_only_the_standard_library() {
                 .collect::<Vec<_>>()
                 .join("\n"),
         };
-        for import in imports.split_whitespace() {
+        for import in imports.split_whitespace().filter(|word| word.starts_with('"')) {
             let path = import.trim_matches('"');
             assert!(
-                !path.split('/').next().unwrap().contains('.'),
+                path == module || path.starts_with(&format!("{module}/")) || !path.split('/').next().unwrap().contains('.'),
                 "{path} in {} is not a standard library package",
                 file.display()
             );
         }
     }
-    assert!(sources >= 2);
+    assert!(sdk().join(LEGACY_HELPER).join("main.go").is_file());
+    assert!(sources.len() >= 2);
 }
 
 #[test]
@@ -195,7 +208,7 @@ fn helper_runs_with_local_toolchain_and_the_users_caches() {
         assert!(!query_env.contains_key("GOPATH"));
     }
     let (argv, env) = &runs[3];
-    assert_eq!(argv[1..5], ["run", "-mod=mod", ".", "packages"]);
+    assert_eq!(argv[1..5], ["run", "-mod=mod", LEGACY_HELPER, "packages"]);
     assert_eq!(argv[5], "-dir");
     assert_eq!(argv[7], "./...");
     assert_eq!(env["GOTOOLCHAIN"], "local");

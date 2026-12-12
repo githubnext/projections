@@ -1,0 +1,118 @@
+package requestflows_test
+
+import (
+	"fmt"
+	"go/types"
+	"path/filepath"
+	"strings"
+
+	"github.com/githubnext/projections/packages/extractors/sdk-go/requestflows"
+)
+
+// The module the examples read: a server with a health route, tools dispatched by the Name field of a tools.Call, and
+// a loop it starts in the background.
+var service = filepath.Join("testdata", "tools")
+
+// printItems prints the IDs of the items the passes draw over the example module that contain one of words.
+func printItems(passes requestflows.Passes, words ...string) {
+	analysis, err := requestflows.Analyze(service, []string{"./..."})
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	extraction, err := requestflows.Run(analysis, service, requestflows.Options{}, passes)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	for _, entity := range extraction.Entities {
+		for _, word := range words {
+			if strings.Contains(entity.ID, word) {
+				fmt.Println(entity.ID)
+				break
+			}
+		}
+	}
+	for _, relationship := range extraction.Relationships {
+		for _, word := range words {
+			if strings.Contains(relationship.ID, word) {
+				fmt.Println(relationship.ID)
+				break
+			}
+		}
+	}
+}
+
+// The built-in is Default; an extension puts passes of its own into it by name.
+func ExamplePasses_Before() {
+	passes := requestflows.Default(requestflows.Options{}).Before(requestflows.PassReach,
+		requestflows.Dispatch("tool", requestflows.ByField("tools.Call", "Name")))
+	printItems(passes, "tool:")
+	// Output:
+	// tool:publish
+	// tool:search
+	// calls:tool:publish->func:(*example.com/tools/server.Server).publish
+	// calls:tool:search->func:(*example.com/tools/server.Server).search
+}
+
+// A goroutine the module starts is an entry point too.
+func ExampleBackground() {
+	passes := requestflows.Default(requestflows.Options{}).Before(requestflows.PassReach, requestflows.Background("background"))
+	printItems(passes, "background:")
+	// Output:
+	// background:go server.(*Server).sweep
+	// calls:background:go server.(*Server).sweep->func:(*example.com/tools/server.Server).sweep
+}
+
+// A convention's own systems: whatever a call into the tools package reaches is the tool registry, read; the core's
+// sinks are boundaries too.
+func ExampleBoundaryReach() {
+	classify := func(_, callee *types.Func) (requestflows.Verdict, requestflows.Boundary) {
+		if callee.Pkg().Path() == "example.com/tools/tools" {
+			return requestflows.Cross, requestflows.Boundary{System: "Tool registry"}
+		}
+		return requestflows.Follow, requestflows.Boundary{}
+	}
+	passes := requestflows.Default(requestflows.Options{}).
+		Before(requestflows.PassReach, requestflows.Dispatch("tool", requestflows.ByField("tools.Call", "Name"))).
+		After(requestflows.PassReach, requestflows.BoundaryReach(classify))
+	printItems(passes, "reaches:")
+	// Output:
+	// reaches:tool:publish->boundary:sql-database:write
+	// reaches:tool:search->boundary:sql-database:call
+}
+
+// A test is a constant comparison, with its subject structurally: here, the Name field of the tools.Call parameter.
+func ExampleFacts_TestsIn() {
+	analysis, err := requestflows.Analyze(service, []string{"./..."})
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	run, err := analysis.Function("server.(*Server).Run")
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	name, err := analysis.Field("tools.Call", "Name")
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	for _, test := range analysis.Facts().TestsIn(run) {
+		fmt.Println(test.Subject.Text, test.Subject.Field() == name, test.Values[0].Text, test.Calls[0].Name())
+	}
+	// Output:
+	// call.Name true search search
+	// call.Name true publish publish
+	// call.Arguments false  validate
+}
+
+// A namespace keeps a convention's items apart from the built-in's.
+func ExampleNamespace_Check() {
+	fmt.Println(requestflows.Namespace("tool").ID("connectors"))
+	fmt.Println(requestflows.Namespace("route").Check())
+	// Output:
+	// tool:connectors
+	// namespace "route" is the built-in's own; name the convention's items in a namespace of their own
+}

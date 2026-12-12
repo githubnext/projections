@@ -7,9 +7,15 @@ description: "A Go module's HTTP routes and what each reaches (go-request-flows)
 Each HTTP route a Go module registers, and what its handler and middleware
 reach: the module's own functions, package by package, down to the databases,
 caches, queues and outside services where the flow leaves the module. Read with
-`go/types` by the shared [Go helper](../go-support) (`flows` mode, Go standard
-library only) and the project's own Go toolchain; the application never runs.
-Drawn with the [architecture](../../renderers/graph/README.md) presentation.
+`go/types` by the Go SDK's public
+[`requestflows`](../sdk-go/requestflows/README.md) package (Go standard library
+only) and the project's own Go toolchain; the application never runs. Drawn with
+the [architecture](../../renderers/graph/README.md) presentation.
+
+The built-in is decomposable: it is `requestflows.Main(requestflows.Default)`
+([`cmd/go-request-flows`](../sdk-go/cmd/go-request-flows/main.go)), and this
+crate only starts that program with the project's Go. A team adds its own
+conventions as passes on top (see [Extending](#extending)).
 
 ```json
 {
@@ -65,7 +71,7 @@ changed relationship, however many routes reach that function.
   LaunchDarkly, OpenFeature, Unleash, GrowthBook, Split, ConfigCat, Flagsmith or
   PostHog, with `data.provider`, named by a constant key, also one passed
   through the module's own wrapper; and through the module's own checks that
-  `inputs.flagChecks` names (the helper's `-flag-check` option), each with its
+  `inputs.flagChecks` names (sugar over the `FlagChecks` pass), each with its
   first string parameter as the key and itself as the provider.
 - **Relationships**: `calls` (route to handler or middleware, with `data.role`,
   and function to function); `reads` and `writes` from a function to a storage
@@ -83,18 +89,86 @@ every router passed there. Flows follow static calls, function values the code
 refers to, closures, and interface calls resolved to every module type that
 implements the interface (class hierarchy analysis) among the packages the
 `main` packages serving the routes import, so a fake or a tool's implementation
-the server never links isn't one (`flows_scope.go`, which also skips packages
-named `*test` as test support and never names a loopback host as a service).
-Handlers kept for later are holders: a field of a module struct, a module
-package variable or a module function's parameter of a handler or function type,
-and a module function's `http.Handler` result. Every value the module stores or
+the server never links isn't one (`scope.go`, which also skips packages named
+`*test` as test support and never names a loopback host as a service). Handlers
+kept for later are holders: a field of a module struct, a module package
+variable or a module function's parameter of a handler or function type, and a
+module function's `http.Handler` result. Every value the module stores or
 returns there is recorded, in whatever package, and resolved once every package
 is visited, so a route registered with `routes.Hosted`, a middleware applied
 with `routes.Authenticate(inner)` and a call to `g.Reports.ServeHTTP(w, r)` or
-`g.Audit(ctx, event)` reach what the module stores there (`flows_held.go`). The
-helper visits each package as it is type-checked and keeps only a summary of it,
-so memory stays bounded on large modules. `metadata.limitations` lists what it
-can't see.
+`g.Audit(ctx, event)` reach what the module stores there (`held.go`). The
+analysis visits each package as it is type-checked and keeps only a summary of
+it, so memory stays bounded on large modules. `metadata.limitations` lists what
+it can't see.
+
+## Extending
+
+A convention the built-in can't know, such as "a tool's capability is the
+predicate whose case list names its constant", is a pass of your own composed on
+top of the built-in. The extension is a custom extractor: a small Go program
+that runs `requestflows.Main` with the default composition and your passes. It
+writes the built-in's items unchanged, under the same IDs, plus its own items in
+a namespace of their own.
+
+The usual shape adds entry points before `reach`, which draws them, and boundary
+reach after it, so a comparison shows each entry point that newly reaches a kind
+of boundary (`tool:publish` reaches `Storage write`):
+
+```go
+package main
+
+import (
+	"go/types"
+	"strings"
+
+	"github.com/githubnext/projections/packages/extractors/sdk-go/requestflows"
+)
+
+const tools requestflows.Namespace = "tool"
+
+// classify names the service's own systems: a call into its storage package crosses into Storage, and writes when
+// its name says so.
+func classify(_, callee *types.Func) (requestflows.Verdict, requestflows.Boundary) {
+	if strings.HasSuffix(callee.Pkg().Path(), "/internal/storage") {
+		return requestflows.Cross, requestflows.Boundary{System: "Storage", Write: strings.HasPrefix(callee.Name(), "Put")}
+	}
+	return requestflows.Follow, requestflows.Boundary{}
+}
+
+func main() {
+	requestflows.Main(func(options requestflows.Options) requestflows.Passes {
+		return requestflows.Default(options).
+			Before(requestflows.PassReach,
+				// Each constant a case of `call.Name` tests is a tool that runs what the case calls.
+				requestflows.Dispatch(tools, requestflows.ByField("internal/tools.Call", "Name")),
+				// Each goroutine the module starts is a background entry point.
+				requestflows.Background("background"),
+			).
+			After(requestflows.PassReach, requestflows.BoundaryReach(classify))
+	})
+}
+```
+
+```json
+{
+  "id": "flows",
+  "extractor": {
+    "command": ["go", "run", "./tools/flows"],
+    "sources": ["tools/flows", "go.mod", "go.sum"]
+  },
+  "renderer": "architecture",
+  "inputs": { "module": "services/api" },
+  "execution": {
+    "environment": ["HOME", "GOCACHE", "GOMODCACHE", "GOPATH"]
+  }
+}
+```
+
+The [`requestflows` README](../sdk-go/requestflows/README.md) describes the core
+(`Analyze`, the convention facts in `Facts`), the passes and how to write one,
+typed data (`Node`, `Edge`), opt-in boundary reach (`BoundaryReach`) and the
+conformance kit (`flowstest.Compose`) that an extension's test runs.
 
 ## Explore
 
@@ -105,13 +179,15 @@ gorilla/mux, gin, echo or fiber, or imports `net/http` and registers a handler
 
 ## Tests
 
-Unit tests cover inputs, relevance and package detail with a fake helper.
+Unit tests cover relevance and how the program is started, with a fake one;
+`cd packages/extractors/sdk-go && go test ./requestflows/...` covers the core,
+the passes and the extension conformance test.
 `PROJECTIONS_NATIVE_ECOSYSTEMS=1 cargo test -p projections-cli --test native_tools native_go_request_flows`
-runs the helper over `tests/fixtures`: one module per router library, the `shop`
-service before and after a change (whose extractions are the graph renderer's
-`go-request-flows` scenario), a helper shared by several routes that gains a
-write (`shared`, one changed relationship), the same for a helper an inline
-handler shares with a named one, behind a flag (`inline`), a flag checked
+runs the built-in over `tests/fixtures`: one module per router library, the
+`shop` service before and after a change (whose extractions are the graph
+renderer's `go-request-flows` scenario), a helper shared by several routes that
+gains a write (`shared`, one changed relationship), the same for a helper an
+inline handler shares with a named one, behind a flag (`inline`), a flag checked
 through a wrapper (`flags`), handlers built in one package and registered from
 another through fields, a package variable and constructor results, with a cache
 interface implemented by test support, a tool the server never links, a loopback

@@ -1,10 +1,13 @@
 //! Go toolchain support shared by the Go extractors.
 //!
-//! Runs the `helper/` Go module (or a compatible prebuilt helper) against the
-//! project's packages with the project's own Go toolchain. The helper uses only
-//! the Go standard library, so building it needs neither network access nor a
-//! module cache. It loads and type-checks the matched packages once, then a
-//! mode turns them into one JSON document; extractors choose the mode.
+//! Runs a program of the Go SDK module (`packages/extractors/sdk-go`, or a
+//! compatible prebuilt one) with the project's own Go toolchain. The module
+//! uses only the Go standard library, so building it needs neither network
+//! access nor a module cache. A decomposed built-in is a command of its own
+//! (`cmd/<id>`) that reads the extractor request on stdin, as an extension of
+//! it does ([`run_program`]); the built-ins not yet decomposed share the legacy
+//! helper (`internal/helper`), whose modes turn the loaded packages into one
+//! JSON document ([`run_helper`]).
 
 use anyhow::{Context as _, Result, bail, ensure};
 use projections_extractor_sdk::{Context, Scratch, execute, input, parse_json, path, repository_path, run, strings, tool_failure};
@@ -15,10 +18,13 @@ use std::path::Path;
 mod relevance;
 pub use relevance::package_sources;
 
-/// Where installed distributions keep the helper source.
+/// Where installed distributions keep the Go SDK module's source.
 pub const HELPER_ASSET: &str = "helpers/go";
 
-/// The oldest toolchain that builds the helper; matches `helper/go.mod`.
+/// The legacy helper's package in the Go SDK module, for the built-ins not yet decomposed.
+pub const LEGACY_HELPER: &str = "./internal/helper";
+
+/// The oldest toolchain that builds the Go SDK module; matches its `go.mod`.
 pub const MINIMUM_GO: (u64, u64) = (1, 24);
 
 /// The toolchain requirement, as reported for `extractor`.
@@ -54,44 +60,50 @@ pub fn module(definition: &Value) -> Result<Option<String>> {
     Ok((!module.is_empty()).then_some(module))
 }
 
-/// Runs the helper's `mode` over `patterns` in the module directory
+/// Runs the legacy helper's `mode` over `patterns` in the module directory
 /// ([`module`], default the repository root) and returns its parsed JSON output.
 ///
 /// With `inputs.goHelperPath` the prebuilt helper runs directly. Otherwise the
-/// shipped helper source runs with `go run` using the repository's Go
-/// (`inputs.goPath`, default `go`), which must be at least [`MINIMUM_GO`]; Go
-/// uses the user's own module cache, the build cache the runner gives every
-/// extractor in `GOCACHE` (Projections' own, kept to a budget), a private `GOPATH`, a private
-/// `GOTMPDIR` in the temporary directory and `GOTOOLCHAIN=local`, plus any `GOPATH`, `GOMODCACHE`,
-/// `GOTOOLCHAIN` and `GOFLAGS` granted through `execution.environment`.
+/// shipped helper source runs with `go run` using the repository's Go (see
+/// [`run_program`]).
 pub fn run_helper(cx: &Context, mode: &str, patterns: Vec<String>) -> Result<Value> {
-    run_helper_with(cx, mode, vec![], patterns)
-}
-
-/// [`run_helper`] with the mode's own options (`-flag-check=<name>`), given before the patterns.
-pub fn run_helper_with(cx: &Context, mode: &str, options: Vec<String>, patterns: Vec<String>) -> Result<Value> {
-    cx.require_trust()?;
     let (root, d) = (cx.root(), cx.definition());
-    let extractor = cx.extractor();
-    let requirement = requirement(extractor);
     let directory = match module(d)? {
         // Refuses symlinks on the way, so the module stays inside the repository.
         Some(module) => path(root, &module, false, false)?,
         None => root.to_path_buf(),
     };
     let mut args = vec![mode.to_owned(), "-dir".into(), directory.to_string_lossy().into_owned()];
-    args.extend(options);
     args.extend(patterns);
+    run_program(cx, LEGACY_HELPER, args, None)
+}
+
+/// Runs `package`, a program of the Go SDK module, with `args` and, when given,
+/// `stdin`, and returns its parsed JSON output.
+///
+/// With `inputs.goHelperPath` that prebuilt program runs directly. Otherwise the
+/// shipped Go SDK module's `package` runs with `go run` using the repository's
+/// Go (`inputs.goPath`, default `go`), which must be at least [`MINIMUM_GO`];
+/// Go uses the user's own module cache, the build cache the runner gives every
+/// extractor in `GOCACHE` (Projections' own, kept to a budget), a private
+/// `GOPATH`, a private `GOTMPDIR` in the temporary directory and
+/// `GOTOOLCHAIN=local`, plus any `GOPATH`, `GOMODCACHE`, `GOTOOLCHAIN` and
+/// `GOFLAGS` granted through `execution.environment`.
+pub fn run_program(cx: &Context, package: &str, args: Vec<String>, stdin: Option<&str>) -> Result<Value> {
+    cx.require_trust()?;
+    let (root, d) = (cx.root(), cx.definition());
+    let extractor = cx.extractor();
+    let requirement = requirement(extractor);
     if d["inputs"].get("goHelperPath").is_some() {
         let executable = input(d, "goHelperPath", None)?;
         let mut argv = vec![executable.to_owned()];
         argv.extend(args);
-        return run(cx, root, argv, None, BTreeMap::new());
+        return run(cx, root, argv, stdin, BTreeMap::new());
     }
-    let helper = cx.helper(HELPER_ASSET, Path::new(env!("CARGO_MANIFEST_DIR")).join("helper"))?;
+    let helper = cx.helper(HELPER_ASSET, Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("sdk-go"))?;
     ensure!(
-        helper.join("go.mod").is_file() && helper.join("main.go").is_file(),
-        "`{extractor}` requires the installed native Go helper assets (`go.mod` and `main.go`)"
+        helper.join("go.mod").is_file() && helper.join(package).is_dir(),
+        "`{extractor}` requires the installed Go SDK module (`go.mod` and `{package}`)"
     );
     let scratch = Scratch::temporary("go")?;
     let executable = input(d, "goPath", Some("go"))?;
@@ -136,12 +148,12 @@ pub fn run_helper_with(cx: &Context, mode: &str, options: Vec<String>, patterns:
             .unwrap_or_else(|| scratch.0.join("cache").to_string_lossy().into_owned());
         env.insert("GOCACHE".into(), cache);
     }
-    // The helper has no module requirements, so it builds without the module
-    // cache or network whatever the project's GOFLAGS say; the flag stays on
-    // the command line so GOFLAGS for the project's own `go list` is untouched.
-    let mut argv = vec![executable, "run".into(), "-mod=mod".into(), ".".into()];
+    // The module has no requirements, so it builds without the module cache or
+    // network whatever the project's GOFLAGS say; the flag stays on the command
+    // line so GOFLAGS for the project's own `go list` is untouched.
+    let mut argv = vec![executable, "run".into(), "-mod=mod".into(), package.to_owned()];
     argv.extend(args);
-    run_go(cx, &helper, argv, env)
+    run_go(cx, &helper, argv, stdin, env)
 }
 
 /// Variables that locate the user's own Go configuration (`go env -w` settings)
@@ -167,7 +179,7 @@ const USER_CONFIGURATION: &[&str] = GO_CONFIGURATION.split_at(8).0;
 /// Runs the helper with the base environment, `env` and the definition's grants
 /// except those that only locate the user's Go configuration: they serve
 /// [`user_setting`], and the build never reads the user's `go env -w` settings.
-fn run_go(cx: &Context, helper: &Path, argv: Vec<String>, env: BTreeMap<String, String>) -> Result<Value> {
+fn run_go(cx: &Context, helper: &Path, argv: Vec<String>, stdin: Option<&str>, env: BTreeMap<String, String>) -> Result<Value> {
     let granted: Vec<String> = cx
         .granted()?
         .into_iter()
@@ -176,7 +188,7 @@ fn run_go(cx: &Context, helper: &Path, argv: Vec<String>, env: BTreeMap<String, 
     let mut environment = cx.environment(&granted);
     environment.extend(env);
     let output = cx
-        .run(helper, &argv, None, &environment)
+        .run(helper, &argv, stdin, &environment)
         .map_err(|error| match toolchain_advice(&format!("{error:#}")) {
             Some(advice) => error.context(advice),
             None => tool_failure(&argv[0], error),

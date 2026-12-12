@@ -166,7 +166,9 @@ test('the page reflects what the agent shows, reports the selection and mirrors 
   const first = await context.newPage()
   await first.goto(url)
   await expect(first.locator('.pi-viewer-header')).toContainText('Package map')
-  await expect(first.locator('.pi-viewer-compared')).toHaveText('Last commit')
+  // The runner's description names the choice, then both sides (#929).
+  await expect(first.locator('.pi-viewer-choice')).toHaveText('Last commit')
+  await expect(first.locator('.pi-viewer-detail')).toHaveText('previous commit → last commit')
   await expect.poll(async () => (await state()).page?.view?.status, {timeout: 30_000}).toBe('ok')
 
   // The agent shows another mode and selects an item: the page follows and says so.
@@ -368,8 +370,12 @@ test('at a canvas width, the header text is whole and centred', async ({page}) =
   await expect(header.locator('[data-projections-mark]')).toBeVisible()
   const chips = header.locator('.pi-viewer-revision')
   await expect(chips).toHaveCount(2)
-  await expect(chips.nth(0)).toHaveAttribute('title', 'b uses a')
-  await expect(chips.nth(1)).toHaveAttribute('title', subject)
+  // A branch by its name, a commit off every branch by its subject; both whole on hover.
+  await expect(chips.nth(0)).toHaveText('main')
+  await expect(chips.nth(0)).toHaveAttribute('title', /^main · "b uses a"/u)
+  await expect(chips.nth(1)).toHaveText(subject)
+  // Whole on hover, with the commit.
+  await expect(chips.nth(1)).toHaveAttribute('title', new RegExp(`"${subject}"[^\\n]*\\n[0-9a-f]{40}$`, 'u'))
   const measured = await page.evaluate(() => {
     const box = (element: Element) => element.getBoundingClientRect()
     const find = (selector: string, within: ParentNode = document) => {
@@ -735,7 +741,7 @@ test("a one-revision view says what it shows once, at the header's end, and its 
   await expect(page.locator('.ph')).toHaveAttribute('data-renderer-status', 'ready', {timeout: 60_000})
   await expect(page.locator('.ph')).toHaveAttribute('data-mode', 'extraction')
   const header = page.locator('.pi-viewer-header')
-  await expect(header.locator('.pi-viewer-compared')).toHaveText('Current state')
+  await expect(header.locator('.pi-viewer-choice')).toHaveText('Current state')
   await expect(page.getByText('Current state', {exact: true})).toHaveCount(1)
   const end = required(await header.boundingBox(), "The header's box")
   const compared = required(await header.locator('.pi-viewer-compared').boundingBox(), 'The compared box')
@@ -750,7 +756,59 @@ test("a one-revision view says what it shows once, at the header's end, and its 
   // A commit rather than the working tree: the toolbar adds only its short hash, which the header doesn't say.
   expect((await control('control/show', {projection: 'packages', after: long})).status).toBe(200)
   await expect(toolbar.locator('.pi-viewer-shown')).toHaveText(long.slice(0, 7), {timeout: 30_000})
-  await expect(header.locator('.pi-viewer-revision')).toHaveAttribute('title', subject)
+  await expect(header.locator('.pi-viewer-revision')).toHaveText(subject)
+})
+
+test('branch changes name the merge base, not the default branch, once the default branch moves on', async ({page}) => {
+  const main = git('rev-parse', 'refs/heads/main').toString().trim()
+  const original = git('rev-parse', '--abbrev-ref', 'HEAD').toString().trim()
+  const head = git('rev-parse', 'HEAD').toString().trim()
+  const feature = 'viewer-test-merge-base'
+  git('checkout', '-qb', feature, main)
+  try {
+    write('packages/a/package.json', {name: 'a', version: '2.0.0'})
+    git('commit', '-qam', 'Feature edits a')
+    const advanced = git('commit-tree', `${main}^{tree}`, '-p', main, '-m', 'Advance main').toString().trim()
+    git('update-ref', 'refs/heads/main', advanced, main)
+
+    expect((await control('control/show', {projection: 'packages', choice: 'branch'})).status).toBe(200)
+    await page.setViewportSize(canvas)
+    await page.goto(url)
+    const compared = page.locator('.pi-viewer-header .pi-viewer-compared')
+    const detail = `merge base with main (${main.slice(0, 8)}) → your files · 1 commit`
+    await expect(compared).toHaveAttribute('aria-label', `Branch changes · ${detail}`)
+    await expect(compared.locator('.pi-viewer-detail')).toHaveText(detail)
+  } finally {
+    git('update-ref', 'refs/heads/main', main)
+    git('checkout', '-q', original === 'HEAD' ? head : original)
+    git('branch', '-D', feature)
+  }
+})
+
+test("a long choice name is cut short in the header's room, whole on hover", async ({page}) => {
+  const title = `The ${'very '.repeat(20)}long bookmark`
+  write('.projections-bookmarks.json', {
+    format: 'projections.bookmarks',
+    version: 0,
+    bookmarks: [{id: 'long', title, projectionId: 'packages', before: 'HEAD~1', after: 'HEAD'}],
+  })
+  try {
+    await page.setViewportSize(canvas)
+    expect((await control('control/show', {projection: 'packages', choice: 'bookmark:long'})).status).toBe(200)
+    await page.goto(url)
+    const header = page.locator('.pi-viewer-header')
+    const choice = header.locator('.pi-viewer-choice')
+    await expect(choice).toHaveAttribute('title', new RegExp(`^Bookmark: ${title}`, 'u'))
+    const [whole, compared] = await Promise.all([header.boundingBox(), header.locator('.pi-viewer-compared').boundingBox()])
+    if (!whole || !compared) throw new Error('The header and what it compares are laid out')
+    // Within the 55% the header gives what is compared, the name cut with an ellipsis rather than spilling out.
+    expect(compared.width).toBeLessThanOrEqual(whole.width * 0.55 + 1)
+    expect(compared.x + compared.width).toBeLessThanOrEqual(whole.x + whole.width)
+    const cut = await choice.locator('.pi-viewer-text').evaluate(element => element.scrollWidth > element.clientWidth)
+    expect(cut).toBe(true)
+  } finally {
+    rmSync(join(repository, '.projections-bookmarks.json'), {force: true})
+  }
 })
 
 /** The shown renderer frame. */

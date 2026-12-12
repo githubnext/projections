@@ -103,6 +103,19 @@ pub(super) fn tarball_name(version: &str) -> String {
     format!("{}-{version}.tgz", RENDERER_PACKAGE.trim_start_matches('@').replace('/', "-"))
 }
 
+/// The tarball of `@githubnext/projections-sdk` for a build reporting `version` in the pack directory `directory`: the
+/// one packed with that version itself when there is one (a development build's `<next>-dev.<commit>`, which gives each
+/// build's tarball a name of its own, so a lockfile written against an earlier build's can't meet different contents
+/// under the same name), else the one `npm pack` names for the package's own version.
+pub(super) fn directory_tarball(directory: &Path, version: &str) -> PathBuf {
+    let own = directory.join(tarball_name(version));
+    if own.is_file() {
+        own
+    } else {
+        directory.join(tarball_name(VERSION))
+    }
+}
+
 /// The URL of `@githubnext/projections-sdk`'s tarball attached to the release of
 /// `version`: what a renderer's `package.json` depends on.
 pub fn release_tarball(version: &str) -> String {
@@ -216,12 +229,12 @@ pub(super) fn renderer_manifest(
     let directory = projections_extractor_sdk::canonical(Path::new(&directory))
         .with_context(|| format!("{RENDERER_PACKAGES_VARIABLE} must name a directory holding an npm pack tarball"))?;
     let mut manifest: Value = serde_json::from_str(template)?;
-    let file = tarball_name(VERSION);
-    let tarball = directory.join(&file);
+    let tarball = directory_tarball(&directory, crate::VERSION);
     ensure!(
         tarball.is_file(),
-        "{} has no {file}; create it with npm pack --workspace packages/sdk",
-        directory.display()
+        "{} has no {}; create it with npm pack --workspace packages/sdk",
+        directory.display(),
+        tarball_name(VERSION)
     );
     let (specifier, vendor) = local_tarball(root, package, &tarball);
     manifest["dependencies"][RENDERER_PACKAGE] = json!(specifier);

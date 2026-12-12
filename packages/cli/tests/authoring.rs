@@ -305,6 +305,45 @@ fn init_adds_a_custom_renderer_and_comparator_to_an_existing_projection() {
     assert!(compared.contains("Added entity docs [directory:docs]"), "{compared}");
 }
 
+/// A development build scaffolds a renderer on the SDK tarball packed with its own version when the pack directory has
+/// one, as the rolling main build ships it, rather than the one named for the package's version, whose contents change
+/// from build to build under the same name.
+#[test]
+fn a_development_build_scaffolds_on_the_sdk_packed_with_its_own_version() {
+    let repo = repository(Some("package.json"));
+    let root = repo.path();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    let reported = succeed(cli(root, &["--version"]));
+    let own = reported.split_whitespace().last().unwrap().to_owned();
+    let packs = tempfile::tempdir().unwrap();
+    let file = |version: &str| format!("githubnext-projections-sdk-{version}.tgz");
+    fs::write(packs.path().join(file(env!("CARGO_PKG_VERSION"))), b"package version").unwrap();
+    fs::write(packs.path().join(file(&own)), b"own version").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args([
+            "init",
+            "flags",
+            "--extractor",
+            "workspace-dependencies",
+            "--renderer",
+            "custom",
+            "--no-skill",
+        ])
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("PROJECTIONS_RENDERER_PACKAGES", packs.path())
+        .output()
+        .unwrap();
+    succeed(output);
+    let manifest = read(root, ".github/projections/flags/renderer/package.json");
+    assert_eq!(
+        manifest["dependencies"]["@githubnext/projections-sdk"],
+        json!(format!("file:vendor/{}", file(&own)))
+    );
+    let copy = root.join(".github/projections/flags/renderer/vendor").join(file(&own));
+    assert_eq!(fs::read(copy).unwrap(), b"own version");
+}
+
 #[test]
 fn a_renderer_scaffolded_from_a_pack_directory_installs_from_any_clone() {
     let repo = repository(Some("package.json"));

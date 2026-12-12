@@ -4,7 +4,7 @@
 //! development build's checkout pack, in that order.
 
 use super::VERSION;
-use super::package::{CHECKOUT_TARBALL, RENDERER_PACKAGES_VARIABLE, VENDOR_DIRECTORY, release_tarball, source_checkout, tarball_name};
+use super::package::{CHECKOUT_TARBALL, RENDERER_PACKAGES_VARIABLE, VENDOR_DIRECTORY, directory_tarball, release_tarball, source_checkout};
 use crate::check::shell_word;
 use std::path::{Path, PathBuf};
 
@@ -38,14 +38,13 @@ pub enum MatchingSdk {
 /// `init`; then a tarball shipped beside the executable; then a release's URL, which only a release has; then the
 /// checkout's pack.
 pub fn matching_sdk(version: &str, variable: Option<&Path>, executable_directory: Option<&Path>, checkout: Option<&Path>) -> MatchingSdk {
-    let file = tarball_name(VERSION);
     if let Some(directory) = variable {
         return MatchingSdk::Local {
-            tarball: directory.join(file),
+            tarball: directory_tarball(directory, version),
             found: LocalSdk::Variable,
         };
     }
-    let shipped = executable_directory.map(|directory| directory.join(SHIPPED_PACKAGES).join(&file));
+    let shipped = executable_directory.map(|directory| directory_tarball(&directory.join(SHIPPED_PACKAGES), version));
     if let Some(tarball) = shipped.filter(|tarball| tarball.is_file()) {
         return MatchingSdk::Local {
             tarball,

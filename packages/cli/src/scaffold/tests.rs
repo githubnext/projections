@@ -376,6 +376,33 @@ fn a_development_build_outside_its_checkout_has_no_sdk_to_give_a_renderer() {
     );
 }
 
+/// A pack directory's tarball for a development build is the one packed with the build's own version when there is
+/// one, so each build's SDK has a name of its own and a lockfile written against an earlier build's can't fail its
+/// integrity check; else the one `npm pack` names for the package's version. As init finds it, so do doctor and check.
+#[test]
+fn a_development_build_prefers_the_tarball_packed_with_its_own_version() {
+    let development = "0.4.1-dev.95b0822";
+    let packs = tempfile::tempdir().unwrap();
+    let released = packs.path().join(format!("githubnext-projections-sdk-{VERSION}.tgz"));
+    let own = packs.path().join(format!("githubnext-projections-sdk-{development}.tgz"));
+    fs::write(&released, b"packed").unwrap();
+    assert_eq!(package::directory_tarball(packs.path(), development), released);
+    fs::write(&own, b"packed").unwrap();
+    assert_eq!(package::directory_tarball(packs.path(), development), own);
+    assert_eq!(package::directory_tarball(packs.path(), VERSION), released);
+    let executable = tempfile::tempdir().unwrap();
+    let shipped = executable.path().join(SHIPPED_PACKAGES);
+    fs::create_dir(&shipped).unwrap();
+    fs::rename(&own, shipped.join(format!("githubnext-projections-sdk-{development}.tgz"))).unwrap();
+    assert_eq!(
+        matching_sdk(development, None, Some(executable.path()), None),
+        MatchingSdk::Local {
+            tarball: shipped.join(format!("githubnext-projections-sdk-{development}.tgz")),
+            found: LocalSdk::Shipped,
+        }
+    );
+}
+
 #[test]
 fn a_renderer_on_another_sdk_is_told_the_matching_tarball_this_machine_has() {
     let file = format!("githubnext-projections-sdk-{VERSION}.tgz");

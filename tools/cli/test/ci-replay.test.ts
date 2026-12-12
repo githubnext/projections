@@ -40,7 +40,7 @@ test('the planner archived at a ref loads, with what its modules import from out
   const checkout = checkoutPlanner(root, 'HEAD')
   try {
     const planner = await loadPlanner(root, join(checkout.directory, 'tools/cli/src/lib'), checkout.directory)
-    assert.ok(planner.rules)
+    assert.equal(typeof planner.plan, 'function')
   } finally {
     checkout.remove()
   }

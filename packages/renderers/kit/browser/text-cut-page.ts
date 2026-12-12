@@ -217,7 +217,7 @@ globalThis.showLongWordChange = (width, kind = 'value') => {
     value: {before, after},
     list: {before: [before], after: [after]},
     members: {members: {removed: [before], added: [after]}},
-    'shared-endings': {members: {removed: [`a${before}`, `b${before}`], added: [`a${after}`, `b${after}`]}},
+    'shared-endings': {members: {removed: [`namea${before}`, `nameb${before}`], added: [`namea${after}`, `nameb${after}`]}},
   }[kind]
   flushSync(() => {
     root.render(

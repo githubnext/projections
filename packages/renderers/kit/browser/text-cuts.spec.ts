@@ -221,11 +221,12 @@ test('members a long word changed in, whose ends read alike, keep the start that
   for (const width of [1280, 390]) {
     await target.evaluate(shown => globalThis.showLongWordChange(shown, 'shared-endings'), width)
     const shown = await target.evaluate(() => globalThis.visiblePills())
+    // Their start up to where they differ (`namea`, `nameb`), and their own ends, all drawn.
     expect(shown, `${width}px`).toEqual([
-      expect.stringMatching(/^a.*1…?$/u),
-      expect.stringMatching(/^b.*1…?$/u),
-      expect.stringMatching(/^a.*2…?$/u),
-      expect.stringMatching(/^b.*2…?$/u),
+      expect.stringMatching(/^namea.*1$/u),
+      expect.stringMatching(/^nameb.*1$/u),
+      expect.stringMatching(/^namea.*2$/u),
+      expect.stringMatching(/^nameb.*2$/u),
     ])
   }
 })

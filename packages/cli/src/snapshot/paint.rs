@@ -71,7 +71,7 @@ const SETTLING: &str = "__projectionsSettling";
 
 /// The renderers' frames on the page whose session is `session`, each a DevTools target: the out-of-process frames in
 /// the page's browser context.
-fn frames(browser: &mut Browser, session: &str, deadline: Instant) -> Result<Vec<String>> {
+pub(super) fn frames(browser: &mut Browser, session: &str, deadline: Instant) -> Result<Vec<String>> {
     let page = browser.call("Target.getTargetInfo", json!({}), Some(session), deadline)?;
     let context = page["targetInfo"]["browserContextId"]
         .as_str()
@@ -199,6 +199,10 @@ mod tests {
     /// How many levels a channel differs from the background for a pixel to count as drawn.
     const DRAWN: u8 = 24;
 
+    /// Plain white, `#fff`: what Chrome shows for a frame that has no picture to show. It is within `DRAWN` of the
+    /// background, so a row of it is never drawn; it is told from the background by which of the two it is nearer.
+    const WHITE: [u8; 3] = [0xff, 0xff, 0xff];
+
     /// The share of rows a capture that shows the sheet draws in, at least.
     const MOST: f64 = 0.5;
 
@@ -211,6 +215,9 @@ mod tests {
 
     /// How late the frame that draws late runs its next animation frame, ms: past `FIRST_FRAME_WAIT`.
     const LATE: u64 = 3_000;
+
+    /// How long the capture a second later (`Settled::later`) may take.
+    const LATER_CAPTURE: Duration = Duration::from_secs(10);
 
     /// What the page's frames do (see `page`).
     #[derive(Clone, Copy, PartialEq, Eq)]
@@ -292,33 +299,88 @@ mod tests {
         format!("data:text/html;base64,{}", browser::base64_encode(page.as_bytes()))
     }
 
-    /// The share of the capture's rows, a twentieth in from its top and bottom, that draw a card: about nine in ten
-    /// once the frame shows its sheet, none while it shows the empty frame.
-    fn drawn_rows(png: &[u8]) -> f64 {
-        let mut decoder = png::Decoder::new(png);
-        decoder.set_transformations(png::Transformations::EXPAND);
-        let mut reader = decoder.read_info().unwrap();
-        let mut buffer = vec![0; reader.output_buffer_size()];
-        let frame = reader.next_frame(&mut buffer).unwrap();
-        let (width, height, channels) = (frame.width as usize, frame.height as usize, frame.color_type.samples());
-        let rows = height / 20..height - height / 20;
-        let count = rows.len();
-        let drawn = rows
-            .filter(|y| {
-                (0..width).any(|x| {
-                    let at = (y * width + x) * channels;
-                    buffer[at..at + 3].iter().zip(BACKGROUND).any(|(a, b)| a.abs_diff(b) > DRAWN)
-                })
-            })
-            .count();
-        drawn as f64 / count as f64
+    /// What a capture's rows, a twentieth in from its top and bottom, show, as shares of them: those that draw a card
+    /// (about nine in ten once the frame shows its sheet), and of the rest those mostly the frame's background (the
+    /// empty frame) and those mostly plain white (a frame with no picture at all). A capture that draws no card says
+    /// which of the two it showed.
+    #[derive(Clone, Copy, Debug, Default)]
+    struct Rows {
+        drawn: f64,
+        background: f64,
+        white: f64,
     }
 
-    /// Opens the page (`page`), waits for its frame to say it painted, throttles its renderer (the sheet's), settles the page
-    /// once and captures it: the share of the capture's rows that draw a card, and, with frames `offscreen`, how long
-    /// settling it again took. `None` without a
-    /// browser, which fails in CI.
-    fn settled(kind: Kind) -> Option<(f64, Duration)> {
+    impl Rows {
+        fn read(png: &[u8]) -> Self {
+            let mut decoder = png::Decoder::new(png);
+            decoder.set_transformations(png::Transformations::EXPAND);
+            let mut reader = decoder.read_info().unwrap();
+            let mut buffer = vec![0; reader.output_buffer_size()];
+            let frame = reader.next_frame(&mut buffer).unwrap();
+            let (width, height, channels) = (frame.width as usize, frame.height as usize, frame.color_type.samples());
+            assert!(channels >= 3, "a capture is RGB or RGBA, not {:?}", frame.color_type);
+            let distance = |pixel: &[u8], to: [u8; 3]| pixel.iter().zip(to).map(|(a, b)| u32::from(a.abs_diff(b))).sum::<u32>();
+            let rows = height / 20..height - height / 20;
+            let share = 1.0 / rows.len() as f64;
+            let mut found = Self::default();
+            for y in rows {
+                let pixels = (0..width).map(|x| &buffer[(y * width + x) * channels..][..3]);
+                if pixels
+                    .clone()
+                    .any(|pixel| pixel.iter().zip(BACKGROUND).any(|(a, b)| a.abs_diff(b) > DRAWN))
+                {
+                    found.drawn += share;
+                } else if pixels.filter(|pixel| distance(pixel, WHITE) < distance(pixel, BACKGROUND)).count() * 2 > width {
+                    found.white += share;
+                } else {
+                    found.background += share;
+                }
+            }
+            found
+        }
+    }
+
+    impl std::fmt::Display for Rows {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(
+                f,
+                "{:.0}% of its rows draw a card, {:.0}% are the frame's background and {:.0}% plain white",
+                self.drawn * 100.0,
+                self.background * 100.0,
+                self.white * 100.0
+            )
+        }
+    }
+
+    /// What `settled` found: the capture's rows, how long its one settle took, the rows of a capture a second later
+    /// when the first drew too little (said in a failure, never asserted; why not, if it couldn't be taken), and, with
+    /// frames off the viewport, how long settling again took.
+    struct Settled {
+        rows: Rows,
+        settling: Duration,
+        later: Option<Result<Rows, String>>,
+        again: Option<Duration>,
+    }
+
+    impl Settled {
+        /// Whether the capture shows the sheet; else, in words, what it and the capture a second later showed.
+        fn shows_the_sheet(&self) -> Result<(), String> {
+            if self.rows.drawn > MOST {
+                return Ok(());
+            }
+            let later = match &self.later {
+                None => String::new(),
+                Some(Ok(later)) => format!("; a capture a second later: {later}"),
+                Some(Err(error)) => format!("; a capture a second later failed: {error}"),
+            };
+            Err(format!("the capture settled in {:?}: {}{later}", self.settling, self.rows))
+        }
+    }
+
+    /// Opens the page (`page`), waits for its frame to say it painted, throttles its renderer (the sheet's), settles the
+    /// page once and captures it: what the capture's rows show, and, with frames `offscreen`, how long settling it again
+    /// took (see `Settled`). `None` without a browser, which fails in CI.
+    fn settled(kind: Kind) -> Option<Settled> {
         let offscreen = kind == Kind::Offscreen;
         let executable = match browser::find(None) {
             Ok(executable) => executable,
@@ -388,46 +450,64 @@ mod tests {
                 .unwrap();
         }
         // One settle, as a capture takes, then the capture.
+        let started = Instant::now();
         settle(&mut browser, &session, deadline).unwrap();
-        let shot = browser
-            .call(
+        let settling = started.elapsed();
+        let mut capture = |deadline: Instant| -> anyhow::Result<Rows> {
+            let shot = browser.call(
                 "Page.captureScreenshot",
                 json!({"format": "png", "fromSurface": true}),
                 Some(&session),
                 deadline,
-            )
-            .unwrap();
-        let png = browser::base64_decode(shot["data"].as_str().unwrap()).unwrap();
+            )?;
+            let data = shot["data"].as_str().context("The capture has no data")?;
+            Ok(Rows::read(&browser::base64_decode(data)?))
+        };
+        let rows = capture(deadline).unwrap();
+        // Only to say in a failure whether the frame showed its sheet once given longer: with a deadline of its own, as
+        // the first settle may have spent most of the test's, and failing only into the message.
+        let later = (kind != Kind::Offscreen && rows.drawn <= MOST).then(|| {
+            thread::sleep(Duration::from_secs(1));
+            capture(Instant::now() + LATER_CAPTURE).map_err(|error| format!("{error:#}"))
+        });
         // Settled again, once the frame on the viewport shows its sheet: what settling waits for the frames off it, which
         // a slow machine's rasterizing doesn't add to.
-        let started = Instant::now();
-        if offscreen {
+        let again = offscreen.then(|| {
+            let started = Instant::now();
             settle(&mut browser, &session, deadline).unwrap();
-        }
-        let elapsed = started.elapsed();
+            started.elapsed()
+        });
         let _ = pool.give(browser, page_session);
-        Some((drawn_rows(&png), elapsed))
+        Some(Settled {
+            rows,
+            settling,
+            later,
+            again,
+        })
     }
 
     /// Once settled, a capture shows what a large out-of-process frame painted, though its renderer runs slowly: taken
     /// as the frame acknowledged painting, it showed the empty frame that Chrome kept showing while it rasterized.
     #[test]
     fn a_settled_capture_shows_what_a_large_frame_painted() {
-        let Some((share, _)) = settled(Kind::Sheet) else {
+        let Some(settled) = settled(Kind::Sheet) else {
             return;
         };
-        assert!(share > MOST, "only {:.0}% of the capture's rows draw a card", share * 100.0);
+        if let Err(error) = settled.shows_the_sheet() {
+            panic!("{error}");
+        }
     }
 
     /// Frames off the page's viewport, which Chrome doesn't animate, aren't waited for, and are given up on together:
     /// settling the page takes about one `FIRST_FRAME_WAIT`, not one each nor the capture's deadline.
     #[test]
     fn settling_passes_over_a_frame_off_the_viewport() {
-        let Some((_, elapsed)) = settled(Kind::Offscreen) else {
+        let Some(settled) = settled(Kind::Offscreen) else {
             return;
         };
+        let again = settled.again.expect("frames off the viewport are settled again");
         // About one `FIRST_FRAME_WAIT` (four, one after another, are 8 s), with room for a slow runner.
-        assert!(elapsed < 3 * FIRST_FRAME_WAIT, "settled again in {elapsed:?}");
+        assert!(again < 3 * FIRST_FRAME_WAIT, "settled again in {again:?}");
     }
 
     /// A frame on the viewport that runs no animation frame for longer than `FIRST_FRAME_WAIT`, as one still
@@ -435,10 +515,48 @@ mod tests {
     /// it was captured empty (F-f02791b179ab, a dependency-injection comparison's image blank but for its footer).
     #[test]
     fn a_frame_on_the_viewport_is_waited_for_however_late_it_draws() {
-        let Some((share, _)) = settled(Kind::Late) else {
+        let Some(settled) = settled(Kind::Late) else {
             return;
         };
-        assert!(share > MOST, "only {:.0}% of the capture's rows draw a card", share * 100.0);
+        if let Err(error) = settled.shows_the_sheet() {
+            panic!("{error}");
+        }
+    }
+
+    /// A capture's rows are told apart: a card's stroke draws, and a row without one is the frame's background or plain
+    /// white by which it is nearer, though white is within `DRAWN` of the background.
+    #[test]
+    fn a_capture_tells_drawn_rows_from_the_background_and_from_white() {
+        // A 20 by 40 capture filled with `fill`, with a card's green stroke across its first `stroked` rows.
+        let png = |fill: [u8; 3], stroked: usize| {
+            let (width, height) = (20, 40);
+            let mut pixels = Vec::with_capacity(width * height * 3);
+            for y in 0..height {
+                for x in 0..width {
+                    pixels.extend(if y < stroked && x == 5 { [0x1a, 0x7f, 0x37] } else { fill });
+                }
+            }
+            let mut out = Vec::new();
+            let mut encoder = png::Encoder::new(&mut out, width as u32, height as u32);
+            encoder.set_color(png::ColorType::Rgb);
+            encoder.write_header().unwrap().write_image_data(&pixels).unwrap();
+            out
+        };
+        let shares = |rows: Rows| {
+            (
+                (rows.drawn * 100.0).round(),
+                (rows.background * 100.0).round(),
+                (rows.white * 100.0).round(),
+            )
+        };
+        assert_eq!(shares(Rows::read(&png(BACKGROUND, 0))), (0.0, 100.0, 0.0));
+        assert_eq!(shares(Rows::read(&png(WHITE, 0))), (0.0, 0.0, 100.0));
+        // The capture's rows are those a twentieth in from its top and bottom: 2 to 37, of which the stroke crosses 2 to 19.
+        assert_eq!(shares(Rows::read(&png(WHITE, 20))), (50.0, 0.0, 50.0));
+        assert_eq!(
+            Rows::read(&png(WHITE, 0)).to_string(),
+            "0% of its rows draw a card, 0% are the frame's background and 100% plain white"
+        );
     }
 
     /// A frame shows on the viewport only where it overlaps it with width and height: one collapsed to no height, or

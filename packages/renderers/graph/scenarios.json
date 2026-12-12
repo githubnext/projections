@@ -26,6 +26,14 @@
       }
     },
     {
+      "id": "endpoint-access",
+      "title": "Endpoints change style, and keep what they touch",
+      "description": "Three item endpoints move from controllers to minimal APIs; nothing they reach changes. No changed link connects them, so in the Changes scope each keeps its unchanged repository and specification links (the connection rule), and the aggregate and specifications they reach, drawn neutral as context; the brands endpoint, the basket service and the Basket aggregate are left out.",
+      "renderer": "graph",
+      "before": "fixtures/endpoint-access-before.json",
+      "after": "fixtures/endpoint-access-after.json"
+    },
+    {
       "id": "module-version-pin",
       "title": "A version pin changed on a relationship",
       "description": "Five modules whose requirements pin versions: checkout moves its pin on ledger-client from 2.3.1 to 2.4.0, and nothing else changes. The modified relationship's old and new pin show on the card it points to.",
@@ -528,6 +536,13 @@
           }
         ]
       }
+    },
+    {
+      "id": "scheduled-tasks",
+      "title": "Scheduled tasks",
+      "description": "A media server's scheduled tasks under the triggers that start them, named in sentences: a name longer than the widest card wraps between its words onto up to three lines, and the card grows to hold it; one longer still is cut in its middle, keeping its end.",
+      "renderer": "graph",
+      "extraction": "fixtures/scheduled-tasks.json"
     },
     {
       "id": "feature-flags",
@@ -1860,6 +1875,22 @@
       "after": "fixtures/aspire-after.json"
     },
     {
+      "renderer": "architecture",
+      "id": "go-request-flows",
+      "title": "Go request flows: orders charge through payments",
+      "description": "What go-request-flows reads from a synthetic Go shop, net/http in front of a chi API: each route's handler and middleware inside the API package, the functions they call in the store, cache and weather client packages, and the PostgreSQL, Redis and weather API they read, write or call. A new route reads an order, and the order handler now calls a payments client that calls the payment provider: the changes are those direct relationships, not a path per route.",
+      "before": "fixtures/go-request-flows-before.json",
+      "after": "fixtures/go-request-flows-after.json"
+    },
+    {
+      "renderer": "architecture",
+      "id": "aspire-branches",
+      "title": "Aspire: a template's #if branch is deleted",
+      "description": "What aspire-app-model reads from a template's AppHost whose #if, #elif and #else chain picks its database, when the PostgreSQL branch is deleted. Each branch's resources are named by the branch's own test, so only the deleted branch's database and server are removed; the SQL Server and SQLite branches keep their names and are modified, because their full conditions changed, and every conditional card says when it applies.",
+      "before": "fixtures/aspire-branches-before.json",
+      "after": "fixtures/aspire-branches-after.json"
+    },
+    {
       "renderer": "infrastructure",
       "id": "terraform-database-replacement",
       "title": "Terraform: the database is replaced",
@@ -1905,6 +1936,14 @@
       "renderer": "dependencies",
       "before": "fixtures/npm-workspace-v2.json",
       "after": "fixtures/npm-workspace-v3.json"
+    },
+    {
+      "id": "npm-workspace-member-version",
+      "title": "A workspace member's own version",
+      "description": "@shop/api moves from 1.5.0 to 1.6.0 and nothing it depends on changes. In the Changes scope no changed link connects it, so its three unchanged dependencies are drawn as one group card, counted as the graph names them: two packages and a workspace.",
+      "renderer": "dependencies",
+      "before": "fixtures/npm-workspace-v2.json",
+      "after": "fixtures/npm-workspace-api-version.json"
     },
     {
       "id": "npm-express-5",

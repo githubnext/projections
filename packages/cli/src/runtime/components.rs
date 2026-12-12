@@ -10,14 +10,6 @@ use super::{
 };
 use crate::artifact;
 
-/// A custom renderer bundle's files: names relative to the bundle and bytes.
-type RendererBundle = Vec<(String, Vec<u8>)>;
-
-pub(super) fn sorted(mut bundle: RendererBundle) -> RendererBundle {
-    bundle.sort();
-    bundle
-}
-
 impl Runner {
     /// The comparator file of a definition's custom comparator (relative to its
     /// project), read from its revision.
@@ -107,93 +99,12 @@ impl Runner {
         Ok(json!({"rules": artifact::base64(&bytes), "digest": rules.digest()}))
     }
 
-    /// The files of a definition's custom renderer bundle at its revision:
-    /// exactly a self-contained `index.html` and its `renderer.json`.
-    fn renderer_bundle(&self, definition: &Value, program: &Revision) -> Result<Vec<(String, Vec<u8>)>> {
-        let Some(bundle) = crate::project::renderer_bundle(definition)? else {
-            return Ok(Vec::new());
-        };
-        let prefix = format!("{bundle}/");
-        let mut files = Vec::new();
-        for name in program.files.iter().filter(|name| name.starts_with(&prefix)) {
-            let relative = &name[prefix.len()..];
-            // The renderer SDK's build writes the bundle's license notices beside
-            // it; they are part of the source tree, not of what hosts serve.
-            if relative == "THIRD_PARTY_NOTICES.txt" {
-                continue;
-            }
-            ensure!(
-                RENDERER_FILES.contains(&relative),
-                "Renderer bundle {bundle} must contain only index.html and renderer.json (and THIRD_PARTY_NOTICES.txt), not {relative}"
-            );
-            ensure!(
-                program.is_regular(name),
-                "Renderer bundle {bundle} must contain only regular files: {name}"
-            );
-            files.push((relative.to_owned(), self.read_file(program, name, MAX_RENDERER_BYTES)?));
-        }
-        for required in RENDERER_FILES {
-            ensure!(
-                files.iter().any(|(name, _)| name == required),
-                "Renderer bundle {bundle} in {} must contain {required}",
-                program.repository["ref"]
-            );
-        }
-        Ok(files)
-    }
-
-    /// The custom renderer bundle `id` declares at `reference`, or `None` when
-    /// the revision doesn't define the projection or uses a built-in renderer.
-    fn renderer_bundle_at(&self, id: &str, reference: &str) -> Result<Option<RendererBundle>> {
-        let definitions = self.capture_paths(reference, Some(&definition_paths()))?;
-        let Ok(definition) = self.definition(&definitions, id) else {
-            return Ok(None);
-        };
-        let Some(bundle) = crate::project::renderer_bundle(&definition)? else {
-            return Ok(None);
-        };
-        let revision = self.capture_paths(reference, Some(&[bundle]))?;
-        Ok(Some(sorted(self.renderer_bundle(&definition, &revision)?)))
-    }
-
-    /// Whether the custom renderer `definition` declares at `reference` needs
-    /// explicit trust. A custom renderer bundle is repository code, so, like an
-    /// extractor that runs repository code, it runs only with `--trust`. The one
-    /// exception is a bundle byte-identical to the one the same projection
-    /// declares at the merge base of the revision (`HEAD` for the working tree)
-    /// with the repository's default branch, `refs/remotes/origin/HEAD`: that
-    /// renderer is what the repository's maintainers merged, and what it is
-    /// given is derived from that same repository. Without a default branch to
-    /// compare with, every custom renderer needs trust.
-    pub fn renderer_requires_trust(&self, definition: &Value, reference: &str) -> Result<bool> {
-        if definition["renderer"]["bundle"].as_str().is_none() {
-            return Ok(false);
-        }
-        let id = definition["id"].as_str().context("Missing projection ID")?;
-        let root = self.repository_root()?;
-        let Some(base) = self.default_branch_merge_base(&root, reference) else {
-            return Ok(true);
-        };
-        let bundle = if reference == "working-tree" {
-            self.renderer_bundle_at(id, "working-tree")
-        } else {
-            self.resolve(&root, reference)
-                .and_then(|commit| self.renderer_bundle_at(id, &commit))
-        };
-        let Some(bundle) = bundle.ok().flatten() else {
-            return Ok(true);
-        };
-        Ok(self.renderer_bundle_at(id, &base).ok().flatten() != Some(bundle))
-    }
-
-    /// The merge base of `reference` (`HEAD` for the working tree) with the
-    /// default branch `refs/remotes/origin/HEAD` names, when both exist.
-    fn default_branch_merge_base(&self, root: &std::path::Path, reference: &str) -> Option<String> {
-        let default = self.resolve(root, "refs/remotes/origin/HEAD").ok()?;
-        let commit = self
-            .resolve(root, if reference == "working-tree" { "HEAD" } else { reference })
-            .ok()?;
-        self.git_text(root, &["merge-base", &commit, &default]).ok()
+    /// Whether `definition`'s renderer needs explicit trust. A custom renderer
+    /// bundle is repository code, so, like an extractor that runs repository
+    /// code, it runs only with `--trust`, whichever revision supplies it. This
+    /// reads only the definition: deciding it runs no Git.
+    pub fn renderer_requires_trust(definition: &Value) -> bool {
+        definition["renderer"]["bundle"].as_str().is_some()
     }
 
     /// One file of a projection's custom renderer bundle, from the definition

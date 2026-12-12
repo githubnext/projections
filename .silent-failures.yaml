@@ -42,17 +42,11 @@ allow:
     count: 1
     reason: Polls a tab page until extraction finishes, retrying failed responses until the deadline.
   - path: packages/integrations/vscode/src/panels/projection-tab/facts.ts
+    count: 2
+    reason: Optional tab facts (page view, definition file); a hidden tab omits them and keeps the last reported values.
+  - path: packages/integrations/vscode/src/cli-facts.ts
     count: 3
-    reason: Optional tab facts (page view, side descriptions, definition file); a hidden tab or a ref git can't describe omits them and keeps the last reported values.
-  - path: packages/integrations/vscode/src/pulls.ts
-    count: 1
-    reason: Queries gh for the branch's pull request; missing gh, auth, or PR means nothing to link.
-  - path: packages/integrations/vscode/src/refs.ts
-    count: 5
-    reason: Optional git facts (working tree, changed files and counts, checkout location, edit hashes); outside a repo or without git, views omit them and fall back to non-repo behavior.
-  - path: packages/integrations/vscode/src/scope.ts
-    count: 1
-    reason: Hashes scope files for staleness; an unreadable file produces no digest, so the tab cannot mark its result current.
+    reason: Optional facts the CLI gives (changed files, a scope's identity, a pair's commits); when it can't say (outside a repository, an unknown ref), the tab counts no files, can't mark its result current by scope, or names no commit.
   - path: packages/integrations/vscode/src/viewing/recent-commits.ts
     count: 1
     reason: Fetches a sweep thumbnail; on failure, the cell renders without an image.

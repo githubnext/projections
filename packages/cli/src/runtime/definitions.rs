@@ -166,7 +166,7 @@ impl Runner {
                 let mut item = json!({"id": definition["id"],
                     "title": definition.get("title").unwrap_or(&definition["id"]),
                     "renderer": definition["renderer"]});
-                for (key, value) in self.policy(&definition, reference)?.as_object().context("Invalid policy")? {
+                for (key, value) in Self::policy(&definition).as_object().context("Invalid policy")? {
                     item[key] = value.clone();
                 }
                 item["definition"] = definition;
@@ -270,14 +270,16 @@ impl Runner {
         Ok(format!("sha256:{:x}", hasher.finalize()))
     }
 
-    /// What using a definition at `reference` requires, shared by `list` and
-    /// the Inspector: `requiresTrust` when its extractor runs repository code,
-    /// `rendererRequiresTrust` when its custom renderer needs explicit trust.
-    pub fn policy(&self, definition: &Value, reference: &str) -> Result<Value> {
-        Ok(json!({
+    /// What using a definition requires, shared by `list` and the Inspector:
+    /// `requiresTrust` when its extractor runs repository code,
+    /// `rendererRequiresTrust` when it has a custom renderer, which is
+    /// repository code too. Both read only the definition, so listing runs no
+    /// Git per definition.
+    pub fn policy(definition: &Value) -> Value {
+        json!({
             "requiresTrust": extractors::requires_trust(definition),
-            "rendererRequiresTrust": self.renderer_requires_trust(definition, reference)?,
-        }))
+            "rendererRequiresTrust": Self::renderer_requires_trust(definition),
+        })
     }
 }
 

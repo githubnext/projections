@@ -52,7 +52,7 @@ export function renderSection(fragments: readonly Fragment[], release?: string):
 function versionSections(lines: readonly string[]): {version: string; start: number; end: number}[] {
   const starts = lines.flatMap((line, index) => (line.startsWith('## ') ? [index] : []))
   return starts.map((start, position) => ({
-    version: (lines[start] ?? '').slice(3).trim().replace(/^v/u, ''),
+    version: (lines[start] ?? '').slice('## '.length).trim().replace(/^v/u, ''),
     start,
     end: starts[position + 1] ?? lines.length,
   }))

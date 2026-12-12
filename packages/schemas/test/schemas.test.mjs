@@ -7,13 +7,18 @@ import {schemaUrl} from '../dist/index.js'
 // Extractor argv intentionally has an executable prefix and an open argument tail.
 const ajv = new Ajv2020({allErrors: true, strictTuples: false})
 const directory = new URL('../schemas/', import.meta.url)
-const names = readdirSync(directory, {recursive: true})
+// Every published document: `<name>/v<major>.json`, as `{name, version}`.
+const published = readdirSync(directory, {recursive: true})
   .map(path => path.replaceAll('\\', '/'))
-  .filter(path => path.endsWith('/v0.json'))
-  .map(path => path.slice(0, -'/v0.json'.length))
-for (const name of names) ajv.addSchema(JSON.parse(readFileSync(new URL(`${name}/v0.json`, directory), 'utf8')))
-const id = name => schemaUrl(name)
-const validate = (name, value) => ajv.getSchema(id(name))(value)
+  .flatMap(path => {
+    const match = /^(.+)\/v(\d+)\.json$/u.exec(path)
+    return match ? [{name: match[1], version: Number(match[2])}] : []
+  })
+const names = [...new Set(published.map(({name}) => name))]
+const schemaFile = ({name, version}) => new URL(`${name}/v${version}.json`, directory)
+for (const entry of published) ajv.addSchema(JSON.parse(readFileSync(schemaFile(entry), 'utf8')))
+const id = (name, version = 0) => schemaUrl(name, version)
+const validate = (name, value, version = 0) => ajv.getSchema(id(name, version))(value)
 const extraction = {protocolVersion: 0, schema: 'graph/v0', entities: [], relationships: []}
 const definition = {id: 'services', renderer: 'graph', extractor: {command: ['python3', 'extract.py']}}
 const revision = {kind: 'commit', ref: 'a'.repeat(40), commit: 'a'.repeat(40), dirty: false}
@@ -86,18 +91,25 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     'vocabularies/runtime-policy',
     'vocabularies/scenarios',
   ])
+  // Every name has version 0; only the artifact manifest has a later major.
+  assert.deepEqual(
+    published.filter(({version}) => version > 0),
+    [{name: 'artifact', version: 1}],
+  )
   // Unknown keywords and formats are errors; artifact verification also enforces strict types.
   const strict = new Ajv2020({strict: true, strictTuples: false, strictTypes: false, strictRequired: false})
-  for (const name of names) strict.addSchema(JSON.parse(readFileSync(new URL(`${name}/v0.json`, directory), 'utf8')))
-  new Ajv2020({strict: true, strictTuples: false}).compile(JSON.parse(readFileSync(new URL('artifact/v0.json', directory), 'utf8')))
-  for (const name of names) {
-    const schema = strict.getSchema(id(name)).schema
+  for (const entry of published) strict.addSchema(JSON.parse(readFileSync(schemaFile(entry), 'utf8')))
+  const artifacts = new Ajv2020({strict: true, strictTuples: false})
+  for (const version of [0, 1]) artifacts.addSchema(JSON.parse(readFileSync(schemaFile({name: 'artifact', version}), 'utf8')))
+  for (const version of [0, 1]) artifacts.getSchema(id('artifact', version))
+  for (const entry of published) {
+    const schema = strict.getSchema(id(entry.name, entry.version)).schema
     assert.equal(schema.$schema, 'https://json-schema.org/draft/2020-12/schema')
-    assert.equal(schema.$id, id(name))
+    assert.equal(schema.$id, id(entry.name, entry.version))
     for (const reference of JSON.stringify(schema).matchAll(/"\$ref":"([^"#]*)/gu)) {
       if (reference[1]) {
         assert.ok(
-          names.some(other => id(other) === reference[1]),
+          published.some(other => id(other.name, other.version) === reference[1]),
           reference[1],
         )
       }
@@ -511,6 +523,46 @@ test('artifact manifest binds one run to a PR or push and records every document
   ]) {
     assert.equal(validate('artifact', invalid), false, JSON.stringify(invalid))
   }
+})
+
+test('a version 1 artifact manifest keeps each document role in its own directory, so every ID fits', () => {
+  const manifest = {
+    format: 'projections.artifact',
+    version: 1,
+    protocolVersion: 0,
+    producer: {cli: 'projections 0.0.0'},
+    repository: {provider: 'github', id: 1, owner: 'octo-org', name: 'delivery'},
+    run: {id: 10, attempt: 1},
+    subject: {kind: 'push', ref: 'refs/heads/main', revision: 'a'.repeat(40)},
+    trust: false,
+    projections: [],
+  }
+  const entry = projection => ({
+    id: projection,
+    status: 'extracted',
+    path: `projections/${projection}.json`,
+    sha256: 'c'.repeat(64),
+    verification: {path: `verifications/${projection}.json`, sha256: 'd'.repeat(64), enforcement: 'pass'},
+  })
+  const long = 'x'.repeat(100)
+  assert.equal(validate('artifact', {...manifest, projections: [entry('api'), entry('api.verification'), entry(long)]}, 1), true)
+  // Version 0's layout put the verification beside the extraction, where a 100-character ID's doesn't fit.
+  const beside = {...entry(long), verification: {...entry(long).verification, path: `projections/${long}.verification.json`}}
+  assert.equal(validate('artifact', {...manifest, version: 0, projections: [beside]}), false)
+  for (const invalid of [
+    {...manifest, version: 0},
+    {
+      ...manifest,
+      projections: [{...entry('api'), verification: {...entry('api').verification, path: 'projections/api.verification.json'}}],
+    },
+    {...manifest, projections: [{...entry('api'), path: 'verifications/api.json'}]},
+    {...manifest, projections: [{...entry('api'), path: 'projections/a/b.json'}]},
+    {...manifest, projections: Array.from({length: 61}, (_, index) => entry(`p${index}`))},
+  ]) {
+    assert.equal(validate('artifact', invalid, 1), false, JSON.stringify(invalid))
+  }
+  // A version 1 manifest isn't version 0's.
+  assert.equal(validate('artifact', {...manifest, projections: [entry('api')]}), false)
 })
 
 test('the environment schema accepts prepare steps, a toolchain and a strategy, and rejects unsafe or unknown ones', () => {

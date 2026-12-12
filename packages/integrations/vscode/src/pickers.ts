@@ -2,7 +2,8 @@ import * as vscode from 'vscode'
 import type {Choice} from './choices/model.js'
 import {ProjectionTab} from './panels/projection-tab.js'
 import {refLabel} from './projections/pairs.js'
-import {listPullRequests, pullRequestPair, type PullRequest} from './pulls.js'
+import type {PullRequest} from '@githubnext/projections-schemas/runner'
+import {pullRequestPair, pullRequests} from './cli-facts.js'
 import type {Services} from './services.js'
 import type {Sidebar} from './sidebar.js'
 
@@ -101,8 +102,8 @@ export async function chooseRevision(
 
 /** Pull request…: the open pull requests (this branch's first), then the chosen one's pair, fetched if need be. */
 export async function pickPullRequest(sidebar: Sidebar, folder: vscode.WorkspaceFolder): Promise<Choice | undefined> {
-  const cwd = folder.uri.fsPath
-  const branch = sidebar.model(folder).pairs?.head?.branch
+  const model = sidebar.model(folder)
+  const branch = model.pairs?.head?.branch
   type Item = vscode.QuickPickItem & {pull?: PullRequest}
   const pick = vscode.window.createQuickPick<Item>()
   pick.title = 'Pull request'
@@ -114,23 +115,31 @@ export async function pickPullRequest(sidebar: Sidebar, folder: vscode.Workspace
     description: `${pull.headRefName} → ${pull.baseRefName}${pull.author ? ` · ${pull.author}` : ''}`,
     pull,
   })
-  void listPullRequests(cwd).then(
-    pulls => {
-      const mine = pulls.filter(pull => !!branch && pull.headRefName === branch)
-      const others = pulls.filter(pull => !mine.includes(pull))
-      pick.items = pulls.length
-        ? [
-            ...(mine.length ? [{label: 'This branch', kind: vscode.QuickPickItemKind.Separator}, ...mine.map(entry)] : []),
-            ...(others.length ? [{label: 'Open pull requests', kind: vscode.QuickPickItemKind.Separator}, ...others.map(entry)] : []),
-          ]
-        : [{label: 'No open pull requests'}]
-      pick.busy = false
-    },
-    (error: unknown) => {
-      pick.items = [{label: `$(error) ${error instanceof Error ? error.message : String(error)}`}]
-      pick.busy = false
-    },
-  )
+  // The CLI lists them (asking the GitHub CLI), and says why it can't.
+  void model
+    .runner()
+    .then(runner => pullRequests(runner))
+    .then(listed => {
+      if (!listed.available) throw new Error(listed.reason ?? "Pull requests can't be listed here")
+      return listed.pulls
+    })
+    .then(
+      pulls => {
+        const mine = pulls.filter(pull => !!branch && pull.headRefName === branch)
+        const others = pulls.filter(pull => !mine.includes(pull))
+        pick.items = pulls.length
+          ? [
+              ...(mine.length ? [{label: 'This branch', kind: vscode.QuickPickItemKind.Separator}, ...mine.map(entry)] : []),
+              ...(others.length ? [{label: 'Open pull requests', kind: vscode.QuickPickItemKind.Separator}, ...others.map(entry)] : []),
+            ]
+          : [{label: 'No open pull requests'}]
+        pick.busy = false
+      },
+      (error: unknown) => {
+        pick.items = [{label: `$(error) ${error instanceof Error ? error.message : String(error)}`}]
+        pick.busy = false
+      },
+    )
   pick.show()
   const chosen = await new Promise<Item | undefined>(resolve => {
     pick.onDidAccept(() => resolve(pick.selectedItems[0]))
@@ -141,7 +150,7 @@ export async function pickPullRequest(sidebar: Sidebar, folder: vscode.Workspace
   if (!pull) return undefined
   const pair = await vscode.window.withProgress(
     {location: vscode.ProgressLocation.Notification, title: `Projections: fetching pull request #${pull.number}`},
-    () => pullRequestPair(cwd, pull),
+    async () => pullRequestPair(await model.runner(), pull),
   )
   return {id: `pr:${pull.number}`, pair, title: `#${pull.number} ${pull.title}`}
 }

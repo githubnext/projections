@@ -9,10 +9,11 @@ import test from 'node:test'
 import type {Affected} from '../src/lib/affected.ts'
 import {buildInputs, buildReason, buildState, inputSignature, recordBuild, staleness} from '../src/lib/builds.ts'
 import {gates, type GateContext} from '../src/lib/gates.ts'
-import type {Unit} from '../src/lib/packages.ts'
+import {hasScripts, type Unit} from '../src/lib/packages.ts'
 import {readJson, workspaceRoot} from '../src/lib/repo.ts'
 import {recordSuccess, restoreIfUnchanged, snapshot} from '../src/commands/work/build.ts'
 import {nodeTestPattern, testPlan, testReport} from '../src/commands/work/test.ts'
+import {present} from '../src/lib/guards.ts'
 
 const unit = (path: string, overrides: Partial<Unit> = {}): Unit => ({
   path,
@@ -47,7 +48,21 @@ function workspace(root: string, path: string, times: {src: number; dist?: numbe
   utimesSync(join(root, path, 'dist'), times.dist, times.dist)
 }
 
-const plan = (name: string, context: GateContext) => gates.find(gate => gate.name === name)!.plan(context)
+const plan = (name: string, context: GateContext) =>
+  present(
+    gates.find(gate => gate.name === name),
+    `The ${name} gate`,
+  ).plan(context)
+/** Why a planned gate is skipped; it fails the test when the gate runs. */
+const skipOf = (planned: ReturnType<typeof plan>) => {
+  assert.ok('skip' in planned, `Expected the gate to be skipped: ${JSON.stringify(planned)}`)
+  return planned.skip
+}
+/** The note a planned gate runs with; it fails the test when the gate is skipped or has none. */
+const noteOf = (planned: ReturnType<typeof plan>) => {
+  assert.ok('commands' in planned && planned.note !== undefined, `Expected the gate to run with a note: ${JSON.stringify(planned)}`)
+  return planned.note
+}
 const argvs = (planned: ReturnType<typeof plan>) =>
   'commands' in planned ? planned.commands.map(command => command.argv.join(' ')) : planned
 
@@ -73,7 +88,7 @@ test("the format gate runs CI's format check, whatever changed and however scope
     assert.deepEqual(argvs(plan('format', {root: '.', units, affected: affected(['app'], [], ['ts']), files, fast: true})), ci)
   }
   assert.deepEqual(argvs(plan('format', {root: '.', units})), ci)
-  const scripts = readJson<{scripts: Record<string, string>}>(workspaceRoot, 'package.json')?.scripts ?? {}
+  const scripts = readJson(workspaceRoot, 'package.json', hasScripts)?.scripts ?? {}
   assert.equal(scripts['format:check'], 'oxfmt --check')
   assert.match(scripts['check:no-test'] ?? '', /npm run format:check/u)
 })
@@ -109,11 +124,11 @@ test('--fast typechecks only the changed workspaces, once their dependencies are
   const context = {root, units, affected: affected(['app'], [], ['ts']), fast: true}
   assert.deepEqual(argvs(plan('typecheck', context)), ['npm run typecheck --workspace @fixture/app'])
   workspace(root, 'lib', {src: 300, dist: 200})
-  assert.match((plan('typecheck', context) as {skip: string}).skip, /app \(lib unbuilt, unfinished or out of date\)/u)
+  assert.match(skipOf(plan('typecheck', context)), /app \(lib unbuilt, unfinished or out of date\)/u)
   // One that can be checked still is; the other waits, noted.
   const both = plan('typecheck', {...context, affected: affected(['app', 'lib'], ['other'], ['ts'])})
   assert.deepEqual(argvs(both), ['npm run typecheck --workspace @fixture/lib'])
-  assert.match((both as {note: string}).note, /app/u)
+  assert.match(noteOf(both), /app/u)
 })
 
 test('--fast waits for transitive dependencies too, and for one built after a dependency of its own', () => {
@@ -125,10 +140,10 @@ test('--fast waits for transitive dependencies too, and for one built after a de
   assert.deepEqual(argvs(plan('typecheck', context)), ['npm run typecheck --workspace @fixture/app'])
   // base rebuilt after lib: lib's declarations may describe the old base.
   workspace(root, 'base', {src: 100, dist: 400})
-  assert.match((plan('typecheck', context) as {skip: string}).skip, /app \(lib unbuilt, unfinished or out of date\)/u)
+  assert.match(skipOf(plan('typecheck', context)), /app \(lib unbuilt, unfinished or out of date\)/u)
   workspace(root, 'lib', {src: 100, dist: 500})
   workspace(root, 'base', {src: 600, dist: 400})
-  assert.match((plan('typecheck', context) as {skip: string}).skip, /app \(base unbuilt, unfinished or out of date\)/u)
+  assert.match(skipOf(plan('typecheck', context)), /app \(base unbuilt, unfinished or out of date\)/u)
 })
 
 test('lint: a process per workspace; --fast lints changed TypeScript once its dependencies are current, and JavaScript always', () => {
@@ -150,7 +165,7 @@ test('lint: a process per workspace; --fast lints changed TypeScript once its de
   workspace(root, 'lib', {src: 300, dist: 200})
   const waiting = plan('lint', fast)
   assert.deepEqual(argvs(waiting), [eslint('tools/d.mjs'), eslint('app/scripts/b.mjs'), eslint('other/src/c.ts')])
-  assert.match((waiting as {note: string}).note, /app \(lib/u)
+  assert.match(noteOf(waiting), /app \(lib/u)
   // --affected lints whole workspaces, dependants included; the lint configuration, or everything, is npm run lint.
   const affectedOnly = {root, units, affected: affected(['lib'], ['app'], ['ts']), files: ['lib/src/index.ts']}
   assert.deepEqual(argvs(plan('lint', affectedOnly)), [eslint('lib'), eslint('app')])
@@ -160,10 +175,10 @@ test('lint: a process per workspace; --fast lints changed TypeScript once its de
 
 test('build: a dependency is current until its src, or a dependency of its own, is newer than its dist', () => {
   const root = mkdtempSync(join(tmpdir(), 'tools-build-'))
-  const units = [unit('lib'), unit('app', {dependsOn: ['lib']}), unit('core', {kinds: ['crate'], scripts: []})]
+  const [lib, app] = [unit('lib'), unit('app', {dependsOn: ['lib']})]
+  const units = [lib, app, unit('core', {kinds: ['crate'], scripts: []})]
   workspace(root, 'lib', {src: 100, dist: 200})
   workspace(root, 'app', {src: 100, dist: 300})
-  const [lib, app] = units as [Unit, Unit]
   assert.equal(staleness(root, units, app, new Set()), undefined)
   assert.equal(staleness(root, units, app, new Set(['lib'])), 'lib was rebuilt')
   workspace(root, 'lib', {src: 100, dist: 400})
@@ -219,12 +234,13 @@ test('build: a deleted source file, or a build that did not finish, makes a work
 
 test('build: a workspace checked unchanged after its dependency rebuilt stays current against it', () => {
   const root = mkdtempSync(join(tmpdir(), 'tools-checked-'))
-  const units = [unit('lib'), unit('app', {dependsOn: ['lib']})]
+  const app = unit('app', {dependsOn: ['lib']})
+  const units = [unit('lib'), app]
   workspace(root, 'lib', {src: 100, dist: 400})
   workspace(root, 'app', {src: 100, dist: 300})
-  assert.equal(staleness(root, units, units[1]!, new Set()), 'lib was built after it')
+  assert.equal(staleness(root, units, app, new Set()), 'lib was built after it')
   recordBuild(root, 'app', {checked: 500_000})
-  assert.equal(staleness(root, units, units[1]!, new Set()), undefined)
+  assert.equal(staleness(root, units, app, new Set()), undefined)
 })
 
 test('build: outputs written again unchanged keep their times, so nothing above them rebuilds', () => {
@@ -281,8 +297,8 @@ function built(root: string, target: Unit, write: () => void, started = Date.now
 
 test('build: an edit to a build script or configuration outside src makes a built workspace stale', () => {
   const root = mkdtempSync(join(tmpdir(), 'tools-inputs-'))
-  const units = [unit('lib'), unit('app', {dependsOn: ['lib']})]
-  const [lib, app] = units as [Unit, Unit]
+  const [lib, app] = [unit('lib'), unit('app', {dependsOn: ['lib']})]
+  const units = [lib, app]
   configured(root, 'lib', {src: 100, dist: 200})
   workspace(root, 'app', {src: 100, dist: 300})
   assert.deepEqual(buildInputs(root, lib), [

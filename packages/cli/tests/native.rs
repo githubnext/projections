@@ -811,6 +811,97 @@ fn run(root: &Path, path: &Path, args: &[&str]) -> (bool, String, String) {
     )
 }
 
+/// A comparison without changes names what its projection tracks, so it never reads as the change changing nothing:
+/// the noun its definition declares (`presentation.noun`), else its built-in extractor's default noun, else its title,
+/// also for saved extractions.
+#[test]
+#[cfg_attr(windows, ignore = "Runs a /bin/sh extractor")]
+fn a_comparison_without_changes_names_what_the_projection_tracks() {
+    let root = fixture();
+    let path = no_node_path();
+    let repo = root.path();
+    fs::write(
+        repo.join("package.json"),
+        r#"{"name":"root","private":true,"workspaces":["packages/*"]}"#,
+    )
+    .unwrap();
+    fs::create_dir_all(repo.join("packages/a")).unwrap();
+    fs::write(repo.join("packages/a/package.json"), r#"{"name":"a","version":"1.0.0"}"#).unwrap();
+    fs::write(repo.join("state.json"), serde_json::to_vec(&state("first")).unwrap()).unwrap();
+    let script = "root=$(/usr/bin/sed -n 's/.*\"root\":\"\\([^\"]*\\)\".*/\\1/p')\n/bin/cat \"$root/state.json\"\n";
+    fs::write(repo.join("extract.sh"), script).unwrap();
+    fs::create_dir_all(repo.join(".projections")).unwrap();
+    let definition = |id: &str, title: &str, extractor: Value, noun: Option<Value>| {
+        let mut definition = json!({"id": id, "title": title, "extractor": extractor, "renderer": "graph"});
+        if let Some(noun) = noun {
+            definition["presentation"] = json!({"noun": noun});
+        }
+        fs::write(
+            repo.join(format!(".projections/{id}.json")),
+            serde_json::to_vec(&definition).unwrap(),
+        )
+        .unwrap();
+    };
+    let packages = json!("workspace-dependencies");
+    definition(
+        "named",
+        "Package map",
+        packages.clone(),
+        Some(json!({"singular": "package", "plural": "packages"})),
+    );
+    definition("defaulted", "Package graph", packages, None);
+    definition(
+        "titled",
+        "Services",
+        json!({"command": ["/bin/sh", "extract.sh"], "sources": ["extract.sh"]}),
+        None,
+    );
+    let a = commit(repo);
+    fs::write(repo.join("README.md"), "Only the README changes.\n").unwrap();
+    let b = commit(repo);
+    let range = format!("{a}..{b}");
+    let compared = |id: &str| {
+        let (ok, text, stderr) = run(repo, path.path(), &["compare", &range, "-p", id, "--trust"]);
+        assert!(ok, "{stderr}");
+        text
+    };
+    let said = |words: &str| format!("\n{words}. Both revisions present the same items.\n");
+
+    // The definition's own noun replaces its built-in's default.
+    let text = compared("named");
+    assert!(text.contains(&said("No package changes")), "{text}");
+    let text = compared("defaulted");
+    assert!(text.contains(&said("No dependency changes")), "{text}");
+    let text = compared("titled");
+    assert!(text.contains(&said("No changes tracked by “Services”")), "{text}");
+
+    // Saved extractions carry the definition they were extracted with, noun and all.
+    for (revision, file) in [(&a, "a.json"), (&b, "b.json")] {
+        let (ok, _, stderr) = run(repo, path.path(), &["show", revision, "-p", "named", "--output", file]);
+        assert!(ok, "{stderr}");
+    }
+    let (ok, text, stderr) = run(
+        repo,
+        path.path(),
+        &["compare", "--before-extraction", "a.json", "--after-extraction", "b.json"],
+    );
+    assert!(ok, "{stderr}");
+    assert!(text.contains(&said("No package changes")), "{text}");
+
+    // A noun needs both its words.
+    definition(
+        "partial",
+        "Partial",
+        json!("workspace-dependencies"),
+        Some(json!({"singular": "package"})),
+    );
+    let (ok, stdout, stderr) = run(repo, path.path(), &["list"]);
+    assert!(
+        !ok && format!("{stdout}{stderr}").contains("presentation.noun.plural must be text of 1 to 64 characters"),
+        "{stdout}{stderr}"
+    );
+}
+
 #[test]
 #[cfg_attr(windows, ignore = "Runs a /bin/sh extractor")]
 fn v2_show_compare_definition_source_and_comparators() {
@@ -980,7 +1071,11 @@ fn v2_show_compare_definition_source_and_comparators() {
             "tools/order.comparator.yaml",
         ],
     );
-    assert!(ok && text.contains("No changes."), "{stderr}");
+    assert!(ok, "{stderr}");
+    assert!(
+        text.contains("No changes tracked by “Services”. Both revisions present the same items."),
+        "{text}"
+    );
 
     // An extraction of b with a's definition pairs with a's own extraction.
     let (ok, _, stderr) = run(
@@ -1125,9 +1220,29 @@ fn v2_show_compare_definition_source_and_comparators() {
         text.contains("Comparing raw-a.json (extractor output) with edited.json (extractor output)."),
         "{text}"
     );
+    // Given by an absolute path, extractor output is named in the document by its file's name alone.
+    let absolute = repo.join("raw-a.json");
+    let (ok, json, stderr) = run(
+        repo,
+        path.path(),
+        &[
+            "compare",
+            "--before-extraction",
+            absolute.to_str().unwrap(),
+            "--after-extraction",
+            "edited.json",
+            "-p",
+            "svc",
+            "--json",
+        ],
+    );
+    assert!(ok, "{stderr}");
+    assert!(!json.contains(repo.to_str().unwrap()), "{json}");
+    assert!(json.contains("Supplied as extractor output in raw-a.json;"), "{json}");
 
     // Saved from the working tree, clean and then with an uncommitted change: each named by its file and the commit
-    // the working tree was on, in the text and the JSON notice.
+    // the working tree was on, in the text as given and in the JSON document by its name alone, since a saved document
+    // holds no path of the machine that made it.
     let saved = tempfile::tempdir().unwrap();
     let (clean, dirty) = (saved.path().join("clean.json"), saved.path().join("dirty.json"));
     let head = commit(repo);
@@ -1172,10 +1287,15 @@ fn v2_show_compare_definition_source_and_comparators() {
     assert_eq!(
         serde_json::from_str::<Value>(&json).unwrap()["notices"][0],
         json!(format!(
-            "Compared saved extractions: before is {}.",
-            sides.replacen(" with ", ", after is ", 1)
+            "Compared saved extractions: before is clean.json (extracted from the working tree at {}), after is dirty.json (extracted from uncommitted changes on {}).",
+            &head[..12],
+            &head[..12]
         ))
     );
+    // Neither the files' directory nor the repository is anywhere in the document.
+    let directory = saved.path().to_str().unwrap();
+    assert!(!json.contains(directory), "{json}");
+    assert!(!json.contains(repo.to_str().unwrap()), "{json}");
 }
 
 fn renderer(repo: &Path, html: &str) {
@@ -1237,15 +1357,10 @@ fn renderer_trust_and_comparison_notices() {
     tampered["notices"] = json!("note");
     assert!(artifact::validate_comparison(&tampered).is_err());
 
-    // Custom renderers need trust unless they match the default branch's at the revision's merge base with it.
+    // A custom renderer is repository code, so it needs trust on every revision, the default branch's included.
     git(repo, &["checkout", "--quiet", "-b", "side", &a]);
     renderer(repo, "<!doctype html><p>side</p>");
     let side = commit(repo);
-    fs::write(repo.join("side.txt"), "unrelated").unwrap();
-    let same = {
-        renderer(repo, "<!doctype html><p>base</p>");
-        commit(repo)
-    };
     git(repo, &["checkout", "--quiet", &b]);
     let policies = |revision: &str| -> Vec<(String, bool, bool)> {
         let (ok, stdout, stderr) = run(repo, path.path(), &["list", "--revision", revision, "--json"]);
@@ -1263,16 +1378,12 @@ fn renderer_trust_and_comparison_notices() {
             })
             .collect()
     };
-    // Without a default branch, even the checkout's own renderer needs trust.
-    assert_eq!(policies(&a), vec![("ui".into(), false, true)]);
     git(repo, &["update-ref", "refs/remotes/origin/main", &a]);
     git(repo, &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
-    assert_eq!(policies(&a), vec![("ui".into(), false, false)]);
-    // HEAD (b) changed the renderer since the default branch, so its working tree and commit need trust.
+    assert_eq!(policies(&a), vec![("ui".into(), false, true)]);
     assert_eq!(policies("working-tree")[1], ("ui".into(), false, true));
     assert_eq!(policies(&b)[1], ("ui".into(), false, true));
     assert_eq!(policies(&side), vec![("ui".into(), false, true)]);
-    assert_eq!(policies(&same), vec![("ui".into(), false, false)]);
     let (ok, text, _) = run(repo, path.path(), &["list", "--revision", &side]);
     assert!(ok && text.contains("requires --trust"), "{text}");
 

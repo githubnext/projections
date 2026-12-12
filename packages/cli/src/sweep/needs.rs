@@ -53,9 +53,14 @@ pub fn failing(candidates: &[Value], ids: &[String]) -> Vec<(String, String)> {
 /// The candidates of `ids` `adopt` leaves out as [`failing`] when it has `bookmarks` to find (none without), taking
 /// them out of `blocked` (those the latest sweep found blocked, which a sweep named with `-p` may have): what explore
 /// says of them now decides, bookmarks or not.
-pub fn leave_out(candidates: &[Value], ids: &[String], blocked: &mut Vec<(String, String)>, bookmarks: bool) -> Vec<(String, String)> {
+pub fn leave_out(
+    candidates: &[Value],
+    ids: &[String],
+    blocked: &mut Vec<(String, String, super::blocked::Swept)>,
+    bookmarks: bool,
+) -> Vec<(String, String)> {
     let failing = failing(candidates, ids);
-    blocked.retain(|(id, _)| !failing.iter().any(|(failing, _)| failing == id));
+    blocked.retain(|(id, _, _)| !failing.iter().any(|(failing, _)| failing == id));
     if bookmarks { failing } else { Vec::new() }
 }
 

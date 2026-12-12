@@ -14,7 +14,7 @@ import type {
   RendererTheme,
   ScrollPosition,
 } from '@githubnext/projections-renderer-sdk/protocol'
-import type {SubjectPresence, ViewScope} from '@githubnext/projections-renderer-sdk/presentation'
+import type {NoChangesWords, SubjectPresence, ViewScope} from '@githubnext/projections-renderer-sdk/presentation'
 import type {PresentationSettings, Verification} from '@githubnext/projections-schemas'
 import type {RendererFrame} from '../frame.js'
 import type {ComparisonMode, Side} from '../modes.js'
@@ -235,6 +235,11 @@ export interface ProjectionController {
   subject: ViewSubject
   comparing: boolean
   projection: {id: string; title: string; renderer?: string}
+  /**
+   * What a comparison without changes says (`noChangesWords`), from the projection's title and the definition's noun
+   * (`presentation.noun`): the words the renderer's `NoChanges` pane and the CLI say too.
+   */
+  noChanges: NoChangesWords
   /** Every row (entities, relationships, changes) for table and text views. */
   rows: readonly Row[]
   /** Rows the scope, summary filter and `search` keep: in the Changes scope, those of its changes and their context. */

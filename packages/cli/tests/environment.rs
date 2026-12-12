@@ -717,6 +717,74 @@ fn a_failing_step_is_named_with_its_log_and_timeouts_and_cancellation_stop_it() 
     assert!(format!("{error:#}").contains("Timed out"), "{error:#}");
 }
 
+/// A stand-in for the Go helper's api mode reporting one interface named `label`, as a script.
+fn go_helper(label: &str) -> String {
+    format!(
+        "#!/bin/sh\nprintf '%s' '{{\"protocolVersion\":0,\"schema\":\"api/v0\",\"entities\":[{{\"id\":\"go:example.{label}\",\"kind\":\"interface\",\"label\":\"{label}\",\"data\":{{\"signature\":\"type {label} interface{{}}\"}}}}],\"relationships\":[],\"metadata\":{{\"ecosystem\":\"go\"}}}}'\n"
+    )
+}
+
+#[test]
+fn a_helper_a_workspace_holds_outside_the_tree_is_never_served_from_the_cache() {
+    // The prepare step builds the helper, ignored, into whichever checkout it prepares.
+    let install = "mkdir -p deps && cp tools/go-helper.sh deps/go-helper && chmod 755 deps/go-helper";
+    let repository = Repository::new(install, true);
+    fs::create_dir_all(repository.path().join("tools")).unwrap();
+    fs::write(repository.path().join("tools/go-helper.sh"), go_helper("First")).unwrap();
+    fs::write(repository.path().join("go.mod"), "module example.com/m\n\ngo 1.24\n").unwrap();
+    fs::write(
+        repository.path().join(".projections/api.json"),
+        serde_json::to_vec(&json!({"id": "api", "extractor": "go-public-api", "renderer": "api",
+            "inputs": {"goHelperPath": "./deps/go-helper"}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let historical = commit(repository.path());
+    fs::write(repository.path().join("src.txt"), "later").unwrap();
+    commit(repository.path());
+    // Workspaces and extractions under the same cache base.
+    let runner = || {
+        repository
+            .runner(true)
+            .with_workspace(Some(Strategy::Worktree))
+            .with_cache_in(repository.cache.path())
+            .unwrap()
+    };
+    let label = |document: &Value| document["extraction"]["entities"][0]["label"].clone();
+
+    let first = runner().show("api", &historical, None).unwrap();
+    assert_eq!(
+        first["provenance"]["execution"]["strategy"], "worktree",
+        "{:#}",
+        first["provenance"]["execution"]
+    );
+    assert_eq!(label(&first), "First");
+    // The workspace's helper, rebuilt at the same path; the commit and definition are the same.
+    let helper = projections_extractor_sdk::canonical(repository.cache.path())
+        .unwrap()
+        .join("workspaces");
+    let built: Vec<PathBuf> = walk(&helper).into_iter().filter(|path| path.ends_with("deps/go-helper")).collect();
+    assert_eq!(built.len(), 1, "{built:?}");
+    fs::write(&built[0], go_helper("Later")).unwrap();
+    let again = runner();
+    assert_eq!(label(&again.show("api", &historical, None).unwrap()), "Later");
+    assert_eq!(again.cache_hits(), 0);
+}
+
+/// Every file under `directory`.
+fn walk(directory: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(directory).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            files.extend(walk(&path));
+        } else {
+            files.push(path);
+        }
+    }
+    files
+}
+
 #[test]
 fn a_toolchain_on_another_commit_runs_in_a_prepared_reused_worktree() {
     let repository = Repository::new(INSTALL, true);

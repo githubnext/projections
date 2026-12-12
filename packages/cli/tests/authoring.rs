@@ -83,6 +83,9 @@ fn init_scaffolds_an_extractor_with_a_built_in_renderer_that_runs_from_a_subdire
         "{report}"
     );
     assert!(report.contains("projections show -p service-map --trust"));
+    assert!(report.contains("projections check -p service-map --trust --no-render"));
+    assert!(report.contains("projections check -p service-map --trust --scenario working-tree"));
+    assert!(report.contains("Run the full check before committing:\n    projections check -p service-map --trust\n"));
     // The scope hint shows execution as a top-level field, beside extractor.
     assert!(
         report.contains("a top-level field of the definition beside \"extractor\""),
@@ -169,6 +172,44 @@ fn the_swift_starter_runs_as_scaffolded() {
 
 fn read(root: &Path, path: &str) -> Value {
     serde_json::from_slice(&fs::read(root.join(path)).unwrap()).unwrap()
+}
+
+/// `--command` takes a JSON argv: given a shell command line, init says what it takes, suggesting that line as one,
+/// without an extraction's diagnostics or hint; given a JSON argv, it uses it.
+#[test]
+fn init_says_what_command_takes_when_given_a_shell_line() {
+    let repository = repository(None);
+    let root = repository.path();
+    let error = fail(cli(root, &["init", "flags", "--command", "php tools/flags.php", "--no-skill"]));
+    assert!(
+        error.contains(r#"--command takes the extractor's command as a JSON array of strings, its program first, for example --command '["php","tools/flags.php"]'"#)
+            && !error.contains("extraction")
+            && !error.contains("invalid-json"),
+        "{error}"
+    );
+    for wrong in [
+        "[]",
+        r#"["php", 1]"#,
+        r#"php "tools/flags.php""#,
+        "php tools/flags.php | jq .",
+        "FLAGS=1 php tools/flags.php",
+        "php $HOME/flags.php",
+    ] {
+        let error = fail(cli(root, &["init", "flags", "--command", wrong, "--no-skill"]));
+        assert!(
+            error.contains(r#"for example --command '["ruby","tools/flags.rb"]'"#),
+            "{wrong}: {error}"
+        );
+    }
+    assert!(!root.join(".github/projections/flags").exists());
+    succeed(cli(
+        root,
+        &["init", "flags", "--command", r#"["php","tools/flags.php"]"#, "--no-skill"],
+    ));
+    assert_eq!(
+        read(root, ".github/projections/flags/projection.json")["extractor"]["command"],
+        json!(["php", "tools/flags.php"])
+    );
 }
 
 #[test]
@@ -300,6 +341,45 @@ fn init_adds_a_custom_renderer_and_comparator_to_an_existing_projection() {
         "{compared}"
     );
     assert!(compared.contains("Added entity docs [directory:docs]"), "{compared}");
+}
+
+/// A development build scaffolds a renderer on the SDK tarball packed with its own version when the pack directory has
+/// one, as the rolling main build ships it, rather than the one named for the package's version, whose contents change
+/// from build to build under the same name.
+#[test]
+fn a_development_build_scaffolds_on_the_sdk_packed_with_its_own_version() {
+    let repo = repository(Some("package.json"));
+    let root = repo.path();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    let reported = succeed(cli(root, &["--version"]));
+    let own = reported.split_whitespace().last().unwrap().to_owned();
+    let packs = tempfile::tempdir().unwrap();
+    let file = |version: &str| format!("githubnext-projections-sdk-{version}.tgz");
+    fs::write(packs.path().join(file(env!("CARGO_PKG_VERSION"))), b"package version").unwrap();
+    fs::write(packs.path().join(file(&own)), b"own version").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args([
+            "init",
+            "flags",
+            "--extractor",
+            "workspace-dependencies",
+            "--renderer",
+            "custom",
+            "--no-skill",
+        ])
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("PROJECTIONS_RENDERER_PACKAGES", packs.path())
+        .output()
+        .unwrap();
+    succeed(output);
+    let manifest = read(root, ".github/projections/flags/renderer/package.json");
+    assert_eq!(
+        manifest["dependencies"]["@githubnext/projections-sdk"],
+        json!(format!("file:vendor/{}", file(&own)))
+    );
+    let copy = root.join(".github/projections/flags/renderer/vendor").join(file(&own));
+    assert_eq!(fs::read(copy).unwrap(), b"own version");
 }
 
 #[test]
@@ -1962,6 +2042,59 @@ fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
     assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
 }
 
+/// Adopting projections from two sweeps, a later one of only some of them over the same window: the note says the
+/// others' bookmarks come from their samples of that window, not from the few changes the later sweep swept.
+#[test]
+fn adopt_across_two_sweeps_says_where_each_projections_bookmarks_come_from() {
+    let repo = swept_repository();
+    let root = repo.path();
+    fs::write(
+        root.join("package.json"),
+        r#"{"name":"shop","version":"1.0.0","dependencies":{"left-pad":"1.0.0"}}"#,
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Add a manifest"]);
+    merge(root, "odd", 9, "Add is-odd", || {
+        fs::write(
+            root.join("package.json"),
+            r#"{"name":"shop","version":"1.0.0","dependencies":{"left-pad":"1.0.0","is-odd":"3.0.1"}}"#,
+        )
+        .unwrap();
+    });
+    succeed(cli(root, &["explore", "--sweep", "--json", "--since", "1d"]));
+    succeed(cli(
+        root,
+        &[
+            "explore",
+            "--sweep",
+            "--json",
+            "--since",
+            "1d",
+            "--last",
+            "1",
+            "-p",
+            "prisma-schema",
+        ],
+    ));
+    let adopted: Value = serde_json::from_str(&succeed(cli(
+        root,
+        &["adopt", "prisma-schema", "workspace-dependencies", "--dry-run", "--json"],
+    )))
+    .unwrap();
+    let notes = adopted["notes"].to_string();
+    assert!(!notes.contains("the latest sweep swept"), "{notes}");
+    assert!(
+        notes.contains("changes since 20")
+            && notes.contains(
+                "(--since 1d, as the latest sweep of prisma-schema resolved it): prisma-schema on the changes that sweep sampled for it, the other projections on their own samples of the same range; use --last or --since to choose others"
+            ),
+        "{notes}"
+    );
+    let bookmarked = adopted["bookmarked"].to_string();
+    assert!(bookmarked.contains("workspace-dependencies-pr-9"), "{adopted}");
+}
+
 #[test]
 fn adopt_reuses_the_latest_sweeps_results_while_they_match() {
     let repo = swept_repository();
@@ -2551,6 +2684,37 @@ fn a_sweep_where_every_extraction_failed_says_so_and_fails() {
     let swept: Value = serde_json::from_slice(&output.stdout).unwrap();
     let error = swept["cells"][0]["error"].as_str().unwrap();
     assert!(error.contains("timed out") && error.contains("execution.timeoutMs"), "{error}");
+}
+
+/// A projection whose subject a change adds, and whose extractor fails once it is there, ran only on nothing at the
+/// change's parent and on an older change without it: that doesn't show it can run here, so every extraction failed
+/// and it is blocked, as one that failed at both revisions is, never ready with the failed signal.
+#[test]
+#[cfg(unix)]
+fn a_projection_that_fails_wherever_its_subject_exists_is_blocked() {
+    let script = r#"root=$(/usr/bin/sed -n 's/.*"root":"\([^"]*\)".*/\1/p')
+if test -f "$root/adapter.ts"; then echo "Cannot find module 'core'" >&2; exit 2; fi
+printf '%s' '{"protocolVersion":0,"schema":"graph/v0","presence":"absent","missingInputs":["adapter.ts"],"entities":[],"relationships":[]}'"#;
+    let repo = scripted_repository(&[("adapter", script)], 1, None);
+    let root = repo.path();
+    fs::write(root.join("adapter.ts"), "export const adapter = 1;\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Add the adapter (#1)"]);
+    let output = cli(root, &["explore", "--sweep", "--json", "--trust", "-p", "adapter"]);
+    let swept: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let cells = swept["cells"].as_array().unwrap();
+    let failed = cells
+        .iter()
+        .find(|cell| cell["status"] == "failed")
+        .unwrap_or_else(|| panic!("{swept}"));
+    assert_eq!(failed["extracted"].as_u64(), Some(0), "{failed}");
+    assert!(cells.iter().any(|cell| cell["presence"] == "absent"), "{swept}");
+    let row = &swept["projections"][0];
+    assert_eq!(
+        (row["status"].as_str(), row["error"].as_str(), row.get("signal")),
+        (Some("blocked"), Some("Cannot find module 'core'"), None),
+        "{row}"
+    );
 }
 
 /// A spring-di sweep of a Spring Boot application whose context can't reach its database (#676): every extraction
@@ -4635,6 +4799,24 @@ fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
     assert!(
         !swept["cells"].as_array().unwrap().iter().any(|cell| cell["projection"] == id),
         "{swept}"
+    );
+
+    // Adopting it tries it, as -p does; every extraction fails, so it isn't adopted, and adopt says whose extractions
+    // those were (its own: the sweep made none) and what explore reported it needs.
+    let adopted = fail(cli(root, &["adopt", id, "--dry-run"]));
+    assert!(
+        !adopted.contains("swept again")
+            && adopted.contains(&format!("{id} isn't adopted: every extraction of it adopt just made failed"))
+            && adopted.contains("And explore reported it needs, which may be why: the repository's own TypeScript isn't installed")
+            && !adopted.contains(".."),
+        "{adopted}"
+    );
+    // Adopting again without bookmarks sweeps nothing: it says those extractions were when it was last swept.
+    let again = fail(cli(root, &["adopt", id, "--dry-run", "--bookmarks", "0"]));
+    assert!(
+        again.contains(&format!("{id} isn't adopted: every extraction of it failed when it was last swept"))
+            && again.contains("explore reported it needs"),
+        "{again}"
     );
 
     // Its extraction fails without TypeScript, so the sweep reports it as one that failed.

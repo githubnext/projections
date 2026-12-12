@@ -1,6 +1,7 @@
 import * as vscode from 'vscode'
-import {changedProjections, escapeMarkdown, recentTooltip, shortCommit} from '../choices/recent.js'
-import {choiceFact, choiceTooltip, pairFact} from '../choices/tooltips.js'
+import {changedProjections, escapeMarkdown, pairFact, recentTooltip, shortCommit} from '../choices/recent.js'
+import {choiceFact} from '../choices/names.js'
+import {choiceTooltip} from '../choices/tooltips.js'
 import {resolveChoice} from '../choices/resolve.js'
 import type {FolderModel} from '../folder-model.js'
 import type {Node, ViewingItem} from './types.js'
@@ -111,13 +112,12 @@ function choice(node: Of<'choice'>, context: PresentContext): ViewingItem {
   return row({
     key: `choice:${node.choice.id}`,
     label: shown.name,
-    description: choiceFact(node.choice, facts, pair),
+    description: choiceFact(node.choice, facts),
     selected: node.selected,
     tooltip: new vscode.MarkdownString(
       choiceTooltip(node.choice, facts, {
         detail: shown.detail,
         selected: node.selected,
-        pair,
       }) + (node.choice.id === 'last-commit' ? context.lastCommitChanges(model) : ''),
     ),
     command: {title: 'Show This', command: 'projections.viewing.choose', arguments: [node]},

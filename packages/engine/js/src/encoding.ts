@@ -1,6 +1,7 @@
 // Encoding what the engine and comparators receive: requests and comparator input as strict JSON bytes.
 import type {EngineRequest} from '@githubnext/projections-schemas'
 import {EngineError, limits, mib} from './transport.js'
+import {transportDepthLimit} from './constants.js'
 
 function invalid(code: string, path: string, message: string): never {
   throw new EngineError([{severity: 'error', code, path, message}])
@@ -13,7 +14,7 @@ function unicode(value: string, path: string): void {
 // Prevent JSON.stringify from silently deleting/replacing host values or invoking
 // user-defined serialization. Domain validation remains entirely in Rust.
 function jsonValue(value: unknown, path: string, ancestors: Set<object>, depth: number): void {
-  if (depth > 64) invalid('depth-limit', path, 'JSON transport nesting exceeds 64')
+  if (depth > transportDepthLimit) invalid('depth-limit', path, `JSON transport nesting exceeds ${transportDepthLimit}`)
   if (value === null || typeof value === 'boolean') return
   if (typeof value === 'string') {
     unicode(value, path)

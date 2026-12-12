@@ -90,10 +90,32 @@ pub fn fingerprint(runner: &crate::runtime::Runner, id: &str, candidates: &[Valu
     Some(format!("sha256:{:x}", hasher.finalize()))
 }
 
-/// What adopting says of a blocked candidate it skips.
-pub fn not_adopted(id: &str, error: &str) -> String {
+/// Whose extractions of a candidate adopt skips all failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Swept {
+    /// A sweep whose results are kept: the latest `explore --sweep`, or an earlier adopt's own.
+    Kept,
+    /// The adopt saying so, just now: a candidate the latest sweep didn't try (one it left out for an unmet need, say)
+    /// or whose kept results it couldn't reuse.
+    Now,
+}
+
+/// What adopting says of a candidate it skips because every extraction of it failed: whose extractions they were
+/// (`swept`), the first `error`, and the needs explore reported for it (`reported`: its candidate, or its sweep row),
+/// which may be why. A candidate is skipped only for that: one never swept is adopted, or swept by adopt first; one
+/// with an unmet need is tried, as `-p` tries it, since a need can be reported wrongly.
+pub fn not_adopted(id: &str, error: &str, swept: Swept, reported: Option<&Value>) -> String {
+    let whose = match swept {
+        Swept::Kept => "every extraction of it failed when it was last swept",
+        Swept::Now => "every extraction of it adopt just made failed",
+    };
+    let needs = reported
+        .and_then(super::needs::failed_text)
+        .map(|needs| format!(" And {needs}."))
+        .unwrap_or_default();
     format!(
-        "{id} isn't adopted: every extraction of it the latest sweep made failed, so it can't run here as proposed. The first error: {error}. Once that's fixed, sweep it again with `projections explore --sweep -p {id}`"
+        "{id} isn't adopted: {whose}, so it can't run here as proposed. The first error: {}.{needs} Once that's fixed, sweep it again with `projections explore --sweep -p {id}`",
+        error.trim_end_matches('.')
     )
 }
 
@@ -103,7 +125,7 @@ pub fn not_adopted(id: &str, error: &str) -> String {
 pub fn settled(
     runner: &crate::runtime::Runner,
     results: Option<&Results>,
-    blocked: &[(String, String)],
+    blocked: &[(String, String, Swept)],
     candidates: &[Value],
     changes: &[super::Change],
     sampling: &super::sample::Sampling,
@@ -113,7 +135,7 @@ pub fn settled(
     };
     blocked
         .iter()
-        .map(|(id, _)| id)
+        .map(|(id, _, _)| id)
         .filter(|id| {
             let sample: Vec<&super::Change> = changes.iter().filter(|change| sampling.includes(id, &change.after)).collect();
             fingerprint(runner, id, candidates).is_some_and(|fingerprint| results.still_blocked(id, &fingerprint, &sample).is_some())

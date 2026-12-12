@@ -31,7 +31,7 @@ import type {Packing} from './pack/packing.js'
 import type {Drawn, DrawnFlag} from './circles.js'
 import {type Decoration, nameOf} from './labels.js'
 import {crossfaded} from '@githubnext/projections-renderer-sdk/crossover'
-import {flagCategoryWeight, leastCategoryWeight} from './constants.js'
+import {flagCategoryWeight, leastCategoryWeight, margin} from './constants.js'
 
 /** What the renderer reads from the whole document once: paths, the root, whether it is a repository, and its depth. */
 export function packingDocument(model: ComparisonModel) {
@@ -126,7 +126,6 @@ export interface ViewBox {
 
 /** A diff may extend past the area (removed files stay where they were); it is scaled down to fit, labels included. */
 export function diffViewBox(bounds: Packing['bounds'], width: number, height: number): ViewBox {
-  const margin = 8
   const box = {x: bounds.x - margin, y: bounds.y - margin, width: bounds.width + 2 * margin, height: bounds.height + 2 * margin}
   const scale = Math.min(1, width / box.width, height / box.height)
   const viewWidth = width / scale,

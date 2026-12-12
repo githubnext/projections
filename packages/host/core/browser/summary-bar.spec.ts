@@ -11,6 +11,10 @@ const bar = (page: Page) => page.getByRole('group', {name: 'Summary'})
 const figures = (page: Page) => bar(page).locator('.ph-summary-figures > [data-summary-figure]')
 const frame = (page: Page) => page.locator('iframe.ph-frame').first().contentFrame()
 
+/**
+ * Opens a story once its renderer is ready. Until then the bar counts in the host's words, then in the renderer's once
+ * its catalog loads, and re-centres: a press aimed at the bar before that can land beside its target.
+ */
 async function open(page: Page, id: string) {
   await page.goto(story(`default-ui-projection-view--${id}`))
   await expect(view(page)).toHaveAttribute('data-renderer-status', 'ready', {timeout: 30_000})
@@ -269,7 +273,7 @@ test('a change that adds what the projection describes says so before the figure
 test('structural rules: violating items are marked and counted as a filter, and the details and the panel say the rules', async ({
   page,
 }) => {
-  await page.goto(story('default-ui-projection-view--structural-rules'))
+  await open(page, 'structural-rules')
   await expect(bar(page).locator('[data-verification]')).toHaveAttribute('data-verification', 'fail')
   const toggle = bar(page).locator('.ph-violations-toggle')
   await expect(toggle).toHaveText(/^\d+ rule violations?$/u)
@@ -294,7 +298,7 @@ test('structural rules: violating items are marked and counted as a filter, and 
 })
 
 test('structural rules: the panel shows each item a violation names, opening its details every time', async ({page}) => {
-  await page.goto(story('default-ui-projection-view--structural-rules'))
+  await open(page, 'structural-rules')
   const rules = bar(page).getByRole('button', {name: 'Structural rules', exact: true})
   const panel = page.getByRole('dialog', {name: 'Structural rules'})
   const card = page.locator('[data-detail-card]')
@@ -315,7 +319,7 @@ test('structural rules: the panel shows each item a violation names, opening its
 })
 
 test('structural rules: a violation marker is a diamond, excepted ones too, its count upright on a turned square', async ({page}) => {
-  await page.goto(story('default-ui-projection-view--structural-rules'))
+  await open(page, 'structural-rules')
   const markers = page.locator('.ph-annotation')
   await expect(markers.first()).toBeVisible()
   for (const tone of ['attention', 'subtle']) {

@@ -41,10 +41,12 @@ impl Manifest {
         let Some(value) = self.document["tool"]["poetry"]["dependencies"].get("python") else {
             return Ok(None);
         };
-        let constraint = poetry_dependency("python", value).0.specifier;
-        constraint
-            .map(Some)
-            .with_context(|| format!("{}: tool.poetry.dependencies.python must be a version constraint", self.path))
+        // Poetry's schema allows only a constraint string here, not a dependency table.
+        let text = value
+            .as_str()
+            .filter(|text| !text.is_empty())
+            .with_context(|| format!("{}: tool.poetry.dependencies.python must be a version constraint", self.path))?;
+        Ok(Some(text.to_owned()))
     }
 
     /// The `[build-system]` table (PEP 518), when the manifest has one.

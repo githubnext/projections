@@ -804,6 +804,21 @@ fn a_malformed_python_constraint_or_build_system_is_an_error() {
             "[tool.poetry]\nname = \"app\"\n[tool.poetry.dependencies]\npython = 311\n",
             "tool.poetry.dependencies.python must be a version constraint",
         ),
+        (
+            "poetry-python-a-path-table",
+            "[tool.poetry]\nname = \"app\"\n[tool.poetry.dependencies]\npython = {path = \"./local\"}\n",
+            "tool.poetry.dependencies.python must be a version constraint",
+        ),
+        (
+            "poetry-python-a-version-table",
+            "[tool.poetry]\nname = \"app\"\n[tool.poetry.dependencies]\npython = {version = \"^3.10\"}\n",
+            "tool.poetry.dependencies.python must be a version constraint",
+        ),
+        (
+            "poetry-python-empty",
+            "[tool.poetry]\nname = \"app\"\n[tool.poetry.dependencies]\npython = \"\"\n",
+            "tool.poetry.dependencies.python must be a version constraint",
+        ),
     ] {
         let root = scratch(name, &[("pyproject.toml", manifest)]);
         let error = format!("{:#}", extract(&root, json!({})).unwrap_err());

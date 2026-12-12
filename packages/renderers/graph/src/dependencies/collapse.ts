@@ -2,7 +2,7 @@ import type {Entity, Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {compareIds, isChanged} from '@githubnext/projections-renderer-kit'
 import type {DependencyGraph} from './graph.js'
-import {transitiveEdgePrefix, transitivePrefix} from './kinds.js'
+import {isCompactSummary, transitiveEdgePrefix, transitivePrefix} from './kinds.js'
 import type {Expansion} from './model.js'
 import {churn} from './churn.js'
 import {presenceStatus} from '@githubnext/projections-renderer-kit/policy'
@@ -132,27 +132,32 @@ export function summaryCards(
     const open = opened.before.has(by) || opened.after.has(by)
     const ownerRow = rows.get(by)!
     const id = `${transitivePrefix}${by}`
-    const entity = (side: 'before' | 'after'): Entity | undefined => {
-      const members = (open ? opened[side] : ownedIn[side]).get(by) ?? []
-      const count = members.filter(member => rows.get(member)?.[side]).length
-      const packages = count === 1 ? 'package' : 'packages'
-      if (!(ownerRow[side] && count)) return undefined
-      return open
-        ? {id, kind: 'transitive', label: `Collapse ${count} ${packages}`, data: {count, expanded: true}}
-        : {id, kind: 'transitive', label: `${count} more ${packages}`, data: {count}}
+    // The packages it counts, open or closed: an open card counts what it would closed, so it keeps its count and status.
+    const countedIn = open ? opened : ownedIn
+    // What each revision counts: the packages its owner pulls in there, none where the owner isn't.
+    const countIn = (side: 'before' | 'after'): number => {
+      const members = countedIn[side].get(by) ?? []
+      return ownerRow[side] ? members.filter(member => rows.get(member)?.[side]).length : 0
     }
-    const before = entity('before')
-    const after = entity('after')
-    if (!before && !after) continue
+    const counts = {before: countIn('before'), after: countIn('after')}
+    if (!counts.before && !counts.after) continue
     // A card whose count differs between revisions, or that counts a changed package, is modified.
-    const counted = [...(ownedIn.before.get(by) ?? []), ...(ownedIn.after.get(by) ?? [])]
+    const counted = [...(countedIn.before.get(by) ?? []), ...(countedIn.after.get(by) ?? [])]
     const changes =
-      before?.data?.count !== after?.data?.count ||
+      counts.before !== counts.after ||
       counted.some(member => {
         const row = rows.get(member)
         return row !== undefined && isChanged(row)
       })
-    const status = presenceStatus(before !== undefined, after !== undefined, changes)
+    const status = presenceStatus(counts.before > 0, counts.after > 0, changes)
+    const compact = isCompactSummary({id, status})
+    const entity = (side: 'before' | 'after'): Entity | undefined => {
+      const count = counts[side]
+      if (!count) return undefined
+      return {id, kind: 'transitive', label: summaryLabel(count, open, compact), data: open ? {count, expanded: true} : {count}}
+    }
+    const before = entity('before')
+    const after = entity('after')
     summaries.push({id, ...(before ? {before} : {}), ...(after ? {after} : {}), status, correspondence: 'exact'})
     const edgeId = `${transitiveEdgePrefix}${by}`
     const edge = (side: 'before' | 'after', present: Entity | undefined): Relationship | undefined =>
@@ -169,4 +174,16 @@ export function summaryCards(
     summaryOf.set(by, id)
   }
   return {summaries, summaryEdges, summaryOf}
+}
+
+/**
+ * What a summary card says, in words: `31 transitive packages` on a compact one (`isCompactSummary`), open or closed,
+ * which has no kind line to say they are transitive; else `12 more packages` under its kind line, or, open,
+ * `Collapse 12 packages`.
+ */
+function summaryLabel(count: number, open: boolean, compact: boolean): string {
+  const packages = count === 1 ? 'package' : 'packages'
+  if (compact) return `${count} transitive ${packages}`
+  if (open) return `Collapse ${count} ${packages}`
+  return `${count} more ${packages}`
 }

@@ -1,7 +1,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {fieldLines} from '@githubnext/projections-renderer-kit'
-import {isRootEntity} from './kinds.js'
+import {isRootEntity, isTransitiveSummary} from './kinds.js'
 import {declaredRangeKey, shownVersionOf} from './versions.js'
 import {rootChanges} from './project-data.js'
 import {shortCommitLength} from '../constants.js'
@@ -22,9 +22,11 @@ function shortCommit(value: string | undefined): string | undefined {
  * Diff mode: what changed in a package, on its card, besides its version: a Git dependency's revision (abbreviated as
  * Git abbreviates it) when its card shows no new version, and whatever else changed alongside a version bump, such as a
  * Go `replace` directive dropped or a package now from another source. A workspace member or project says what changed
- * about it itself (`rootChanges`).
+ * about it itself (`rootChanges`). A summary card has no fields: it says what it counts in its label, in words
+ * (`8 → 10 more packages`), and its `count` is the fold's own bookkeeping, not a field of a package.
  */
 export function packageFields(row: EntityChange<Entity>) {
+  if (isTransitiveSummary(row.id)) return undefined
   const entity = row.after ?? row.before
   if (entity && isRootEntity(entity)) return rootChanges(row)
   const exclude = shownVersionOf(row.before) === shownVersionOf(row.after) ? ['version', declaredRangeKey] : versionEchoes

@@ -8,6 +8,7 @@ import {
   createGraphTransition,
   followContext,
   extractionModel,
+  fieldLines,
   isChanged,
   sampleSpline,
   scheduleSteps,
@@ -19,6 +20,12 @@ import {dependencyFacts} from '../node_modules/.cache/test/dependencies/facts.js
 import {dependencyView} from '../node_modules/.cache/test/dependencies/model.js'
 import {dependencyContext} from '../node_modules/.cache/test/dependencies/scope.js'
 import {reachNote} from '../node_modules/.cache/test/dependencies/view.js'
+import {packageFields} from '../node_modules/.cache/test/dependencies/package-fields.js'
+import {displayKind, isCompactSummary} from '../node_modules/.cache/test/dependencies/kinds.js'
+import {foldLabel} from '@githubnext/projections-renderer-kit/policy'
+import {namedGroups} from '../node_modules/.cache/test/dependencies/groups.js'
+import {isNeighbourGroup} from '../../kit/dist/scope-neighbourhood.js'
+import {subsetContext} from '../../kit/dist/scope-context.js'
 
 const engine = createNativeEngine()
 const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
@@ -36,7 +43,8 @@ test('one revision shows the roots and their direct dependencies, with transitiv
   assert.ok(!view.direct.has('workspace:@shop/web'), 'a workspace member stays a root')
   assert.ok(!ids(view).includes('package:body-parser'))
   const express = viewRow(view, 'transitive:package:express')
-  assert.match(express.after.label, /^\d+ more packages$/u)
+  // Counting no change, it is compact and says they are transitive in its label (`isCompactSummary`).
+  assert.match(express.after.label, /^\d+ transitive packages$/u)
   assert.equal(express.status, 'unchanged')
   // Every installed package is either a card or counted in exactly one summary.
   const external = extraction.entities.filter(entity => entity.kind === 'external-package').length
@@ -65,7 +73,8 @@ test('expanding a package shows what it pulls in; all shows every package and no
   // The summary's card stays, with the same ID and edge, to collapse what it counted.
   const summary = viewRow(closed, 'transitive:package:express').after
   const collapse = viewRow(expanded, 'transitive:package:express').after
-  assert.equal(collapse.label, `Collapse ${summary.data.count} packages`)
+  // An unchanged one says the same, open or closed, so its compact card keeps its size; its expander says it folds.
+  assert.equal(collapse.label, summary.label)
   assert.deepEqual(collapse.data, {count: summary.data.count, expanded: true})
   assert.ok(expanded.model.relationships.some(edge => edge.after?.from === 'package:express' && edge.after.to === collapse.id))
   assert.ok(!summaries(closed).some(item => item.after.data.expanded), 'no collapse card until expanded')
@@ -83,7 +92,7 @@ test('collapsing an expanded package hides what it showed, and expanding it agai
   const nested = dependencyView(model, [], new Set(['package:express', 'package:body-parser']))
   const inner = ids(nested).find(id => id.startsWith('package:') && !ids(express).includes(id))
   assert.ok(inner, 'an expanded package inside an expanded one shows its packages')
-  assert.match(viewRow(nested, 'transitive:package:body-parser').after.label, /^Collapse \d+ packages?$/u)
+  assert.deepEqual(viewRow(nested, 'transitive:package:body-parser').after.data.expanded, true)
   // Collapsing express hides body-parser and everything it showed, back to express's summary.
   const collapsed = dependencyView(model, [], new Set(['package:body-parser']))
   assert.deepEqual(ids(collapsed), ids(closed))
@@ -977,4 +986,98 @@ test("a fold's note names its changed package when the name fits, and counts alo
   assert.equal(reachNote({labels: ['stringio'], dependents}, 'en'), 'stringio: +2 dependents')
   assert.equal(reachNote({labels: ['@opentelemetry/instrumentation-http'], dependents}, 'en'), '+2 dependents')
   assert.equal(reachNote({labels: ['stringio', 'msgpack'], dependents}, 'en'), '+2 dependents')
+})
+
+test('a summary card whose count changes says so in its label, in words, never as a raw count field', async () => {
+  const {scenarios} = JSON.parse(readFileSync(new URL('../scenarios.json', import.meta.url), 'utf8'))
+  const name = path => path.replace(/^fixtures\//u, '').replace(/\.json$/u, '')
+  let seen = 0
+  for (const scenario of scenarios.filter(
+    item => item.renderer === 'dependencies' && typeof item.before === 'string' && typeof item.after === 'string',
+  )) {
+    const model = await compare(fixture(name(scenario.before)), fixture(name(scenario.after)))
+    const view = dependencyView(model, scheduleSteps(model), new Set())
+    for (const summary of summaries(view)) {
+      if (!summary.before || !summary.after || summary.before.data.count === summary.after.data.count) continue
+      seen++
+      assert.match(summary.after.label, /^\d+ more packages?$/u, summary.id)
+      // Its data differs only in the count, which the kit would list as a field (`count 8 → 10`) but the card doesn't.
+      assert.deepEqual(
+        fieldLines(summary).map(line => line.key),
+        ['count'],
+      )
+      assert.equal(packageFields(summary), undefined, `${scenario.id}: ${summary.id} lists no fields`)
+    }
+  }
+  assert.ok(seen > 0, 'a scenario has a summary card whose count changes')
+})
+
+test('a summary card counting no change is compact and says so in words; a changed one keeps its full card', async () => {
+  const model = await compare(fixture('npm-workspace-v2'), fixture('npm-workspace-v3'))
+  const statuses = new Set()
+  for (const expansion of [new Set(), new Set(['package:express'])]) {
+    for (const summary of summaries(dependencyView(model, scheduleSteps(model), expansion))) {
+      statuses.add(summary.status)
+      const open = summary.after?.data?.expanded === true
+      const compact = summary.status === 'unchanged'
+      assert.equal(isCompactSummary(summary), compact, summary.id)
+      for (const side of [summary.before, summary.after].filter(Boolean)) {
+        if (compact) assert.match(side.label, /^\d+ transitive packages?$/u, summary.id)
+        else assert.match(side.label, open ? /^Collapse \d+ packages?$/u : /^\d+ more packages?$/u, summary.id)
+      }
+    }
+  }
+  // The scenario has both kinds: unchanged summaries, and react-dom's, which counts the scheduler's bump.
+  assert.ok(statuses.has('unchanged') && statuses.has('modified'), [...statuses].join(', '))
+  assert.equal(isCompactSummary({id: 'package:react', status: 'unchanged'}), false, 'only summary cards are compact')
+})
+
+test('an npm neighbour group counts its members as the graph names them, packages, not external packages', () => {
+  for (const count of [1, 3]) {
+    const members = Array.from({length: count}, (_, index) => ({
+      after: {kind: 'external-package', id: `package:p${index}`, label: `p${index}`},
+    }))
+    // The graph names each member by the kind it draws it as (`displayKind`), with the kit's `foldLabel`.
+    assert.equal(foldLabel(members, displayKind), `${count} unchanged ${count === 1 ? 'package' : 'packages'}`)
+    assert.equal(foldLabel(members), `${count} unchanged external ${count === 1 ? 'package' : 'packages'}`, 'by default, as extracted')
+  }
+})
+
+test('a workspace member whose own version changes groups its unchanged dependencies as packages and a workspace', async () => {
+  const {scenarios} = JSON.parse(readFileSync(new URL('../scenarios.json', import.meta.url), 'utf8'))
+  const scenario = scenarios.find(item => item.id === 'npm-workspace-member-version')
+  const name = path => path.replace(/^fixtures\//u, '').replace(/\.json$/u, '')
+  const all = await compare(fixture(name(scenario.before)), fixture(name(scenario.after)))
+  const scope = changesScope(all, {query: '', changesOnly: true, ids: null})
+  const {ids: context, groups} = subsetContext(all, scope, dependencyContext, 'dependencies', 'omit', true)
+  // The kit labels the group with the kinds as extracted; the graph relabels it with its own (`namedGroups`).
+  const scoped = namedGroups(scopedModel(all, new Set([...scope.shown, ...context]), 'omit', new Set(), groups).model, {all, groups})
+  const view = dependencyView(scoped, scheduleSteps(scoped), new Set(), 'primary', all)
+  const cards = view.model.entities.filter(row => isNeighbourGroup(row.id)).map(row => [row.after.kind, row.after.label])
+  // express and zod are packages; @shop/web, a workspace member, is a workspace.
+  assert.deepEqual(cards, [['package', 'Unchanged: 2 packages and 1 workspace']])
+  // Its link is named from the revisions, in the same words.
+  const group = view.model.entities.find(row => isNeighbourGroup(row.id))
+  assert.equal(scoped.after.entities.find(entity => entity.id === group.id)?.label, 'Unchanged: 2 packages and 1 workspace')
+})
+
+test('an opened summary that counts a changed package stays a full modified card, its link modified too', async () => {
+  const model = await compare(fixture('npm-workspace-v2'), fixture('npm-workspace-v3'))
+  const id = 'transitive:package:react-dom'
+  const closed = viewRow(dependencyView(model, scheduleSteps(model), new Set()), id)
+  const view = dependencyView(model, scheduleSteps(model), new Set(['package:react-dom']))
+  const opened = viewRow(view, id)
+  // It counts the scheduler, which React DOM's bump moves; opening it reveals the scheduler but changes nothing it counts.
+  assert.ok(ids(view).includes('package:scheduler'))
+  assert.equal(closed.status, 'modified')
+  assert.equal(opened.status, 'modified')
+  assert.equal(isCompactSummary(opened), false)
+  assert.deepEqual(
+    [opened.before.data, opened.after.data],
+    [
+      {count: 1, expanded: true},
+      {count: 1, expanded: true},
+    ],
+  )
+  assert.equal(view.model.relationships.find(row => row.id === 'transitive-edge:package:react-dom')?.status, 'modified')
 })

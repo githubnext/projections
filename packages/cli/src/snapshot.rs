@@ -43,6 +43,7 @@ mod raster;
 mod readiness;
 mod recording;
 mod reuse;
+mod scrolled;
 mod settings;
 mod subjects;
 mod width;

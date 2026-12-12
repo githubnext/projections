@@ -3,7 +3,7 @@
 // dropped the hidden tab's page).
 import * as vscode from 'vscode'
 import type {Choice} from '../../choices/model.js'
-import type {PageView, TabFacts, ViewSide} from '../../current-view/types.js'
+import type {PageView, TabFacts, ShownSide} from '../../current-view/types.js'
 import type {FolderModel} from '../../folder-model.js'
 import {sideText, type SideLabel} from '../../labels.js'
 import {definitionFile} from '../../projection-sources.js'
@@ -51,11 +51,11 @@ function reportedPage(last: TabSummary): PageView {
 }
 
 /** The pair's sides: their refs, commits and descriptions. */
-async function viewSides(tab: FactsTab, pair: RevisionPair | undefined): Promise<{before?: ViewSide; after?: ViewSide}> {
+async function viewSides(tab: FactsTab, pair: RevisionPair | undefined): Promise<{before?: ShownSide; after?: ShownSide}> {
   const model = tab.model
   const labels =
     pair && (model.labels(pair) ?? (await describePair(tab.folder.uri.fsPath, pair, model.pairs?.refs ?? {}).catch(() => undefined)))
-  const side = (ref: string | undefined, label: SideLabel | undefined): ViewSide | undefined =>
+  const side = (ref: string | undefined, label: SideLabel | undefined): ShownSide | undefined =>
     ref ? {ref, ...(label?.commit ? {commit: label.commit} : {}), ...(label ? {text: sideText(label)} : {})} : undefined
   const before = side(pair?.before, labels?.before)
   const after = side(pair?.after, labels?.after)

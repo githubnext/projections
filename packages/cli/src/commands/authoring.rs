@@ -10,7 +10,7 @@ use anyhow::{Context, Result, bail, ensure};
 use clap::{Args, Subcommand, ValueEnum};
 use serde_json::{Value, json};
 
-use super::{Execution, install_cancellation, output, reported};
+use super::{Execution, argv::command_argv, install_cancellation, output, reported};
 use crate::{artifact, browser, check, engine, fixtures, help_text, runtime::Runner, scaffold};
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -178,9 +178,7 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
     let extractor = match (args.extractor, args.command, args.language) {
         (Some(id), _, _) if args.inputs.is_empty() => Some(scaffold::Extractor::Builtin(id)),
         (Some(id), _, _) => Some(scaffold::Extractor::BuiltinWith(id, inputs(&args.inputs)?)),
-        (None, Some(command), _) => Some(scaffold::Extractor::Command(
-            artifact::parse(&command).context("--command must be a JSON array of strings")?,
-        )),
+        (None, Some(command), _) => Some(scaffold::Extractor::Command(command_argv(&command)?)),
         (None, None, Some(language)) => Some(scaffold::Extractor::Starter(Some(match language {
             Language::Node => scaffold::Language::Node,
             Language::Python => scaffold::Language::Python,

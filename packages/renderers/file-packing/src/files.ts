@@ -1,6 +1,6 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {fileCategory, plainCategory, type Category} from '@githubnext/projections-renderer-kit'
-import {byteRounding} from './constants.js'
+import {byteRounding, bytesPerKilobyte, flagLength} from './constants.js'
 
 /** What a file's circle is sized by: its bytes, or its lines when the extraction counts them. */
 export type SizeMeasure = 'bytes' | 'lines'
@@ -50,9 +50,9 @@ export function flagsOf(entity: Entity | undefined): string[] {
   const flags = entity?.data?.flags
   if (!Array.isArray(flags)) return []
   const kind = entity!.kind
-  return [...new Set(flags.filter((flag): flag is string => typeof flag === 'string' && flag.length > 0 && flag.length <= 256))].filter(
-    flag => flag !== kind,
-  )
+  return [
+    ...new Set(flags.filter((flag): flag is string => typeof flag === 'string' && flag.length > 0 && flag.length <= flagLength)),
+  ].filter(flag => flag !== kind)
 }
 
 /** The legend title: what colors, dots and sizes mean. */
@@ -134,9 +134,10 @@ export function excluded(path: string, exclusions: Exclusions): boolean {
 export function formatSize(value: number, measure: SizeMeasure, locale = 'en-US'): string {
   const rounded = (amount: number, digits: number) => amount.toLocaleString(locale, {maximumFractionDigits: digits})
   if (measure === 'lines') return `${rounded(Math.round(value), 0)} ${Math.round(value) === 1 ? 'line' : 'lines'}`
-  if (value < 1024) return `${rounded(Math.round(value), 0)} B`
-  if (value < 1024 * 1024) return `${rounded(value / 1024, 1)} KB`
-  return `${rounded(value / 1024 / 1024, 1)} MB`
+  const kb = bytesPerKilobyte
+  if (value < kb) return `${rounded(Math.round(value), 0)} B`
+  if (value < kb * kb) return `${rounded(value / kb, 1)} KB`
+  return `${rounded(value / kb / kb, 1)} MB`
 }
 
 /** Whether a size difference rounds to no bytes: under `byteRounding` either way. */

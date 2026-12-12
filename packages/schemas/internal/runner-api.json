@@ -446,7 +446,10 @@
               "before": {"type": "string", "description": "Absent for one revision alone."},
               "after": {"type": "string"},
               "label": {"type": "string"},
-              "source": {"enum": ["bookmark", "merge-base", "tag", "parent", "working-tree", "head"]},
+              "source": {
+                "enum": ["bookmark", "merge-base", "tag", "parent", "working-tree", "head", "now"],
+                "description": "`now` is your files alone, in a repository without commits."
+              },
               "bookmark": {"type": "string", "description": "The bookmark's ID, for `source: 'bookmark'`."},
               "identical": {
                 "type": "boolean",
@@ -470,7 +473,10 @@
             "before": {"type": "string", "description": "Absent for one revision alone."},
             "after": {"type": "string"},
             "label": {"type": "string"},
-            "source": {"enum": ["bookmark", "merge-base", "tag", "parent", "working-tree", "head"]},
+            "source": {
+              "enum": ["bookmark", "merge-base", "tag", "parent", "working-tree", "head", "now"],
+              "description": "`now` is your files alone, in a repository without commits."
+            },
             "bookmark": {"type": "string", "description": "The bookmark's ID, for `source: 'bookmark'`."},
             "identical": {
               "type": "boolean",
@@ -487,6 +493,248 @@
           }
         },
         "bookmarksError": {"type": "string"}
+      }
+    },
+    "view": {
+      "x-request": "GET /api/view",
+      "type": "object",
+      "required": [
+        "choice",
+        "pair",
+        "before",
+        "after",
+        "base",
+        "head",
+        "uncommitted",
+        "commits",
+        "single",
+        "backwards",
+        "pinned",
+        "definition",
+        "modes",
+        "text"
+      ],
+      "properties": {
+        "choice": {
+          "type": "object",
+          "required": ["id", "name", "detail", "text", "icon", "title", "meaning", "fact", "pairTitle", "automatic"],
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "`now`, `uncommitted`, `branch`, `last-commit`, `release`, `bookmark:<id>`, `pr:<n>`, `pair:<before>..<after>`, `custom` or `document`."
+            },
+            "name": {"type": "string", "description": "`Branch changes`."},
+            "detail": {"type": "string", "description": "`main → your files · 3 commits`."},
+            "text": {
+              "type": "string",
+              "description": "The name and detail: `Branch changes · main → your files · 3 commits`."
+            },
+            "icon": {"type": "string"},
+            "title": {"type": "string", "description": "The text and the pair, for a tooltip."},
+            "meaning": {"type": "string"},
+            "fact": {"type": "string"},
+            "pairTitle": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "A pull request's or found pair's title, which the repository can't name again."
+                },
+                {"type": "null"}
+              ]
+            },
+            "automatic": {
+              "type": "boolean",
+              "description": "The host's opening choice: none was asked for, or the one asked for doesn't apply here."
+            }
+          }
+        },
+        "requested": {
+          "type": "object",
+          "required": ["id", "name", "reason"],
+          "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "reason": {"type": "string"}},
+          "description": "The choice asked for that doesn't apply here, and why; the description is the opening choice's."
+        },
+        "pair": {
+          "type": "object",
+          "required": ["before", "after"],
+          "properties": {"before": {"anyOf": [{"type": "string"}, {"type": "null"}]}, "after": {"type": "string"}}
+        },
+        "before": {
+          "anyOf": [
+            {
+              "type": "object",
+              "required": ["ref", "kind", "name", "detail", "text", "icon", "title", "commit", "subject", "date"],
+              "properties": {
+                "ref": {
+                  "type": "string",
+                  "description": "The ref the pair names: a branch, tag, commit or `working-tree`."
+                },
+                "kind": {"enum": ["working-tree", "branch", "tag", "merge-base", "commit"]},
+                "name": {
+                  "type": "string",
+                  "description": "`main`, `v1.0`, `Working tree`, `merge base with main`, or a short commit."
+                },
+                "detail": {
+                  "type": "string",
+                  "description": "The rest: `\"Add auth package\" · 2 days ago`, or `1 untracked`."
+                },
+                "text": {
+                  "type": "string",
+                  "description": "The name and detail: `main · \"Add auth package\" · 2 days ago`."
+                },
+                "icon": {"type": "string", "description": "A codicon for the side's kind."},
+                "title": {"type": "string", "description": "The text and the full commit, for a tooltip."},
+                "commit": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+                "subject": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+                "date": {
+                  "anyOf": [{"type": "string", "description": "ISO 8601 committer date."}, {"type": "null"}]
+                }
+              }
+            },
+            {"type": "null"}
+          ]
+        },
+        "after": {
+          "type": "object",
+          "required": ["ref", "kind", "name", "detail", "text", "icon", "title", "commit", "subject", "date"],
+          "properties": {
+            "ref": {
+              "type": "string",
+              "description": "The ref the pair names: a branch, tag, commit or `working-tree`."
+            },
+            "kind": {"enum": ["working-tree", "branch", "tag", "merge-base", "commit"]},
+            "name": {
+              "type": "string",
+              "description": "`main`, `v1.0`, `Working tree`, `merge base with main`, or a short commit."
+            },
+            "detail": {
+              "type": "string",
+              "description": "The rest: `\"Add auth package\" · 2 days ago`, or `1 untracked`."
+            },
+            "text": {
+              "type": "string",
+              "description": "The name and detail: `main · \"Add auth package\" · 2 days ago`."
+            },
+            "icon": {"type": "string", "description": "A codicon for the side's kind."},
+            "title": {"type": "string", "description": "The text and the full commit, for a tooltip."},
+            "commit": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+            "subject": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+            "date": {"anyOf": [{"type": "string", "description": "ISO 8601 committer date."}, {"type": "null"}]}
+          }
+        },
+        "base": {
+          "type": "object",
+          "required": ["ref", "commit", "mergeBase"],
+          "properties": {
+            "ref": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "The default branch, by the one policy every surface uses."
+                },
+                {"type": "null"}
+              ]
+            },
+            "commit": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+            "mergeBase": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "`HEAD`'s merge base with the default branch, on another branch."
+                },
+                {"type": "null"}
+              ]
+            }
+          }
+        },
+        "head": {
+          "type": "object",
+          "required": ["commit", "branch", "dirty"],
+          "properties": {
+            "commit": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+            "branch": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+            "dirty": {"type": "boolean"}
+          }
+        },
+        "uncommitted": {
+          "type": "object",
+          "required": ["changed", "untracked"],
+          "properties": {
+            "changed": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+            "untracked": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+          }
+        },
+        "commits": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 9007199254740991}, {"type": "null"}]},
+        "single": {"type": "boolean", "description": "One revision: nothing is compared."},
+        "backwards": {"type": "boolean", "description": "After is older than Before."},
+        "pinned": {"type": "boolean"},
+        "definition": {
+          "type": "object",
+          "required": ["source", "text"],
+          "properties": {
+            "source": {"enum": ["working-tree", "revision", "document", "scenario"]},
+            "revision": {"type": "string"},
+            "scenario": {"type": "string"},
+            "edits": {"anyOf": [{"enum": ["edited", "new"]}, {"type": "null"}]},
+            "editsKey": {
+              "anyOf": [{"type": "string", "description": "Changes whenever the edits do."}, {"type": "null"}]
+            },
+            "applied": {
+              "type": "boolean",
+              "description": "Whether the projection's uncommitted edits are applied."
+            },
+            "text": {
+              "type": "string",
+              "description": "The definition applied, in words: `HEAD's: the definition's uncommitted edits are not applied`."
+            }
+          }
+        },
+        "modes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "label"],
+            "properties": {"id": {"type": "string"}, "label": {"type": "string"}}
+          },
+          "description": "Every comparison mode, in the order hosts offer them."
+        },
+        "text": {"type": "string", "description": "The one-line label, as verbose as asked (`verbosity`)."},
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "detail", "icon", "meaning", "fact", "available", "reason", "pair", "selected"],
+            "properties": {
+              "id": {"type": "string"},
+              "name": {"type": "string"},
+              "detail": {"type": "string"},
+              "icon": {"type": "string"},
+              "meaning": {"type": "string", "description": "What the choice is for, in a sentence."},
+              "fact": {
+                "type": "string",
+                "description": "A short fact that fits a side bar: `3 commits`, `1 file`, a short commit, or `unavailable`."
+              },
+              "available": {"type": "boolean"},
+              "reason": {
+                "anyOf": [{"type": "string", "description": "Why it doesn't apply here."}, {"type": "null"}]
+              },
+              "pair": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": ["before", "after"],
+                    "properties": {
+                      "before": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+                      "after": {"type": "string"}
+                    }
+                  },
+                  {"type": "null"}
+                ]
+              },
+              "selected": {"type": "boolean"}
+            }
+          }
+        }
       }
     },
     "definitions": {

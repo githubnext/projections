@@ -1,4 +1,5 @@
 import type {ReactNode} from 'react'
+import type {ViewDescription} from '@githubnext/projections-schemas/runner'
 import type {InspectorSummary} from '../control.js'
 import type {InspectorHost} from '../host.js'
 import type {InspectorAssets} from '../mount.js'
@@ -12,10 +13,10 @@ export interface ViewerState {
   choice?: string | null
   before?: string | null
   after?: string | null
-  /** What is compared, in words: `Branch changes`, or the revisions' subjects. */
+  /** What is compared, in a few words: the choice's name (`Branch changes`). */
   compared?: string
-  /** Two named revisions' own names (a commit subject in full, `Your files`), which the header shortens. */
-  sides?: {before?: string | null; after: string} | null
+  /** What is shown, as the runner describes it for every surface: the choice and both sides named (#929). */
+  description?: ViewDescription | null
   mode?: string | null
   selection?: string | null
   scenario?: string | null

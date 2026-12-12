@@ -9,7 +9,7 @@
 /** The facts of a projection tab and what its page presents, as `current_view` reads them. */
 
 /** One side of the pair the tab shows. */
-export interface ViewSide {
+export interface ShownSide {
   /** The ref the pair names: `working-tree`, `HEAD`, a branch, a tag or a commit. */
   ref: string
   /** The commit it resolved to; none for the working tree. */
@@ -92,8 +92,8 @@ export interface TabFacts {
   /** The choice it shows, as the toolbar names it: `Branch changes`, `#12 Fix the login`, a bookmark. */
   choice: {id: string; name: string; detail?: string}
   pinned: boolean
-  before?: ViewSide
-  after?: ViewSide
+  before?: ShownSide
+  after?: ShownSide
   /** The revision whose definition the shown result applies (`working-tree` or `HEAD`). */
   definitionRevision?: string
   /**
@@ -125,6 +125,6 @@ export interface TabDefaults {
 }
 
 /** A side's resolved revision: its commit, else its ref (the working tree). */
-export function resolved(side: ViewSide): string {
+export function resolved(side: ShownSide): string {
   return side.commit ?? side.ref
 }

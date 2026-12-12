@@ -120,11 +120,12 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     let mut notes = Vec::new();
     // The candidates found blocked, with their first errors: by the latest sweep, whatever adopt sweeps itself, then by
     // adopt's own sweep of those it sweeps.
-    let mut blocked: Vec<(String, String)> = sweep::results::latest(&runner)
+    let mut blocked: Vec<(String, String, sweep::blocked::Swept)> = sweep::results::latest(&runner)
         .map(|results| results.blocked_here())
         .unwrap_or_default()
         .into_iter()
         .filter(|(id, _)| args.projections.contains(id))
+        .map(|(id, error)| (id, error, sweep::blocked::Swept::Kept))
         .collect();
     if args.bookmarks > 0 {
         // Unset, the range is the latest sweep's: the very changes it swept, while HEAD hasn't moved.
@@ -216,11 +217,15 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             let rows = rows.into_inner().unwrap();
             // A candidate whose every extraction failed can't run here as proposed: writing it would only fail later.
             let swept: Vec<&str> = cells.iter().filter_map(|cell| cell["projection"].as_str()).collect();
-            blocked.retain(|(id, _)| !swept.contains(&id.as_str()));
-            blocked.extend(sweep::blocked::among(&rows, &cells));
+            blocked.retain(|(id, _, _)| !swept.contains(&id.as_str()));
+            blocked.extend(
+                sweep::blocked::among(&rows, &cells)
+                    .into_iter()
+                    .map(|(id, error)| (id, error, sweep::blocked::Swept::Now)),
+            );
             for row in rows {
                 let id = row["projection"].as_str().unwrap_or_default();
-                if untouched(id) || blocked.iter().any(|(blocked, _)| blocked == id) {
+                if untouched(id) || blocked.iter().any(|(blocked, _, _)| blocked == id) {
                     continue;
                 }
                 if row["status"] != "ready" {
@@ -247,11 +252,14 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     if crate::signals::received_code().is_some() {
         return Err(crate::signals::Interrupted::new("Interrupted, so nothing was adopted or bookmarked").into());
     }
-    notes.extend(blocked.iter().map(|(id, error)| sweep::blocked::not_adopted(id, error)));
+    notes.extend(blocked.iter().map(|(id, error, swept)| {
+        let candidate = candidates.iter().find(|candidate| candidate["id"] == id.as_str());
+        sweep::blocked::not_adopted(id, error, *swept, candidate)
+    }));
     let adopted: Vec<String> = args
         .projections
         .iter()
-        .filter(|id| !blocked.iter().any(|(blocked, _)| blocked == *id))
+        .filter(|id| !blocked.iter().any(|(blocked, _, _)| blocked == *id))
         .cloned()
         .collect();
     if adopted.is_empty() {

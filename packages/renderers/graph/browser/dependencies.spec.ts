@@ -285,6 +285,32 @@ test("a Cargo workspace's summary counts its crates as packages while the Change
     .toEqual({singular: 'package', plural: 'packages'})
 })
 
+test('a fold of removed packages counts them as packages in a workspace whose only member is a package', async ({page}) => {
+  // workspace-dependencies: the members are `package`s flagged `workspaceMember`, which the summary bar calls
+  // workspaces; installed packages are `external-package`s, which the graph draws as packages.
+  const names = Array.from({length: 14}, (_, index) => `lib-${String(index).padStart(2, '0')}`)
+  const root = {id: 'workspace-root', kind: 'package', label: 'app', data: {workspaceMember: true, path: '.'}}
+  const installed = names.map(name => ({id: `package:${name}@1.0.0`, kind: 'external-package', label: name, data: {version: '1.0.0'}}))
+  const uses = names.map(name => ({id: `uses:${name}`, kind: 'dependencies', label: '^1.0.0', from: root.id, to: `package:${name}@1.0.0`}))
+  const graph = (entities: Extraction['entities'], relationships: Extraction['relationships']): Extraction => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities,
+    relationships,
+  })
+  const renderer = await openRenderer(page, {
+    renderer: 'dependencies',
+    before: graph([root, ...installed], uses),
+    after: graph([root], []),
+    comparisonMode: 'diff',
+  })
+  const fold = renderer.frame.locator('.graph-node[data-entity-id^="pk-mass:removed:package:"]')
+  await expect(fold).toHaveAttribute('aria-label', 'Show 14 packages removed')
+  await expect
+    .poll(async () => (await renderer.state()).summary?.find(item => item.type !== 'fact' && item.kind === 'package')?.noun)
+    .toEqual({singular: 'workspace', plural: 'workspaces'})
+})
+
 test('a shared package keeps the edge that pulls it in and counts its other dependents; selecting it brings them forward', async ({
   page,
 }) => {

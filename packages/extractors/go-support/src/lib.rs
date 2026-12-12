@@ -244,6 +244,8 @@ pub(crate) fn user_setting(
     query.extend(env.clone());
     query.remove("GOPATH");
     query.extend(cx.environment(&GO_CONFIGURATION.map(String::from)));
+    // Any toolchain reports the same settings, so the one that runs never switches (downloading another) to answer.
+    query.insert("GOTOOLCHAIN".into(), "local".into());
     // The runner's caches are Projections' own, never where the user's are.
     for variable in ["GOCACHE", "GOMODCACHE"] {
         if runner_cache(cx, variable) {

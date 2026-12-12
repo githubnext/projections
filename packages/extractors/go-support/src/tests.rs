@@ -326,6 +326,8 @@ fn the_runners_module_cache_is_given_what_the_users_holds_of_the_versions_go_sum
         // The user's module cache is asked for without the runner's in the way.
         let (_, lookup) = runs.iter().find(|(argv, _)| argv[1..] == ["env", "GOMODCACHE"]).unwrap();
         assert!(!lookup.contains_key("GOMODCACHE"));
+        // Nor does asking switch toolchains, even for a prebuilt helper whose Go may.
+        assert_eq!(lookup["GOTOOLCHAIN"], "local");
         let (_, env) = runs.last().unwrap();
         assert_eq!(env["GOMODCACHE"], runner_text);
         // Nothing that decides which versions exist, or how a module is fetched, changes: a private module is

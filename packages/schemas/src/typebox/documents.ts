@@ -1,4 +1,22 @@
-import {attributionParts, comparisonSides, maxConfigurationFiles, maxRecordedConfigurationGlobs, maxReleaseLength} from '../constants.js'
+import {
+  attributionParts,
+  comparisonSides,
+  maxArtifactProjections,
+  maxBuildOutputFiles,
+  maxConfigurationFiles,
+  maxDiagnosticCodeLength,
+  maxDiagnosticPathLength,
+  maxDiagnostics,
+  maxDisplayNameLength,
+  maxGitHubNameLength,
+  maxMessageLength,
+  maxNotices,
+  maxPathLength,
+  maxPrepareStepIds,
+  maxProducerLength,
+  maxRecordedConfigurationGlobs,
+  maxReleaseLength,
+} from '../constants.js'
 import Type from 'typebox'
 import {ComparisonSchema} from './comparison.js'
 import {DefinitionSchema, DeterminismClass, Identifier, RendererReference, ReproducibilityLevel} from './definition.js'
@@ -6,7 +24,7 @@ import {ExtractionSchema} from './extraction.js'
 import {annotated, Closed, define, Dictionary} from './support.js'
 
 const NonEmpty = Type.String({minLength: 1})
-const Notice = Type.String({minLength: 1, maxLength: 4096})
+const Notice = Type.String({minLength: 1, maxLength: maxMessageLength})
 
 // Saved extraction ------------------------------------------------------------------------------------------------
 
@@ -27,7 +45,7 @@ const TreeSha = () => Type.String({pattern: '^(?:[0-9a-f]{40}|[0-9a-f]{64})$'})
 const ScopePath = () =>
   Type.String({
     minLength: 1,
-    maxLength: 1024,
+    maxLength: maxPathLength,
     description: 'A repository-relative file or directory, `/`-separated, without `.` or `..` segments.',
   })
 
@@ -58,13 +76,13 @@ export const ExecutionSchema = define(
             id: Type.String({pattern: '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$'}),
             key: Type.String({pattern: '^sha256:[0-9a-f]{64}$'}),
           }),
-          {maxItems: 50, description: "The environment's prepare steps that applied, with their key hashes."},
+          {maxItems: maxPrepareStepIds, description: "The environment's prepare steps that applied, with their key hashes."},
         ),
       ),
       scope: Type.Optional(Type.Array(ScopePath(), {description: 'The enforced scope, when one applied.'})),
       buildOutputs: Type.Optional(
         Type.Array(Closed({path: ScopePath(), sha256: annotated(Sha256, {description: 'Lowercase SHA-256 of its bytes.'})}), {
-          maxItems: 10_000,
+          maxItems: maxBuildOutputFiles,
           description:
             "The files the definition's `execution.buildOutputs` matched and the extractor was given, repository-relative, with their digests when the run began. They aren't in the examined tree: an earlier build step (or a prepare step) produced them.",
         }),
@@ -293,7 +311,7 @@ export const ComparisonDocumentSchema = define(
         Type.Array(Notice, {
           description:
             'Informational: how the compared revisions define the projection differently, for example a changed definition or a projection missing at one revision. When `attribution` differs, or one side is `unrecorded`, its notice leads. Not verified.',
-          maxItems: 20,
+          maxItems: maxNotices,
         }),
       ),
     },
@@ -328,7 +346,7 @@ export const ExtractorRequestSchema = define(
         revision: RevisionSchema,
         project: Type.Optional(
           Type.String({
-            maxLength: 1024,
+            maxLength: maxPathLength,
             pattern:
               '^(?:[^/.\\\\][^/\\\\]*|\\.[^/.\\\\][^/\\\\]*|\\.\\.[^/\\\\]+)(?:/(?:[^/.\\\\][^/\\\\]*|\\.[^/.\\\\][^/\\\\]*|\\.\\.[^/\\\\]+))*$|^$',
             description:
@@ -350,7 +368,7 @@ export const ExtractorRequestSchema = define(
         ),
         buildOutputs: Type.Optional(
           Type.Array(ScopePath(), {
-            maxItems: 10_000,
+            maxItems: maxBuildOutputFiles,
             description:
               "Files under `root` that the definition's `execution.buildOutputs` matched, repository-relative: build output the revision doesn't track (Git may ignore them), which the extractor lists and reads with the revision's own files. Absent when the definition declares none.",
           }),
@@ -400,7 +418,7 @@ export const ExtractorRequestSchema = define(
 const artifact = 'artifact'
 const ArtifactCommit = define(artifact, 'commit', CommitSha())
 const PositiveId = define(artifact, 'id', Type.Integer({minimum: 1, maximum: Number.MAX_SAFE_INTEGER}))
-const Notices = define(artifact, 'notices', Type.Array(Notice, {maxItems: 20}))
+const Notices = define(artifact, 'notices', Type.Array(Notice, {maxItems: maxNotices}))
 const ArtifactPath = define(artifact, 'path', Type.String({pattern: '^projections/[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}\\.json$'}))
 const ArtifactSha256 = define(artifact, 'sha256', Type.String({pattern: '^[0-9a-f]{64}$'}))
 const ProjectionId = Type.String({pattern: '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$'})
@@ -415,9 +433,9 @@ export const DiagnosticSchema = define(
   'diagnostic',
   Closed({
     severity: Type.Enum(['error', 'warning']),
-    code: Bounded(100),
-    path: Type.String({maxLength: 1024}),
-    message: Bounded(4096),
+    code: Bounded(maxDiagnosticCodeLength),
+    path: Type.String({maxLength: maxDiagnosticPathLength}),
+    message: Bounded(maxMessageLength),
   }),
 )
 
@@ -456,7 +474,7 @@ export const ArtifactProjectionSchema = Type.Union([
       Type.Union(
         [
           Closed({path: ArtifactPath, sha256: ArtifactSha256, enforcement: Type.Enum(['pass', 'warn', 'fail'])}),
-          Closed({enforcement: Type.Literal('fail'), diagnostics: Type.Array(DiagnosticSchema, {minItems: 1, maxItems: 20})}),
+          Closed({enforcement: Type.Literal('fail'), diagnostics: Type.Array(DiagnosticSchema, {minItems: 1, maxItems: maxDiagnostics})}),
         ],
         {
           description:
@@ -471,8 +489,8 @@ export const ArtifactProjectionSchema = Type.Union([
       description:
         "`not-produced` when the projection's declared build outputs (`execution.buildOutputs`) weren't in the checkout, because nothing in this run produced them; `error` when it failed.",
     }),
-    title: Type.Optional(Bounded(200)),
-    diagnostics: Type.Array(DiagnosticSchema, {minItems: 1, maxItems: 20}),
+    title: Type.Optional(Bounded(maxDisplayNameLength)),
+    diagnostics: Type.Array(DiagnosticSchema, {minItems: 1, maxItems: maxDiagnostics}),
     notices: Type.Optional(Notices),
   }),
 ])
@@ -489,14 +507,19 @@ export const ArtifactManifestSchema = define(
       format: Type.Literal('projections.artifact'),
       version: Type.Literal(0),
       protocolVersion: Type.Literal(0),
-      producer: Closed({cli: Bounded(100), action: Type.Optional(Bounded(200))}),
-      repository: Closed({provider: Type.Literal('github'), id: PositiveId, owner: Bounded(100), name: Bounded(100)}),
+      producer: Closed({cli: Bounded(maxProducerLength), action: Type.Optional(Bounded(maxDisplayNameLength))}),
+      repository: Closed({
+        provider: Type.Literal('github'),
+        id: PositiveId,
+        owner: Bounded(maxGitHubNameLength),
+        name: Bounded(maxGitHubNameLength),
+      }),
       run: Closed({id: PositiveId, attempt: PositiveId}),
       subject: ArtifactSubjectSchema,
       trust: Type.Boolean({
         description: 'Whether the workflow author passed `--trust`, allowing extractors that run repository code.',
       }),
-      projections: Type.Array(ArtifactProjectionSchema, {maxItems: 60}),
+      projections: Type.Array(ArtifactProjectionSchema, {maxItems: maxArtifactProjections}),
     },
     {
       description:

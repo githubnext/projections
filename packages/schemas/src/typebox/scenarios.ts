@@ -2,10 +2,11 @@ import Type from 'typebox'
 import {DefaultComparatorOptionsSchema, Identifier, PresentationSettingsSchema} from './definition.js'
 import {Data, ExtractionSchema} from './extraction.js'
 import {annotated, Closed, define} from './support.js'
+import {maxDescriptionLength, maxPathLength, maxScenarios, maxTitleLength} from '../constants.js'
 
 const document = 'scenarios'
 
-const Title = define(document, 'title', Type.String({minLength: 1, maxLength: 1000}))
+const Title = define(document, 'title', Type.String({minLength: 1, maxLength: maxTitleLength}))
 const ScenarioPath = define(
   document,
   'path',
@@ -13,7 +14,7 @@ const ScenarioPath = define(
     description:
       'A path relative to the scenarios file. `..` segments are allowed; absolute paths, URLs, backslashes and control characters are not.',
     minLength: 1,
-    maxLength: 1024,
+    maxLength: maxPathLength,
     pattern: '^(?!/)(?!.*//)(?!.*\\/$)(?!.*[\\\\\\u0000-\\u001f\\u007f])[^?#:]+$',
   }),
 )
@@ -65,7 +66,7 @@ const ScenarioBase = Closed(
     id: Type.String({description: 'Unique within the file and safe as a file name.', pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$'}),
     title: Title,
     group: Type.Optional(annotated(Title, {description: 'Overrides the document title for grouping.'})),
-    description: Type.Optional(Type.String({minLength: 1, maxLength: 4096})),
+    description: Type.Optional(Type.String({minLength: 1, maxLength: maxDescriptionLength})),
     renderer: Type.Optional(
       annotated(ScenarioRenderer, {
         description: "A renderer name, or a bundle directory relative to the scenarios file. Defaults to the document's.",
@@ -105,7 +106,7 @@ export const ScenariosDocumentSchema = define(
       version: Type.Literal(0),
       title: Type.Optional(annotated(Title, {description: "Default group for this file's scenarios."})),
       renderer: Type.Optional(annotated(ScenarioRenderer, {description: 'Default renderer for scenarios that omit one.'})),
-      scenarios: Type.Array(ScenarioSchema, {maxItems: 1000}),
+      scenarios: Type.Array(ScenarioSchema, {maxItems: maxScenarios}),
     },
     {
       description:

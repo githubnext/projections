@@ -1,11 +1,12 @@
 import Type from 'typebox'
 import {Data} from './extraction.js'
 import {annotated, Closed, define} from './support.js'
+import {maxChangeIds, maxComparisonChanges, maxContextIds, maxVariedValues} from '../constants.js'
 
 const document = 'comparison'
 
 const Text = define(document, 'text', Type.String({minLength: 1}))
-const Ids = define(document, 'ids', Type.Array(Text, {maxItems: 60_000, uniqueItems: true}))
+const Ids = define(document, 'ids', Type.Array(Text, {maxItems: maxChangeIds, uniqueItems: true}))
 
 /** A change's `status`, the `ChangeStatus` type. */
 export const ChangeStatusName = Type.Enum(['added', 'removed', 'modified', 'unchanged'])
@@ -50,7 +51,7 @@ const ContextIds = define(
   document,
   'contextIds',
   Type.Array(Text, {
-    maxItems: 1_000,
+    maxItems: maxContextIds,
     uniqueItems: true,
     description: "Item IDs of one revision, entities or relationships, in UTF-16 order; never the change's own.",
   }),
@@ -99,7 +100,7 @@ export const ChangeSchema = define(
       varied: Type.Optional(
         Type.Array(VariedSchema, {
           minItems: 1,
-          maxItems: 60_000,
+          maxItems: maxVariedValues,
           description:
             'The volatile values that differ, sorted by path; present exactly when one does. Only on `exact` and `declared` changes. An `exact` change whose every difference is within is `unchanged` and belongs to no step.',
         }),
@@ -131,12 +132,12 @@ export const StepSchema = define(
   document,
   'step',
   Closed({
-    changes: Type.Array(Text, {minItems: 1, maxItems: 120_000, uniqueItems: true}),
+    changes: Type.Array(Text, {minItems: 1, maxItems: maxComparisonChanges, uniqueItems: true}),
     kind: Type.Optional(Type.Enum(['remove', 'restructure', 'add'])),
     summary: Type.Optional(Text),
   }),
 )
-const Steps = define(document, 'steps', Type.Array(StepSchema, {maxItems: 120_000}))
+const Steps = define(document, 'steps', Type.Array(StepSchema, {maxItems: maxComparisonChanges}))
 
 /**
  * The JSON Schema of a `Comparison`, the root of the published `comparison/v0.json`: `reverseSteps` exactly when
@@ -149,7 +150,7 @@ export const ComparisonSchema = define(
   Closed(
     {
       protocolVersion: Type.Literal(0),
-      changes: Type.Array(ChangeSchema, {maxItems: 120_000}),
+      changes: Type.Array(ChangeSchema, {maxItems: maxComparisonChanges}),
       steps: Steps,
       order: Type.Optional(Closed({reverse: Type.Enum(['mirror', 'explicit'])})),
       reverseSteps: Type.Optional(Steps),

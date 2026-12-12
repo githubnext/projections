@@ -5204,11 +5204,6 @@
       "count": 1
     }
   },
-  "packages/schemas/src/repository/tooling.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
   "packages/schemas/src/runner/decode.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
@@ -5217,31 +5212,6 @@
   "packages/schemas/src/static-checks.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    }
-  },
-  "packages/schemas/src/typebox/bookmarks.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
-  "packages/schemas/src/typebox/cli-environment.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
-  "packages/schemas/src/typebox/comparison.ts": {
-    "constants/no-bare-numbers": {
-      "count": 6
-    }
-  },
-  "packages/schemas/src/typebox/definition.ts": {
-    "constants/no-bare-numbers": {
-      "count": 21
-    }
-  },
-  "packages/schemas/src/typebox/documents.ts": {
-    "constants/no-bare-numbers": {
-      "count": 19
     }
   },
   "packages/schemas/src/typebox/domains.ts": {
@@ -5257,34 +5227,11 @@
       "count": 3
     }
   },
-  "packages/schemas/src/typebox/environment.ts": {
-    "constants/no-bare-numbers": {
-      "count": 6
-    }
-  },
-  "packages/schemas/src/typebox/extraction.ts": {
-    "constants/no-bare-numbers": {
-      "count": 6
-    }
-  },
-  "packages/schemas/src/typebox/renderer.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
-  "packages/schemas/src/typebox/scenarios.ts": {
-    "constants/no-bare-numbers": {
-      "count": 4
-    }
-  },
   "packages/schemas/src/typebox/support.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    },
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },

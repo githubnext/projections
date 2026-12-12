@@ -1,0 +1,30 @@
+{
+  "manifest": "projections.artifact.json",
+  "projectionId": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$",
+  "version": 1,
+  "versions": [0,1],
+  "layouts": {
+    "0": {
+      "extraction": {"prefix":"projections/","suffix":".json"},
+      "verification": {"prefix":"projections/","suffix":".verification.json"}
+    },
+    "1": {
+      "extraction": {"prefix":"projections/","suffix":".json"},
+      "verification": {"prefix":"verifications/","suffix":".json"}
+    }
+  },
+  "profiles": {
+    "writer": {
+      "projections": 60,
+      "files": 121,
+      "manifestBytes": 1048576,
+      "documentBytes": {"extraction":335544320,"verification":33554432}
+    },
+    "cliImport": {
+      "projections": 60,
+      "files": 121,
+      "manifestBytes": 1048576,
+      "documentBytes": {"extraction":335544320,"verification":33554432}
+    }
+  }
+}

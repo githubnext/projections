@@ -9,7 +9,7 @@
 import {spawnSync} from 'node:child_process'
 import {appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
-import {artifactManifest, cliArguments, eventSubject, splitBatch, uploadsSarif} from './lib.mjs'
+import {artifactManifest, cliArguments, eventSubject, readProfile, splitBatch, uploadsSarif} from './lib.mjs'
 import {failedVerifications, verificationAnnotations} from './verification.mjs'
 
 const environment = process.env
@@ -30,6 +30,11 @@ const subject = eventSubject(eventName, event, test ? environment.PROJECTIONS_TE
 })
 
 const trust = environment.INPUT_TRUST === 'true'
+// A destination's limits to check the artifact against before it is uploaded, read before anything runs.
+const profileFile = environment.INPUT_ARTIFACT_PROFILE
+const profile = profileFile
+  ? {name: profileFile, limits: readProfile(path.resolve(environment.GITHUB_WORKSPACE || '.', profileFile))}
+  : undefined
 const work = path.join(temporary, 'projections-run')
 rmSync(work, {recursive: true, force: true})
 mkdirSync(work, {recursive: true})
@@ -50,6 +55,7 @@ const version = spawnSync(cli, ['--version'], {encoding: 'utf8'}).stdout?.trim()
 const {manifest, files} = splitBatch(JSON.parse(readFileSync(batchPath, 'utf8')), {
   subject,
   trust,
+  profile,
   cli: version,
   action: environment.ACTION_REPOSITORY ? `${environment.ACTION_REPOSITORY}@${environment.ACTION_REF}` : undefined,
   repository: {id: Number(environment.GITHUB_REPOSITORY_ID), owner, name},

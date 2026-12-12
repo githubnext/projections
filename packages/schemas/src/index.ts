@@ -1,4 +1,5 @@
 import type {Static} from 'typebox'
+import type {ArtifactVersion} from './artifact.js'
 import type {DomainSchema, Json, Vocabulary} from './constants.js'
 import type {DataOf, TypedKind} from './domains.js'
 import type {PresenceChange, PresenceSide} from './presence.js'
@@ -41,6 +42,23 @@ import type {ScenarioComparatorSchema, ScenarioSchema, ScenariosDocumentSchema} 
 // The document types are the static types of the TypeBox schemas in `./typebox`, which also generate the
 // published JSON Schemas. This entry imports them as types only, so it never loads TypeBox at runtime.
 
+export {
+  artifactContract,
+  artifactLayouts,
+  artifactManifestPath,
+  artifactPath,
+  artifactPathPattern,
+  artifactProfiles,
+  artifactProjectionIdPattern,
+  artifactRoles,
+  artifactVersion,
+  artifactVersions,
+  type ArtifactLocation,
+  type ArtifactProfile,
+  type ArtifactProfileName,
+  type ArtifactRole,
+  type ArtifactVersion,
+} from './artifact.js'
 export {customComparator, isComparatorFile} from './comparator.js'
 export {extractionPresence, presenceChange} from './presence.js'
 export type {ExtractionPresence, PresenceChange, PresenceSide, PresenceTransition, SidePresence} from './presence.js'
@@ -344,8 +362,11 @@ export type ArtifactProjection = Static<typeof ArtifactProjectionSchema>
  * `projections.artifact.json`, the manifest at the root of the `projections`
  * Actions artifact the GitHub Action uploads. Each document's full-byte SHA-256
  * is recorded; hosted views verify it, the documents and every SHA against GitHub.
+ * `version` is any a reader accepts (`artifactVersions`): writers write `artifactVersion`, whose layout
+ * (`artifactLayouts`) says where each document is.
  */
-export interface ArtifactManifest extends Omit<Static<typeof ArtifactManifestSchema>, 'subject' | 'projections'> {
+export interface ArtifactManifest extends Omit<Static<typeof ArtifactManifestSchema>, 'version' | 'subject' | 'projections'> {
+  version: ArtifactVersion
   subject: ArtifactSubject
   projections: ArtifactProjection[]
 }

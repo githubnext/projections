@@ -1,15 +1,12 @@
 // Pure helpers for the Projections GitHub Action. No dependencies; Node 20 or later.
 import {createHash} from 'node:crypto'
+import {artifactManifest, artifactPath, artifactProblems, artifactVersion, place, projectionId, writerProfile} from './artifact.mjs'
 import {extractionPresence, extractionSize} from './presence.mjs'
 import {proseSpans} from './prose.mjs'
 import {verificationMarkdown, withVerification} from './verification.mjs'
 
-export const artifactManifest = 'projections.artifact.json'
+export {artifactManifest, artifactPath, artifactProblems, readProfile, writerProfile} from './artifact.mjs'
 export const commentMarker = '<!-- projections:sticky-comment -->'
-export const maxProjections = 60
-// As the CLI reads a saved document back.
-export const maxDocumentBytes = 320 * 1024 * 1024
-const projectionId = /^[a-zA-Z0-9][\w.-]{0,99}$/u
 const commitSha = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
 /** The diagnostic the CLI reports when a definition's build outputs aren't on disk: nothing in this job produced them. */
 export const buildOutputsUnavailable = 'BUILD_OUTPUTS_UNAVAILABLE'
@@ -117,14 +114,16 @@ function decodeBatch(value, operation) {
 }
 
 /**
- * Splits a CLI batch document into one file per projection plus the artifact
- * manifest. Returns the files to write, relative to the artifact root.
+ * Splits a CLI batch document into one file per document plus the artifact manifest, each at the path the artifact
+ * contract gives its role, never two at one path. Returns the files to write, relative to the artifact root, once
+ * they fit the Action's own limits (`writerProfile`) and, with `profile`, a destination's (`artifact-profile`): an
+ * artifact that doesn't is an error naming what exceeds which limit, before anything is uploaded.
  * @param {unknown} parsed The batch document the CLI wrote, parsed.
  */
-export function splitBatch(parsed, {subject, repository, run, cli, action, trust}) {
+export function splitBatch(parsed, {subject, repository, run, cli, action, trust, profile}) {
   const batch = decodeBatch(parsed, 'show')
-  if (batch.results.length > maxProjections) {
-    throw new Error(`At most ${maxProjections} projections fit in one artifact; this run produced ${batch.results.length}`)
+  if (batch.results.length > writerProfile.projections) {
+    throw new Error(`At most ${writerProfile.projections} projections fit in one artifact; this run produced ${batch.results.length}`)
   }
   const files = new Map()
   const projections = []
@@ -150,15 +149,14 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
     const document = item.extraction
     if (document?.format !== 'projections.extraction') throw new Error(`Projection ${id} has status extracted but no extraction document`)
     const bytes = Buffer.from(`${JSON.stringify(document)}\n`)
-    if (bytes.length > maxDocumentBytes) throw new Error(`Projection ${id}'s document exceeds ${maxDocumentBytes} bytes`)
-    const path = `projections/${id}.json`
-    files.set(path, bytes)
-    const verification = withVerification(id, item, files)
+    const path = artifactPath(id, 'extraction')
+    place(files, path, bytes)
+    const verification = withVerification(id, item, (file, contents) => place(files, file, contents))
     projections.push({id, status: item.status, path, sha256: sha256(bytes), ...notices(item.notices), ...verification})
   }
   const manifest = {
     format: 'projections.artifact',
-    version: 0,
+    version: artifactVersion,
     protocolVersion: 0,
     producer: {cli: truncate(cli, 100), ...(action ? {action: truncate(action, 200)} : {})},
     repository: {provider: 'github', id: repository.id, owner: repository.owner, name: repository.name},
@@ -170,7 +168,13 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
     trust: Boolean(trust),
     projections,
   }
-  files.set(artifactManifest, Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`))
+  place(files, artifactManifest, Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`))
+  const exceeded = artifactProblems(manifest, files, writerProfile)
+  if (exceeded.length) throw new Error(`This run's artifact exceeds what the Action writes: ${exceeded.join('; ')}`)
+  const rejected = profile ? artifactProblems(manifest, files, profile.limits) : []
+  if (rejected.length) {
+    throw new Error(`This run's artifact exceeds the artifact profile ${profile.name}, so it isn't uploaded: ${rejected.join('; ')}`)
+  }
   return {manifest, files}
 }
 

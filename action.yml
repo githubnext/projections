@@ -33,6 +33,14 @@ inputs:
   retention-days:
     description: Days to keep the artifact (0 uses the repository default)
     default: '0'
+  artifact-profile:
+    description: >-
+      Path, relative to the workspace, of a JSON file of the limits a destination of the artifact accepts (an artifact
+      profile: projections, files, manifestBytes, documentBytes.extraction and documentBytes.verification, and
+      optionally totalBytes). The artifact is checked against it before it is uploaded, and the step fails, naming what
+      exceeds which limit, rather than publish one that destination would reject. Empty checks only the Action's own
+      limits, which are what the CLI imports.
+    default: ''
   attest:
     description: >-
       Attest the artifact's manifest (GitHub artifact attestations), so `projections --ci --artifact DIR` can
@@ -94,7 +102,7 @@ inputs:
     description: >-
       Fail the job when a projection's structural rules fail (.github/projections/<id>/rules.yaml: a required rule with
       an unexcepted violation, a rule that errs, a stale or loose exception, or rules that can't be enforced). Each
-      verification is in the artifact beside its extraction, and its violations are annotations either way. 'false'
+      verification is in the artifact with its extraction, and its violations are annotations either way. 'false'
       reports them without failing.
     default: 'true'
   sarif:
@@ -164,6 +172,7 @@ runs:
         INPUT_TRUST: ${{ inputs.trust }}
         INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
         INPUT_SARIF: ${{ inputs.sarif }}
+        INPUT_ARTIFACT_PROFILE: ${{ inputs.artifact-profile }}
         ACTION_REPOSITORY: ${{ github.action_repository }}
         ACTION_REF: ${{ github.action_ref }}
       run: node "$GITHUB_ACTION_PATH/packages/integrations/github-action/src/collect.mjs"

@@ -1,9 +1,9 @@
 //! What CI artifacts hold: each verified extraction, and each projection a
 //! run recorded without a document.
 
-use super::{MANIFEST, Origin};
+use super::{CONTRACT, Origin};
 use crate::artifact;
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 use std::path::Path;
 
@@ -61,12 +61,19 @@ impl Index {
     }
 }
 
-/// The extractions an artifact directory holds, each checked against the
-/// manifest's SHA-256 and its own digest, and the projections its run
-/// recorded at the commit it projected without a document.
+/// The extractions an artifact directory holds, each at the path its
+/// manifest version's layout gives it and checked against the manifest's
+/// SHA-256 and its own digest, and the projections its run recorded at the
+/// commit it projected without a document.
 pub(super) fn extractions(directory: &Path, manifest: &Value, origin: &Origin) -> Result<Index> {
-    let manifest_path = directory.join(MANIFEST);
-    let path = regex::Regex::new(r"^projections/[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}\.json$")?;
+    let manifest_path = directory.join(&CONTRACT.manifest);
+    let version = CONTRACT.readable(&manifest["version"]).with_context(|| {
+        format!(
+            "{} is not a projections.artifact manifest of a version this CLI reads",
+            manifest_path.display()
+        )
+    })?;
+    let limit = CONTRACT.import().document_bytes("extraction");
     let mut held = Vec::new();
     let mut unproduced = Vec::new();
     // The commit a run projected; an earlier version's comparison names two, and records no failure by commit.
@@ -95,8 +102,13 @@ pub(super) fn extractions(directory: &Path, manifest: &Value, origin: &Origin) -
         let (Some(file), Some(sha256), Some(id)) = (entry["path"].as_str(), entry["sha256"].as_str(), entry["id"].as_str()) else {
             continue;
         };
-        ensure!(path.is_match(file), "Invalid document path {file} in {}", manifest_path.display());
-        let bytes = artifact::read_artifact(&directory.join(file), artifact::MAX_DOCUMENT_BYTES)?;
+        ensure!(CONTRACT.identifier(id), "Invalid projection ID {id} in {}", manifest_path.display());
+        ensure!(
+            file == CONTRACT.path(id, "extraction", version),
+            "Invalid document path {file} in {}",
+            manifest_path.display()
+        );
+        let bytes = artifact::read_artifact(&directory.join(file), limit)?;
         if artifact::byte_sha256(&bytes) != sha256 {
             // A document that fails its own checks is skipped, never used.
             continue;

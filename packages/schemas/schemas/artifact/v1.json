@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/artifact/v1.json",
+  "title": "Projections CI artifact manifest",
+  "description": "projections.artifact.json at the root of the `projections` Actions artifact: what one workflow run projected, and the full-byte SHA-256 of every document it uploaded.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "protocolVersion", "producer", "repository", "run", "subject", "trust", "projections"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.artifact"},
+    "version": {"type": "number", "const": 1},
+    "protocolVersion": {"type": "number", "const": 0},
+    "producer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cli"],
+      "properties": {
+        "cli": {"type": "string", "minLength": 1, "maxLength": 100},
+        "action": {"type": "string", "minLength": 1, "maxLength": 200}
+      }
+    },
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "id", "owner", "name"],
+      "properties": {
+        "provider": {"type": "string", "const": "github"},
+        "id": {"$ref": "https://schemas.projections.githubnext.com/artifact/v0.json#/$defs/id"},
+        "owner": {"type": "string", "minLength": 1, "maxLength": 100},
+        "name": {"type": "string", "minLength": 1, "maxLength": 100}
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "attempt"],
+      "properties": {
+        "id": {"$ref": "https://schemas.projections.githubnext.com/artifact/v0.json#/$defs/id"},
+        "attempt": {"$ref": "https://schemas.projections.githubnext.com/artifact/v0.json#/$defs/id"}
+      }
+    },
+    "subject": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "number", "base", "head", "revision"],
+          "properties": {
+            "kind": {"type": "string", "const": "pull-request"},
+            "number": {"$ref": "https://schemas.projections.githubnext.com/artifact/v0.json#/$defs/id"},
+            "base": {"$ref": "https://schemas.projections.githubnext.com/artifact/v0.json#/$defs/commit"},
+            "head": {"$ref": "https://schemas.projections.githubnext.com/artifact/v0.json#/$defs/commit"},
+            "revision": {"$ref": "https://schemas.projections.githubnext.com/artifact/v0.json#/$defs/commit"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "ref", "revision"],
+          "properties": {
+            "kind": {"type": "string", "const": "push"},
+            "ref": {"type": "string", "pattern": "^refs/(?:heads|tags)/[^\\u0000-\\u001f\\u007f]{1,250}$"},
+            "revision": {"$ref": "https://schemas.projections.githubnext.com/artifact/v0.json#/$defs/commit"}
+          }
+        }
+      ]
+    },
+    "trust": {
+      "description": "Whether the workflow author passed `--trust`, allowing extractors that run repository code.",
+      "type": "boolean"
+    },
+    "projections": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "status", "path", "sha256"],
+            "properties": {
+              "id": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$"},
+              "status": {"type": "string", "const": "extracted"},
+              "path": {"$ref": "#/$defs/extraction-path"},
+              "sha256": {"$ref": "https://schemas.projections.githubnext.com/artifact/v0.json#/$defs/sha256"},
+              "notices": {"$ref": "https://schemas.projections.githubnext.com/artifact/v0.json#/$defs/notices"},
+              "verification": {
+                "description": "When the projection has structural rules: its verification document (`projections.verification`), what enforcing them found in this extraction, and its enforcement; or why they couldn't be enforced.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["path", "sha256", "enforcement"],
+                    "properties": {
+                      "path": {"$ref": "#/$defs/verification-path"},
+                      "sha256": {
+                        "$ref": "https://schemas.projections.githubnext.com/artifact/v0.json#/$defs/sha256"
+                      },
+                      "enforcement": {"enum": ["pass", "warn", "fail"]}
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["enforcement", "diagnostics"],
+                    "properties": {
+                      "enforcement": {"type": "string", "const": "fail"},
+                      "diagnostics": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "https://schemas.projections.githubnext.com/artifact/v0.json#/$defs/diagnostic"
+                        },
+                        "minItems": 1,
+                        "maxItems": 20
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "status", "diagnostics"],
+            "properties": {
+              "id": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$"},
+              "status": {
+                "description": "`not-produced` when the projection's declared build outputs (`execution.buildOutputs`) weren't in the checkout, because nothing in this run produced them; `error` when it failed.",
+                "enum": ["not-produced", "error"]
+              },
+              "title": {"type": "string", "minLength": 1, "maxLength": 200},
+              "diagnostics": {
+                "type": "array",
+                "items": {
+                  "$ref": "https://schemas.projections.githubnext.com/artifact/v0.json#/$defs/diagnostic"
+                },
+                "minItems": 1,
+                "maxItems": 20
+              },
+              "notices": {"$ref": "https://schemas.projections.githubnext.com/artifact/v0.json#/$defs/notices"}
+            }
+          }
+        ]
+      },
+      "maxItems": 60
+    }
+  },
+  "$defs": {
+    "extraction-path": {"type": "string", "pattern": "^projections/[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}\\.json$"},
+    "verification-path": {"type": "string", "pattern": "^verifications/[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}\\.json$"}
+  }
+}

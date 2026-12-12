@@ -33,16 +33,23 @@ and hosted views.
 - `src/collect.mjs`: Reads the `pull_request` or `push` event and runs
   `show --all <commit> --json --in-place` on the checked-out commit
   (`GITHUB_SHA`, or a push's commit). `--trust` is passed only when
-  `trust: true`. It splits the batch into `projections/<id>.json` plus
-  `projections.artifact.json`. Failed projections become error annotations and
-  manifest entries with diagnostics; a projection whose build outputs the job
-  didn't produce (`BUILD_OUTPUTS_UNAVAILABLE`) becomes a warning and a
-  `not-produced` entry, which `fail-on-error` doesn't count. Each structural
-  rule violation becomes an annotation on the code the CLI located it at; with
-  `sarif: true` (and not from a fork's pull request), the CLI also writes the
-  verification as SARIF (`--sarif`), which the next step uploads to code
-  scanning with `github/codeql-action/upload-sarif` (category `projections`),
-  and the violations aren't annotated.
+  `trust: true`. It splits the batch into `projections/<id>.json` (and, for a
+  projection with structural rules, `verifications/<id>.json`) plus
+  `projections.artifact.json`, at the paths the artifact contract
+  (`artifact-contract.generated.mjs`, generated from
+  `packages/schemas/src/artifact.ts`) gives each role, and refuses to write two
+  documents at one path, or at paths that differ only in case. Before anything
+  is uploaded, it checks the artifact against the Action's own limits, which are
+  what the CLI imports, and, with `artifact-profile`, against a destination's,
+  failing the step with what exceeds which limit. Failed projections become
+  error annotations and manifest entries with diagnostics; a projection whose
+  build outputs the job didn't produce (`BUILD_OUTPUTS_UNAVAILABLE`) becomes a
+  warning and a `not-produced` entry, which `fail-on-error` doesn't count. Each
+  structural rule violation becomes an annotation on the code the CLI located it
+  at; with `sarif: true` (and not from a fork's pull request), the CLI also
+  writes the verification as SARIF (`--sarif`), which the next step uploads to
+  code scanning with `github/codeql-action/upload-sarif` (category
+  `projections`), and the violations aren't annotated.
 - `src/snapshot.mjs`: With `snapshots`, renders each listed projection from the
   collected documents with `projections snapshot --from` (no extractor runs
   again; no token in its environment): the projected commit's extractions, light

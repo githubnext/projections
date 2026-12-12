@@ -1,3 +1,5 @@
+import {MAX_JSON_DEPTH} from '../constants.js'
+
 /** `text` without a leading UTF-8 byte order mark, which Node, npm and the TypeScript compiler ignore in JSON files. */
 export const withoutBom = (text: string): string => (text.startsWith('\uFEFF') ? text.slice(1) : text)
 
@@ -21,7 +23,7 @@ export function parseJson(source: string): unknown {
     throw new Error('Unterminated JSON string')
   }
   const value = (depth: number): void => {
-    if (depth > 64) throw new Error('JSON nesting exceeds 64 levels')
+    if (depth > MAX_JSON_DEPTH) throw new Error(`JSON nesting exceeds ${MAX_JSON_DEPTH} levels`)
     whitespace()
     const character = source[cursor]
     if (character === '"') {

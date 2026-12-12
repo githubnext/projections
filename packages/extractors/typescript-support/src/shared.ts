@@ -4,6 +4,7 @@ import {parseJson, withoutBom} from './json/parse.js'
 import type {ExtractorRequest, Entity, Relationship, Extraction, Json, DomainSchema} from './types.js'
 import type {Toolchain} from './toolchain.js'
 import type {WorkerExtractorId} from './ids.js'
+import {MAX_INPUT_BYTES} from './constants.js'
 
 export interface ExtractorContext {
   /** The extractor this helper runs, from its invocation: the definition may name it through a command. */
@@ -83,7 +84,7 @@ export async function containedIn(root: string, relative: string): Promise<strin
 export async function readSource(context: ExtractorContext, relative: string): Promise<string> {
   const file = await sourcePath(context, relative)
   const stat = await lstat(file)
-  if (!stat.isFile() || stat.size > 32 * 1024 * 1024) throw new Error(`Input must be a regular file under 32 MiB: ${relative}`)
+  if (!stat.isFile() || stat.size > MAX_INPUT_BYTES) throw new Error(`Input must be a regular file under 32 MiB: ${relative}`)
   return readFile(file, 'utf8')
 }
 

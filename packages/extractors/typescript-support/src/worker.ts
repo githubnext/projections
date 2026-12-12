@@ -5,7 +5,7 @@ import {parseJson} from './json/parse.js'
 import {validateDefinition} from './json/definition.js'
 import type {ExtractorRequest} from './types.js'
 import {collectBuiltin} from './catalog.js'
-import {HELPER_OPTIONS_START} from './constants.js'
+import {HELPER_OPTIONS_START, DECIMAL, FILE_LIST_BUFFER, MAX_INPUT_FILES, MAX_REQUEST_BYTES, MINIMUM_NODE} from './constants.js'
 import {onlyOption} from './options.js'
 import {workerIds} from './ids.js'
 import {record} from './shared.js'
@@ -26,7 +26,7 @@ async function files(root: string, prefix = '', result: string[] = []): Promise<
     const relative = prefix ? `${prefix}/${entry.name}` : entry.name
     if (entry.isDirectory()) await files(root, relative, result)
     else result.push(relative)
-    if (result.length > 50_000) throw new Error('Extractor input exceeds 50000 files')
+    if (result.length > MAX_INPUT_FILES) throw new Error(`Extractor input exceeds ${MAX_INPUT_FILES} files`)
   }
   return result
 }
@@ -42,7 +42,7 @@ async function listed(root: string): Promise<string[]> {
     ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
     {
       cwd: root,
-      maxBuffer: 64 * 1024 * 1024,
+      maxBuffer: FILE_LIST_BUFFER,
       env: {...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0'},
     },
   )
@@ -52,15 +52,14 @@ async function listed(root: string): Promise<string[]> {
     const entry = await lstat(path.join(root, name)).catch(() => undefined)
     if (entry && (entry.isFile() || entry.isSymbolicLink())) result.push(name)
   }
-  if (result.length > 50_000) throw new Error('Extractor input exceeds 50000 files')
+  if (result.length > MAX_INPUT_FILES) throw new Error(`Extractor input exceeds ${MAX_INPUT_FILES} files`)
   return result.toSorted(compareIds)
 }
 
-/** The oldest Node.js release the helper supports: the oldest Node.js release still maintained upstream. */
-export const MINIMUM_NODE = 20
+export {MINIMUM_NODE} from './constants.js'
 
 async function main(): Promise<void> {
-  const major = Number.parseInt(process.versions.node, 10)
+  const major = Number.parseInt(process.versions.node, DECIMAL)
   if (!(major >= MINIMUM_NODE)) {
     throw new Error(
       `The Projections TypeScript helper requires Node.js ${MINIMUM_NODE} or newer; \`node\` on PATH is ${process.version}. Use the Node.js version the project's own build uses.`,
@@ -71,7 +70,7 @@ async function main(): Promise<void> {
   for await (const chunk of process.stdin) {
     const bytes = Buffer.from(chunk as Uint8Array)
     length += bytes.length
-    if (length > 2 * 1024 * 1024) throw new Error('Extractor request exceeds 2 MiB')
+    if (length > MAX_REQUEST_BYTES) throw new Error('Extractor request exceeds 2 MiB')
     chunks.push(bytes)
   }
   const input = record(parseJson(Buffer.concat(chunks).toString('utf8')), 'Extractor request')

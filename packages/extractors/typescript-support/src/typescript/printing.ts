@@ -1,5 +1,6 @@
 import ts from 'typescript'
 import {memberName} from './symbols.js'
+import {BMP_MAX} from '../constants.js'
 
 /** Text in code-unit order: the order union constituents and object members are written in. */
 export function textOrder(a: string, b: string): number {
@@ -82,7 +83,7 @@ function isIdentifier(name: string): boolean {
     const code = name.codePointAt(index) ?? 0
     const valid = index ? ts.isIdentifierPart(code, ts.ScriptTarget.Latest) : ts.isIdentifierStart(code, ts.ScriptTarget.Latest)
     if (!valid) return false
-    index += code > 0xffff ? 2 : 1
+    index += code > BMP_MAX ? 2 : 1
   }
   return name.length > 0
 }

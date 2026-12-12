@@ -1,5 +1,6 @@
 import ts from 'typescript'
 import {rules} from './rules.js'
+import {VERSION_PARTS} from '../constants.js'
 
 // What `package.json` `typesVersions` maps a public subpath to, as the compiler reads it.
 // The Rust statement of these rules (`src/manifest`), which `projections explore` calls, runs the same cases
@@ -11,7 +12,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const versionParts = (text: string): (number | undefined)[] | undefined =>
   /^v?(\d+)(?:\.(\d+|[x*]))?(?:\.(\d+|[x*]))?$/u
     .exec(text)
-    ?.slice(1, 4)
+    ?.slice(1, 1 + VERSION_PARTS)
     .map(part => (part && /\d/u.test(part) ? Number(part) : undefined))
 
 type Parts = (number | undefined)[]

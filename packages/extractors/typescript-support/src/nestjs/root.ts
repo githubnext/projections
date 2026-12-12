@@ -2,6 +2,7 @@ import path from 'node:path'
 import ts from 'typescript'
 import {readSource, sourcePath, type ExtractorContext} from '../shared.js'
 import {optionalString, slash, sourceFile, within} from './model.js'
+import {LISTED_BOOTSTRAPS} from '../constants.js'
 
 export interface RootModule {
   file: string
@@ -30,7 +31,7 @@ async function bootstrapFile(context: ExtractorContext): Promise<string> {
   if (candidates.length !== 1) {
     throw new Error(
       candidates.length
-        ? `More than one bootstrap file calls NestFactory (${candidates.slice(0, 5).join(', ')}). Set inputs.entry to the application's main file, or inputs.module to "<file>#<module class>".`
+        ? `More than one bootstrap file calls NestFactory (${candidates.slice(0, LISTED_BOOTSTRAPS).join(', ')}). Set inputs.entry to the application's main file, or inputs.module to "<file>#<module class>".`
         : 'No bootstrap file calling NestFactory was found (src/main.ts by convention). Set inputs.entry to the application\'s main file, or inputs.module to "<file>#<module class>".',
     )
   }

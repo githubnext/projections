@@ -8,14 +8,12 @@ import {canonicalTypeText, enumValue, parameterName, propertyKey, textOrder, wit
 import {enumsOf} from './enums.js'
 import {namedConstituents, parametersOf, withoutDefaults} from './aliases.js'
 import type {UntypedModule} from './untyped.js'
+import {EXPANSION_BUDGET, MAX_DEPTH} from '../constants.js'
 
 /** What a type's text is being rendered inside: the types and the declared symbols around it, outermost first. */
 export type Trail = ReadonlySet<ts.Type | ts.Symbol>
 
-/** Nested types rendered at most: deeper than this a type is spelled by name, or the checker's own text. */
-const MAX_DEPTH = 24
-/** Characters a declared type that has no public name may expand to; a longer one is spelled by name. */
-export const EXPANSION_BUDGET = 320
+export {EXPANSION_BUDGET} from '../constants.js'
 
 /**
  * The type arguments a type spelled by `named` gives: an alias's own (never those of the type it stands for, `type

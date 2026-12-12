@@ -1,13 +1,26 @@
 // The comment command's sticky comment, and the checks it makes of the index the compare command wrote before it
 // trusts any of it. Repository text is escaped; the body fits GitHub's limit. No dependencies.
 import {commentLimit, commitSha, htmlText, markdownCode, markdownText, projectionId} from '../lib.mjs'
-import {imageName, maxChangeText, themes} from './lib.mjs'
+import {imageName, maxChangeText, maxNoteText, maxNotes, themes} from './lib.mjs'
 
 /** Starts the sticky comment, so a later run finds and updates it; the Action's own `comment` input uses another. */
 export const comparisonMarker = '<!-- projections:pull-request-comparison -->'
 /** The most projections an index lists: every projection either side's artifact (at most 60 each) has. */
 const maxIndexed = 120
-const statuses = new Set(['changed', 'unchanged', 'added', 'removed', 'redefined', 'failed', 'not-produced', 'unavailable', 'error'])
+/** The most characters of the CLI version the comment names. */
+const maxVersionText = 100
+const statuses = new Set([
+  'changed',
+  'unchanged',
+  'added',
+  'removed',
+  'redefined',
+  'failed',
+  'not-produced',
+  'unavailable',
+  'error',
+  'custom-comparator',
+])
 
 /**
  * Checks an index the compare command wrote before the comment command trusts any of it, throwing on anything
@@ -87,6 +100,7 @@ const tableResult = {
   'not-produced': 'not produced at the head',
   unavailable: 'not extracted at the base',
   error: "couldn't be compared",
+  'custom-comparator': "not compared: its custom comparator isn't in the artifacts",
 }
 
 /** A projection's images: light, switching to dark with the reader's theme, linked to the full-size light image. */
@@ -116,7 +130,7 @@ export function comparisonComment(index, {images, artifactUrl, runUrl, server = 
   const head = [comparisonMarker, '### Projections', '']
   if (index.base.missing) {
     head.push(
-      `This pull request can't be compared yet: ${markdownText(index.base.missing)} Projections compares the artifacts CI uploads and never extracts the base itself; this comment updates when the pull request's workflow next completes.`,
+      `This pull request can't be compared yet: ${markdownText(String(index.base.missing).slice(0, maxNoteText))} Projections compares the artifacts CI uploads and never extracts the base itself; this comment updates when the pull request's workflow next completes.`,
     )
   } else if (shown.length) {
     head.push(
@@ -139,7 +153,7 @@ export function comparisonComment(index, {images, artifactUrl, runUrl, server = 
       resultLines[projection.status]?.(projection) ?? '',
       ...picture(projection, published ? images : undefined),
     ]
-    const notes = (projection.notes ?? []).map(note => `> ${markdownText(note)}`)
+    const notes = (projection.notes ?? []).slice(0, maxNotes).map(note => `> ${markdownText(String(note).slice(0, maxNoteText))}`)
     if (notes.length) block.push('', ...notes)
     const details = projection.text
       ? ['', '<details><summary>Changes</summary>', '', ...fenced(String(projection.text).slice(0, maxChangeText)), '', '</details>']
@@ -158,11 +172,12 @@ export function comparisonComment(index, {images, artifactUrl, runUrl, server = 
         '</details>',
       ]
     : []
-  const notes = (index.notes ?? []).map(note => `> ${markdownText(note)}`)
+  // Bounded, like everything outside the projections' sections, so the comment fits GitHub's limit.
+  const notes = (index.notes ?? []).slice(0, maxNotes).map(note => `> ${markdownText(String(note).slice(0, maxNoteText))}`)
   const tail = [
     ...(notes.length ? ['', ...notes] : []),
     '',
-    `<sub>Compared ${commit(index.base.revision)}${run(index.base.run)}, the base branch commit, with ${commit(index.head.revision)}${run(index.head.run)}, the merge commit of head ${short(index.head.head)}${index.cli ? `, using Projections ${markdownText(index.cli)}` : ''}.${runUrl ? ` [Comparison run](${runUrl}).` : ''}</sub>`,
+    `<sub>Compared ${commit(index.base.revision)}${run(index.base.run)}, the base branch commit, with ${commit(index.head.revision)}${run(index.head.run)}, the merge commit of head ${short(index.head.head)}${index.cli ? `, using Projections ${markdownText(String(index.cli).slice(0, maxVersionText))}` : ''}.${runUrl ? ` [Comparison run](${runUrl}).` : ''}</sub>`,
   ]
   // A projection's change list goes first when the comment would be too long, then whole projections.
   const size = lines => lines.join('\n').length + 1

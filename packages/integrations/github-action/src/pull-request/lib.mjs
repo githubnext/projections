@@ -135,7 +135,8 @@ export function mergeParents(commit, head) {
  */
 export function projectionPlan(base, head) {
   if (!head) return {status: 'removed', notable: true}
-  if (head.status === 'error') return {status: 'failed', notable: base?.status === 'extracted'}
+  // A failure is news unless the base failed too: a projection new in this pull request that fails is shown.
+  if (head.status === 'error') return {status: 'failed', notable: base?.status !== 'error'}
   if (head.status === 'not-produced') return {status: 'not-produced', notable: false}
   if (!base) return {status: 'added', notable: true, draw: 'head'}
   if (base.status !== 'extracted') return {status: 'unavailable', notable: false}
@@ -148,6 +149,20 @@ export function changeCounts(comparison) {
   for (const change of comparison?.comparison?.changes ?? []) if (change.status in counts) counts[change.status]++
   return counts
 }
+
+/**
+ * Whether a saved extraction's definition compares with a custom comparator, whose rules the artifacts don't carry:
+ * the definition's `comparator` names a file, as the CLI reads it.
+ */
+export function customComparator(document) {
+  const comparator = document?.provenance?.definition?.comparator
+  return typeof comparator === 'string' || typeof comparator?.file === 'string'
+}
+
+/** The most characters of one note, or of the reason the base is missing, the comment shows. */
+export const maxNoteText = 1000
+/** The most notes about the whole comparison the comment shows. */
+export const maxNotes = 10
 
 /** Whether a comparison failed because the two sides were extracted with different definitions. */
 export const redefined = message => /different projection definitions/u.test(message ?? '')

@@ -12,6 +12,7 @@ import {
   changeCounts,
   cliCandidates,
   compareTags,
+  customComparator,
   comparisonIndex,
   manifestProblem,
   mergeParents,
@@ -134,6 +135,8 @@ test('each projection is compared, drawn at the head or only reported, by what b
   assert.deepEqual(projectionPlan(extracted, undefined), {status: 'removed', notable: true})
   assert.deepEqual(projectionPlan(extracted, {status: 'error'}), {status: 'failed', notable: true})
   assert.deepEqual(projectionPlan({status: 'error'}, {status: 'error'}), {status: 'failed', notable: false})
+  // A projection new in this pull request that fails is shown.
+  assert.deepEqual(projectionPlan(undefined, {status: 'error'}), {status: 'failed', notable: true})
   assert.deepEqual(projectionPlan(extracted, {status: 'not-produced'}), {status: 'not-produced', notable: false})
   assert.deepEqual(projectionPlan({status: 'not-produced'}, extracted), {status: 'unavailable', notable: false})
   assert.deepEqual(changeCounts({comparison: {changes: [{status: 'added'}, {status: 'added'}, {status: 'modified'}]}}), {
@@ -242,6 +245,24 @@ test('nothing changed deletes the comment; a base not projected yet says so; ske
     /invalid image/u,
   )
   assert.throws(() => checkIndex({...comparison([]), number: 0}), /pull request number/u)
+  // Everything outside the projections' sections is bounded too, so a huge note can't push the comment past the limit.
+  const huge = comparisonComment(
+    checkIndex(
+      comparison([{id: 'x', status: 'added', notable: true, notes: ['n'.repeat(70_000)]}], {
+        notes: Array.from({length: 50}, () => 'm'.repeat(70_000)),
+        base: {revision: sha('a'), ref: 'main', run: 10, missing: 'b'.repeat(70_000)},
+      }),
+    ),
+  )
+  assert.ok(huge.length < 60_000, String(huge.length))
+  // A custom comparator's projection is listed, not compared.
+  assert.match(
+    comparisonComment(checkIndex(comparison([{id: 'flows', status: 'custom-comparator', notable: false}]))),
+    /\| \x60flows\x60 \| not compared: its custom comparator isn't in the artifacts \|/u,
+  )
+  assert.equal(customComparator({provenance: {definition: {comparator: '.github/projections/flows.comparator.yaml'}}}), true)
+  assert.equal(customComparator({provenance: {definition: {comparator: {file: 'rules.yaml'}}}}), true)
+  assert.equal(customComparator({provenance: {definition: {comparator: {options: {}}}}}), false)
   // Numbers the comment prints as they are must be numbers.
   assert.throws(
     () => checkIndex(comparison([{id: 'x', status: 'changed', counts: {added: '@everyone ![i](u)', removed: 0, modified: 0}}])),

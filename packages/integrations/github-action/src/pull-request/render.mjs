@@ -4,26 +4,15 @@
 // light and dark, in the browser's sandbox, with the built-in renderer for its schema (a custom renderer is code the
 // artifacts don't carry). It extracts nothing and needs no repository. It writes the images, each comparison,
 // comparison.json for the comment command and snapshots.json, which lists the images for the publish command.
-import {spawnSync} from 'node:child_process'
-import {
-  appendFileSync,
-  chmodSync,
-  closeSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  openSync,
-  readFileSync,
-  readSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
+import {spawn, spawnSync} from 'node:child_process'
+import {appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {projectionId, sha256, snapshotIndex, snapshotNotes} from '../lib.mjs'
 import {
   artifactManifest,
   changeCounts,
+  customComparator,
   comparisonIndex,
   imageName,
   maxChangeText,
@@ -87,19 +76,32 @@ function failure(result) {
   return (lines.findLast(line => /^projections: (?!(?:note|warning): )/u.test(line)) ?? lines.at(-1)).replace(/^projections: /u, '')
 }
 
-/** The start of a file the CLI printed to: at most maxCliOutput bytes. */
-function printedStart(file) {
-  const buffer = Buffer.alloc(maxCliOutput)
-  const descriptor = openSync(file, 'r')
-  try {
-    return buffer.subarray(0, readSync(descriptor, buffer, 0, maxCliOutput, 0)).toString('utf8')
-  } finally {
-    closeSync(descriptor)
-  }
+/**
+ * Runs the CLI, keeping at most maxCliOutput bytes of each of its output streams and draining the rest: it prints a
+ * whole extraction or change list before it draws, which can be far larger than a buffer should hold.
+ * @returns {Promise<{status: number | null, stdout: string, stderr: string}>}
+ */
+function runBounded(args, options) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cli, args, {...options, stdio: ['ignore', 'pipe', 'pipe']})
+    const kept = {stdout: [], stderr: []}
+    const sizes = {stdout: 0, stderr: 0}
+    for (const stream of ['stdout', 'stderr']) {
+      child[stream].on('data', chunk => {
+        const room = maxCliOutput - sizes[stream]
+        if (room > 0) kept[stream].push(chunk.subarray(0, room))
+        sizes[stream] += chunk.length
+      })
+    }
+    child.on('error', reject)
+    child.on('close', status =>
+      resolve({status, stdout: Buffer.concat(kept.stdout).toString('utf8'), stderr: Buffer.concat(kept.stderr).toString('utf8')}),
+    )
+  })
 }
 
 /** Draws `document` light and dark into the output directory: its images, the CLI's text and notes. */
-function draw(id, document) {
+async function draw(id, document) {
   const notes = []
   const images = []
   let text
@@ -108,26 +110,10 @@ function draw(id, document) {
     // Never --trust or --browser-no-sandbox: renderer code draws in the browser's sandbox.
     const args = ['show', '--from', document, '--png', path.join(out, name), '--theme', theme]
     console.log(`projections ${args.join(' ')}`)
-    // The CLI prints the whole extraction or change list first, which can be far larger than a pipe's buffer: it goes
-    // to a file, of which only the start the comment shows is read.
-    const printed = path.join(work, `${id}.${theme}.txt`)
-    const descriptor = openSync(printed, 'w')
-    let result
-    try {
-      result = spawnSync(cli, args, {
-        cwd: work,
-        encoding: 'utf8',
-        env: {...environment, NO_COLOR: '1'},
-        stdio: ['ignore', descriptor, 'pipe'],
-        maxBuffer: maxCliOutput,
-      })
-    } finally {
-      closeSync(descriptor)
-    }
-    if (result.error) throw result.error
+    const result = await runBounded(args, {cwd: work, env: {...environment, NO_COLOR: '1'}})
     if (result.stderr) process.stderr.write(result.stderr)
     // The CLI prints the change list before it draws, so it is kept even when drawing fails.
-    text ??= printedStart(printed).trim()
+    text ??= result.stdout.trim()
     if (result.status !== 0) {
       const message = failure(result)
       console.log(`::warning title=Projection ${id}::Couldn't draw it (${theme}): ${message}`)
@@ -168,7 +154,14 @@ for (const id of ids) {
   if (typeof title === 'string' && title) projection.title = title.slice(0, 200)
   if (decision.status === 'failed') projection.message = String(head.diagnostics?.[0]?.message ?? '').slice(0, 500)
   let drawing = decision.draw === 'head' ? headDocument : undefined
-  if (decision.status === 'compare') {
+  const baseDocument = decision.status === 'compare' ? JSON.parse(readFileSync(documentFile('base', base), 'utf8')) : undefined
+  if (decision.status === 'compare' && customComparator(baseDocument)) {
+    // Its rules come from the definition's revision, which the artifacts don't carry yet: never compared without them.
+    Object.assign(projection, {
+      status: 'custom-comparator',
+      notes: ["It compares with a custom comparator, whose rules CI's artifacts don't carry yet, so it isn't compared here."],
+    })
+  } else if (decision.status === 'compare') {
     const comparison = path.join(out, 'comparisons', `${id}.json`)
     const args = [
       'compare',
@@ -198,7 +191,7 @@ for (const id of ids) {
   }
   if (drawing && drawn < maxDrawn) {
     drawn++
-    const {images, text, notes} = draw(id, drawing)
+    const {images, text, notes} = await draw(id, drawing)
     if (images.length) projection.images = images
     if (text && projection.status === 'changed') projection.text = changeList(text).slice(0, maxChangeText)
     if (notes.length) projection.notes = notes

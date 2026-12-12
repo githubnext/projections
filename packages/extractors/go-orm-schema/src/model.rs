@@ -3,7 +3,7 @@
 //! associations.
 
 use crate::naming::{self, Mapper};
-use crate::read::{Field, File, MapperTarget, Orm, Struct};
+use crate::read::{Field, File, MapperTarget, Orm, Struct, declares};
 use crate::tags::{self, Spec};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -184,8 +184,9 @@ pub fn models(files: &[File], modules: &[Module]) -> Models {
     }
     let mut unresolved = Vec::new();
     let mut order = Vec::new();
+    let declares = declares(files);
     for file in files {
-        for registration in &file.registrations {
+        for registration in file.registrations.iter().filter(|registration| declares(registration)) {
             match resolver.resolve(file, registration.qualifier.as_deref(), &registration.name) {
                 Some(key) if resolver.structs.contains_key(&key) => {
                     if !resolver.registered.contains_key(&key) {
@@ -334,14 +335,15 @@ impl Resolver<'_> {
                 continue;
             }
             let base = base_type(&field.r#type);
-            if field.names.is_empty() || spec.embed {
+            if flattens(orm, field, &spec) {
                 self.embedded(file, field, &spec, orm, path, prefix, model, indexes, unresolved, seen);
                 continue;
             }
-            for name in field.names.iter().filter(|name| name.starts_with(|c: char| c.is_ascii_uppercase())) {
-                if orm == Orm::Gorm
-                    && let Some(target) = self.association_target(file, &base)
-                {
+            for name in field_names(field)
+                .iter()
+                .filter(|name| name.starts_with(|c: char| c.is_ascii_uppercase()))
+            {
+                if let Some(target) = self.association_target(file, orm, &spec, &base) {
                     model.associations.push(Association {
                         field: name.clone(),
                         shape: if field.r#type.trim_start_matches('*').starts_with("[]") {
@@ -442,15 +444,32 @@ impl Resolver<'_> {
         seen.remove(&key);
     }
 
-    /// The registered model a GORM field's base type names, when it is one.
-    fn association_target(&self, file: &File, base: &str) -> Option<Key> {
-        if VALUE_TYPES.contains(&base) {
+    /// The registered model a GORM field's base type names, when it is one and GORM reads the field as an
+    /// association: not when its tag gives it a type or a serializer, which GORM stores in one column.
+    fn association_target(&self, file: &File, orm: Orm, spec: &Spec, base: &str) -> Option<Key> {
+        if orm != Orm::Gorm || spec.typed() || VALUE_TYPES.contains(&base) {
             return None;
         }
         let (qualifier, name) = base.split_once('.').map_or((None, base), |(q, n)| (Some(q), n));
         let key = self.resolve(file, qualifier, name)?;
         self.registered.contains_key(&key).then_some(key)
     }
+}
+
+/// Whether the ORM reads a field's struct as the table's own columns. xorm does only for `extends`: any other field,
+/// embedded or not, is one column (a struct tagged `JSON` is stored encoded in it). GORM does for `embedded` and for
+/// every embedded field.
+fn flattens(orm: Orm, field: &Field, spec: &Spec) -> bool {
+    spec.embed || (field.names.is_empty() && orm == Orm::Gorm)
+}
+
+/// A field's names: an embedded field's is its type's name without package or pointer (`*db.Config` is `Config`).
+fn field_names(field: &Field) -> Vec<String> {
+    if !field.names.is_empty() {
+        return field.names.clone();
+    }
+    let base = base_type(&field.r#type);
+    vec![base.rsplit('.').next().unwrap_or(&base).to_owned()]
 }
 
 /// A field type without pointers and slices: `[]*Order` is `Order`.

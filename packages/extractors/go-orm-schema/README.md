@@ -16,6 +16,7 @@ build, no database and no `--trust`. The user guide is
 | Key | Meaning |
 |---|---|
 | `paths` | Directories or files of Go source to read; default every `.go` file but `_test.go` files and those under `vendor/`, `testdata/` and `node_modules/` |
+| `exclude` | Directories or files of Go source not to read, such as migrations that sync snapshots of tables; default none |
 | `inferForeignKeys` | `false` to draw only the foreign keys GORM associations declare; default `true` |
 
 The subject is the files that register models: a revision none of whose files
@@ -47,11 +48,17 @@ does (before the application had any) is
 
 ## Model
 
-`src/model.rs` resolves each registered type (in the registering file's package,
-or the imported package: under the module, from its `go.mod`, whose path the
-import path starts with, else the directory the import path ends with) and reads
-its fields, embedded structs' (xorm `extends`, GORM anonymous and `embedded`
-fields, `gorm.Model`) as its own. `src/build.rs` writes the extraction:
+`src/model.rs` reads the registrations that declare models: every one, unless
+some file calls `RegisterModel`, whose list then is the models (a direct `Sync`,
+`Sync2` or `AutoMigrate` being a schema change, such as a migration's). It
+resolves each registered type (in the registering file's package, or the
+imported package: under the module, from its `go.mod`, whose path the import
+path starts with, else the directory the import path ends with) and reads its
+fields, embedded structs' (xorm `extends`, GORM anonymous and `embedded` fields,
+`gorm.Model`) as its own. Any other field is one column: an xorm embedded struct
+without `extends` (a `JSON` column, say) as xorm's tag parser reads it, and a
+GORM field whose tag sets `type` or a serializer, which GORM never reads as an
+association. `src/build.rs` writes the extraction:
 
 <!-- prettier-ignore -->
 | Entity | `id` | `kind` | `data` |
@@ -75,7 +82,9 @@ shape of Gitea's (`GonicMapper`, an embedded `db.Base`, `TableName()`, composite
 `UNIQUE(name)` keys), before and after a change that adds runner groups;
 `tests/fixtures/shop` is a GORM shop (`gorm.Model`, belongs-to, has-one,
 has-many, many-to-many, named composite indexes, an unresolved model).
-`tests/schema.rs` checks both and writes the forge's extractions as the
-`database` renderer's `go-orm-forge` scenario (`PROJECTIONS_UPDATE_GOLDEN=1`
-rewrites them). The unit tests in each module cover the lexer, the reader, the
-tag readers and the naming rules.
+`tests/schema.rs` checks both, and variants of them in scratch copies: struct
+fields stored as one column, a forge migration whose snapshots `Sync` adds no
+tables, and `exclude`. It writes the forge's extractions as the `database`
+renderer's `go-orm-forge` scenario (`PROJECTIONS_UPDATE_GOLDEN=1` rewrites
+them). The unit tests in each module cover the lexer, the reader, the tag
+readers and the naming rules.

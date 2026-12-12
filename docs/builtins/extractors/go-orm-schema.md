@@ -40,12 +40,21 @@ connect, run migrations or detect drift. For other ecosystems, see
 ## What it reads
 
 By default it reads every `.go` file except tests, `vendor/`, `testdata/` and
-`node_modules/`; `paths` narrows it to directories or files. A model is a struct
-the code registers:
+`node_modules/`; `paths` narrows it to directories or files, and `exclude`
+leaves directories or files out. A model is a struct the code registers:
 
 - xorm's `RegisterModel(new(T))` (or a wrapper of that name, as Gitea's
   `db.RegisterModel`), `Sync(…)` and `Sync2(…)`.
 - GORM's `AutoMigrate(&T{}, …)`.
+
+When any file it reads calls `RegisterModel`, that list is the application's
+models, and the code syncs the list as a whole (`x.Sync(tables...)`). A `Sync`,
+`Sync2` or `AutoMigrate` call that names a type directly is then a schema
+change, as a migration syncing its snapshot of a table at that step, and adds no
+table. Without a `RegisterModel` call, each of those calls registers its models.
+Code that has no such list but syncs migration snapshots too (a GORM application
+whose migrations call `AutoMigrate`, say) leaves its migrations out with
+`exclude`.
 
 Each argument is `new(T)`, `&T{}` or `T{}`, with `T` in the same package or in
 one the file imports (`new(repo_model.Repository)`); a literal's own fields
@@ -73,7 +82,12 @@ From each model it reads:
   recorded too. A field tagged `-` isn't a column.
 - **Embedded structs**: xorm `extends`, GORM's anonymous and `embedded` fields
   (with `embeddedPrefix`), and `gorm.Model` (`id`, `created_at`, `updated_at`,
-  `deleted_at`) add their fields to the table.
+  `deleted_at`) add their fields to the table. Any other struct field is one
+  column, as the ORM stores it: in xorm an embedded struct without `extends`
+  (such as one tagged `xorm:"'config' JSON"`, stored encoded) is a column named
+  by its tag or its type, and in GORM a field whose tag gives it a type
+  (`type:json`) or a serializer (`serializer:json`) is a column, never an
+  association.
 - **Keys and indexes**: `pk` / `primaryKey`, or a column named `id` when no
   field is tagged as a key; xorm `INDEX`, `UNIQUE`, `INDEX(name)` and
   `UNIQUE(name)`, GORM `index`, `uniqueIndex`, `unique`, `index:name` and
@@ -100,6 +114,7 @@ write.
 <!-- prettier-ignore -->
 | Input | Meaning |
 |---|---|
+| `exclude` | Directories or files of Go source not to read, such as migrations that sync snapshots of tables the models already declare. |
 | `inferForeignKeys` | Set false to draw only the foreign keys GORM associations declare, without those inferred from <table>_id column names; default true. |
 | `paths` | Directories or files of Go source to read models from; otherwise every .go file but tests, vendor and testdata. |
 

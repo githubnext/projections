@@ -69,12 +69,18 @@ pub struct Struct {
     pub line: usize,
 }
 
+/// The registration call that keeps the application's list of models (a `db.RegisterModel` wrapper), as against the
+/// calls that create or alter tables (`Sync`, `Sync2`, `AutoMigrate`).
+const REGISTRY: &str = "RegisterModel";
+
 /// A model a call registers: its type, by its package qualifier when it names one (`repo_model.Repository`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Registration {
     pub qualifier: Option<String>,
     pub name: String,
     pub orm: Orm,
+    /// Whether the call is `RegisterModel`, which lists the application's models, rather than one that syncs tables.
+    pub registry: bool,
     pub line: usize,
 }
 
@@ -95,6 +101,17 @@ pub struct File {
     pub mappers: Vec<(MapperTarget, String)>,
     /// Whether it configures GORM's naming with `SingularTable: true`.
     pub singular_tables: bool,
+}
+
+/// Which registrations declare models. Code that keeps a list of its models (`RegisterModel`) names them there, and
+/// syncs that list; a `Sync`, `Sync2` or `AutoMigrate` call naming a type directly is then a schema change (a
+/// migration syncing its snapshot of a table), not a model. Without such a list, every registration declares one.
+pub fn declares(files: &[File]) -> impl Fn(&Registration) -> bool + use<> {
+    let listed = files
+        .iter()
+        .flat_map(|file| &file.registrations)
+        .any(|registration| registration.registry);
+    move |registration| registration.registry || !listed
 }
 
 pub fn read(path: &str, source: &str) -> File {
@@ -119,7 +136,7 @@ pub fn read(path: &str, source: &str) -> File {
             }
             Some(name) if is_call(&tokens, at) => {
                 if let Some((_, orm)) = REGISTRATIONS.iter().find(|(call, _)| *call == name) {
-                    file.registrations.extend(registered(&tokens, at + 2, *orm));
+                    file.registrations.extend(registered(&tokens, at + 2, *orm, name == REGISTRY));
                 } else if let Some((_, target)) = MAPPER_CALLS.iter().find(|(call, _)| *call == name) {
                     file.mappers
                         .extend(mapper(&tokens, at + 2).into_iter().map(|mapper| (*target, mapper)));
@@ -221,7 +238,7 @@ fn table_name(tokens: &[Token], at: usize) -> Option<(String, String, usize)> {
 
 /// The models a registration call's arguments (from `at`, after its `(`) name: `new(T)`, `&T{…}` or `T{…}`, each
 /// optionally `pkg.T`. A composite literal's body is skipped, so the literals nested in it aren't models.
-fn registered(tokens: &[Token], at: usize, orm: Orm) -> Vec<Registration> {
+fn registered(tokens: &[Token], at: usize, orm: Orm, registry: bool) -> Vec<Registration> {
     let end = closing(tokens, at - 1).saturating_sub(1);
     let mut found = Vec::new();
     let mut index = at;
@@ -243,6 +260,7 @@ fn registered(tokens: &[Token], at: usize, orm: Orm) -> Vec<Registration> {
                     qualifier,
                     name,
                     orm,
+                    registry,
                     line: token.line,
                 });
                 index = if literal { closing(tokens, after) } else { after };

@@ -699,3 +699,24 @@ export const endsPoints = 3 * segmentPoints + 1
 export const runPoints = 2 * segmentPoints + 1
 /** How far off an arrowhead's axis a run's points may lie and still be on it. */
 export const onAxisTolerance = 0.25
+
+// react/layout-fit.ts
+
+/** How far a box's width may move without what is laid out in it being measured again: less than any line's room changes by. */
+export const layoutFitWidthSlack = 0.01
+
+// change-arrow.ts
+
+/**
+ * The change arrow's glyph (`ChangeArrow`, `changeArrowPaths`), in CSS px: its width is the theme's `space-3` (12), the
+ * room it takes between a replacement's two values; its stroke is `border-width` (1), the weight of a pill's edge, so its
+ * hard lines land on whole pixels as the pills' do.
+ */
+export const changeArrowWidth = 12
+/** The change arrow's stroke, `border-width`: one pixel, as a pill's edge is. */
+export const changeArrowStroke = 1
+/**
+ * How far each of the arrowhead's arms reaches back from its tip, across and up or down: `space-1` (4) less half the
+ * stroke, so the head is a whole `space-2` (8) tall, ink included, and its arms meet the shaft at a right angle.
+ */
+export const changeArrowHeadReach = 3.5

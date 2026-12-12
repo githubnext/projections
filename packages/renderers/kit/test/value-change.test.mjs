@@ -297,6 +297,19 @@ test('two values differing at the end of one long word are excerpted where they 
     ),
   )
   for (const start of ['namea', 'nameb']) for (const end of ['1', '2']) assert.match(suffix, new RegExp(`${start}…q{4}${end}`, 'u'))
+  // Three members whose excerpts still read alike keep them: each shows its changed end.
+  const three = plain(
+    html(
+      createElement(ValueChange, {
+        font: 'code',
+        before: [60, 61, 62].map(n => `${'q'.repeat(n)}1`),
+        after: [60, 61, 62].map(n => `${'q'.repeat(n)}2`),
+      }),
+    ),
+  )
+  assert.doesNotMatch(three, /q{20}/u)
+  assert.equal(three.match(/…q{4}1(?=removed|added|$)/gu)?.length, 3)
+  assert.equal(three.match(/…q{4}2(?=added|$)/gu)?.length, 3)
   // A list with no word longer than the limit is shown whole, member by member.
   assert.match(plain(html(createElement(ValueChange, {before: ['alpha', 'beta'], after: ['alpha', 'gamma']}))), /beta.*gamma/u)
   // A word only appended to, or one no longer than the old default's cut, shows whole: a line holds it.

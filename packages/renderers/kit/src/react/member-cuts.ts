@@ -46,18 +46,21 @@ const holdsLongWord = (text: string) => textSegments(text).some(segment => segme
  * Members shown whole (no `limit`), except one that changes, from any other member, inside a word longer than
  * `valueChangeLimit` (`hidesAt`): an excerpt from just before the furthest such change (`excerptFrom`). Excerpts a line
  * would start drawing alike (`namea…1` and `nameb…1` both `…qqqq1`) keep the start that tells them apart (`telling`);
- * any still alike show whole. A list with no such word is shown whole as it is.
+ * any still alike keep their excerpts, which show the change. A list with no such word is shown whole as it is.
  */
 function wholeMembers(texts: readonly string[], cuts: Map<string, Cut>): Map<string, Cut> {
   const distinct = [...new Set(texts)]
   const long = distinct.filter(holdsLongWord)
   // Each text with a long word against every other member: one may differ from it inside that word, another after it.
   for (const text of long) {
-    const hidden = distinct.flatMap(other => (other === text ? [] : [sharedStart(text, other)])).filter(at => hidesAt(text, at))
+    // Each offset once: many members may share a start with this one, and only the furthest that hides a change counts.
+    const offsets = new Set(distinct.flatMap(other => (other === text ? [] : [sharedStart(text, other)])))
+    const hidden = [...offsets].filter(at => hidesAt(text, at))
     if (hidden.length) cuts.set(text, excerptFrom(text, Math.max(...hidden)))
   }
   for (const group of alike(cuts, true)) for (const text of group) cuts.set(text, telling(text, group, cuts.get(text)))
-  for (const group of alike(cuts)) for (const text of group) cuts.set(text, {shown: text})
+  // Members still alike show whole, except excerpts: shown whole, a long word hides their change; an excerpt shows it.
+  for (const group of alike(cuts)) for (const text of group) if (!cuts.get(text)?.excerpt) cuts.set(text, {shown: text})
   return cuts
 }
 

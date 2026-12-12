@@ -62,11 +62,11 @@ fn a_comparison_without_changes_says_what_the_page_says_it_tracks() {
 }
 
 /// The page report both agent adapters read (`tests/fixtures/agent-views.json`): its mode in the toolbar's order, its
-/// counts, a split, and the selection read as VS Code's current view reads them (`pageLines`).
+/// counts, a split, the words of a comparison without changes, and the selection read as VS Code's current view reads them (`pageLines`).
 #[test]
 fn the_page_report_reads_as_vs_codes() {
     let fixture: serde_json::Value = serde_json::from_str(include_str!("../../../../tests/fixtures/agent-views.json")).unwrap();
-    for page in [&fixture["page"], &fixture["page"]["split"]] {
+    for page in [&fixture["page"], &fixture["page"]["split"], &fixture["page"]["unchanged"]] {
         let view = &page["view"];
         let mut lines = Vec::new();
         describe(&mut lines, view, &json!({"status": view["status"]}), "the working tree's");

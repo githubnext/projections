@@ -14,8 +14,8 @@ test("a tab's facts are the view the CLI's defaults pass reads, as the fixture r
   for (const [name, view] of Object.entries(fixture.views)) assert.deepEqual(tabView(view.tab), view.view, name)
 })
 
-test("a page's report reads as the viewer's current_view reads it: modes in the toolbar's order, counts, a split", () => {
-  for (const page of [fixture.page, fixture.page.split]) {
+test("a page's report reads as the viewer's current_view reads it: modes in the toolbar's order, counts, a split, no changes", () => {
+  for (const page of [fixture.page, fixture.page.split, fixture.page.unchanged]) {
     const lines = pageLines(page.view)
     assert.deepEqual(
       lines.filter(line => page.lines.includes(line)),

@@ -3,10 +3,10 @@
 // for it, where it has one, and with the cards it joins, for a relationship.
 import type {Point} from '../edge-arrows.js'
 import type {GraphFrame, TransitionEdge, TransitionNode} from '../graph-transition.js'
-import {interpolate, morphRoute} from '../graph-transition/morph.js'
+import {interpolate, morphRoute, smoothJoins} from '../graph-transition/morph.js'
 import {smoothstep} from '../motion.js'
 import {isShown} from '../policy/emphasis.js'
-import type {Spline} from '../splines.js'
+import {followEndpoints, type Spline} from '../splines.js'
 import {viewChangeArrives, viewChangeLeft, viewChangeOpening, viewChangeRewired} from '../constants.js'
 export {viewChangeMs} from '../constants.js'
 
@@ -59,17 +59,17 @@ function carry(point: Point, was: Box, now: Box): Point {
 }
 
 /**
- * A route laid out between two cards where they were (`was`), drawn between them where they are now (`now`): each
- * point carried with its source card at the route's start, with its target at its end and with both, weighted, between.
+ * A route laid out between two cards where they were (`was`), drawn between them where they are now (`now`): its ends
+ * carried with their cards (`carry`), the source's stub and the target's lead-in moving wholly with them and the rest
+ * between them by its distance along the route (`followEndpoints`), its joins kept smooth.
  */
 export function followRoute(points: Spline, was: {from: Box; to: Box}, now: {from: Box; to: Box}): Spline {
-  const last = points.length - 1
-  return points.map((point, index) => {
-    const share = last > 0 ? index / last : 0
-    const start = carry(point, was.from, now.from),
-      end = carry(point, was.to, now.to)
-    return {x: interpolate(start.x, end.x, share), y: interpolate(start.y, end.y, share)}
-  })
+  const first = points[0],
+    last = points.at(-1)
+  if (!first || !last) return points
+  const start = carry(first, was.from, now.from),
+    end = carry(last, was.to, now.to)
+  return smoothJoins(followEndpoints(points, {x: start.x - first.x, y: start.y - first.y}, {x: end.x - last.x, y: end.y - last.y}))
 }
 
 /**

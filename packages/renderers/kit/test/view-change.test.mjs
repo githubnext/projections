@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {morphFrames, openingPresence} from '../dist/graph-canvas/view-change.js'
+import {followRoute, morphFrames, openingPresence} from '../dist/graph-canvas/view-change.js'
+import {heldZoom} from '../dist/zoom.js'
 import {foldsOf, keptCard} from '../dist/react/graph-canvas/moving-view.js'
 
 // A change of view (a group opened, the Changes scope and All): every frame between the two views, on one clock.
@@ -136,6 +137,36 @@ test('a new scope keeps in place the first card in view both scopes draw, and bo
   const after = frame([boundary, changed, one])
   assert.equal(keptCard(['boundary', 'gone', 'changed', 'fold'], before, after), 'changed')
   assert.equal(keptCard(['gone', 'fold'], before, after), undefined)
+  // Before the view is read, where a view opens: the first changed card both draw.
+  assert.equal(keptCard([], before, after), 'changed')
+})
+
+test('a route carried with its cards keeps its source stub where the source is, however far its target moves', () => {
+  // Three segments: a stub out of the source, a run across and a lead-in to the target.
+  const course = [
+    {x: 100, y: 0},
+    {x: 104, y: 0},
+    {x: 108, y: 0},
+    {x: 112, y: 0},
+    {x: 150, y: 0},
+    {x: 250, y: 100},
+    {x: 288, y: 100},
+    {x: 292, y: 100},
+    {x: 296, y: 100},
+    {x: 300, y: 100},
+  ]
+  const source = {x: 0, y: 0, width: 200, height: 60}
+  const was = {from: source, to: {x: 400, y: 100, width: 200, height: 60}}
+  const now = {from: source, to: {x: 400, y: 700, width: 200, height: 60}}
+  const carried = followRoute(course, was, now)
+  assert.deepEqual(carried.slice(0, 2), course.slice(0, 2))
+  assert.deepEqual(carried.at(-1), {x: 300, y: 700})
+})
+
+test('a scale held across a change of content stays below the new fit only when held below it', () => {
+  assert.equal(heldZoom(0.67, 1), 1)
+  assert.equal(heldZoom(0.67, 1, true), 0.67)
+  assert.equal(heldZoom(1.5, 1, true), 1.5)
 })
 
 test('the cards folds stand for: neighbour groups’ members and what a drawn card presents', () => {

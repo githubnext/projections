@@ -3,7 +3,17 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject} from 'react'
 import {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
 import {placedAttribute} from '../focus.js'
-import {clampZoom, dotGrid, maxZoom, openingZoom, zoomLimits, type ScrollStart, type StageZoom, type StageZoomOptions} from '../zoom.js'
+import {
+  clampZoom,
+  dotGrid,
+  heldZoom,
+  maxZoom,
+  openingZoom,
+  zoomLimits,
+  type ScrollStart,
+  type StageZoom,
+  type StageZoomOptions,
+} from '../zoom.js'
 import {pageWheel, useDragPan} from './drag-pan.js'
 import {useStageCover, useStageInsetTop} from './shell/frame.js'
 import {useControlActions} from './shell/mount.js'
@@ -175,7 +185,7 @@ export function useStageZoom(
   const [held, setHeld] = useState<unknown>()
   if (options.hold && options.hold.key !== held && fit > 0 && options.hold.scale > 0) {
     setHeld(options.hold.key)
-    const zoom = clampZoom(options.hold.scale / fit, fit)
+    const zoom = heldZoom(options.hold.scale / fit, fit, options.hold.below)
     if (zoom !== chosen) setChosen(zoom)
   }
   const opening = options.opening ? clampZoom(options.opening.zoom, fit) : openingZoom(fit, options.floor ?? 0)

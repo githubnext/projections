@@ -2,7 +2,7 @@
 import {useLayoutEffect, useMemo, useRef, useState, type RefObject} from 'react'
 import type {RendererFocus} from '@githubnext/projections-renderer-sdk/protocol'
 import type {GraphTransition} from '../../graph-transition.js'
-import {busiestWindow, contentStart, openingZoom, type ContentBox, type ScrollStart} from '../../zoom.js'
+import {busiestWindow, contentStart, openingZoom, type ContentBox, type HeldScale, type ScrollStart} from '../../zoom.js'
 import {useBorderWidths} from '../border.js'
 import {useFitScale} from '../fit.js'
 import {useCoveredPadding, useScrolledPadding} from '../covered-padding.js'
@@ -107,7 +107,7 @@ export function useGraphZoom(
   focus: {area: FocusArea | undefined; request: RendererFocus | undefined} = {area: undefined, request: undefined},
   orientation: 'vertical' | 'horizontal' = 'vertical',
   drawn: readonly ContentBox[] = [],
-  hold?: {key: unknown; scale: number},
+  hold?: HeldScale,
 ) {
   const {area, request} = focus
   const floor = useOpeningFloor(scroller, framing)

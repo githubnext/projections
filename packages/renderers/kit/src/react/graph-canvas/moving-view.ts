@@ -6,6 +6,7 @@ import {morphFrames, shiftFrame, viewChangeMs} from '../../graph-canvas/view-cha
 import type {Bounds} from './framing.js'
 import type {GraphAnchor} from './props.js'
 import {firstFrameMix} from '../../constants.js'
+import type {HeldScale} from '../../zoom.js'
 import {noCardsInView, useCardsInView} from './cards-in-view.js'
 
 /** The scope key while the host hasn't said what it shows. */
@@ -56,12 +57,18 @@ export function foldsOf(
 
 /**
  * The card a new scope keeps in place: the first of the cards in view (`inView`, best first, see `useCardsInView`) that
- * both the frame drawn last and the new one draw. Undefined when none is.
+ * both the frame drawn last and the new one draw, or none when none is. Before the view has been read (a scope chosen
+ * as soon as a layout is drawn), the first card both draw in reading order, changed ones first: where a view opens.
  */
 export function keptCard(inView: readonly string[], previous: GraphFrame, target: GraphFrame): string | undefined {
-  const was = new Set(previous.nodes.filter(node => !node.group).map(node => node.id))
   const now = new Set(target.nodes.filter(node => !node.group).map(node => node.id))
-  return inView.find(id => was.has(id) && now.has(id))
+  const shared = previous.nodes.filter(node => !node.group && now.has(node.id))
+  if (!inView.length) {
+    const changed = (node: (typeof shared)[number]) => Number(node.status !== 'unchanged')
+    return shared.toSorted((a, b) => changed(b) - changed(a) || a.y - b.y || a.x - b.x)[0]?.id
+  }
+  const was = new Set(shared.map(node => node.id))
+  return inView.find(id => was.has(id))
 }
 
 /** A move from one view's frame to another's: the frame it starts from, the layout it ends on, how far along it is. */
@@ -96,7 +103,7 @@ export function useViewChange(
   // The cards in view as the person last saw it at rest, best first (see `useCardsInView`).
   const [inView, setInView] = useState(noCardsInView)
   const [used, setUsed] = useState<GraphAnchor>()
-  const [held, setHeld] = useState<{key: unknown; scale: number}>()
+  const [held, setHeld] = useState<HeldScale>()
   const [change, setChange] = useState<ViewChange>()
   const [scope, setScope] = useState({key: scopeKey, rescoped: false})
   const [morph, setMorph] = useState<Morph>()
@@ -136,15 +143,15 @@ export function useViewChange(
     scoped = {...scoped, rescoped: false}
     const stays = anchored ? undefined : keptCard(inView, previous, target)
     const kept = stays !== undefined && keep(last, previous, stays, stays)
-    // At the scale drawn, so the card that stays keeps its size too.
-    if (kept) setHeld({key: {scope: scopeKey}, scale: last.scale})
+    // At the scale drawn, even below the new scope's fit, so the card that stays keeps its size too.
+    if (kept) setHeld({key: {scope: scopeKey}, scale: last.scale, below: true})
     if (!reducedMotion && !anchored && !kept) setMorph({from: previous, to: transition, mix: 0, folds: bothFolds(last)})
   }
   if (scoped !== scope) setScope(scoped)
   const moving = morph?.to === transition && morph.mix < 1
   const frame = moving ? morphFrames(morph.from, target, morph.mix, morph.folds) : target
   const moved = morph?.from
-  useCardsInView(scrollerRef, transition, moving, setInView)
+  useCardsInView(scrollerRef, transition, target, moving, setInView)
   useEffect(() => {
     const view = scrollerRef.current?.ownerDocument.defaultView
     if (!moved || !view) return undefined

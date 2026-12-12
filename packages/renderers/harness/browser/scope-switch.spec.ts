@@ -249,3 +249,28 @@ test('with reduced motion, switching between Changes and All lands at once, keep
     expect(problems(frames).still.length, `${name}: a card in view that both scopes draw stays put`).toBeGreaterThan(0)
   }
 })
+
+test('from All fitted to the view, switching to Changes keeps the card in view in place and at its size', async ({page}, info) => {
+  test.skip(info.project.name !== 'chromium-desktop', 'Steps the animation clock frame by frame: one engine and size is enough.')
+  test.setTimeout(120_000)
+  await controlFrames(page)
+  const size = page.viewportSize()
+  const stage = await openStage(page, harnessInspector(), {
+    scenario: 'graph/npm-mass-removal',
+    comparisonMode: 'diff',
+    ...(size ? {width: size.width, height: size.height} : {}),
+  })
+  await stage.filter(all)
+  await stage.seek(1)
+  // Fitted, All draws its cards smaller than the Changes scope's fit would.
+  await stage.action('zoom-fit')
+  const frame = await (await page.locator('#stage-frame iframe').elementHandle()).contentFrame()
+  const frames = await switchScope(page, frame, changes)
+  const {jumps, still} = problems(frames)
+  expect(jumps, 'elements in view that jump').toEqual([])
+  expect(still.length, 'a card in view that both scopes draw stays put').toBeGreaterThan(0)
+  const [first, last] = [frames[0], frames.at(-1)]
+  for (const key of still) {
+    expect(last?.[key]?.height, `${key} keeps its size`).toBeCloseTo(first?.[key]?.height ?? 0, 0)
+  }
+})

@@ -1,5 +1,5 @@
 // The cards the person can see: what a new scope keeps in place (see `useViewChange`).
-import {useEffect, type Dispatch, type RefObject, type SetStateAction} from 'react'
+import {useCallback, useEffect, type Dispatch, type RefObject, type SetStateAction} from 'react'
 import {cardsInViewKept, cardsInViewSettleMs, pixelTolerance} from '../../constants.js'
 
 /** No cards in view: before the view is first read. */
@@ -35,39 +35,48 @@ export function cardsInView(scroller: HTMLElement): string[] {
 }
 
 /**
- * Reads the cards in view (`cardsInView`) into `setIds`: on the next animation frame after what is drawn (`drawn`)
- * changes or a view change stops moving the cards (`moving`), and once the view rests after the person scrolls or it
- * resizes; never while a view change moves the cards. The same cards keep the same value, so the drawing doesn't
- * render again as the person scrolls.
+ * Reads the cards in view (`cardsInView`) into `setIds`: on the next animation frame after a new layout (`layout`)
+ * is drawn or a view change stops moving the cards (`moving`), and once the view rests after the person scrolls, it
+ * resizes or the frame drawn (`frame`) changes, as it does while an animated comparison plays or is scrubbed; never
+ * while a view change moves the cards. The same cards keep the same value, so the drawing doesn't render again as the
+ * person scrolls.
  */
 export function useCardsInView(
   scrollerRef: RefObject<HTMLElement | null>,
-  drawn: unknown,
+  layout: unknown,
+  frame: unknown,
   moving: boolean,
   setIds: Dispatch<SetStateAction<readonly string[]>>,
 ): void {
+  // Reads the view's cards into `setIds`, or does nothing without a view.
+  const read = useCallback(() => {
+    const element = scrollerRef.current
+    if (!element) return
+    const next = cardsInView(element)
+    setIds(current => (current.length === next.length && current.every((id, index) => id === next[index]) ? current : next))
+  }, [scrollerRef, setIds])
+  useEffect(() => {
+    const view = scrollerRef.current?.ownerDocument.defaultView
+    if (!view || moving) return undefined
+    const request = view.requestAnimationFrame(read)
+    return () => view.cancelAnimationFrame(request)
+  }, [scrollerRef, layout, moving, read])
   useEffect(() => {
     const element = scrollerRef.current
-    const view = element?.ownerDocument.defaultView
-    if (!element || !view || moving) return undefined
-    const read = () => {
-      const next = cardsInView(element)
-      setIds(current => (current.length === next.length && current.every((id, index) => id === next[index]) ? current : next))
-    }
+    if (!element || moving) return undefined
     let timer: ReturnType<typeof setTimeout> | undefined
     const settle = () => {
       clearTimeout(timer)
       timer = setTimeout(read, cardsInViewSettleMs)
     }
-    const request = view.requestAnimationFrame(read)
+    settle()
     element.addEventListener('scroll', settle, {passive: true})
     const observer = new ResizeObserver(settle)
     observer.observe(element)
     return () => {
-      view.cancelAnimationFrame(request)
       clearTimeout(timer)
       element.removeEventListener('scroll', settle)
       observer.disconnect()
     }
-  }, [scrollerRef, drawn, moving, setIds])
+  }, [scrollerRef, frame, moving, read])
 }

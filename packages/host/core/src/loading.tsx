@@ -1,7 +1,6 @@
 import {useEffect, useRef, useState, type CSSProperties, type ReactNode} from 'react'
-
-/** The height a renderer frame starts at before the renderer requests its own (`RendererFrame`). */
-export const loadingStageHeight = 480
+import {loadingStageHeight} from './constants.js'
+export {loadingStageHeight} from './constants.js'
 
 /** Whether the user asks for reduced motion (`prefers-reduced-motion: reduce`). */
 export function usePrefersReducedMotion(): boolean {

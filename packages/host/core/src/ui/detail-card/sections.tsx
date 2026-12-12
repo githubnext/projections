@@ -1,3 +1,4 @@
+import type {ReactNode} from 'react'
 import type {ProjectionController} from '../../projection.js'
 import type {RowDetails} from '../../details.js'
 import type {DetailConnection} from '../../details/connections.js'
@@ -77,19 +78,39 @@ function FieldRow({
   )
 }
 
-/** The card's "What changed" (or, for one extraction, "Properties"): parts and tags, summary and fields. */
+/**
+ * The item's raw fields: the card's body, or, where the renderer describes the item itself (`described`), a closed
+ * disclosure that names how many there are.
+ */
+function AllFields({described, count, children}: {described: boolean; count: number; children: ReactNode}) {
+  if (!described) return children
+  return (
+    <details className="ph-all-fields pj:min-w-0">
+      <summary className="pj:cursor-default pj:text-xs pj:text-muted-foreground pj:hover:text-foreground">All fields ({count})</summary>
+      <div className="pj:mt-1.5">{children}</div>
+    </details>
+  )
+}
+
+/**
+ * The card's "What changed" (or, for one extraction, "Properties"): parts and tags, summary and fields. Where the
+ * renderer describes the item itself (`described`, its `details`), its raw fields are a disclosure away rather than
+ * the card's body, still selectable and annotated.
+ */
 export function ChangesSection({
   projection: p,
   row,
   details,
   id,
   marks,
+  described = false,
 }: {
   projection: ProjectionController
   row: Row
   details: RowDetails
   id: string
   marks: readonly TargetAnnotation[]
+  described?: boolean
 }) {
   const comparing = p.subject.mode === 'comparison'
   const changed = details.parts.length > 0 || details.fields.length > 0
@@ -129,14 +150,16 @@ export function ChangesSection({
       )}
       <GeneratedList generated={details.generated} />
       {details.fields.length > 0 ? (
-        <ul
-          className="ph-fields pj:-mx-1 pj:flex pj:min-w-0 pj:flex-col pj:overflow-hidden pj:rounded-md pj:border pj:[&>li+li]:border-t"
-          aria-label="Fields"
-        >
-          {details.fields.map(change => (
-            <FieldRow key={change.key} projection={p} row={row} change={change} marks={marks} />
-          ))}
-        </ul>
+        <AllFields described={described} count={details.fields.length}>
+          <ul
+            className="ph-fields pj:-mx-1 pj:flex pj:min-w-0 pj:flex-col pj:overflow-hidden pj:rounded-md pj:border pj:[&>li+li]:border-t"
+            aria-label="Fields"
+          >
+            {details.fields.map(change => (
+              <FieldRow key={change.key} projection={p} row={row} change={change} marks={marks} />
+            ))}
+          </ul>
+        </AllFields>
       ) : (
         comparing &&
         !(changed && (details.varied.length || details.generated.length)) && (

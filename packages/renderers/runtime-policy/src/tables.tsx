@@ -1,11 +1,14 @@
 import {codeSpan, type Entity} from '@githubnext/projections-schemas'
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
-import {proseOf, type Item, type PolicyItem, type WorkloadItem} from './model.js'
+import {chipsChange, proseOf, type Item, type PolicyItem, type WorkloadItem} from './model.js'
 import type {Frame, Run} from './frame.js'
 import {Chips} from './chips.js'
 import {data, field, Row} from './row.js'
 
-const onOff = (value: unknown, on: string, off: string) => (value === true ? on : value === false ? off : 'unknown')
+function onOff(value: unknown, on: string, off: string): string {
+  if (value === true) return on
+  return value === false ? off : 'unknown'
+}
 
 export function Agent({agent, frame, run}: {agent: Item; frame: Frame; run?: Run | undefined}) {
   const read = (key: string, on: string, off: string) => (entity: Entity) => onOff(entity.data?.[key], on, off)
@@ -78,6 +81,7 @@ export function Policy({policy, frame, run}: {policy: PolicyItem; frame: Frame; 
       frame={frame}
       run={run}
       className="rp-policy"
+      presentsChanges={chipsChange(policy.scope)}
       main={
         <>
           <span className="rp-name rp-code" {...identifier}>
@@ -126,6 +130,7 @@ export function Workload({workload, frame, run}: {workload: WorkloadItem; frame:
       frame={frame}
       run={run}
       className="rp-workload"
+      presentsChanges={chipsChange(workload.coveredBy)}
       main={
         <>
           <span className="rp-name rp-code" {...identifier}>

@@ -7,6 +7,33 @@ This repository must build and run from a fresh clone, without credentials,
 private repositories or files outside it; `npm run check:boundaries` enforces
 it.
 
+## Invariants
+
+All of them are in [CONTRIBUTING.md](CONTRIBUTING.md#invariants), and
+`tools context` prints them. This one shapes every CI design, so it's here too:
+
+**A CI job projects only the commit it checked out.**
+
+- The job that built, linted and tested a commit projects that commit, in place,
+  and publishes the extractions as an artifact. Its projections may depend on
+  that job's build, lint and test output and on its environment.
+- Comparing commits and integrating with pull requests is the job of a separate
+  consumer, triggered by events, that only combines published artifacts. It
+  never checks out or extracts another commit.
+- So a pull request's CI job never processes another commit, such as the merge
+  base. The job didn't build or set up that commit, so extracting it could be
+  wrong or fail for reasons unrelated to the pull request.
+
+In designs, producers project their own commit, and consumers combine artifacts.
+If a feature needs another commit's projection, it reads that commit's artifact.
+See [CI and the base side](docs/design/local-execution.md#ci-and-the-base-side).
+[`own-commit.test.mjs`](packages/integrations/github-action/test/own-commit.test.mjs)
+guards the Action, and its
+[end-to-end test](packages/integrations/github-action/test/e2e/fixture.mjs) runs
+it on a depth-1 checkout of a single commit.
+
+## Working here
+
 Ask the repository rather than this file: `tools` is its command line for
 agents. Here `tools` means `npm run tools --`, run from the repository root
 (`npx tools` works too). If `tools link` has put `projections-tools` on `PATH`,
@@ -51,6 +78,24 @@ that runs the same commands from anywhere, using the checkout you are in.
   `no changelog` label instead.
 - Run `npm ci` only in a fresh checkout or when `tools doctor` says
   `node_modules` doesn't match the lockfile.
+- Built-in renderers follow the same rules as custom ones: the
+  [renderer guide](packages/renderers/README.md) and the "Visual craft" list in
+  [create a projection](docs/agents/create-projection.md#visual-craft). That
+  includes the standing rule that a modified item shows what changed in it (each
+  changed field's old and new value), never only that it changed.
+- Built-ins are decomposable: every built-in extractor and renderer is a thin
+  composition of public, typed utilities (its library), so a team adds its house
+  conventions with a small pass of its own, never by forking, patching or
+  swapping a helper. A declarative input is only sugar over a pass. Declare a
+  new built-in in `.built-ins.yaml`, never under `pending`, which only shrinks;
+  `npm run check:built-ins` enforces it (see
+  [decomposable built-ins](docs/design/decomposable-built-ins.md)).
+- Local hosts (the VS Code extension, the Copilot canvas) get every fact about
+  the repository, its revisions and GitHub from the CLI and never run `git`,
+  `gh` or network requests for them; a new fact a host needs is a CLI endpoint,
+  and a difference between surfaces is an input to the CLI, not a second copy.
+  Lint enforces it
+  ([rules of our own](docs/maintainers/linting.md#rules-of-our-own)).
 - Model a lifecycle (anything with more than two states, a timer, a poll or a
   result that comes back later) as an explicit state machine with
   `@githubnext/projections-machine`, not with boolean refs, effect timers or

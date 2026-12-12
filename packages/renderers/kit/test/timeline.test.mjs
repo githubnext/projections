@@ -5,12 +5,15 @@ import {
   compileTimeline,
   createGraphTransition,
   createStagedTimeline,
+  current,
   DirectionLatch,
   scheduleSteps,
   stepEnds,
+  stepWindows,
   stepHoldShare,
   stepHolds,
   stepProgress,
+  present,
   timelineSlots,
 } from '../dist/index.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
@@ -481,5 +484,63 @@ test('compiled windows with reading leads never overlap, keep one hold between t
       }
     }
     if (count) assert.ok(schedule[0].time - schedule[0].radius >= schedule[0].hold - 1e-12)
+  }
+})
+
+test('present lists a row only where it exists, while current keeps a fading row drawn on both sides', async () => {
+  const {before, after} = build(star)(1, 1)
+  const model = comparisonModel(before, after, await compare(before, after))
+  const timeline = createStagedTimeline(model, scheduleSteps(model))
+  const rows = model.entities.filter(row => ['old0', 'new0', 'keep'].includes(row.id))
+  // What a card's list without a fade shows at a point: the rows that exist there.
+  const listed = progress =>
+    rows
+      .map(row => present(row, timeline.local(row.id, progress)))
+      .filter(Boolean)
+      .map(version => version.id)
+      .toSorted()
+  assert.deepEqual(listed(0), ['keep', 'old0'])
+  assert.deepEqual(listed(1), ['keep', 'new0'])
+  // An entity card that fades keeps its added row's After, and its removed row's Before, at either endpoint.
+  const added = rows.find(row => row.id === 'new0')
+  const removed = rows.find(row => row.id === 'old0')
+  assert.equal(current(added, 0).id, 'new0')
+  assert.equal(current(removed, 1).id, 'old0')
+})
+
+test('a step that adds or removes only rows a renderer draws (no entity) makes room before they arrive and closes gaps after they leave', async () => {
+  const before = extraction('graph/v0', [entity('root'), entity('kind', 'enum', {data: {values: ['a', 'c']}})])
+  const after = extraction('graph/v0', [entity('root'), entity('kind', 'enum', {data: {values: ['a', 'b', 'c']}})])
+  const model = comparisonModel(before, after, await compare(before, after))
+  const schedule = scheduleSteps(model)
+  assert.deepEqual(
+    schedule.map(step => step.kind),
+    ['restructure'],
+  )
+  const windowsOf = parts => createStagedTimeline(model, schedule, parts ? {parts: [parts]} : {}).windows[0]
+  const start = window => window.time - window.radius,
+    end = window => window.time + window.radius
+  // Without parts, a restructure crossfades around its centre while its layout moves.
+  const plain = windowsOf()
+  assert.equal(plain.easing, 'restructure')
+  assert.ok(start(plain.fadeIn) > start(plain.move) && end(plain.fadeIn) < end(plain.move))
+  const adds = windowsOf({adds: true})
+  assert.equal(adds.easing, 'add')
+  assert.ok(start(adds.fadeIn) >= end(adds.move) - 1e-12, 'an arrival waits for room')
+  const removes = windowsOf({removes: true})
+  assert.equal(removes.easing, 'remove')
+  assert.ok(end(removes.fadeOut) <= start(removes.move) + 1e-12, 'a departure leaves before its gap closes')
+  const both = windowsOf({adds: true, removes: true})
+  assert.ok(end(both.fadeOut) <= start(both.move) + 1e-12 && start(both.fadeIn) >= end(both.move) - 1e-12)
+  // A step of its own kind that adds or removes drawn rows the other way does both, in order.
+  for (const [kind, parts] of [
+    ['remove', {adds: true}],
+    ['add', {removes: true}],
+  ]) {
+    const mixed = stepWindows({...schedule[0], kind, entities: []}, new Map(), parts)
+    assert.ok(
+      end(mixed.fadeOut) <= start(mixed.move) + 1e-12 && start(mixed.fadeIn) >= end(mixed.move) - 1e-12,
+      `${kind} with ${Object.keys(parts)}`,
+    )
   }
 })

@@ -4,14 +4,9 @@ import {DiffValue, StatNote} from './diff.js'
 import {donutSlice} from './timeline.js'
 import {ring, sliceSemantics, type RowPresentation} from './presentation.js'
 import type {Series} from './series.js'
+import {sliver, percentScale, donutCentre, diffRings} from './constants.js'
 
-/**
- * The narrowest slice the rings draw, in view-box units along a ring's inner edge: wide enough that a one-line
- * language's color shows inside its change's edge. Diff mode draws still rings, so no slice jumps to it mid-motion.
- */
-const sliver = 6
-
-const percent = (amount: number, sum: number) => (sum > 0 ? Math.round((amount / sum) * 100) : 0)
+const percent = (amount: number, sum: number) => (sum > 0 ? Math.round((amount / sum) * percentScale) : 0)
 
 /** A row's shares of the After and Before totals, in words. */
 function shares(item: Series, totalBefore: number, totalAfter: number) {
@@ -33,8 +28,8 @@ interface ShareProps {
 function Rings({shown, total, totalBefore, totalAfter, p}: ShareProps) {
   const selectControl = useSelectControl()
   const {noun, count, selectedId, labelText, counted, described, region} = p
-  const outer = ring(shown, p.value, total, sliver / 92)
-  const inner = ring(shown, item => item.before, totalBefore, sliver / 62)
+  const outer = ring(shown, p.value, total, sliver / diffRings.after.inner)
+  const inner = ring(shown, item => item.before, totalBefore, sliver / diffRings.before.inner)
   return (
     <figure className="stat-rings">
       <svg viewBox="0 0 320 320" role="group" aria-label={`Share of ${noun} by ${p.grouping}, After and Before`}>
@@ -58,7 +53,7 @@ function Rings({shown, total, totalBefore, totalAfter, p}: ShareProps) {
                   <path
                     className="stat-ring-slice before"
                     data-projections-edge=""
-                    d={donutSlice(160, 84, 62, before.start, before.end)}
+                    d={donutSlice(donutCentre, diffRings.before.outer, diffRings.before.inner, before.start, before.end)}
                     data-projections-category={item.id}
                     fill={item.color}
                   />
@@ -67,7 +62,7 @@ function Rings({shown, total, totalBefore, totalAfter, p}: ShareProps) {
                   <path
                     className="stat-ring-slice after"
                     data-projections-edge=""
-                    d={donutSlice(160, 122, 92, after.start, after.end)}
+                    d={donutSlice(donutCentre, diffRings.after.outer, diffRings.after.inner, after.start, after.end)}
                     data-projections-category={item.id}
                     fill={item.color}
                   />

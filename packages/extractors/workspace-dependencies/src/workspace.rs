@@ -3,8 +3,9 @@
 
 use crate::manager::Manager;
 use crate::{installed, lockfile, patterns};
+use anyhow::Context as _;
 use anyhow::{Result, bail};
-use projections_extractor_sdk::{Context, object, strings, text};
+use projections_extractor_sdk::{Context, KeyLines, json_pointer, object, parse_json, strings, text, without_bom};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -13,6 +14,33 @@ pub(crate) struct Package {
     pub directory: String,
     pub manifest_path: String,
     pub manifest: Value,
+    /// Where the manifest writes each key, for evidence's lines.
+    pub lines: KeyLines,
+}
+
+impl Package {
+    /// The package whose manifest is `manifest_path`, in `directory`. A byte order mark is ignored, as npm ignores it.
+    pub(crate) fn read(cx: &Context, directory: String, manifest_path: String) -> Result<Self> {
+        let source = cx.read_source(&manifest_path)?;
+        let source = without_bom(&source);
+        let manifest = parse_json(source).with_context(|| format!("Cannot read JSON input {manifest_path}"))?;
+        object(&manifest, &manifest_path)?;
+        Ok(Self {
+            directory,
+            manifest_path,
+            manifest,
+            lines: KeyLines::json(source),
+        })
+    }
+
+    /// The manifest as evidence, at the line of the key `path` names (`["dependencies", "react"]`) when it has one.
+    pub(crate) fn evidence(&self, path: &[&str]) -> Value {
+        let mut evidence = json!({"kind": "manifest", "source": self.manifest_path});
+        if let Some(line) = self.lines.line(&json_pointer(path)) {
+            evidence["location"] = json!({"line": line});
+        }
+        json!([evidence])
+    }
 }
 
 pub(crate) struct Workspace {
@@ -48,7 +76,7 @@ pub(crate) fn selection(
             None => vec![],
         },
     };
-    patterns::Selection::new(&declared, manager != Manager::YarnClassic)
+    patterns::Selection::new(&declared, manager)
 }
 
 fn pnpm_patterns(read_text: &dyn Fn(&str) -> Result<Option<String>>) -> Result<Vec<String>> {
@@ -84,13 +112,7 @@ impl Workspace {
         let mut packages = vec![root];
         for directory in directories {
             let manifest_path = format!("{base}{directory}/package.json");
-            let manifest = cx.read_json(&manifest_path)?;
-            object(&manifest, &manifest_path)?;
-            packages.push(Package {
-                directory,
-                manifest_path,
-                manifest,
-            });
+            packages.push(Package::read(cx, directory, manifest_path)?);
         }
         let Identities {
             ids,
@@ -113,12 +135,12 @@ impl Workspace {
         self.packages[index].manifest["version"].as_str().map(str::to_owned)
     }
 
-    /// Of the members sharing `name`, the one a dependency declared with `range` points at when the lockfile links
-    /// none of them, as pnpm picks it: the one whose version the range names, else, for any version (`workspace:*`),
-    /// the highest version, else the first by directory. Ranges aren't evaluated, so another range takes the first.
-    pub(crate) fn namesake(&self, name: &str, range: &str) -> Option<usize> {
+    /// Of the members sharing `name`, the one a dependency asking for version `wanted` (its range without the
+    /// `workspace:` protocol or an alias's name) points at when the lockfile links none of them, as pnpm picks it: the
+    /// one whose version it names, else, for any version (`workspace:*`), the highest version, else the first by
+    /// directory. Ranges aren't evaluated, so another range takes the first.
+    pub(crate) fn namesake(&self, name: &str, wanted: &str) -> Option<usize> {
         let members = self.duplicates.get(name)?;
-        let wanted = range.strip_prefix("workspace:").unwrap_or(range);
         let version = |index: usize| self.packages[index].manifest["version"].as_str();
         if let Some(exact) = members.iter().copied().find(|index| version(*index) == Some(wanted)) {
             return Some(exact);
@@ -169,7 +191,7 @@ impl Workspace {
                     data["version"] = json!(version);
                 }
                 json!({"id":id,"kind":"package","label":label,"data":data,"confidence":"authoritative",
-                    "evidence":[{"kind":"manifest","source":package.manifest_path}]})
+                    "evidence":package.evidence(&["name"])})
             })
             .collect()
     }

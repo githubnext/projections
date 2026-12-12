@@ -13,4 +13,5 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 regex = "1"
 
 [dev-dependencies]
+projections-comparator-default = { path = "../../comparators/default" }
 projections-extractor-sdk = { path = "../sdk", features = ["testing"] }

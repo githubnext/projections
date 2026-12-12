@@ -1,4 +1,5 @@
 import {diffLines, type Line, type LineDiff} from './diff.js'
+import {wordLimit, markedWordShare} from './constants.js'
 
 export type LineKind = 'equal' | 'delete' | 'insert'
 
@@ -40,9 +41,6 @@ export interface OutputDiff extends LineDiff {
   split: SplitRow[]
 }
 
-/** Longest line, in characters, whose words are compared. */
-const wordLimit = 1000
-
 /**
  * The words two paired lines don't share, for marking within the lines, or
  * `undefined` when they share too little for that to help (more than 60% of
@@ -69,7 +67,7 @@ export function wordDiff(before: string, after: string): [Word[], Word[]] | unde
   }
   const share = (words: Word[], text: string) =>
     words.filter(word => word.changed).reduce((total, word) => total + word.text.length, 0) / Math.max(1, text.length)
-  if (share(left, before) > 0.6 || share(right, after) > 0.6) return undefined
+  if (share(left, before) > markedWordShare || share(right, after) > markedWordShare) return undefined
   return [left, right]
 }
 

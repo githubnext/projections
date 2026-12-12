@@ -36,10 +36,13 @@ run where that fits the stage across at a readable size, else top to bottom.
   timeout. The job's facts follow as plain text in one list with a shared column
   of names: the called reusable workflow, runner, steps (each action used, with
   its version and step count, `actions/setup-dotnet@v5 ×2`, followed by how many
-  steps run a command), the values every run shares, the run name pattern when
-  the job's name interpolates matrix values (`Build on os`), `if:` condition,
-  environment, container, and services (each with the image it runs, its ports
-  and the names of the variables it sets, so a new image is a change).
+  steps run a command), the values every run shares (a dimension with one value
+  among them; with a grid, the values its runs share, titled "Every grid run"
+  when a run `include` adds sets one otherwise, which that run names), the run
+  name pattern when the job's name interpolates matrix values (`Build on os`),
+  `if:` condition, `continue-on-error` (`true`, or the expression a run
+  evaluates), environment, container, and services (each with the image it runs,
+  its ports and the names of the variables it sets, so a new image is a change).
 - **Matrix grid.** Varying dimensions form the grid axes. The runner's dimension
   runs down the rows, or the dimension with the most values otherwise; the next
   runs across the columns, and any additional dimensions produce one grid per
@@ -73,6 +76,13 @@ lists its changed jobs first, at its top (a row at its left), and the diff opens
 on them, so a large workflow's changes are in view rather than past its edge. In
 Side by side mode, each pane renders its own revision and tints what differs
 from the other side when the host's change highlighting is on.
+
+Comparisons open on the Changes scope: only the changed jobs, the jobs at either
+end of a changed need, and the trigger of a changed start are laid out, so
+adding one job to a large CI file draws that job and what its new needs connect
+rather than every job. A shown job whose other needs are left out counts them
+under its facts (`+ 9 more needs, jobs not shown`); All draws the whole
+workflow, and the CLI's PNG of a comparison uses the scope.
 
 ## Development
 

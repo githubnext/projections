@@ -9,9 +9,9 @@ import {
   type VerificationResult,
   type VerificationViolation,
 } from '@githubnext/projections-schemas'
-import type {Row, ViewSubject} from './model.js'
+import {rowTitles, type Row, type ViewSubject} from './model.js'
 import type {SummaryFilter} from './summary.js'
-import {rowTargets, type ProjectionTarget, type TargetAnnotation} from './targets/target.js'
+import {rowTargets, targetResolver, type ProjectionTarget, type TargetAnnotation} from './targets/target.js'
 
 /** One violation of one rule, as the host shows it. */
 export interface RuleViolation {
@@ -57,6 +57,8 @@ export interface VerificationView {
   excepted: number
   /** Violations that don't belong to a single item: a cycle through several, a disagreement among them, or none named. */
   documentViolations: readonly RuleViolation[]
+  /** The other violations, each once, unexcepted first: those of the items their evidence names. */
+  itemViolations: readonly RuleViolation[]
   unjudged: readonly UnjudgedRule[]
   /** Exceptions to update with `projections enforce --record`. */
   exceptionProblems: readonly ExceptionProblem[]
@@ -181,6 +183,7 @@ const unexceptedFirst = (a: RuleViolation, b: RuleViolation) => Number(a.excepte
 export function verificationView(document: Verification): VerificationView {
   const byItem = new Map<string, RuleViolation[]>()
   const documentViolations: RuleViolation[] = []
+  const itemViolations: RuleViolation[] = []
   const unjudged: UnjudgedRule[] = []
   const exceptionProblems: ExceptionProblem[] = []
   let violations = 0
@@ -202,6 +205,7 @@ export function verificationView(document: Verification): VerificationView {
       if (shown.excepted) excepted += 1
       else violations += 1
       if (wholeDocument(result, violation)) documentViolations.push(shown)
+      else itemViolations.push(shown)
       const keys = [
         ...shown.evidence.entities.map(id => itemKey('entity', id)),
         ...shown.evidence.relationships.map(id => itemKey('relationship', id)),
@@ -220,6 +224,7 @@ export function verificationView(document: Verification): VerificationView {
     violations,
     excepted,
     documentViolations: documentViolations.toSorted(unexceptedFirst),
+    itemViolations: itemViolations.toSorted(unexceptedFirst),
     unjudged,
     exceptionProblems,
     ...(document.exceptions.current
@@ -235,8 +240,8 @@ export function verificationView(document: Verification): VerificationView {
 
 /**
  * The verification's markers: one on each item an unexcepted violation's evidence names, in the `attention` tone and
- * counting them, and a `subtle` one on each item only excepted violations name. They mark the extraction shown, a
- * comparison's `after`.
+ * counting them, and a `subtle` one on each item only excepted violations name. Each is a `diamond`, so a rule
+ * violation stands apart from an embedder's round markers. They mark the extraction shown, a comparison's `after`.
  */
 export function verificationAnnotations(view: VerificationView): TargetAnnotation[] {
   return [...view.byItem].map(([key, list]) => {
@@ -245,8 +250,8 @@ export function verificationAnnotations(view: VerificationView): TargetAnnotatio
     const unexcepted = list.filter(item => !item.excepted).length
     const target: ProjectionTarget = {kind, id, side: 'after'}
     return unexcepted > 0
-      ? {target, count: unexcepted, label: violationsText(unexcepted), tone: 'attention'}
-      : {target, count: list.length, label: exceptedText(list.length), tone: 'subtle'}
+      ? {target, count: unexcepted, label: violationsText(unexcepted), tone: 'attention', shape: 'diamond'}
+      : {target, count: list.length, label: exceptedText(list.length), tone: 'subtle', shape: 'diamond'}
   })
 }
 
@@ -259,6 +264,36 @@ export function rowViolations(view: VerificationView | undefined, row: Row, subj
     for (const violation of view.byItem.get(itemKey(target.kind, target.id)) ?? []) found.add(violation)
   }
   return [...found].toSorted(unexceptedFirst)
+}
+
+/** An item a violation names, as the verification panel offers to show it: its target, its row and its name. */
+export interface ViolationItem {
+  target: ProjectionTarget
+  rowId: string
+  label: string
+}
+
+/**
+ * The items each violation names that the view presents, each once, to show from the verification panel: its
+ * entities, else its relationships, each named by `rowTitles`. The indexes are built once, for every violation listed.
+ */
+export function violationItemsOf(subject: ViewSubject, rows: readonly Row[]): (violation: RuleViolation) => ViolationItem[] {
+  const resolve = targetResolver(subject, rows)
+  const rowById = new Map(rows.map(row => [row.id, row]))
+  const title = rowTitles(subject)
+  return violation => {
+    const {entities, relationships} = violation.evidence
+    const named: ProjectionTarget[] = entities.length
+      ? entities.map(id => ({kind: 'entity', id, side: 'after'}))
+      : relationships.map(id => ({kind: 'relationship', id, side: 'after'}))
+    const items = new Map<string, ViolationItem>()
+    for (const target of named) {
+      const resolution = resolve(target)
+      const row = resolution.status === 'present' ? rowById.get(resolution.rowId) : undefined
+      if (row && !items.has(row.id)) items.set(row.id, {target, rowId: row.id, label: title(row)})
+    }
+    return [...items.values()]
+  }
 }
 
 /** The summary bar's violations filter: only the items an unexcepted violation names (`resolveSummaryFilter`). */

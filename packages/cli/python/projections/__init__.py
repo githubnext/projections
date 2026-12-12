@@ -10,7 +10,9 @@
 `request` is the extractor request, read from stdin the first time it is used,
 with accessors for what extractors usually read. `result()` writes the
 extraction to stdout: entities and relationships, as lists or as dicts keyed by
-ID, in order of ID, with the protocol's fields filled in.
+ID, in order of ID, with the protocol's fields filled in. `warn()` reports
+something about the revision without failing, and `fail()` ends the extractor
+with why it failed, so Projections names that rather than a line of stderr.
 
 Projections puts this module on PYTHONPATH when it runs a custom extractor, so
 there is nothing to install; `projections __python-path` prints its directory,
@@ -27,7 +29,24 @@ import subprocess
 import sys
 from collections.abc import Iterable, Mapping
 
-__all__ = ["DEFAULT_SCHEMA", "PROTOCOL_VERSION", "Request", "extraction", "read_request", "request", "result"]
+from ._messages import _article, _described, _quoted
+from ._report import MAX_WARNINGS, _warnings, fail, warn
+from ._tokens import TOKEN_ESTIMATORS, estimate_tokens
+
+__all__ = [
+    "DEFAULT_SCHEMA",
+    "MAX_WARNINGS",
+    "PROTOCOL_VERSION",
+    "TOKEN_ESTIMATORS",
+    "Request",
+    "estimate_tokens",
+    "extraction",
+    "fail",
+    "read_request",
+    "request",
+    "result",
+    "warn",
+]
 
 #: The extractor protocol's version, of requests and extractions.
 PROTOCOL_VERSION = 0
@@ -168,6 +187,15 @@ class Request(dict):
         """Whether the run is trusted (`--trust`)."""
         return (self.get("capabilities") or {}).get("trusted") is True
 
+    def estimate_tokens(self, text, family=None):
+        """Estimates how many tokens a language model counts in `text`, with the estimator version and family the
+        definition's `tokens` names (`family` overrides its family). A definition without `tokens` is an error: the
+        version is never implicit, so an extraction's estimates are the same in every release."""
+        settings = self.definition.get("tokens")
+        if not settings:
+            raise ValueError('estimate_tokens needs the definition to name a token estimator: add "tokens": {"estimator": "1"} to it')
+        return estimate_tokens(text, estimator=settings["estimator"], family=family or settings.get("family"))
+
 
 def _listed_before(file):
     """The revision's own files the runner listed in `file` (`repository.files.file`): a JSON array of paths."""
@@ -283,34 +311,6 @@ def _with_subject(document):
 
 def _within(directory, project):
     return os.path.join(directory, *project.split("/")) if project else directory
-
-
-# Messages name values in JSON's terms, as the JavaScript helpers' do (packages/schemas/fixtures/extractor-helpers.json).
-def _quoted(value):
-    try:
-        return json.dumps(value, ensure_ascii=False)
-    except (TypeError, ValueError):
-        return repr(value)
-
-
-def _described(value):
-    if value is None:
-        return "null"
-    if isinstance(value, bool):
-        return "a boolean"
-    if isinstance(value, (int, float)):
-        return "a number"
-    if isinstance(value, str):
-        return "a string"
-    if isinstance(value, (list, tuple)):
-        return "an array"
-    if isinstance(value, Mapping):
-        return "an object"
-    return _article(type(value).__name__)
-
-
-def _article(noun):
-    return f"an {noun}" if noun[:1].lower() in tuple("aeiou") else f"a {noun}"
 
 
 def read_request(stream=None):
@@ -430,12 +430,14 @@ _written = False
 
 
 def result(entities=(), relationships=(), *, schema=None, **fields):
-    """Writes the extraction to stdout and returns it. Call it once, with everything; see `extraction()`."""
+    """Writes the extraction to stdout, with the warnings `warn()` reported beside it, and returns it. Call it once, with
+    everything; see `extraction()`."""
     global _written
     if _written:
         raise RuntimeError("result() already wrote this extractor's extraction; call it once, with everything")
     document = extraction(entities, relationships, schema=schema, **fields)
-    text = _json(document)
+    # The warnings travel beside the extraction; Projections takes them off before reading it.
+    text = _json(dict(document, warnings=_warnings) if _warnings else document)
     sys.stdout.flush()
     buffer = getattr(sys.stdout, "buffer", None)
     if buffer is not None:

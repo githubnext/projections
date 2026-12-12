@@ -5,6 +5,7 @@ export {
   filteredAttribute,
   annotationAnchorAttribute,
   annotationAnchors,
+  annotationAtAttribute,
   scrollAttribute,
   annotatedAttribute,
   annotationAttribute,

@@ -1,9 +1,6 @@
 import {useCallback, useEffect, useState, type RefObject} from 'react'
-
-/** The narrowest a page offers the projections pane at, CSS px: narrower, a pinned pane would crush the stage. */
-export const paneMinWidth = 900
-/** How much wider than `paneMinWidth` the page must grow before a pane it dropped comes back, CSS px: the toolbar's. */
-const paneHysteresis = 32
+import {paneMinWidth, paneHysteresis} from './constants.js'
+export {paneMinWidth} from './constants.js'
 
 /**
  * Whether a surface's projections pane is pinned, kept in `localStorage` under `key` (one per surface, say

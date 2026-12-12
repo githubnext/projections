@@ -10,20 +10,20 @@ use yaml_rust2::parser::{Parser, Tag};
 use yaml_rust2::scanner::{Marker, TScalarStyle};
 
 /// Deepest nesting of sequences and mappings, aliases included.
-const MAX_DEPTH: usize = 128;
+pub(crate) const MAX_DEPTH: usize = 128;
 /// Alias jumps allowed per event of a document.
 const JUMPS_PER_EVENT: usize = 100;
 
 #[derive(Default)]
-pub(super) struct Document {
-    events: Vec<(Event, Marker)>,
+pub(crate) struct Document {
+    pub(crate) events: Vec<(Event, Marker)>,
     /// Anchor ID to the index of its node's first event.
     anchors: HashMap<usize, usize>,
 }
 
 /// The documents of a stream, each ending at its end marker. An empty stream
 /// has one empty document.
-pub(super) struct Stream<'a> {
+pub(crate) struct Stream<'a> {
     parser: Option<Parser<std::str::Chars<'a>>>,
     yielded: bool,
 }
@@ -66,7 +66,7 @@ impl Iterator for Stream<'_> {
 }
 
 impl Document {
-    pub(super) fn stream(source: &str) -> Stream<'_> {
+    pub(crate) fn stream(source: &str) -> Stream<'_> {
         // libyaml skipped a leading byte order mark; yaml-rust2 would read it as content.
         let source = source.strip_prefix('\u{feff}').unwrap_or(source);
         Stream {
@@ -147,7 +147,7 @@ impl Node {
     }
 
     /// The JSON key for a scalar key, written as JSON writes the number or boolean.
-    fn into_key(self) -> Result<String> {
+    pub(super) fn into_key(self) -> Result<String> {
         match self {
             Node::Scalar(Scalar::String(text)) => Ok(text),
             Node::Scalar(Scalar::Bool(boolean)) => Ok(boolean.to_string()),

@@ -27,8 +27,9 @@ type Request struct {
 	// Generations is the generation store's snapshot, when it holds values to reuse; see [LoadGenerations].
 	Generations *GenerationSnapshot `json:"generations,omitempty"`
 
-	files   []string
-	subject subject
+	files    []string
+	subject  subject
+	warnings []Diagnostic
 }
 
 // Projection is the request's projection: its ID and its definition, as the definition file holds it.

@@ -446,9 +446,13 @@ fn round_trip(case: &Case) -> Result<(), TestCaseError> {
         // A person writes each added entry's reason.
         let written = recording.text.replace("reason: ''", "reason: Recorded.");
         prop_assert_eq!(written.matches("reason: Recorded.").count(), recording.added);
-        if case.recorded {
-            prop_assert_eq!(written.matches("recorded-with: {extractor: generated, version: '1'}\n").count(), 1);
-        }
+        // An existing `recorded-with` is kept current; a file without one gains it only when recording writes IDs.
+        let wrote_ids = recording.added > 0 || recording.moved > 0;
+        let expected = usize::from(case.recorded || wrote_ids);
+        prop_assert_eq!(
+            written.matches("recorded-with: {extractor: generated, version: '1'}\n").count(),
+            expected
+        );
         let after = enforce(&written, &extraction).map_err(TestCaseError::fail)?;
         holds(&after, add, &written)?;
         // What recording left to a person is what enforcing then rejects, and includes what was rejected before.

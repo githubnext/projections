@@ -6,15 +6,13 @@ import {useWholePixels} from '../../stage/whole-pixels.js'
 import {scopeHiddenText} from '../../scope.js'
 import {Button} from '../components/button.js'
 import {SummaryBar} from '../summary-bar.js'
+export {summaryFootHeight} from '../../constants.js'
 
 /**
  * The legend's band look, cleared: in the foot, the foot draws the surface, and the summary bar's rule divides them.
  * Its lines are 18px, so the row is 30px and the foot's edges land on whole pixels.
  */
 const legendInFoot: CSSProperties = {borderTop: 'none', background: 'transparent', lineHeight: '18px'}
-
-/** The foot's height with only the summary's row, CSS px: the bar's 28px (no rule above it) and the foot's edge above and below. */
-export const summaryFootHeight = 30
 
 /** What the Changes scope leaves out, or nothing while another scope shows or Changes hides nothing. */
 export const scopeNoticeText = (p: ProjectionController) =>

@@ -25,10 +25,19 @@ fn git(root: &Path, args: &[&str]) {
 }
 
 fn cli(root: &Path, args: &[&str]) -> Output {
+    cli_with(root, args, &[])
+}
+
+/// The CLI's output, its colour left to the test: none unless `vars` force it.
+fn cli_with(root: &Path, args: &[&str], vars: &[(&str, &str)]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_projections"))
         .args(args)
         .current_dir(root)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env_remove("FORCE_COLOR")
+        .env_remove("CLICOLOR_FORCE")
+        .env_remove("NO_COLOR")
+        .envs(vars.iter().copied())
         .output()
         .unwrap()
 }
@@ -139,6 +148,17 @@ fn a_required_rule_fails_until_its_violation_is_fixed_or_excepted() {
         "{text}"
     );
     assert!(text.ends_with("Structural verification: fail (1 projection)\n"), "{text}");
+    // Piped output is plain; FORCE_COLOR colours it, as it would on a terminal, and NO_COLOR doesn't override that.
+    assert!(!text.contains('\x1b'), "{text}");
+    for vars in [&[("FORCE_COLOR", "1")][..], &[("CLICOLOR_FORCE", "1"), ("NO_COLOR", "1")]] {
+        let coloured = String::from_utf8(cli_with(root, &["enforce", "--trust"], vars).stdout).unwrap();
+        assert!(
+            coloured.ends_with("Structural verification: \x1b[31mfail\x1b[0m (1 projection)\n"),
+            "{vars:?}: {coloured}"
+        );
+    }
+    let refused = String::from_utf8(cli_with(root, &["enforce", "--trust"], &[("NO_COLOR", "1")]).stdout).unwrap();
+    assert!(!refused.contains('\x1b'), "{refused}");
 
     // An exception with a reason accepts it.
     let excepted =
@@ -178,6 +198,187 @@ fn record_add_writes_an_entry_whose_reason_someone_must_write() {
     assert!(String::from_utf8_lossy(&output.stderr).contains("Write a reason for each added exception"));
 }
 
+/// `rules` with one entry on `ui-never-uses-db`, written as `entry`.
+fn excepting(rules: &str, entry: &str) -> String {
+    format!("{rules}    exceptions:\n      - {entry}\n")
+}
+
+/// The rules file's text, which recording rewrites.
+fn rules_text(root: &Path) -> String {
+    fs::read_to_string(root.join(".github/projections/deps.rules.yaml")).unwrap()
+}
+
+#[test]
+fn record_moves_an_exception_to_the_ids_a_committed_rename_declares_and_keeps_its_reason() {
+    let directory = repository(&[("ui", "db")]);
+    let root = directory.path();
+    let excepted = excepting(RULES, "{from: ui, to: db, reason: The UI reads reports directly until they move.}");
+    fs::write(root.join(".github/projections/deps.rules.yaml"), &excepted).unwrap();
+    git(root, &["commit", "--quiet", "-am", "Except"]);
+    let (report, output) = enforce(root, &[]);
+    assert!(output.status.success(), "{report:#}");
+
+    // The next commit renames `db` to `store`, and the definition's correspondence says so.
+    let mut renamed = extraction(&[("ui", "store")]);
+    renamed["entities"][2]["id"] = json!("store");
+    fs::write(root.join("extraction.json"), renamed.to_string()).unwrap();
+    fs::write(
+        root.join(".github/projections/deps.json"),
+        json!({"id": "deps", "renderer": "graph", "extractor": {"command": ["node", "extract.mjs"]}, "correspondence": {"store": ["db"]}})
+            .to_string(),
+    )
+    .unwrap();
+    git(root, &["commit", "--quiet", "-am", "Rename"]);
+    let (report, output) = enforce(root, &[]);
+    assert_eq!(output.status.code(), Some(1), "{report:#}");
+    let result = &report["projections"][0]["results"][0];
+    assert_eq!(result["staleExceptions"], json!(["/rules/0/exceptions/0"]));
+    assert_eq!(
+        result["movedExceptions"],
+        json!([{"exception": "/rules/0/exceptions/0", "renames": {"db": "store"}}])
+    );
+
+    let (report, output) = enforce(root, &["--record"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{report:#}{stderr}");
+    assert!(
+        stderr.contains("Recorded .github/projections/deps.rules.yaml: 0 removed, 1 moved, 0 lowered, 0 added.\n"),
+        "{stderr}"
+    );
+    assert_eq!(rules_text(root), excepted.replace("to: db,", "to: store,"));
+    let (report, output) = enforce(root, &[]);
+    assert!(output.status.success(), "{report:#}");
+    let violation = &report["projections"][0]["results"][0]["violations"][0];
+    assert_eq!(violation["to"], "store");
+    assert_eq!(violation["reason"], "The UI reads reports directly until they move.");
+}
+
+#[test]
+fn record_brings_exceptions_recorded_with_another_identity_version_up_to_date() {
+    // A built-in extractor, which has an identity version: `ui` depends on `db`.
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    git(root, &["init", "--template=", "--quiet"]);
+    for (path, manifest) in [
+        (
+            "package.json",
+            json!({"name": "root", "private": true, "workspaces": ["packages/*"]}),
+        ),
+        (
+            "packages/ui/package.json",
+            json!({"name": "ui", "version": "1.0.0", "dependencies": {"db": "1.0.0"}}),
+        ),
+        ("packages/db/package.json", json!({"name": "db", "version": "1.0.0"})),
+        (
+            ".github/projections/deps.json",
+            json!({"id": "deps", "extractor": "workspace-dependencies", "renderer": "dependencies"}),
+        ),
+    ] {
+        fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+        fs::write(root.join(path), manifest.to_string()).unwrap();
+    }
+    let recorded_with = |version: &str| {
+        let rules = RULES.replacen(
+            "version: 0\n",
+            &format!("version: 0\nrecorded-with: {{extractor: workspace-dependencies, version: '{version}'}}\n"),
+            1,
+        );
+        excepting(
+            &rules,
+            "{from: 'workspace:./packages/ui', to: 'workspace:./packages/db', reason: The UI reads reports directly until they move.}",
+        )
+    };
+    fs::write(root.join(".github/projections/deps.rules.yaml"), recorded_with("0")).unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "--quiet", "-m", "Recorded with version 0"]);
+
+    // The extractor is at identity version 1: the exception still accepts its violation, but isn't current.
+    let (report, output) = enforce(root, &[]);
+    assert!(output.status.success(), "{report:#}");
+    let verification = &report["projections"][0];
+    assert_eq!(verification["enforcement"], "warn");
+    assert_eq!(verification["exceptions"]["current"], false);
+    assert_eq!(
+        verification["exceptions"]["extractor"],
+        json!({"extractor": "workspace-dependencies", "version": "1"})
+    );
+    let message = verification["exceptions"]["message"].as_str().unwrap();
+    assert!(message.contains("re-record them with `projections enforce --record`"), "{message}");
+
+    // Recording, without --add, writes the identity version the exceptions now hold for.
+    let (report, output) = enforce(root, &["--record"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{report:#}{stderr}");
+    assert!(
+        stderr.contains("Recorded .github/projections/deps.rules.yaml: 0 removed, 0 moved, 0 lowered, 0 added.\n"),
+        "{stderr}"
+    );
+    assert_eq!(rules_text(root), recorded_with("1"));
+    let (report, output) = enforce(root, &[]);
+    assert!(output.status.success(), "{report:#}");
+    let verification = &report["projections"][0];
+    assert_eq!(verification["enforcement"], "pass");
+    assert_eq!(verification["exceptions"]["current"], true);
+    assert!(verification["exceptions"].get("message").is_none(), "{report:#}");
+}
+
+#[test]
+fn record_leaves_violations_an_entry_matches_but_rejects_for_a_person_to_decide() {
+    let directory = repository(&[]);
+    let root = directory.path();
+    // Two violations from `ui`: `db`, and `reports`, which is named db too.
+    let mut two = extraction(&[("ui", "db"), ("ui", "reports")]);
+    two["entities"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id": "reports", "kind": "package", "label": "reports", "data": {"name": "db"}}));
+    fs::write(root.join("extraction.json"), two.to_string()).unwrap();
+    let budgeted = excepting(RULES, "{from: ui, max: 1, reason: One direct read while reports move.}");
+    fs::write(root.join(".github/projections/deps.rules.yaml"), &budgeted).unwrap();
+    git(root, &["commit", "--quiet", "-am", "Budget"]);
+
+    // Even with --add, a violation an entry matches but doesn't accept gets no entry: a person decides it.
+    let (report, output) = enforce(root, &["--record", "--add"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{report:#}{stderr}");
+    assert!(
+        stderr.contains("Recorded .github/projections/deps.rules.yaml: 0 removed, 0 moved, 0 lowered, 0 added.\n"),
+        "{stderr}"
+    );
+    for to in ["db", "reports"] {
+        let line = format!(
+            "  ui-never-uses-db: `ui` depends-on `{to}`: `ui` never reaches the rule's `to` (ui-never-uses-db). An entry matches it but doesn't accept it: /rules/0/exceptions/0 (2 violations on `ui`, more than the budget of 1). Decide by hand.\n"
+        );
+        assert!(stderr.contains(&line), "{line}{stderr}");
+    }
+    assert_eq!(rules_text(root), budgeted);
+    let violations = report["projections"][0]["results"][0]["violations"].as_array().unwrap();
+    assert_eq!(violations.len(), 2, "{report:#}");
+    for violation in violations {
+        assert_eq!(violation["rejectedBy"]["exception"], "/rules/0/exceptions/0");
+    }
+}
+
+#[test]
+fn record_refuses_a_rule_that_errs_and_leaves_the_file_as_it_was() {
+    let directory = repository(&[("ui", "api")]);
+    let root = directory.path();
+    // The exception is stale, which recording would remove, but `data.name` is no list, so the second rule errs.
+    let rules = format!(
+        "{}  - id: names-are-lists\n    description: No package name lists db.\n    enforcement: required\n    values: {{select: {{kind: package}}, field: data.name, none-of: [db]}}\n",
+        excepting(RULES, "{from: ui, to: db, reason: The UI reads reports directly until they move.}")
+    );
+    fs::write(root.join(".github/projections/deps.rules.yaml"), &rules).unwrap();
+    git(root, &["commit", "--quiet", "-am", "Erring rule"]);
+    let (report, output) = enforce(root, &["--record"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{report:#}{stderr}");
+    assert_eq!(rules_text(root), rules);
+    assert!(!stderr.contains("Recorded"), "{stderr}");
+    let message = report["projections"][0]["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains("Rule names-are-lists can't be recorded"), "{report:#}");
+}
+
 #[test]
 fn check_runs_the_rule_tests_and_the_rules_and_show_all_carries_the_verification() {
     let directory = repository(&[("ui", "db")]);
@@ -211,4 +412,192 @@ fn check_runs_the_rule_tests_and_the_rules_and_show_all_carries_the_verification
         text.contains("through the API: ui-never-uses-db: expected outcome \"violation\", got pass"),
         "{text}"
     );
+}
+
+/// An extraction whose `ui -> db` relationship cites `source` at `line`.
+fn cited(source: &str, line: u64) -> Value {
+    let mut extraction = extraction(&[("ui", "db")]);
+    extraction["relationships"][0]["evidence"] = json!([
+        {"kind": "model", "source": "app.Reports"},
+        {"kind": "import", "source": source, "location": {"line": line}},
+    ]);
+    extraction
+}
+
+fn sarif(root: &Path, args: &[&str], name: &str) -> (Value, Output) {
+    let mut all = args.to_vec();
+    all.extend(["--trust", "--sarif", name]);
+    let output = cli(root, &all);
+    let log = fs::read_to_string(root.join(name)).unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&output.stderr)));
+    (serde_json::from_str(&log).unwrap(), output)
+}
+
+fn location(result: &Value) -> (&str, Option<u64>) {
+    let location = &result["locations"][0]["physicalLocation"];
+    (
+        location["artifactLocation"]["uri"].as_str().unwrap(),
+        location["region"]["startLine"].as_u64(),
+    )
+}
+
+#[test]
+fn sarif_puts_each_violation_on_the_code_its_evidence_cites_and_keeps_its_fingerprint_when_the_code_moves() {
+    let directory = repository(&[]);
+    let root = directory.path();
+    fs::create_dir_all(root.join("ui/src")).unwrap();
+    fs::write(root.join("ui/src/reports.ts"), "import {query} from 'db'\n").unwrap();
+    fs::write(root.join("extraction.json"), cited("ui/src/reports.ts", 1).to_string()).unwrap();
+
+    let (log, output) = sarif(root, &["enforce"], "first.sarif");
+    assert_eq!(output.status.code(), Some(1));
+    let run = &log["runs"][0];
+    assert_eq!(log["version"], "2.1.0");
+    assert_eq!(run["tool"]["driver"]["rules"][0]["id"], "deps/ui-never-uses-db");
+    assert_eq!(run["tool"]["driver"]["rules"][0]["defaultConfiguration"]["level"], "error");
+    let results = run["results"].as_array().unwrap();
+    assert_eq!(results.len(), 1, "{log:#}");
+    assert_eq!(results[0]["ruleId"], "deps/ui-never-uses-db");
+    // The model label isn't a file, so the import is where it is.
+    assert_eq!(location(&results[0]), ("ui/src/reports.ts", Some(1)));
+    let fingerprint = results[0]["partialFingerprints"].clone();
+    // The text says where, too.
+    let text = String::from_utf8(cli(root, &["enforce", "--trust"]).stdout).unwrap();
+    assert!(text.contains("        at ui/src/reports.ts:1\n"), "{text}");
+
+    // Committed, and the code moved to another file and line: the same alert, as the projection step reports it.
+    fs::create_dir_all(root.join("ui/lib")).unwrap();
+    fs::rename(root.join("ui/src/reports.ts"), root.join("ui/lib/reporting.ts")).unwrap();
+    fs::write(root.join("extraction.json"), cited("./ui/lib/reporting.ts", 7).to_string()).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Move"]);
+    let (log, output) = sarif(root, &["show", "--all", "HEAD"], "moved.sarif");
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let result = &log["runs"][0]["results"][0];
+    assert_eq!(location(result), ("ui/lib/reporting.ts", Some(7)));
+    assert_eq!(result["partialFingerprints"], fingerprint);
+
+    // Excepted, it is no result, and the alert closes.
+    let excepted = format!("{RULES}    exceptions:\n      - {{from: ui, to: db, reason: Reports read the database until they move.}}\n");
+    fs::write(root.join(".github/projections/deps.rules.yaml"), excepted).unwrap();
+    let (log, output) = sarif(root, &["enforce"], "excepted.sarif");
+    assert!(output.status.success());
+    assert_eq!(log["runs"][0]["results"], json!([]));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_violation_cited_through_a_symlink_is_at_the_file_it_links_to_in_the_working_tree_and_in_a_commit() {
+    let directory = repository(&[]);
+    let root = directory.path();
+    fs::create_dir_all(root.join("ui/src")).unwrap();
+    fs::write(root.join("ui/src/reports.ts"), "import {query} from 'db'\n").unwrap();
+    std::os::unix::fs::symlink("src", root.join("ui/current")).unwrap();
+    fs::write(root.join("extraction.json"), cited("ui/current/reports.ts", 1).to_string()).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Link"]);
+    for (revision, name) in [("working-tree", "tree.sarif"), ("HEAD", "commit.sarif")] {
+        let (log, _) = sarif(root, &["enforce", revision], name);
+        assert_eq!(
+            location(&log["runs"][0]["results"][0]),
+            ("ui/src/reports.ts", Some(1)),
+            "{revision}"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn symlinks_resolve_as_the_file_system_does_before_a_later_parent_and_never_leave_the_repository() {
+    let directory = repository(&[]);
+    let root = directory.path();
+    fs::create_dir_all(root.join("real/deep")).unwrap();
+    // Git keeps a directory only with a file in it.
+    fs::write(root.join("real/deep/index.ts"), "\n").unwrap();
+    fs::write(root.join("real/report.ts"), "import {query} from 'db'\n").unwrap();
+    fs::write(root.join("report.ts"), "// Not this one.\n").unwrap();
+    // `alias/..` is `real`, not the root: the link is followed first.
+    std::os::unix::fs::symlink("real/deep", root.join("alias")).unwrap();
+    fs::write(root.join("extraction.json"), cited("alias/../report.ts", 1).to_string()).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Alias"]);
+    for (revision, name) in [("working-tree", "tree.sarif"), ("HEAD", "commit.sarif")] {
+        let (log, _) = sarif(root, &["enforce", revision], name);
+        assert_eq!(location(&log["runs"][0]["results"][0]), ("real/report.ts", Some(1)), "{revision}");
+    }
+
+    // The working tree as it is, not as the index has it: a file replaced by a link, unstaged, is followed.
+    fs::remove_file(root.join("report.ts")).unwrap();
+    std::os::unix::fs::symlink("real/report.ts", root.join("report.ts")).unwrap();
+    fs::write(root.join("extraction.json"), cited("report.ts", 1).to_string()).unwrap();
+    let (log, _) = sarif(root, &["enforce"], "swapped.sarif");
+    assert_eq!(location(&log["runs"][0]["results"][0]), ("real/report.ts", Some(1)));
+
+    // A link out of the repository locates nothing: the violation is at its rule.
+    let outside = tempfile::tempdir().unwrap();
+    fs::write(outside.path().join("secret.ts"), "\n").unwrap();
+    std::os::unix::fs::symlink(outside.path(), root.join("out")).unwrap();
+    fs::write(root.join("extraction.json"), cited("out/secret.ts", 1).to_string()).unwrap();
+    let (log, _) = sarif(root, &["enforce"], "outside.sarif");
+    assert_eq!(
+        location(&log["runs"][0]["results"][0]),
+        (".github/projections/deps.rules.yaml", Some(8))
+    );
+}
+
+#[test]
+fn rules_that_cant_be_read_are_reported_at_their_file_and_the_other_projections_still_enforced() {
+    let directory = repository(&[("ui", "db")]);
+    let root = directory.path();
+    fs::write(
+        root.join(".github/projections/other.json"),
+        json!({"id": "other", "renderer": "graph", "extractor": {"command": ["node", "extract.mjs"]}}).to_string(),
+    )
+    .unwrap();
+    fs::write(root.join(".github/projections/other.rules.yaml"), RULES).unwrap();
+    fs::write(root.join(".github/projections/other.rules.yml"), RULES).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Two rules files"]);
+    for (args, name) in [(&["enforce"][..], "enforce.sarif"), (&["show", "--all", "HEAD"][..], "batch.sarif")] {
+        let (log, _) = sarif(root, args, name);
+        let results = log["runs"][0]["results"].as_array().unwrap();
+        let summary: Vec<(&str, &str)> = results
+            .iter()
+            .map(|result| (result["ruleId"].as_str().unwrap(), location(result).0))
+            .collect();
+        assert_eq!(
+            summary,
+            [
+                ("deps/ui-never-uses-db", ".github/projections/deps.rules.yaml"),
+                ("unenforceable-rules", ".github/projections/other.rules.yaml"),
+            ],
+            "{args:?}"
+        );
+        assert!(results[1]["message"]["text"].as_str().unwrap().contains("more than one rules"));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_parent_after_a_missing_directory_a_file_or_a_dangling_link_locates_nothing() {
+    let directory = repository(&[]);
+    let root = directory.path();
+    fs::write(root.join("report.ts"), "import {query} from 'db'\n").unwrap();
+    fs::write(root.join("plain"), "\n").unwrap();
+    std::os::unix::fs::symlink("nowhere", root.join("dangle")).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Paths"]);
+    for source in ["missing/../report.ts", "plain/../report.ts", "dangle/../report.ts"] {
+        fs::write(root.join("extraction.json"), cited(source, 1).to_string()).unwrap();
+        git(root, &["commit", "--quiet", "-am", source]);
+        for revision in ["working-tree", "HEAD"] {
+            let name = format!("{}-{revision}.sarif", source.split('/').next().unwrap());
+            let (log, _) = sarif(root, &["enforce", revision], &name);
+            // At its rule, not at the unrelated root `report.ts`.
+            assert_eq!(
+                location(&log["runs"][0]["results"][0]),
+                (".github/projections/deps.rules.yaml", Some(8)),
+                "{source} at {revision}"
+            );
+        }
+    }
 }

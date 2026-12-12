@@ -1,6 +1,5 @@
 // `tools`: this repository's command line for coding agents and people. Every command is defined here with typed
 // arguments, options and output; incur turns the definitions into --help, --llms, --schema, skills and an MCP server.
-import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {Cli, z} from 'incur'
 import {docsRead, docsSearch} from './commands/docs.ts'
@@ -20,15 +19,16 @@ import {verifyReport} from './commands/verify.ts'
 import {visualDiffCommand} from './commands/visual-diff.ts'
 import {gates} from './lib/gates.ts'
 import {generators} from './lib/generated.ts'
-import {cliName, linkedBin} from './lib/invocation.ts'
+import {cliName, linkedBin, toolsVersion} from './lib/invocation.ts'
 import {workspaceRoot} from './lib/repo.ts'
 import {exitCodes, guard, next, progress, settle} from './outcome.ts'
 import {ciCommands} from './ci.ts'
 import {releaseCommands} from './release.ts'
 import {setupCommands} from './setup.ts'
+import {buildProblemLimit, docsReadMaxLines, docsSearchResults, gateProblemLimit, testFailureLimit} from './constants.ts'
 
 const root = process.env.TOOLS_ROOT ?? workspaceRoot
-const {version} = JSON.parse(readFileSync(join(import.meta.dirname, '../package.json'), 'utf8')) as {version: string}
+const version = toolsVersion()
 
 export {exitCodes}
 
@@ -136,7 +136,7 @@ const docs = Cli.create('docs', {description: 'Search and read the repository’
 docs.command('search', {
   description: 'Rank Markdown files by the query words (titles, headings, descriptions and text)',
   args: z.object({query: z.string().describe('Words to look for')}),
-  options: z.object({limit: z.number().default(8).describe('Most results')}),
+  options: z.object({limit: z.number().default(docsSearchResults).describe('Most results')}),
   examples: [{args: {query: 'comparator tests'}, description: 'Where comparator tests are described'}],
   output: z.object({
     query: z.string(),
@@ -150,7 +150,7 @@ docs.command('read', {
   args: z.object({target: z.string().describe('A path (or unique suffix) or a title')}),
   options: z.object({
     section: z.string().optional().describe('Only the section under this heading'),
-    maxLines: z.number().default(200).describe('Most lines to print; the rest is summarised by its headings'),
+    maxLines: z.number().default(docsReadMaxLines).describe('Most lines to print; the rest is summarised by its headings'),
   }),
   examples: [
     {args: {target: 'CONTRIBUTING.md'}, options: {section: 'Invariants'}, description: 'One section'},
@@ -217,7 +217,7 @@ cli.command('check', {
     since,
     only: z.array(z.string()).optional().describe(`Only these gates (repeat or comma-separate): ${gateNames}`),
     clippy: z.boolean().default(false).describe('Also run clippy'),
-    limit: z.number().default(5).describe('Most problems listed per gate'),
+    limit: z.number().default(gateProblemLimit).describe('Most problems listed per gate'),
   }),
   examples: [
     {options: {fast: true}, description: 'First: the cheap gates over what changed'},
@@ -253,7 +253,7 @@ cli.command('build', {
     since,
     force: z.boolean().default(false).describe('Rebuild every dependency, current or not'),
     dryRun: z.boolean().default(false).describe('List what would be built, and why, without building'),
-    limit: z.number().default(8).describe('Most problems listed for a failed build'),
+    limit: z.number().default(buildProblemLimit).describe('Most problems listed for a failed build'),
   }),
   examples: [
     {args: {target: 'packages/renderers/graph'}, description: 'A renderer and what it needs'},
@@ -280,6 +280,19 @@ cli.command('build', {
   run: c => guard(async () => settle(await buildReport(root, {...c.options, target: c.args.target}, progress(c.agent)))),
 })
 
+const metric = z.object({covered: z.number(), total: z.number(), pct: z.number()})
+const metrics = {lines: metric, branches: metric, functions: metric}
+const least = z.array(z.object({file: z.string(), ...metrics}))
+const workspaceCoverage = z.object({
+  workspace: z.string(),
+  ...metrics,
+  files: z.number(),
+  unloaded: z.number(),
+  html: z.string(),
+  lcov: z.string(),
+  least,
+})
+
 cli.command('test', {
   description:
     'Run workspace unit tests and Rust tests, summarising failures, first building what each workspace tests that is out of date. Browser suites run only with --browser: one project, at most 2 workers',
@@ -296,10 +309,12 @@ cli.command('test', {
       .describe(
         "Only tests whose name matches (node's --test-name-pattern, cargo test's filter, Playwright's --grep); needs a target or --affected",
       ),
-    limit: z.number().default(8).describe('Most failures listed per run'),
+    limit: z.number().default(testFailureLimit).describe('Most failures listed per run'),
+    coverage: z.boolean().default(false).describe("Node tests' line, branch and function coverage into coverage/ (no target: renderers)"),
   }),
   examples: [
     {options: {affected: true}, description: 'Test the current change'},
+    {options: {coverage: true}, description: 'The coverage of every renderer workspace'},
     {args: {target: 'packages/renderers/graph'}, description: 'One workspace'},
     {args: {target: 'packages/engine'}, options: {rust: true}, description: 'One crate'},
     {args: {target: 'packages/renderers/graph'}, options: {filter: 'layout'}, description: 'The tests whose name matches'},
@@ -318,6 +333,7 @@ cli.command('test', {
         problems: z.array(problem).optional(),
         moreProblems: z.number().optional(),
         tail: z.array(z.string()).optional(),
+        coverage: workspaceCoverage.optional(),
       }),
     ),
     notes: z.array(z.string()),

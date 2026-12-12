@@ -32,12 +32,24 @@ export const SweepChangeSchema = Type.Object({
   ),
 })
 
-/** A swept projection: `ready`, or skipped because it needs `--trust`, or failed to prepare. */
+/**
+ * A swept projection: `ready`, or skipped because it needs `--trust`, or failed to prepare, or `blocked`: a candidate
+ * with a need explore reports as unmet, not swept, its `needs` saying what (each message naming what meets it).
+ */
 export const SweepProjectionSchema = Type.Object({
   projection: Type.String(),
-  status: Type.Enum(['ready', 'trust', 'failed']),
+  status: Type.Enum(['ready', 'trust', 'failed', 'blocked']),
   requiresTrust: Type.Optional(Type.Boolean()),
   error: Type.Optional(Type.String()),
+  needs: Type.Optional(
+    Type.Array(
+      Type.Object({
+        kind: Type.String(),
+        message: Type.String(),
+        blocking: Type.Optional(Type.Boolean()),
+      }),
+    ),
+  ),
 })
 
 /** One projection on one change. */
@@ -92,6 +104,12 @@ export const SweepSchema = Type.Object({
   error: Nullable(Type.String()),
   changes: Type.Array(SweepChangeSchema),
   projections: Type.Array(SweepProjectionSchema),
+  notSwept: Type.Optional(
+    Type.Array(Type.Object({projection: Type.String(), extractor: Type.String(), touched: Type.Integer({minimum: 0})}), {
+      description:
+        "Candidates left out: of an extractor's per-project candidates, the sweep tries the 5 whose files recent changes touched most. Name one to sweep it.",
+    }),
+  ),
   cells: Type.Array(SweepCellSchema),
 })
 
@@ -141,7 +159,9 @@ export const PairSchema = Type.Object({
   before: Type.Optional(Type.String({description: 'Absent for one revision alone.'})),
   after: Type.String(),
   label: Type.String(),
-  source: Type.Enum(['bookmark', 'merge-base', 'tag', 'parent', 'working-tree', 'head']),
+  source: Type.Enum(['bookmark', 'merge-base', 'tag', 'parent', 'working-tree', 'head', 'now'], {
+    description: '`now` is your files alone, in a repository without commits.',
+  }),
   bookmark: Type.Optional(Type.String({description: "The bookmark's ID, for `source: 'bookmark'`."})),
   identical: Type.Optional(Type.Boolean({description: 'Both sides hold the same files, so the comparison is empty.'})),
   backwards: Type.Optional(Type.Boolean({description: "A bookmark whose After is older than its Before; it's never the default."})),
@@ -179,6 +199,11 @@ export const AdoptResponseSchema = Type.Object({
     ),
   ),
   skipped: Type.Optional(Type.Array(BookmarkSkipSchema)),
+  blocked: Type.Optional(
+    Type.Array(Type.Object({projection: Type.String(), error: Type.String()}), {
+      description: 'Candidates named that it left out: every extraction the latest sweep made of each failed, the first error saying why.',
+    }),
+  ),
 })
 
 /** `GET /api/explore`. */
@@ -187,6 +212,12 @@ export const ExploreResponseSchema = Type.Object({
     description: 'Whether this Inspector is an explore session (no projections yet), whose candidates every revision defines.',
   }),
   candidates: Type.Array(ExploreCandidateSchema),
+  notProposed: Type.Optional(
+    Type.Array(Type.Object({projection: Type.String(), extractor: Type.String(), project: Type.String(), reason: Type.String()}), {
+      description:
+        'Projects explore found but didn’t propose, each with the reason: a Rust workspace’s library crates past the 50 it proposes.',
+    }),
+  ),
 })
 
 /** `POST /api/sweep` starting a sweep. */
@@ -213,6 +244,139 @@ export const PairsResponseSchema = Type.Object({
   default: PairSchema,
   bookmarksError: Type.Optional(Type.String()),
 })
+
+/** One side of a described view, named for people (`GET /api/view`). */
+export const ViewSideSchema = Type.Object({
+  ref: Type.String({description: 'The ref the pair names: a branch, tag, commit or `working-tree`.'}),
+  kind: Type.Enum(['working-tree', 'branch', 'tag', 'merge-base', 'commit']),
+  name: Type.String({description: '`main`, `v1.0`, `Working tree`, `merge base with main`, or a short commit.'}),
+  detail: Type.String({description: 'The rest: `"Add auth package" · 2 days ago`, or `1 untracked`.'}),
+  text: Type.String({description: 'The name and detail: `main · "Add auth package" · 2 days ago`.'}),
+  icon: Type.String({description: "A codicon for the side's kind."}),
+  title: Type.String({description: 'The text and the full commit, for a tooltip.'}),
+  commit: Nullable(Type.String()),
+  subject: Nullable(Type.String()),
+  date: Nullable(Type.String({description: 'ISO 8601 committer date.'})),
+})
+
+/** A choice as a list offers it: whether it applies here, and why not. */
+export const ViewChoiceListingSchema = Type.Object({
+  id: Type.String(),
+  name: Type.String(),
+  detail: Type.String(),
+  icon: Type.String(),
+  meaning: Type.String({description: 'What the choice is for, in a sentence.'}),
+  fact: Type.String({description: 'A short fact that fits a side bar: `3 commits`, `1 file`, a short commit, or `unavailable`.'}),
+  available: Type.Boolean(),
+  reason: Nullable(Type.String({description: "Why it doesn't apply here."})),
+  pair: Nullable(Type.Object({before: Nullable(Type.String()), after: Type.String()})),
+  selected: Type.Boolean(),
+})
+
+/**
+ * `GET /api/view`: what a view shows, described once for every surface: the choice, both sides named, the default
+ * branch and merge base, the commits between the sides, the definition applied and the comparison modes in order.
+ */
+export const ViewDescriptionSchema = Type.Object({
+  choice: Type.Object({
+    id: Type.String({
+      description:
+        '`now`, `uncommitted`, `branch`, `last-commit`, `release`, `bookmark:<id>`, `pr:<n>`, `pair:<before>..<after>`, `custom` or `document`.',
+    }),
+    name: Type.String({description: '`Branch changes`.'}),
+    detail: Type.String({description: '`main → your files · 3 commits`.'}),
+    text: Type.String({description: 'The name and detail: `Branch changes · main → your files · 3 commits`.'}),
+    icon: Type.String(),
+    title: Type.String({description: 'The text and the pair, for a tooltip.'}),
+    meaning: Type.String(),
+    fact: Type.String(),
+    size: Nullable(Type.String({description: 'What it adds up to: `3 commits + 1 uncommitted` (Branch changes), `2 files uncommitted`.'})),
+    pairTitle: Nullable(Type.String({description: "A pull request's or found pair's title, which the repository can't name again."})),
+    automatic: Type.Boolean({description: "The host's opening choice: none was asked for, or the one asked for doesn't apply here."}),
+  }),
+  requested: Type.Optional(
+    Type.Object(
+      {id: Type.String(), name: Type.String(), reason: Type.String()},
+      {description: "The choice asked for that doesn't apply here, and why; the description is the opening choice's."},
+    ),
+  ),
+  pair: Type.Object({before: Nullable(Type.String()), after: Type.String()}),
+  before: Nullable(ViewSideSchema),
+  after: ViewSideSchema,
+  base: Type.Object({
+    ref: Nullable(Type.String({description: 'The default branch, by the one policy every surface uses.'})),
+    commit: Nullable(Type.String()),
+    mergeBase: Nullable(Type.String({description: "`HEAD`'s merge base with the default branch, on another branch."})),
+    headMergeBase: Nullable(
+      Type.String({description: "`HEAD`'s merge base with the default branch wherever `HEAD` is: on it, on another branch or detached."}),
+    ),
+    ahead: Nullable(Count),
+  }),
+  head: Type.Object({commit: Nullable(Type.String()), branch: Nullable(Type.String()), dirty: Type.Boolean()}),
+  uncommitted: Type.Object({changed: Count, untracked: Count}),
+  commits: Nullable(Count),
+  single: Type.Boolean({description: 'One revision: nothing is compared.'}),
+  backwards: Type.Boolean({description: 'After is older than Before.'}),
+  pinned: Type.Boolean(),
+  definition: Type.Object({
+    source: Type.Enum(['working-tree', 'revision', 'document', 'scenario']),
+    revision: Type.Optional(Type.String()),
+    scenario: Type.Optional(Type.String()),
+    edits: Type.Optional(Nullable(Type.Enum(['edited', 'new']))),
+    editsKey: Type.Optional(Nullable(Type.String({description: 'Changes whenever the edits do.'}))),
+    applied: Type.Optional(Type.Boolean({description: "Whether the projection's uncommitted edits are applied."})),
+    text: Type.String({description: "The definition applied, in words: `HEAD's: the definition's uncommitted edits are not applied`."}),
+  }),
+  modes: Type.Array(Type.Object({id: Type.String(), label: Type.String()}), {
+    description: 'Every comparison mode, in the order hosts offer them.',
+  }),
+  text: Type.String({description: 'The one-line label, as verbose as asked (`verbosity`).'}),
+  choices: Type.Optional(Type.Array(ViewChoiceListingSchema)),
+})
+
+/** `GET /api/files`: the trees of two sides and the repository-relative files that differ between them. */
+export const FilesResponseSchema = Type.Object({
+  from: Type.String({description: "`from`'s Git tree: the working tree's is the tree `git add -A` would commit."}),
+  to: Type.String(),
+  files: Type.Array(Type.String()),
+  prefix: Type.String({description: "The project's directory in the repository (`packages/app`), or empty at its root."}),
+})
+
+/** `GET /api/scoped-tree`: a scope's identity in a tree, as local execution records `scopedTree`. */
+export const ScopedTreeResponseSchema = Type.Object({scopedTree: Type.String()})
+
+/** `GET /api/definition-edits`: each projection's uncommitted edits, by ID; projections without any are absent. */
+export const DefinitionEditsResponseSchema = Type.Object({
+  edits: Dictionary(
+    Type.Object({
+      state: Type.Enum(['edited', 'new'], {description: "`new`: `HEAD` doesn't have the definition."}),
+      key: Nullable(Type.String({description: "An edited projection's edits: it changes whenever they do."})),
+    }),
+  ),
+  prefix: Type.String(),
+})
+
+/** An open pull request, as `GET /api/pulls` lists it. */
+export const PullRequestSchema = Type.Object({
+  number: Count,
+  title: Type.String(),
+  headRefName: Type.String(),
+  baseRefName: Type.String(),
+  headRefOid: Type.String(),
+  isDraft: Type.Boolean(),
+  author: Nullable(Type.String()),
+})
+
+/** `GET /api/pulls`: the open pull requests, from the GitHub CLI, or why they can't be listed. */
+export const PullsResponseSchema = Type.Object({
+  available: Type.Boolean(),
+  reason: Type.Optional(Type.String()),
+  pulls: Type.Array(PullRequestSchema),
+  branch: Type.Union([Count, Type.Null()], {description: 'The open pull request whose head is the current branch.'}),
+})
+
+/** `POST /api/pulls/pair`: the pair a pull request compares here, its head fetched when it wasn't. */
+export const PullPairResponseSchema = Type.Object({before: Type.String(), after: Type.String()})
 
 /** What using a listed definition requires, by its `id`, and what its custom renderer offers. */
 export const DefinitionPolicySchema = Type.Object({
@@ -332,6 +496,12 @@ export const runnerResponses = {
   sweepStart: {request: 'POST /api/sweep', schema: SweepStartResponseSchema},
   sweep: {request: 'GET /api/sweep', schema: SweepResponseSchema},
   pairs: {request: 'GET /api/pairs', schema: PairsResponseSchema},
+  view: {request: 'GET /api/view', schema: ViewDescriptionSchema},
+  files: {request: 'GET /api/files', schema: FilesResponseSchema},
+  scopedTree: {request: 'GET /api/scoped-tree', schema: ScopedTreeResponseSchema},
+  definitionEdits: {request: 'GET /api/definition-edits', schema: DefinitionEditsResponseSchema},
+  pulls: {request: 'GET /api/pulls', schema: PullsResponseSchema},
+  pullPair: {request: 'POST /api/pulls/pair', schema: PullPairResponseSchema},
   definitions: {request: 'GET /api/definitions', schema: DefinitionsResponseSchema},
   definitionSave: {request: 'POST /api/definition', schema: DefinitionSaveResponseSchema},
   changes: {request: 'GET /api/changes', schema: ChangesResponseSchema},
@@ -365,6 +535,14 @@ export type OnboardingWrite = Static<typeof AdoptResponseSchema>
 export type Pair = Static<typeof PairSchema>
 /** What the runner offers as Before → After pairs (`GET /api/pairs`). */
 export type Pairs = Static<typeof PairsResponseSchema>
+/** What a view shows, described once for every surface (`GET /api/view`). */
+export type ViewDescription = Static<typeof ViewDescriptionSchema>
+/** One side of a described view. */
+export type ViewSide = Static<typeof ViewSideSchema>
+/** An open pull request (`GET /api/pulls`). */
+export type PullRequest = Static<typeof PullRequestSchema>
+/** A choice as a list offers it (`GET /api/view?choices`). */
+export type ViewChoiceListing = Static<typeof ViewChoiceListingSchema>
 /** What using a listed definition requires (`GET /api/definitions`' `policies`). */
 export type DefinitionPolicy = Static<typeof DefinitionPolicySchema>
 /** The definitions at a revision, their policies and the files that don't load (`GET /api/definitions`). */

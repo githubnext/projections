@@ -2,7 +2,7 @@
 //! agent skill. Each part is optional and separate:
 //!
 //! - an extractor: a starter program in the project's own toolchain (Node,
-//!   Python or Go, never assumed), a built-in extractor or an existing command;
+//!   Python, Go or Swift, never assumed), a built-in extractor or an existing command;
 //! - a renderer: a built-in one (`graph` by default) or a custom renderer, an
 //!   ordinary TypeScript, Vite and React package using the renderer SDK and kit;
 //! - a comparator, rarely needed: a starter comparator file and the tests beside it.
@@ -21,19 +21,24 @@ use std::{
 pub use crate::skill::authoring_guide;
 pub use package::{
     CHECKOUT_TARBALL, PackageSource, RENDERER_PACKAGE, RENDERER_PACKAGES_VARIABLE, VENDOR_DIRECTORY, file_specifier,
-    machine_specific_dependency, packages_directory_set, release_tarball, renderer_package_problems, renderer_package_version, sdk_source,
+    machine_specific_dependency, packages_directory_set, release_tarball, renderer_package_problems, renderer_package_version,
     source_checkout, unreleased_sdk, version_mismatch,
 };
 #[cfg(test)]
 use package::{checkout_for, local_tarball};
 use parts::Draft;
 
+pub use matching_sdk::{Install, LocalSdk, MatchingSdk, SHIPPED_PACKAGES, matching_sdk, this_matching_sdk};
+
+mod matching_sdk;
 mod package;
 mod parts;
+mod sources;
 
 const EXTRACT_NODE: &str = include_str!("../../templates/extract.mjs");
 const EXTRACT_PYTHON: &str = include_str!("../../templates/extract.py");
 const EXTRACT_GO: &str = include_str!("../../templates/extract.go");
+const EXTRACT_SWIFT: &str = include_str!("../../templates/extract.swift");
 const COMPARATOR: &str = include_str!("../../templates/starter.comparator.yaml");
 const COMPARATOR_TESTS: &str = include_str!("../../templates/starter.comparator.test.yaml");
 /// The custom renderer package, relative to its directory.
@@ -56,11 +61,15 @@ const RENDERER: &[(&str, &str)] = &[
 ];
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// The timeout a starter that compiles before it runs (Go's, Swift's) starts with: enough for a cold build cache.
+const COMPILED_STARTER_TIMEOUT_MS: u64 = 120_000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Language {
     Node,
     Python,
     Go,
+    /// A Swift script, which speaks the extractor protocol itself: Swift has no extractor SDK yet.
+    Swift,
 }
 
 impl Language {
@@ -69,6 +78,7 @@ impl Language {
             Self::Node => "extract.mjs",
             Self::Python => "extract.py",
             Self::Go => "extract.go",
+            Self::Swift => "extract.swift",
         }
     }
     fn command(self, program: &str) -> Value {
@@ -76,17 +86,26 @@ impl Language {
             Self::Node => json!(["node", program]),
             Self::Python => json!(["python3", program]),
             Self::Go => json!(["go", "run", program]),
+            Self::Swift => json!(["swift", program]),
         }
     }
-    /// The `execution` settings its definition starts with: `go run` builds,
-    /// and Go needs its configuration and caches, found from the home
-    /// directory unless set, and more than the default timeout on a cold cache.
+    /// The `execution` settings its definition starts with. `go run` and
+    /// `swift` compile before they run, so they get more than the default
+    /// timeout for a cold cache, and the variables that find their toolchain
+    /// and caches: Go its configuration and caches, from the home directory
+    /// unless set; Swift its module cache, under the home or cache directory,
+    /// and the selected toolchain and SDK (`DEVELOPER_DIR` on macOS, `SDKROOT`,
+    /// which Windows needs).
     fn execution(self) -> Option<Value> {
         match self {
             Self::Node | Self::Python => None,
             Self::Go => Some(json!({
                 "environment": ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "GOPATH", "GOCACHE", "GOMODCACHE"],
-                "timeoutMs": 120000,
+                "timeoutMs": COMPILED_STARTER_TIMEOUT_MS,
+            })),
+            Self::Swift => Some(json!({
+                "environment": ["HOME", "USERPROFILE", "LOCALAPPDATA", "XDG_CACHE_HOME", "TMPDIR", "DEVELOPER_DIR", "SDKROOT"],
+                "timeoutMs": COMPILED_STARTER_TIMEOUT_MS,
             })),
         }
     }
@@ -95,6 +114,7 @@ impl Language {
             Self::Node => EXTRACT_NODE,
             Self::Python => EXTRACT_PYTHON,
             Self::Go => EXTRACT_GO,
+            Self::Swift => EXTRACT_SWIFT,
         }
     }
 }
@@ -157,6 +177,8 @@ pub fn detect_language(root: &Path) -> Option<Language> {
         Some(Language::Python)
     } else if exists("go.mod") {
         Some(Language::Go)
+    } else if exists("Package.swift") {
+        Some(Language::Swift)
     } else {
         None
     }
@@ -252,6 +274,40 @@ fn skill(root: &Path, options: &crate::skill::install::Options, report: &mut Rep
     Ok(())
 }
 
+/// Where projection `id`'s definition is: the one file that defines it in
+/// either of the project's definition directories, in either layout (a flat
+/// one, deprecated, gets the parts added where it is), else a new folder's
+/// `projection.json` in `directory`. More than one is an error.
+fn definition_file(root: &Path, directory: &str, id: &str) -> Result<String> {
+    let mut found = Vec::new();
+    for candidate in crate::project::directories() {
+        let folder = crate::layout::folder_definition(&candidate, id);
+        let flat = crate::layout::flat_definition(&candidate, id);
+        if exists(root, &folder) {
+            found.push((folder.clone(), None));
+        }
+        // The environment file is never a definition, whatever the ID.
+        if exists(root, &flat) && crate::layout::classify(&format!("{id}.json")).is_some() {
+            found.push((flat, Some(folder)));
+        }
+    }
+    match found.as_slice() {
+        [] => Ok(crate::layout::folder_definition(directory, id)),
+        [(path, None)] => Ok(path.clone()),
+        [(flat, Some(folder))] => {
+            eprintln!("{}", crate::layout::flat_warning(flat, folder));
+            Ok(flat.clone())
+        }
+        [..] => {
+            let paths: Vec<&str> = found.iter().map(|(path, _)| path.as_str()).collect();
+            bail!(
+                "Projection {id} is defined more than once, in {}: keep its folder's projection.json and delete the others",
+                paths.join(" and ")
+            )
+        }
+    }
+}
+
 fn read_definition(path: &Path) -> Result<Value> {
     let raw = fs::read_to_string(path).with_context(|| format!("Cannot read {}", path.display()))?;
     let definition = artifact::parse(&raw)?;
@@ -283,14 +339,9 @@ pub fn init(options: Options) -> Result<Report> {
         skill(root, &options.skills, &mut report)?;
         return Ok(report);
     };
-    ensure!(
-        format!("{id}.json") != crate::environment::FILE,
-        "{} is the environment file, not a definition; choose another projection ID",
-        crate::environment::FILE
-    );
     let directory = &options.definition_directory;
     let component = format!("{directory}/{id}");
-    let definition_path = format!("{directory}/{id}.json");
+    let definition_path = definition_file(root, directory, id)?;
     let existing = exists(root, &definition_path);
     let mut definition = if existing {
         ensure!(
@@ -330,6 +381,11 @@ pub fn init(options: Options) -> Result<Report> {
     };
     if let Some(extractor) = options.extractor.or_else(|| (!existing).then_some(Extractor::Starter(None))) {
         draft.extractor(extractor)?;
+    }
+    // A new custom extractor's definition names the newest token estimator, so any estimates it makes are pinned from
+    // the start; a built-in extractor estimates none.
+    if !existing && draft.definition["extractor"].is_object() {
+        draft.definition["tokens"] = json!({"estimator": projections_tokens::latest()});
     }
     let renderer = options
         .renderer
@@ -420,7 +476,7 @@ pub fn parts_prompt(id: &str, renderer: Option<&str>, comparator: bool) -> Strin
     }
     if comparator {
         parts.push(
-            format!("write its custom comparator (the new {id}.comparator.yaml) so a change is described as <how changes should be matched or explained>, with cases in {id}.comparator.test.yaml that state that intended output"),
+            "write its custom comparator (the new comparator.yaml in its folder) so a change is described as <how changes should be matched or explained>, with cases in comparator.test.yaml beside it that state that intended output".to_owned(),
         );
     }
     if parts.is_empty() {

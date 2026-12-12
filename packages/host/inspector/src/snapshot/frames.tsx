@@ -61,7 +61,16 @@ export function SnapshotFrame({projection, settings, comparing, failure, labels}
   ) : undefined
   // Its panes are labelled as the Inspector's are: a chip over each pane's top corner.
   const stage = (legend: boolean) => (
-    <ProjectionStage projection={projection} fill legend={legend} paneLabels="chips" {...(labels ? {labels} : {})} />
+    <ProjectionStage
+      projection={projection}
+      fill
+      legend={legend}
+      paneLabels="chips"
+      // A snapshot is captured only once every pane has painted without a failure, so no status shows in it; a renderer
+      // contract diagnostic isn't drawn into the image either.
+      renderStatus={null}
+      {...(labels ? {labels} : {})}
+    />
   )
   const mode = comparing ? projection.mode : 'extraction'
 

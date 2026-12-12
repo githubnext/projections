@@ -1,6 +1,7 @@
 import type {ReactNode} from 'react'
 import {LoadingStatus} from '../loading.js'
 import type {PaneState} from '../pane.js'
+import {paneDiagnostics} from '../drawn-contract.js'
 import type {PaneKey} from '../projection.js'
 
 /** A pane's default loading or failure state: `LoadingStatus` while loading, and plain, accessible text for a failure. */
@@ -21,6 +22,15 @@ export function DefaultStatus({pane, title, reducedMotion}: {pane: PaneState; ti
     return (
       <div role="alert" className="ph-error ph-pane-status">
         The renderer reported a problem: {pane.rendererErrors.at(-1)}
+      </div>
+    )
+  }
+  // A renderer contract breach: said beside the picture, which it doesn't stop.
+  const [diagnostic] = paneDiagnostics(pane)
+  if (diagnostic) {
+    return (
+      <div role="note" className="ph-warning ph-pane-status">
+        The {title} renderer breaks the renderer contract: {diagnostic}
       </div>
     )
   }

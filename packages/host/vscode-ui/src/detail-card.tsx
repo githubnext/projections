@@ -11,6 +11,7 @@ import {ActionButton} from './elements.js'
 import {uiCodicons} from './codicons.js'
 import {FieldRow} from './detail-card/field.js'
 import {ChangesSection, ConnectionsSection, EvidenceSection} from './detail-card/sections.js'
+import {RendererDetailSections} from './detail-card/renderer-details.js'
 
 /** The props of `DetailCard`; `beforeLabel` (default "Before") marks the before revision's evidence in a comparison. */
 export interface DetailCardProps {
@@ -38,7 +39,8 @@ export interface DetailCardProps {
 }
 
 /**
- * The detail card for the selection, anchored to the selected item over the stage (`useDetailCard`), drawn as VS Code's hover widget (`--vscode-editorHoverWidget-*`): what changed,
+ * The detail card for the selection, anchored to the selected item over the stage (`useDetailCard`), drawn as VS Code's hover widget (`--vscode-editorHoverWidget-*`): the
+ * renderer's own details of it first, where it gives any (`ProjectionController.rendererDetails`), its raw fields then a disclosure away; what changed,
  * field by field, with the comparator's classification; where in the code, as links (`evidenceLink`) or open
  * requests (`onOpen`); and the item's connections, each selecting its item. Nothing moves when it opens. Escape, "Close
  * details" or a press outside close it; a new selection opens it again. Renders nothing while closed.
@@ -62,6 +64,7 @@ export function DetailCard({
   const mark = annotations ? p.annotationMarks.find(item => item.id === row.id) : undefined
   const marks = annotations ? p.annotationsFor(row.id) : []
   const titleId = `${id}-title`
+  const own = p.rendererDetails
   return (
     <aside
       ref={ref}
@@ -78,8 +81,10 @@ export function DetailCard({
         {mark && <AnnotationMarker mark={mark} row={row} onActivate={p.activateAnnotation} />}
         <ActionButton icon={uiCodicons.close} label="Close details" onClick={close} />
       </header>
+      {own && <RendererDetailSections sections={own} id={id} />}
       {(comparing || details.fields.length > 0) && (
         <ChangesSection
+          described={own !== undefined}
           id={`${id}-changes`}
           details={details}
           comparing={comparing}

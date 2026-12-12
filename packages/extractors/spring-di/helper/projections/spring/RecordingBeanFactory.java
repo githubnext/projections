@@ -6,8 +6,10 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Set;
 import java.util.TreeSet;
+import javax.sql.DataSource;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.TypeConverter;
 import org.springframework.beans.factory.config.DependencyDescriptor;
@@ -39,18 +41,37 @@ final class RecordingBeanFactory extends DefaultListableBeanFactory {
     /** The beans whose database initialization did not run. */
     final Set<String> uninitialized = Collections.synchronizedSet(new TreeSet<>());
 
+    /**
+     * Each {@code DataSource} bean's JDBC URL as its properties were bound ({@link DataSourceUrls}), for
+     * {@link MissingSchema}: a failed context destroys its beans, so they can't be read after it.
+     */
+    final Map<String, String> dataSourceUrls = new ConcurrentHashMap<>();
+
+    /** The entity manager factories that finished starting: Hibernate has generated the schema, if it was asked to. */
+    final Set<String> bootstrapped = Collections.synchronizedSet(new TreeSet<>());
+
     @Override
     protected void invokeInitMethods(String beanName, Object bean, RootBeanDefinition mbd) throws Throwable {
+        if (bean instanceof DataSource) {
+            String url = DataSourceUrls.of(bean);
+            if (url != null) dataSourceUrls.put(beanName, url);
+        }
         if (initializesDatabase(bean.getClass())) {
             uninitialized.add(beanName);
             return;
         }
         super.invokeInitMethods(beanName, bean, mbd);
+        if (is(bean.getClass(), Set.of(Constants.ENTITY_MANAGER_FACTORY_BEAN))) bootstrapped.add(beanName);
     }
 
     static boolean initializesDatabase(Class<?> type) {
+        return is(type, DATABASE_INITIALIZERS);
+    }
+
+    /** Whether {@code type} is, or extends, a class {@code names} names. */
+    private static boolean is(Class<?> type, Set<String> names) {
         for (Class<?> current = type; current != null; current = current.getSuperclass()) {
-            if (DATABASE_INITIALIZERS.contains(current.getName())) return true;
+            if (names.contains(current.getName())) return true;
         }
         return false;
     }

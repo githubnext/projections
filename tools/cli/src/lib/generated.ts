@@ -4,6 +4,7 @@
 import {existsSync, readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {git, matches, walk, type Command} from './repo.ts'
+import {markerProbeLength} from '../constants.ts'
 
 /** What a generator needs before it can run. */
 export type Need = 'build' | 'cli' | 'nightly' | 'rust' | 'dist' | 'network' | 'browser' | 'toolchains'
@@ -79,8 +80,14 @@ export const generators: Generator[] = [
   {
     name: 'schemas',
     description:
-      "The published JSON Schemas, the internal schemas (the runner API's and the repository files') and the engine data rules fixture, from the TypeBox sources",
-    outputs: ['packages/schemas/schemas/**/*.json', 'packages/schemas/internal/*.json', 'packages/schemas/fixtures/data-rules.json'],
+      "The published JSON Schemas, the internal schemas (the runner API's and the repository files'), the engine data rules fixture and the CI artifact contract, from the TypeBox sources and src/artifact.ts",
+    outputs: [
+      'packages/schemas/schemas/**/*.json',
+      'packages/schemas/internal/*.json',
+      'packages/schemas/fixtures/data-rules.json',
+      'packages/schemas/fixtures/artifact-contract.json',
+      'packages/integrations/github-action/src/artifact-contract.generated.mjs',
+    ],
     inputs: ['packages/schemas/src/**', 'packages/schemas/scripts/generate.mjs'],
     generate: [npm('run', 'generate', '--workspace', '@githubnext/projections-schemas')],
     check: {
@@ -104,11 +111,32 @@ export const generators: Generator[] = [
     fix: true,
   },
   {
+    name: 'token-weights',
+    description: "The token estimator's weight tables as modules of the SDKs that port it: TypeScript, the runner's Python module and Go",
+    outputs: [
+      'packages/sdk/src/extractor/constants/token-weights.generated.ts',
+      'packages/cli/python/projections/_token_weights.py',
+      'packages/extractors/sdk-go/extractor/token_weights.go',
+    ],
+    inputs: ['packages/tokens/weights/*.json', 'tools/scripts/token-weights.mjs'],
+    generate: [node('tools/scripts/token-weights.mjs')],
+    check: {mode: 'script', commands: [node('tools/scripts/token-weights.mjs', '--check')]},
+    needs: [],
+    fix: true,
+  },
+  {
     name: 'node-extractor-module',
     description:
       'packages/cli/node/extractor.mjs: @githubnext/projections-sdk/extractor bundled into one module, which the CLI gives extractors run with node',
     outputs: ['packages/cli/node/extractor.mjs'],
-    inputs: ['packages/sdk/src/extractor.ts', 'packages/sdk/src/extractor/**', 'packages/sdk/scripts/extractor-module.mjs'],
+    // The token weights reach the bundle through token-weights, which runs first.
+    inputs: [
+      'packages/sdk/src/extractor.ts',
+      'packages/sdk/src/extractor/**',
+      'packages/sdk/scripts/extractor-module.mjs',
+      'packages/tokens/weights/*.json',
+      'tools/scripts/token-weights.mjs',
+    ],
     generate: [npm('run', 'generate:extractor', '--workspace', '@githubnext/projections-sdk')],
     check: {mode: 'script', commands: [node('packages/sdk/scripts/extractor-module.mjs', '--check')]},
     needs: [],
@@ -346,7 +374,7 @@ export function markedFiles(root: string, files: readonly string[] = walkAll(roo
   return files.filter(path => {
     if (!/\.(?:md|ts|js|mjs|json|ya?ml|rs)$/u.test(path)) return false
     try {
-      return marker.test(readFileSync(join(root, path), 'utf8').slice(0, 300).split('\n')[0] ?? '')
+      return marker.test(readFileSync(join(root, path), 'utf8').slice(0, markerProbeLength).split('\n')[0] ?? '')
     } catch {
       return false
     }

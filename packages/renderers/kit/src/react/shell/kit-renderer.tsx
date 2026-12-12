@@ -18,6 +18,7 @@ import {
   FrameViewport,
   PaintGate,
   Selectable,
+  Comparing,
   HeldPane,
   DiffEmphasis,
   StageCover,
@@ -38,15 +39,17 @@ import {
   usePaintAcknowledgement,
   useStepsReport,
 } from './reports.js'
-import {focusedIds, focusRequest} from '../../focus.js'
+import {focusContainers, focusedIds, focusRequest} from '../../focus.js'
 import {showsNoChanges} from '../../scope.js'
 import type {ComparisonModel} from '../../model.js'
 import {partOwners} from '../../scope-filter.js'
-import {useScopeContextReport, useScopeView} from './scope.js'
+import {ScopeKeptContext, useScopeContextReport, useScopeView} from './scope.js'
 import {useHostFilter, useOpeningReveal} from './focus.js'
 import {useSelection} from './selection.js'
 import {useSummaryReport} from './summary.js'
+import {useDetailsReport} from './details.js'
 import {uncheckedSurfacesAttribute} from '../../surfaces.js'
+import {stateHeight} from '../../constants.js'
 
 const ignoreSelect = () => undefined
 
@@ -162,7 +165,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   const automatic = (options.steps ?? 'schedule') === 'schedule'
   const filter = useHostFilter(renderer.filter)
   const {scope, document} = useScopeView(resolved, filter, model, options.scope, init?.projection.renderer)
-  useScopeContextReport(client, resolved, options.scope, init?.projection.renderer)
+  const reportKept = useScopeContextReport(client, resolved, options.scope, init?.projection.renderer)
   const {comparing, diff, position, schedule, highlighting, emphasis, sign} = useTimeline(
     init,
     document,
@@ -172,12 +175,17 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   )
   // A held pane is a static comparison of its own revision: the kit's change marks draw it so (`HeldPane`).
   const held = comparing && !diff ? pane : undefined
+  useDetailsReport(client, options.details, {document: model, init, selected, partOf, controls, held})
   useEffect(() => {
     if (model?.model instanceof Error) onError(model.model.message)
   }, [model, onError])
   const focus = useMemo(() => focusRequest(init, filter), [init, filter])
   const focused = useMemo(() => focusedIds(resolved, focus, diff), [resolved, focus, diff])
-  useOpeningReveal(root, focused, resolved)
+  const containers = useMemo(
+    () => (focus?.id !== undefined && resolved ? focusContainers(resolved, focus.id) : undefined),
+    [resolved, focus],
+  )
+  useOpeningReveal(root, focused, resolved, containers)
 
   const presence = useMemo(
     () =>
@@ -217,7 +225,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       return (
         <FrameFill value={fill}>
           <StatePane>
-            <NoChanges noun={options.subjectNoun} />
+            <NoChanges projection={init.projection} />
           </StatePane>
         </FrameFill>
       )
@@ -233,49 +241,47 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
                     <PaintGate value={hold}>
                       <RendererBoundary resetKey={init} onError={onError}>
                         <LegendContext value={reportLegend}>
-                          <DrawnContext value={reportDrawn}>
-                            <KindNouns value={nouns}>
-                              <TouchedRows value={touched}>
-                                <Renderer
-                                  init={init}
-                                  model={document!.model as ComparisonModel}
-                                  comparing={comparing}
-                                  diff={diff}
-                                  comparisonMode={init.mode === 'comparison' ? init.comparisonMode : undefined}
-                                  pane={pane}
-                                  focusRequest={focus}
-                                  scope={scope}
-                                  filtered={filter !== undefined}
-                                  presence={presence}
-                                  progress={position.progress}
-                                  highlighting={highlighting}
-                                  emphasis={emphasis}
-                                  sign={sign}
-                                  direction={position.direction}
-                                  schedule={schedule}
-                                  rendererName={init.projection.renderer}
-                                  selectedId={selected}
-                                  hoveredId={renderer.hovered}
-                                  onSelect={onSelect}
-                                  onOpen={onOpen}
-                                  reportSteps={reportSteps}
-                                  controls={controls}
-                                  declareControls={declareControls}
-                                  setControl={setControl}
-                                  onAction={onAction}
-                                  reportLegend={reportLegend}
-                                  declareNouns={declareNouns}
-                                  options={renderer.options}
-                                  viewport={renderer.viewport}
-                                  reducedMotion={renderer.environment?.reducedMotion ?? init.reducedMotion}
-                                  locale={renderer.environment?.locale ?? init.locale}
-                                  colorMode={renderer.environment?.theme.colorMode ?? init.theme.colorMode}
-                                  environment={environment!}
-                                  requestDocument={requestDocument}
-                                />
-                              </TouchedRows>
-                            </KindNouns>
-                          </DrawnContext>
+                          <KindNouns value={nouns}>
+                            <TouchedRows value={touched}>
+                              <Renderer
+                                init={init}
+                                model={document!.model as ComparisonModel}
+                                comparing={comparing}
+                                diff={diff}
+                                comparisonMode={init.mode === 'comparison' ? init.comparisonMode : undefined}
+                                pane={pane}
+                                focusRequest={focus}
+                                scope={scope}
+                                filtered={filter !== undefined}
+                                presence={presence}
+                                progress={position.progress}
+                                highlighting={highlighting}
+                                emphasis={emphasis}
+                                sign={sign}
+                                direction={position.direction}
+                                schedule={schedule}
+                                rendererName={init.projection.renderer}
+                                selectedId={selected}
+                                hoveredId={renderer.hovered}
+                                onSelect={onSelect}
+                                onOpen={onOpen}
+                                reportSteps={reportSteps}
+                                controls={controls}
+                                declareControls={declareControls}
+                                setControl={setControl}
+                                onAction={onAction}
+                                reportLegend={reportLegend}
+                                declareNouns={declareNouns}
+                                options={renderer.options}
+                                viewport={renderer.viewport}
+                                reducedMotion={renderer.environment?.reducedMotion ?? init.reducedMotion}
+                                locale={renderer.environment?.locale ?? init.locale}
+                                colorMode={renderer.environment?.theme.colorMode ?? init.theme.colorMode}
+                                environment={environment!}
+                                requestDocument={requestDocument}
+                              />
+                            </TouchedRows>
+                          </KindNouns>
                         </LegendContext>
                       </RendererBoundary>
                     </PaintGate>
@@ -309,21 +315,21 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       <StageInsetTop value={stageInsetTop}>
         <StageInsetBottom value={stageInsetBottom}>
           <Selectable value={selectable}>
-            <HeldPane value={held}>
-              <DiffEmphasis value={diff || held ? highlighting : undefined}>{content()}</DiffEmphasis>
-            </HeldPane>
+            <Comparing value={comparing}>
+              <HeldPane value={held}>
+                <DiffEmphasis value={diff || held ? highlighting : undefined}>
+                  <DrawnContext value={reportDrawn}>
+                    <ScopeKeptContext value={reportKept}>{content()}</ScopeKeptContext>
+                  </DrawnContext>
+                </DiffEmphasis>
+              </HeldPane>
+            </Comparing>
           </Selectable>
         </StageInsetBottom>
       </StageInsetTop>
     </div>
   )
 }
-
-/**
- * The height a state drawn in place of the renderer (an absent revision's, or a comparison's without changes) asks a
- * host that sizes its frame to the content for, CSS px.
- */
-const stateHeight = 320
 
 /** A state drawn in place of the renderer, filling the frame so it sits centred in a pane as tall as the other. */
 function StatePane({children}: {children: ReactNode}) {

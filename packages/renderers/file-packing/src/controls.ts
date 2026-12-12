@@ -1,8 +1,9 @@
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
+import {folderControlLimit, folderDepth, folderSlugLength} from './constants.js'
 
 /** The depth limit: deeper folders are drawn as one circle. Its range and default follow the document (see `depthControl`). */
 export function depthControl(depth: number): RendererControl {
-  const deepest = Math.max(2, Math.min(32, depth))
+  const deepest = Math.max(folderDepth.least, Math.min(folderDepth.most, depth))
   return {
     id: 'maxDepth',
     label: 'Depth',
@@ -52,9 +53,6 @@ export const exclusionControls: RendererControl[] = [
   },
 ]
 
-/** Most top-level folders offered as their own show/hide control. */
-const folderControlLimit = 24
-
 /** One show/hide control per top-level folder, with IDs a definition's `rendererOptions` can preset (`show.docs`). */
 export function folderControls(names: readonly string[]): {controls: RendererControl[]; ids: Map<string, string>} {
   const ids = new Map<string, string>()
@@ -66,7 +64,7 @@ export function folderControls(names: readonly string[]): {controls: RendererCon
       name
         .replace(/^\.+/u, '')
         .replaceAll(/[^\w.-]/gu, '-')
-        .slice(0, 50) || 'folder'
+        .slice(0, folderSlugLength) || 'folder'
     let id = `show.${slug}`
     for (let suffix = 2; used.has(id); suffix++) id = `show.${slug}-${suffix}`
     used.add(id)

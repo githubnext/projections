@@ -3,10 +3,12 @@
 An extraction is the snapshot an extractor produces for a single revision. Every
 extraction includes `protocolVersion: 0`, a domain `schema`, `entities`, and
 `relationships`, along with optional `volatile`, `missingInputs`, `presence`,
-and `metadata` fields. The seven domain schemas are `graph/v0`, `dag/v0`,
-`treemap/v0`, `metrics/v0`, `api/v0`, `database/v0`, and `architecture/v0`.
-Extractor IDs are just names—they are not an engine-owned catalog or extension
-boundary.
+and `metadata` fields; `failure` and `warnings` are reserved for what the
+extractor protocol carries beside an extraction (see
+[failures and warnings](extractors.md#failures-and-warnings)) and are never its
+fields. The seven domain schemas are `graph/v0`, `dag/v0`, `treemap/v0`,
+`metrics/v0`, `api/v0`, `database/v0`, and `architecture/v0`. Extractor IDs are
+just names—they are not an engine-owned catalog or extension boundary.
 
 `missingInputs` records any declared inputs (repository-relative files, folders,
 or globs) that do not exist at the examined revision—for instance, an older
@@ -58,8 +60,8 @@ Domain schemas add structural rules for their item kinds:
 - Metrics require a numeric `data.value` and accept an optional string
   `data.unit`.
 - API declarations require string signatures.
-- Database columns require a nonempty type and accept an optional boolean
-  nullable flag.
+- Database columns require a nonempty type and accept optional boolean nullable
+  and list flags.
 - Timeline events require a finite time and accept an optional nonnegative
   duration.
 
@@ -191,11 +193,11 @@ repository (`code-statistics`, `repository-map`, `terraform-modules`,
 `renderer-scenarios`) or a command's output (`command-output`) is always
 `present`. One that discovers its files when its inputs don't name them
 (`prisma-schema`, `jpa-schema`, `rails-routes`, `rails-schema`,
-`phoenix-routes`, `ecto-schema`, `django-migrations`, `nuget-dependencies`,
-`xcode-modules`, `tetragon-policies`, `github-agentic-workflows`,
-`aspire-app-model`) is `absent` when it discovers none, and names the globs it
-looked for in `missingInputs`. In `extraction/v1`, `presence` will be required,
-and the inference will go away.
+`phoenix-routes`, `ecto-schema`, `go-orm-schema`, `django-migrations`,
+`nuget-dependencies`, `xcode-modules`, `tetragon-policies`,
+`github-agentic-workflows`, `aspire-app-model`) is `absent` when it discovers
+none, and names the globs it looked for in `missingInputs`. In `extraction/v1`,
+`presence` will be required, and the inference will go away.
 
 ## Volatile data
 

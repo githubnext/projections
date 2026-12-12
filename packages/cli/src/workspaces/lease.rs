@@ -179,13 +179,27 @@ fn create(
                 1024 * 1024,
             )?;
             let mut arguments = vec!["sparse-checkout", "set", "--no-cone"];
-            let patterns: Vec<String> = scope.unwrap_or_default().iter().map(|path| format!("/{path}")).collect();
+            let patterns: Vec<String> = scope.unwrap_or_default().iter().map(|path| sparse_pattern(path)).collect();
             arguments.extend(patterns.iter().map(String::as_str));
             runner.git(checkout, &arguments, None, 1024 * 1024)?;
         }
         _ => worktree(runner, root, path, commit)?,
     }
     Ok(())
+}
+
+/// A non-cone sparse-checkout pattern naming exactly `path` (the scope as the revision holds it), from the root: the
+/// characters a pattern reads as a glob or a negation (`*`, `?`, `[`, `\`, `!`, `#`) escaped, so `src/[id]/page.tsx`
+/// is that file, not a character class.
+fn sparse_pattern(path: &str) -> String {
+    let mut pattern = String::from("/");
+    for character in path.chars() {
+        if matches!(character, '*' | '?' | '[' | '\\' | '!' | '#') {
+            pattern.push('\\');
+        }
+        pattern.push(character);
+    }
+    pattern
 }
 
 /// Adds a plain linked worktree at `path`, checked out at `commit`.
@@ -276,4 +290,16 @@ pub fn clean(runner: &Runner) -> Result<Vec<String>> {
     runner.git(&root, &["worktree", "prune"], None, 1024 * 1024)?;
     removed.sort();
     Ok(removed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sparse_pattern;
+
+    #[test]
+    fn a_sparse_pattern_names_exactly_its_path() {
+        assert_eq!(sparse_pattern("api"), "/api");
+        assert_eq!(sparse_pattern("src/[id]/page.tsx"), "/src/\\[id]/page.tsx");
+        assert_eq!(sparse_pattern("notes/*draft?"), "/notes/\\*draft\\?");
+    }
 }

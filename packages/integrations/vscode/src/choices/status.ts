@@ -3,7 +3,7 @@ import type {SideLabel} from '../labels.js'
 import type {RevisionPair} from '../projections/pairs.js'
 import {plural} from '../plural.ts'
 import type {Choice, RepositoryFacts} from './model.ts'
-import {branchDetail, choiceName} from './names.ts'
+import {choiceName, choiceSize} from './names.ts'
 import {escapeMarkdown} from './recent.ts'
 import {markIcon, outOfDateIcon, pairName, runningIcon, sideDetail, statusName} from './status-names.ts'
 
@@ -66,10 +66,9 @@ export function statusItem(input: StatusInput): {text: string; tooltip: string; 
     ? `${sideDetail(pair.before, labels?.before)} → ${sideDetail(pair.after, labels?.after)}`
     : `${sideDetail(pair.after, labels?.after)}${pair.after === 'working-tree' ? ', as they are now' : ''}`
   const size = [
-    ...(choice.id === 'uncommitted' && facts.changes !== undefined && facts.changes !== 0
-      ? [`${plural(facts.changes, 'file')} uncommitted`]
+    ...(choice.id === 'uncommitted' || choice.id === 'branch'
+      ? [choiceSize(facts)].filter((value): value is string => Boolean(value))
       : []),
-    ...(choice.id === 'branch' ? [branchDetail(facts)] : []),
     ...(pair.before && input.files !== undefined ? [`${plural(input.files, 'file')} changed`] : []),
   ]
   const pullTitle = choice.id.startsWith('pr:') && choice.title ? choice.title.replace(/^#\d+\s*/u, '') : undefined

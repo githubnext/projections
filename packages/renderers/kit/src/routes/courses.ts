@@ -1,13 +1,13 @@
 // Where two routes run on one course: one drawn over the other hides it there.
 import type {Point} from '../edge-arrows.js'
 import {sampleSpline, type Spline} from '../splines.js'
+import {hidingLength} from '../constants.js'
+export {hidingLength} from '../constants.js'
 
 /** How near, in layout units, two strokes run to read as one line: within a stroke's width of each other. */
 const touching = 2
 /** How far apart, in layout units, a course is sampled. */
 const spacing = 2
-/** How far, in layout units, two routes may run so before one hides the other: a crossing or a meeting is shorter. */
-export const hidingLength = 12
 
 /** Routes' courses by key, sampled into `touching`-sized cells, for finding where one runs along another drawn differently. */
 export interface CourseIndex<K> {

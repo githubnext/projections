@@ -24,7 +24,7 @@ No other properties are allowed.
 |---|---|---|---|
 | `id` | string | Yes |  |
 | `title` | string | Yes |  |
-| `status` | `"pass"` or `"fail"` or `"skip"` or `"advice"` | Yes |  |
+| `status` | `"pass"` or `"fail"` or `"skip"` or `"advice"` or `"inconclusive"` | Yes | `inconclusive` when the renderer document didn’t answer a measurement in time (a busy machine, say): it says nothing about the renderer. |
 | `details` | array of string | Yes |  |
 | `durationMs` | number | Yes | At least 0. |
 

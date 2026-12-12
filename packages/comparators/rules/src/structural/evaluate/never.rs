@@ -18,7 +18,7 @@ impl Subject<'_> {
                     let message = self.never_message(rule, select, source, target, &indexes);
                     evaluation
                         .violations
-                        .push(self.pair_violation(rule, source, target, indexes, message)?);
+                        .push(self.pair_violation(rule, source, target, indexes, Some(&[source, target]), message)?);
                 }
             }
             Reach::Transitive => self.transitive(rule, select, from, to, evaluation)?,
@@ -29,9 +29,9 @@ impl Subject<'_> {
     pub(super) fn never_message(&self, rule: &Rule, select: &Selection, source: usize, target: usize, indexes: &[usize]) -> String {
         format!(
             "{} {} {}: {} never reaches {} ({}).",
-            code(self.entity_id(source)),
+            code(self.entity_name(source)),
             self.kinds_of(indexes),
-            code(self.entity_id(target)),
+            code(self.entity_name(target)),
             Self::selector_name(&select.from, "from"),
             Self::selector_name(&select.to, "to"),
             rule.id
@@ -93,17 +93,17 @@ impl Subject<'_> {
                 nodes.push(source);
                 path.reverse();
                 nodes.reverse();
-                let hops: Vec<String> = nodes.iter().map(|&node| code(self.entity_id(node))).collect();
+                let hops: Vec<String> = nodes.iter().map(|&node| code(self.entity_name(node))).collect();
                 let message = format!(
                     "{} reaches {} through {}: {} never reaches {} ({}).",
-                    code(self.entity_id(source)),
-                    code(self.entity_id(target)),
+                    code(self.entity_name(source)),
+                    code(self.entity_name(target)),
                     hops.join(" → "),
                     Self::selector_name(&select.from, "from"),
                     Self::selector_name(&select.to, "to"),
                     rule.id
                 );
-                let mut violation = self.pair_violation(rule, source, target, path.clone(), message)?;
+                let mut violation = self.pair_violation(rule, source, target, path.clone(), Some(&nodes), message)?;
                 let mut entities: Vec<String> = nodes.iter().map(|&node| self.entity_id(node).to_owned()).collect();
                 entities.dedup();
                 violation.entities = entities;

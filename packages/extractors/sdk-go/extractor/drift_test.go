@@ -129,7 +129,13 @@ func TestTypesHaveTheSchemasFields(t *testing.T) {
 		{"capabilities", Capabilities{}, request.property(t, "capabilities")},
 		{"generations", GenerationSnapshot{}, request.property(t, "generations")},
 	} {
-		if got, want := fields(check.value), properties(check.schema); !slices.Equal(got, want) {
+		got := fields(check.value)
+		if check.name == "extraction" {
+			// Warnings travel beside the extraction, and the runner takes them off before the Engine reads it
+			// (docs/contracts/extractors.md#failures-and-warnings): the extraction's schema doesn't have them.
+			got = slices.DeleteFunc(got, func(name string) bool { return name == "warnings" })
+		}
+		if want := properties(check.schema); !slices.Equal(got, want) {
 			t.Errorf("%s has fields %v; the schema has %v", check.name, got, want)
 		}
 	}

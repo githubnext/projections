@@ -249,6 +249,23 @@ fn graph_algorithms_need_lists_of_strings_and_pairs() {
 }
 
 #[test]
+fn prose_numbers_group_their_whole_digits_in_threes() {
+    assert_eq!(value("prose.number(25000)"), json!("25,000"));
+    assert_eq!(value("prose.number(999)"), json!("999"));
+    assert_eq!(value("prose.number(-1234567)"), json!("-1,234,567"));
+    assert_eq!(value("prose.number(1234.5)"), json!("1,234.5"));
+    assert_eq!(value("prose.number(1000000u)"), json!("1,000,000"));
+    assert_eq!(
+        call("prose.number", &[Cel::String(Arc::new("1".into()))]).unwrap_err(),
+        "prose.number takes a finite number"
+    );
+    assert_eq!(
+        call("prose.number", &[Cel::Float(f64::INFINITY)]).unwrap_err(),
+        "prose.number takes a finite number"
+    );
+}
+
+#[test]
 fn prose_escapes_backticks_and_backslashes() {
     assert_eq!(value("prose.code('a`b\\\\c')"), json!("`a\\`b\\\\c`"));
     assert_eq!(value("prose.escape('plain')"), json!("plain"));

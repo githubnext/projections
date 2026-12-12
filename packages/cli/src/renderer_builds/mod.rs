@@ -66,12 +66,24 @@ pub struct BuildState {
     pub package: Option<String>,
     /// The error names its file and position (esbuild's `file:line:column: ERROR:`).
     pub located: bool,
+    /// Its script started: a build that fails without starting had nothing to build with (its dependencies aren't
+    /// installed, or npm didn't start).
+    pub started: bool,
 }
 
 impl BuildState {
     fn json(&self) -> Value {
         json!({"phase": self.phase.name(), "error": self.error, "script": self.script,
-            "package": self.package, "located": self.located})
+            "package": self.package, "located": self.located, "started": self.started})
+    }
+
+    /// Whether the viewer's page tells its reader about this build, its renderer package having a bundle (`bundled`)
+    /// or not. A build that failed without starting, beside a bundle, tells them nothing: there was nothing to rebuild
+    /// with (a committed renderer in a checkout without its dependencies), and the bundle is the renderer as it was
+    /// committed, not a stale one. Only a rebuild that ran and failed is news to a reader; without a bundle the page
+    /// has nothing to show, so it says the renderer didn't build either way. The agent hears about every build.
+    pub fn shown_to_reader(&self, bundled: bool) -> bool {
+        !(self.phase == Phase::Failed && !self.started && bundled)
     }
 }
 

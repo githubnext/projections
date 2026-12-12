@@ -1,6 +1,7 @@
 // The stage's measurements: the size each card draws at, and the room kept clear of what the host lays over it.
 import {useLayoutEffect, useMemo, useState, type CSSProperties, type RefObject} from 'react'
 import {useStageCover, useStageInsetBottom, useStageInsetTop} from '@githubnext/projections-renderer-kit/react'
+import {stagePadding} from './constants.js'
 
 /** Inline styles that may set custom properties (`--emphasis`). */
 export type Style = CSSProperties & Record<`--${string}`, number | string>
@@ -57,8 +58,6 @@ export function useStageWidth(stage: RefObject<HTMLElement | null>, key: unknown
   }, [stage, key])
   return width
 }
-
-const stagePadding = 16
 
 /** Space around the workflow, clear of what the host lays over the stage's top and bottom. */
 export function useStagePadding(): {x: number; y: number; top: number} {

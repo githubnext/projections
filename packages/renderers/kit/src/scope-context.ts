@@ -4,6 +4,7 @@ import {isContainment} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ComparisonModel} from './model.js'
 import {changesScope, isFold, scopedModel, type ScopedParts} from './scope.js'
 import {sides} from './scope-parts.js'
+import {connectingContext, type NeighbourGroup} from './scope-neighbourhood.js'
 
 /** Which relationships `followContext` follows, by kind: to an item's sources (`incoming`), or its targets (`outgoing`). */
 export interface ContextPaths {
@@ -63,12 +64,24 @@ export function followContext(model: ComparisonModel, changes: ReadonlySet<strin
 }
 
 /**
+ * Whether an entity takes an owner: every relationship into it comes from one entity (`referrers`), and nothing else it
+ * is related to (`neighbours`, either way) is shown, so without that entity it would float. One already related to
+ * something shown is placed by it, and the entity pointing to it is only one more neighbour.
+ */
+function ownedBy(referrers: ReadonlySet<string>, neighbours: ReadonlySet<string> | undefined, shown: ReadonlySet<string>): boolean {
+  if (referrers.size !== 1) return false
+  for (const id of neighbours ?? []) if (!referrers.has(id) && shown.has(id)) return false
+  return true
+}
+
+/**
  * What a subset canvas needs to place what a scope shows, beyond the host's scope: each changed entity's owner, and the
- * containers of everything shown. An entity's owner, in either revision, is the one entity it is related to when that
- * entity points to it, whatever the relationship's kind (a command its flags', a table its columns'), so a changed part
- * never floats without the item it belongs to. An entity related to more than one (a package its dependents, a
- * parameter a policy reads and a database uses) has none. Containers
- * (`isContainment`) are followed transitively, in either revision. Returns the entity row IDs `shown` doesn't hold.
+ * containers of everything shown. An entity's owner, in either revision, is the one entity every relationship into it
+ * comes from, whatever the relationship's kind (a command its flags', a table its columns', a service the events it
+ * publishes, though they have handlers too), so a changed part never floats without the item it belongs to. An entity
+ * pointed to by more than one (a package its dependents) has none, and so does one already related to something shown
+ * (a parameter a policy reads that points to a changed database), which places it. Containers (`isContainment`) are
+ * followed transitively, in either revision. Returns the entity row IDs `shown` doesn't hold.
  */
 export function placingContext(model: ComparisonModel, changes: ReadonlySet<string>, shown: ReadonlySet<string>): Set<string> {
   const sources = new Map<string, Set<string>>()
@@ -92,9 +105,8 @@ export function placingContext(model: ComparisonModel, changes: ReadonlySet<stri
       add(neighbours, from, to)
       if (contains(relationship)) add(containers, to, from)
     }
-    // An owner: the entity's only neighbour, pointing to it.
     for (const [to, from] of into) {
-      if (from.size === 1 && neighbours.get(to)?.size === 1) for (const id of from) add(sources, `${side}\n${to}`, id)
+      if (ownedBy(from, neighbours.get(to), shown)) for (const id of from) add(sources, `${side}\n${to}`, id)
     }
   }
   const found = new Set<string>()
@@ -118,32 +130,54 @@ export function placingContext(model: ComparisonModel, changes: ReadonlySet<stri
 /** What a subset renderer names to place its changes (`MountOptions.scope` `context`). */
 export type NamedContext = (all: ComparisonModel, changes: ReadonlySet<string>, renderer: string) => Iterable<string>
 
+/** What a subset canvas shows beyond a Changes scope (`subsetContext`). */
+export interface SubsetContext {
+  /** Row IDs drawn as context, none the scope shows. */
+  ids: string[]
+  /** Neighbours drawn as one card each (`connectingContext`), by the group card's ID. */
+  groups: ReadonlyMap<string, NeighbourGroup>
+}
+
 /**
  * What a subset canvas shows beyond a Changes scope, as context: the items the renderer names (`named`) that the scope
- * doesn't show, then what places them and the scope's own (`placingContext`). Returns their row IDs, none the scope
- * shows.
+ * doesn't show, what places them and the scope's own (`placingContext`), then what keeps every card drawn connected
+ * when All connects it (`connectingContext`, by the canvas's `parts` policy, grouping where the canvas draws groups),
+ * and what places that.
  */
 export function subsetContext(
   model: ComparisonModel,
   scope: {changes: ReadonlySet<string>; shown: ReadonlySet<string>},
   named: NamedContext | undefined,
   renderer: string,
-): string[] {
+  parts: ScopedParts = 'omit',
+  group = false,
+): SubsetContext {
   const more = named ? [...new Set(named(model, scope.changes, renderer))].filter(id => !scope.shown.has(id)) : []
-  const shown = more.length ? new Set([...scope.shown, ...more]) : scope.shown
-  return [...more, ...placingContext(model, scope.changes, shown)]
+  const withNamed = more.length ? new Set([...scope.shown, ...more]) : scope.shown
+  const placed = [...placingContext(model, scope.changes, withNamed)]
+  const drawn = placed.length ? new Set([...withNamed, ...placed]) : withNamed
+  const connecting = connectingContext(model, drawn, parts, group)
+  const connected = connecting.ids.length ? new Set([...drawn, ...connecting.ids]) : drawn
+  const placedMore = connecting.ids.length ? [...placingContext(model, scope.changes, connected)] : []
+  return {ids: [...more, ...placed, ...connecting.ids, ...placedMore], groups: connecting.groups}
 }
 
 /**
  * What a subset canvas draws of the whole Changes scope beyond the scope itself, as the host should count it: every row
  * of its model (`scopedModel` of the scope and its `subsetContext`, with the renderer's `parts` policy) the scope doesn't
- * show, entities and relationships alike, but not the folds standing for parts it leaves out. Empty outside a
- * comparison.
+ * show, entities and relationships alike, but not the folds standing for parts it leaves out, nor a neighbour group's
+ * members (`group`), which its card stands for. Empty outside a comparison.
  */
-export function drawnBeyondScope(model: ComparisonModel, parts: ScopedParts, named: NamedContext | undefined, renderer: string): string[] {
+export function drawnBeyondScope(
+  model: ComparisonModel,
+  parts: ScopedParts,
+  named: NamedContext | undefined,
+  renderer: string,
+  group = false,
+): string[] {
   const scope = changesScope(model, {query: '', changesOnly: true, ids: null})
   if (!scope) return []
-  const extra = subsetContext(model, scope, named, renderer)
+  const extra = subsetContext(model, scope, named, renderer, parts, group).ids
   const shown = extra.length ? new Set([...scope.shown, ...extra]) : scope.shown
   const drawn = scopedModel(model, shown, parts).model
   return [...drawn.entities, ...drawn.relationships].map(row => row.id).filter(id => !scope.shown.has(id) && !isFold(id))

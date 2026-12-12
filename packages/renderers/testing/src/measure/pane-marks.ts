@@ -5,6 +5,7 @@ import {describe, visible, visuallyHidden} from './paint.js'
 import {familyHues, paintsOf} from './accents/hues.js'
 import {edgeHues} from './accents/edges.js'
 import {inlineRun} from './text-runs.js'
+import {edgeSlack, tallestChip} from '../constants.js'
 
 /**
  * A status shown on screen: text that is only a status word, in a run of text that is only that word too (see
@@ -14,10 +15,6 @@ const shownStatus = /^\s*(Added|Removed|Modified|Renamed|Moved)\s*$/u
 /** A status said to assistive technology: hidden text that starts with one ("Added: ", "Renamed and modified"). */
 const saidStatus = /^\s*(Added|Removed|Modified|Renamed|Moved)\b/u
 const changeFamilies: ReadonlySet<AccentFamily> = new Set(['added', 'removed', 'modified', 'moved'])
-/** How far, in CSS px, an edge's box may lie inside or outside its item's and still be that item's edge. */
-const edgeSlack = 4
-/** The tallest a chip, pill or tag is, in CSS px (its status tab included): anything taller is a card. */
-const tallestChip = 48
 
 const isChange = (family: AccentFamily): family is ChangeFamily => changeFamilies.has(family)
 

@@ -89,6 +89,8 @@ covers.
 
 Each cache key is the SHA-256 of:
 
+- the **Projections build** (the version `projections --version` reports, which
+  names a development build's commit) and the extractor's **identity version**;
 - the **definition digest** (the canonical definition plus its extractor's and
   comparator's declared sources);
 - the examined revision's **Git tree hash**, along with the definition
@@ -238,6 +240,12 @@ depends only on its own commit, and rerunning it gives the same result whether
 or not the base's run has finished. Values that vary between runs or machines
 are declared `volatile` with tolerances, so comparing two separately produced
 extractions doesn't report noise as change.
+
+This is one of the repository's [invariants](../../AGENTS.md#invariants):
+[`own-commit.test.mjs`](../../packages/integrations/github-action/test/own-commit.test.mjs)
+fails on a change that would make the Action check out, fetch, extract or
+compare another commit, and the Action's end-to-end test runs it on a depth-1
+checkout of a single commit.
 
 ## Workspace strategies
 

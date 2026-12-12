@@ -5,6 +5,7 @@ import type {
   AnnotationMark,
   ControlValue,
   DrawnSize,
+  RendererDetails,
   FilterPayload,
   FrameSize,
   RendererLegend,
@@ -21,6 +22,13 @@ import {RendererFrame} from './frame.js'
 import type {RendererFrameEvent} from './frame/types.js'
 import type {RendererDocuments, RendererEntry} from './registry.js'
 import {loadingLifecycle, paneLifecycle, paneStateOf} from './pane-lifecycle.js'
+
+/**
+ * What the frame host paints: the stage, the surface its frame and a kit renderer's document paint (components.css
+ * `.ph-frame`, the kit's `body`), so the host's edges, the gap above its status and its loading state are the surface
+ * the frame sits on, never a strip of another (the page's `color-bg`) where the frame doesn't cover it.
+ */
+export const frameHostSurface = 'var(--projections-color-surface-canvas, var(--projections-color-bg, transparent))'
 
 /**
  * What a `RendererPane` reports through `onState`: its frame's status (with the failure `message`), the renderer's
@@ -69,6 +77,16 @@ export interface PaneState {
    * of that is drawn as a change. Absent until it reports one for the document it has now, and for renderers that don't.
    */
   drawn?: DrawnSize
+  /**
+   * The renderer acknowledged painting the document it has now without saying what it draws first (`paintsUndrawn`):
+   * it broke the renderer contract, which a host shows as a diagnostic (`paneDiagnostics`).
+   */
+  undrawn?: true
+  /**
+   * The renderer's own details of the item it last described (its `details`): the selection they are for (`id`) and
+   * their sections, none when it has nothing of its own for that item. Absent until it sends any for the document it has.
+   */
+  details?: RendererDetails
   /** The shape (width / height) of the content the renderer fits to its stage, if it reports one. */
   aspect?: number
   /**
@@ -186,6 +204,7 @@ export function RendererPane(props: RendererPaneProps) {
         case 'summary':
         case 'scope':
         case 'drawn':
+        case 'details':
         case 'error':
           send(event)
           break
@@ -300,7 +319,7 @@ export function RendererPane(props: RendererPaneProps) {
         display: 'grid',
         gap: 8,
         minWidth: 0,
-        background: 'var(--projections-color-bg, transparent)',
+        background: frameHostSurface,
         ...(fill ? {display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0} : {}),
         ...(props.bleed ? {marginInlineStart: -props.bleed.start, marginInlineEnd: -props.bleed.end} : {}),
       }}

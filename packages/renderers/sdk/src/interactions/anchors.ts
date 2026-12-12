@@ -3,12 +3,7 @@
 import type {RendererClient} from '../client.js'
 import type {AnchorRect} from '../protocol.js'
 import {sameRect} from './geometry.js'
-
-/** Most annotated items whose anchors are reported, among those visible. */
-const annotatedAnchorLimit = 200
-/** Sustained and burst rate of anchors for annotated items, within the host's message budget. */
-const annotatedAnchorRate = 40
-const annotatedAnchorBurst = 80
+import {annotatedAnchorLimit, annotatedAnchorRate, annotatedAnchorBurst, msPerSecond} from '../constants.js'
 
 export interface AnchorReport {
   /** The selected and hovered items, reported whenever they move. */
@@ -39,7 +34,7 @@ export function createAnchorReporter(view: Window, client: RendererClient, sched
   /** Spends one annotated-anchor message from the budget, if any is left. */
   function spend(): boolean {
     const now = view.performance.now()
-    budget = Math.min(annotatedAnchorBurst, budget + ((now - budgetAt) * annotatedAnchorRate) / 1000)
+    budget = Math.min(annotatedAnchorBurst, budget + ((now - budgetAt) * annotatedAnchorRate) / msPerSecond)
     budgetAt = now
     if (budget < 1) return false
     budget -= 1
@@ -97,7 +92,7 @@ export function createAnchorReporter(view: Window, client: RendererClient, sched
             retry = 0
             schedule()
           },
-          Math.ceil(1000 / annotatedAnchorRate),
+          Math.ceil(msPerSecond / annotatedAnchorRate),
         )
       }
     },

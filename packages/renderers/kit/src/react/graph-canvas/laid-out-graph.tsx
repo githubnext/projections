@@ -20,7 +20,12 @@ import {provisional, useViewChange, type Drawn} from './moving-view.js'
 import {useAnchoredScroll} from './anchored-scroll.js'
 import {useSelectable} from '../shell/frame.js'
 import {useDrawnPart} from '../drawn-report.js'
-import {drawnSize} from '../../drawn.js'
+import {changedEnds, drawnSize} from '../../drawn.js'
+/** The footer's selection strip: none where nothing is selectable, else reserved where a focus can fill it, else as needed. */
+function footerStrip(selectable: boolean, focusable: boolean): 'none' | 'reserved' | 'needed' {
+  if (!selectable) return 'none'
+  return focusable ? 'reserved' : 'needed'
+}
 
 export function LaidOutGraph(props: LaidOutGraphProps) {
   const {progress, onSelect, comparing, transition, orientation, cap} = props
@@ -38,7 +43,8 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const [focused, setFocused] = useState<string | null>(null)
   // The scope the layout shows: changing it (Changes and All) moves the cards between the two layouts.
   // Before the host's filter, every item is drawn provisionally: the first scope it chooses is drawn at once.
-  const scopeKey = props.filtered === false ? provisional : props.scope ? `changes:${props.scope.shown.size}` : 'all'
+  const changesKey = props.scope ? `changes:${props.scope.shown.size}` : 'all'
+  const scopeKey = props.filtered === false ? provisional : changesKey
   const {frame, hold, overflow, change} = useViewChange(
     scroller,
     drawnLast,
@@ -49,17 +55,16 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
     scopeKey,
   )
   // What the graph draws once settled, after its folds, scope and cap: the target frame's cards and boundaries that
-  // show, each a change when changed or holding changes folded into it.
+  // show, each a change when changed, holding changes folded into it, or joined by a changed relationship it draws.
   const {holdsChanges} = props
   useDrawnPart(
-    useMemo(
-      () =>
-        drawnSize(
-          target.nodes.filter(node => node.opacity > 0),
-          holdsChanges,
-        ),
-      [target, holdsChanges],
-    ),
+    useMemo(() => {
+      const ends = changedEnds(target.edges.filter(edge => edge.opacity > 0 && !edge.containment))
+      return drawnSize(
+        target.nodes.filter(node => node.opacity > 0),
+        id => ends.has(id) || (holdsChanges?.(id) ?? false),
+      )
+    }, [target, holdsChanges]),
   )
   const nodes = frame.nodes
   const nodeById = new Map(nodes.map(node => [node.id, node]))
@@ -107,7 +112,10 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const hot = new Set([pointed, focused].filter(key => key !== null))
   // Sets a key while it is entered and clears it when the same one is left.
   const track = (set: typeof setPointed, key: string) => (entered: boolean) =>
-    set(current => (entered ? key : current === key ? null : current))
+    set(current => {
+      if (entered) return key
+      return current === key ? null : current
+    })
   const holding = boundariesHoldingChanges(nodes, edges, props.emphasis)
   return (
     <div className="graph-container" data-diff={diff ? '' : undefined}>
@@ -198,7 +206,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
       </Notice>
       <GraphFooter
         caption={caption}
-        strip={!selectable ? 'none' : 'focus' in props ? 'reserved' : 'needed'}
+        strip={footerStrip(selectable, 'focus' in props)}
         shared={selectable ? shared : []}
         nodeById={nodeById}
         sharedOpen={sharedOpen}

@@ -11,7 +11,7 @@ mod workspace;
 use anyhow::{Context as _, Result};
 use lockfile::Lockfile;
 pub use manager::Manager;
-use projections_extractor_sdk::{Context, Descriptor, Trust, extraction, input, object, repository_path, without_bom};
+use projections_extractor_sdk::{Context, Descriptor, Trust, extraction, input, repository_path, without_bom};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use workspace::{Package, Workspace};
@@ -70,6 +70,34 @@ struct Graph {
     unresolved: Vec<Value>,
 }
 
+/// Why the lockfile `definition` reads can't be read because of its version
+/// (a newer `bun.lock` than this extractor reads, say), as extracting would fail
+/// with it, for `projections doctor` and `projections explore` to say before it
+/// runs. `read` reads a file relative to the project, `None` when it is absent.
+/// `None` when the lockfile is read, or the workspace fails for another reason
+/// (extracting says why).
+pub fn unsupported_lockfile(definition: &Value, read: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    let requested = definition["inputs"]["root"].as_str().unwrap_or(".");
+    let prefix = repository_path(requested).ok()?;
+    let base = if prefix.is_empty() { String::new() } else { format!("{prefix}/") };
+    let manifest = projections_extractor_sdk::parse_json(without_bom(&read(&format!("{base}package.json"))?)).ok()?;
+    let texts: BTreeMap<&str, String> = manager::LOCKFILES
+        .into_iter()
+        .filter_map(|name| Some((name, read(&format!("{base}{name}"))?)))
+        .collect();
+    let lockfiles: Vec<&str> = texts.keys().copied().collect();
+    let read_text = |name: &str| -> Result<Option<String>> {
+        Ok(match texts.get(name) {
+            Some(text) => Some(text.clone()),
+            None => read(&format!("{base}{name}")),
+        })
+    };
+    let manager = manager::detect(definition, &manifest, &lockfiles, &read_text).ok()?;
+    let name = manager.lockfile(&lockfiles)?;
+    let problem = Lockfile::unsupported_version(manager, without_bom(&texts[name]))?;
+    Some(format!("Cannot read {base}{name}: {problem}"))
+}
+
 pub fn collect(cx: &Context) -> Result<Value> {
     let (files, definition) = (cx.files()?, cx.definition());
     let requested = input(definition, "root", Some("."))?;
@@ -81,8 +109,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
     if !cx.subject_exists(&root_file)? {
         return Ok(extraction("graph/v0", vec![], vec![], None));
     }
-    let root_manifest = cx.read_json(&root_file)?;
-    object(&root_manifest, &root_file)?;
+    let root = Package::read(cx, String::new(), root_file)?;
     let read_text = |name: &str| -> Result<Option<String>> {
         let file = format!("{base}{name}");
         if present.contains(file.as_str()) {
@@ -96,14 +123,9 @@ pub fn collect(cx: &Context) -> Result<Value> {
         .into_iter()
         .filter(|name| present.contains(format!("{base}{name}").as_str()))
         .collect();
-    let manager = manager::detect(definition, &root_manifest, &lockfiles, &read_text)?;
+    let manager = manager::detect(definition, &root.manifest, &lockfiles, &read_text)?;
     let lockfile_name = manager.lockfile(&lockfiles);
-    let selection = workspace::selection(manager, &root_manifest, &read_text)?;
-    let root = Package {
-        directory: String::new(),
-        manifest_path: root_file,
-        manifest: root_manifest,
-    };
+    let selection = workspace::selection(manager, &root.manifest, &read_text)?;
     let workspace = Workspace::read(cx, files, &base, manager, &selection, root)?;
     let lockfile = match lockfile_name {
         Some(name) => Some(Lockfile::parse(manager, name, &read_text(name)?.context("lockfile disappeared")?)?),
@@ -113,7 +135,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
 
     let mut entities = workspace.entities();
     let mut graph = Graph::default();
-    let declarations = declarations::declare(&workspace, lockfile.as_ref(), &mut graph.unresolved)?;
+    let declarations = declarations::declare(&workspace, manager, lockfile.as_ref(), &mut graph.unresolved)?;
     let installed: &[lockfile::Installed] = lockfile.as_ref().map_or(&[], |l| &l.packages);
     let reached = installed::reached(installed, &declarations);
     let installed_ids = installed::identities(installed, &reached, &declarations::installed_targets(&declarations));

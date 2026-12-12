@@ -13,7 +13,14 @@ function isBuiltinComparator(id: unknown): id is string {
 export function customComparator(comparator: unknown): {file: string; options?: unknown; sources?: string[]} | undefined {
   if (typeof comparator === 'string') return isBuiltinComparator(comparator) ? undefined : {file: comparator}
   if (typeof comparator === 'object' && comparator !== null && 'file' in comparator && typeof comparator.file === 'string') {
-    return comparator as {file: string; options?: unknown; sources?: string[]}
+    // A copy, so a hole in a sparse array is an `undefined` that the check sees (`every` skips holes).
+    const sources = 'sources' in comparator && Array.isArray(comparator.sources) ? Array.from(comparator.sources) : undefined
+    return {
+      file: comparator.file,
+      ...('options' in comparator ? {options: comparator.options} : {}),
+      // A definition's schema makes `sources` paths; anything else names none.
+      ...(sources?.every(source => typeof source === 'string') ? {sources} : {}),
+    }
   }
   return undefined
 }
@@ -43,7 +50,7 @@ export function rulesComparator(comparator: unknown): {id: string; builtin: bool
   return undefined
 }
 
-/** Whether a path names a comparator file: `<name>.comparator.yaml` or `<name>.comparator.yml`. */
+/** Whether a path names a comparator file: `comparator.yaml` (a projection folder's), or `<name>.comparator.yaml`; or `.yml`. */
 export function isComparatorFile(path: string): boolean {
-  return path.endsWith('.comparator.yaml') || path.endsWith('.comparator.yml')
+  return /(?:^|[/\\.])comparator\.ya?ml$/u.test(path)
 }

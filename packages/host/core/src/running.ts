@@ -1,3 +1,6 @@
+import {runningDelayMs, runningMinimumMs} from './constants.js'
+export {runningDelayMs, runningMinimumMs} from './constants.js'
+
 /*
  * When a running job's indicator shows: not for a short job, which would only flash, and, once shown, long enough to
  * read. Every host UI's indicators follow the same rule: the default UI's "Updating…", the VS Code UI's summary bar
@@ -7,11 +10,6 @@
 
 /** What a projection tab is doing: extracting a side of its pair, or comparing the two. */
 export type Running = 'extracting' | 'comparing'
-
-/** How long a job runs before its indicator shows. */
-export const runningDelayMs = 300
-/** How long the indicator stays once shown, however soon the job ends. */
-export const runningMinimumMs = 400
 
 /** What a job says it is doing, in an indicator's tooltip and accessible text: "Extracting…" or "Comparing…". */
 export const runningText = (running: Running) => (running === 'extracting' ? 'Extracting…' : 'Comparing…')

@@ -1,6 +1,7 @@
 import {CircleAlert, TriangleAlert} from 'lucide-react'
 import {LoadingStatus} from '../../loading.js'
 import type {PaneState} from '../../pane.js'
+import {paneDiagnostics} from '../../drawn-contract.js'
 import type {ViewKind} from '../blocks.js'
 import {Alert, AlertDescription, AlertTitle} from '../components/alert.js'
 import {Button} from '../components/button.js'
@@ -59,5 +60,21 @@ export function RendererPaneStatus({
         The renderer reported a problem: {pane.rendererErrors.at(-1)} The table and text views remain available.
       </AlertDescription>
     </Alert>
-  ) : null
+  ) : (
+    <ContractStatus pane={pane} rendererTitle={rendererTitle} />
+  )
+}
+
+/** A renderer contract breach (`paneDiagnostics`), said beside the picture, which it doesn't stop; nothing without one. */
+function ContractStatus({pane, rendererTitle}: {pane: PaneState; rendererTitle: string}) {
+  const [diagnostic] = paneDiagnostics(pane)
+  if (!diagnostic) return null
+  return (
+    <Alert role="note" className="ph-warning pj:border-divider pj:bg-surface-raised">
+      <TriangleAlert className="pj:h-4 pj:w-4" />
+      <AlertDescription className="pj:break-words">
+        The {rendererTitle} renderer breaks the renderer contract: {diagnostic}
+      </AlertDescription>
+    </Alert>
+  )
 }

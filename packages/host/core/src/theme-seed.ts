@@ -6,6 +6,8 @@
 import {type ColorMode, type ThemeTokenName, rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
 import {appThemeTokens, fontList} from './app-theme.js'
 import {parseColor} from './color.js'
+import {themeSeedMaxLength} from './constants.js'
+export {themeSeedMaxLength} from './constants.js'
 
 /** One color mode's seed: CSS colors as sRGB (`#rgb`, `#rrggbb(aa)`, `rgb()`, `rgba()`), families as font lists. */
 export interface ThemeSeedColors {
@@ -32,9 +34,6 @@ export interface ThemeSeed {
 
 /** The keys a mode's seed may have, colors then families. */
 export const themeSeedKeys = ['background', 'text', 'muted', 'border', 'accent', 'focus', 'sans', 'mono'] as const
-
-/** The longest seed accepted, as JSON text. */
-export const themeSeedMaxLength = 4096
 
 const colorModes = ['light', 'dark'] as const
 const families = new Set<string>(['sans', 'mono'])

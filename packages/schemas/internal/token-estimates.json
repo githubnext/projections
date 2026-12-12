@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Token estimate cases (internal)",
+  "description": "Generated from packages/schemas/src/repository; internal and unversioned, never published. Validates packages/schemas/fixtures/token-estimates.json (see .dollarlint.toml).",
+  "type": "object",
+  "required": ["version", "description", "cases"],
+  "properties": {
+    "version": {"type": "number", "const": 0},
+    "description": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "cases": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "required": ["id", "text", "estimator", "expected"],
+            "properties": {
+              "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+              "text": {"type": "string"},
+              "estimator": {"type": "string", "pattern": "^[0-9]+$"},
+              "family": {"type": "string", "minLength": 1},
+              "expected": {
+                "type": "object",
+                "required": ["estimate", "low", "high", "estimator", "family"],
+                "properties": {
+                  "estimate": {"type": "integer", "minimum": 0},
+                  "low": {"type": "integer", "minimum": 0},
+                  "high": {"type": "integer", "minimum": 0},
+                  "estimator": {"type": "string", "pattern": "^[0-9]+$"},
+                  "family": {"type": "string", "minLength": 1}
+                },
+                "additionalProperties": false
+              },
+              "pieces": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "prefixItems": [
+                    {"type": "string", "minLength": 1},
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "prefixItems": [
+                          {"type": "string", "pattern": "^[a-z-]+$"},
+                          {"type": "integer", "minimum": 1}
+                        ],
+                        "items": false,
+                        "minItems": 2
+                      }
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["id", "text", "estimator", "error"],
+            "properties": {
+              "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+              "text": {"type": "string"},
+              "estimator": {"type": "string", "minLength": 1},
+              "family": {"type": "string", "minLength": 1},
+              "error": {"type": "string", "minLength": 1, "pattern": "\\S"}
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "minItems": 1
+    }
+  },
+  "additionalProperties": false
+}

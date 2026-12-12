@@ -1,15 +1,15 @@
-//! Structural verification: enforcing a projection's rules (`<id>.rules.yaml`,
-//! beside its definition) against its extraction, and running the rules'
-//! tests (`<id>.rules.test.yaml`), and recording the rules' exceptions. The
+//! Structural verification: enforcing a projection's rules (`rules.yaml` in its
+//! folder) against its extraction, and running the rules' tests
+//! (`rules.test.yaml`), and recording the rules' exceptions. The
 //! rules interpreter module evaluates them in the comparator runtime's
 //! sandbox; this assembles the verification document around what it returns.
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use projections_comparator_runtime::{Limits, RULES_ENFORCE_EXPORT, RULES_RECORD_EXPORT, RULES_TEST_EXPORT};
 use serde_json::{Map, Value, json};
 
 use super::{Runner, definition_directories, revision::Revision};
-use crate::artifact;
+use crate::{artifact, layout};
 
 /// Largest rules or rule tests file.
 const MAX_BYTES: usize = 1024 * 1024;
@@ -32,30 +32,23 @@ pub struct Verify {
     pub recording: bool,
 }
 
-/// Where a projection's rules file may be: `<id>.rules.yaml` (or `.yml`) beside its definition.
+/// Where a projection's rules file may be: `rules.yaml` (or `.yml`) in its
+/// folder, or, in the deprecated flat layout, `<id>.rules.yaml` beside its definition.
 pub fn rules_paths(id: &str) -> Vec<String> {
-    definition_directories()
-        .into_iter()
-        .flat_map(|directory| ["yaml", "yml"].map(|extension| format!("{directory}/{id}.rules.{extension}")))
-        .collect()
+    candidates(id).into_iter().filter(|path| !layout::is_rule_tests(path)).collect()
 }
 
 fn candidates(id: &str) -> Vec<String> {
     definition_directories()
         .into_iter()
-        .flat_map(|directory| {
-            ["yaml", "yml"]
-                .map(|extension| format!("{directory}/{id}.rules.{extension}"))
-                .into_iter()
-                .chain(["yaml", "yml"].map(|extension| format!("{directory}/{id}.rules.test.{extension}")))
-                .collect::<Vec<_>>()
-        })
+        .flat_map(|directory| layout::rules_candidates(&directory, id))
         .collect()
 }
 
 impl Runner {
-    /// The rules a projection has at `reference`: its `<id>.rules.yaml` beside
-    /// the definition, and `<id>.rules.test.yaml` when it has tests.
+    /// The rules a projection has at `reference`: its folder's `rules.yaml`,
+    /// and `rules.test.yaml` when it has tests (or the flat layout's
+    /// `<id>.rules.yaml` and `<id>.rules.test.yaml`).
     pub fn rules_source(&self, reference: &str, id: &str) -> Result<Option<RulesSource>> {
         let paths = candidates(id);
         let revision = self.capture_paths(reference, Some(&paths))?;
@@ -84,12 +77,33 @@ impl Runner {
         Ok((document, self.rules_source_in(program, rules_id)))
     }
 
+    /// The rules `id` has in `revision`, or, when they can't be read, an
+    /// [`UnreadableRules`] that says which file.
     pub(super) fn rules_source_in(&self, revision: &Revision, id: &str) -> Result<Option<RulesSource>> {
         let present: Vec<String> = candidates(id).into_iter().filter(|path| revision.files.contains(path)).collect();
-        let (tests, rules): (Vec<&String>, Vec<&String>) = present.iter().partition(|path| path.contains(".rules.test."));
+        let (tests, rules): (Vec<&String>, Vec<&String>) = present.iter().partition(|path| layout::is_rule_tests(path));
+        // A rules file's path, from a rules or tests file's.
+        let rules_path = |path: &str| layout::rules_for_tests(path);
         if rules.len() > 1 || tests.len() > 1 {
-            bail!("Projection {id} has more than one rules or rule tests file: keep one of each, as .yaml");
+            let path = rules.first().or(tests.first()).map_or_else(String::new, |path| rules_path(path));
+            let files = present.iter().map(String::as_str).collect::<Vec<_>>().join(", ");
+            return Err(UnreadableRules::at(
+                &path,
+                anyhow!(
+                    "Projection {id} has more than one rules or rule tests file ({files}): keep one of each, as rules.yaml and rules.test.yaml in its folder"
+                ),
+            ));
         }
+        let flat: Vec<(String, String)> = definition_directories()
+            .iter()
+            .flat_map(|directory| {
+                present
+                    .iter()
+                    .filter(|path| layout::is_flat_rules(directory, id, path))
+                    .map(|path| (path.clone(), layout::folder_rules(directory, id, path)))
+            })
+            .collect();
+        layout::warn_flat(&self.repo, &flat);
         let read = |path: &String| -> Result<String> {
             if !revision.is_regular(path) {
                 bail!("{path} must be a regular file");
@@ -98,23 +112,56 @@ impl Runner {
         };
         let Some(path) = rules.first() else {
             if let Some(tests) = tests.first() {
-                bail!(
-                    "{tests} tests rules that don't exist: write {} beside it",
-                    tests.replace(".rules.test.", ".rules.")
-                );
+                let path = rules_path(tests);
+                return Err(UnreadableRules::at(
+                    &path,
+                    anyhow!("{tests} tests rules that don't exist: write {path} beside it"),
+                ));
             }
             return Ok(None);
         };
+        let unreadable = |error| UnreadableRules::at(path, error);
         Ok(Some(RulesSource {
             path: (*path).clone(),
-            text: read(path)?,
+            text: read(path).map_err(unreadable)?,
             tests: tests
                 .first()
-                .map(|tests| Ok::<_, anyhow::Error>(((*tests).clone(), read(tests)?)))
+                .map(|tests| Ok::<_, anyhow::Error>(((*tests).clone(), read(tests).map_err(unreadable)?)))
                 .transpose()?,
         }))
     }
 }
+
+/// A projection's rules that couldn't be read (two rules files, tests without
+/// rules, a symlink or a file that isn't UTF-8), and the rules file it is about,
+/// so the failure is reported there.
+#[derive(Debug)]
+pub struct UnreadableRules {
+    pub path: String,
+    error: anyhow::Error,
+}
+
+impl UnreadableRules {
+    fn at(path: &str, error: anyhow::Error) -> anyhow::Error {
+        anyhow::Error::new(Self {
+            path: path.to_owned(),
+            error,
+        })
+    }
+
+    /// The rules file `error` is about, when it is an [`UnreadableRules`].
+    pub fn path(error: &anyhow::Error) -> Option<&str> {
+        error.downcast_ref::<Self>().map(|unreadable| unreadable.path.as_str())
+    }
+}
+
+impl std::fmt::Display for UnreadableRules {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{:#}", self.error)
+    }
+}
+
+impl std::error::Error for UnreadableRules {}
 
 /// Calls one of the interpreter's structural rules entry points.
 fn call(export: &'static str, input: &Value, path: &str) -> Result<Map<String, Value>> {

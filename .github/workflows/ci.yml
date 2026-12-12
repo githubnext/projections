@@ -56,6 +56,7 @@ jobs:
       package: ${{ steps.plan.outputs.package }}
       release-config: ${{ steps.plan.outputs.release-config }}
       coverage: ${{ steps.plan.outputs.coverage }}
+      renderer-coverage: ${{ steps.plan.outputs.renderer-coverage }}
       mutants-diff: ${{ steps.plan.outputs.mutants-diff }}
       actions-lock: ${{ steps.plan.outputs.actions-lock }}
       browser: ${{ steps.plan.outputs.browser }}
@@ -186,6 +187,20 @@ jobs:
       - uses: dollarlint/dollarlint@v0.1.28
         with:
           upload-sarif: ${{ github.event_name != 'merge_group' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+  # A release leaves no changelog fragment behind (docs/maintainers/releasing.md#cutting-a-release): when the commit
+  # changes the release version, the release-fragments gate fails for each fragment still in changelog.d/, one that
+  # merged after the release's bump. It runs on every event, outside the plan, and matters most in the merge queue: a
+  # fragment that merges while the release pull request waits bounces it out of the queue, through ci-ok, instead of
+  # shipping its change with its note left for the next release. Its checkout's two commits hold a pull request's base.
+  release-fragments:
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: $/.github/actions/release-fragments
   # The vulnerability gate: a pull request may not add a dependency with a known high or critical advisory (npm, Cargo
   # and the other manifests GitHub's dependency graph reads). It uses the dependency graph, not an npm audit endpoint;
   # Dependabot (.github/dependabot.yml) covers what is already locked.
@@ -488,6 +503,18 @@ jobs:
       - uses: $/.github/actions/rust-quality
         with:
           task: coverage
+  # Coverage of the renderer workspaces' Node tests (docs/maintainers/test-coverage.md), when a change touches one, and
+  # in every full run. Report only (.github/actions/renderer-coverage): no threshold applies, and ci-ok ignores its result.
+  renderer-coverage:
+    needs: changes
+    if: needs.changes.outputs.renderer-coverage == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/renderer-coverage
   # Mutation testing of the pull request's diff, when it changes a file a cargo-mutants configuration (.cargo/mutants*.toml)
   # examines, every configuration in each of 6 round-robin shards; the plan runs it on pull requests alone and lists its
   # shards (mutants-diff in .github/ci-rules.json). Measured on a 674-mutant Engine diff (one unsharded run, cancelled at
@@ -560,11 +587,13 @@ jobs:
       - browser
       - package
       - release-config
+      - release-fragments
       - windows
       - windows-node
       - windows-integration
       - browser-macos
       - coverage
+      - renderer-coverage
       - mutants-diff
       - merge-queue
     continue-on-error: true
@@ -601,11 +630,13 @@ jobs:
       - browser
       - package
       - release-config
+      - release-fragments
       - windows
       - windows-node
       - windows-integration
       - browser-macos
       - coverage
+      - renderer-coverage
       - mutants-diff
       - merge-queue
     timeout-minutes: 5
@@ -616,7 +647,8 @@ jobs:
           NEEDS: ${{ toJson(needs) }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          failed=$(echo "$NEEDS" | jq -r '[to_entries[] | select(.value.result != "success" and (.key == "changes" or .value.result != "skipped")) | .key] | join(", ")')
+          # renderer-coverage only reports: whatever its result, it never fails ci-ok.
+          failed=$(echo "$NEEDS" | jq -r '[to_entries[] | select(.key != "renderer-coverage" and .value.result != "success" and (.key == "changes" or .value.result != "skipped")) | .key] | join(", ")')
           if [ -n "$failed" ]; then
             echo "::error::Failed, cancelled or not run: $failed"
             exit 1

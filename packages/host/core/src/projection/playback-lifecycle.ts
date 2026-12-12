@@ -13,6 +13,7 @@ import {
   type PlaybackState,
   type PlaybackTimeline,
 } from '../playback.js'
+import {playbackPositionEpsilon} from '../constants.js'
 
 /** What playback moves through: the plan, the timeline when holds are on it, and the speed. */
 export type PlaybackRun = PlaybackPlan & {readonly timeline: PlaybackTimeline | undefined; readonly speed: number}
@@ -65,7 +66,6 @@ export interface PlaybackActivity {
   readonly key: 'frames'
 }
 
-const epsilon = 1e-9
 const unit = (value: number) => Math.max(0, Math.min(1, value))
 const endpoint = (direction: 1 | -1) => (direction === 1 ? 1 : 0)
 
@@ -100,7 +100,8 @@ function stop(state: PlaybackLifecycle, ...effects: PlaybackEffect[]): Next {
 /** Moves the slider to `to`, stopping playback; the direction follows the move. */
 function seek(state: PlaybackLifecycle, to: number): Next {
   const position = unit(to)
-  const direction = position > state.position + epsilon ? 1 : position < state.position - epsilon ? -1 : state.direction
+  const direction =
+    position > state.position + playbackPositionEpsilon ? 1 : position < state.position - playbackPositionEpsilon ? -1 : state.direction
   return stop({...state, position, direction, travelled: true}, {type: 'requestPosition', position})
 }
 
@@ -126,7 +127,7 @@ function started(state: Extract<PlaybackLifecycle, {kind: 'paused'}>, plan: Play
     )
   }
   const {armed} = state
-  if (armed && Math.abs(armed.progress - state.position) <= epsilon && armed.direction === state.direction) {
+  if (armed && Math.abs(armed.progress - state.position) <= playbackPositionEpsilon && armed.direction === state.direction) {
     return {kind: 'playing', position: state.position, direction: state.direction, travelled: true, run: armed} as const
   }
   const direction = state.position <= 0 ? 1 : state.position >= 1 ? -1 : state.direction

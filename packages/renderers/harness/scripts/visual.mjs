@@ -15,6 +15,7 @@ import {chromium} from '@playwright/test'
 import {openStage, scenarioKeys, startInspector} from '@githubnext/projections-renderer-testing/playwright'
 import {cli, inspectorArguments, stressScenarios} from './inspector.mjs'
 import {visualFrames, visualThemes, visualWidths} from './visual-frames.mjs'
+import {onlyNestedCornerNoise} from './nested-corners.mjs'
 
 /** Viewport height around the frame, CSS px; the frame itself takes the height its renderer asks for. */
 const viewportHeight = 900
@@ -36,9 +37,12 @@ const deterministic = [
 /**
  * The most a channel may differ, in levels of 255, and still count as the same picture: Chromium's software raster
  * varies a level or two from run to run where it composites nested frames (the gallery's examples), even with the
- * `deterministic` switches. A change to anything drawn moves far more.
+ * `deterministic` switches. A change to anything drawn moves far more. Their rounded corners can vary a little more,
+ * which `onlyNestedCornerNoise` (`nested-corners.mjs`) excuses there alone.
  */
 const noiseLevels = 2
+/** The most changed pixels a frame's comparison lists one by one, for `onlyNestedCornerNoise` to read: more is a change. */
+const listedChanges = 256
 /** How a diff image draws a changed pixel (magenta), and the opacity of the unchanged ones it dims (RGBA). */
 const diffPaint = {changed: [255, 0, 255, 255], unchangedAlpha: 64}
 
@@ -126,9 +130,32 @@ async function inPage(session, draw) {
   }
 }
 
+/**
+ * The rounded nested renderer frames a stage's frame draws (the gallery's examples), in its screenshot's pixels: for each
+ * nested `iframe`, the box of the nearest of it and its ancestors that rounds its corners, and that radius. What
+ * `onlyNestedCornerNoise` reads when the two sides differ.
+ */
+async function roundedNestedFrames(stage) {
+  const frame = await (await stage.iframe.elementHandle())?.contentFrame()
+  if (!frame) return []
+  return frame.evaluate(() =>
+    [...document.querySelectorAll('iframe')].flatMap(nested => {
+      for (let element = nested; element && element !== document.body; element = element.parentElement) {
+        const radius = Number.parseFloat(getComputedStyle(element).borderTopLeftRadius)
+        if (radius > 0) {
+          const {x, y, width, height} = element.getBoundingClientRect()
+          return [{x, y, width, height, radius}]
+        }
+      }
+      return []
+    }),
+  )
+}
+
 async function captureScenario(session, inspector, key, {widths, themes, out}) {
   const written = []
   const problems = []
+  const nested = {}
   for (const width of widths) {
     for (const theme of themes) {
       const common = {scenario: key, width, colorMode: theme}
@@ -149,13 +176,14 @@ async function captureScenario(session, inspector, key, {widths, themes, out}) {
         // Slash-separated on every platform, as manifests and problems name frames; joined natively only to write it.
         const file = `${key}/${width}-${theme}-${frame.name}.png`
         try {
-          const {shot, stable} = await inPage(session, async page => {
+          const {shot, stable, corners} = await inPage(session, async page => {
             await page.setViewportSize({width: width + viewportSlack, height: viewportHeight})
             const stage = await openStage(page, inspector, {...common, ...frame.load})
             if (frame.seek !== undefined) await stage.seek(frame.seek)
             await stage.measure('settle')
-            return stableShot(stage.iframe)
+            return {...(await stableShot(stage.iframe)), corners: await roundedNestedFrames(stage)}
           })
+          if (corners.length) nested[file] = corners
           if (!stable) problems.push(`${file}: still changing after ${stableAttempts} screenshots`)
           mkdirSync(dirname(join(out, file)), {recursive: true})
           writeFileSync(join(out, file), shot)
@@ -166,7 +194,7 @@ async function captureScenario(session, inspector, key, {widths, themes, out}) {
       }
     }
   }
-  return {written, problems}
+  return {written, problems, nested}
 }
 
 /**
@@ -207,6 +235,7 @@ async function drawAll({keys, out, widths, themes, workers, root, fixtures, bund
   const version = browser.version()
   const frames = []
   const problems = []
+  const nestedByFrame = {}
   try {
     const queue = [...keys]
     const worker = async () => {
@@ -217,6 +246,7 @@ async function drawAll({keys, out, widths, themes, workers, root, fixtures, bund
           const result = await captureScenario(session, inspector, key, {widths, themes, out})
           frames.push(...result.written)
           problems.push(...result.problems)
+          Object.assign(nestedByFrame, result.nested)
           process.stderr.write(
             `${key}: ${result.written.length} frames${result.problems.length ? `, ${result.problems.length} problems` : ''}\n`,
           )
@@ -238,6 +268,7 @@ async function drawAll({keys, out, widths, themes, workers, root, fixtures, bund
     scenarios: keys.length,
     frames: frames.toSorted(),
     problems: problems.toSorted(),
+    nestedFrames: Object.fromEntries(Object.entries(nestedByFrame).toSorted(([a], [b]) => (a < b ? -1 : 1))),
   }
   writeFileSync(join(out, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
   return manifest
@@ -253,7 +284,8 @@ function pngs(directory) {
 
 /**
  * Compares two captures byte for byte. A frame whose bytes differ but no channel by more than `noiseLevels` is listed as
- * `noisy` and counts as unchanged. Each other frame that differs gets a diff image in `out` (the head frame, dimmed, with
+ * `noisy` and counts as unchanged, as is one whose only changes are a nested frame's corner noise (`onlyNestedCornerNoise`,
+ * read from both manifests' `nestedFrames`). Each other frame that differs gets a diff image in `out` (the head frame, dimmed, with
  * its changed pixels in magenta) and says how many pixels changed, and both sizes when they differ. Frames only one
  * side drew are listed too.
  */
@@ -267,6 +299,12 @@ export async function compare({base, head, out}) {
   const both = [...after].filter(path => before.has(path))
   const differing = both.filter(path => !readFileSync(join(base, path)).equals(readFileSync(join(head, path))))
   rmSync(out, {recursive: true, force: true})
+  const manifestOf = directory => {
+    const path = join(directory, 'manifest.json')
+    return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : undefined
+  }
+  const nestedBefore = manifestOf(base)?.nestedFrames ?? {}
+  const nestedAfter = manifestOf(head)?.nestedFrames ?? {}
   if (differing.length) {
     mkdirSync(out, {recursive: true})
     const browser = await chromium.launch()
@@ -278,8 +316,10 @@ export async function compare({base, head, out}) {
           headPng: readFileSync(join(head, path)).toString('base64'),
           paint: diffPaint,
           noise: noiseLevels,
+          listed: listedChanges,
         })
-        if (result.pixels === 0 && !result.size) {
+        const cornerNoise = !result.size && onlyNestedCornerNoise(result, nestedBefore[path] ?? [], nestedAfter[path] ?? [])
+        if ((result.pixels === 0 && !result.size) || cornerNoise) {
           noisy.push(path)
           continue
         }
@@ -292,12 +332,8 @@ export async function compare({base, head, out}) {
       await browser.close()
     }
   }
-  const problems = (side, directory) => {
-    const path = join(directory, 'manifest.json')
-    return existsSync(path)
-      ? JSON.parse(readFileSync(path, 'utf8')).problems.map(problem => `${side}: ${problem}`)
-      : [`${side}: no manifest.json`]
-  }
+  const problems = (side, directory) =>
+    manifestOf(directory)?.problems.map(problem => `${side}: ${problem}`) ?? [`${side}: no manifest.json`]
   const perScenario = {}
   for (const path of both) {
     const key = path.split('/').slice(0, 2).join('/')
@@ -317,11 +353,12 @@ export async function compare({base, head, out}) {
 }
 
 /**
- * In the page: how many pixels of two PNGs (base64) differ by more than `noise` levels in a channel, and a diff image of them: the head frame dimmed, with the
+ * In the page: how many pixels of two PNGs (base64) differ by more than `noise` levels in a channel, the first `listed` of
+ * them (`[x, y, levels]`, `complete` when that is all of them), and a diff image of them: the head frame dimmed, with the
  * changed pixels in `paint.changed`. Frames of different sizes are compared on the larger of each side, where what only
  * one covers counts as changed, and say both sizes.
  */
-async function diffImage({basePng, headPng, paint, noise}) {
+async function diffImage({basePng, headPng, paint, noise, listed}) {
   const decode = async data => {
     const image = new Image()
     image.src = `data:image/png;base64,${data}`
@@ -343,10 +380,14 @@ async function diffImage({basePng, headPng, paint, noise}) {
   const out = head.context.createImageData(width, height)
   const rgba = paint.changed.length
   let pixels = 0
+  const changes = []
   for (let index = 0; index < out.data.length; index += rgba) {
     const pixel = head.data.subarray(index, index + rgba)
-    if (base.data.subarray(index, index + rgba).some((value, channel) => Math.abs(value - pixel[channel]) > noise)) {
+    const levels = Math.max(...base.data.subarray(index, index + rgba).map((value, channel) => Math.abs(value - pixel[channel])))
+    if (levels > noise) {
       pixels++
+      const at = index / rgba
+      if (changes.length < listed) changes.push([at % width, Math.floor(at / width), levels])
       out.data.set(paint.changed, index)
     } else {
       const grey = (pixel[0] + pixel[1] + pixel[2]) / 3
@@ -357,6 +398,8 @@ async function diffImage({basePng, headPng, paint, noise}) {
   const sized = before.width !== after.width || before.height !== after.height
   return {
     pixels,
+    changes,
+    complete: changes.length === pixels,
     image: head.canvas.toDataURL('image/png').split(',')[1],
     ...(sized ? {size: `${before.width}×${before.height} → ${after.width}×${after.height}`} : {}),
   }

@@ -5,17 +5,19 @@ import {cn} from '../lib/utils.js'
 
 /** Long values are shortened in the card; the whole value is the pill's title. */
 export const short = (text: string) => (text.length > 160 ? `${text.slice(0, 157)}…` : text)
-const pill = 'pj:inline pj:rounded-sm pj:border pj:px-1 pj:py-px pj:font-mono pj:text-xs pj:[box-decoration-break:clone] pj:break-words'
+const pill = 'pj:inline pj:rounded-sm pj:border pj:px-1 pj:py-px pj:text-xs pj:[box-decoration-break:clone] pj:break-words'
 
 /**
  * A value that changed, in the renderer kit's `ValueChange` vocabulary: the old value struck through in a removed
  * pill, an arrow, then the new value in an added pill; assistive technology reads "was …, now …". A missing side shows
- * only the other pill; an unchanged value (one extraction) is plain.
+ * only the other pill; an unchanged value (one extraction) is plain. Values are code (the monospace font) unless `code`
+ * is false.
  */
-export function ValueChange({before, after}: {before?: string | undefined; after?: string | undefined}) {
+export function ValueChange({before, after, code = true}: {before?: string | undefined; after?: string | undefined; code?: boolean}) {
+  const font = code && 'pj:font-mono'
   if (before !== undefined && before === after) {
     return (
-      <span className="ph-value pj:break-words pj:font-mono pj:text-xs" title={after}>
+      <span className={cn('ph-value pj:break-words pj:text-xs', font)} title={after}>
         {short(after)}
       </span>
     )
@@ -23,7 +25,7 @@ export function ValueChange({before, after}: {before?: string | undefined; after
   return (
     <span className="ph-value-change pj:flex pj:min-w-0 pj:flex-wrap pj:items-baseline pj:gap-x-1 pj:gap-y-0.5">
       {before !== undefined && (
-        <del className={cn('ph-value-pill', pill, statusTone.removed)} data-change="removed" title={before}>
+        <del className={cn('ph-value-pill', pill, font, statusTone.removed)} data-change="removed" title={before}>
           <span className="pj:sr-only">was </span>
           {short(before)}
         </del>
@@ -34,7 +36,7 @@ export function ValueChange({before, after}: {before?: string | undefined; after
         </span>
       )}
       {after !== undefined && (
-        <ins className={cn('ph-value-pill pj:no-underline', pill, statusTone.added)} data-change="added" title={after}>
+        <ins className={cn('ph-value-pill pj:no-underline', pill, font, statusTone.added)} data-change="added" title={after}>
           <span className="pj:sr-only">{before !== undefined ? ', now ' : 'now '}</span>
           {short(after)}
         </ins>

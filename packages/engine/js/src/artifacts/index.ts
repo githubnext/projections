@@ -7,11 +7,12 @@ import {
   type ProjectionEngine,
 } from '@githubnext/projections-schemas'
 import {validateComparisonDocument, validateExtractionDocument, type SchemaValidator} from './validators.js'
+import {artifactByteLimit} from '../constants.js'
 
 /** A saved artifact `loadArtifact` has verified: an extraction or a comparison, told apart by `format`. */
 export type ArtifactDocument = ExtractionDocument | ComparisonDocument
 /** The largest raw artifact `loadArtifact` accepts, in UTF-8 bytes: 320 MiB, as `limits.artifactBytes`. */
-export const maxArtifactBytes = 320 * 1024 * 1024
+export const maxArtifactBytes = artifactByteLimit
 
 /**
  * Why `loadArtifact` rejected a saved artifact: oversized or non-string input (`ARTIFACT_SIZE`, `ARTIFACT_INPUT`), an
@@ -281,5 +282,14 @@ export async function loadArtifact(
     throw new ArtifactError('ARTIFACT_FORMAT', '/format', 'Unsupported artifact format')
   }
   assertSchema(value, validateComparisonDocument)
-  return verifyComparison(value, engine, rules)
+  return attributed(await verifyComparison(value, engine, rules), engine)
+}
+
+/**
+ * A verified comparison with its `attribution` derived again from its two extractions (`engine.attribute`), never taken
+ * as saved: whether what produced them differs besides the code is the engine's to say, and a document saved before
+ * attribution existed gets one too.
+ */
+async function attributed(document: ComparisonDocument, engine: ProjectionEngine): Promise<ComparisonDocument> {
+  return {...document, attribution: await engine.attribute(document.before, document.after)}
 }

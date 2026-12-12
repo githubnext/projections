@@ -267,7 +267,10 @@ impl Runner {
         if !reads_node_packages(definition) {
             return None;
         }
-        let lockfiles = governing(examined, definition);
+        // Only those that concern it ([`super::borrowing`]): a renderer's beside what it reads is Projections' own.
+        let reads = super::borrowing::Reads::of(definition);
+        let mut lockfiles = governing(examined, definition);
+        lockfiles.retain(|lockfile| reads.concerns(lockfile));
         let changed: Vec<String> = lockfiles.iter().filter(|path| differing.contains(path)).cloned().collect();
         if changed.is_empty() {
             return None;
@@ -420,6 +423,23 @@ mod tests {
         let examined = revision(&declared);
         let runner = Runner::new(std::env::temp_dir(), true);
         assert!(runner.yarn_berry(&examined, "", "yarn.lock"));
+    }
+
+    #[test]
+    fn a_renderers_lockfile_is_never_installed_beside_the_projects_own() {
+        let files = [
+            ("package-lock.json", "{}"),
+            (".projections/surface/renderer/package-lock.json", "{}"),
+            (".projections/surface/renderer/package.json", "{}"),
+        ];
+        let definition = json!({"extractor": {"command": ["node", "extract.mjs"]},
+            "inputs": {"package": ".projections/surface/renderer/package.json"}});
+        // The root's differs: only it is installed.
+        let found = install(&files, definition.clone(), &["package-lock.json"]).unwrap();
+        assert_eq!(found.lockfiles, ["package-lock.json"]);
+        assert_eq!(found.environment.prepare.len(), 1);
+        // Only the renderer's differs: nothing is.
+        assert!(install(&files, definition, &[".projections/surface/renderer/package-lock.json"]).is_none());
     }
 
     #[test]

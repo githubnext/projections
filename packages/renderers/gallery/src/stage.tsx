@@ -5,15 +5,8 @@ import {usePaintGate} from '@githubnext/projections-renderer-kit/react'
 import {embedRenderer, type EmbeddedRenderer} from '@githubnext/projections-renderer-sdk/client'
 import type {RendererCapabilities, RendererEnvironment} from '@githubnext/projections-renderer-sdk/protocol'
 import {nestedPresentation, restingProgress, scenarioOf, type Scenario} from './model.js'
-
-/**
- * A gallery with at most this many scenarios runs every one's renderer, as does one in a content-sized frame; a larger
- * one in a frame that scrolls runs only those near the view.
- */
-export const eagerScenarios = 12
-
-/** How many nested renderers load at once; the rest wait their turn. */
-export const concurrentLoads = 4
+import {concurrentLoads, paintTimeoutMs, playMs} from './constants.js'
+export {eagerScenarios, concurrentLoads, paintTimeoutMs, playMs} from './constants.js'
 
 /** A queue of load slots: `acquire` resolves with a function that frees the slot, which may be called more than once. */
 export function loadQueue(limit: number) {
@@ -39,12 +32,6 @@ export function loadQueue(limit: number) {
   }
 }
 const loads = loadQueue(concurrentLoads)
-
-/** How long a nested renderer has, once ready, to draw its scenario before its card fails, in milliseconds. */
-export const paintTimeoutMs = 10_000
-
-/** How long hovering an animated comparison plays it from before to after, in milliseconds. */
-export const playMs = 2400
 
 /** Where a stage is: waiting to scroll near, loading its renderer, drawn, or why it can't be. */
 type StageState = ({status: 'idle' | 'loading' | 'ready'} | {status: 'failed'; message: string}) & {
@@ -167,25 +154,34 @@ export function NestedStage({
   const drawn = !scenario.subject || custom || (state.entity === entity && (state.status === 'ready' || state.status === 'failed'))
   usePaintGate(near === false || (near === true && drawn))
 
-  return (
-    <div className="gl-stage pk-frame" data-state={custom ? 'custom' : state.status}>
-      {custom ? (
+  // What the stage says instead of, or as well as, its frame: a custom renderer, nothing to draw, a scenario an image
+  // leaves out, or the reason the renderer failed.
+  const stageNote = () => {
+    if (custom) {
+      return (
         <p className="gl-stage-note">
           <span>
             Drawn by the custom renderer in <code className="pk-identifier">{scenario.bundle}</code>. Hosts nest only built-in renderers.
           </span>
         </p>
-      ) : !scenario.subject ? (
-        <p className="gl-stage-note">This scenario has nothing to draw.</p>
-      ) : !drawable ? (
-        <p className="gl-stage-note">An image of the gallery draws its first scenario sets. Open the gallery to see this one.</p>
-      ) : (
-        state.status === 'failed' && (
-          <p className="gl-stage-note" role="status">
-            {state.message}
-          </p>
-        )
-      )}
+      )
+    }
+    if (!scenario.subject) return <p className="gl-stage-note">This scenario has nothing to draw.</p>
+    if (!drawable) {
+      return <p className="gl-stage-note">An image of the gallery draws its first scenario sets. Open the gallery to see this one.</p>
+    }
+    return (
+      state.status === 'failed' && (
+        <p className="gl-stage-note" role="status">
+          {state.message}
+        </p>
+      )
+    )
+  }
+
+  return (
+    <div className="gl-stage pk-frame" data-state={custom ? 'custom' : state.status}>
+      {stageNote()}
       <div ref={host} className="gl-stage-frame" aria-busy={state.status === 'loading'} />
     </div>
   )

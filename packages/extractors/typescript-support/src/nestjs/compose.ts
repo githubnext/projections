@@ -2,9 +2,10 @@ import type {Extraction, Json} from '../types.js'
 import {extraction} from '../shared.js'
 import {compareIds} from '../values.js'
 import {ArchitectureItems} from './entities.js'
-import {applicationClasses, moduleKeys, tokenIdentities} from './identity.js'
-import {linksOf, registrationsOf} from './links.js'
-import type {Graph, NestModule, Registration} from './model.js'
+import {classOrigins, withRegisteredClasses} from './classes.js'
+import {moduleKeys, tokenIdentities} from './identity.js'
+import {linksOf, registrationsOf, type Link, type Registrations} from './links.js'
+import type {Graph, NestModule, Registration, Wrapper} from './model.js'
 
 export interface Composition {
   root: string
@@ -15,27 +16,48 @@ export interface Composition {
   graph: Graph
   modules: NestModule[]
   coreProviders: Set<unknown>
-  /** The exports of each repository source loaded as an ES module, which CommonJS's module cache doesn't hold. */
+  /**
+   * The exports of each repository source, and each package file, loaded as an ES module, which CommonJS's module cache
+   * doesn't hold.
+   */
   esModules: Map<string, unknown>
+}
+
+/**
+ * The registrations an extraction keeps, by their wrappers: every one with `include: all`; otherwise the
+ * application's, and the framework registrations they inject.
+ */
+function keptRegistrations(registrations: Registrations, links: Link[], include: string): Set<Wrapper> {
+  const kept = new Set<Registration>()
+  for (const registration of registrations.byWrapper.values()) {
+    if (include === 'all' || registration.application) kept.add(registration)
+  }
+  for (const link of links) if (kept.has(link.from)) kept.add(link.to)
+  return new Set([...kept].map(registration => registration.wrapper))
 }
 
 /** The composed container as an `architecture/v0` extraction. */
 export function compose(input: Composition): Extraction {
-  const classes = applicationClasses(input.root, input.esModules)
-  const tokens = tokenIdentities(input.modules, classes)
-  const keys = moduleKeys(input.modules, input.coreProviders, tokens.tokenLabel)
+  const origins = withRegisteredClasses(classOrigins(input.root, input.esModules), input.modules)
+  const classes = origins.application
+  const unkept = tokenIdentities(input.modules, origins)
+  const keys = moduleKeys(input.modules, input.coreProviders, unkept.tokenLabel)
+  const applicationModule = (module: NestModule): boolean => classes.has(module.metatype)
+  // Which registrations are kept doesn't depend on their IDs, but their class tokens' IDs depend on which are kept: a
+  // class the extraction drops never renames one it keeps.
+  const provisional = registrationsOf(input.modules, keys, unkept.tokenId, input.coreProviders, applicationModule)
+  const keptWrappers = keptRegistrations(provisional, linksOf(input.graph, provisional), input.include)
+  const tokens = tokenIdentities(
+    input.modules,
+    origins,
+    [...keptWrappers].map(wrapper => wrapper.token),
+  )
   const items = new ArchitectureItems(classes, keys, tokens)
-  const registrations = registrationsOf(input.modules, keys, tokens.tokenId, input.coreProviders, items.applicationModule)
+  const registrations = registrationsOf(input.modules, keys, tokens.tokenId, input.coreProviders, applicationModule)
   const links = linksOf(input.graph, registrations)
+  const kept = new Set([...keptWrappers].flatMap(wrapper => registrations.byWrapper.get(wrapper) ?? []))
 
-  // Application registrations, and the framework registrations they inject.
-  const kept = new Set<Registration>()
-  for (const registration of registrations.byWrapper.values()) {
-    if (input.include === 'all' || registration.application) kept.add(registration)
-  }
-  for (const link of links) if (kept.has(link.from)) kept.add(link.to)
-
-  const keptModules = new Set([...input.modules.filter(items.applicationModule), ...[...kept].map(registration => registration.module)])
+  const keptModules = new Set([...input.modules.filter(applicationModule), ...[...kept].map(registration => registration.module)])
   items.addModules(input.modules, keptModules, input.rootName)
   for (const registration of kept) items.addRegistration(registration)
   for (const link of links) if (kept.has(link.from) && kept.has(link.to)) items.addLink(link)
@@ -55,5 +77,7 @@ export function compose(input: Composition): Extraction {
     ],
   }
   if (input.entry) metadata.entry = input.entry
+  // Loaded modules whose exports couldn't be listed: their classes are named as the application's would be.
+  if (origins.unread.length) metadata.unreadModules = origins.unread
   return extraction('architecture/v0', unique(items.entities), unique(items.relationships), metadata)
 }

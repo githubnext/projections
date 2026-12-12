@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Token estimator weight tables (internal)",
+  "description": "Generated from packages/schemas/src/repository; internal and unversioned, never published. Validates packages/tokens/weights/*.json (see .dollarlint.toml).",
+  "type": "object",
+  "required": ["estimator", "pretokenizer", "default", "scripts", "classes", "common", "families"],
+  "properties": {
+    "estimator": {"type": "string", "pattern": "^[0-9]+$"},
+    "pretokenizer": {"type": "integer", "minimum": 1},
+    "default": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "scripts": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[a-z][a-z-]*$"},
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "classes": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {"type": "string", "pattern": "^[0-9A-F]{4,6}$"},
+          {"type": "string", "pattern": "^[0-9A-F]{4,6}$"},
+          {"type": "string", "pattern": "^[a-z][a-z-]*$"}
+        ],
+        "items": false,
+        "minItems": 3
+      }
+    },
+    "common": {"type": "string", "pattern": "^([A-Za-z]+( [A-Za-z]+)*)?$"},
+    "families": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["description", "tables"],
+        "properties": {
+          "description": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "range": {
+            "type": "object",
+            "required": ["low", "high"],
+            "properties": {"low": {"type": "integer", "minimum": 0}, "high": {"type": "integer", "minimum": 0}},
+            "additionalProperties": false
+          },
+          "spans": {"type": "array", "items": {"type": "string", "minLength": 1, "pattern": "\\S"}, "minItems": 1},
+          "tables": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": ["lengths", "beyond"],
+              "properties": {
+                "lengths": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 1},
+                "beyond": {"type": "integer", "minimum": 0}
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

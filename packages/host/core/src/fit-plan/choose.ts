@@ -1,5 +1,5 @@
-/** A more spacious plan is chosen again only once the bar is this much wider than that plan needs, so it doesn't flicker. */
-export const toolbarHysteresis = 24
+import {toolbarHysteresis} from '../constants.js'
+export {toolbarHysteresis} from '../constants.js'
 
 /**
  * The room a move from the settled plan (`from`) to a more spacious one (`to`) needs to spare, in pixels. With

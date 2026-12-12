@@ -121,6 +121,7 @@ function narrowed(facts: RepoFacts, rules: CiRules, files: readonly ClassifiedFi
       kept: kept.map(name),
       others: [...members].filter(unit => !kept.includes(unit)).map(name),
       projects: suite.narrow.projects ?? {},
+      full: suite.narrow.full ?? [],
     }
   }
   return undefined

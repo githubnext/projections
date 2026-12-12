@@ -9,7 +9,7 @@ import {badgeIconNames} from '@githubnext/projections-renderer-sdk/protocol'
 import {plainProse} from '@githubnext/projections-schemas'
 import {buildModel} from '../node_modules/.cache/test/build.js'
 import {chipPrefix, conditionLines, effectProse, warnings} from '../node_modules/.cache/test/prose.js'
-import {findingLabels, interpretationIcons} from '../node_modules/.cache/test/model.js'
+import {chipsChange, findingLabels, interpretationIcons} from '../node_modules/.cache/test/model.js'
 
 import {RuntimePolicyView} from '../node_modules/.cache/test/view.js'
 import {runtimePolicyContext} from '../node_modules/.cache/test/scope.js'
@@ -168,7 +168,10 @@ test('markup: identifiers are marked, effects are words, and status footers are 
   // Long code values wrap only after their separators, never inside a word.
   for (const code of single.match(/<code class="pk-code"[^>]*>.*?<\/code>/gu)) {
     for (const [, preceding] of code.matchAll(/(.)<wbr\/>/gu)) assert.match(preceding, /[/.\-=,:]/u)
+    // An address or a version is one value: its dots between digits are no break.
+    assert.doesNotMatch(code, /\p{N}\.<wbr\/>\p{N}/u)
   }
+  assert.match(single, />127\.0\.0\.1</u)
   assert.doesNotMatch(single, /class="rp-cell rp-status"/u)
   assert.doesNotMatch(single, /class="rp-sign"/u)
 
@@ -291,7 +294,7 @@ test('each section is a titled panel: a heading in the UI font, then one table, 
   // Each title follows its subject's icon, decorative since the title names it.
   const titles = [
     ...markup.matchAll(
-      /<h2 class="pk-group-title pk-type-heading" id="[^"]+"><span class="pk-group-icon"><span class="pk-icon" data-icon="([a-z]+)" aria-hidden="true"><\/span><\/span><span class="pk-group-label pk-label pk-truncate" title="([^"]+)">/gu,
+      /<h2 class="pk-group-title pk-type-heading" id="[^"]+"><span class="pk-group-icon"><span class="pk-icon" data-icon="([a-z]+)" aria-hidden="true"><\/span><\/span><span class="pk-group-label pk-label" title="([^"]+)">/gu,
     ),
   ]
   assert.deepEqual(
@@ -310,7 +313,7 @@ test('each section is a titled panel: a heading in the UI font, then one table, 
   // Each panel is labelled by its heading and holds one table.
   const panels = [
     ...markup.matchAll(
-      /<section class="pk-group rp-panel" aria-labelledby="([^"]+)" data-projections-surface="group"><header class="pk-group-header" data-projections-surface="band"><h2 class="pk-group-title pk-type-heading" id="([^"]+)">.*?<\/header><(ul|div) class="rp-table (rp-list|rp-lanes)"/gu,
+      /<section class="pk-group pk-group-flush rp-panel" aria-labelledby="([^"]+)" data-projections-surface="group"><header class="pk-group-header" data-projections-surface="band"><h2 class="pk-group-title pk-type-heading" id="([^"]+)">.*?<\/header><(ul|div) class="rp-table (rp-list|rp-lanes)"/gu,
     ),
   ]
   assert.equal(panels.length, 6)
@@ -426,4 +429,12 @@ test("the Changes scope keeps a changed rule's matched and excluded subjects, so
     assert.deepEqual(scoped.get(id), all.get(id), id)
   }
   assert.deepEqual(new Set(changed.flatMap(id => scoped.get(id).map(([kind]) => kind))), new Set(['matches', 'excludes']))
+})
+
+test("a row whose chips gain or lose a relationship draws a change, though its item doesn't change", () => {
+  const chip = change => ({key: change, subject: undefined, kind: 'covers', data: undefined, change})
+  assert.equal(chipsChange([]), false)
+  assert.equal(chipsChange([chip('unchanged')]), false)
+  assert.equal(chipsChange([chip('unchanged'), chip('added')]), true)
+  assert.equal(chipsChange([chip('removed')]), true)
 })

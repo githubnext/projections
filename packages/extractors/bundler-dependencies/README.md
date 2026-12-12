@@ -6,8 +6,10 @@ description: "The gems a Gemfile.lock locks, read without Ruby (graph/v0)"
 
 Reads a Bundler project's `Gemfile.lock` (or `gems.locked`) from the revision's
 files: the gems it locks from each source, what each gem depends on, and the
-gems the Gemfile declares. Nothing runs: no Ruby, no Bundler, no network, so it
-needs no `--trust` and reads any history revision. The user guide is
+gems the Gemfile declares. A gem that tracks no lockfile is read from its
+`*.gemspec` instead ([below](#reading-a-gemspec)). Nothing runs: no Ruby, no
+Bundler, no network, so it needs no `--trust` and reads any history revision.
+The user guide is
 [its page](../../../docs/builtins/extractors/bundler-dependencies.md).
 
 ## Inputs
@@ -15,9 +17,11 @@ needs no `--trust` and reads any history revision. The user guide is
 <!-- prettier-ignore -->
 | Key | Meaning |
 |---|---|
-| `lockfile` | Repository-relative lockfile. Default `Gemfile.lock`, or `gems.locked` when only it exists. Any `*.gemfile.lock` (an Appraisal gemfile's, say) works too. |
+| `lockfile` | Repository-relative lockfile. Default `Gemfile.lock`, or `gems.locked` when only it exists, beside the `gemspec` when one is named. Any `*.gemfile.lock` (an Appraisal gemfile's, say) works too. |
+| `gemspec` | Repository-relative `*.gemspec`, read when the lockfile isn't tracked. Default the one `*.gemspec` beside the lockfile; with several there, name one. |
 
-The lockfile is the subject: a revision without it is
+The lockfile is the subject, or the gemspec when the lockfile isn't tracked: a
+revision without either is
 [absent](../../../docs/contracts/extractions.md#presence).
 
 ## Reading the lockfile
@@ -34,6 +38,25 @@ The lockfile is the subject: a revision without it is
   gem from a source of its own carries is dropped.
 - `PLATFORMS`, `RUBY VERSION` and `BUNDLED WITH`. `CHECKSUMS` and any section a
   newer Bundler adds are skipped; merge conflict markers are an error.
+
+## Reading a gemspec
+
+`src/gemspec.rs` reads a gemspec line by line, without Ruby, as
+`mix-dependencies` reads `mix.exs`: each `add_dependency`,
+`add_runtime_dependency` and `add_development_dependency` call whose arguments
+are string literals (`"…"`, `'…'`, `%q<…>`, with or without parentheses or
+`.freeze`) or arrays of them, and the `name`, `version` and
+`required_ruby_version` assignments (a string, an array or
+`Gem::Requirement.new(…)` of them). Several requirements are joined with `, `,
+as Bundler writes them. A dependency call with any other argument (a constant,
+interpolation) is listed in `metadata.unresolved` as `<file>:<line>: <call>`; a
+`version` naming a constant (`Sidekiq::VERSION`) is usual and left out.
+
+The gemspec is the `project-root` project, labelled with its file name, with
+`path`, `gemspec`, and `name`, `version` and `ruby` when literal. Each declared
+gem is `package:<name>` with empty `data`; its relationship from the project is
+`depends-on`, or `devDependencies` for a development dependency, with the
+requirement as `data.version` and the label. Evidence names the gemspec line.
 
 ## Model
 
@@ -72,4 +95,8 @@ their old pins as this repository's dependencies; the tests copy them in as
 `Gemfile.lock`. `tests/lockfile.rs` compares `v2` with `rails-app.expected.json`
 (`PROJECTIONS_UPDATE_GOLDEN=1` rewrites it), checks direct and transitive
 dependencies, Git and path sources, an upgrade across the two revisions, a gem
-library's `gems.locked`, and a revision without the lockfile.
+library's `gems.locked`, and a revision without the lockfile. A gem without a
+lockfile is read from its gemspec (literal and computed declarations,
+development dependencies, a lockfile taking over once tracked), a named gemspec
+reads its own directory, and several beside the lockfile need a name;
+`src/gemspec.rs` tests every literal form it reads.

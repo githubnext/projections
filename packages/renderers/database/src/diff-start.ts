@@ -1,13 +1,11 @@
 // Where a schema that opens zoomed starts: on the item the host asked it to focus; else a diff on its first change, so a
 // change is in view even when it is far from the top; otherwise on its first table.
 import {contentStart, type ContentBox} from '@githubnext/projections-renderer-kit'
-
-/** Room left above and beside the change a diff opens on, CSS px. */
-const margin = 16
+import {diffStartMargin} from './constants.js'
 
 /**
  * The scroll offsets, at `scale`, that put the diff's first change (the topmost, then leftmost, of the cards, rows, tags and links it
- * marks with `data-change`, a link at the row it leaves) at the view's top left, `margin` clear of it: read from
+ * marks with `data-change`, a link at the row it leaves) at the view's top left, `diffStartMargin` clear of it: read from
  * `drawn` (the drawn schema, scaled by a transform) in content units, so the start is the same at every scale. The
  * hidden copies tags are measured from don't count, and a tag waiting for its slot counts as the tag block. Nothing
  * without a change.
@@ -30,15 +28,15 @@ export function changesStart(
   // Content that overflows the view (the only kind a start places) starts after the view's padding.
   const style = getComputedStyle(scroller)
   return {
-    left: Number.parseFloat(style.paddingLeft) + first.x * scale - margin,
-    top: Number.parseFloat(style.paddingTop) + first.y * scale - margin,
+    left: Number.parseFloat(style.paddingLeft) + first.x * scale - diffStartMargin,
+    top: Number.parseFloat(style.paddingTop) + first.y * scale - diffStartMargin,
   }
 }
 
 /**
  * Where a schema that opens zoomed starts when the host asks it to open on one item (`RendererFocus.id`; `useMassFolds`
  * moves a folded item's request onto its fold): that item centred in the view along each axis where it fits there, else
- * `margin` clear of its start. Read from `drawn` in content units, as `changesStart` is. Nothing when no element draws
+ * `diffStartMargin` clear of its start. Read from `drawn` in content units, as `changesStart` is. Nothing when no element draws
  * the item.
  */
 export function focusStart(
@@ -55,7 +53,7 @@ export function focusStart(
   const rect = element.getBoundingClientRect()
   const style = getComputedStyle(scroller)
   const along = (start: number, size: number, room: number) =>
-    size * view.scale + 2 * margin <= room ? (start + size / 2) * view.scale - room / 2 : start * view.scale - margin
+    size * view.scale + 2 * diffStartMargin <= room ? (start + size / 2) * view.scale - room / 2 : start * view.scale - diffStartMargin
   return {
     left: Number.parseFloat(style.paddingLeft) + along((rect.left - box.left) / unit, rect.width / unit, view.width),
     top: Number.parseFloat(style.paddingTop) + along((rect.top - box.top) / unit, rect.height / unit, view.height),

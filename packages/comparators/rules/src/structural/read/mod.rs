@@ -8,7 +8,7 @@ mod fields;
 mod selectors;
 mod tables;
 
-use super::cel::{check, environment};
+use super::cel::{NO_ESTIMATOR, check, environment};
 use super::glob::Glob;
 use super::model::*;
 use crate::rules::Source;
@@ -37,6 +37,14 @@ struct Reader<'a> {
     entity_names: BTreeSet<String>,
     relationship_names: BTreeSet<String>,
     tables: Vec<Table>,
+    /// Whether the file names a token estimator, which `tokens()` needs.
+    tokens: bool,
+}
+
+/// A number that is a positive whole number, however YAML wrote it (`1`, `1.0`, `1e0`).
+fn whole(number: &serde_json::Number) -> Option<u64> {
+    let float = number.as_f64()?;
+    (float >= 1.0 && float.fract() == 0.0).then_some(float as u64)
 }
 
 /// Reads and checks a rules file.
@@ -48,6 +56,7 @@ pub fn read(document: &Document) -> Result<RulesFile, Failure> {
         entity_names: BTreeSet::new(),
         relationship_names: BTreeSet::new(),
         tables: Vec::new(),
+        tokens: false,
     };
     let file = reader.file(&document.value);
     if reader.errors.is_empty() { Ok(file) } else { Err(reader.errors) }
@@ -58,7 +67,16 @@ impl Reader<'_> {
         let mut file = RulesFile::default();
         let Some(fields) = self.mapping(
             value,
-            &["$schema", "format", "version", "recorded-with", "selectors", "tables", "rules"],
+            &[
+                "$schema",
+                "format",
+                "version",
+                "recorded-with",
+                "tokens",
+                "selectors",
+                "tables",
+                "rules",
+            ],
             "",
         ) else {
             return file;
@@ -71,6 +89,10 @@ impl Reader<'_> {
         }
         if let Some(recorded) = fields.get("recorded-with") {
             file.recorded_with = self.recorded(recorded);
+        }
+        if let Some(tokens) = fields.get("tokens") {
+            file.tokens = self.token_settings(tokens);
+            self.tokens = true;
         }
         let selectors = fields.get("selectors");
         if let Some(selectors) = selectors
@@ -171,6 +193,44 @@ impl Reader<'_> {
             Err(failure) => self.errors.extend(failure),
         }
         file
+    }
+
+    /// `tokens`: the token estimator version `tokens()` estimates with, one this interpreter ships, and optionally one
+    /// of its families. A version it doesn't ship is newer than it.
+    fn token_settings(&mut self, value: &Value) -> Option<TokenSettings> {
+        let fields = self.mapping(value, &["estimator", "family"], "/tokens")?.clone();
+        // YAML reads `estimator: 1` (or `1.0`) as a number; a version is its whole number's digits either way.
+        let estimator = match fields.get("estimator") {
+            Some(Value::Number(number)) => match whole(number) {
+                Some(version) => version.to_string(),
+                None => {
+                    self.error("/tokens/estimator", "Expected a token estimator version, a whole number such as 1");
+                    return None;
+                }
+            },
+            other => self.text(other, "/tokens/estimator", "a token estimator version")?,
+        };
+        let Ok(weights) = projections_tokens::estimator(&estimator) else {
+            let known: Vec<&str> = projections_tokens::versions().collect();
+            let message = format!(
+                "Token estimator `{estimator}` is newer than this Projections, which has {}; upgrade it",
+                known.join(", ")
+            );
+            self.error("/tokens/estimator", &message);
+            return None;
+        };
+        let family = match fields.get("family") {
+            Some(family) => {
+                let family = self.text(Some(family), "/tokens/family", "a tokenizer family")?;
+                if let Err(error) = weights.family(Some(&family)) {
+                    self.error("/tokens/family", &error.to_string());
+                    return None;
+                }
+                Some(family)
+            }
+            None => None,
+        };
+        Some(TokenSettings { estimator, family })
     }
 
     /// `recorded-with`: the extractor and identity version the exceptions were recorded against.

@@ -7,6 +7,8 @@ use anyhow::Result;
 use projections_extractor_sdk::{Context, Descriptor, Trust};
 use serde_json::{Value, json};
 
+mod split;
+
 pub const ID: &str = "typescript-public-api";
 
 /// How this extractor reads a package's public API from its `package.json`, for proposing definitions without running
@@ -24,7 +26,7 @@ pub fn descriptor() -> Descriptor {
         trust: Trust::None,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
-        inputs: json!({"tsconfig":"tsconfig.json path","tsconfigs":"Several tsconfig.json paths, instead of tsconfig","entrypoints":"Source paths, an export subpath-to-source map, or several packages' maps in an array"}),
+        inputs: json!({"tsconfig":"tsconfig.json path","tsconfigs":"Several tsconfig.json paths, instead of tsconfig","entrypoints":"Source paths, an export subpath-to-source map (null excludes a subpath, as in exports), or several packages' maps in an array"}),
         template_inputs: None,
         // Checking a mid-size package with a cold cache outlasts the 30-second default; explore sizes each proposal's own.
         template_execution: None,
@@ -72,7 +74,10 @@ pub fn collect(cx: &Context) -> Result<Value> {
     match projections_extractor_typescript_support::present_inputs(cx)? {
         // Present, also when the definition declares no paths and the helper finds the project.
         Some(request) => {
-            let mut extraction = projections_extractor_typescript_support::node_helper_with(cx, &request)?;
+            // A grouped definition that runs out of heap at this revision reads its packages one at a time.
+            let mut extraction = split::collect_grouped(&request, projections_extractor_sdk::apart::reading_apart(), |only| {
+                projections_extractor_typescript_support::node_helper_reading(cx, &request, only)
+            })?;
             extraction["presence"] = json!("present");
             Ok(extraction)
         }

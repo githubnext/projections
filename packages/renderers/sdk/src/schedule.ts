@@ -1,5 +1,18 @@
 // Placing presented steps on the progress axis: windows, holds, reading time and emphasis.
 import type {PresentedStep} from './steps.js'
+import {
+  EDGE_HEADROOM,
+  EMPHASIS_RISE,
+  READ_RISE,
+  STEP_GAP,
+  stepHoldShare,
+  timelineMiddle,
+  lengthPrecision,
+  smoothstepCoefficient,
+  timePrecision,
+} from './constants.js'
+import {windowProgress} from './timing.js'
+export {stepHoldShare} from './constants.js'
 
 /**
  * A step placed on the progress axis. The step changes only inside its window
@@ -37,25 +50,6 @@ export interface ScheduledStep extends PresentedStep {
 }
 
 /**
- * Nominal spacing between consecutive step centres (a step's *slot*), and the
- * headroom kept before the first and after the last so entering and leaving
- * entities have room to fade while the host's change highlighting is at full
- * strength. A short sequence keeps the nominal cadence near the midpoint
- * rather than stretching to fill the interval; a long one compresses to fit.
- */
-const STEP_GAP = 0.2
-const EDGE_HEADROOM = 0.16
-
-/**
- * The hold policy: the share of every step's slot in which nothing moves. Host
- * playback is continuous, so a still interval between consecutive windows is
- * what makes shapes visibly settle at each step while progress keeps moving.
- * The headroom before the first and after the last step is at least as long.
- * This is the one place step holds are decided; renderers never add their own.
- */
-export const stepHoldShare = 1 / 3
-
-/**
  * The reading policy: how long, in step slots, a step that takes something
  * away keeps still to show it before it leaves. The step's emphasis rises over
  * the first fifth of its reading part and holds while nothing moves, so what
@@ -67,9 +61,6 @@ export const stepHoldShare = 1 / 3
  * reading time is decided; renderers never add their own.
  */
 export const readingShare = 1
-
-/** Share of a reading part over which emphasis rises; it holds for the rest. */
-const READ_RISE = 0.2
 
 function unit(value: number): number {
   if (!Number.isFinite(value)) throw new RangeError('Progress must be a finite number')
@@ -105,7 +96,7 @@ export function compileTimeline<T>(
     before += lead + tail
     return {
       ...step,
-      time: 0.5 - (last * gap) / 2 + index * gap + shift,
+      time: timelineMiddle - (last * gap) / 2 + index * gap + shift,
       radius: (motion + gap * (lead + tail)) / 2,
       hold: gap * stepHoldShare,
       lead: gap * lead,
@@ -126,7 +117,7 @@ const adds = (step: PresentedStep) => step.adds ?? step.kind === 'add'
 export function timelineSlots(schedule: readonly Pick<ScheduledStep, 'hold' | 'lead' | 'tail'>[]): number {
   const gap = (schedule[0]?.hold ?? 0) / stepHoldShare
   const reading = gap > 0 ? schedule.reduce((sum, step) => sum + ((step.lead ?? 0) + (step.tail ?? 0)) / gap, 0) : 0
-  return Math.round((schedule.length + reading) * 1e6) / 1e6
+  return Math.round((schedule.length + reading) * lengthPrecision) / lengthPrecision
 }
 
 /**
@@ -152,9 +143,6 @@ export function scheduleSteps<S extends PresentedStep = PresentedStep>(
   return compileTimeline(order.steps, {lead: removes}).map(step => ({...step, travel: 1 as const}))
 }
 
-/** Share of a step's motion over which its changes' emphasis rises when travel enters no reading part. */
-const EMPHASIS_RISE = 0.3
-
 type Timed = Pick<ScheduledStep, 'time' | 'radius'> & Partial<Pick<ScheduledStep, 'lead' | 'tail' | 'travel'>>
 
 /**
@@ -173,8 +161,12 @@ export function emphasisRise(step: Timed | undefined, progress: number): number 
   const reading = Math.max(0, (backward ? step.tail : step.lead) ?? 0)
   const length = reading > 0 ? reading * READ_RISE : 2 * motionWindow(step).radius * EMPHASIS_RISE
   const entered = backward ? step.time + step.radius - t : t - (step.time - step.radius)
-  const share = length > 0 ? Math.max(0, Math.min(1, entered / length)) : entered < 0 || (entered === 0 && backward) ? 0 : 1
-  return share * share * (3 - 2 * share)
+  const enteredShare = () => {
+    if (length > 0) return Math.max(0, Math.min(1, entered / length))
+    return entered < 0 || (entered === 0 && backward) ? 0 : 1
+  }
+  const share = enteredShare()
+  return share * share * (smoothstepCoefficient - 2 * share)
 }
 
 /**
@@ -187,7 +179,7 @@ export function emphasisRise(step: Timed | undefined, progress: number): number 
 export function stepEnds(schedule: readonly Pick<ScheduledStep, 'time' | 'radius' | 'hold'>[], direction: 1 | -1 = 1): number[] {
   const ends = schedule
     .map(step => (direction === 1 ? step.time + step.radius + step.hold / 2 : step.time - step.radius - step.hold / 2))
-    .map(value => Math.round(value * 1e9) / 1e9)
+    .map(value => Math.round(value * timePrecision) / timePrecision)
     .filter(value => value > 0 && value < 1)
   return [...new Set(ends)].toSorted((a, b) => a - b)
 }
@@ -226,7 +218,7 @@ export function motionWindow(step: Timed): {time: number; radius: number} {
 export function stepProgress(step: Timed, progress: number): number {
   const t = unit(progress)
   const {time, radius} = motionWindow(step)
-  return radius > 0 ? Math.max(0, Math.min(1, 0.5 + (t - time) / (2 * radius))) : t < time ? 0 : 1
+  return windowProgress(t, time, radius)
 }
 
 /**

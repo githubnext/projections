@@ -30,6 +30,12 @@ export interface Chip {
   change: ChipChange
 }
 
+/**
+ * Whether a row's chips draw a change: a relationship (a policy's scope, a workload's covering policy, a rule's
+ * selector) that arrives or leaves, which the row is read with though its own item is unchanged.
+ */
+export const chipsChange = (chips: readonly Chip[]): boolean => chips.some(chip => chip.change !== 'unchanged')
+
 export interface SelectorItem extends Item {
   chips: Chip[]
 }

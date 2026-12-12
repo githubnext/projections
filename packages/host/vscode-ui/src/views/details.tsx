@@ -12,6 +12,8 @@ import {
   type ViewSubject,
 } from '@githubnext/projections-host'
 import type {Entity, Evidence, Relationship} from '@githubnext/projections-schemas'
+import type {DetailsSection} from '@githubnext/projections-renderer-sdk/protocol'
+import {RendererDetailSections} from '../detail-card/renderer-details.js'
 import {Prose} from '../prose.js'
 import {VariedList} from '../varied.js'
 import {ActionButton, VscBadge} from '../elements.js'
@@ -37,6 +39,8 @@ export interface VscodeDetailsProps {
   mark?: AnnotationMark | undefined
   annotations?: readonly TargetAnnotation[] | undefined
   onAnnotationActivate?: ((rowId: string) => void) | undefined
+  /** The renderer's own details of the row (`ProjectionController.rendererDetails`), shown above its raw details. */
+  rendererDetails?: readonly DetailsSection[] | undefined
   /** Consumer content below the properties, for example discussion of the selection. */
   children?: ReactNode
 }
@@ -122,6 +126,7 @@ export function VscodeDetails({
   mark,
   annotations = none,
   onAnnotationActivate,
+  rendererDetails,
   children,
 }: VscodeDetailsProps) {
   const items = rowItems(subject, row)
@@ -159,6 +164,7 @@ export function VscodeDetails({
           {mark && onAnnotationActivate && <AnnotationMarker mark={mark} row={row} onActivate={onAnnotationActivate} />}
           <ActionButton icon={uiCodicons.close} label="Close details" onClick={close} />
         </header>
+        {rendererDetails && <RendererDetailSections sections={rendererDetails} id={`phv-details-${row.id}`} />}
         <dl className="phv-facts">
           <dt>Identity</dt>
           <dd>

@@ -73,6 +73,31 @@ fn adopt(
             .filter(|count| *count <= 20)
             .ok_or_else(|| invalid("bookmarks must be 0-20"))? as usize,
     };
+    // A candidate the latest sweep found blocked (every extraction failed) can't run here as proposed: it isn't adopted.
+    let (blocked, notes, ids) = {
+        let sweep = state.sweep.lock().unwrap_or_else(|error| error.into_inner());
+        // Only a finished sweep's: a running or stopped one's cells are partial, its later ones perhaps successes.
+        let finished = sweep.as_ref().filter(|sweep| sweep.status.is_completed());
+        let blocked = finished
+            .map(|sweep| crate::sweep::blocked::of(&ids, &sweep.cells))
+            .unwrap_or_default();
+        // Each said with its row, for the needs explore reported for it.
+        let notes: Vec<String> = blocked
+            .iter()
+            .map(|(id, error)| {
+                let row = finished.and_then(|sweep| sweep.rows.iter().find(|row| row["projection"] == id.as_str()));
+                crate::sweep::blocked::not_adopted(id, error, crate::sweep::blocked::Swept::Kept, row)
+            })
+            .collect();
+        let adopted: Vec<String> = ids
+            .into_iter()
+            .filter(|id| !blocked.iter().any(|(blocked, _)| blocked == id))
+            .collect();
+        (blocked, notes, adopted)
+    };
+    if ids.is_empty() {
+        return Err(invalid(&format!("Nothing was adopted: {}", notes.join("; "))));
+    }
     // Bookmarks come from the latest sweep's most-changed cells, passing over those too large to read.
     let swept = {
         let sweep = state.sweep.lock().unwrap_or_else(|error| error.into_inner());
@@ -132,6 +157,10 @@ fn adopt(
         );
         let mut result = crate::onboard::adopt(&root, &candidates, &ids, &highlights, expected.as_deref(), dry_run)?;
         result["skipped"] = Value::Array(skipped);
+        result["blocked"] = blocked
+            .iter()
+            .map(|(id, error)| serde_json::json!({"projection": id, "error": error}))
+            .collect();
         Ok(result)
     }))
 }

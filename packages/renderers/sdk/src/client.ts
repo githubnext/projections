@@ -10,6 +10,7 @@ import {
   type AnchorRect,
   type ControlValue,
   type DrawnSize,
+  type RendererDetails,
   type HostMessage,
   type InitPayload,
   type RendererControl,
@@ -25,8 +26,10 @@ import {markSelectable, setData} from './client/dataset.js'
 import {optionalThemeTokenNames, resolveThemeTokens} from './tokens.js'
 import {dispatch, echoedGeneration, replayed, resumeSession, type RendererHandlers} from './client/host-messages.js'
 import {documentRequests} from './client/documents.js'
+import {fittingDetails} from './client/details.js'
 import {fittingIds} from './client/scope.js'
 import {afterFrames, paintAcknowledgements, resizesAcknowledged} from './client/painted-size.js'
+import {bundledFontsTimeoutMs, aspectPrecision, paintFallbackMs, reportPrecision} from './constants.js'
 
 export type {RendererHandlers} from './client/host-messages.js'
 export {embedRenderer} from './embed.js'
@@ -104,10 +107,18 @@ export interface RendererClient {
   scope: (context: readonly string[]) => void
   /**
    * Tells the host how much the renderer draws now (`DrawnSize`): what it lays out after its folds and the Changes
-   * scope, and how much of that is drawn as a change. Call it whenever that changes, before acknowledging the paint
-   * that draws it. Counts are rounded to whole numbers, none negative, with no more `changes` than `items`.
+   * scope, and how much of that is drawn as a change. Required: call it for every document before acknowledging its
+   * first paint (`rendered`), and again whenever it changes; a picture that draws nothing says `{items: 0, changes: 0}`.
+   * Counts are rounded to whole numbers, none negative, with no more `changes` than `items`.
    */
   drawn: (size: DrawnSize) => void
+  /**
+   * Gives the host the renderer's own presentation of a selected item (`RendererDetails`), which it shows in its details
+   * of the item instead of its raw data. Send it for the selection whenever the selection, the document or the options
+   * change what it says; no sections says the renderer has nothing of its own for the item. Text is cut to its limits
+   * and items past what fits one message dropped (`fittingDetails`). Hosts before it ignore it.
+   */
+  details: (details: RendererDetails) => void
   /** Requests a frame height in CSS pixels. The host clamps it. */
   height: (px: number) => void
   /**
@@ -239,7 +250,7 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
   }
   view.addEventListener('message', listener)
   const observers = new Set<ResizeObserver>()
-  const round = (value: number) => Math.round(value * 100) / 100
+  const round = (value: number) => Math.round(value * reportPrecision) / reportPrecision
   const clamp = (value: number) => Math.min(rendererLimits.maxHeight, Math.max(0, Math.ceil(value)))
   const acknowledgements = paintAcknowledgements(view, {
     post,
@@ -277,11 +288,15 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
     },
     scope: context => post({type: 'scope', context: fittingIds(context)}),
     drawn: size => post({type: 'drawn', ...fittingDrawnSize(size)}),
+    details: given => post({type: 'details', ...fittingDetails(given)}),
     height: px => post({type: 'height', px: clamp(px)}),
     aspect: ratio =>
       post({
         type: 'aspect',
-        ratio: Math.min(rendererLimits.aspect.max, Math.max(rendererLimits.aspect.min, Math.round(ratio * 1000) / 1000)),
+        ratio: Math.min(
+          rendererLimits.aspect.max,
+          Math.max(rendererLimits.aspect.min, Math.round(ratio * aspectPrecision) / aspectPrecision),
+        ),
       }),
     steps: (ends, slots) =>
       post({
@@ -375,8 +390,6 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
 
 /** The token set's own families, which the SDK's `fonts.css` declares (the kit's `base.css` imports it). */
 const bundledFamilies = new Set(['Projector Sans', 'Projector Mono'])
-/** The longest a renderer waits for them before it connects anyway, in fallback faces. */
-const bundledFontsTimeoutMs = 3000
 
 /**
  * Loads the faces of the token set's own families the document declares (`fonts.css`), or `undefined` when it
@@ -431,7 +444,7 @@ export function applyEnvironment(environment: RendererEnvironment, element: HTML
  * Browsers pause animation frames in hidden or offscreen cross-origin frames,
  * where nothing is painted; a short timer then acknowledges instead.
  */
-export function afterPaint(callback: () => void, view: Window = globalThis.window, fallbackMs = 200): () => void {
+export function afterPaint(callback: () => void, view: Window = globalThis.window, fallbackMs = paintFallbackMs): () => void {
   let second = 0
   let done = false
   const first = view.requestAnimationFrame(() => {

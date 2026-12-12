@@ -6,6 +6,7 @@ import {implicitDeclaration} from './implicit.js'
 import {annotation, writtenOf} from './written.js'
 import {canonicalTypeText, enumValue, parameterName, propertyKey, textOrder, withoutOptionality} from './printing.js'
 import {enumsOf} from './enums.js'
+import {namedConstituents, parametersOf, withoutDefaults} from './aliases.js'
 import type {UntypedModule} from './untyped.js'
 
 /** What a type's text is being rendered inside: the types and the declared symbols around it, outermost first. */
@@ -128,8 +129,10 @@ export function typeText(
    * adds, unless the annotation writes one, or its type depends on a type parameter, which could be `undefined`.
    */
   const asWritten = (value: ts.Type, at: ts.Node | undefined, seen: Trail): string => {
-    const rest = seen.has(value) || seen.size > MAX_DEPTH ? undefined : withoutOptionality(checker, value, at)
-    if (!rest) return type(value, seen)
+    const flat = seen.has(value) || seen.size > MAX_DEPTH ? undefined : withoutOptionality(checker, value, at)
+    if (!flat) return type(value, seen)
+    // The constituents as written, named unions whole (see `namedConstituents`).
+    const rest = value.isUnion() && flat.length ? writtenConstituents(value).filter(item => !(item.flags & ts.TypeFlags.Undefined)) : flat
     const [only] = rest
     if (!only) return 'never'
     return rest.length === 1 ? type(only, seen) : union(rest, new Set(seen).add(value))
@@ -213,12 +216,14 @@ export function typeText(
     // A type spelled by name is still the API's: the files declaring it are judged as the API's own.
     for (const declaration of named.declarations ?? []) namedFiles.add(declaration.getSourceFile().fileName)
     // An alias takes its own arguments, never those of the type it stands for (`type Names = Array<string>`).
-    const arguments_ =
+    const given =
       named === value.aliasSymbol
         ? (value.aliasTypeArguments ?? [])
         : value.flags & ts.TypeFlags.Object && (value as ts.ObjectType).objectFlags & ts.ObjectFlags.Reference
           ? checker.getTypeArguments(value as ts.TypeReference)
           : []
+    // Arguments equal to their defaults are left out, as the source leaves them out (see `withoutDefaults`).
+    const arguments_ = withoutDefaults(checker, given, parametersOf(checker, value, named))
     // A recurring type's arguments that are recurring too (a type that is its own argument) are spelled by name alone.
     const argument = (item: ts.Type): string =>
       recurring && next.has(item) ? (item.aliasSymbol?.name ?? symbolOf(item)?.name ?? 'recursive') : type(item, next)
@@ -305,6 +310,10 @@ export function typeText(
     if (alias && hidden(alias)) return budgeted(value, alias, seen, next, trail => body(value, trail, seen, expand))
     return body(value, next, seen, expand)
   }
+  /** A union's constituents as the source writes them, unions an alias spelled by name stands for whole. */
+  function writtenConstituents(value: ts.UnionType): ts.Type[] {
+    return namedConstituents(value, spelled)
+  }
   /** A union's constituents as code writes them (see `enumsOf`). */
   function constituents(types: readonly ts.Type[]): ts.Type[] {
     return enums.constituents(types)
@@ -319,7 +328,7 @@ export function typeText(
   }
   /** A type's text past its alias: its constituents, its literal, its elements, its declaration's name or its members. */
   function body(value: ts.Type, next: Trail, seen: Trail, expand: ts.Symbol | undefined): string {
-    if (value.isUnion()) return union(value.types, next)
+    if (value.isUnion()) return union(writtenConstituents(value), next)
     if (value.isIntersection()) return value.types.map(item => operand(type(item, next))).join(' & ')
     if (value.flags & ts.TypeFlags.TypeParameter) return symbolOf(value)?.name ?? 'unknown'
     const enumMember = memberOfEnum(value, next)

@@ -15,6 +15,15 @@ scrubSuite([
   capabilityUnits(),
   // aspire-app-model's goldens: an AppHost boundary that gains ordering, with references and waits across it.
   {name: 'aspire app model', renderer: 'architecture', before: fixture('aspire-before'), after: fixture('aspire-after')},
+  // go-request-flows's goldens: a new route, and an order handler that newly calls a payments client.
+  {
+    name: 'go request flows',
+    renderer: 'architecture',
+    before: fixture('go-request-flows-before'),
+    after: fixture('go-request-flows-after'),
+  },
+  // A template's #if branch is deleted: its siblings keep their IDs and are modified.
+  {name: 'aspire branches', renderer: 'architecture', before: fixture('aspire-branches-before'), after: fixture('aspire-branches-after')},
 ])
 selectionSuite(architectureModules(), 'worker')
 statusSuite(architectureModules())
@@ -264,8 +273,13 @@ test('a definition can give cards a subtitle, size them by a number and add word
   })
   const server = renderer.frame.locator('[data-entity-id="unit:server"]')
   const store = renderer.frame.locator('[data-entity-id="unit:store"]')
-  // The subtitle wraps to the card's one width, a line per tspan.
+  // The subtitle wraps to the card's one width, a line per tspan, each marked part of one wrapped text.
   await expect(server.locator('.node-subtitle')).toContainText(/Serves the\s*server/u)
+  const subtitleLines = server.locator('.node-subtitle tspan')
+  expect(await subtitleLines.count()).toBeGreaterThan(1)
+  expect(await subtitleLines.evaluateAll(lines => lines.map(line => line.getAttribute('data-projections-wrap')))).toEqual(
+    Array.from({length: await subtitleLines.count()}, () => 'subtitle'),
+  )
   await expect(server.locator('.node-detail')).toHaveText('9K')
   // Every card keeps one width, and the number is its only mark of size: no bar along its top edge.
   const width = async (card: typeof server) => Number(await card.locator('.node-surface').getAttribute('width'))
@@ -365,4 +379,26 @@ test("in a view where nothing can be selected, hovering a card leaves its accent
   expect((await renderer.measure<string[]>('hoverPaint')).join('\n')).toMatch(
     /graph-node.*node-accent-rim from "\w+ visible .* to "\w+ hidden /u,
   )
+})
+
+test('an Aspire resource from an #if branch says when it applies; one from no branch says nothing', async ({page}) => {
+  const before = fixture('aspire-branches-before'),
+    after = fixture('aspire-branches-after')
+  const renderer = await openRenderer(page, {renderer: 'architecture', before, after, progress: 1})
+  const subtitle = (id: string) => renderer.frame.locator(`.graph-node[data-entity-id="${id}"] .node-subtitle`)
+  // dbserver no longer shares its name with another branch's, and still says its condition.
+  await expect(subtitle('src/AppHost:dbserver [UseSqlServer]')).toHaveText('when UseSqlServer')
+  await expect(subtitle('src/AppHost:AppDb [else]')).toHaveText('when !UseSqlServer')
+  await expect(subtitle('src/AppHost:web')).toHaveCount(0)
+})
+
+test('in the diff, an Aspire card whose condition changed lists it once, not again as when it applies', async ({page}) => {
+  const before = fixture('aspire-branches-before'),
+    after = fixture('aspire-branches-after')
+  const renderer = await openRenderer(page, {renderer: 'architecture', before, after, comparisonMode: 'diff'})
+  const card = (id: string) => renderer.frame.locator(`.graph-node[data-entity-id="${id}"]`)
+  await expect(card('src/AppHost:dbserver [UseSqlServer]')).toContainText('UseSqlServer')
+  await expect(card('src/AppHost:dbserver [UseSqlServer]').locator('.node-subtitle')).toHaveCount(0)
+  // A removed resource's condition is listed nowhere else.
+  await expect(card('src/AppHost:dbserver [UsePostgreSQL]').locator('.node-subtitle')).toHaveText('when UsePostgreSQL')
 })

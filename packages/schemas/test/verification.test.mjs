@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import Ajv2020 from 'ajv/dist/2020.js'
-import {exceptionAdvice, exceptionFindings, rejectionAdvice, unexceptedViolations} from '../dist/index.js'
+import {exceptionAdvice, exceptionFindings, rejectionAdvice, ruleOutcome, unexceptedViolations} from '../dist/index.js'
 
 const fixtures = JSON.parse(readFileSync(new URL('../fixtures/verifications.json', import.meta.url), 'utf8')).cases
 const validate = new Ajv2020({strict: true, strictTuples: false}).compile(
@@ -50,4 +50,18 @@ test('a verification reads as projections enforce prints it: stale, moved and lo
   for (const name of ['outdated-exceptions', 'supplied-extraction']) {
     assert.deepEqual(fixtures[name].results.flatMap(exceptionFindings), [], name)
   }
+})
+
+test("a rule's outcome agrees with its enforcement: exceptions that fail it are named, never a bare pass", () => {
+  const [layers, network, dependencies] = fixtures.exceptions.results
+  assert.deepEqual([layers, network, dependencies].map(ruleOutcome), [
+    'violation, 1 stale exception, 1 moved exception',
+    'violation',
+    'excepted, 1 loose budget',
+  ])
+  const clean = {outcome: 'pass', violations: [], staleExceptions: [], looseExceptions: [], movedExceptions: []}
+  assert.equal(ruleOutcome(clean), 'pass')
+  // Nothing violates the rule, but its exceptions are stale: it fails, and says why.
+  assert.equal(ruleOutcome({...clean, staleExceptions: ['/rules/0/exceptions/0', '/rules/0/exceptions/1']}), '2 stale exceptions')
+  assert.equal(ruleOutcome(fixtures.inconclusive.results[3]), 'inconclusive')
 })

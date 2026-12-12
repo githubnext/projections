@@ -2,6 +2,7 @@ import {
   rulesComparator,
   type DefaultComparatorOptions,
   type Comparison,
+  type ComparisonAttribution,
   type ComparisonReview,
   type Definition,
   type DefinitionPairing,
@@ -31,12 +32,15 @@ export interface RulesRuntime {
 /**
  * A validated comparison, the comparator that produced it (the default comparator's, or a custom comparator file's ID,
  * its path, and the digest of the content that ran) and the engine's review of it (`ProjectionEngine.review`): whether
- * it changed and how many changes are reviewable, which views show rather than counting `comparison.changes`.
+ * it changed and how many changes are reviewable, which views show rather than counting `comparison.changes`. A
+ * comparison of two saved extractions also has their `attribution` (`ProjectionEngine.attribute`): whether what
+ * produced them differs besides the code. Bare extractions have none.
  */
 export interface ComputedComparison {
   comparison: Comparison
   comparator: {id: string; digest: string}
   review: ComparisonReview
+  attribution?: ComparisonAttribution
 }
 
 /**
@@ -78,6 +82,8 @@ const definitionParts: Record<keyof Definition, string> = {
   correspondence: 'declared correspondence',
   execution: 'execution settings',
   relevance: 'relevance hints',
+  configuration: 'configuration files',
+  tokens: 'token estimator',
   presentation: 'presentation defaults',
 }
 
@@ -138,6 +144,24 @@ export async function computeComparison({
       explainDefinitionMismatch(pairing),
     )
   }
+  const attribution = await engine.attribute(before, after)
+  return {...(await compareDocuments({engine, before, after, comparator, rules})), attribution}
+}
+
+/** `computeComparison` once the pair is comparable: the definition's comparator on the documents' extractions. */
+async function compareDocuments({
+  engine,
+  before,
+  after,
+  comparator,
+  rules,
+}: {
+  engine: ProjectionEngine
+  before: ExtractionDocument
+  after: ExtractionDocument
+  comparator: ComparatorSource
+  rules?: RulesRuntime | undefined
+}): Promise<ComputedComparison> {
   const declared = before.provenance.definition.comparator
   const custom = rulesComparator(declared)
   if (custom) {

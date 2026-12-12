@@ -4,22 +4,82 @@ import {checkScenario, type CheckId} from '@githubnext/projections-renderer-test
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
 import {everyScenario, stress} from './scenarios.js'
 
+/** Why the graph canvas's compound scenarios fail `link-craft`, until its router keeps to boundaries. */
+const canvasBoundaries =
+  "The graph canvas routes relationships round cards, not yet round its compound boundaries: some run along a boundary's outline, over its heading or through a boundary that holds neither end. routeBoxEdge keeps to boundaries; the canvas's router doesn't use them yet."
+
+/** Why every database scenario fails `extraction-status`, until its layout drops the status cells outside a comparison. */
+const databaseStatusRoom =
+  "The database renderer's absolute layout measures a status glyph cell into every column row, and a status cell into each table's name bar, in an extraction too: dropping them there changes the widths its layout engine measures and shares, a change of its own."
+
+/**
+ * Why the dependency-injection renderer fails `wrap-before-cut`, until its cards wrap: it draws its own SVG cards at a
+ * fixed size and cuts a service's contract and implementation to one line each (`truncate` in its card.tsx).
+ */
+const diFixedCards =
+  "The dependency-injection renderer draws its own SVG cards at a fixed height and cuts each service's contract and implementation to one line (truncate in its card.tsx), rather than wrapping them onto more lines and growing the card."
+
+/** Why the file-packing renderer fails `wrap-before-cut`, until its labels wrap in cells tall enough to hold them. */
+const filePackingCells =
+  "The file-packing renderer sizes each cell by its data, so a label can't grow its cell, and cuts a file or folder's name to one line even in a cell tall enough to hold it on two or three."
+
+/**
+ * Why the dependency-injection scenarios of real `dotnet-di` extractions fail `diff-changes`: an implementation is an
+ * entity of its own there, so swapping one removes an implementation and adds another, and the diff card draws only
+ * the implementation its registration now names, with no alias for the one it replaced.
+ */
+const diImplementationSwap =
+  'The diff card draws only the implementation its registration now names: the implementation it replaced (a .NET extraction gives each its own entity) has no element or alias of its own.'
+
+/**
+ * Why they fail `nested-accents`: a card that gained a registration (or an implementation) tints that part added,
+ * and the lifetime or implementation it shows changed beneath it, struck through in the removed hue and new in the added.
+ */
+const diPartUnderChange =
+  "A diff card tints a part that arrived (a registration, an implementation) in the added hue and draws the lifetime or implementation it changed inside it, struck through and new: the card holds changes, but the arriving part's tint isn't drained."
+
+/** Every database scenario: each presents an extraction with that room (`databaseStatusRoom`). */
+const databaseScenarios = everyScenario.filter(({directory}) => directory === 'database').map(({key}) => key)
+
 /**
  * Known failures of the built-in checks, each with its cause. A listed check
  * must still fail, so fixing the renderer means removing its entry here.
  */
 const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
+  'graph/bicep-private-endpoint': {'link-craft': canvasBoundaries},
+  'graph/boundary-transports': {'link-craft': canvasBoundaries},
+  'graph/go-request-flows': {'link-craft': canvasBoundaries},
+  'graph/module-architecture-now': {'link-craft': canvasBoundaries},
+  'graph/openrewrite-junit5-migration': {'link-craft': canvasBoundaries},
+  'graph/terraform-database-replacement': {'link-craft': canvasBoundaries},
+  'graph/terraform-modules-nat-per-az': {'link-craft': canvasBoundaries},
+  'graph/terraform-plan-snapshot': {'link-craft': canvasBoundaries},
   'graph/npm-mass-removal': {
     'neutral-endpoints':
       'Cards share one width from both revisions, so at After @rspack/plugin-react-refresh wraps its name at a different dot than After alone draws it.',
   },
+  'dependency-injection/forwarded-headers': {'wrap-before-cut': diFixedCards},
+  'dependency-injection/keyed-generic': {'wrap-before-cut': diFixedCards},
+  'dependency-injection/long-names': {'wrap-before-cut': diFixedCards},
+  ...Object.fromEntries(
+    ['opensource-tree', 'sample-app', 'sample-app-lines', 'settings-map', 'snapshot'].map(id => [
+      `file-packing/${id}`,
+      {'wrap-before-cut': filePackingCells},
+    ]),
+  ),
   'dependency-injection/wide': {
+    'wrap-before-cut': diFixedCards,
     'neutral-endpoints':
       "A card's service name is truncated to leave room for its lifetime pill as wide as either revision draws it: ArchiveTaskHandler's lifetime changes from Scoped to Transient, so at Before its IRequestHandler<ArchiveTaskCommand> is cut shorter than Before alone cuts it. (Its wrapped layer's arrows may also share runs, which the renderer's routing test lists.)",
   },
+  'dependency-injection/captive-introduced': {'diff-changes': diImplementationSwap, 'nested-accents': diPartUnderChange},
+  'dependency-injection/captive-fixed': {'diff-changes': diImplementationSwap, 'nested-accents': diPartUnderChange},
+  'dependency-injection/large-shop': {'diff-changes': diImplementationSwap, 'nested-accents': diPartUnderChange},
+  ...Object.fromEntries(databaseScenarios.map(key => [key, {'extraction-status': databaseStatusRoom}])),
   'database/prisma-licensing': {
     'neutral-endpoints':
       'Every stage shares one card width, from the ranks of all of them: the arriving Refund table adds a rank, so at Before the cards are narrower than Before alone draws them and User.currentLicenseId wraps.',
+    'extraction-status': databaseStatusRoom,
   },
 }
 

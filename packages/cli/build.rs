@@ -117,6 +117,11 @@ fn helpers(destination: &Path) -> String {
     for (installed, source, description) in [
         ("helpers/go", "../extractors/go-support/helper", "The Go helper source"),
         ("helpers/python", "../extractors/django-schema/helper", "The Django helper"),
+        (
+            "helpers/python-public-api",
+            "../extractors/python-public-api/helper",
+            "The Python public API helper",
+        ),
         ("helpers/spring", "../extractors/spring-di/helper", "The Spring helper source"),
         (
             "helpers/dotnet",

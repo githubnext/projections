@@ -63,14 +63,24 @@ impl Recording {
     }
 }
 
+/// Whether recording writes `recorded-with`, which says what the IDs the
+/// exceptions name mean. It keeps a file's existing `recorded-with` current, and
+/// adds one when recording writes IDs: an added entry, or one moved to its
+/// renamed IDs. Paying debt down (removing entries, lowering budgets) writes no
+/// ID, so it doesn't add one, and a paydown's diff is only the debt paid.
+fn writes_recorded_with(file_records: bool, recording: &Recording) -> bool {
+    file_records || recording.added > 0 || recording.moved > 0
+}
+
 /// How the rules file failed to record: it doesn't load (`true`, its
 /// diagnostics), or anything else.
 pub type Refusal = (bool, Failure);
 
 /// Records the rules file `text` against an extraction made with the
 /// definition's canonical inputs. `extractor` is the extractor and identity
-/// version that made it, written as `recorded-with`; the exceptions are judged
-/// as current whatever the file records.
+/// version that made it, written as `recorded-with` when
+/// [`writes_recorded_with`] says so; the exceptions are judged as current
+/// whatever the file records.
 pub fn record(
     text: &str,
     extraction: &Value,
@@ -173,7 +183,9 @@ pub fn record(
             edit(writer.append(&rule.pointer, kept, &fresh))?;
         }
     }
-    if let Some(Recorded { extractor, version }) = extractor {
+    if let Some(Recorded { extractor, version }) = extractor
+        && writes_recorded_with(file.recorded_with.is_some(), &recording)
+    {
         writer
             .recorded_with(extractor, version)
             .map_err(|message| refuse("/recorded-with", message))?;

@@ -69,11 +69,11 @@ impl Runner {
         // (installed dependencies, generated code) its identity can't see.
         // An observed extraction is never reused silently.
         let observed = determinism(definition) == projections_extractor_sdk::Determinism::Observed;
-        // Nor are build outputs, which the examined tree doesn't hold.
-        let built = !super::build_outputs::declared(definition).is_empty();
+        // Nor is one reading files the examined tree doesn't hold: build outputs, or a program run from a relative path.
+        let outside = super::executables::reads_outside_the_tree(definition, |path| examined.is_regular(path));
         // Nor is a run that skips its prepare steps, for want of --trust.
         let skips = self.skips_preparation(program, definition, files_only)?;
-        let key = (self.cache.is_some() && !observed && !built && !skips && (files_only || examined.is_commit()))
+        let key = (self.cache.is_some() && !observed && !outside && !skips && (files_only || examined.is_commit()))
             .then(|| self.cache_key(examined, program, definition, &definition_digest, files_only))
             .transpose()?;
         // A commit's official extraction is the run its CI published: it comes
@@ -89,6 +89,8 @@ impl Runner {
             )? {
                 crate::ci_artifacts::Lookup::Found(mut document) => {
                     Self::restamp(&mut document, examined, definition);
+                    // Restamped with this definition, whose configuration may differ from the one CI recorded.
+                    self.rerecord_configuration(&mut document, examined, definition)?;
                     let document = artifact::validate_extraction(&document)?;
                     // Not cached: whether CI's extraction is official depends on the
                     // artifact policy, which is checked again on every run.
@@ -122,8 +124,10 @@ impl Runner {
         files_only: bool,
     ) -> Result<Value> {
         if let Some(key) = &key
-            && let Some(document) = self.cached(key, examined, definition, &definition_digest)
+            && let Some(mut document) = self.cached(key, examined, definition, &definition_digest)
         {
+            self.record_producer(&mut document["provenance"], examined, definition)?;
+            let document = artifact::validate_extraction(&document)?;
             self.harvest(definition, &document, crate::generation_store::Source::Local);
             return Ok(document);
         }
@@ -147,9 +151,12 @@ impl Runner {
         if let Some(snapshot) = &snapshot {
             request["generations"] = json!({"file": snapshot.path()});
         }
-        let extraction = self
-            .run_request(definition, &argv, request, &placement)
+        let (extraction, warnings) = self
+            .run_request_warned(definition, &argv, request, &placement)
+            .map_err(|error| super::reasons::with_circumstance(self.circumstance(placement.borrowed.as_deref(), &error).as_deref(), error))
             .map_err(|error| super::unprepared::explain(placement.unprepared.as_deref(), error))?;
+        // What the extractor warned about without failing, among the extraction's limitations.
+        placement.limitations.extend(warnings.iter().map(super::limits::warned));
         drop(snapshot);
         self.label_changed_inputs(definition, &mut placement, &upstream_runs)?;
         let mut document = self.extraction_document(
@@ -246,8 +253,8 @@ impl Runner {
         {
             repository["checkout"] = json!(checkout);
         }
-        if let Some(scope) = effective_scope(definition) {
-            repository["scope"] = json!(scope);
+        if let Some(scope) = &placement.scope {
+            repository["scope"] = json!(super::scope::with_outputs(scope, &placement.build_outputs));
         }
         placement.describe_files(&mut repository);
         json!({"protocolVersion":0,"projection":{"id":definition["id"],"definition":definition},
@@ -262,16 +269,35 @@ impl Runner {
     /// Built-in and custom extractors share this path.
     pub fn run_extractor(&self, definition: &Value, argv: &[String], root: &Path, program: &Path) -> Result<Value> {
         let request = self.extractor_request(definition, root);
-        self.run_request_in(definition, argv, request, root, program)
+        Ok(self.run_request_in(definition, argv, request, root, program)?.0)
     }
 
     /// Runs an extractor placed by [`Runner::place`] with its request.
     pub(super) fn run_request(&self, definition: &Value, argv: &[String], request: Value, placement: &Placement) -> Result<Value> {
+        Ok(self.run_request_warned(definition, argv, request, placement)?.0)
+    }
+
+    /// [`Runner::run_request`], with the warnings the extractor reported.
+    fn run_request_warned(
+        &self,
+        definition: &Value,
+        argv: &[String],
+        request: Value,
+        placement: &Placement,
+    ) -> Result<(Value, Vec<projections_extractor_sdk::Diagnostic>)> {
         let root = placement.root.clone().unwrap_or_else(|| placement.cwd.clone());
         self.run_request_in(definition, argv, request, &root, &placement.cwd)
     }
 
-    fn run_request_in(&self, definition: &Value, argv: &[String], request: Value, root: &Path, program: &Path) -> Result<Value> {
+    pub(super) fn run_attempt(
+        &self,
+        definition: &Value,
+        argv: &[String],
+        request: Value,
+        root: &Path,
+        program: &Path,
+        overrides: std::collections::BTreeMap<String, String>,
+    ) -> Result<(Value, Vec<projections_extractor_sdk::Diagnostic>)> {
         let names: Vec<String> = definition["execution"]["environment"]
             .as_array()
             .map(|items| {
@@ -283,6 +309,8 @@ impl Runner {
             .transpose()?
             .unwrap_or_default();
         let mut environment = self.environment(&names)?;
+        // Set by the runner for this run only, such as reading apart (`super::apart`).
+        environment.extend(overrides);
         // An extractor reading the revision from Git objects runs Git itself.
         if request["repository"]["git"].is_object() && self.isolation.is_none() {
             Self::add_git_installation(&mut environment);
@@ -361,10 +389,10 @@ impl Runner {
             &output.stderr,
         );
         let bytes = output.stdout.len() as u64;
-        let extraction = super::limits::decode(definition, output.stdout)?;
+        let (extraction, warnings) = super::limits::decode(definition, &output.stdout)?;
         let entities = extraction["entities"].as_array().map_or(0, Vec::len) as u64;
         super::sizes::record(self, definition, bytes, entities);
-        Ok(extraction)
+        Ok((extraction, warnings))
     }
 
     /// The `projections` Python module's directory, unpacked in this runner's
@@ -388,9 +416,13 @@ impl Runner {
         let bytes = artifact::read_artifact(path, super::limits::MAX_OUTPUT_BYTES as usize)?;
         let written = bytes.len() as u64;
         let text = String::from_utf8(bytes).with_context(|| format!("{} is not UTF-8", path.display()))?;
-        let extraction = engine("decode", json!({"json": text}))?;
-        self.supplied_within(id, vec![(extraction, path.to_path_buf(), Some(written))])?
-            .remove(0)
+        // As an extractor's output is read when it runs: the warnings beside it go among the limitations.
+        let (extraction, warnings) = super::extractor_output::read(&text)?;
+        let mut document = self
+            .supplied_within(id, vec![(extraction, path.to_path_buf(), Some(written))])?
+            .remove(0)?;
+        super::limits::record_warnings(&mut document, &warnings);
+        Ok(document)
     }
 
     /// The extraction document for a file to compare or show: a saved
@@ -602,7 +634,9 @@ mod tests {
         // A definition may give a cold toolchain longer than any default, up to an hour.
         let go = json!({"id":"go","extractor":"go-public-api","execution":{"timeoutMs": MAX_TIMEOUT_MS}});
         assert_eq!(timeout_ms(&go), 3_600_000);
-        assert_eq!(timeout_ms(&json!({"id":"go","extractor":"go-public-api"})), 240_000);
+        // Sized for a cold cache on a 2-vCPU runner, a first run's.
+        assert_eq!(timeout_ms(&json!({"id":"go","extractor":"go-public-api"})), 600_000);
+        assert_eq!(timeout_ms(&json!({"id":"deps","extractor":"nuget-dependencies"})), 420_000);
         assert_eq!(timeout_text(30_000), "30 s");
         assert_eq!(timeout_text(180_000), "3 min");
         assert_eq!(timeout_text(150_000), "2 min 30 s");

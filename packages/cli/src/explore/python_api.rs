@@ -1,0 +1,266 @@
+//! `python-public-api` proposals: one for each Python library the repository holds. A `pyproject.toml` describes a
+//! library when it declares a distribution (PEP 621's `[project]`) and publishes a package people import, which the
+//! extractor's own rules find ([`layout::locate`]: the build backend's configuration, else the package named after the
+//! project in `src/` or beside it). An application's `pyproject.toml` (a Django site, a service, a script) declares a
+//! project but publishes no importable package, so its public API would always be empty: it isn't proposed, and is
+//! listed as not proposed with the reason. A `pyproject.toml` that only configures tools (`[tool.ruff]`) describes
+//! no project and is passed over.
+//!
+//! The root project's proposal is the extractor's own (`python-public-api`, reading the root); each library below the
+//! root gets one with `inputs.root`, at most [`MOST`] by path, the rest listed as not proposed. Each proposal says why
+//! it is a library in `basis.reason`.
+
+use projections_extractor_catalog::candidacy::python_public_api as layout;
+use serde_json::{Value, json};
+use std::path::Path;
+
+use super::{candidate, slug};
+
+pub(super) const EXTRACTOR: &str = "python-public-api";
+
+/// Libraries below the root proposed at most; a repository of many (a monorepo of plugins) lists the rest as not
+/// proposed, so a sweep doesn't try them all.
+const MOST: usize = 8;
+
+/// What explore makes of one `pyproject.toml`.
+enum Project {
+    /// A library: it publishes these packages.
+    Library(Vec<layout::Package>),
+    /// It declares a distribution but publishes no package to import.
+    Application,
+    /// It only configures tools, or can't be read.
+    ToolConfiguration,
+}
+
+/// The rule for what a `pyproject.toml` at `file` describes, given its `text` and the project's `files`.
+fn classify(text: Option<&str>, directory: &str, files: &[String]) -> Project {
+    let Some(manifest) = text.and_then(|text| layout::manifest(text).ok()) else {
+        return Project::ToolConfiguration;
+    };
+    if !layout::declares_project(&manifest) {
+        return Project::ToolConfiguration;
+    }
+    match layout::locate(Some(&manifest), &[], directory, files) {
+        packages if packages.is_empty() => Project::Application,
+        packages => Project::Library(packages),
+    }
+}
+
+/// The proposals for the detected `pyproject.toml` files `matched` (pattern, file) of the project at `root`, whose
+/// `files` hold its sources; `None` for another extractor.
+pub(super) fn candidates(
+    root: &Path,
+    descriptor: &Value,
+    matched: &[(&str, &String)],
+    files: &[String],
+    authored: &[&Value],
+) -> Option<Vec<Value>> {
+    if descriptor["id"] != EXTRACTOR {
+        return None;
+    }
+    let project = crate::project::directory(root);
+    let mut manifests: Vec<(&str, &String)> = matched
+        .iter()
+        .filter(|(_, file)| file.as_str() == "pyproject.toml" || file.ends_with("/pyproject.toml"))
+        .copied()
+        .collect();
+    // The root first, then by path.
+    manifests.sort_by_key(|(_, file)| (file.contains('/'), file.to_string()));
+    let mut found = Vec::new();
+    let mut nested = 0;
+    for (pattern, file) in manifests {
+        let directory = file.strip_suffix("pyproject.toml").unwrap_or_default().trim_end_matches('/');
+        let text = std::fs::read_to_string(project.join(file)).ok();
+        let packages = match classify(text.as_deref(), directory, files) {
+            Project::ToolConfiguration => continue,
+            Project::Application => {
+                found.push(not_proposed(&id_for(directory), directory, &application_reason(file)));
+                continue;
+            }
+            Project::Library(packages) => packages,
+        };
+        let id = id_for(directory);
+        if !directory.is_empty() {
+            nested += 1;
+            if nested > MOST {
+                let reason = format!(
+                    "a library past the {MOST} below the root explore proposes: write its definition by hand, with inputs.root {directory:?}"
+                );
+                found.push(not_proposed(&id, directory, &reason));
+                continue;
+            }
+        }
+        let mut definition = descriptor["template"].clone();
+        definition["id"] = json!(id);
+        if !directory.is_empty() {
+            definition["title"] = json!(format!("{}: {directory}", descriptor["title"].as_str().unwrap_or(EXTRACTOR)));
+            definition["inputs"] = json!({"root": directory});
+        }
+        let adopted = authored
+            .iter()
+            .find(|item| {
+                item["id"] == id.as_str()
+                    || (item["extractor"] == EXTRACTOR && item["inputs"]["root"].as_str().unwrap_or_default() == directory)
+            })
+            .and_then(|item| item["id"].as_str());
+        let basis = json!({
+            "pattern": pattern, "count": 1, "examples": [file], "file": file, "project": directory,
+            "reason": library_reason(file, &packages),
+        });
+        found.push(candidate(descriptor, &id, basis, adopted, definition));
+    }
+    Some(found)
+}
+
+fn id_for(directory: &str) -> String {
+    if directory.is_empty() {
+        EXTRACTOR.to_owned()
+    } else {
+        format!("{EXTRACTOR}-{}", slug(directory))
+    }
+}
+
+/// Why a project is proposed: what makes it a library.
+fn library_reason(file: &str, packages: &[layout::Package]) -> String {
+    let listed: Vec<String> = packages
+        .iter()
+        .map(|package| format!("`{}` ({})", package.name, package.path))
+        .collect();
+    format!(
+        "a library: {file} declares a [project] and publishes {} {}, found by {}",
+        if packages.len() == 1 { "the package" } else { "the packages" },
+        listed.join(", "),
+        packages[0].found_by
+    )
+}
+
+/// Why a project that declares a distribution isn't proposed.
+fn application_reason(file: &str) -> String {
+    format!(
+        "an application, not a library: {file} declares a [project] but publishes no package to import (none named after it in src/ or beside it, and no build backend lists one); name its packages in inputs.packages to read one anyway"
+    )
+}
+
+/// A project found but not proposed, marked for explore to list apart ([`super::not_proposed::MARK`]).
+fn not_proposed(id: &str, directory: &str, reason: &str) -> Value {
+    json!({super::not_proposed::MARK: true, "projection": id, "extractor": EXTRACTOR, "project": directory, "reason": reason})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn descriptor() -> Value {
+        crate::extractors::catalog()["extractors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["id"] == EXTRACTOR)
+            .unwrap()
+            .clone()
+    }
+
+    /// A project at `root` with `files`, each `(path, text)`; returns its file list.
+    fn project(root: &Path, files: &[(&str, &str)]) -> Vec<String> {
+        for (path, text) in files {
+            let path = root.join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+        let mut listed: Vec<String> = files.iter().map(|(path, _)| (*path).to_owned()).collect();
+        listed.sort();
+        listed
+    }
+
+    fn explored(files: &[(&str, &str)], authored: &[&Value]) -> Vec<Value> {
+        let root = tempfile::tempdir().unwrap();
+        let listed = project(root.path(), files);
+        let matched: Vec<(&str, &String)> = listed
+            .iter()
+            .filter(|file| file.ends_with("pyproject.toml"))
+            .map(|file| ("**/pyproject.toml", file))
+            .collect();
+        candidates(root.path(), &descriptor(), &matched, &listed, authored).unwrap()
+    }
+
+    #[test]
+    fn a_library_is_proposed_saying_why_and_an_application_is_not() {
+        let found = explored(
+            &[
+                ("pyproject.toml", "[project]\nname = \"Acme-Ledger\"\n"),
+                ("src/acme_ledger/__init__.py", ""),
+                ("services/site/pyproject.toml", "[project]\nname = \"site\"\n"),
+                ("services/site/manage.py", ""),
+                ("tools/pyproject.toml", "[tool.ruff]\nline-length = 100\n"),
+            ],
+            &[],
+        );
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert_eq!(found[0]["id"], EXTRACTOR);
+        assert_eq!(found[0]["definition"].get("inputs"), None);
+        assert_eq!(found[0]["requiresTrust"], false);
+        assert_eq!(
+            found[0]["basis"]["reason"],
+            "a library: pyproject.toml declares a [project] and publishes the package `acme_ledger` (src/acme_ledger), found by project.name"
+        );
+        assert_eq!(found[1][super::super::not_proposed::MARK], true);
+        assert_eq!(found[1]["project"], "services/site");
+        assert!(found[1]["reason"].as_str().unwrap().starts_with("an application, not a library"));
+    }
+
+    #[test]
+    fn libraries_below_the_root_are_proposed_with_their_root_and_adopted_by_it() {
+        let adopted = json!({"id": "sdk-api", "extractor": EXTRACTOR, "inputs": {"root": "sdk/python"}});
+        let found = explored(
+            &[
+                (
+                    "sdk/python/pyproject.toml",
+                    "[project]\nname = \"acme-sdk\"\n[tool.hatch.build.targets.wheel]\npackages = [\"acme\"]\n",
+                ),
+                ("sdk/python/acme/__init__.py", ""),
+                ("plugins/flat/pyproject.toml", "[project]\nname = \"flat\"\n"),
+                ("plugins/flat/flat.py", ""),
+            ],
+            &[&adopted],
+        );
+        let summary: Vec<(&str, &Value, &Value)> = found
+            .iter()
+            .map(|c| (c["id"].as_str().unwrap(), &c["definition"]["inputs"]["root"], &c["adopted"]))
+            .collect();
+        assert_eq!(
+            summary,
+            [
+                ("python-public-api-plugins-flat", &json!("plugins/flat"), &Value::Null),
+                ("python-public-api-sdk-python", &json!("sdk/python"), &json!("sdk-api")),
+            ]
+        );
+        assert_eq!(found[0]["definition"]["title"], "Python public API: plugins/flat");
+        assert!(
+            found[1]["basis"]["reason"]
+                .as_str()
+                .unwrap()
+                .contains("tool.hatch.build.targets.wheel.packages")
+        );
+    }
+
+    #[test]
+    fn libraries_past_the_cap_are_listed_as_not_proposed() {
+        let mut files = Vec::new();
+        let names: Vec<String> = (0..=MOST).map(|index| format!("plugin{index}")).collect();
+        let manifests: Vec<(String, String)> = names
+            .iter()
+            .map(|name| (format!("plugins/{name}/pyproject.toml"), format!("[project]\nname = \"{name}\"\n")))
+            .collect();
+        let modules: Vec<String> = names.iter().map(|name| format!("plugins/{name}/{name}.py")).collect();
+        for (path, text) in &manifests {
+            files.push((path.as_str(), text.as_str()));
+        }
+        for module in &modules {
+            files.push((module.as_str(), ""));
+        }
+        let found = explored(&files, &[]);
+        let proposed = found.iter().filter(|c| c[super::super::not_proposed::MARK] != true).count();
+        assert_eq!(proposed, MOST);
+        assert!(found.last().unwrap()["reason"].as_str().unwrap().contains("inputs.root"));
+    }
+}

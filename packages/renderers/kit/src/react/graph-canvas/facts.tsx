@@ -7,6 +7,7 @@ import {cardTextMetrics} from '../../card-text.js'
 import {badgeMetrics, badgeRoom, badgeText, placeBadges, unionBadges, type CardAccent, type CardBadge} from '../../graph-canvas/badges.js'
 import type {Drawing} from './drawing.js'
 import {SvgIcon} from '../icons.js'
+import {isShown} from '../../policy/emphasis.js'
 
 /** A pill path with fully rounded ends. */
 function pill(x: number, y: number, width: number): string {
@@ -66,9 +67,11 @@ export function CardBadges({node, drawing}: {node: TransitionNode; drawing: Draw
       now = new Set(after!.map(badgeText))
     // Only a modified card marks its badges: an added or removed card's change is the whole card.
     const marked = Boolean(node.before && node.after)
-    return group(unionBadges(before!, after!), value =>
-      marked && !was.has(badgeText(value)) ? 'added' : marked && !now.has(badgeText(value)) ? 'removed' : undefined,
-    )
+    return group(unionBadges(before!, after!), value => {
+      if (!marked) return undefined
+      if (!was.has(badgeText(value))) return 'added'
+      return now.has(badgeText(value)) ? undefined : 'removed'
+    })
   }
   const same = before!.length === after!.length && before!.every((value, index) => badgeText(value) === badgeText(after![index]!))
   if (same || !node.before || !node.after) return group(node.after ? after! : before!, () => undefined)
@@ -95,7 +98,7 @@ export function CardAccentBand({node, drawing}: {node: TransitionNode; drawing: 
   const [before, after] = [node.before, node.after].map(side => (side ? props.accent!(side) : undefined))
   const [left, top, half] = [-node.width / 2, -node.height / 2, stroke / 2]
   const band = (accent: CardAccent | undefined, opacity: number, key: string) =>
-    accent && opacity > 0.001 ? (
+    accent && isShown(opacity) ? (
       <g key={key} opacity={opacity} {...(accent.category === undefined ? {} : {'data-projections-category': accent.category})}>
         <rect
           className="node-accent-rim"

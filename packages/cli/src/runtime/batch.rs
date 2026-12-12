@@ -1,12 +1,36 @@
 //! Extracting and comparing every projection, and bookmarks, at once.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
 use super::{DefinitionSource, Runner, compare::definition_name, diagnostic, revision::Revision};
 use crate::artifact;
+
+/// A projection's rules file as [`Runner::show_all_with_rules`] found it:
+/// where it is, and what it says when it could be read.
+pub struct FoundRules {
+    pub path: String,
+    pub source: Option<super::RulesSource>,
+}
+
+impl FoundRules {
+    /// What reading a projection's rules found: the file, read or not; none
+    /// when it has no rules (or reading failed for another reason).
+    fn of(read: &Result<Option<super::RulesSource>>) -> Option<Self> {
+        match read {
+            Ok(source) => source.as_ref().map(|source| Self {
+                path: source.path.clone(),
+                source: Some(source.clone()),
+            }),
+            Err(error) => super::UnreadableRules::path(error).map(|path| Self {
+                path: path.to_owned(),
+                source: None,
+            }),
+        }
+    }
+}
 
 /// Which definition a bookmark run applies to both of a bookmark's revisions.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -38,10 +62,18 @@ impl Runner {
         Ok(ids.into_iter().collect())
     }
 
-    /// Extracts every selected projection at one revision, retaining failures.
+    /// Extracts every selected projection at one revision, retaining failures,
+    /// and enforces each one's rules: the batch document.
     pub fn show_all(&self, reference: &str, selected: &[String]) -> Result<Value> {
+        Ok(self.show_all_with_rules(reference, selected)?.0)
+    }
+
+    /// [`Runner::show_all`], and the rules file each projection that has one
+    /// has, by ID (for its SARIF).
+    pub fn show_all_with_rules(&self, reference: &str, selected: &[String]) -> Result<(Value, BTreeMap<String, FoundRules>)> {
         let revision = self.capture(reference)?;
         let mut results = Vec::new();
+        let mut rules = BTreeMap::new();
         for id in self.batch_ids(&[&revision], selected)? {
             self.check_cancelled()?;
             let definition = self.definition(&revision, &id).ok();
@@ -50,20 +82,34 @@ impl Runner {
                 let extraction = self.show_from(&copy, &copy, &id)?;
                 let mut item = json!({"id":id,"status":"extracted","extraction":extraction});
                 // The projection step enforces the rules read from the same revision.
-                match self.rules_source_in(&revision, &id).and_then(|source| {
+                let read = self.rules_source_in(&revision, &id);
+                if let Some(found) = FoundRules::of(&read) {
+                    rules.insert(id.clone(), found);
+                }
+                let verified = read.and_then(|source| {
                     source
                         .map(|source| super::verify(&id, &source, &item["extraction"], super::Verify::default()))
                         .transpose()
-                }) {
-                    Ok(Some(verification)) => item["verification"] = verification,
+                });
+                match verified {
+                    Ok(Some(mut verification)) => {
+                        self.locate_in(&revision, &item["extraction"], &mut verification);
+                        item["verification"] = verification;
+                    }
                     Ok(None) => {}
                     Err(error) => item["verificationDiagnostics"] = json!([diagnostic(&error)]),
                 }
                 Ok(item)
             })();
+            // A projection that wasn't extracted still has rules that weren't enforced.
+            if result.is_err()
+                && let Some(found) = FoundRules::of(&self.rules_source_in(&revision, &id))
+            {
+                rules.insert(id.clone(), found);
+            }
             results.push(self.batch_result(&id, definition.as_ref(), result)?);
         }
-        Ok(batch_document("show", results))
+        Ok((batch_document("show", results), rules))
     }
 
     /// Compares every projection either revision defines, retaining failures.

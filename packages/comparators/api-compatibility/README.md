@@ -79,12 +79,13 @@ changes), a status per declaration and a **Breaking only** filter.
 
 [`api-compatibility.comparator.test.yaml`](api-compatibility.comparator.test.yaml)
 states each ecosystem's verdicts on the API renderer's fixtures. In a repository
-that copies the comparator file to change it, copy the tests beside it (with
+that copies the comparator file to change it, as `comparator.yaml` in the
+projection's folder, copy the tests beside it as `comparator.test.yaml` (with
 their fixtures and [`snapshots`](snapshots)) and run them with
 `projections check -p <id> --no-render`; here, the CLI's tests run them:
 
 ```sh
-cargo test -p projections-cli --test comparator_tests   # every *.comparator.test.yaml in the repository
+cargo test -p projections-cli --test comparator_tests   # every comparator test file in the repository
 cargo test --release -p projections-comparator-rules --test api
 ```
 

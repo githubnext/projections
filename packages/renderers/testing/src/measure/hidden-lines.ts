@@ -1,11 +1,7 @@
 // Lines drawn along one another in different colors: the one painted under is hidden (probe call `lines`).
 import type {HiddenLine} from '../types.js'
 import {canvasContext, describe, effectiveOpacity} from './paint.js'
-
-/** Colors further apart than this (in any 8-bit channel) tell two lines apart: a change hue and the neutral edge, say. */
-const apart = 48
-/** A shared stretch longer than this (CSS px) hides one: shorter is where two lines meet or cross. */
-const longest = 12
+import {lineColorsApart, hiddenLineLongest} from '../constants.js'
 
 /** A color as 8-bit RGB, composited with its alpha over nothing. */
 function rgb(color: string): [number, number, number, number] | undefined {
@@ -79,7 +75,7 @@ export function hiddenLines(root: Element = document.body): HiddenLine[] {
     for (const b of lines.slice(index + 1)) {
       if (
         a.element === b.element ||
-        Math.max(...a.color.slice(0, 3).map((value, channel) => Math.abs(value - (b.color[channel] ?? 0)))) <= apart
+        Math.max(...a.color.slice(0, 3).map((value, channel) => Math.abs(value - (b.color[channel] ?? 0)))) <= lineColorsApart
       ) {
         continue
       }
@@ -96,7 +92,7 @@ export function hiddenLines(root: Element = document.body): HiddenLine[] {
         }
       }
       // Samples are a CSS px apart.
-      if (best > longest) {
+      if (best > hiddenLineLongest) {
         const from = b.points[end - best + 1] ?? {x: 0, y: 0},
           to = b.points[end] ?? from
         found.push({

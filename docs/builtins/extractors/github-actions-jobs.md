@@ -98,7 +98,10 @@ expression, or a dependency cycle (which the error prints out, such as
   tests.
 - **Job configuration changes**, such as a new runner, a higher timeout, an
   updated action version, or a matrix that gains or loses values, mark the job
-  as modified.
+  as modified. A job's steps list each action once per ref, with how many steps
+  use it; when `projections explore --sweep` ranks projections, a bump that only
+  moves refs, even one that brings an action used at two refs to one, counts as
+  [version-only](../../contracts/definitions.md).
 - **Trigger changes**, such as a new event or branch filter, mark the trigger as
   modified.
 

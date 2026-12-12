@@ -1,0 +1,67 @@
+/*
+ * The renderer's own details of the selection (RendererDetailSections): passages, lists of lines with each changed
+ * line's sign and hue, and named values, in the change vocabulary of the renderer kit's marks.
+ */
+.phv-detail-lines,
+.phv-detail-fields {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.phv-detail-line {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.phv-detail-sign {
+  flex: none;
+  width: 8px;
+  color: var(--phv-muted);
+  text-align: center;
+}
+.phv-detail-line-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.phv-detail-line[data-change] .phv-detail-sign {
+  color: var(--phv-change);
+}
+.phv-detail-line:is([data-change='added'], [data-change='removed']) .phv-detail-line-text {
+  color: var(--phv-change);
+}
+.phv-detail-line[data-change='removed'] .phv-detail-line-text {
+  text-decoration: line-through;
+}
+.phv-detail-field {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.phv-detail-field dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.phv-detail-passage {
+  overflow-wrap: anywhere;
+}
+.phv-detail-diff del {
+  background: var(--phv-removed-muted);
+}
+.phv-detail-diff ins {
+  background: var(--phv-added-muted);
+  text-decoration: none;
+}
+.phv-value[data-font='text'],
+.phv-value-change[data-font='text'] .phv-value-pill {
+  font-family: inherit;
+}
+.phv-all-fields > summary {
+  cursor: default;
+}
+.phv-all-fields > summary + * {
+  margin-top: 4px;
+}

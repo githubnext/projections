@@ -110,6 +110,11 @@ export const diffChecks: Pick<Checks, 'diff-changes' | 'diff-neutral' | 'diff-cl
       await driver.measure('settle')
       const where = width !== undefined && width !== 0 ? `At ${width}px, ` : ''
       for (const clipped of await driver.measure<string[]>('clipping')) failures.push(`${where}${clipped}.`)
+      // At full width a picture shows everything without scrolling: nothing pinned at a scroll box's edge covers it. A
+      // phone's narrow frame may scroll sideways, as a wide table does, by design.
+      if (width === undefined || width === 0) {
+        for (const covered of await driver.measure<string[]>('covered')) failures.push(`${covered}.`)
+      }
     }
     return failures.slice(0, limit)
   },

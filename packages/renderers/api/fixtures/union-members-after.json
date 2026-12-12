@@ -1,0 +1,60 @@
+{
+  "protocolVersion": 0,
+  "schema": "api/v0",
+  "metadata": {
+    "specification": "OpenAPI",
+    "specificationVersion": "3.0.3",
+    "title": "Cabling",
+    "version": "1.0.0"
+  },
+  "entities": [
+    {
+      "id": "schema:Harness",
+      "kind": "schema",
+      "label": "Harness",
+      "data": {
+        "signature": "object"
+      }
+    },
+    {
+      "id": "schema:Harness profile",
+      "kind": "property",
+      "label": "profile",
+      "data": {
+        "signature": "profile?: { label?: \"1C1P\" | \"1C2P\" | \"1C4P\" | \"1C6P\" | \"1C8P\" | \"1C12P\" | \"1C16P\" | \"2C1P trunk\" | \"2C2P trunk\" | \"2C4P trunk\" | \"2C4P trunk (shuffle)\" | \"2C6P trunk\" | \"2C8P trunk\" | \"2C12P trunk\" | \"3C8P trunk\" | \"3C12P trunk\" | \"4C1P trunk\" | \"4C2P trunk\" | \"4C4P trunk\" | \"4C4P trunk (shuffle)\" | \"4C6P trunk\" | \"4C8P trunk\" | \"4C12P trunk\" | \"8C1P trunk\" | \"8C4P trunk\" | \"12C1P trunk\" | \"24C1P trunk\" | \"1C2P:2C1P breakout\" | \"1C4P:4C1P breakout\" | \"1C6P:6C1P breakout\" | \"1C8P:8C1P breakout\" | \"2C4P:8C1P breakout (shuffle)\", value?: \"single-1c1p\" | \"single-1c2p\" | \"single-1c4p\" | \"single-1c6p\" | \"single-1c8p\" | \"single-1c12p\" | \"single-1c16p\" | \"trunk-2c1p\" | \"trunk-2c2p\" | \"trunk-2c4p\" | \"trunk-2c4p-shuffle\" | \"trunk-2c6p\" | \"trunk-2c8p\" | \"trunk-2c12p\" | \"trunk-3c8p\" | \"trunk-3c12p\" | \"trunk-4c1p\" | \"trunk-4c2p\" | \"trunk-4c4p\" | \"trunk-4c4p-shuffle\" | \"trunk-4c6p\" | \"trunk-4c8p\" | \"trunk-4c12p\" | \"trunk-8c1p\" | \"trunk-8c4p\" | \"trunk-12c1p\" | \"trunk-24c1p\" | \"breakout-1c2p-2c1p\" | \"breakout-1c4p-4c1p\" | \"breakout-1c6p-6c1p\" | \"breakout-1c8p-8c1p\" | \"breakout-2c4p-8c1p-shuffle\" }"
+      }
+    },
+    {
+      "id": "schema:HarnessRequest",
+      "kind": "schema",
+      "label": "HarnessRequest",
+      "data": {
+        "signature": "object"
+      }
+    },
+    {
+      "id": "schema:HarnessRequest profile",
+      "kind": "property",
+      "label": "profile",
+      "data": {
+        "signature": "profile?: \"single-1c1p\" | \"single-1c2p\" | \"single-1c4p\" | \"single-1c6p\" | \"single-1c8p\" | \"single-1c12p\" | \"single-1c16p\" | \"trunk-2c1p\" | \"trunk-2c2p\" | \"trunk-2c4p\" | \"trunk-2c4p-shuffle\" | \"trunk-2c6p\" | \"trunk-2c8p\" | \"trunk-2c12p\" | \"trunk-3c8p\" | \"trunk-3c12p\" | \"trunk-4c1p\" | \"trunk-4c2p\" | \"trunk-4c4p\" | \"trunk-4c4p-shuffle\" | \"trunk-4c6p\" | \"trunk-4c8p\" | \"trunk-4c12p\" | \"trunk-8c1p\" | \"trunk-8c4p\" | \"trunk-12c1p\" | \"trunk-24c1p\" | \"breakout-1c2p-2c1p\" | \"breakout-1c4p-4c1p\" | \"breakout-1c6p-6c1p\" | \"breakout-1c8p-8c1p\" | \"breakout-2c4p-8c1p-shuffle\""
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "contains:Harness",
+      "kind": "contains",
+      "from": "schema:Harness",
+      "to": "schema:Harness profile",
+      "data": {}
+    },
+    {
+      "id": "contains:HarnessRequest",
+      "kind": "contains",
+      "from": "schema:HarnessRequest",
+      "to": "schema:HarnessRequest profile",
+      "data": {}
+    }
+  ]
+}

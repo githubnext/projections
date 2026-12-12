@@ -1,13 +1,14 @@
 // The kit's renderer shell: what a renderer component receives (`RendererProps`), the hooks its components reach the
 // shell through, and `mountRenderer`, which connects it to its host.
 
-import type {DomainSchema, Extraction, ExtractionOf} from '@githubnext/projections-schemas'
+import type {DomainSchema, Entity, Extraction, ExtractionOf, Relationship} from '@githubnext/projections-schemas'
 import type {
   AcceptedExtraction,
   RendererAccepts,
   ColorMode,
   ComparisonMode,
   ControlValue,
+  DetailsSection,
   InitPayload,
   RendererCapabilities,
   RendererFocus,
@@ -16,7 +17,7 @@ import type {
   RendererLegend,
   RendererOptions,
 } from '@githubnext/projections-renderer-sdk/protocol'
-import type {SubjectPresence, SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
+import type {EntityChange, SubjectPresence, SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
 import type {SummaryFacts, SummaryNounsOf} from '../../summary.js'
 import type {EmphasisOf} from '../../emphasis.js'
 import type {ComparisonModel} from '../../model.js'
@@ -189,6 +190,28 @@ export interface RendererProps<T extends DomainSchema | readonly RendererAccepts
   requestDocument: (name: string) => Promise<string>
 }
 
+/** What `MountOptions.details` is given besides the selected row. */
+export interface DetailsContext {
+  /** The selection ID the details are for: the row's, or a part's of it (`data-entity-id`). */
+  id: string
+  /** The whole document (`RendererProps.model`). */
+  model: ComparisonModel
+  /** Whether this is a comparison. */
+  comparing: boolean
+  /** The value of every declared control. */
+  controls: Record<string, ControlValue>
+  /** The definition renderer name the host matched. */
+  rendererName: string
+}
+
+/**
+ * A renderer's own details of a selected row (`MountOptions.details`): the sections the host shows in its details of
+ * it instead of its raw `data`, or `undefined` (or none) for the host's own. `row` has the item on each side it has
+ * (`sidesOf`), so a comparison's details say what changed in the kit's one vocabulary (`detailLines`, `detailPassage`,
+ * `detailField`).
+ */
+export type DetailsOf = (row: EntityChange<Entity | Relationship>, context: DetailsContext) => readonly DetailsSection[] | undefined
+
 /** How `mountRenderer` connects a renderer component to its host. */
 export interface MountOptions {
   /** Bundle name, used for `data-renderer` on the root element. */
@@ -229,8 +252,9 @@ export interface MountOptions {
   nounsOf?: SummaryNounsOf
   /**
    * What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that
-   * doesn't have it (`AbsentDomain`): "Workflow not added yet", and of the Changes scope of a comparison without changes
-   * (`NoChanges`): "No workflow changes". Without it, "Not added yet" and "No changes".
+   * doesn't have it (`AbsentDomain`): "Workflow not added yet". Without it, "Not added yet". The Changes scope of a
+   * comparison without changes (`NoChanges`) doesn't read it: it says what the definition declares
+   * (`presentation.noun`, else its title), as the host and the CLI do.
    */
   subjectNoun?: string
   /**
@@ -246,12 +270,26 @@ export interface MountOptions {
    */
   facts?: SummaryFacts
   /**
+   * The renderer's own details of the selected item (`DetailsOf`), for the host's details card and docked details: the
+   * prose, lists and values the picture keeps out of the overview (a rule's full clauses, a prompt, a grader's setting),
+   * in the renderer's words and with their changes, instead of the item's raw `data`. The shell sends them for the
+   * selection whenever it, the document or the controls change (`RendererClient.details`); a part's selection is
+   * described by the row it belongs to. Hosts draw them in their own design system; one before it ignores them.
+   */
+  details?: DetailsOf
+  /**
    * How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds
    * what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the
    * shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every
-   * item. The kit adds, as context, each changed entity's owner (the one entity every relationship into it comes from,
+   * item. The kit adds, as context, each changed entity's owner when nothing else shown relates to it (the one entity
+   * every relationship into it comes from, whatever relationships leave it: a changed event's publisher; and
    * whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no
-   * change floats without the item it belongs to. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a
+   * change floats without the item it belongs to, and keeps the connection rule (`connectingContext`): a card it draws
+   * keeps a line whenever All draws one, through its unchanged neighbours, one step out (an endpoint whose style changed
+   * keeps `IRepository → CatalogItem`). With `groups`, a canvas that draws group cards (the graph canvas) gets the
+   * neighbours nothing else needs as one card per card, direction and relationship kind (`NeighbourGroup`: `3 unchanged
+   * packages`), which `scope.expand` opens; without it, every neighbour is drawn. A subset renderer that needs more to
+   * place a change than its relationships' endpoints, owners and containers (a
    * package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given
    * every item, the changes in scope and its renderer name; they show as context. The kit tells the host what it adds
    * (`RendererClient.scope`), so the host doesn't count it among what the Changes scope hides. Passing it declares the
@@ -264,6 +302,7 @@ export interface MountOptions {
         layout: 'subset'
         parts?: ScopedParts
         context?: (all: ComparisonModel, changes: ReadonlySet<string>, renderer: string) => Iterable<string>
+        groups?: boolean
       }
   /**
    * Hover, anchors, scroll mirroring, the host's filter and annotation badges through `connectInteractions` over

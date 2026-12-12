@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -6,6 +7,7 @@ import test from 'node:test'
 import {changelogProblems, parseFragment, readFragments} from '../src/lib/changelog.ts'
 import {assembleChangelog, releaseFragments, renderSection} from '../src/lib/changelog-notes.ts'
 import {changelogReport} from '../src/commands/changelog.ts'
+import {checkReport} from '../src/commands/work/check.ts'
 import {distAllowance, notesLengthProblems, releaseBodyLimit, versionNotes} from '../src/lib/release-notes.ts'
 
 const fragment = (section: string, ...lines: string[]) => `---\nsection: ${section}\n---\n\n${lines.join('\n')}\n`
@@ -273,4 +275,62 @@ test("a code fence that never closes doesn't carry a version's notes into older 
   const paired = ['## v0.3.2', '- x', '```', '## v0.3.1', '- Old.', '```sh', 'y', '```'].join('\n')
   assert.equal(versionNotes(paired, '0.3.2')?.notes, '- x\n```')
   assert.equal(versionNotes(paired, '0.3.1')?.notes, '- Old.\n```sh\ny\n```')
+})
+
+const setVersion = (root: string, version: string) =>
+  writeFileSync(join(root, 'Cargo.toml'), `[workspace]\nmembers = []\n\n[workspace.package]\nversion = "${version}"\n`)
+
+/** A Git repository at release version `version` whose first commit has `fragments`; returns it and that commit. */
+function releaseRepository(version: string, fragments: Record<string, string>): {root: string; base: string} {
+  const root = repository(fragments)
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=Tools', '-c', 'user.email=tools@example.com', '-c', 'commit.gpgsign=false', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+    }).trim()
+  setVersion(root, version)
+  git('init', '--quiet')
+  git('add', '.')
+  git('commit', '--quiet', '-m', 'Base')
+  return {root, base: git('rev-parse', 'HEAD')}
+}
+
+const releaseGate = async (root: string, base: string) =>
+  (await checkReport(root, {only: ['release-fragments'], since: base})).gates.find(gate => gate.gate === 'release-fragments')
+
+test('a release that folded every fragment passes the release-fragments gate', async t => {
+  const {root, base} = releaseRepository('0.3.1', {'7.md': fragment('fixes', '- **Fix** (#7).')})
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  setVersion(root, '0.3.2')
+  releaseFragments(root, '0.3.2')
+  assert.equal((await releaseGate(root, base))?.status, 'pass')
+})
+
+test('a release with a fragment merged after its bump fails, naming the fragment and the bump to rerun', async t => {
+  const {root, base} = releaseRepository('0.3.1', {'7.md': fragment('fixes', '- **Fix** (#7).')})
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  setVersion(root, '0.3.2')
+  releaseFragments(root, '0.3.2')
+  writeFileSync(join(root, 'changelog.d/8.md'), fragment('fixes', '- **Late fix** (#8).'))
+  writeFileSync(join(root, 'changelog.d/late-kit.md'), fragment('kit', '- **Late kit** (#9).'))
+  const report = await checkReport(root, {only: ['release-fragments'], since: base})
+  assert.equal(report.status, 'fail')
+  const problems = report.failures[0]?.problems ?? []
+  assert.deepEqual(
+    problems.map(problem => problem.file),
+    ['changelog.d/8.md', 'changelog.d/late-kit.md'],
+  )
+  assert.match(
+    problems[0]?.message ?? '',
+    /releases 0\.3\.2 \(from 0\.3\.1\).*npm run tools -- version 0\.3\.2 again on the release branch/u,
+  )
+})
+
+test('a change that keeps the release version passes the release-fragments gate with its fragments', async t => {
+  const {root, base} = releaseRepository('0.3.1', {'7.md': fragment('fixes', '- **Fix** (#7).')})
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  writeFileSync(join(root, 'changelog.d/8.md'), fragment('fixes', '- **Another fix** (#8).'))
+  const gate = await releaseGate(root, base)
+  assert.equal(gate?.status, 'skip')
+  assert.equal(gate.note, 'not a release: the release version is unchanged')
 })

@@ -126,39 +126,50 @@ pub(super) fn output_advice(definition: &Value, error: anyhow::Error) -> anyhow:
     }
 }
 
-/// The extraction the extractor wrote, decoded by the Engine, within the
-/// definition's entity limit; an extraction over it says which setting to raise.
-pub(super) fn decode(definition: &Value, stdout: String) -> Result<Value> {
-    let mut response = projections_engine::handle(&serde_json::to_vec(&json!({
-        "version": projections_engine::ABI_VERSION, "operation": "decode", "json": stdout,
-    }))?);
-    if response["ok"] != true {
-        let entities = response["diagnostics"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|diagnostic| diagnostic["code"] == "entity-limit" && diagnostic["path"] == "/entities");
-        // "Collection has N items, more than the M allowed"
-        let count = entities.and_then(|diagnostic| {
-            diagnostic["message"]
-                .as_str()?
-                .strip_prefix("Collection has ")?
-                .split(' ')
-                .next()?
-                .parse()
-                .ok()
-        });
-        if let Some(message) = count.and_then(|count| entities_error(definition, count)) {
-            bail!(message);
-        }
-        bail!("Engine rejected input: {}", response["diagnostics"]);
+/// A warning an extractor reported, as a limitation of its extraction.
+pub(super) fn warned(warning: &projections_extractor_sdk::Diagnostic) -> String {
+    format!("The extractor warned: {warning}")
+}
+
+/// `warnings` among an extraction document's limitations.
+pub(super) fn record_warnings(document: &mut Value, warnings: &[projections_extractor_sdk::Diagnostic]) {
+    if let Some(limitations) = document["provenance"]["limitations"].as_array_mut() {
+        limitations.extend(warnings.iter().map(|warning| json!(warned(warning))));
     }
-    let extraction = response["result"].take();
+}
+
+/// The extraction the extractor wrote, read by the Engine ([`super::extractor_output`]) with its warnings, within the
+/// definition's entity limit; an extraction over it says which setting to raise.
+pub(super) fn decode(definition: &Value, stdout: &str) -> Result<(Value, Vec<projections_extractor_sdk::Diagnostic>)> {
+    let (extraction, warnings) = super::extractor_output::read(stdout).map_err(|error| entities_advice(definition, error))?;
     let count = extraction["entities"].as_array().map_or(0, Vec::len) as u64;
     if let Some(message) = entities_error(definition, count) {
         bail!(message);
     }
-    Ok(extraction)
+    Ok((extraction, warnings))
+}
+
+/// An extraction the Engine rejected for having more entities than it allows, as the setting that raises the limit;
+/// any other rejection as it is.
+fn entities_advice(definition: &Value, error: anyhow::Error) -> anyhow::Error {
+    let diagnostics = crate::diagnostics::engine_diagnostics(&error).unwrap_or_default();
+    let entities = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic["code"] == "entity-limit" && diagnostic["path"] == "/entities");
+    // "Collection has N items, more than the M allowed"
+    let count = entities.and_then(|diagnostic| {
+        diagnostic["message"]
+            .as_str()?
+            .strip_prefix("Collection has ")?
+            .split(' ')
+            .next()?
+            .parse()
+            .ok()
+    });
+    match count.and_then(|count| entities_error(definition, count)) {
+        Some(message) => anyhow::anyhow!(message),
+        None => error,
+    }
 }
 
 /// A new log for an extraction of `definition`'s stderr, in this runner's

@@ -1,0 +1,1694 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "module",
+          "term": "module",
+          "visibility": "public"
+        },
+        "signature": "module ledgerkit"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 1
+          },
+          "source": "src/ledgerkit/__init__.py"
+        }
+      ],
+      "id": "python:ledgerkit",
+      "kind": "module",
+      "label": "ledgerkit"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "alias",
+          "native": {
+            "paths": [
+              "ledgerkit.Amount",
+              "ledgerkit.entries.Amount"
+            ]
+          },
+          "term": "type alias",
+          "type": {
+            "text": "int"
+          },
+          "visibility": "public"
+        },
+        "signature": "Amount: t.TypeAlias = int"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 11
+          },
+          "source": "src/ledgerkit/entries.py"
+        }
+      ],
+      "id": "python:ledgerkit.Amount",
+      "kind": "type",
+      "label": "Amount"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "constant",
+          "readonly": true,
+          "term": "constant",
+          "type": {
+            "text": "str"
+          },
+          "value": "'USD'",
+          "visibility": "public"
+        },
+        "signature": "DEFAULT_CURRENCY: str = 'USD'"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 13
+          },
+          "source": "src/ledgerkit/__init__.py"
+        }
+      ],
+      "id": "python:ledgerkit.DEFAULT_CURRENCY",
+      "kind": "constant",
+      "label": "DEFAULT_CURRENCY"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "decorators",
+            "value": "@dataclass(frozen=True)"
+          }
+        ],
+        "contract": {
+          "attributes": [
+            "@dataclass(frozen=True)"
+          ],
+          "declaration": "class",
+          "native": {
+            "paths": [
+              "ledgerkit.Entry",
+              "ledgerkit.entries.Entry"
+            ]
+          },
+          "term": "class",
+          "visibility": "public"
+        },
+        "signature": "class Entry"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 21
+          },
+          "source": "src/ledgerkit/entries.py"
+        }
+      ],
+      "id": "python:ledgerkit.Entry",
+      "kind": "class",
+      "label": "Entry"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "constructor",
+          "native": {
+            "generated": "dataclass",
+            "parameterKinds": [
+              [
+                "positional-or-keyword",
+                "positional-or-keyword",
+                "positional-or-keyword",
+                "positional-or-keyword"
+              ]
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "account",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "str"
+                  },
+                  "variadic": false
+                },
+                {
+                  "name": "amount",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "Amount"
+                  },
+                  "variadic": false
+                },
+                {
+                  "default": "Kind.DEBIT",
+                  "name": "kind",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Kind"
+                  },
+                  "variadic": false
+                },
+                {
+                  "default": "''",
+                  "name": "note",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "str"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "None"
+              }
+            }
+          ],
+          "term": "constructor",
+          "visibility": "public"
+        },
+        "signature": "def __init__(self, account: str, amount: Amount, kind: Kind = Kind.DEBIT, note: str = '') -> None"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 21
+          },
+          "source": "src/ledgerkit/entries.py"
+        }
+      ],
+      "id": "python:ledgerkit.Entry.__init__",
+      "kind": "method",
+      "label": "__init__"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "readonly": true,
+          "term": "attribute",
+          "type": {
+            "text": "str"
+          },
+          "visibility": "public"
+        },
+        "signature": "account: str"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 24
+          },
+          "source": "src/ledgerkit/entries.py"
+        }
+      ],
+      "id": "python:ledgerkit.Entry.account",
+      "kind": "attribute",
+      "label": "account"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "readonly": true,
+          "term": "attribute",
+          "type": {
+            "text": "Amount"
+          },
+          "visibility": "public"
+        },
+        "signature": "amount: Amount"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 25
+          },
+          "source": "src/ledgerkit/entries.py"
+        }
+      ],
+      "id": "python:ledgerkit.Entry.amount",
+      "kind": "attribute",
+      "label": "amount"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "readonly": true,
+          "term": "attribute",
+          "type": {
+            "text": "Kind"
+          },
+          "visibility": "public"
+        },
+        "signature": "kind: Kind = Kind.DEBIT"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 26
+          },
+          "source": "src/ledgerkit/entries.py"
+        }
+      ],
+      "id": "python:ledgerkit.Entry.kind",
+      "kind": "attribute",
+      "label": "kind"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "readonly": true,
+          "term": "attribute",
+          "type": {
+            "text": "str"
+          },
+          "visibility": "public"
+        },
+        "signature": "note: str = ''"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 27
+          },
+          "source": "src/ledgerkit/entries.py"
+        }
+      ],
+      "id": "python:ledgerkit.Entry.note",
+      "kind": "attribute",
+      "label": "note"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "method",
+          "native": {
+            "parameterKinds": [
+              []
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "text": "Entry"
+              }
+            }
+          ],
+          "term": "method",
+          "visibility": "public"
+        },
+        "signature": "def reversed(self) -> Entry"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 30
+          },
+          "source": "src/ledgerkit/entries.py"
+        }
+      ],
+      "id": "python:ledgerkit.Entry.reversed",
+      "kind": "method",
+      "label": "reversed"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "readonly": true,
+          "term": "attribute",
+          "type": {
+            "text": "int"
+          },
+          "visibility": "public"
+        },
+        "signature": "sequence: int = field(default=0, init=False)"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 28
+          },
+          "source": "src/ledgerkit/entries.py"
+        }
+      ],
+      "id": "python:ledgerkit.Entry.sequence",
+      "kind": "attribute",
+      "label": "sequence"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "enum",
+          "native": {
+            "paths": [
+              "ledgerkit.Kind",
+              "ledgerkit.entries.Kind"
+            ]
+          },
+          "supertypes": [
+            {
+              "relation": "extends",
+              "type": "Enum"
+            }
+          ],
+          "term": "enum",
+          "visibility": "public"
+        },
+        "signature": "class Kind(Enum)"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 15
+          },
+          "source": "src/ledgerkit/entries.py"
+        }
+      ],
+      "id": "python:ledgerkit.Kind",
+      "kind": "enum",
+      "label": "Kind"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "variant",
+          "readonly": true,
+          "term": "member",
+          "value": "'credit'",
+          "visibility": "public"
+        },
+        "signature": "CREDIT = 'credit'"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 17
+          },
+          "source": "src/ledgerkit/entries.py"
+        }
+      ],
+      "id": "python:ledgerkit.Kind.CREDIT",
+      "kind": "member",
+      "label": "CREDIT"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "variant",
+          "readonly": true,
+          "term": "member",
+          "value": "'debit'",
+          "visibility": "public"
+        },
+        "signature": "DEBIT = 'debit'"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 16
+          },
+          "source": "src/ledgerkit/entries.py"
+        }
+      ],
+      "id": "python:ledgerkit.Kind.DEBIT",
+      "kind": "member",
+      "label": "DEBIT"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "class",
+          "supertypes": [
+            {
+              "relation": "extends",
+              "type": "_Closable"
+            }
+          ],
+          "term": "class",
+          "visibility": "public"
+        },
+        "signature": "class Ledger(_Closable)"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 21
+          },
+          "source": "src/ledgerkit/_core.py"
+        }
+      ],
+      "id": "python:ledgerkit.Ledger",
+      "kind": "class",
+      "label": "Ledger"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "constructor",
+          "native": {
+            "parameterKinds": [
+              [
+                "positional-or-keyword"
+              ]
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "name",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "str"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "None"
+              }
+            }
+          ],
+          "term": "constructor",
+          "visibility": "public"
+        },
+        "signature": "def __init__(self, name: str) -> None"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 26
+          },
+          "source": "src/ledgerkit/_core.py"
+        }
+      ],
+      "id": "python:ledgerkit.Ledger.__init__",
+      "kind": "method",
+      "label": "__init__"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "method",
+          "native": {
+            "parameterKinds": [
+              []
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "text": "int"
+              }
+            }
+          ],
+          "term": "method",
+          "visibility": "public"
+        },
+        "signature": "def __len__(self) -> int"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 49
+          },
+          "source": "src/ledgerkit/_core.py"
+        }
+      ],
+      "id": "python:ledgerkit.Ledger.__len__",
+      "kind": "method",
+      "label": "__len__"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "access",
+            "value": "read-only"
+          }
+        ],
+        "contract": {
+          "access": {
+            "read": "public"
+          },
+          "declaration": "property",
+          "readonly": true,
+          "term": "property",
+          "type": {
+            "text": "Amount"
+          },
+          "visibility": "public"
+        },
+        "signature": "balance: Amount"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 34
+          },
+          "source": "src/ledgerkit/_core.py"
+        }
+      ],
+      "id": "python:ledgerkit.Ledger.balance",
+      "kind": "property",
+      "label": "balance"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "method",
+          "native": {
+            "inheritedFrom": "ledgerkit._core._Closable",
+            "parameterKinds": [
+              []
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "text": "None"
+              }
+            }
+          ],
+          "term": "method",
+          "visibility": "public"
+        },
+        "signature": "def close(self) -> None"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 13
+          },
+          "source": "src/ledgerkit/_core.py"
+        }
+      ],
+      "id": "python:ledgerkit.Ledger.close",
+      "kind": "method",
+      "label": "close"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "access",
+            "value": "read-only"
+          }
+        ],
+        "contract": {
+          "access": {
+            "read": "public"
+          },
+          "declaration": "property",
+          "native": {
+            "inheritedFrom": "ledgerkit._core._Closable"
+          },
+          "readonly": true,
+          "term": "property",
+          "type": {
+            "text": "bool"
+          },
+          "visibility": "public"
+        },
+        "signature": "closed: bool"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 17
+          },
+          "source": "src/ledgerkit/_core.py"
+        }
+      ],
+      "id": "python:ledgerkit.Ledger.closed",
+      "kind": "property",
+      "label": "closed"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "static": true,
+          "term": "class variable",
+          "type": {
+            "text": "t.ClassVar[str]"
+          },
+          "visibility": "public"
+        },
+        "signature": "currency: t.ClassVar[str] = 'USD'"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 24
+          },
+          "source": "src/ledgerkit/_core.py"
+        }
+      ],
+      "id": "python:ledgerkit.Ledger.currency",
+      "kind": "attribute",
+      "label": "currency"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "decorators",
+            "value": "@classmethod"
+          }
+        ],
+        "contract": {
+          "attributes": [
+            "@classmethod"
+          ],
+          "declaration": "method",
+          "native": {
+            "binding": "classmethod",
+            "parameterKinds": [
+              [
+                "positional-or-keyword"
+              ]
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "rows",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "t.Iterable[t.Tuple[str, int]]"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Ledger"
+              }
+            }
+          ],
+          "static": true,
+          "term": "method",
+          "visibility": "public"
+        },
+        "signature": "def from_rows(cls, rows: t.Iterable[t.Tuple[str, int]]) -> Ledger"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 42
+          },
+          "source": "src/ledgerkit/_core.py"
+        }
+      ],
+      "id": "python:ledgerkit.Ledger.from_rows",
+      "kind": "method",
+      "label": "from_rows"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "access",
+            "value": "read-only"
+          }
+        ],
+        "contract": {
+          "access": {
+            "read": "public"
+          },
+          "declaration": "property",
+          "readonly": true,
+          "term": "property",
+          "type": {
+            "text": "str"
+          },
+          "visibility": "public"
+        },
+        "signature": "label: str"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 38
+          },
+          "source": "src/ledgerkit/_core.py"
+        }
+      ],
+      "id": "python:ledgerkit.Ledger.label",
+      "kind": "property",
+      "label": "label"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "instance attribute",
+          "type": {
+            "text": "str"
+          },
+          "visibility": "public"
+        },
+        "signature": "name: str"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 27
+          },
+          "source": "src/ledgerkit/_core.py"
+        }
+      ],
+      "id": "python:ledgerkit.Ledger.name",
+      "kind": "attribute",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "method",
+          "native": {
+            "parameterKinds": [
+              [
+                "positional-or-keyword"
+              ]
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "entry",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "Entry"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "None"
+              }
+            }
+          ],
+          "term": "method",
+          "visibility": "public"
+        },
+        "signature": "def post(self, entry: Entry) -> None"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 30
+          },
+          "source": "src/ledgerkit/_core.py"
+        }
+      ],
+      "id": "python:ledgerkit.Ledger.post",
+      "kind": "method",
+      "label": "post"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "decorators",
+            "value": "@staticmethod"
+          }
+        ],
+        "contract": {
+          "attributes": [
+            "@staticmethod"
+          ],
+          "declaration": "method",
+          "native": {
+            "binding": "staticmethod",
+            "parameterKinds": [
+              []
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "text": "str"
+              }
+            }
+          ],
+          "static": true,
+          "term": "method",
+          "visibility": "public"
+        },
+        "signature": "def version() -> str"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 46
+          },
+          "source": "src/ledgerkit/_core.py"
+        }
+      ],
+      "id": "python:ledgerkit.Ledger.version",
+      "kind": "method",
+      "label": "version"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "class",
+          "native": {
+            "paths": [
+              "ledgerkit.LedgerError",
+              "ledgerkit.errors.LedgerError"
+            ]
+          },
+          "supertypes": [
+            {
+              "relation": "extends",
+              "type": "Exception"
+            }
+          ],
+          "term": "class",
+          "visibility": "public"
+        },
+        "signature": "class LedgerError(Exception)"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 4
+          },
+          "source": "src/ledgerkit/errors.py"
+        }
+      ],
+      "id": "python:ledgerkit.LedgerError",
+      "kind": "class",
+      "label": "LedgerError"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "constant",
+          "readonly": true,
+          "term": "constant",
+          "value": "5000",
+          "visibility": "public"
+        },
+        "signature": "MAX_ENTRIES = 5000"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 14
+          },
+          "source": "src/ledgerkit/__init__.py"
+        }
+      ],
+      "id": "python:ledgerkit.MAX_ENTRIES",
+      "kind": "constant",
+      "label": "MAX_ENTRIES"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "class",
+          "native": {
+            "paths": [
+              "ledgerkit.UnbalancedError",
+              "ledgerkit.errors.UnbalancedError"
+            ]
+          },
+          "supertypes": [
+            {
+              "relation": "extends",
+              "type": "LedgerError"
+            }
+          ],
+          "term": "class",
+          "visibility": "public"
+        },
+        "signature": "class UnbalancedError(LedgerError)"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 8
+          },
+          "source": "src/ledgerkit/errors.py"
+        }
+      ],
+      "id": "python:ledgerkit.UnbalancedError",
+      "kind": "class",
+      "label": "UnbalancedError"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "constructor",
+          "native": {
+            "parameterKinds": [
+              [
+                "positional-or-keyword"
+              ]
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "difference",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "int"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "None"
+              }
+            }
+          ],
+          "term": "constructor",
+          "visibility": "public"
+        },
+        "signature": "def __init__(self, difference: int) -> None"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 9
+          },
+          "source": "src/ledgerkit/errors.py"
+        }
+      ],
+      "id": "python:ledgerkit.UnbalancedError.__init__",
+      "kind": "method",
+      "label": "__init__"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "instance attribute",
+          "type": {
+            "text": "int"
+          },
+          "visibility": "public"
+        },
+        "signature": "difference: int"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 11
+          },
+          "source": "src/ledgerkit/errors.py"
+        }
+      ],
+      "id": "python:ledgerkit.UnbalancedError.difference",
+      "kind": "attribute",
+      "label": "difference"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "module",
+          "term": "module",
+          "visibility": "public"
+        },
+        "signature": "module ledgerkit.entries"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 1
+          },
+          "source": "src/ledgerkit/entries.py"
+        }
+      ],
+      "id": "python:ledgerkit.entries",
+      "kind": "module",
+      "label": "ledgerkit.entries"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "term": "NewType",
+          "underlying": "str",
+          "visibility": "public"
+        },
+        "signature": "EntryId = t.NewType('EntryId', str)"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 12
+          },
+          "source": "src/ledgerkit/entries.py"
+        }
+      ],
+      "id": "python:ledgerkit.entries.EntryId",
+      "kind": "type",
+      "label": "EntryId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "module",
+          "term": "module",
+          "visibility": "public"
+        },
+        "signature": "module ledgerkit.errors"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 1
+          },
+          "source": "src/ledgerkit/errors.py"
+        }
+      ],
+      "id": "python:ledgerkit.errors",
+      "kind": "module",
+      "label": "ledgerkit.errors"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "module",
+          "term": "module",
+          "visibility": "public"
+        },
+        "signature": "module ledgerkit.formats"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 1
+          },
+          "source": "src/ledgerkit/formats/__init__.py"
+        }
+      ],
+      "id": "python:ledgerkit.formats",
+      "kind": "module",
+      "label": "ledgerkit.formats"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "module",
+          "term": "module",
+          "visibility": "public"
+        },
+        "signature": "module ledgerkit.formats.csv"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 1
+          },
+          "source": "src/ledgerkit/formats/csv.py"
+        }
+      ],
+      "id": "python:ledgerkit.formats.csv",
+      "kind": "module",
+      "label": "ledgerkit.formats.csv"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "function",
+          "native": {
+            "parameterKinds": [
+              [
+                "positional-or-keyword",
+                "keyword-only",
+                "keyword-only"
+              ]
+            ],
+            "paths": [
+              "ledgerkit.formats.to_csv",
+              "ledgerkit.formats.csv.to_csv"
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "ledger",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "Ledger"
+                  },
+                  "variadic": false
+                },
+                {
+                  "default": "','",
+                  "name": "delimiter",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "str"
+                  },
+                  "variadic": false
+                },
+                {
+                  "default": "True",
+                  "name": "header",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "bool"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "str"
+              }
+            }
+          ],
+          "term": "function",
+          "visibility": "public"
+        },
+        "signature": "def to_csv(ledger: Ledger, *, delimiter: str = ',', header: bool = True) -> str"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 9
+          },
+          "source": "src/ledgerkit/formats/csv.py"
+        }
+      ],
+      "id": "python:ledgerkit.formats.to_csv",
+      "kind": "function",
+      "label": "to_csv"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "function",
+          "native": {
+            "parameterKinds": [
+              [
+                "positional-or-keyword",
+                "positional-or-keyword"
+              ]
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "first",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "Ledger"
+                  },
+                  "variadic": false
+                },
+                {
+                  "name": "second",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "Ledger"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Ledger"
+              }
+            }
+          ],
+          "term": "function",
+          "visibility": "public"
+        },
+        "signature": "def merge(first: Ledger, second: Ledger) -> Ledger"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 61
+          },
+          "source": "src/ledgerkit/_core.py"
+        }
+      ],
+      "id": "python:ledgerkit.merge",
+      "kind": "function",
+      "label": "merge"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "function",
+          "native": {
+            "parameterKinds": [
+              [
+                "positional-or-keyword",
+                "positional-or-keyword"
+              ]
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "path",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "str"
+                  },
+                  "variadic": false
+                },
+                {
+                  "default": "'r'",
+                  "name": "mode",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "str"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Ledger"
+              }
+            }
+          ],
+          "term": "function",
+          "visibility": "public"
+        },
+        "signature": "def open_ledger(path: str, mode: str = 'r') -> Ledger"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 56
+          },
+          "source": "src/ledgerkit/_core.py"
+        }
+      ],
+      "id": "python:ledgerkit.open_ledger",
+      "kind": "function",
+      "label": "open_ledger"
+    }
+  ],
+  "metadata": {
+    "analysis": "Python source parsed with ast, never imported: __all__, else names not starting with _, of public modules",
+    "ecosystem": "python",
+    "packages": [
+      {
+        "foundBy": "project.name",
+        "name": "ledgerkit",
+        "path": "src/ledgerkit"
+      }
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit",
+      "id": "contains:python:ledgerkit->python:ledgerkit.Amount",
+      "kind": "contains",
+      "to": "python:ledgerkit.Amount"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit",
+      "id": "contains:python:ledgerkit->python:ledgerkit.DEFAULT_CURRENCY",
+      "kind": "contains",
+      "to": "python:ledgerkit.DEFAULT_CURRENCY"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit",
+      "id": "contains:python:ledgerkit->python:ledgerkit.Entry",
+      "kind": "contains",
+      "to": "python:ledgerkit.Entry"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit",
+      "id": "contains:python:ledgerkit->python:ledgerkit.Kind",
+      "kind": "contains",
+      "to": "python:ledgerkit.Kind"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit",
+      "id": "contains:python:ledgerkit->python:ledgerkit.Ledger",
+      "kind": "contains",
+      "to": "python:ledgerkit.Ledger"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit",
+      "id": "contains:python:ledgerkit->python:ledgerkit.LedgerError",
+      "kind": "contains",
+      "to": "python:ledgerkit.LedgerError"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit",
+      "id": "contains:python:ledgerkit->python:ledgerkit.MAX_ENTRIES",
+      "kind": "contains",
+      "to": "python:ledgerkit.MAX_ENTRIES"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit",
+      "id": "contains:python:ledgerkit->python:ledgerkit.UnbalancedError",
+      "kind": "contains",
+      "to": "python:ledgerkit.UnbalancedError"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit",
+      "id": "contains:python:ledgerkit->python:ledgerkit.merge",
+      "kind": "contains",
+      "to": "python:ledgerkit.merge"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit",
+      "id": "contains:python:ledgerkit->python:ledgerkit.open_ledger",
+      "kind": "contains",
+      "to": "python:ledgerkit.open_ledger"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.Entry",
+      "id": "contains:python:ledgerkit.Entry->python:ledgerkit.Entry.__init__",
+      "kind": "contains",
+      "to": "python:ledgerkit.Entry.__init__"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.Entry",
+      "id": "contains:python:ledgerkit.Entry->python:ledgerkit.Entry.account",
+      "kind": "contains",
+      "to": "python:ledgerkit.Entry.account"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.Entry",
+      "id": "contains:python:ledgerkit.Entry->python:ledgerkit.Entry.amount",
+      "kind": "contains",
+      "to": "python:ledgerkit.Entry.amount"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.Entry",
+      "id": "contains:python:ledgerkit.Entry->python:ledgerkit.Entry.kind",
+      "kind": "contains",
+      "to": "python:ledgerkit.Entry.kind"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.Entry",
+      "id": "contains:python:ledgerkit.Entry->python:ledgerkit.Entry.note",
+      "kind": "contains",
+      "to": "python:ledgerkit.Entry.note"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.Entry",
+      "id": "contains:python:ledgerkit.Entry->python:ledgerkit.Entry.reversed",
+      "kind": "contains",
+      "to": "python:ledgerkit.Entry.reversed"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.Entry",
+      "id": "contains:python:ledgerkit.Entry->python:ledgerkit.Entry.sequence",
+      "kind": "contains",
+      "to": "python:ledgerkit.Entry.sequence"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.Kind",
+      "id": "contains:python:ledgerkit.Kind->python:ledgerkit.Kind.CREDIT",
+      "kind": "contains",
+      "to": "python:ledgerkit.Kind.CREDIT"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.Kind",
+      "id": "contains:python:ledgerkit.Kind->python:ledgerkit.Kind.DEBIT",
+      "kind": "contains",
+      "to": "python:ledgerkit.Kind.DEBIT"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.Ledger",
+      "id": "contains:python:ledgerkit.Ledger->python:ledgerkit.Ledger.__init__",
+      "kind": "contains",
+      "to": "python:ledgerkit.Ledger.__init__"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.Ledger",
+      "id": "contains:python:ledgerkit.Ledger->python:ledgerkit.Ledger.__len__",
+      "kind": "contains",
+      "to": "python:ledgerkit.Ledger.__len__"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.Ledger",
+      "id": "contains:python:ledgerkit.Ledger->python:ledgerkit.Ledger.balance",
+      "kind": "contains",
+      "to": "python:ledgerkit.Ledger.balance"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.Ledger",
+      "id": "contains:python:ledgerkit.Ledger->python:ledgerkit.Ledger.close",
+      "kind": "contains",
+      "to": "python:ledgerkit.Ledger.close"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.Ledger",
+      "id": "contains:python:ledgerkit.Ledger->python:ledgerkit.Ledger.closed",
+      "kind": "contains",
+      "to": "python:ledgerkit.Ledger.closed"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.Ledger",
+      "id": "contains:python:ledgerkit.Ledger->python:ledgerkit.Ledger.currency",
+      "kind": "contains",
+      "to": "python:ledgerkit.Ledger.currency"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.Ledger",
+      "id": "contains:python:ledgerkit.Ledger->python:ledgerkit.Ledger.from_rows",
+      "kind": "contains",
+      "to": "python:ledgerkit.Ledger.from_rows"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.Ledger",
+      "id": "contains:python:ledgerkit.Ledger->python:ledgerkit.Ledger.label",
+      "kind": "contains",
+      "to": "python:ledgerkit.Ledger.label"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.Ledger",
+      "id": "contains:python:ledgerkit.Ledger->python:ledgerkit.Ledger.name",
+      "kind": "contains",
+      "to": "python:ledgerkit.Ledger.name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.Ledger",
+      "id": "contains:python:ledgerkit.Ledger->python:ledgerkit.Ledger.post",
+      "kind": "contains",
+      "to": "python:ledgerkit.Ledger.post"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.Ledger",
+      "id": "contains:python:ledgerkit.Ledger->python:ledgerkit.Ledger.version",
+      "kind": "contains",
+      "to": "python:ledgerkit.Ledger.version"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.UnbalancedError",
+      "id": "contains:python:ledgerkit.UnbalancedError->python:ledgerkit.UnbalancedError.__init__",
+      "kind": "contains",
+      "to": "python:ledgerkit.UnbalancedError.__init__"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.UnbalancedError",
+      "id": "contains:python:ledgerkit.UnbalancedError->python:ledgerkit.UnbalancedError.difference",
+      "kind": "contains",
+      "to": "python:ledgerkit.UnbalancedError.difference"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.entries",
+      "id": "contains:python:ledgerkit.entries->python:ledgerkit.entries.EntryId",
+      "kind": "contains",
+      "to": "python:ledgerkit.entries.EntryId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "python:ledgerkit.formats",
+      "id": "contains:python:ledgerkit.formats->python:ledgerkit.formats.to_csv",
+      "kind": "contains",
+      "to": "python:ledgerkit.formats.to_csv"
+    }
+  ],
+  "schema": "api/v0"
+}

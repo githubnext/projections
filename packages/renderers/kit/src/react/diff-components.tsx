@@ -3,17 +3,19 @@ import {changedValue, identifier as identifierAttributes} from '@githubnext/proj
 import {statusLabels, type ChangeClassification, type Pane} from '../emphasis.js'
 import {formatValue, listMembers, type ListMembers} from '../diff/lines.js'
 import {cutChange} from '../cut.js'
-import {cutBoth, MemberChange, scalarList, type Scalar} from './value-change-parts.js'
+import {presenceStatus} from '../policy/presence.js'
+import {cutBoth, excerptMark, MemberChange, scalarList, type Cut, type Scalar} from './value-change-parts.js'
 import {breakable} from './breakable.js'
+import {CodeValue} from './code-value.js'
 import {Chip} from './chip.js'
 import {Chips} from './chips.js'
 import {useHeldPane} from './shell/frame.js'
+import {changePaint} from './value-mark.js'
 import type {TextFont} from './type.js'
+import {valueChangeLimit} from '../constants.js'
+export {valueChangeLimit} from '../constants.js'
 
 const present = (value: ReactNode) => value !== undefined && value !== null && value !== false
-
-/** Most characters a changed value shows by default (`ValueChange` `limit`); longer ones end in an ellipsis. */
-export const valueChangeLimit = 48
 
 /**
  * A value change as a held pane shows it: only its side's value, in its change's hue (modified when both sides have
@@ -22,7 +24,7 @@ export const valueChangeLimit = 48
 function paneValue(before: ReactNode, after: ReactNode, pane: Pane): {value: ReactNode; change: ChangeClassification} | undefined {
   const value = pane === 'before' ? before : after
   if (!present(value)) return undefined
-  return {value, change: present(before) && present(after) ? 'modified' : pane === 'before' ? 'removed' : 'added'}
+  return {value, change: presenceStatus(present(before), present(after), true)}
 }
 
 /**
@@ -84,43 +86,53 @@ export function ValueChange({
   // Lists read as their members, comma-separated; as JSON where that would read the same for different members (`1`, `'1'`).
   const listed = (value: readonly Scalar[]) => value.map(item => formatValue(item)).join(', ')
   const ambiguous = lists && listed(before) === listed(after) && JSON.stringify(before) !== JSON.stringify(after)
-  const asRead = (value: ReactNode | readonly Scalar[]): ReactNode =>
-    scalarList(value) ? (ambiguous ? JSON.stringify(value) : listed(value)) : value
+  const asRead = (value: ReactNode | readonly Scalar[]): ReactNode => {
+    if (!scalarList(value)) return value
+    return ambiguous ? JSON.stringify(value) : listed(value)
+  }
   const [was, now] = cutBoth(asRead(before), asRead(after), limit)
   const has = present
   const label = isCode ? identifierAttributes : {}
   if (pane && variant === 'pills') {
     const shown = paneValue(was.shown, now.shown, pane)
     if (!shown) return null
+    const whole = pane === 'before' ? was.whole : now.whole
     return (
       <span className={`pk-value-change${className ? ` ${className}` : ''}`} data-layout={layout}>
-        <span className="pk-change-pill" data-change={shown.change} title={pane === 'before' ? was.whole : now.whole}>
+        <span className="pk-change-pill" data-change={shown.change} title={whole} {...excerptMark(pane === 'before' ? was : now)}>
           <span className="sr-only">{statusLabels[shown.change]}: </span>
           <span className="pk-label" {...label}>
-            {breakable(shown.value)}
+            {breakable(shown.value, {title: whole})}
           </span>
         </span>
       </span>
     )
   }
   if (variant === 'text') {
-    const text = (value: ReactNode, whole: string | undefined) =>
-      has(value) ? (
-        <span {...label} title={whole}>
-          {breakable(value)}
+    // Each side as text: code whole (`CodeValue`) or words, with its whole value as its title where it is cut.
+    const text = (side: Cut) => {
+      const {shown, whole, excerpt} = side
+      if (!has(shown)) return undefined
+      const mark = excerptMark(side)
+      if (isCode) {
+        const value = <CodeValue title={whole}>{breakable(shown, {title: whole})}</CodeValue>
+        return excerpt ? <span {...mark}>{value}</span> : value
+      }
+      return (
+        <span title={whole} {...mark}>
+          {breakable(shown, {title: whole})}
         </span>
-      ) : undefined
-    return (
-      <ValueText before={text(was.shown, was.whole)} after={text(now.shown, now.whole)} {...(className !== undefined ? {className} : {})} />
-    )
+      )
+    }
+    return <ValueText before={text(was)} after={text(now)} {...(className !== undefined ? {className} : {})} />
   }
   return (
     <span className={`pk-value-change${className ? ` ${className}` : ''}`} data-layout={layout} {...changedValue}>
       {has(was.shown) && (
-        <del className="pk-change-pill" data-change="removed" title={was.whole}>
+        <del className="pk-change-pill" data-change="removed" title={was.whole} {...excerptMark(was)}>
           <span className="sr-only">was </span>
           <span className="pk-label" {...label}>
-            {breakable(was.shown)}
+            {breakable(was.shown, {title: was.whole})}
           </span>
         </del>
       )}
@@ -131,10 +143,10 @@ export function ValueChange({
         </span>
       )}
       {has(now.shown) && (
-        <ins className="pk-change-pill" data-change="added" title={now.whole}>
+        <ins className="pk-change-pill" data-change="added" title={now.whole} {...excerptMark(now)}>
           <span className="sr-only">{has(was.shown) ? ', now ' : 'now '}</span>
           <span className="pk-label" {...label}>
-            {breakable(now.shown)}
+            {breakable(now.shown, {title: now.whole})}
           </span>
         </ins>
       )}
@@ -247,7 +259,18 @@ export function SvgValueChange({
  * its change's hue (modified when both sides have one), struck through nowhere. A text value wraps only between its
  * words (`BreakableText`).
  */
-export function ValueText({before, after, className}: {before?: ReactNode; after?: ReactNode; className?: string}) {
+export function ValueText({
+  before,
+  after,
+  className,
+  paint = true,
+}: {
+  before?: ReactNode
+  after?: ReactNode
+  className?: string
+  /** Paints the change in its hues (the default); `false` says it in words and the strike alone (`changePaint`). */
+  paint?: boolean
+}) {
   const has = present
   const pane = useHeldPane()
   if (pane) {
@@ -255,7 +278,7 @@ export function ValueText({before, after, className}: {before?: ReactNode; after
     if (!shown) return null
     return (
       <span className={className ? `pk-value-change ${className}` : 'pk-value-change'} data-variant="text">
-        <span className="pk-value-mark" data-change={shown.change}>
+        <span className="pk-value-mark" {...changePaint(shown.change, paint)}>
           <span className="sr-only">{statusLabels[shown.change]}: </span>
           {breakable(shown.value)}
         </span>
@@ -265,7 +288,7 @@ export function ValueText({before, after, className}: {before?: ReactNode; after
   return (
     <span className={className ? `pk-value-change ${className}` : 'pk-value-change'} data-variant="text" {...changedValue}>
       {has(before) && (
-        <del className="pk-value-mark" data-change="removed">
+        <del className="pk-value-mark" {...changePaint('removed', paint)}>
           <span className="sr-only">was </span>
           {breakable(before)}
         </del>
@@ -276,7 +299,7 @@ export function ValueText({before, after, className}: {before?: ReactNode; after
         </span>
       )}
       {has(after) && (
-        <ins className="pk-value-mark" data-change="added">
+        <ins className="pk-value-mark" {...changePaint('added', paint)}>
           <span className="sr-only">{has(before) ? ', now ' : 'now '}</span>
           {breakable(after)}
         </ins>

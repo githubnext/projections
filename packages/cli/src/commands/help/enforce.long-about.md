@@ -1,6 +1,6 @@
 ```text
 Enforces each projection's structural rules on one revision. A projection's rules live beside its definition,
-in .github/projections/<id>.rules.yaml, and are read from the same revision as the extraction they judge:
+in .github/projections/<id>/rules.yaml, and are read from the same revision as the extraction they judge:
   extract   the revision is extracted, as projections show does
   evaluate  every rule judges that one extraction: pass, violation, inconclusive or error
   match     violations are matched with the rules' exceptions; an entry that matches no violation is stale,
@@ -16,6 +16,14 @@ Exit status: 0 when every projection passes or only warns, 1 when any fails
 (with --strict, an inconclusive rule fails too). --json prints the
 projections.enforce document, one projections.verification document per
 projection.
+
+Each violation is located in the code: the first file of the revision its items'
+evidence cites, with the line when the extraction records one, else its rule in
+the rules file. --sarif FILE also writes the result as SARIF 2.1.0 for GitHub
+code scanning: a result per unexcepted violation, stale or loose exception,
+erring or inconclusive rule, and projection whose rules couldn't be enforced,
+each fingerprinted by its rule and the violation's keys, not its line, so an
+alert stays the same alert while its file changes (at most 25,000 results).
 
 --record rewrites the working tree's rules files from this evaluation, keeping
 their comments and order: it removes stale exceptions, moves an entry whose IDs

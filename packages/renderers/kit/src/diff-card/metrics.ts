@@ -1,5 +1,6 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {cardTextMetrics} from '../card-text.js'
+import {changedValueLines} from '../constants.js'
 import type {FieldLine} from '../diff/lines.js'
 import type {StatusPart} from '../emphasis.js'
 
@@ -48,6 +49,12 @@ export interface DiffCardLine {
   /** The items whose change the line shows, when they aren't its card (see `FieldLine.of`). */
   of?: readonly string[]
   /**
+   * The line shows an excerpt of a changed value: what both sides share at their start or end is left out, marked by
+   * an ellipsis, by design (the changed-value rule, `changedValueLines`). Drawn as `excerptAttribute`, which the
+   * `wrap-before-cut` check passes by.
+   */
+  excerpt?: boolean
+  /**
    * Names the value this line is part of when the value wraps onto more lines, the same for each of its lines (see
    * the SDK's `wrapAttribute`).
    */
@@ -78,6 +85,14 @@ export interface DiffCardInput {
   detail?: ((entity: Entity) => string | undefined) | undefined
   /** The label is human language, drawn in sans. */
   prose?: boolean
+  /**
+   * Most lines the label's width is measured on (see `GraphCanvasProps.labelLines`, `titleLines` by default), by the
+   * card label width rule
+   * (`cardLabelWidth`): a label longer than the widest card holds on one line needs only the widest line of the block
+   * it wraps onto, so long dotted names don't widen the card to the widest. It still wraps whole, however many lines
+   * it takes.
+   */
+  labelLines?: number | undefined
   /** Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit` of each item's. */
   fields?: readonly FieldLine[] | undefined
   /** The parts of the card's status footer (see `SvgChangeStatus`), which the card is wide enough to hold. */
@@ -116,4 +131,6 @@ export const diffCardMetrics = {
   proseCharWidth: cardTextMetrics.proseAdvance,
   /** A field value longer than this many lines is left to the detail panel: the card says so instead of showing part of it. */
   valueLineLimit: 6,
+  /** The most lines a changed field value's old and new sides take together (see `changedValueLines`). */
+  changedValueLines,
 } as const

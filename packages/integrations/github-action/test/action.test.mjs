@@ -1,15 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn, spawnSync} from 'node:child_process'
-import {chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs'
-import {createServer} from 'node:http'
+import {chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, truncateSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {Ajv2020} from 'ajv/dist/2020.js'
+import {cliArguments} from '../src/cli-arguments.mjs'
+import {fakeGitHub} from './fake-github.mjs'
 import {
   artifactManifest,
-  cliArguments,
+  artifactPath,
+  artifactProblems,
   commentBody,
   commentMarker,
   eventSubject,
@@ -17,19 +19,29 @@ import {
   extractionPresence,
   gitBlobSha,
   newestInMajor,
+  readProfile,
   releaseAsset,
   releaseTag,
-  repositoryDirectory,
   sha256,
   snapshotIds,
   snapshotIndex,
   snapshotName,
   snapshotNotes,
   snapshotPlan,
-  snapshotTarget,
   splitBatch,
+  uploadsSarif,
   summaryMarkdown,
+  writerProfile,
 } from '../src/lib.mjs'
+import {deprecationWarnings} from '../src/deprecated.mjs'
+import {
+  deprecatedPublishNames,
+  deprecatedPublishOptions,
+  maxImageBytes,
+  publishTarget,
+  repositoryDirectory,
+  subjectProblem,
+} from '../src/publish-target.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const cli = path.join(root, `packages/cli/dist/projections${process.platform === 'win32' ? '.exe' : ''}`)
@@ -40,8 +52,12 @@ const cliVersion = existsSync(cli)
       .stdout.trim()
       .replace(/^projections /u, '')
   : JSON.parse(readFileSync(path.join(root, 'packages/cli/package.json'), 'utf8')).version
-const schema = JSON.parse(readFileSync(path.join(root, 'packages/schemas/schemas/artifact/v0.json'), 'utf8'))
-const validateManifest = new Ajv2020({strict: true, strictTuples: false}).compile(schema)
+// The manifest the Action writes is version 1's, which refers to version 0's shared definitions.
+const artifactSchemas = new Ajv2020({strict: true, strictTuples: false})
+for (const version of [0, 1]) {
+  artifactSchemas.addSchema(JSON.parse(readFileSync(path.join(root, `packages/schemas/schemas/artifact/v${version}.json`), 'utf8')))
+}
+const validateManifest = artifactSchemas.getSchema('https://schemas.projections.githubnext.com/artifact/v1.json')
 const validateVerification = new Ajv2020({strict: true, strictTuples: false}).compile(
   JSON.parse(readFileSync(path.join(root, 'packages/schemas/schemas/verification/v0.json'), 'utf8')),
 )
@@ -115,6 +131,7 @@ test('events: a pull request projects the checked-out merge commit, a push its c
     '--trust',
     '--in-place',
   ])
+  assert.deepEqual(cliArguments(projected, {trust: false, output: 'o', sarif: 's'}).slice(-3), ['--in-place', '--sarif', 's'])
   assert.deepEqual(eventSubject('push', {after: repeatedSha('d')}, 'refs/heads/main'), {
     kind: 'push',
     ref: 'refs/heads/main',
@@ -228,6 +245,114 @@ test('a batch splits into one verified document per projection, error items keep
   assert.match(summary, /\x60projections compare --ci --all d{12}\^\.\.d{12}\x60/u)
 })
 
+/** A show batch of `ids`, each extracted with a verification (its rules' findings), as the CLI writes one. */
+function verifiedBatch(ids) {
+  const verification = id => ({format: 'projections.verification', version: 0, projection: id, enforcement: 'pass', results: []})
+  return {
+    format: 'projections.batch',
+    version: 0,
+    operation: 'show',
+    failed: 0,
+    results: ids.map(id => ({id, status: 'extracted', extraction: {format: 'projections.extraction', id}, verification: verification(id)})),
+  }
+}
+const splitOptions = {
+  subject: {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('c')},
+  repository: {id: 1, owner: 'o', name: 'r'},
+  run: {id: 1, attempt: 1},
+  cli: 'projections 0.0.0',
+  trust: false,
+}
+
+test("every document has its role's own path, whatever the IDs, in either order, within the manifest grammar", () => {
+  const long = ['x'.repeat(87), 'y'.repeat(88), 'z'.repeat(100)]
+  for (const ids of [
+    ['api', 'api.verification', ...long],
+    ['api.verification', 'api', ...long.toReversed()],
+  ]) {
+    const {manifest, files} = splitBatch(verifiedBatch(ids), splitOptions)
+    assert.equal(validateManifest(manifest), true, JSON.stringify(validateManifest.errors))
+    assert.equal(manifest.version, 1)
+    // A manifest and two documents per projection, none replacing another.
+    assert.equal(files.size, 1 + ids.length * 2)
+    for (const entry of manifest.projections) {
+      assert.equal(entry.path, artifactPath(entry.id, 'extraction'))
+      assert.equal(entry.verification.path, artifactPath(entry.id, 'verification'))
+      assert.equal(JSON.parse(files.get(entry.path)).id, entry.id)
+      assert.equal(JSON.parse(files.get(entry.verification.path)).projection, entry.id)
+      assert.equal(sha256(files.get(entry.verification.path)), entry.verification.sha256)
+    }
+  }
+  // Paths that differ only in case are one file where the artifact is downloaded to a case-insensitive volume (macOS,
+  // Windows), so they are refused in either order; distinct names in mixed case are not.
+  for (const ids of [
+    ['api', 'API'],
+    ['API', 'api'],
+  ]) {
+    assert.throws(
+      () => splitBatch(verifiedBatch(ids), splitOptions),
+      /differ only in case, so a case-insensitive file system would keep one/u,
+    )
+  }
+  assert.equal(splitBatch(verifiedBatch(['Api', 'apis']), splitOptions).files.size, 5)
+  assert.equal(artifactPath('api', 'verification'), 'verifications/api.json')
+  assert.equal(artifactPath('api.verification', 'extraction'), 'projections/api.verification.json')
+})
+
+test("an artifact is checked against the Action's limits and a destination's before anything is uploaded", () => {
+  // The writer's limits are the CLI's: a manifest of 60 failures with every diagnostic at its bound exceeds 1 MiB.
+  const failure = index => ({
+    id: `p${index}`,
+    status: 'error',
+    diagnostics: Array.from({length: 20}, () => ({severity: 'error', code: 'X', path: 'p'.repeat(1024), message: 'm'.repeat(4096)})),
+  })
+  const failures = {
+    format: 'projections.batch',
+    version: 0,
+    operation: 'show',
+    failed: 60,
+    results: Array.from({length: 60}, (_, index) => failure(index)),
+  }
+  assert.equal(writerProfile.manifestBytes, 1024 * 1024)
+  assert.throws(
+    () => splitBatch(failures, splitOptions),
+    /exceeds what the Action writes: The manifest, projections\.artifact\.json, is \d+ bytes, more than 1 MiB/u,
+  )
+
+  // A destination that takes fewer files, a smaller verification and a smaller total names each limit it exceeds.
+  const limits = {
+    projections: 60,
+    files: 4,
+    manifestBytes: 256 * 1024,
+    documentBytes: {extraction: 8 * 1024 * 1024, verification: 100},
+    totalBytes: 600,
+  }
+  const batch = verifiedBatch(['api', 'api.verification'])
+  const {manifest, files} = splitBatch(batch, splitOptions)
+  assert.deepEqual(artifactProblems(manifest, files, limits), [
+    'The number of files is 5, more than 4',
+    `The verification of api, verifications/api.json, is ${files.get('verifications/api.json').length} bytes, more than 100 bytes`,
+    `The verification of api.verification, verifications/api.verification.json, is ${files.get('verifications/api.verification.json').length} bytes, more than 100 bytes`,
+    `The total size of its files is ${[...files.values()].reduce((sum, bytes) => sum + bytes.length, 0)} bytes, more than 600 bytes`,
+  ])
+  assert.throws(
+    () => splitBatch(batch, {...splitOptions, profile: {name: 'destination.json', limits}}),
+    /exceeds the artifact profile destination\.json, so it isn't uploaded: The number of files is 5, more than 4; /u,
+  )
+  // Within the destination's limits, the same artifact is written.
+  const roomy = {...limits, files: 5, documentBytes: {...limits.documentBytes, verification: 200}, totalBytes: undefined}
+  assert.deepEqual(splitBatch(batch, {...splitOptions, profile: {name: 'destination.json', limits: roomy}}).manifest, manifest)
+
+  // A profile file is read whole, or refused.
+  const directory = mkdtempSync(path.join(tmpdir(), 'projections-profile-'))
+  const file = path.join(directory, 'profile.json')
+  writeFileSync(file, JSON.stringify(limits))
+  assert.deepEqual(readProfile(file), limits)
+  writeFileSync(file, JSON.stringify({...limits, documentBytes: {extraction: 1}}))
+  assert.throws(() => readProfile(file), /must give positive whole numbers/u)
+  assert.throws(() => readProfile(path.join(directory, 'missing.json')), /couldn't be read/u)
+})
+
 test('the summary lists each extraction, escapes repository text and fits the limit', () => {
   const entity = (id, label) => ({id, kind: 'service', label})
   const manifest = {
@@ -251,6 +376,7 @@ test('the summary lists each extraction, escapes repository text and fits the li
       'services',
       {
         projection: {id: 'services', title: 'Services'},
+        provenance: {configuration: {declared: ['rewrite.yml'], files: [{path: 'rewrite.yml', sha256: 'a'.repeat(64)}]}},
         extraction: {
           entities: [entity('orders', 'Orders'), entity('payments', 'Payments'), entity('cache', 'Cache')],
           relationships: [{id: 'orders->payments', kind: 'calls', from: 'orders', to: 'payments'}],
@@ -273,6 +399,12 @@ test('the summary lists each extraction, escapes repository text and fits the li
     /<details><summary><strong>Services<\/strong> \(<code>services<\/code>\): extracted, 3 entities, 1 relationship<\/summary>/u,
   )
   assert.match(text, /^> Read by @\u2060octocat \\<img src=x\\>$/mu)
+  // Its configuration, so a reviewer knows a comparison attributes changes to it.
+  assert.match(
+    text,
+    /^- Configured by \x60rewrite\.yml\x60: when a pull request changes it, a comparison says its changes may come from it rather than from the code\.$/mu,
+  )
+  assert.doesNotMatch(text, /Configured by[^\n]*workflow/u)
   assert.match(text, /<strong>Flags \*now\* \[link\]\(https:\/\/x\.invalid\)<\/strong> \(<code>flags<\/code>\): failed<\/summary>/u)
   assert.match(text, /- \x60RUNNER_ERROR\x60: @\u2060octocat broke x+/u)
   assert.match(text, /extractors that run repository code were trusted/u)
@@ -302,6 +434,11 @@ function git(cwd, ...args) {
   assert.equal(result.status, 0, result.stderr)
   return result.stdout.trim()
 }
+/** Writes projection `id`'s definition in its folder, `.github/projections/<id>/projection.json`. */
+function define(repo, id, definition) {
+  mkdirSync(path.join(repo, '.github/projections', id), {recursive: true})
+  writeFileSync(path.join(repo, '.github/projections', id, 'projection.json'), JSON.stringify(definition))
+}
 function repository() {
   const directory = mkdtempSync(path.join(tmpdir(), 'projections-action-'))
   const repo = path.join(directory, 'repo')
@@ -310,15 +447,9 @@ function repository() {
   git(repo, 'config', 'user.email', 'test@example.com')
   git(repo, 'config', 'user.name', 'Test')
   writeFileSync(path.join(repo, 'README.md'), '# Delivery\n')
-  writeFileSync(
-    path.join(repo, '.github/projections/files.json'),
-    JSON.stringify({id: 'files', title: 'Files', extractor: 'repository-map', renderer: 'file-packing'}),
-  )
+  define(repo, 'files', {id: 'files', title: 'Files', extractor: 'repository-map', renderer: 'file-packing'})
   // A command extractor runs repository code, so without --trust it is a per-projection failure.
-  writeFileSync(
-    path.join(repo, '.github/projections/flags.json'),
-    JSON.stringify({id: 'flags', title: 'Feature flags', extractor: {command: ['python3', 'flags.py']}, renderer: 'graph'}),
-  )
+  define(repo, 'flags', {id: 'flags', title: 'Feature flags', extractor: {command: ['python3', 'flags.py']}, renderer: 'graph'})
   git(repo, 'add', '-A')
   git(repo, 'commit', '-qm', 'base')
   const base = git(repo, 'rev-parse', 'HEAD')
@@ -386,6 +517,95 @@ test('the collect script shows every projection of a pushed commit', () => {
   assert.equal(extraction.provenance.revision.commit, head)
 })
 
+test('the CLI reuses every extraction of the artifact the collect script writes, whatever the IDs and verifications', () => {
+  const {directory, repo} = repository()
+  // A projection's verification and another's extraction once shared a path; IDs past 87 characters overflowed it.
+  const ids = ['api', 'api.verification', 'x'.repeat(87), 'y'.repeat(88), 'z'.repeat(100)]
+  const rules =
+    'format: projections.rules\nversion: 0\nrules:\n  - id: readme-alone\n    description: Nothing reaches the README.\n    enforcement: advisory\n    never:\n      select: {to: {name: README.md}}\n      reach: direct\n'
+  for (const id of ids) {
+    define(repo, id, {id, title: id, extractor: 'repository-map', renderer: 'tree'})
+    writeFileSync(path.join(repo, '.github/projections', id, 'rules.yaml'), rules)
+  }
+  git(repo, 'add', '-A')
+  git(repo, 'commit', '-qm', 'rules')
+  const commit = git(repo, 'rev-parse', 'HEAD')
+  const {outputs} = collect(directory, repo, 'push', {after: commit}, 'refs/heads/feature')
+  const manifest = JSON.parse(readFileSync(outputs.manifest, 'utf8'))
+  assert.equal(validateManifest(manifest), true, JSON.stringify(validateManifest.errors))
+  // The repository's own `files` (no rules) and `flags` (not trusted) are there too.
+  const ruled = manifest.projections.filter(entry => ids.includes(entry.id))
+  assert.deepEqual(
+    ruled.map(entry => [entry.id, entry.status, entry.verification?.path]).toSorted(),
+    ids.map(id => [id, 'extracted', `verifications/${id}.json`]).toSorted(),
+  )
+  // Every document the manifest lists is a file of the artifact, and nothing else is.
+  const listed = manifest.projections.flatMap(entry => [entry.path, entry.verification?.path].filter(Boolean))
+  const written = ['projections', 'verifications'].flatMap(folder =>
+    readdirSync(path.join(outputs.directory, folder)).map(file => `${folder}/${file}`),
+  )
+  assert.deepEqual(written.toSorted(), listed.toSorted())
+
+  const result = path.join(directory, 'reused.json')
+  const reuse = spawnSync(
+    cli,
+    ['-C', repo, 'show', '--all', commit, '--artifact', outputs.directory, '--json', '--output', result, '--no-cache'],
+    {
+      encoding: 'utf8',
+      env: {...process.env, PROJECTIONS_CACHE_DIR: path.join(directory, 'empty-cache')},
+    },
+  )
+  // `flags` fails again, untrusted; every extraction the artifact holds is reused, not extracted again.
+  assert.ok(existsSync(result), reuse.stderr)
+  const reused = JSON.parse(readFileSync(result, 'utf8')).results.filter(item => item.status === 'extracted')
+  assert.deepEqual(reused.map(item => item.id).toSorted(), ['files', ...ids].toSorted())
+  for (const item of reused) assert.equal(item.extraction.provenance.execution.source, 'ci', item.id)
+})
+
+test('with sarif, the collect script has the CLI write SARIF for code scanning, except for a fork', () => {
+  const {directory, repo, head} = repository()
+  const {outputs} = collect(directory, repo, 'push', {after: head}, 'refs/heads/feature', {INPUT_SARIF: 'true'})
+  assert.equal(outputs.sarif, path.join(directory, 'projections-run', 'projections.sarif'))
+  const log = JSON.parse(readFileSync(outputs.sarif, 'utf8'))
+  assert.equal(log.version, '2.1.0')
+  assert.equal(log.runs[0].tool.driver.name, 'Projections')
+  const fork = {pull_request: {number: 7, base: {sha: head}, head: {sha: head, repo: {full_name: 'fork/delivery'}}}}
+  const forked = collect(directory, repo, 'pull_request', fork, 'refs/pull/7/merge', {INPUT_SARIF: 'true', GITHUB_SHA: head})
+  assert.equal(forked.outputs.sarif, '')
+})
+
+test(
+  'with sarif, a CLI that writes the batch but no SARIF fails the step rather than annotating instead',
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a /bin/sh script'},
+  () => {
+    const {directory, repo, head} = repository()
+    const batch = path.join(directory, 'stand-in-batch.json')
+    writeFileSync(batch, JSON.stringify({format: 'projections.batch', version: 0, operation: 'show', failed: 0, results: []}))
+    const standIn = path.join(directory, 'projections')
+    // Copies the batch to --output and ignores --sarif.
+    writeFileSync(standIn, `#!/bin/sh\nwhile [ $# -gt 0 ]; do if [ "$1" = --output ]; then cp '${batch}' "$2"; fi; shift; done\n`)
+    chmodSync(standIn, 0o755)
+    const eventPath = path.join(directory, 'event.json')
+    writeFileSync(eventPath, JSON.stringify({after: head}))
+    const result = spawnSync(process.execPath, [fileURLToPath(new URL('../src/collect.mjs', import.meta.url))], {
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH,
+        RUNNER_TEMP: directory,
+        PROJECTIONS_CLI: standIn,
+        INPUT_WORKING_DIRECTORY: repo,
+        INPUT_SARIF: 'true',
+        GITHUB_EVENT_NAME: 'push',
+        GITHUB_EVENT_PATH: eventPath,
+        GITHUB_REF: 'refs/heads/feature',
+        GITHUB_REPOSITORY: 'octo-org/delivery',
+      },
+    })
+    assert.notEqual(result.status, 0)
+    assert.match(result.stderr, /sarif: true, but the Projections CLI wrote no SARIF/u)
+  },
+)
+
 // gh stand-ins are /bin/sh scripts; on Windows a process finds only gh.exe, which a script can't stand in for.
 const ghStandIn = {skip: process.platform === 'win32' && 'Stands in for gh with a /bin/sh script'}
 
@@ -394,32 +614,26 @@ test('the collect script projects only the merge commit a pull request job check
   // A projection that reads what an earlier step of the job built, which Git ignores.
   git(repo, 'checkout', '-q', 'feature')
   writeFileSync(path.join(repo, '.gitignore'), 'build/\n')
-  writeFileSync(
-    path.join(repo, '.github/projections/flags.json'),
-    JSON.stringify({
-      id: 'flags',
-      extractor: {
-        command: [
-          process.execPath,
-          '-e',
-          `const fs = require('fs'), request = JSON.parse(fs.readFileSync(0, 'utf8'))
+  define(repo, 'flags', {
+    id: 'flags',
+    extractor: {
+      command: [
+        process.execPath,
+        '-e',
+        `const fs = require('fs'), request = JSON.parse(fs.readFileSync(0, 'utf8'))
            const flag = fs.readFileSync(require('path').join(request.repository.checkout, 'build/flag.txt'), 'utf8').trim()
            process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', entities: [{id: flag, kind: 'flag', label: flag}], relationships: []}))`,
-        ],
-      },
-      renderer: 'graph',
-    }),
-  )
+      ],
+    },
+    renderer: 'graph',
+  })
   // A projection of data tables a recipe step writes, which this job skipped: its build outputs aren't produced.
-  writeFileSync(
-    path.join(repo, '.github/projections/tables.json'),
-    JSON.stringify({
-      id: 'tables',
-      extractor: {command: [process.execPath, '-e', 'process.exit(9)']},
-      renderer: 'graph',
-      execution: {buildOutputs: ['build/tables/*.csv']},
-    }),
-  )
+  define(repo, 'tables', {
+    id: 'tables',
+    extractor: {command: [process.execPath, '-e', 'process.exit(9)']},
+    renderer: 'graph',
+    execution: {buildOutputs: ['build/tables/*.csv']},
+  })
   git(repo, 'add', '-A')
   git(repo, 'commit', '-qm', 'flags from the build')
   const head = git(repo, 'rev-parse', 'HEAD')
@@ -629,16 +843,18 @@ test('action.yml passes inputs through the environment, pins its actions and kee
   assert.equal(action.runs.using, 'composite')
   for (const step of action.runs.steps) {
     if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through env, not shell text')
-    if (step.uses) assert.match(step.uses, /^actions\/(?:upload-artifact|attest)@[a-f0-9]{40}$/u)
+    if (step.uses) assert.match(step.uses, /^(?:actions\/(?:upload-artifact|attest)|github\/codeql-action\/upload-sarif)@[a-f0-9]{40}$/u)
   }
-  // The workflow dependency lockfile locks them for CI's `uses: ./` of this action through a never-run composite action.
-  const uses = file => new Set(parse(readFileSync(path.join(root, file), 'utf8')).runs.steps.flatMap(step => step.uses ?? []))
-  assert.deepEqual(uses('.github/actions/action-dependencies/action.yml'), uses('action.yml'))
   // Attesting is opt-in (it needs id-token and attestations write), covers the manifest, and skips forks' pull requests.
   const attest = action.runs.steps.find(step => step.id === 'attest')
   assert.equal(action.inputs.attest.default, 'false')
   assert.equal(attest.with['subject-path'], '${{ steps.collect.outputs.manifest }}')
   assert.match(attest.if, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/u)
+  // Uploading SARIF is opt-in (it needs security-events: write); collect decides when a run may upload.
+  const uploadSarif = action.runs.steps.find(step => step.id === 'upload-sarif')
+  assert.equal(action.inputs.sarif.default, 'false')
+  assert.equal(uploadSarif.if, "steps.collect.outputs.sarif != ''")
+  assert.equal(uploadSarif.with.category, 'projections')
   // A composite action's run steps see its ref and repository only through these expressions, not GITHUB_ACTION_*.
   const install = action.runs.steps.find(step => step.id === 'install')
   assert.equal(install.env.ACTION_REF, '${{ github.action_ref }}')
@@ -725,37 +941,73 @@ test('snapshots: listed IDs, file names, what each projection renders, and where
     {id: 'missing', reason: 'it is not defined at the projected commit'},
   ])
   assert.equal(repositoryDirectory('/docs/images/'), 'docs/images')
-  for (const bad of ['', '../x', 'a/../b', '.git/hooks', 'a b']) assert.throws(() => repositoryDirectory(bad), /snapshots-path/u)
+  for (const bad of ['', '../x', 'a/../b', '.git/hooks', 'a b']) assert.throws(() => repositoryDirectory(bad), /^Error: path /u)
 
   const push = {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')}
-  const inputs = {commit: true, path: '.github/projections/snapshots', branch: '', message: ''}
+  const inputs = {path: '.github/projections/snapshots', branch: '', message: ''}
   const event = {repository: {default_branch: 'main'}}
-  assert.deepEqual(snapshotTarget(push, event, inputs, 'octo-org/delivery'), {
+  assert.deepEqual(publishTarget(push, event, inputs, 'octo-org/delivery'), {
     branch: 'main',
     directory: '.github/projections/snapshots',
     expected: repeatedSha('d'),
     message: 'Update Projections snapshots',
   })
-  assert.match(snapshotTarget({...push, ref: 'refs/heads/feature'}, event, inputs, 'o/r').reason, /default branch \(main\)/u)
-  assert.match(snapshotTarget(push, event, {...inputs, commit: false}, 'o/r').reason, /snapshots-commit/u)
+  assert.match(publishTarget({...push, ref: 'refs/heads/feature'}, event, inputs, 'o/r').reason, /default branch \(main\)/u)
+  // A dedicated branch takes a push's snapshots too, at path, whatever its own tip.
+  assert.deepEqual(publishTarget(push, event, {...inputs, path: 'docs', branch: 'images'}, 'o/r'), {
+    branch: 'images',
+    directory: 'docs',
+    orphan: true,
+    message: 'Update Projections snapshots',
+  })
   const pull = merge
   const pullEvent = {
     repository: {default_branch: 'main'},
     pull_request: {base: {ref: 'main'}, head: {ref: 'feature', repo: {full_name: 'octo-org/delivery'}}},
   }
-  assert.match(snapshotTarget(pull, pullEvent, inputs, 'octo-org/delivery').reason, /snapshots-branch/u)
+  assert.match(publishTarget(pull, pullEvent, inputs, 'octo-org/delivery').reason, /dedicated branch, and branch is not set/u)
   const branch = {...inputs, branch: 'projections-snapshots'}
-  assert.deepEqual(snapshotTarget(pull, pullEvent, branch, 'octo-org/delivery'), {
-    branch: 'projections-snapshots',
-    directory: 'pull/7',
-    orphan: true,
-    message: 'Projections snapshots for #7',
-  })
+  const pullTarget = {branch: 'projections-snapshots', directory: 'pull/7', orphan: true, message: 'Projections snapshots for #7'}
+  assert.deepEqual(publishTarget(pull, pullEvent, branch, 'octo-org/delivery'), pullTarget)
   const fork = {...pullEvent, pull_request: {...pullEvent.pull_request, head: {ref: 'feature', repo: {full_name: 'someone/delivery'}}}}
-  assert.match(snapshotTarget(pull, fork, branch, 'octo-org/delivery').reason, /forks/u)
-  for (const name of ['main', 'feature', '-x', 'a..b', 'a.lock', 'a b']) {
-    assert.throws(() => snapshotTarget(pull, pullEvent, {...inputs, branch: name}, 'octo-org/delivery'), /snapshots-branch/u)
+  assert.match(publishTarget(pull, fork, branch, 'octo-org/delivery').reason, /forks/u)
+  const own = {after: push.revision, ref: push.ref}
+  assert.equal(subjectProblem(push, 'push', own), undefined)
+  assert.match(subjectProblem(push, 'push', {...own, ref: 'refs/heads/feature'}), /pushed commit/u)
+  assert.match(subjectProblem(pull, 'push', own), /pushed commit/u)
+  const pullRun = {pull_request: {number: 7, head: {sha: pull.head}}}
+  assert.equal(subjectProblem(pull, 'pull_request', pullRun), undefined)
+  assert.match(subjectProblem({...pull, number: 8}, 'pull_request', pullRun), /pull request #7/u)
+  assert.match(subjectProblem(push, 'pull_request', pullRun), /pull request #7/u)
+  assert.equal(subjectProblem(pull, 'workflow_run', {workflow_run: {head_sha: pull.head}}), undefined)
+  assert.match(subjectProblem(push, 'workflow_run', {workflow_run: {head_sha: pull.head}}), /pull request/u)
+  assert.match(subjectProblem(pull, 'schedule', {}), /not schedule/u)
+  // A fork's pull_request run commits nothing, whatever the snapshots claim to be.
+  assert.match(publishTarget(push, {...fork, ...own}, {...inputs, branch: 'images'}, 'octo-org/delivery').reason, /forks/u)
+  // A workflow run's pull request branches are never the dedicated branch.
+  const workflowRun = {
+    repository: {default_branch: 'main'},
+    workflow_run: {head_branch: 'feature', pull_requests: [{base: {ref: 'release'}, head: {ref: 'feature'}}]},
   }
+  for (const name of ['feature', 'release']) {
+    assert.throws(() => publishTarget(pull, workflowRun, {...inputs, branch: name}, 'o/r'), /dedicated branch/u)
+  }
+  // A workflow_run consumer runs with the base repository's token, whoever's the pull request.
+  assert.deepEqual(publishTarget(pull, {repository: {default_branch: 'main'}, workflow_run: {}}, branch, 'octo-org/delivery'), pullTarget)
+  for (const name of ['main', 'feature', '-x', 'a..b', 'a.lock', 'a b']) {
+    assert.throws(() => publishTarget(pull, pullEvent, {...inputs, branch: name}, 'octo-org/delivery'), /^Error: branch /u)
+  }
+  // The Action's deprecated inputs keep their behaviour, and their names, until they are removed.
+  const deprecated = {commit: true, path: 'docs', branch: 'projections-snapshots', message: ''}
+  assert.deepEqual(deprecatedPublishOptions(push, deprecated), {branch: '', path: 'docs', message: ''})
+  assert.match(deprecatedPublishOptions(push, {...deprecated, commit: false}).reason, /snapshots-commit/u)
+  assert.deepEqual(deprecatedPublishOptions(pull, deprecated), {branch: 'projections-snapshots', path: 'docs', message: ''})
+  assert.match(deprecatedPublishOptions(pull, {...deprecated, branch: ''}).reason, /snapshots-branch/u)
+  assert.throws(
+    () => publishTarget(pull, pullEvent, {...inputs, branch: 'main'}, 'o/r', deprecatedPublishNames),
+    /^Error: snapshots-branch /u,
+  )
+  assert.throws(() => publishTarget(push, event, {...inputs, path: '../x'}, 'o/r', deprecatedPublishNames), /^Error: snapshots-path /u)
   // Git's own blob ID.
   const bytes = Buffer.from('snapshot\n')
   const directory = mkdtempSync(path.join(tmpdir(), 'projections-blob-'))
@@ -880,80 +1132,27 @@ test('the snapshot script renders the projected commit with the real CLI', t => 
   assert.match(missing.result.stdout, /::warning title=Projection snapshot files::.*no-browser/u)
 })
 
-/** An in-memory stand-in for the parts of GitHub's Git database API that publish.mjs uses. */
-async function fakeGitHub({branches = {}, fail} = {}) {
-  const blobs = new Map()
-  const trees = new Map([['tree-0', new Map()]])
-  const commits = new Map()
-  const refs = new Map()
-  for (const [branch, commit] of Object.entries(branches)) {
-    commits.set(commit, {tree: 'tree-0', parents: []})
-    refs.set(branch, commit)
+/**
+ * The event a run of the snapshots' own subject has (their push, or their pull request at its head), on `event`,
+ * unless `match` is false; and its name.
+ */
+function subjectEvent(directory, event, match) {
+  const index = path.join(directory, snapshotIndex)
+  const subject = existsSync(index) ? JSON.parse(readFileSync(index, 'utf8')).subject : undefined
+  if (subject?.kind === 'pull-request') {
+    const pull = event.pull_request ?? {}
+    const own = {...pull, number: subject.number, head: {...pull.head, sha: subject.head}}
+    return {name: 'pull_request', event: match ? {...event, pull_request: own} : event}
   }
-  let next = 1
-  const requests = []
-  const server = createServer(async (request, response) => {
-    const chunks = []
-    for await (const chunk of request) chunks.push(chunk)
-    const body = chunks.length ? JSON.parse(Buffer.concat(chunks)) : undefined
-    const url = new URL(request.url, 'http://localhost')
-    const route = url.pathname.replace(/^\/repos\/octo-org\/delivery/u, '')
-    requests.push({method: request.method, route, body, authorization: request.headers.authorization})
-    const reply = (status, value) => {
-      response.writeHead(status, {'content-type': 'application/json'})
-      response.end(JSON.stringify(value ?? {}))
-    }
-    if (fail) return reply(fail)
-    let match
-    if (request.method === 'GET' && (match = /^\/git\/ref\/heads\/(.+)$/u.exec(route))) {
-      const sha = refs.get(decodeURIComponent(match[1]))
-      return sha ? reply(200, {object: {sha}}) : reply(404)
-    }
-    if (request.method === 'GET' && (match = /^\/contents\/(.+)$/u.exec(route))) {
-      const tree = trees.get(commits.get(url.searchParams.get('ref'))?.tree)
-      const blob = tree?.get(match[1].split('/').map(decodeURIComponent).join('/'))
-      return blob ? reply(200, {sha: blob}) : reply(404)
-    }
-    if (request.method === 'GET' && (match = /^\/git\/commits\/(.+)$/u.exec(route))) {
-      return reply(200, {tree: {sha: commits.get(match[1]).tree}})
-    }
-    if (request.method === 'POST' && route === '/git/blobs') {
-      const bytes = Buffer.from(body.content, 'base64')
-      const sha = gitBlobSha(bytes)
-      blobs.set(sha, bytes)
-      return reply(201, {sha})
-    }
-    if (request.method === 'POST' && route === '/git/trees') {
-      const tree = new Map(body.base_tree ? trees.get(body.base_tree) : [])
-      for (const entry of body.tree) tree.set(entry.path, entry.sha)
-      const sha = `tree-${next++}`
-      trees.set(sha, tree)
-      return reply(201, {sha})
-    }
-    if (request.method === 'POST' && route === '/git/commits') {
-      const sha = String(next++).padStart(40, '0')
-      commits.set(sha, {tree: body.tree, parents: body.parents, message: body.message})
-      return reply(201, {sha})
-    }
-    if (request.method === 'PATCH' && (match = /^\/git\/refs\/heads\/(.+)$/u.exec(route))) {
-      refs.set(decodeURIComponent(match[1]), body.sha)
-      return reply(200, {object: {sha: body.sha}})
-    }
-    if (request.method === 'POST' && route === '/git/refs') {
-      refs.set(body.ref.replace(/^refs\/heads\//u, ''), body.sha)
-      return reply(201, {object: {sha: body.sha}})
-    }
-    reply(404)
-  })
-  await new Promise(resolve => {
-    server.listen(0, '127.0.0.1', resolve)
-  })
-  return {url: `http://127.0.0.1:${server.address().port}`, refs, commits, trees, blobs, requests, close: () => server.close()}
+  return {name: 'push', event: match && subject ? {...event, after: subject.revision, ref: subject.ref} : event}
 }
 
-function publish(api, directory, event, inputs) {
+function publish(api, directory, base, inputs, {match = true, name: eventName} = {}) {
   const eventPath = path.join(directory, 'publish-event.json')
   const outputs = path.join(directory, 'publish-outputs.txt')
+  const subjectRun = subjectEvent(directory, base, match)
+  const name = eventName ?? subjectRun.name
+  const {event} = subjectRun
   writeFileSync(eventPath, JSON.stringify(event))
   writeFileSync(outputs, '')
   return new Promise((resolve, reject) => {
@@ -965,6 +1164,7 @@ function publish(api, directory, event, inputs) {
         GITHUB_SERVER_URL: 'https://github.com',
         GITHUB_REPOSITORY: 'octo-org/delivery',
         GITHUB_EVENT_PATH: eventPath,
+        GITHUB_EVENT_NAME: name,
         GITHUB_OUTPUT: outputs,
         PROJECTIONS_SNAPSHOTS: directory,
         ...inputs,
@@ -992,11 +1192,14 @@ function publish(api, directory, event, inputs) {
   })
 }
 
+/** A snapshots directory as snapshot.mjs writes it: `[name, content]` files, each a PNG made of its content. */
 function snapshotDirectory(subject, files) {
   const directory = mkdtempSync(path.join(tmpdir(), 'projections-publish-'))
   const snapshots = files.map(([name, content]) => {
-    writeFileSync(path.join(directory, name), content)
-    return {path: name, sha256: sha256(Buffer.from(content))}
+    const bytes = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.from(content)])
+    writeFileSync(path.join(directory, name), bytes)
+    const [id, theme] = name.split('.')
+    return {id, theme, path: name, sha256: sha256(bytes)}
   })
   writeFileSync(path.join(directory, snapshotIndex), JSON.stringify({format: 'projections.snapshots', version: 0, subject, snapshots}))
   return directory
@@ -1012,7 +1215,7 @@ test('publish commits snapshots to the default branch only when they changed and
       ['files.dark.png', 'dark'],
     ])
     const event = {repository: {default_branch: 'main'}}
-    const inputs = {INPUT_SNAPSHOTS_COMMIT: 'true', INPUT_SNAPSHOTS_PATH: 'docs/snapshots'}
+    const inputs = {INPUT_PATH: 'docs/snapshots'}
     const first = await publish(api, directory, event, inputs)
     assert.equal(first.status, 0, first.stderr)
     const commit = api.refs.get('main')
@@ -1042,7 +1245,7 @@ test('publish commits snapshots to the default branch only when they changed and
     )
     assert.match(again.stdout, /unchanged/u)
     assert.equal(api.refs.get('main'), commit)
-    // Other branches, and runs without snapshots-commit, never commit.
+    // Other branches never commit.
     const feature = await publish(
       api,
       snapshotDirectory({...subject, ref: 'refs/heads/feature'}, [['files.light.png', 'x']]),
@@ -1051,12 +1254,51 @@ test('publish commits snapshots to the default branch only when they changed and
     )
     assert.match(feature.stdout, /only for pushes to the default branch/u)
     assert.equal(api.refs.get('main'), commit)
+    // With a dedicated branch, a push's snapshots go there instead, the default branch untouched.
+    const dedicated = await publish(api, directory, event, {...inputs, INPUT_BRANCH: 'images', INPUT_MESSAGE: 'Images'})
+    assert.equal(dedicated.status, 0, dedicated.stderr)
+    assert.equal(api.commits.get(api.refs.get('images')).message, 'Images')
+    assert.deepEqual(api.commits.get(api.refs.get('images')).parents, [])
+    assert.equal(api.refs.get('main'), commit)
   } finally {
     api.close()
   }
 })
 
-test('publish puts pull request snapshots on a dedicated branch for the comment, never from forks, and a read-only token only warns', async () => {
+test("publish refuses snapshots that aren't the PNGs their index lists, and says when a run rendered none", async () => {
+  const api = await fakeGitHub({branches: {main: repeatedSha('d')}})
+  try {
+    const event = {repository: {default_branch: 'main'}}
+    const directory = snapshotDirectory({kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')}, [['files.light.png', 'light']])
+    writeFileSync(path.join(directory, 'files.light.png'), 'not the image the index lists')
+    const tampered = await publish(api, directory, event, {})
+    assert.notEqual(tampered.status, 0)
+    assert.match(tampered.stderr, /files\.light\.png isn't the PNG the index lists/u)
+    const index = path.join(directory, snapshotIndex)
+    const renamed = JSON.parse(readFileSync(index, 'utf8'))
+    renamed.snapshots[0].path = '../outside.png'
+    writeFileSync(index, JSON.stringify(renamed))
+    assert.match((await publish(api, directory, event, {})).stderr, /is not files's light snapshot/u)
+    // An image over the limit is refused before it is read.
+    const large = snapshotDirectory({kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')}, [['files.light.png', 'light']])
+    truncateSync(path.join(large, 'files.light.png'), maxImageBytes + 1)
+    assert.match((await publish(api, large, event, {})).stderr, /files\.light\.png is over \d+ bytes/u)
+    assert.equal(api.requests.length, 0)
+    // Snapshots of another commit than the run's event names are refused, whatever they claim.
+    const other = snapshotDirectory({kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')}, [['files.light.png', 'light']])
+    const claimed = await publish(api, other, {...event, after: repeatedSha('c'), ref: 'refs/heads/main'}, {}, {match: false})
+    assert.notEqual(claimed.status, 0)
+    assert.match(claimed.stderr, /can't be published from this run: they aren't of the pushed commit c{7}/u)
+    assert.equal(api.requests.length, 0)
+    const empty = await publish(api, mkdtempSync(path.join(tmpdir(), 'projections-publish-')), event, {})
+    assert.equal(empty.status, 0, empty.stderr)
+    assert.match(empty.stdout, /::notice title=Projections snapshots::No snapshots to commit/u)
+  } finally {
+    api.close()
+  }
+})
+
+test('publish puts pull request snapshots on a dedicated branch, never from forks, and a read-only token only warns', async () => {
   const api = await fakeGitHub()
   try {
     const subject = {kind: 'pull-request', number: 7, base: repeatedSha('a'), head: repeatedSha('b'), revision: repeatedSha('e')}
@@ -1068,7 +1310,9 @@ test('publish puts pull request snapshots on a dedicated branch for the comment,
       repository: {default_branch: 'main'},
       pull_request: {base: {ref: 'main'}, head: {ref: 'feature', repo: {full_name: 'octo-org/delivery'}}},
     }
-    const inputs = {INPUT_SNAPSHOTS_BRANCH: 'projections-snapshots'}
+    const unset = await publish(api, directory, event, {})
+    assert.match(unset.stdout, /branch is not set/u)
+    const inputs = {INPUT_BRANCH: 'projections-snapshots'}
     const created = await publish(api, directory, event, inputs)
     assert.equal(created.status, 0, created.stderr)
     const commit = api.refs.get('projections-snapshots')
@@ -1090,12 +1334,115 @@ test('publish puts pull request snapshots on a dedicated branch for the comment,
   const denied = await fakeGitHub({fail: 403})
   try {
     const directory = snapshotDirectory({kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')}, [['files.light.png', 'x']])
-    const result = await publish(denied, directory, {repository: {default_branch: 'main'}}, {INPUT_SNAPSHOTS_COMMIT: 'true'})
+    const result = await publish(denied, directory, {repository: {default_branch: 'main'}}, {})
     assert.equal(result.status, 0, result.stderr)
     assert.match(result.stdout, /::warning title=Projections snapshots::Could not commit the snapshots .*contents: write/u)
   } finally {
     denied.close()
   }
+})
+
+test("on a workflow_run, publish commits only the triggering run's pull request's snapshots", async () => {
+  const head = repeatedSha('b')
+  const repo = {full_name: 'fork/delivery', owner: {login: 'fork'}}
+  const pull = (number, extra = {}) => ({number, head: {sha: head, ref: 'feature', repo}, base: {ref: 'release'}, ...extra})
+  const api = await fakeGitHub({pulls: {7: pull(7), 8: pull(8, {head: {sha: head, ref: 'other', repo}})}})
+  try {
+    // From a fork the run lists no pull request: the open ones from its head branch say which it is.
+    const event = {
+      repository: {default_branch: 'main'},
+      workflow_run: {head_sha: head, head_branch: 'feature', head_repository: repo, pull_requests: []},
+    }
+    const snapshots = number =>
+      snapshotDirectory({kind: 'pull-request', number, base: repeatedSha('a'), head, revision: repeatedSha('e')}, [
+        ['files.light.png', 'light'],
+      ])
+    const run = (directory, inputs, runEvent = event) => publish(api, directory, runEvent, inputs, {match: false, name: 'workflow_run'})
+    const own = await run(snapshots(7), {INPUT_BRANCH: 'projections-snapshots'})
+    assert.equal(own.status, 0, own.stderr)
+    assert.ok(api.trees.get(api.commits.get(api.refs.get('projections-snapshots')).tree).has('pull/7/files.light.png'))
+    const before = api.refs.get('projections-snapshots')
+    // Snapshots claiming another pull request are refused before anything is written, as is the pull request's base.
+    const claimed = await run(snapshots(8), {INPUT_BRANCH: 'projections-snapshots'})
+    assert.match(claimed.stderr, /pull request #8 isn't the one its triggering run ran for/u)
+    const base = await run(snapshots(7), {INPUT_BRANCH: 'release'})
+    assert.match(base.stderr, /release is pull request #7's own branch/u)
+    // A run GitHub associates with two pull requests is ambiguous.
+    const both = await run(
+      snapshots(7),
+      {INPUT_BRANCH: 'projections-snapshots'},
+      {
+        ...event,
+        workflow_run: {...event.workflow_run, pull_requests: [{number: 7}, {number: 8}]},
+      },
+    )
+    assert.match(both.stderr, /associated with 2 pull requests, not one/u)
+    assert.equal(api.refs.get('projections-snapshots'), before)
+    assert.equal(api.refs.get('release'), undefined)
+  } finally {
+    api.close()
+  }
+})
+
+test("the Action's deprecated snapshots inputs keep their behaviour until they are removed, and name what replaces them", async () => {
+  const revision = repeatedSha('d')
+  const api = await fakeGitHub({branches: {main: revision}})
+  try {
+    const push = snapshotDirectory({kind: 'push', ref: 'refs/heads/main', revision}, [['files.light.png', 'light']])
+    const event = {repository: {default_branch: 'main'}}
+    // snapshots-branch never redirects a push: snapshots-commit commits it to the default branch, as before.
+    const deprecated = {
+      INPUT_SNAPSHOTS_COMMIT: 'true',
+      INPUT_SNAPSHOTS_PATH: 'docs/snapshots',
+      INPUT_SNAPSHOTS_COMMIT_MESSAGE: 'Snapshots',
+      INPUT_SNAPSHOTS_BRANCH: 'projections-snapshots',
+    }
+    const committed = await publish(api, push, event, deprecated)
+    assert.equal(committed.status, 0, committed.stderr)
+    assert.deepEqual([...api.trees.get(api.commits.get(api.refs.get('main')).tree).keys()], ['docs/snapshots/files.light.png'])
+    assert.equal(api.commits.get(api.refs.get('main')).message, 'Snapshots')
+    assert.equal(api.refs.get('projections-snapshots'), undefined)
+    const off = await publish(api, push, event, {...deprecated, INPUT_SNAPSHOTS_COMMIT: 'false'})
+    assert.match(off.stdout, /snapshots-commit is not true/u)
+  } finally {
+    api.close()
+  }
+  assert.deepEqual(deprecationWarnings({}), [])
+  assert.deepEqual(deprecationWarnings({'snapshots-commit': 'false', 'snapshots-branch': ''}), [])
+  const [warning, ...more] = deprecationWarnings({
+    'snapshots-commit': 'true',
+    'snapshots-path': 'docs/100%',
+    'snapshots-branch': 'projections-snapshots',
+  })
+  assert.deepEqual(more, [])
+  const text = warning.replaceAll('%0A', '\n').replaceAll('%25', '%')
+  assert.match(text, /^::warning title=Projections: deprecated input::snapshots-commit, snapshots-path, snapshots-branch are deprecated/u)
+  assert.match(text, /docs\/setup\/ci\.md#publishing-snapshots/u)
+  // The example job carries the workflow's values over, quoted where YAML would read them otherwise.
+  const {parse} = await import('yaml')
+  const job = parse(text.slice(text.indexOf('publish:')))
+  assert.deepEqual(job.publish.permissions, {contents: 'write'})
+  // Each step keeps its event: pushes still go to the default branch, pull requests to the dedicated branch.
+  assert.deepEqual(job.publish.steps, [
+    {if: "github.event_name == 'push'", uses: 'githubnext/projections/publish@v0', with: {path: 'docs/100%'}},
+    {if: "github.event_name == 'pull_request'", uses: 'githubnext/projections/publish@v0', with: {branch: 'projections-snapshots'}},
+  ])
+  const clean = value => value.replaceAll('%0A', '\n').replaceAll('%25', '%')
+  const steps = values => parse(clean(deprecationWarnings(values)[0]).split('\n\n')[1] ?? '')?.publish?.steps
+  // Values YAML would read as numbers stay strings, and a renamed artifact's snapshots are the ones downloaded.
+  assert.deepEqual(steps({'snapshots-commit': 'true', 'snapshots-path': '1e3', 'artifact-name': 'architecture'}), [
+    {
+      if: "github.event_name == 'push'",
+      uses: 'githubnext/projections/publish@v0',
+      with: {'artifact-name': 'architecture-snapshots', path: '1e3'},
+    },
+  ])
+  // A path or message without snapshots-commit never committed anything, so the replacement commits nothing either.
+  assert.deepEqual(steps({'snapshots-path': 'docs', 'snapshots-branch': 'images'}), [
+    {if: "github.event_name == 'pull_request'", uses: 'githubnext/projections/publish@v0', with: {branch: 'images'}},
+  ])
+  const [inert] = deprecationWarnings({'snapshots-path': 'docs'})
+  assert.match(clean(inert), /snapshots-path is deprecated .* Without snapshots-commit, it does nothing: remove it\.$/u)
 })
 
 test("the Action's presence reading gives the engine's answer on the shared corpus", () => {
@@ -1112,7 +1459,7 @@ test("the Action's presence reading gives the engine's answer on the shared corp
   }
 })
 
-test('the projection step writes each verification beside its extraction, annotates its violations and fails only when it fails', async () => {
+test('the projection step writes each verification with its extraction, annotates its violations and fails only when it fails', async () => {
   const {failedVerifications, verificationAnnotations} = await import('../src/verification.mjs')
   const violation = {
     from: 'a',
@@ -1148,7 +1495,7 @@ test('the projection step writes each verification beside its extraction, annota
     projection: 'services',
     revision: null,
     extraction: {digest: null, inputs: {}, canonicalInputs: true, completenessDeclared: false},
-    rules: {path: '.github/projections/services.rules.yaml', digest: 'sha256:x'},
+    rules: {path: '.github/projections/services/rules.yaml', digest: 'sha256:x'},
     exceptions: {current: true, recordedWith: null, extractor: null},
     selectors: {},
     enforcement: 'fail',
@@ -1171,7 +1518,7 @@ test('the projection step writes each verification beside its extraction, annota
         id: 'flags',
         status: 'extracted',
         extraction,
-        verificationDiagnostics: [{code: 'RUNNER_ERROR', message: 'flags.rules.yaml is invalid'}],
+        verificationDiagnostics: [{code: 'RUNNER_ERROR', message: 'flags/rules.yaml is invalid'}],
       },
       {id: 'routes', status: 'extracted', extraction},
     ],
@@ -1180,10 +1527,10 @@ test('the projection step writes each verification beside its extraction, annota
   const options = {subject, repository: {id: 1, owner: 'o', name: 'r'}, run: {id: 1, attempt: 1}, cli: 'projections 0.0.0', trust: false}
   const {manifest, files} = splitBatch(batch, options)
   assert.equal(validateManifest(manifest), true, JSON.stringify(validateManifest.errors))
-  assert.ok(files.has('projections/services.verification.json'))
+  assert.ok(files.has('verifications/services.json'))
   assert.deepEqual(manifest.projections[0].verification, {
-    path: 'projections/services.verification.json',
-    sha256: sha256(files.get('projections/services.verification.json')),
+    path: 'verifications/services.json',
+    sha256: sha256(files.get('verifications/services.json')),
     enforcement: 'fail',
   })
   assert.equal(manifest.projections[1].verification.enforcement, 'fail')
@@ -1192,13 +1539,15 @@ test('the projection step writes each verification beside its extraction, annota
   const verifications = new Map([['services', verification]])
   const annotations = verificationAnnotations(manifest, verifications)
   assert.deepEqual(annotations, [
-    '::error file=.github/projections/services.rules.yaml,title=Rule no-db (services)::`a` uses `b`: `ui` never reaches `db` (no-db).',
-    '::error file=.github/projections/services.rules.yaml,title=Rule tidy (services)::The exception at /rules/2/exceptions/0 matches no violation: the debt it recorded is gone, so remove it (projections enforce --record).',
-    '::error title=Structural rules of flags::flags.rules.yaml is invalid',
+    '::error file=.github/projections/services/rules.yaml,title=Rule no-db (services)::`a` uses `b`: `ui` never reaches `db` (no-db).',
+    '::error file=.github/projections/services/rules.yaml,title=Rule tidy (services)::The exception at /rules/2/exceptions/0 matches no violation: the debt it recorded is gone, so remove it (projections enforce --record).',
+    '::error title=Structural rules of flags::flags/rules.yaml is invalid',
   ])
   const summary = summaryMarkdown(manifest, new Map(), {verifications})
   assert.match(summary, /#### Structural rules/u)
   assert.match(summary, /❌ \x60services\x60: fail, 3 rules/u)
+  // A rule nothing violates fails on its stale exception, and says so rather than `pass`.
+  assert.match(summary, /\n {2}- ❌ \x60tidy\x60 \(required\): 1 stale exception\n/u)
   assert.match(
     summary,
     /The exception at \x60\/rules\/2\/exceptions\/0\x60 matches no violation: the debt it recorded is gone, so remove it/u,
@@ -1206,73 +1555,109 @@ test('the projection step writes each verification beside its extraction, annota
   assert.match(summary, /❌ \x60flags\x60: the rules couldn't be enforced/u)
 })
 
-test('a violation is annotated on the code its evidence cites, so it shows in the diff', async () => {
+test("the summary formats the CLI's prose as Markdown: code spans stay code, and the rest can't add markup", async () => {
+  const violation = (message, extra = {}) => ({from: 'a', to: 'b', message, evidence: {entities: ['a', 'b'], relationships: []}, ...extra})
+  const verification = {
+    projection: 'workspace-dependencies',
+    rules: {path: '.github/projections/workspace-dependencies/rules.yaml'},
+    exceptions: {message: 'Recorded with `cargo-dependencies` 1; re-record them.'},
+    results: [
+      {
+        rule: 'packages-follow-layers',
+        level: 'required',
+        outcome: 'violation',
+        enforcement: 'fail',
+        violations: [
+          violation("`@acme/ui` depends on `@acme/reports`, which its row doesn't allow (packages-follow-layers).", {
+            rejectedBy: {exception: '/rules/0/exceptions/1', why: 'it names `reports` *only* via `build`'},
+          }),
+          violation('`a \\` b` is <b>not</b> [a link](https://x.invalid) and `unclosed'),
+          violation('`a``b \\` [click](https://example.invalid)` next'),
+          violation('`@acme/api` depends on `@acme/db` (packages-follow-layers).', {
+            exception: '/rules/0/exceptions/0',
+            reason: 'Uses `db` *for now*',
+          }),
+        ],
+      },
+    ],
+  }
+  const manifest = {
+    subject: {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')},
+    run: {id: 1},
+    projections: [
+      {
+        id: 'workspace-dependencies',
+        status: 'extracted',
+        path: 'projections/workspace-dependencies.json',
+        notices: ['Read `package.json` from @octocat'],
+        verification: {enforcement: 'fail'},
+      },
+      {
+        id: 'flags',
+        status: 'error',
+        diagnostics: [{severity: 'error', code: 'RUNNER_ERROR', path: '', message: 'Missing `flags.yaml`'}],
+        verification: {enforcement: 'fail', diagnostics: [{message: '`flags/rules.yaml` is invalid'}]},
+      },
+    ],
+  }
+  const summary = summaryMarkdown(manifest, new Map(), {verifications: new Map([['workspace-dependencies', verification]])})
+  const line = pattern => summary.split('\n').find(text => text.includes(pattern))
+  assert.equal(
+    line('depends on \x60@\u2060acme/reports'),
+    "    - \x60@\u2060acme/ui\x60 depends on \x60@\u2060acme/reports\x60, which its row doesn't allow \\(packages-follow-layers\\). The entry at \x60/rules/0/exceptions/1\x60 matches but doesn't accept it: it names \x60reports\x60 \\*only\\* via \x60build\x60.",
+  )
+  // A code span holding a backtick gets a longer fence; repository text outside code adds no markup; an unclosed
+  // backtick is literal.
+  assert.equal(line('is '), '    - \x60\x60a \x60 b\x60\x60 is \\<b\\>not\\</b\\> \\[a link\\]\\(https://x.invalid\\) and \\\x60unclosed')
+  // The exception's reason is repository text, not prose: its backticks stay literal.
+  assert.equal(
+    line('@\u2060acme/db'),
+    '  - \x60@\u2060acme/api\x60 depends on \x60@\u2060acme/db\x60 \\(packages-follow-layers\\). (Uses \\\x60db\\\x60 \\*for now\\*)',
+  )
+  // Adjacent code runs are one span, so a backtick inside one can't close the other and expose a link.
+  assert.equal(line('click'), '    - \x60\x60ab \x60 [click](https://example.invalid)\x60\x60 next')
+  assert.equal(line('re-record'), '  - Recorded with \x60cargo-dependencies\x60 1; re-record them.')
+  assert.equal(line("couldn't be enforced"), "- ❌ \x60flags\x60: the rules couldn't be enforced: \x60flags/rules.yaml\x60 is invalid")
+  assert.equal(line('RUNNER_ERROR'), '- \x60RUNNER_ERROR\x60: Missing \x60flags.yaml\x60')
+  assert.equal(line('Read '), '> Read \x60package.json\x60 from @\u2060octocat')
+  // No code span arrives escaped, which GitHub would show as literal backticks.
+  assert.doesNotMatch(summary, /\\\x60@/u)
+})
+
+test("the Action reads prose as @githubnext/projections-schemas' proseSpans does", async () => {
+  const {proseSpans} = await import('../src/prose.mjs')
+  const shared = await import('@githubnext/projections-schemas')
+  for (const text of ['plain', '`a` uses `b`', 'a \\` b `c \\\\ d`', '`unclosed', '``', 'trailing \\', '`a` and `b']) {
+    assert.deepEqual(proseSpans(text), shared.proseSpans(text), text)
+  }
+})
+
+test('a violation is annotated on the code the CLI located it at, so it shows in the diff', async () => {
   const {verificationAnnotations} = await import('../src/verification.mjs')
-  const violation = (message, evidence) => ({message, evidence: {relationships: [], ...evidence}})
+  const violation = (message, location) => ({message, evidence: {entities: [], relationships: []}, ...(location && {location})})
   const document = {
-    rules: {path: 'service/.github/projections/api-usage.rules.yaml'},
+    rules: {path: 'service/.github/projections/api-usage/rules.yaml'},
     results: [
       {
         rule: 'no-okhttp',
         enforcement: 'fail',
         violations: [
-          // The relationship cites nothing, so its source file's entity does, with the line.
-          violation('Probe uses okhttp3', {relationships: ['uses:probe'], entities: ['source:probe', 'package:okhttp3']}),
-          violation('Client uses okhttp3', {entities: ['source:client']}),
-          // Evidence outside the repository, or that names no file, leaves it on the rules file.
-          violation('Escape uses okhttp3', {entities: ['source:escape']}),
-          violation('A model uses okhttp3', {entities: ['model:author']}),
-          violation('okhttp3 is used', {entities: ['package:okhttp3']}),
+          violation('Probe uses okhttp3', {path: 'service/src/main/java/Probe.java', line: 12}),
+          violation('Client uses okhttp3', {path: 'service/src/main/java/Client.java'}),
+          // Evidence that cites no file of the revision: the CLI records no location, so it stays on the rules file.
+          violation('A model uses okhttp3'),
         ],
       },
     ],
   }
-  const extraction = {
-    extraction: {
-      entities: [
-        {id: 'source:probe', evidence: [{kind: 'file', source: 'src/main/java/Probe.java', location: {line: 12}}]},
-        {id: 'source:client', evidence: [{kind: 'file', source: './src/main/java/Client.java'}]},
-        {id: 'source:escape', evidence: [{kind: 'file', source: '../../outside/Escape.java'}]},
-        {id: 'model:author', evidence: [{kind: 'django-meta', source: 'schemaapp.Author'}]},
-        {id: 'package:okhttp3'},
-      ],
-      relationships: [{id: 'uses:probe'}],
-    },
-  }
   const manifest = {projections: [{id: 'api-usage', verification: {enforcement: 'fail'}}]}
   const verifications = new Map([['api-usage', document]])
   const title = 'title=Rule no-okhttp (api-usage)'
-  const rules = 'file=service/.github/projections/api-usage.rules.yaml'
-  const files = new Set(['service/src/main/java/Probe.java', 'service/src/main/java/Client.java'])
-  const extractions = new Map([['api-usage', extraction]])
-  assert.deepEqual(verificationAnnotations(manifest, verifications, {extractions, isFile: file => files.has(file)}), [
+  assert.deepEqual(verificationAnnotations(manifest, verifications), [
     `::error file=service/src/main/java/Probe.java,line=12,${title}::Probe uses okhttp3`,
     `::error file=service/src/main/java/Client.java,${title}::Client uses okhttp3`,
-    `::error ${rules},${title}::Escape uses okhttp3`,
-    `::error ${rules},${title}::A model uses okhttp3`,
-    `::error ${rules},${title}::okhttp3 is used`,
+    `::error file=service/.github/projections/api-usage/rules.yaml,${title}::A model uses okhttp3`,
   ])
-  // Without the extraction, every violation stays on the rules file.
-  assert.ok(verificationAnnotations(manifest, verifications).every(line => line.startsWith(`::error ${rules},`)))
-})
-
-test('evidence is looked up in the repository the working directory is in, wherever it was checked out', async () => {
-  const {repositoryRoot} = await import('../src/lib.mjs')
-  const workspace = mkdtempSync(path.join(tmpdir(), 'projections-root-'))
-  try {
-    const checkout = path.join(workspace, 'checkout')
-    mkdirSync(path.join(checkout, '.git'), {recursive: true})
-    mkdirSync(path.join(checkout, 'service'), {recursive: true})
-    assert.equal(repositoryRoot(path.join(checkout, 'service')), checkout)
-    assert.equal(repositoryRoot(checkout), checkout)
-    // A worktree or submodule has a `.git` file.
-    const linked = path.join(workspace, 'linked')
-    mkdirSync(linked)
-    writeFileSync(path.join(linked, '.git'), 'gitdir: elsewhere\n')
-    assert.equal(repositoryRoot(linked), linked)
-  } finally {
-    rmSync(workspace, {recursive: true, force: true})
-  }
 })
 
 test('the Action reads a verification as @githubnext/projections-schemas does, on documents the rules evaluator made', async () => {
@@ -1290,10 +1675,52 @@ test('the Action reads a verification as @githubnext/projections-schemas does, o
       assert.equal(action.exceptionAdvice(finding, code), shared.exceptionAdvice(finding, code))
     }
     assert.deepEqual(action.unexceptedViolations(result), shared.unexceptedViolations(result))
+    assert.equal(action.ruleOutcome(result), shared.ruleOutcome(result), result.rule)
     for (const violation of result.violations) {
       assert.equal(action.rejectionAdvice(violation, code, String), shared.rejectionAdvice(violation, code, String))
     }
   }
+})
+
+test('SARIF uploads only when asked, never from a fork, and then replaces the annotations', async () => {
+  const {verificationAnnotations} = await import('../src/verification.mjs')
+  const pullRequest = owner => ({pull_request: {head: {repo: {full_name: `${owner}/r`}}}})
+  assert.equal(uploadsSarif(false, 'push', {}, 'o/r'), false)
+  assert.equal(uploadsSarif(true, 'push', {}, 'o/r'), true)
+  assert.equal(uploadsSarif(true, 'pull_request', pullRequest('o'), 'o/r'), true)
+  assert.equal(uploadsSarif(true, 'pull_request', pullRequest('fork'), 'o/r'), false)
+
+  const verification = structuredClone(madeVerifications.exceptions)
+  verification.exceptions.message = 'The exceptions were recorded with another extractor.'
+  const located = verification.results[0].violations.find(violation => !violation.exception)
+  located.location = {path: 'packages/ui, dashboard/db.ts', line: 3}
+  const batch = {
+    format: 'projections.batch',
+    version: 0,
+    operation: 'show',
+    failed: 0,
+    results: [
+      {id: 'services', status: 'extracted', extraction: {format: 'projections.extraction'}, verification},
+      {
+        id: 'flags',
+        status: 'extracted',
+        extraction: {format: 'projections.extraction'},
+        verificationDiagnostics: [{code: 'RUNNER_ERROR', message: 'invalid'}],
+      },
+    ],
+  }
+  const subject = {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('c')}
+  const options = {subject, repository: {id: 1, owner: 'o', name: 'r'}, run: {id: 1, attempt: 1}, cli: 'projections 0.0.0', trust: false}
+  const {manifest} = splitBatch(batch, options)
+  const verifications = new Map([['services', verification]])
+  // A violation is annotated where the CLI located it; the rest stay on the rules file.
+  const annotations = verificationAnnotations(manifest, verifications)
+  assert.ok(annotations.some(line => line.startsWith('::error file=packages/ui%2C dashboard/db.ts,line=3,title=Rule ui-never-uses-db')))
+  assert.ok(annotations.some(line => line.startsWith(`::error file=${verification.rules.path},title=Rule ui-never-uses-db`)))
+  // Uploaded as SARIF, only what SARIF doesn't carry remains.
+  assert.deepEqual(verificationAnnotations(manifest, verifications, {sarif: true}), [
+    `::warning file=${verification.rules.path},title=Exceptions of services::The exceptions were recorded with another extractor.`,
+  ])
 })
 
 test('annotations and the summary say to record a moved exception, not remove it, and why an exception rejected a violation', async () => {

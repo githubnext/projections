@@ -1,4 +1,5 @@
 import type {Static} from 'typebox'
+import type {ArtifactVersion} from './artifact.js'
 import type {DomainSchema, Json, Vocabulary} from './constants.js'
 import type {DataOf, TypedKind} from './domains.js'
 import type {PresenceChange, PresenceSide} from './presence.js'
@@ -12,12 +13,16 @@ import type {
   CustomComparatorSchema,
   KindPresentationSchema,
   PresentationSettingsSchema,
+  ProjectionNounSchema,
   RendererBundleSchema,
+  TokenSettingsSchema,
 } from './typebox/definition.js'
 import type {
   ArtifactManifestSchema,
   ArtifactProjectionSchema,
   ArtifactSubjectSchema,
+  AttributionDifferenceSchema,
+  AttributionSchema,
   ComparisonDocumentSchema,
   ExtractionDocumentSchema,
   ExtractorRequestSchema,
@@ -39,12 +44,30 @@ import type {ScenarioComparatorSchema, ScenarioSchema, ScenariosDocumentSchema} 
 // The document types are the static types of the TypeBox schemas in `./typebox`, which also generate the
 // published JSON Schemas. This entry imports them as types only, so it never loads TypeBox at runtime.
 
+export {
+  artifactContract,
+  artifactLayouts,
+  artifactManifestPath,
+  artifactPath,
+  artifactPathPattern,
+  artifactProfiles,
+  artifactProjectionIdPattern,
+  artifactRoles,
+  artifactVersion,
+  artifactVersions,
+  type ArtifactLocation,
+  type ArtifactProfile,
+  type ArtifactProfileName,
+  type ArtifactRole,
+  type ArtifactVersion,
+} from './artifact.js'
 export {builtinComparator, customComparator, isComparatorFile, rulesComparator} from './comparator.js'
 export {extractionPresence, presenceChange} from './presence.js'
 export type {ExtractionPresence, PresenceChange, PresenceSide, PresenceTransition, SidePresence} from './presence.js'
 export {
   builtinComparators,
   comparisonModes,
+  comparisonSides,
   domainSchemas,
   kindColors,
   kindHues,
@@ -254,7 +277,7 @@ export interface DefaultComparator extends Static<typeof DefaultComparatorSchema
  */
 export interface BuiltinComparator extends Static<typeof BuiltinComparatorSchema> {}
 /**
- * A custom comparator in its object form: a comparator file (`<name>.comparator.yaml`) run sandboxed over the
+ * A custom comparator in its object form: a comparator file (`comparator.yaml` or `<name>.comparator.yaml`) run sandboxed over the
  * default comparator, with its options. A definition may also name the file alone, as a string.
  */
 export interface CustomComparator extends Static<typeof CustomComparatorSchema> {}
@@ -265,10 +288,23 @@ export interface CustomComparator extends Static<typeof CustomComparatorSchema> 
 export interface RendererBundle extends Static<typeof RendererBundleSchema> {}
 /** How viewers present one extraction kind (`presentation.kinds.<kind>`): its color and its summary noun. */
 export interface KindPresentation extends Static<typeof KindPresentationSchema> {}
+/**
+ * What a projection tracks (`presentation.noun`), in the words for one and for any other count: what a comparison
+ * without changes is scoped to ("No workflow changes").
+ */
+export interface ProjectionNoun extends Static<typeof ProjectionNounSchema> {}
 /** Initial settings a definition gives viewers, who can still change them. */
 export interface PresentationSettings extends Static<typeof PresentationSettingsSchema> {}
-/** A projection definition, `.github/projections/<id>.json`. */
-export interface Definition extends Omit<Static<typeof DefinitionSchema>, 'extractor' | 'comparator' | 'renderer' | 'presentation'> {
+/** Which token estimator version, and which family, a definition's extractor estimates tokens with. */
+export interface TokenSettings extends Static<typeof TokenSettingsSchema> {}
+/**
+ * A projection definition, `.github/projections/<id>/projection.json`, as the runner normalizes it: without `$schema`, which only
+ * points editors at the schema.
+ */
+export interface Definition extends Omit<
+  Static<typeof DefinitionSchema>,
+  '$schema' | 'extractor' | 'comparator' | 'renderer' | 'presentation'
+> {
   extractor: string | CommandExtractor
   /**
    * A built-in comparator's ID or `{builtin, ...}` names a comparator that ships with the CLI; a comparator file's path
@@ -286,7 +322,7 @@ export interface Definition extends Omit<Static<typeof DefinitionSchema>, 'extra
  * `ExtractionDocument`, whose `extraction` is used.
  */
 export type ScenarioExtraction = string | Extraction
-/** A comparator file (`<name>.comparator.yaml`) by path relative to the scenarios file, alone or as `{file, options}`; or the default comparator with options. */
+/** A comparator file (`comparator.yaml` or `<name>.comparator.yaml`) by path relative to the scenarios file, alone or as `{file, options}`; or the default comparator with options. */
 export type ScenarioComparator = Static<typeof ScenarioComparatorSchema>
 type ScenarioCommon = Omit<Static<typeof ScenarioSchema>, 'extraction' | 'before' | 'after' | 'comparator' | 'presentation'> & {
   presentation?: PresentationSettings
@@ -343,8 +379,11 @@ export type ArtifactProjection = Static<typeof ArtifactProjectionSchema>
  * `projections.artifact.json`, the manifest at the root of the `projections`
  * Actions artifact the GitHub Action uploads. Each document's full-byte SHA-256
  * is recorded; hosted views verify it, the documents and every SHA against GitHub.
+ * `version` is any a reader accepts (`artifactVersions`): writers write `artifactVersion`, whose layout
+ * (`artifactLayouts`) says where each document is.
  */
-export interface ArtifactManifest extends Omit<Static<typeof ArtifactManifestSchema>, 'subject' | 'projections'> {
+export interface ArtifactManifest extends Omit<Static<typeof ArtifactManifestSchema>, 'version' | 'subject' | 'projections'> {
+  version: ArtifactVersion
   subject: ArtifactSubject
   projections: ArtifactProjection[]
 }
@@ -408,6 +447,27 @@ export type DefinitionPairing =
   | {pairing: 'components'}
 
 /**
+ * What `ProjectionEngine.attribute` reads of an extraction document: its provenance's extractor (ID, identity
+ * `version` and `release`) and `configuration`. A whole `ExtractionDocument` will do.
+ */
+export interface AttributionSide {
+  provenance: Pick<Provenance, 'extractor' | 'configuration'>
+}
+
+/**
+ * One part of what produced a comparison's extractions that differs between them (`ComparisonAttribution`): their
+ * `configuration` files, the extractor's `identity` version or the Projections `release` that ran it.
+ */
+export type AttributionDifference = Static<typeof AttributionDifferenceSchema>
+
+/**
+ * Whether what produced a comparison's two extractions differs besides the code (`ProjectionEngine.attribute`, a saved
+ * comparison's `attribution`): `differs` with what does, else `unknown` when a side was saved before Projections recorded
+ * it (`unrecorded`), else `same`. Never a difference for an unrecorded side.
+ */
+export type ComparisonAttribution = Static<typeof AttributionSchema>
+
+/**
  * What a comparison asks of its reviewer (`ProjectionEngine.review`): how many changes are reviewable (their content or
  * identity changed), content changes (`added`, `removed`, `modified`), identity changes (`declared`, `split`,
  * `merge`) and expected variation only (`unchanged`, `exact`, with `varied`). A renamed, modified item is both a
@@ -434,6 +494,7 @@ export type EngineRequest =
   | {version: 0; operation: 'pair'; before: unknown; after: unknown}
   | {version: 0; operation: 'review'; comparison: unknown}
   | {version: 0; operation: 'presence'; before: unknown; after: unknown}
+  | {version: 0; operation: 'attribute'; before: unknown; after: unknown}
   | {version: 0; operation: 'decode'; json: string}
   | {version: 0; operation: 'parse-json'; json: string}
 
@@ -441,7 +502,16 @@ export type EngineRequest =
 export type EngineResponse =
   | {
       ok: true
-      result: Extraction | CanonicalExtraction | Comparison | Variation | DefinitionPairing | ComparisonReview | PresenceChange | Json
+      result:
+        | Extraction
+        | CanonicalExtraction
+        | Comparison
+        | Variation
+        | DefinitionPairing
+        | ComparisonReview
+        | PresenceChange
+        | ComparisonAttribution
+        | Json
     }
   | {ok: false; diagnostics: Diagnostic[]}
 
@@ -490,6 +560,12 @@ export interface ProjectionEngine {
    * or without missing inputs. `presenceChange` is the same rule without the engine.
    */
   presence: (before: PresenceSide, after: PresenceSide) => Promise<PresenceChange>
+  /**
+   * Whether what produced two extraction documents differs besides the code: their configuration files, the
+   * extractor's identity version and its release. A side saved before Projections recorded them is `unrecorded`, so
+   * the result is `unknown`, never a difference. The one rule the CLI and every host apply.
+   */
+  attribute: (before: AttributionSide, after: AttributionSide) => Promise<ComparisonAttribution>
   /** Runs the default comparator module and validates its result. */
   compare: (before: unknown, after: unknown, options?: DefaultComparatorOptions) => Promise<Comparison>
   /** Identity of the default comparator module this engine runs. */
@@ -523,7 +599,7 @@ export function proseSpans(text: string): ProseSpan[] {
   let opening = -1
   let code = false
   for (let index = 0; index < text.length; index++) {
-    const character = text[index]!
+    const character = text.charAt(index)
     const next = text[index + 1]
     if (character === '\\' && (next === '`' || next === '\\')) {
       current += next
@@ -609,5 +685,5 @@ export type {
 
 /** What enforcing a projection's structural rules found (`projections.verification`), with its results and violations. */
 export type {Verification, VerificationResult, VerificationViolation} from './typebox/verification.js'
-export {exceptionAdvice, exceptionFindings, rejectionAdvice, unexceptedViolations} from './verification.js'
+export {exceptionAdvice, exceptionFindings, rejectionAdvice, ruleOutcome, unexceptedViolations} from './verification.js'
 export type {Code, ExceptionFinding} from './verification.js'

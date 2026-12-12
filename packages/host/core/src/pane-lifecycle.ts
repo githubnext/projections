@@ -3,6 +3,7 @@
 import {defineMachine, ignore} from '@githubnext/projections-machine'
 import type {
   DrawnSize,
+  RendererDetails,
   FrameSize,
   InitPayload,
   RendererCapabilities,
@@ -11,6 +12,7 @@ import type {
   SummaryItem,
 } from '@githubnext/projections-renderer-sdk/protocol'
 import type {PaneState} from './pane.js'
+import {paintsUndrawn} from './drawn-contract.js'
 
 /** What a pane knows of its renderer, in every state. */
 export type PaneReports = Omit<PaneState, 'status' | 'message'>
@@ -39,6 +41,7 @@ export type PaneLifecycleEvent =
   | {readonly type: 'summary'; readonly items: SummaryItem[]}
   | {readonly type: 'scope'; readonly context: string[]}
   | ({readonly type: 'drawn'} & DrawnSize)
+  | ({readonly type: 'details'} & RendererDetails)
   | {readonly type: 'error'; readonly message: string}
   | {readonly type: 'rejected'}
   /** The host sent the frame a new document: what was painted and stepped belongs to the old one. */
@@ -91,6 +94,7 @@ const reports = {
       rendered: event.progress,
       renderedInit: event.init,
       ...(event.size ? {renderedSize: event.size} : {}),
+      ...(paintsUndrawn(state.reports) ? {undrawn: true as const} : {}),
     })
   },
   resized: (state: Reporting, event: {size: FrameSize}) => {
@@ -130,12 +134,17 @@ const reports = {
     return reporting(state, rest)
   },
   drawn: (state: Reporting, event: DrawnSize) => reporting(state, {...state.reports, drawn: {items: event.items, changes: event.changes}}),
+  details: (state: Reporting, event: RendererDetails) =>
+    reporting(state, {...state.reports, details: {id: event.id, sections: event.sections}}),
   error: (state: Reporting, event: {message: string}) =>
     reporting(state, {...state.reports, rendererErrors: [...state.reports.rendererErrors, event.message].slice(-5)}),
   rejected: (state: Reporting) => reporting(state, {...state.reports, rejected: state.reports.rejected + 1}),
 }
 
-/** A new document: the painted progress, the steps and what was drawn belong to the old one. */
+/**
+ * A new document: the painted progress, the steps, what was drawn, whether it was said and the details belong to the old
+ * one.
+ */
 const reinit = <S extends PaneLifecycleState>(state: S): S => {
   const {
     rendered: _rendered,
@@ -144,6 +153,8 @@ const reinit = <S extends PaneLifecycleState>(state: S): S => {
     resizedSincePaint: _resized,
     stepSlots: _slots,
     drawn: _drawn,
+    undrawn: _undrawn,
+    details: _details,
     ...rest
   } = state.reports
   return {...state, reports: {...rest, steps: []}}
@@ -191,6 +202,7 @@ export const paneLifecycle = defineMachine<PaneLifecycleState, PaneLifecycleEven
         summary: ignore,
         scope: ignore,
         drawn: ignore,
+        details: ignore,
         error: ignore,
         rejected: ignore,
         reinit,

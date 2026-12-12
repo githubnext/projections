@@ -1,0 +1,256 @@
+{
+  "protocolVersion": 0,
+  "schema": "graph/v0",
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "target": "net9.0",
+        "type": "package",
+        "version": "8.0.2"
+      },
+      "id": "nuget-library:Workbench.Storage:net9.0:microsoft.extensions.dependencyinjection.abstractions",
+      "kind": "package",
+      "label": "Microsoft.Extensions.DependencyInjection.Abstractions"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "target": "net9.0",
+        "type": "package",
+        "version": "8.0.2"
+      },
+      "id": "nuget-library:Workbench.Storage:net9.0:microsoft.extensions.logging.abstractions",
+      "kind": "package",
+      "label": "Microsoft.Extensions.Logging.Abstractions"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "target": "net9.0",
+        "type": "package",
+        "version": "8.0.2"
+      },
+      "id": "nuget-library:Workbench.Storage:net9.0:microsoft.extensions.options",
+      "kind": "package",
+      "label": "Microsoft.Extensions.Options"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "target": "net9.0",
+        "type": "package",
+        "version": "8.0.0"
+      },
+      "id": "nuget-library:Workbench.Storage:net9.0:microsoft.extensions.primitives",
+      "kind": "package",
+      "label": "Microsoft.Extensions.Primitives"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "target": "net9.0",
+        "type": "package",
+        "version": "13.0.3"
+      },
+      "id": "nuget-library:Workbench.Storage:net9.0:newtonsoft.json",
+      "kind": "package",
+      "label": "Newtonsoft.Json"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "target": "net9.0",
+        "type": "package",
+        "version": "7.1.0"
+      },
+      "id": "nuget-library:Workbench.Storage:net9.0:polly",
+      "kind": "package",
+      "label": "Polly"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "target": "net9.0",
+        "type": "package",
+        "version": "3.0.0"
+      },
+      "id": "nuget-library:Workbench.Storage:net9.0:polly.extensions.http",
+      "kind": "package",
+      "label": "Polly.Extensions.Http"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "target": "net9.0",
+        "type": "project",
+        "version": "1.0.0"
+      },
+      "id": "nuget-library:Workbench.Storage:net9.0:workbench.domain",
+      "kind": "project-reference",
+      "label": "Workbench.Domain"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "id": "nuget-project:Workbench.Storage",
+      "kind": "project",
+      "label": "Workbench.Storage"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "framework": "net9.0"
+      },
+      "id": "nuget-target:Workbench.Storage:net9.0",
+      "kind": "target-framework",
+      "label": "net9.0"
+    }
+  ],
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "nuget-library:Workbench.Storage:net9.0:microsoft.extensions.logging.abstractions",
+      "id": "depends-on:nuget-library%3AWorkbench.Storage%3Anet9.0%3Amicrosoft.extensions.logging.abstractions:nuget-library%3AWorkbench.Storage%3Anet9.0%3Amicrosoft.extensions.dependencyinjection.abstractions",
+      "kind": "depends-on",
+      "to": "nuget-library:Workbench.Storage:net9.0:microsoft.extensions.dependencyinjection.abstractions"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "nuget-library:Workbench.Storage:net9.0:microsoft.extensions.options",
+      "id": "depends-on:nuget-library%3AWorkbench.Storage%3Anet9.0%3Amicrosoft.extensions.options:nuget-library%3AWorkbench.Storage%3Anet9.0%3Amicrosoft.extensions.dependencyinjection.abstractions",
+      "kind": "depends-on",
+      "to": "nuget-library:Workbench.Storage:net9.0:microsoft.extensions.dependencyinjection.abstractions"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "nuget-library:Workbench.Storage:net9.0:microsoft.extensions.options",
+      "id": "depends-on:nuget-library%3AWorkbench.Storage%3Anet9.0%3Amicrosoft.extensions.options:nuget-library%3AWorkbench.Storage%3Anet9.0%3Amicrosoft.extensions.primitives",
+      "kind": "depends-on",
+      "to": "nuget-library:Workbench.Storage:net9.0:microsoft.extensions.primitives"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "nuget-library:Workbench.Storage:net9.0:polly.extensions.http",
+      "id": "depends-on:nuget-library%3AWorkbench.Storage%3Anet9.0%3Apolly.extensions.http:nuget-library%3AWorkbench.Storage%3Anet9.0%3Apolly",
+      "kind": "depends-on",
+      "to": "nuget-library:Workbench.Storage:net9.0:polly"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "nuget-target:Workbench.Storage:net9.0",
+      "id": "direct-dependency:nuget-target%3AWorkbench.Storage%3Anet9.0:nuget-library%3AWorkbench.Storage%3Anet9.0%3Amicrosoft.extensions.logging.abstractions",
+      "kind": "direct-dependency",
+      "to": "nuget-library:Workbench.Storage:net9.0:microsoft.extensions.logging.abstractions"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "nuget-target:Workbench.Storage:net9.0",
+      "id": "direct-dependency:nuget-target%3AWorkbench.Storage%3Anet9.0:nuget-library%3AWorkbench.Storage%3Anet9.0%3Amicrosoft.extensions.options",
+      "kind": "direct-dependency",
+      "to": "nuget-library:Workbench.Storage:net9.0:microsoft.extensions.options"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "nuget-target:Workbench.Storage:net9.0",
+      "id": "direct-dependency:nuget-target%3AWorkbench.Storage%3Anet9.0:nuget-library%3AWorkbench.Storage%3Anet9.0%3Anewtonsoft.json",
+      "kind": "direct-dependency",
+      "to": "nuget-library:Workbench.Storage:net9.0:newtonsoft.json"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "nuget-target:Workbench.Storage:net9.0",
+      "id": "direct-dependency:nuget-target%3AWorkbench.Storage%3Anet9.0:nuget-library%3AWorkbench.Storage%3Anet9.0%3Apolly.extensions.http",
+      "kind": "direct-dependency",
+      "to": "nuget-library:Workbench.Storage:net9.0:polly.extensions.http"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "nuget-target:Workbench.Storage:net9.0",
+      "id": "resolved:nuget-target%3AWorkbench.Storage%3Anet9.0:nuget-library%3AWorkbench.Storage%3Anet9.0%3Amicrosoft.extensions.dependencyinjection.abstractions",
+      "kind": "resolved",
+      "to": "nuget-library:Workbench.Storage:net9.0:microsoft.extensions.dependencyinjection.abstractions"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "nuget-target:Workbench.Storage:net9.0",
+      "id": "resolved:nuget-target%3AWorkbench.Storage%3Anet9.0:nuget-library%3AWorkbench.Storage%3Anet9.0%3Amicrosoft.extensions.logging.abstractions",
+      "kind": "resolved",
+      "to": "nuget-library:Workbench.Storage:net9.0:microsoft.extensions.logging.abstractions"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "nuget-target:Workbench.Storage:net9.0",
+      "id": "resolved:nuget-target%3AWorkbench.Storage%3Anet9.0:nuget-library%3AWorkbench.Storage%3Anet9.0%3Amicrosoft.extensions.options",
+      "kind": "resolved",
+      "to": "nuget-library:Workbench.Storage:net9.0:microsoft.extensions.options"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "nuget-target:Workbench.Storage:net9.0",
+      "id": "resolved:nuget-target%3AWorkbench.Storage%3Anet9.0:nuget-library%3AWorkbench.Storage%3Anet9.0%3Amicrosoft.extensions.primitives",
+      "kind": "resolved",
+      "to": "nuget-library:Workbench.Storage:net9.0:microsoft.extensions.primitives"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "nuget-target:Workbench.Storage:net9.0",
+      "id": "resolved:nuget-target%3AWorkbench.Storage%3Anet9.0:nuget-library%3AWorkbench.Storage%3Anet9.0%3Anewtonsoft.json",
+      "kind": "resolved",
+      "to": "nuget-library:Workbench.Storage:net9.0:newtonsoft.json"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "nuget-target:Workbench.Storage:net9.0",
+      "id": "resolved:nuget-target%3AWorkbench.Storage%3Anet9.0:nuget-library%3AWorkbench.Storage%3Anet9.0%3Apolly",
+      "kind": "resolved",
+      "to": "nuget-library:Workbench.Storage:net9.0:polly"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "nuget-target:Workbench.Storage:net9.0",
+      "id": "resolved:nuget-target%3AWorkbench.Storage%3Anet9.0:nuget-library%3AWorkbench.Storage%3Anet9.0%3Apolly.extensions.http",
+      "kind": "resolved",
+      "to": "nuget-library:Workbench.Storage:net9.0:polly.extensions.http"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "nuget-target:Workbench.Storage:net9.0",
+      "id": "resolved:nuget-target%3AWorkbench.Storage%3Anet9.0:nuget-library%3AWorkbench.Storage%3Anet9.0%3Aworkbench.domain",
+      "kind": "resolved",
+      "to": "nuget-library:Workbench.Storage:net9.0:workbench.domain"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "nuget-project:Workbench.Storage",
+      "id": "targets:nuget-project%3AWorkbench.Storage:nuget-target%3AWorkbench.Storage%3Anet9.0",
+      "kind": "targets",
+      "to": "nuget-target:Workbench.Storage:net9.0"
+    }
+  ],
+  "metadata": {
+    "effective": true,
+    "limitations": [
+      "Requires an existing successful restore; no restore is executed.",
+      "Project names must be unique across the restored or supplied assets files."
+    ],
+    "source": "NuGet project.assets.json"
+  }
+}

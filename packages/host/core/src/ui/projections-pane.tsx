@@ -2,11 +2,8 @@ import {useLayoutEffect, useRef, type ReactNode} from 'react'
 import {X} from 'lucide-react'
 import {Button} from './components/button.js'
 import {cn} from './lib/utils.js'
-
-/** The pane's width, CSS px. */
-export const paneWidth = 240
-/** Its header's height, CSS px, with its bottom edge: the toolbar's row, so the two read as one band. */
-export const paneHeaderHeight = 41
+import {paneWidth, paneHeaderHeight} from '../constants.js'
+export {paneWidth, paneHeaderHeight} from '../constants.js'
 
 /** A projection the pane lists: its ID, its title, a short secondary line (a change count, an ID) and a status mark. */
 export interface ProjectionsPaneItem {

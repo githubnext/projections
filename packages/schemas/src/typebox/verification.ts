@@ -1,7 +1,7 @@
 import {Type} from 'typebox'
 import {define} from './support.js'
 
-/** A structural rules test file (`<id>.rules.test.yaml`, format `projections.rule-tests`). */
+/** A structural rules test file (`.github/projections/<id>/rules.test.yaml`, format `projections.rule-tests`). */
 export interface RuleTests {
   $schema?: string
   format: 'projections.rule-tests'
@@ -79,6 +79,7 @@ export interface VerificationViolation {
   members?: string[]
   message: string
   evidence: {entities: string[]; relationships: string[]}
+  location?: {path: string; line?: number}
   exception?: string
   reason?: string
   rejectedBy?: {exception: string; why: string}
@@ -101,7 +102,8 @@ const completeness = {
 /** The structural rules test format, published at `https://schemas.projections.githubnext.com/rule-tests/v0.json`. */
 export const RuleTestsSchema = Type.Unsafe<RuleTests>({
   description:
-    "Tests for a projection's structural rules, in `<id>.rules.test.yaml` beside `<id>.rules.yaml`. Each case gives one extraction and what each rule must find in it, without the rules' exceptions. Across its cases, every rule must report a violation and have a conforming witness. `projections check` runs them.",
+    "Tests for a projection's structural rules, in `rules.test.yaml` beside `rules.yaml` in the projection's folder (the deprecated flat layout's `<id>.rules.test.yaml` beside `<id>.rules.yaml`). " +
+    "Each case gives one extraction and what each rule must find in it, without the rules' exceptions. Across its cases, every rule must report a violation and have a conforming witness. `projections check` runs them.",
   type: 'object',
   additionalProperties: false,
   required: ['format', 'version', 'cases'],
@@ -322,6 +324,14 @@ export const VerificationSchema = define(
             additionalProperties: false,
             required: ['entities', 'relationships'],
             properties: {entities: {type: 'array', items: text}, relationships: {type: 'array', items: text}},
+          },
+          location: {
+            description:
+              "Where the violation is in the code: the first file of the revision that its evidence's items cite (its relationships, then its entities), repository-relative with `/` and its symlinks followed, and the line when the extraction records one. Absent when they cite none; the violation is then at its rule in the rules file.",
+            type: 'object',
+            additionalProperties: false,
+            required: ['path'],
+            properties: {path: text, line: {type: 'integer', minimum: 1}},
           },
           exception: {...pointer, description: 'The entry that accepted the violation.'},
           reason: {type: 'string', description: "The accepting entry's reason."},

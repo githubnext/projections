@@ -10,6 +10,9 @@
       "evidence": [
         {
           "kind": "manifest",
+          "location": {
+            "line": 2
+          },
           "source": "package.json"
         }
       ],
@@ -28,6 +31,9 @@
       "evidence": [
         {
           "kind": "manifest",
+          "location": {
+            "line": 2
+          },
           "source": "packages/api/package.json"
         }
       ],
@@ -46,6 +52,9 @@
       "evidence": [
         {
           "kind": "manifest",
+          "location": {
+            "line": 2
+          },
           "source": "packages/shared/package.json"
         }
       ],
@@ -64,6 +73,9 @@
       "evidence": [
         {
           "kind": "manifest",
+          "location": {
+            "line": 2
+          },
           "source": "tools/cli/package.json"
         }
       ],
@@ -219,6 +231,9 @@
       "evidence": [
         {
           "kind": "manifest",
+          "location": {
+            "line": 10
+          },
           "source": "package.json"
         }
       ],
@@ -238,6 +253,9 @@
       "evidence": [
         {
           "kind": "manifest",
+          "location": {
+            "line": 5
+          },
           "source": "packages/api/package.json"
         }
       ],
@@ -257,6 +275,9 @@
       "evidence": [
         {
           "kind": "manifest",
+          "location": {
+            "line": 6
+          },
           "source": "packages/api/package.json"
         }
       ],
@@ -277,6 +298,9 @@
       "evidence": [
         {
           "kind": "manifest",
+          "location": {
+            "line": 7
+          },
           "source": "packages/api/package.json"
         }
       ],
@@ -296,6 +320,9 @@
       "evidence": [
         {
           "kind": "manifest",
+          "location": {
+            "line": 5
+          },
           "source": "packages/shared/package.json"
         }
       ],
@@ -314,6 +341,9 @@
       "evidence": [
         {
           "kind": "manifest",
+          "location": {
+            "line": 8
+          },
           "source": "packages/shared/package.json"
         }
       ],
@@ -333,6 +363,9 @@
       "evidence": [
         {
           "kind": "manifest",
+          "location": {
+            "line": 5
+          },
           "source": "tools/cli/package.json"
         }
       ],
@@ -352,6 +385,9 @@
       "evidence": [
         {
           "kind": "manifest",
+          "location": {
+            "line": 8
+          },
           "source": "tools/cli/package.json"
         }
       ],

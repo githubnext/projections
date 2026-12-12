@@ -1,5 +1,5 @@
 import type {Entity, Extraction, Relationship} from '@githubnext/projections-schemas'
-import {isPropertyPath, type AnnotationTone} from '@githubnext/projections-renderer-sdk/protocol'
+import {isPropertyPath, type AnnotationShape, type AnnotationTone} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Row, ViewSubject} from '../model.js'
 import {readPointer} from './pointer.js'
 
@@ -56,6 +56,8 @@ export interface TargetAnnotation {
   /** Short accessible description, for example `2 comments`. */
   label?: string
   tone?: AnnotationTone
+  /** `diamond` for a structural rule violation (the host's verification markers), `round` (the default) otherwise. */
+  shape?: AnnotationShape
 }
 
 const kinds = ['entity', 'relationship'] as const

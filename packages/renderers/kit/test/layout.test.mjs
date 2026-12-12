@@ -5,6 +5,10 @@ import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {
   cardHeight,
+  cardIconRoom,
+  cardWidthRange,
+  compactCard,
+  compactCardMetrics,
   cardWidth,
   comparisonModel,
   arrowHeadLength,
@@ -19,6 +23,7 @@ import {
   wrapAcross,
 } from '../dist/index.js'
 import {wrapRows} from '../dist/layout/wraps.js'
+import {layerGap} from '../dist/layout/placement.js'
 import {LaidOutGraph} from '../dist/react/graph-canvas/laid-out-graph.js'
 import {graphCap} from '../dist/graph-canvas/cap.js'
 import {freePorts} from '../dist/layout/back-edge-ports.js'
@@ -250,6 +255,61 @@ test('cards in a layer share its depth, the same at every progress of a transiti
     }
     for (const [id, seen] of sizes) assert.equal(seen.size, 1, `${orientation}: ${id} keeps one size (${[...seen]})`)
     assert.ok(transition(1).nodes.find(node => node.id === 'a')[depth] < transition(1).nodes.find(node => node.id === 'b')[depth])
+  }
+})
+
+/**
+ * In the diff, each card keeps its own depth (see `bandsLayers`): b grows for its field lines (wider, left to right) and
+ * c, unchanged beside it, doesn't grow with it. The layer still reads as a row, its cards starting together, and every
+ * route still meets its cards' own faces, c's included.
+ */
+test('in the diff, a card keeps its own depth beside a deeper one in its layer, and its routes meet its own faces', async () => {
+  const graph = (ids, links) =>
+    extraction(
+      'graph/v0',
+      ids.map(id => entity(id)),
+      links.map(([from, to]) => relationship(`${from}->${to}`, from, to)),
+    )
+  const before = graph(
+    ['a', 'b', 'c', 'e'],
+    [
+      ['a', 'b'],
+      ['a', 'c'],
+      ['c', 'e'],
+    ],
+  )
+  const after = graph(
+    ['a', 'b', 'c', 'e'],
+    [
+      ['a', 'b'],
+      ['a', 'c'],
+      ['c', 'e'],
+      ['b', 'e'],
+    ],
+  )
+  const model = comparisonModel(before, after, await compare(before, after))
+  for (const orientation of ['vertical', 'horizontal']) {
+    const [flow, depth] = orientation === 'vertical' ? ['y', 'height'] : ['x', 'width']
+    const grown = orientation === 'vertical' ? {diffOnly: {heights: new Map([['b', 124]])}} : {diffOnly: {}, widths: new Map([['b', 280]])}
+    const {diff} = await createGraphTransition(model, [], {orientation, ...grown})
+    const nodes = new Map(diff.nodes.map(node => [node.id, node]))
+    const [b, c] = [nodes.get('b'), nodes.get('c')]
+    const start = node => node[flow] - node[depth] / 2
+    const end = node => node[flow] + node[depth] / 2
+    assert.ok(c[depth] < b[depth], `${orientation}: c (${c[depth]}) keeps its own depth beside b (${b[depth]})`)
+    assert.ok(Math.abs(start(b) - start(c)) < 0.5, `${orientation}: b and c start together (${start(b)}, ${start(c)})`)
+    for (const edge of diff.edges) {
+      const [from, to] = [nodes.get(edge.fromId), nodes.get(edge.toId)]
+      const [first, last] = [edge.points[0], edge.points.at(-1)]
+      assert.ok(
+        Math.abs(first[flow] - end(from)) < 1,
+        `${orientation}: ${edge.key} leaves ${edge.fromId}'s face (${first[flow]}, ${end(from)})`,
+      )
+      assert.ok(
+        Math.abs(last[flow] - start(to)) <= arrowHeadLength + 1,
+        `${orientation}: ${edge.key} meets ${edge.toId}'s face (${last[flow]}, ${start(to)})`,
+      )
+    }
   }
 })
 
@@ -1641,7 +1701,20 @@ test('type roles carry their class; code is an identifier; plain Text keeps the 
     /pk-type-meta" style="font-size:var\(--projections-font-size-sm\)"/u,
   )
   assert.equal(typeRoleClass('kind'), 'pk-type-kind')
-  assert.equal(html(createElement(Code, null, 'a.b')), '<code data-projections-identifier="" class="pk-code-inline">a.b</code>')
+  // Its text breaks only between its words and separators (`BreakableText`), its runs of text joined first.
+  assert.equal(
+    html(createElement(Code, null, '-', '-body-', 2)),
+    '<code data-projections-identifier="" class="pk-code-inline"><span class="pk-breakable"><span class="pk-joined">--</span><span class="pk-wbr"></span>body-<span class="pk-wbr"></span>2</span></code>',
+  )
+  // A line break in code a parent keeps (`<pre>`) stays outside a word set whole.
+  assert.match(
+    html(createElement('pre', null, createElement(Code, null, 'longcommandname\n--flag'))),
+    /<\/span>\n<span class="pk-wbr">|<\/span>\n/u,
+  )
+  assert.equal(
+    html(createElement(Code, null, 'a.b')),
+    '<code data-projections-identifier="" class="pk-code-inline"><span class="pk-breakable">a.<span class="pk-wbr"></span>b</span></code>',
+  )
   assert.equal(
     html(createElement(Slot, {title: 'matrix.os'}, 'os')),
     '<code data-projections-identifier="" class="pk-slot" title="matrix.os">os</code>',
@@ -1649,7 +1722,7 @@ test('type roles carry their class; code is an identifier; plain Text keeps the 
   assert.equal(html(createElement(Tag, null, 'Scoped')), '<span class="pk-tag"><span class="pk-label">Scoped</span></span>')
   assert.equal(
     html(createElement(Tag, {code: true}, 'net/http')),
-    '<span class="pk-tag"><span class="pk-label" data-projections-identifier="">net/http</span></span>',
+    '<span class="pk-tag" data-projections-font="code"><span class="pk-label" data-projections-identifier="">net/http</span></span>',
   )
 })
 
@@ -1666,7 +1739,7 @@ test('a card titled with a long code name breaks it only between its words, as I
   )
   assert.match(
     card,
-    /<span class="pk-entity-card-label pk-type-title" data-projections-identifier=""><span class="pk-breakable">Order<span class="pk-wbr"><\/span>Pending<span class="pk-wbr"><\/span>Review_<span class="pk-wbr"><\/span>Delete<span class="pk-wbr"><\/span>By<span class="pk-wbr"><\/span>Collection<span class="pk-wbr"><\/span>Id<\/span><\/span>/u,
+    /<span class="pk-entity-card-label pk-type-title pk-label" data-projections-identifier=""><span class="pk-breakable">Order<span class="pk-wbr"><\/span>Pending<span class="pk-wbr"><\/span>Review_<span class="pk-wbr"><\/span>Delete<span class="pk-wbr"><\/span>By<span class="pk-wbr"><\/span>Collection<span class="pk-wbr"><\/span>Id<\/span><\/span>/u,
   )
 })
 
@@ -1686,7 +1759,7 @@ test('a card leads with its title, its kind above it, a subtitle under it and an
   )
   assert.match(
     card,
-    /<span class="pk-entity-card-top"><span class="pk-entity-card-kind pk-type-kind">Matrix job<\/span><span class="pk-entity-card-aside pk-type-meta">40 min<\/span><\/span><span class="pk-name-line"><span class="pk-name"><span class="pk-entity-card-label pk-type-title" data-projections-identifier=""><span class="pk-breakable">build<\/span><\/span><\/span><\/span><span class="pk-entity-card-subtitle pk-type-meta">6 runs<\/span>/u,
+    /<span class="pk-entity-card-top"><span class="pk-entity-card-kind pk-type-kind">Matrix job<\/span><span class="pk-entity-card-aside pk-type-meta">40 min<\/span><\/span><span class="pk-name-line"><span class="pk-name"><span class="pk-entity-card-label pk-type-title pk-label" data-projections-identifier=""><span class="pk-breakable">build<\/span><\/span><\/span><\/span><span class="pk-entity-card-subtitle pk-type-meta">6 runs<\/span>/u,
   )
   // Given a change, it shows status in a band at its foot, framed; renamed and changed, it is drawn neutral (a region
   // whose hues `pk-mixed-change` drains).
@@ -2022,4 +2095,243 @@ test('cards whose relationships all run back in their union are laid out in its 
       assert.deepEqual(layoutIssues(layout, edges, 'vertical'), [], held ?? 'transition')
     }
   }
+})
+
+test("a wider-gap try places its cards as the first did, though their straight relationships can't name its alignment", async () => {
+  // Three endpoints, two applying a specification each, all reaching one aggregate: which relationships run straight
+  // can't tell the alignment ELK kept, an endpoint over each specification in three columns, from one that names a
+  // column more. Its routes need a wider layer gap; that try once took the alignment named and drew four columns.
+  const nodes = ['update', 'get', 'list', 'page', 'byId', 'catalog'].map(id => ({id, kind: 'card', width: 216, height: 72}))
+  const edges = [
+    ['list', 'catalog'],
+    ['list', 'page'],
+    ['get', 'catalog'],
+    ['get', 'byId'],
+    ['update', 'catalog'],
+    ['update', 'byId'],
+    ['page', 'catalog'],
+    ['byId', 'catalog'],
+  ].map(([from, to], index) => ({id: `e${index}`, from, to, kind: 'uses'}))
+  const across = layout => [...layout.points].map(([id, point]) => [id, Math.round(point.x)])
+  const first = await layoutGraph(nodes, edges, {layerGap})
+  const fitted = await layoutGraph(nodes, edges)
+  assert.ok(fitted.layerGap > layerGap, 'the routes ask for a wider gap')
+  assert.deepEqual(across(fitted), across(first))
+  assert.equal(new Set(across(fitted).map(([, x]) => x)).size, 3)
+})
+
+test('a compact card is one line, as wide as its icon, label and expander need, and never wider than the widest card', () => {
+  const {height, inset, gap} = compactCardMetrics
+  const plain = compactCard({
+    label: '2 unchanged packages',
+    icon: false,
+    expander: false,
+  })
+  assert.equal(plain.height, height)
+  assert.ok(plain.height < cardHeight('package', false), 'shorter than an entity card without a footer')
+  assert.equal(plain.label, '2 unchanged packages')
+  assert.equal(plain.width % 2, 0, 'an even width, so its sides fall on whole units')
+  const full = compactCard({
+    label: '2 unchanged packages',
+    icon: true,
+    expander: true,
+  })
+  assert.ok(full.width >= plain.width + gap + 14, 'room for the icon and the expander')
+  assert.equal(full.label, '2 unchanged packages')
+  const long = compactCard({
+    label: `Unchanged: ${'x'.repeat(80)}`,
+    icon: true,
+    expander: true,
+  })
+  const widest = 2 * Math.floor((cardWidthRange.max + cardIconRoom) / 2)
+  assert.equal(long.width, widest, 'the widest graph card with an icon')
+  assert.match(long.label, /…$/u, 'a label too long for the widest card is cut short')
+  assert.ok(long.label.length * 6.6 <= widest - 2 * inset, 'the cut label fits between the insets')
+  // A renderer's own widest card holds what the graph's would cut.
+  const own = compactCard({label: '21 unchanged registrations', icon: true, expander: true, max: 264})
+  assert.equal(own.label, '21 unchanged registrations')
+  assert.ok(own.width <= 264)
+})
+
+test('a card of a fixed height keeps it in every layout, whatever its footer, growth or diff height', async () => {
+  const before = extraction(
+    'graph/v0',
+    [entity('a'), entity('b'), entity('group', 'package')],
+    [relationship('ab', 'a', 'b'), relationship('ag', 'a', 'group')],
+  )
+  const after = extraction(
+    'graph/v0',
+    [entity('a', 'module', {data: {v: 2}}), entity('b'), entity('group', 'package')],
+    [relationship('ab', 'a', 'b'), relationship('ag', 'a', 'group')],
+  )
+  const model = comparisonModel(before, after, await compare(before, after))
+  const heights = new Map([['group', compactCardMetrics.height]])
+  for (const options of [{heights}, {heights, grow: new Map([['group', 40]])}, {heights, diffOnly: {heights: new Map([['group', 120]])}}]) {
+    const transition = await createGraphTransition(model, scheduleSteps(model), options)
+    for (let index = 0; index <= 10; index++) {
+      const group = transition(index / 10).nodes.find(node => node.id === 'group')
+      assert.equal(group.height, compactCardMetrics.height, `${JSON.stringify(Object.keys(options))} at ${index / 10}`)
+    }
+    // Its relationship meets its border: the route ends on its top face.
+    const frame = transition(1)
+    const group = frame.nodes.find(node => node.id === 'group')
+    const link = frame.edges.find(edge => edge.id === 'ag')
+    const end = link.points.at(-1)
+    assert.ok(
+      Math.abs(end.y - (group.y - group.height / 2)) < 1,
+      `the route ends at the card's top (${end.y}, ${group.y - group.height / 2})`,
+    )
+  }
+})
+
+test('a compact card draws one line: its icon, its label and its expander, with no kind line and no status footer', async () => {
+  const revision = extraction(
+    'graph/v0',
+    [entity('a'), entity('group', 'package', {label: '2 unchanged packages'})],
+    [relationship('ag', 'a', 'group')],
+  )
+  const model = comparisonModel(revision, revision, await compare(revision, revision))
+  const heights = new Map([['group', compactCardMetrics.height]])
+  const transition = await createGraphTransition(model, [], {heights})
+  const props = {
+    model,
+    transition,
+    comparing: true,
+    onSelect: () => undefined,
+    orientation: 'vertical',
+    cap: graphCap(model, 100),
+    textScale: 1,
+  }
+  const markup = renderToStaticMarkup(
+    createElement(LaidOutGraph, {
+      ...props,
+      progress: 1,
+      selectedId: null,
+      emphasis: () => 0,
+      icon: () => 'package',
+      compact: row => row.id === 'group',
+      synthetic: id => id === 'group',
+      syntheticAction: row => (row.id === 'group' ? {label: `Show ${row.label}`, expanded: false} : undefined),
+    }),
+  )
+  const card = /<g data-graph-synthetic="group"[^>]*>(.*?)<\/g>(?=<g data-|<g class="graph-arrow|<\/svg)/su.exec(markup)
+  assert.ok(card, markup)
+  assert.match(card[0], /class="graph-node[^"]* pk-compact"/u)
+  assert.match(card[0], /aria-expanded="false"/u)
+  assert.match(card[0], /aria-label="Show 2 unchanged packages"/u)
+  assert.match(card[1], /class="node-compact-label"[^>]*>2 unchanged packages</u)
+  assert.match(card[1], /data-card-icon="package"/u)
+  assert.match(card[1], /class="node-expander"/u)
+  assert.doesNotMatch(card[1], /node-kind|node-label|node-footer|node-status/u)
+  assert.match(card[1], new RegExp(`<rect class="node-surface"[^>]* height="${compactCardMetrics.height}"`, 'u'))
+})
+
+test('a trunk swap begun with the polish budget spent counts no crossings and moves nothing', async () => {
+  const {swapTrunks} = await import('../dist/layout/routing/trunk-swaps.js')
+  const {runAt} = await import('../dist/layout/routing/runs.js')
+  // Two direct routes into one card, each turning in its own gap: each is its own trunk.
+  const a = {key: 'a', from: 'p', to: 'q', lead: true, start: {x: 0, y: 0}, end: {x: 300, y: 400}, band: [40, 360], run: 120}
+  const b = {key: 'b', from: 'r', to: 'q', lead: true, start: {x: 600, y: 0}, end: {x: 320, y: 400}, band: [40, 360], run: 240}
+  let counted = 0
+  const ctx = {
+    axis: {x: 0, y: 1},
+    along: point => point.y,
+    across: point => point.x,
+    all: () => [a, b],
+    crossingsOf: () => ++counted,
+    polishing: () => false,
+  }
+  assert.ok(!Number.isNaN(runAt(ctx, a)) && !Number.isNaN(runAt(ctx, b)), 'both routes turn')
+  assert.equal(swapTrunks(ctx, a, b), false)
+  assert.equal(counted, 0)
+  assert.deepEqual([a.run, b.run], [120, 240])
+})
+
+test('a corridor attempt the polish budget runs out on tests no more routes and is dropped', async () => {
+  const {corridorAttempt} = await import('../dist/layout/routing/corridor-attempt.js')
+  const segment = {key: 's', from: 'p', to: 'q', lead: true, start: {x: 0, y: 0}, end: {x: 400, y: 800}}
+  // Hundreds of routes into the same card, as round a hub.
+  const others = Array.from({length: 300}, (_, index) => ({
+    key: `o${index}`,
+    from: `r${index}`,
+    to: 'q',
+    lead: true,
+    start: {x: 10 * index, y: 0},
+    end: {x: 400, y: 800},
+    route: [
+      {x: 10 * index, y: 0},
+      {x: 10 * index, y: 400},
+      {x: 400, y: 400},
+      {x: 400, y: 800},
+    ],
+  }))
+  let tested = 0
+  let polishing = false
+  const ctx = {
+    axis: {x: 0, y: 1},
+    along: point => point.y,
+    across: point => point.x,
+    at: (along, across) => ({x: across, y: along}),
+    clear: () => true,
+    crossRuns: () => [],
+    quickCross: () => {
+      tested++
+      return false
+    },
+    sharingAnEnd: () => others,
+    firstGap: () => 0,
+    all: () => [],
+    polishing: () => polishing,
+  }
+  const attempt = corridorAttempt(ctx, segment, [], 200, 600, segment.end)
+  assert.equal(attempt.route(300, 200, 600), undefined)
+  assert.equal(tested, 0)
+  // With budget left, the same attempt is scored against every route.
+  polishing = true
+  assert.ok(attempt.route(300, 200, 600))
+  assert.equal(tested, others.length)
+})
+
+test('a compact card moving between a full card and its compact size draws its surface at the size it is routed to', async () => {
+  const revision = extraction(
+    'graph/v0',
+    [entity('a'), entity('group', 'package', {label: '2 unchanged packages'})],
+    [relationship('ag', 'a', 'group')],
+  )
+  const model = comparisonModel(revision, revision, await compare(revision, revision))
+  const laid = await createGraphTransition(model, [], {heights: new Map([['group', compactCardMetrics.height]])})
+  // Halfway through a move from a full card's 74 units, as `morphFrames` draws it: taller and wider than compact.
+  const moving = {width: 220, height: 51}
+  // The same transition, its own properties kept (its bounds, its layouts), with the group drawn mid-move.
+  const transition = Object.assign(progress => {
+    const frame = laid(progress)
+    return {...frame, nodes: frame.nodes.map(node => (node.id === 'group' ? {...node, ...moving} : node))}
+  }, laid)
+  const markup = renderToStaticMarkup(
+    createElement(LaidOutGraph, {
+      model,
+      transition,
+      comparing: true,
+      onSelect: () => undefined,
+      orientation: 'vertical',
+      cap: graphCap(model, 100),
+      textScale: 1,
+      progress: 1,
+      selectedId: null,
+      emphasis: () => 0,
+      icon: () => 'package',
+      compact: row => row.id === 'group',
+      synthetic: id => id === 'group',
+      syntheticAction: row => (row.id === 'group' ? {label: `Show ${row.label}`, expanded: false} : undefined),
+    }),
+  )
+  const card = /<g data-graph-synthetic="group"[^>]*>(.*?)<\/g>(?=<g data-|<g class="graph-arrow|<\/svg)/su.exec(markup)
+  assert.ok(card, markup)
+  assert.match(
+    card[1],
+    new RegExp(
+      `<rect class="node-surface"[^>]* x="${-moving.width / 2}" y="${-moving.height / 2}" width="${moving.width}" height="${moving.height}"`,
+      'u',
+    ),
+  )
 })

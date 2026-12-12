@@ -21,12 +21,13 @@ pub(super) fn track_builds(shared: &Arc<Shared>) {
             let Some(shared) = weak.upgrade() else { return };
             for view in shared.views.all() {
                 let projection = view.live_projection();
+                // A failed build leaves the last bundle, which the page still shows.
+                let bundled = projection.as_deref().is_some_and(|projection| builds.bundled(projection));
                 let phase = projection
                     .as_deref()
                     .and_then(|projection| builds.state(projection))
+                    .filter(|state| state.shown_to_reader(bundled))
                     .map(|state| state.phase.name());
-                // A failed build leaves the last bundle, which the page still shows.
-                let bundled = projection.as_deref().is_some_and(|projection| builds.bundled(projection));
                 view.build.send_if_modified(|(version, current, has)| {
                     if (*current, *has) == (phase, bundled) {
                         return false;
@@ -68,6 +69,23 @@ pub(super) fn rebuild_on_save(shared: &Arc<Shared>) {
                 if let Some(projection) = definition["id"].as_str() {
                     let _ = builds.event(projection, definition, "changed");
                 }
+            }
+        }
+    });
+}
+
+/// Describes each shown view again when the working tree or `HEAD` changes, so its header and `current_view` name the
+/// revisions and counts as they are now.
+pub(super) fn redescribe_on_change(shared: &Arc<Shared>) {
+    let Some(mut changes) = shared.service.changes() else {
+        return;
+    };
+    let weak = Arc::downgrade(shared);
+    tokio::spawn(async move {
+        while changes.next().await.is_some() {
+            let Some(shared) = weak.upgrade() else { return };
+            for view in shared.views.all() {
+                super::show::redescribe(&shared, &view).await;
             }
         }
     });

@@ -1,19 +1,12 @@
 import type {Point} from './edge-arrows.js'
+import {arrowHeadLength, arrowHeadCornerRadius} from './constants.js'
+export {arrowHeadLength, arrowHeadCornerRadius} from './constants.js'
 
 /**
- * The one arrowhead every kit renderer draws: an equilateral triangle with
- * slightly rounded corners. Its rounded tip touches the target exactly, and
- * the relationship's shaft ends at the middle of its flat base, so the stroke
- * never reaches the point. Every unit is in the drawing's own coordinates, so
- * heads scale with the graph's zoom like its strokes.
+ * The straight run of shaft before the base, collinear with the head, that a route curves into: as long as the head,
+ * so no route bends right behind it.
  */
-
-/** From the rounded tip to the flat base, along the head's axis. */
-export const arrowHeadLength = 8.5
-/** Radius of the head's rounded corners. */
-export const arrowHeadCornerRadius = 1.25
-/** The straight run of shaft before the base, collinear with the head, that a route curves into. */
-export const arrowHeadLeadIn = 6
+export const arrowHeadLeadIn = arrowHeadLength
 /** Stroke width that rounds the inner outline's corners to `arrowHeadCornerRadius`. */
 export const arrowHeadStrokeWidth = arrowHeadCornerRadius * 2
 /** From the tip to where a route may stop being straight: head plus lead-in. */

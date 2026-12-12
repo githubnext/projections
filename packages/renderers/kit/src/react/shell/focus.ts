@@ -25,24 +25,48 @@ export function useHostFilter(message: FilterPayload | undefined): FilterPayload
 /**
  * Opens a list on what it was asked to focus: once a document (or a new focus request) is painted, the first focused
  * element in document order that is out of view is scrolled to, a fifth of the way down its scroll container, so the
- * rows before it give it context. Content in a container that places its own view (`placedAttribute`) is left alone.
+ * rows before it give it context. Where no focused item is drawn, the first of `containers` that is (`focusContainers`:
+ * the items that hold a focused one, nearest first) is scrolled to instead. Content in a container that places its own
+ * view (`placedAttribute`) is left alone.
  */
-export function useOpeningReveal(root: RefObject<HTMLElement | null>, ids: ReadonlySet<string> | undefined, key: unknown): void {
+export function useOpeningReveal(
+  root: RefObject<HTMLElement | null>,
+  ids: ReadonlySet<string> | undefined,
+  key: unknown,
+  containers: readonly string[] = [],
+): void {
   const wanted = useMemo(() => (ids ? [...ids].toSorted().join('\n') : ''), [ids])
+  const fallback = containers.join('\n')
   useEffect(() => {
     const element = root.current
     if (!element || !wanted) return undefined
-    const focused = new Set(wanted.split('\n'))
     return afterPaint(() => {
-      // An item a fold presents (`data-entity-aliases`) is found on the fold.
-      const target = [...element.querySelectorAll('[data-entity-id]')].find(
-        item =>
-          (focused.has(item.getAttribute('data-entity-id') ?? '') || aliasesOf(item).some(alias => focused.has(alias))) &&
-          !item.closest(`[${placedAttribute}]`),
-      )
+      const items = [...element.querySelectorAll('[data-entity-id]')].filter(item => !item.closest(`[${placedAttribute}]`))
+      // An item a fold presents (`data-entity-aliases`) is found on the fold. Each item is read once, against sets.
+      const focused = new Set(wanted.split('\n'))
+      const named = (item: Element) =>
+        focused.has(item.getAttribute('data-entity-id') ?? '') || aliasesOf(item).some(alias => focused.has(alias))
+      const target = items.find(named) ?? nearestContainer(items, fallback)
       if (target) scrollOpen(target)
     })
-  }, [root, wanted, key])
+  }, [root, wanted, fallback, key])
+}
+
+/**
+ * The first drawn item, in `containers`' order (nearest first, newline-separated), that holds what a focus names:
+ * each container's items found in one pass.
+ */
+function nearestContainer(items: readonly Element[], containers: string): Element | undefined {
+  if (!containers) return undefined
+  const order = containers.split('\n')
+  const drawn = new Map<string, Element>()
+  const wanted = new Set(order)
+  for (const item of items) {
+    for (const id of [item.getAttribute('data-entity-id') ?? '', ...aliasesOf(item)]) {
+      if (wanted.has(id) && !drawn.has(id)) drawn.set(id, item)
+    }
+  }
+  return order.map(id => drawn.get(id)).find(item => item !== undefined)
 }
 
 /** An element's `data-entity-aliases`: the other items it presents. */

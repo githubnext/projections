@@ -8,13 +8,21 @@ import {elkOptions, hintedPlaces, rootPadding} from './placement.js'
 import type {ElkInput} from './elk-input.js'
 import {loopRooms} from './self-loops.js'
 import type {WrapCells} from './wraps.js'
+import {emptyBoundaryHeight} from '../constants.js'
 
 let engine: ReturnType<typeof createLayoutEngine> | undefined
 
 /** A boundary's padding round its children: its heading above them, its status footer below. */
 const boundaryPadding = '[top=52,left=24,bottom=24,right=24]'
-/** An empty boundary's height: its heading band and its footer. */
-const emptyBoundaryHeight = 52 + 24
+
+/**
+ * How a layer's cards line up: on the left of a left-to-right layer, else at the top, except under boundaries, whose
+ * hierarchical layering keeps its own.
+ */
+function layerAlignment(direction: string, grouped: boolean): LayoutOptions {
+  if (direction === 'RIGHT') return {'elk.alignment': 'LEFT'}
+  return grouped ? {} : {'elk.alignment': 'TOP'}
+}
 
 /**
  * One ELK run. `order` keeps a reference layout's layers and in-layer order. `ports` gives every card one port in
@@ -82,7 +90,7 @@ export function elkRun(input: ElkInput, gap: number): ElkRun {
             layoutOptions: {
               // Cards in a layer line up on the side their relationships enter, the layer's left or top, so every layer has
               // one baseline. (ELK's hierarchical layering of boundaries, whose cards share one height, keeps its own.)
-              ...(direction === 'RIGHT' ? {'elk.alignment': 'LEFT'} : groups.size ? {} : {'elk.alignment': 'TOP'}),
+              ...layerAlignment(direction, groups.size > 0),
               ...(ports ? {'elk.portConstraints': 'FIXED_POS'} : {}),
               ...hint(node.id),
               ...pinned.get(node.id),

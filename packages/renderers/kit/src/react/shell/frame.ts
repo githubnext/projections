@@ -45,6 +45,26 @@ export function useFrameSizing(): RendererEnvironment['sizing'] {
 export const Selectable = createContext(true)
 
 /**
+ * Whether this frame presents a comparison (`RendererProps.comparing`), false for a single extraction. True outside the
+ * kit's shell, as a story or test that draws a component with a change means one.
+ */
+export const Comparing = createContext(true)
+
+/** Whether this frame presents a comparison (`Comparing`). */
+export function useComparing(): boolean {
+  return use(Comparing)
+}
+
+/**
+ * The change a status part (a card's footer band, a group's status cell) is given room for: none in a single
+ * extraction, where nothing has a status to show. Room reserved there would be blank at the foot of every card, twice
+ * its top inset, so the kit reserves it only in a comparison, whatever change a renderer passes.
+ */
+export function statusRoomFor<Change>(change: Change | undefined, comparing: boolean): Change | undefined {
+  return comparing ? change : undefined
+}
+
+/**
  * The held pane of side by side or swipe this frame shows (`RendererProps.pane`), undefined in the diff, an animated
  * transition or a single extraction. The kit's change marks read it, so a pane marks only its side's changes, each
  * value as that side has it, in its change's hue, with no signs and nothing struck through.

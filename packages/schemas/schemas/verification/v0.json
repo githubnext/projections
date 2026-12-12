@@ -190,6 +190,16 @@
             "relationships": {"type": "array", "items": {"type": "string", "minLength": 1, "pattern": "\\S"}}
           }
         },
+        "location": {
+          "description": "Where the violation is in the code: the first file of the revision that its evidence's items cite (its relationships, then its entities), repository-relative with `/` and its symlinks followed, and the line when the extraction records one. Absent when they cite none; the violation is then at its rule in the rules file.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path"],
+          "properties": {
+            "path": {"type": "string", "minLength": 1, "pattern": "\\S"},
+            "line": {"type": "integer", "minimum": 1}
+          }
+        },
         "exception": {"description": "The entry that accepted the violation.", "type": "string"},
         "reason": {"description": "The accepting entry's reason.", "type": "string"},
         "rejectedBy": {

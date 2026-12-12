@@ -48,6 +48,8 @@ export interface Dependency {
   injection: 'constructor' | 'property' | 'factory'
   keyOrIndex: string | number
   token: Token
+  /** Which request for its token this is among its provider's parameters, from 1 (see `occurrences`). */
+  occurrence: number
   optional: boolean
   parameter?: string
 }

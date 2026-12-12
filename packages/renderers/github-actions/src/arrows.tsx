@@ -1,18 +1,21 @@
 // An arrow per start and per need, under the cards, its head on the card it reaches.
 import {
   arrowEnding,
+  changedEnds,
   classifyChange,
   crossedCards,
-  isChanged,
-  routeMark,
-  splinePath,
   type GraphLayout,
+  isChanged,
+  isDrawn,
+  routeMark,
   type RouteObstacle,
+  splinePath,
 } from '@githubnext/projections-renderer-kit'
 import type {Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {revision, type Side} from './model.js'
 import type {Size, Style} from './stage.js'
+import {endedRoutePoints} from './constants.js'
 
 /**
  * A drawn relationship: its row, and its endpoints as the rows that present them. One the diff shows rewired between
@@ -30,6 +33,22 @@ export interface Link {
 export function linkChange(link: Link): string | undefined {
   if (link.part !== undefined) return link.part === 'before' ? 'removed' : 'added'
   return isChanged(link.row) ? classifyChange(link.row) : undefined
+}
+
+/**
+ * The cards a changed link starts or ends at (the kit's `changedEnds`): a need that arrives, leaves or is rewired is
+ * read at the jobs it joins, so they count among what the picture draws as changes (`EntityCard`'s `joinsChanges`).
+ */
+export function changedLinkEnds(links: readonly Link[], comparing: boolean): ReadonlySet<string> {
+  if (!comparing) return new Set()
+  return changedEnds(
+    links.map(link => ({
+      id: link.key,
+      status: linkChange(link) === undefined ? 'unchanged' : 'modified',
+      fromId: link.from,
+      toId: link.to,
+    })),
+  )
 }
 
 export function Arrows({
@@ -57,7 +76,7 @@ export function Arrows({
         const route = layout.routes.get(link.key)
         const point = layout.points.get(target)
         const size = sizes.get(target)
-        if (!route || route.length < 4 || !point || !size) return null
+        if (!route || route.length < endedRoutePoints || !point || !size) return null
         const ending = arrowEnding(route, {
           x: point.x - size.width / 2,
           y: point.y - size.height / 2,
@@ -67,7 +86,7 @@ export function Arrows({
         const emphasis = strength(row)
         const style: Style = {'--emphasis': emphasis}
         // The diff always marks a change (a removed need stays dashed), its hue fading with highlighting off.
-        const change = (side === 'diff' || emphasis > 0.01 ? linkChange(link) : undefined) ?? 'unchanged'
+        const change = (side === 'diff' || isDrawn(emphasis) ? linkChange(link) : undefined) ?? 'unchanged'
         return (
           <g
             key={link.key}

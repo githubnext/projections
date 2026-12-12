@@ -9,7 +9,8 @@
 use crate::document::{Document, Shared};
 use crate::media::{listed, with_media};
 use crate::messages::{optional, parameter_text, request_body_text, response_text, swagger_body, text};
-use crate::{attributes, evidence, headers, id_part};
+use crate::{attributes, headers, id_part};
+use projections_extractor_sdk::json_pointer;
 use serde_json::{Value, json};
 
 pub fn shared(document: &Document, source: &str) -> Vec<Value> {
@@ -49,7 +50,7 @@ pub fn shared(document: &Document, source: &str) -> Vec<Value> {
                 "label": name,
                 "confidence": "authoritative",
                 "data": data,
-                "evidence": evidence(source),
+                "evidence": document.evidence(source, &format!("{pointer}{}", json_pointer(&[name]))),
             }));
         }
     }

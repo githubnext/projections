@@ -96,7 +96,12 @@ generated code that `.gitignore` leaves out (a Prisma client from
 `prisma generate`), the proposal needs it generated: no revision a sweep or
 comparison reads has it, however long your working tree has. Declare a prepare
 step that generates it; the need names the package's script that does, when it
-has one.
+has one. Without that step, the extraction's failure says so instead of saying
+to install dependencies: it names the generating step for a known generated
+client whose generated output isn't there (`prisma generate` for
+`@prisma/client`), and a prepare step for a module the sources import by path
+that's missing. A JavaScript module without type declarations needs those
+instead.
 
 Several packages that all extract are proposed together, as one definition
 listing each package's entry points. A package that needs a build or
@@ -121,6 +126,16 @@ package, set `inputs.entrypoints`, or give Node more memory: set `NODE_OPTIONS`
 to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
 `execution.environment`, which then decides the heap.
 
+A grouped definition (several packages in `inputs.tsconfigs`) is sized from your
+working tree, but an older revision may need far more memory for the same
+packages, for example when its tsconfigs' `paths` reach a large app. When the
+group runs out of memory at a revision, that revision alone is read one package
+at a time, with a fresh timeout of the same size, and the results merged into
+one extraction, with the same IDs, since each declaration's ID carries its
+package. Its `metadata.limitations` says so. Revisions where the group fits stay
+one extraction. If one package runs out of memory on its own, the error names
+its tsconfig, and so does one that runs out of time.
+
 ## What it reads
 
 - **Entry points.** If `inputs.entrypoints` is set, it reads either an array of
@@ -135,9 +150,10 @@ to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
   Subpaths exporting only data or styles (like `./package.json`) are skipped. A
   wildcard leaves out tests and tooling directories under its pattern, and
   reports each declaration once, however many of the modules it matches
-  re-export it. See [Export conditions](#export-conditions) for how conditions
-  become entries. A types entry that is a bundle of ambient module declarations,
-  one `.d.ts` of `declare module "pkg" { … }` and
+  re-export it. See [Excluded subpaths](#excluded-subpaths) for how `null`
+  leaves subpaths out. See [Export conditions](#export-conditions) for how
+  conditions become entries. A types entry that is a bundle of ambient module
+  declarations, one `.d.ts` of `declare module "pkg" { … }` and
   `declare module "pkg/sub" { … }` blocks as dts-buddy writes, gives each
   subpath the block declaring its own specifier: the package's name, followed by
   the subpath. Blocks for modules the package doesn't export are ignored. A
@@ -158,9 +174,13 @@ to `--max-old-space-size=<MiB>` and list `NODE_OPTIONS` in
   defaults if there is none. Without entry points either, it uses a root
   `tsconfig.json` or a strict default program over all source files. A tsconfig
   in a package selects only that package. Entry points add to the tsconfig's
-  ambient `.d.ts` files instead of replacing them. Imports of referenced
-  projects read their sources without a build; a solution tsconfig
-  (`"files": []` with `references`) covers those projects.
+  ambient `.d.ts` files instead of replacing them, and the program keeps the
+  global type packages the whole tsconfig loads, such as an `@types/node` that
+  only a test file references, as `tsc -p` compiles it. They add globals only,
+  so they belong to no package: a root `package.json` that has a workspace
+  package's name doesn't collide with it. Imports of referenced projects read
+  their sources without a build; a solution tsconfig (`"files": []` with
+  `references`) covers those projects.
 - **The compiler.** Uses your repository's installed `typescript` package (5.x
   or 6.x, or an npm alias to one such as
   `"typescript": "npm:@typescript/typescript6@^6"`; TypeScript 7 projects also
@@ -183,17 +203,24 @@ bodies are omitted; classes with private members are marked for nominal
 comparison without exposing those fields.
 
 Exported types, declaration-file types, and types declared in another package
-(such as a sibling workspace package) appear by name in signatures. Unexported
-types declared in your package expand in full up to 320 characters so their
-changes still show; longer ones use their name instead. Recursive types refer
-back to themselves by name. A module's, class's or enum's own type is written
-`typeof` it, such as `typeof globalThis`, never expanded. Members keyed by a
-symbol appear as that symbol, such as `[ Symbol . iterator ]`. Members read as
-their declarations do: `flag?: boolean`, `run?: () => void` and
+(such as a sibling workspace package) appear by name in signatures, at any
+depth: an alias for a union stays named inside another union
+(`JSXElementConstructor<any> | string`). Type arguments the source leaves to
+their defaults are left out too, so `children: React.ReactElement` reads
+`children: ReactElement`, not React's defaults written out. Unexported types
+declared in your package expand in full up to 320 characters so their changes
+still show; longer ones use their name instead. Recursive types refer back to
+themselves by name. A module's, class's or enum's own type is written `typeof`
+it, such as `typeof globalThis`, never expanded. Members keyed by a symbol
+appear as that symbol, such as `[ Symbol . iterator ]`. Members read as their
+declarations do: `flag?: boolean`, `run?: () => void` and
 `handler?(event: string): void`, with the `undefined` an optional member or
 parameter adds left out unless the declaration writes it, and only names that
-aren't identifiers quoted (`"kebab-key": number`). A type a declaration writes
-as an indexed access through a named type, such as
+aren't identifiers quoted (`"kebab-key": number`). An exported enum reads as its
+declaration does, `enum Level { Low = 0, High = 1 }` (with `const` or `declare`
+when the source has them), its members in source order with the values
+TypeScript gives them, so an added member shows where it was added. A type a
+declaration writes as an indexed access through a named type, such as
 `Options extends ClientOptions['options']`, is written that way rather than as
 the type at that key, so a change elsewhere in `ClientOptions` doesn't change
 every declaration that names it. Union members and object properties are written
@@ -251,15 +278,61 @@ This package has two entries, `./query` from `src/query/index.ts` and
 components import is compared too. When explore names entry points, it names
 these labelled subpaths as well, and `inputs.entrypoints` accepts them as keys.
 
+### Excluded subpaths
+
+A package can exclude subpaths that a broader pattern would otherwise expose by
+mapping them to `null`, as Node does:
+
+```json
+{
+  "exports": {
+    ".": "./dist/index.js",
+    "./types/*": {"types": "./types/*"},
+    "./types/internal/*": null
+  }
+}
+```
+
+Each subpath a wildcard matches belongs to the key Node would resolve it
+through: a key naming that subpath exactly, or else the pattern whose text
+before the `*` is longest (and then the longest pattern), whatever order the
+keys are written in. So `./types/internal/state.js` is `./types/internal/*`'s,
+which excludes it, while `./types/payload.js` is `./types/*`'s. A subpath a more
+specific pattern or an exact key owns is read through that key, not the broader
+pattern.
+
+`inputs.entrypoints` takes `null` for a subpath with the same meaning, so a
+definition that mirrors a package's patterns can mirror its exclusions too:
+
+```json
+{
+  "entrypoints": {
+    ".": "src/index.ts",
+    "./types/*": "types/*",
+    "./types/internal/*": null
+  }
+}
+```
+
+A `null` names no source, so it adds no entry point, and `inputs.entrypoints`
+must still name at least one source path. A revision that lacks an entry point's
+source reads that subpath as excluded, so a pattern beside it doesn't reach the
+subpath from another file. Keys match as written, so to exclude a labelled
+subpath such as `./internal/* (node)`, map that label to `null`. When explore
+proposes a pattern entry point, it also maps to `null` each key of the manifest
+that takes subpaths from that pattern but that the proposal doesn't name itself:
+an exclusion (`./types/internal/*` beside `./types/*.js` too), or an export of
+data or styles (`./types/private.js` to a JSON file).
+
 ## Options
 
 <!-- generated: inputs -->
-
-| Input         | Meaning                                                                               |
-| ------------- | ------------------------------------------------------------------------------------- |
-| `entrypoints` | Source paths, an export subpath-to-source map, or several packages' maps in an array. |
-| `tsconfig`    | tsconfig.json path.                                                                   |
-| `tsconfigs`   | Several tsconfig.json paths, instead of tsconfig.                                     |
+<!-- prettier-ignore -->
+| Input | Meaning |
+|---|---|
+| `entrypoints` | Source paths, an export subpath-to-source map (null excludes a subpath, as in exports), or several packages' maps in an array. |
+| `tsconfig` | tsconfig.json path. |
+| `tsconfigs` | Several tsconfig.json paths, instead of tsconfig. |
 
 <!-- end generated: inputs -->
 
@@ -331,6 +404,11 @@ for the complete rule list.
   "comparator": "api-compatibility",
   "extractor": "typescript-public-api",
   "id": "typescript-public-api",
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": "TypeScript public API"
 }

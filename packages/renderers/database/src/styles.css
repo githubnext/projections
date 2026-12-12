@@ -30,7 +30,8 @@
   overflow: visible;
   pointer-events: none;
 }
-.database-link {
+.database-link,
+.database-raised-link {
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;

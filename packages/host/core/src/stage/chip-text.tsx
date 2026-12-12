@@ -1,5 +1,6 @@
 import type {CSSProperties, ReactNode} from 'react'
 import {parseRevisionLabel} from '../revision-label.js'
+import {subjectShrink} from '../constants.js'
 
 const mono = 'var(--projections-font-family-mono, "Projector Mono", ui-monospace, SFMono-Regular, Menlo, monospace)'
 const hash = /^[0-9a-f]{7,}$/u
@@ -10,12 +11,6 @@ const chipNameColour = 'var(--ph-pane-chip-name, var(--ph-utility-muted, var(--p
  * apart while both keep 4.5:1 on the chip's fill (a subtler colour fell below it).
  */
 const chipSubjectColour = 'var(--ph-pane-chip-fg, var(--ph-utility-muted, var(--projections-color-fg-muted, #59636e)))'
-
-/**
- * How much more readily a pane heading's subject gives up its width than its name: the subject is cut to nothing
- * before the name is cut at all (the name's share of the shrinking stays well under a layout unit until then).
- */
-const subjectShrink = 1_000_000
 
 /**
  * Text trimmed to its capitals and baseline (`text-box`), so the chip's box centres it by cap height: a capital E has

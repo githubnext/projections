@@ -1,14 +1,18 @@
 // `test`: workspace suites, Rust crates and, only when asked, one browser project.
-import {readFileSync} from 'node:fs'
+import {mkdtempSync, rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {coverageTable, measure, writeSummary, type WorkspaceCoverage} from '../../lib/coverage.ts'
 import {bound, TOOLS} from '../../lib/gates.ts'
-import {findUnit, inDependencyOrder, loadUnits, type Unit} from '../../lib/packages.ts'
+import {crateName, findUnit, hasScripts, inDependencyOrder, loadUnits, npmName, type Unit, unitsAt} from '../../lib/packages.ts'
 import {parseProblems, tail, type Problem} from '../../lib/problems.ts'
-import {run, type Command} from '../../lib/repo.ts'
+import {type Command, readJson, run} from '../../lib/repo.ts'
 import {availableMemory, gigabytes} from '../../lib/machine.ts'
 import {builds, cargoDecides} from '../../lib/builds.ts'
 import {buildReport} from './build.ts'
 import {changeSet, UsageError} from './change-set.ts'
+import {failedStepTailLines, lowMemoryBytes, millisecondsPerSecond, testFailureLimit, testNextCommands} from '../../constants.ts'
+import {present} from '../../lib/guards.ts'
 
 export interface TestOptions {
   target?: string | undefined
@@ -21,11 +25,18 @@ export interface TestOptions {
   /** Only tests whose name matches: node's --test-name-pattern, cargo test's filter, Playwright's --grep. */
   filter?: string | undefined
   limit?: number | undefined
+  /**
+   * Measure the line, branch and function coverage of each workspace's Node tests over its src/, writing reports to
+   * coverage/; with no target, every renderer workspace's.
+   */
+  coverage?: boolean | undefined
 }
 
 export interface Run {
   target: string
   command: Command
+  /** Measure the run's coverage: its Node processes record it (NODE_V8_COVERAGE) for `measure` to read. */
+  coverage?: boolean
 }
 
 export interface TestRun {
@@ -38,7 +49,11 @@ export interface TestRun {
   problems?: Problem[]
   moreProblems?: number
   tail?: string[]
+  coverage?: WorkspaceCoverage
 }
+
+/** The workspaces `test --coverage` measures without a target: the renderer SDK, kit, testing and built-in renderers. */
+const COVERED_BY_DEFAULT = 'packages/renderers/'
 
 /** Counts from node:test (TAP and spec reporters), cargo test and Playwright summaries. */
 export function counts(output: string): {passed?: number; failed?: number} {
@@ -90,7 +105,13 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
   if (filter !== undefined && !options.target && !options.affected && options.since === undefined) {
     throw new UsageError('--filter needs a target or --affected', `${TOOLS} test packages/renderers/graph --filter layout`)
   }
+  if (options.coverage && options.browser) {
+    throw new UsageError('--coverage measures the Node tests, not a browser suite', `${TOOLS} test packages/renderers/graph --coverage`)
+  }
   let targets: Unit[] | undefined
+  if (options.coverage && !options.target && !options.affected && options.since === undefined) {
+    targets = units.filter(unit => unit.path.startsWith(COVERED_BY_DEFAULT))
+  }
   if (options.target) {
     const unit = findUnit(units, options.target)
     if (!unit) throw new UsageError(`No workspace or crate ${options.target}`, `${TOOLS} map lists them`)
@@ -98,7 +119,7 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
   } else if (options.affected || options.since !== undefined) {
     const set = changeSet(root, options.since)
     const paths = inDependencyOrder(units, [...set.affected.changed, ...set.affected.dependants])
-    targets = paths.map(path => units.find(unit => unit.path === path)!)
+    targets = unitsAt(units, paths)
     if (!targets.length) notes.push('No workspace or crate changed.')
   }
   if (options.browser) {
@@ -106,8 +127,8 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
     const candidates = (targets ?? units).filter(unit => unit.scripts.includes('test:browser'))
     if (!candidates.length) notes.push('No selected workspace has browser tests.')
     for (const unit of candidates) {
-      const {scripts} = JSON.parse(readFileSync(join(root, unit.path, 'package.json'), 'utf8')) as {scripts: {'test:browser': string}}
-      const script = scripts['test:browser']
+      const manifest = `${unit.path}/package.json`
+      const script = present(readJson(root, manifest, hasScripts)?.scripts?.['test:browser'], `${manifest}'s test:browser script`)
       const playwright = /playwright test\s*$/u.test(script)
       runs.push({
         target: `${unit.path} (browser)`,
@@ -117,7 +138,7 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
             'run',
             'test:browser',
             '--workspace',
-            unit.names[0]!,
+            npmName(unit),
             ...(playwright
               ? ['--', '--project', project, '--workers', String(MAX_BROWSER_WORKERS), ...(filter === undefined ? [] : ['--grep', filter])]
               : []),
@@ -127,7 +148,7 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
       if (!playwright) notes.push(`${unit.path}'s browser suite isn't Playwright; it runs as its script defines.`)
     }
     const memory = availableMemory()
-    if (memory.available < 4 * 1024 ** 3) {
+    if (memory.available < lowMemoryBytes) {
       notes.push(
         `Only ${gigabytes(memory.available)} memory available; browser suites run one at a time with ${MAX_BROWSER_WORKERS} workers.`,
       )
@@ -142,25 +163,32 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
   }
   const crates: string[] = []
   for (const unit of targets) {
-    if (unit.kinds.includes('go')) runs.push(goTest(unit, filter))
+    if (unit.kinds.includes('go') && !options.coverage) runs.push(goTest(unit, filter))
     if (unit.kinds.includes('npm') && unit.scripts.includes('test')) {
       runs.push({
         target: unit.path,
         command: {
-          argv: ['npm', 'test', '--workspace', unit.names[0]!],
+          argv: ['npm', 'test', '--workspace', npmName(unit)],
           ...(filter === undefined ? {} : {env: {NODE_OPTIONS: nodeTestPattern(filter)}}),
         },
+        ...(options.coverage ? {coverage: true} : {}),
       })
+    } else if (options.coverage && unit.kinds.includes('npm')) {
+      notes.push(`${unit.path} has no test script, so no coverage.`)
     }
+    if (options.coverage) continue
     // A crate-only target, or any crate when Rust is asked for or affected.
     const rust = options.rust === true || !unit.kinds.includes('npm') || options.affected === true || options.since !== undefined
-    if (unit.kinds.includes('crate') && rust) crates.push(unit.names.at(-1)!)
+    if (unit.kinds.includes('crate') && rust) crates.push(crateName(unit))
   }
   if (crates.length) {
     runs.push({
-      target: crates.length === 1 ? crates[0]! : `${crates.length} crates`,
+      target: crates.length === 1 ? crates.join(', ') : `${crates.length} crates`,
       command: {argv: ['cargo', 'test', '--locked', ...crates.flatMap(crate => ['-p', crate]), ...(filter === undefined ? [] : [filter])]},
     })
+  }
+  if (options.coverage && targets.some(unit => unit.kinds.includes('crate') || unit.kinds.includes('go'))) {
+    notes.push('--coverage measures Node tests alone: Go and Rust tests did not run.')
   }
   if (!runs.length && targets.length) notes.push('The selected targets have no test script; pass --rust for their crates.')
   return {runs, notes}
@@ -177,19 +205,36 @@ async function prepare(root: string, unit: Unit | undefined, options: TestOption
   return report.steps
 }
 
+/** Measures what a run recorded, then removes the record. */
+async function measured(root: string, workspace: string, directory: string): Promise<WorkspaceCoverage> {
+  try {
+    return await measure(root, workspace, directory)
+  } finally {
+    rmSync(directory, {recursive: true, force: true})
+  }
+}
+
 export async function testReport(root: string, options: TestOptions, progress?: (line: string) => void) {
   const {runs, notes} = testPlan(root, options)
   const units = loadUnits(root)
   const results: TestRun[] = []
-  for (const {target, command} of runs) {
-    const steps = options.browser
-      ? undefined
-      : await prepare(
-          root,
-          units.find(unit => unit.path === target),
-          options,
-          progress,
-        )
+  // Every run's workspace is built before any test runs: a suite may read another selected workspace's output, as the
+  // renderer SDK's notices test reads each built-in renderer's.
+  const prepared = []
+  for (const {target} of runs) {
+    prepared.push(
+      options.browser
+        ? undefined
+        : await prepare(
+            root,
+            units.find(unit => unit.path === target),
+            options,
+            progress,
+          ),
+    )
+  }
+  for (const [index, {target, command, coverage}] of runs.entries()) {
+    const steps = prepared[index]
     for (const step of steps ?? []) {
       if (step.status === 'built') notes.push(`Built ${step.workspace} first (${step.reason}).`)
       if (step.status !== 'planned' || step.reason === cargoDecides) continue
@@ -210,21 +255,32 @@ export async function testReport(root: string, options: TestOptions, progress?: 
       continue
     }
     progress?.(`▸ ${target}: ${command.argv.join(' ')}`)
-    const ran = await run(root, command)
+    const recording = coverage ? mkdtempSync(join(tmpdir(), 'tools-coverage-')) : undefined
+    const ran = await run(root, recording === undefined ? command : {...command, env: {...command.env, NODE_V8_COVERAGE: recording}})
     const status = ran.exitCode === 0 ? 'pass' : 'fail'
     const cwd = units.find(unit => unit.path === target)?.path ?? ''
     const problems =
       status === 'fail' ? parseProblems(ran.output, root, cwd).filter(problem => !/subtests? failed/u.test(problem.message)) : []
-    progress?.(`  ${status} (${Math.round(ran.durationMs / 1000)}s)`)
+    progress?.(`  ${status} (${Math.round(ran.durationMs / millisecondsPerSecond)}s)`)
     results.push({
       target,
       command: ran.command,
       status,
       durationMs: ran.durationMs,
       ...counts(ran.output),
-      ...(status === 'fail' ? bound(problems, options.limit ?? 8) : {}),
-      ...(status === 'fail' && !problems.length ? {tail: ran.missing ? [`${ran.missing} is not installed`] : tail(ran.output, 15)} : {}),
+      ...(status === 'fail' ? bound(problems, options.limit ?? testFailureLimit) : {}),
+      ...(status === 'fail' && !problems.length
+        ? {tail: ran.missing ? [`${ran.missing} is not installed`] : tail(ran.output, failedStepTailLines)}
+        : {}),
+      ...(recording === undefined ? {} : {coverage: await measured(root, target, recording)}),
     })
+    if (recording !== undefined && status === 'fail') notes.push(`${target}'s tests failed: its coverage counts only what ran.`)
+  }
+  const measuredRuns = results.flatMap(result => (result.coverage ? [result.coverage] : []))
+  if (measuredRuns.length) {
+    notes.push(
+      `Coverage (also in ${writeSummary(root, measuredRuns)}; HTML and lcov per workspace beside it):\n${coverageTable(measuredRuns)}`,
+    )
   }
   const failed = results.filter(result => result.status === 'fail')
   return {
@@ -235,7 +291,7 @@ export async function testReport(root: string, options: TestOptions, progress?: 
       ? [
           ...failed.flatMap(result => result.problems?.slice(0, 1).map(problem => `${TOOLS} explain ${problem.file}`) ?? []),
           `${TOOLS} test ${options.target ?? '--affected'}`,
-        ].slice(0, 4)
+        ].slice(0, testNextCommands)
       : [options.browser ? `${TOOLS} check --affected` : `${TOOLS} check --affected`],
   }
 }

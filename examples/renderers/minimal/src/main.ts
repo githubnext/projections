@@ -4,7 +4,8 @@
  *
  * Lifecycle:
  * 1. `connectRenderer` reads the channel from the frame URL and posts `ready`.
- * 2. The host sends `init` (the documents) — build the DOM once.
+ * 2. The host sends `init` (the documents) — build the DOM once, and say what it
+ *    draws with `drawn` before acknowledging any paint of it.
  * 3. The host sends `progress` and `select` — update attributes cheaply,
  *    then acknowledge each painted progress with `rendered`.
  */
@@ -14,6 +15,7 @@ import {
   applyEnvironment,
   connectRenderer,
   RendererConnectionError,
+  type DrawnSize,
   type RendererClient,
   type InitPayload,
   type ProgressPayload,
@@ -124,6 +126,19 @@ function steps(comparison: Comparison): Node[] {
 }
 
 /**
+ * What the outline or the steps draw, from the documents: every item listed, and of a comparison's, each a change. The
+ * host and tools judge whether the picture can be read by it, so a renderer says it for every document it presents.
+ */
+function drawnOf(payload: InitPayload): DrawnSize {
+  if (payload.mode === 'extraction') {
+    return {items: payload.extraction.entities.length + payload.extraction.relationships.length, changes: 0}
+  }
+  const listed = new Set(payload.comparison.changes.map(change => change.id))
+  const changes = payload.comparison.steps.flatMap(step => step.changes).filter(id => listed.has(id)).length
+  return {items: changes, changes}
+}
+
+/**
  * Builds the document structure once per `init`. No header: the host shows the projection's title, schema and counts,
  * so the content starts at the top of the frame (marked `data-projections-content`).
  */
@@ -176,6 +191,7 @@ function start(): RendererClient {
           client.error(message)
           return
         }
+        client.drawn(drawnOf(payload))
         if (payload.mode === 'comparison') {
           const count = payload.comparison.steps.length
           client.steps(payload.comparison.steps.map((_, index) => (index + 1) / count))

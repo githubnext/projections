@@ -9,6 +9,7 @@ use std::sync::{Mutex, OnceLock};
 use subject::Subject;
 
 mod subject;
+mod tokens;
 
 /// The largest request an extractor reads, apart from its upstream extractions.
 pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;
@@ -17,6 +18,9 @@ pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_UPSTREAM_BYTES: usize = 2 * 128 * 1024 * 1024;
 /// Diagnostics stay short: the runner shows the start and end of a longer stderr.
 const MAX_DIAGNOSTIC_BYTES: usize = 32 * 1024;
+/// The variable in which the runner lists, comma-separated, the toolchain cache variables it pointed at caches
+/// Projections keeps (`GOCACHE,GOMODCACHE`), so an extractor can tell them from a cache the user set and granted.
+pub const TOOLCHAIN_CACHES: &str = "PROJECTIONS_TOOLCHAIN_CACHES";
 
 /// The revision's own files the runner listed in `listing`: a JSON array of
 /// repository-relative paths. Sorted by bytes, as [`Reader::list`] sorts them.
@@ -89,6 +93,8 @@ pub struct Context {
     helpers: Box<Helpers>,
     comparisons: Option<Box<Comparisons>>,
     diagnostics: Mutex<String>,
+    /// What it reported with [`Context::warn`], or a tool it ran reported, in order.
+    warnings: crate::report::Warnings,
     missing: Mutex<BTreeSet<String>>,
     subject: Mutex<Subject>,
 }
@@ -110,7 +116,7 @@ impl Context {
                 .as_str()
                 .context("A git-objects request names no repository.git.directory")?;
             let tree = git["tree"].as_str().context("A git-objects request names no repository.git.tree")?;
-            Reader::Objects(GitObjects::open(Path::new(directory), tree)?)
+            Reader::Objects(Box::new(GitObjects::open(Path::new(directory), tree)?))
         } else {
             ensure!(
                 ["materialized", "in-place", "workspace"].contains(&mode.as_str()),
@@ -192,6 +198,7 @@ impl Context {
             helpers: Box::new(|| Ok(None)),
             comparisons: None,
             diagnostics: Mutex::default(),
+            warnings: crate::report::Warnings::default(),
             missing: Mutex::default(),
             subject: Mutex::default(),
         })
@@ -556,9 +563,10 @@ impl Context {
             ("TZ".into(), "UTC".into()),
         ]);
         // The toolchain caches the runner gives every extractor (Projections' own, kept to
-        // a budget) are part of the base too: so far Go's build cache, `GOCACHE`.
-        let base = ["PATH", "SystemRoot", "TMPDIR", "TMP", "TEMP", "GOCACHE"];
-        for name in base.into_iter().chain(names.iter().map(String::as_str)) {
+        // a budget) are part of the base too: Go's build cache, `GOCACHE`, and module cache,
+        // `GOMODCACHE`, and the list of those the runner set ([`TOOLCHAIN_CACHES`]).
+        let base = ["PATH", "SystemRoot", "TMPDIR", "TMP", "TEMP", "GOCACHE", "GOMODCACHE"];
+        for name in base.into_iter().chain([TOOLCHAIN_CACHES]).chain(names.iter().map(String::as_str)) {
             if let Some(value) = self.environment.get(name) {
                 environment.insert(name.into(), value.clone());
             }
@@ -599,9 +607,23 @@ impl Context {
             stdin,
             environment,
             max_stdout: self.max_tool_output(),
-        })?;
+        })
+        .map_err(|error| crate::report::reported_by_tool(self, error))?;
         self.diagnose(&output.stderr);
         Ok(output)
+    }
+
+    /// Reports `warning` about the examined revision without failing: written with the extraction (or its failure
+    /// report) as one of its `warnings`, which the runner records among the saved extraction's limitations, and on
+    /// stderr. At most [`crate::MAX_WARNINGS`] are kept.
+    pub fn warn(&self, warning: crate::Diagnostic) {
+        self.diagnose(&format!("warning: {warning}"));
+        self.warnings.push(warning);
+    }
+
+    /// The warnings reported so far, in order.
+    pub fn warnings(&self) -> Vec<crate::Diagnostic> {
+        self.warnings.list()
     }
 
     /// The extractor's helper directory, or `None` when its helpers are in their
@@ -648,18 +670,6 @@ fn project_directory(root: &Path, project: &str) -> PathBuf {
     } else {
         root.join(project)
     }
-}
-
-/// `text`, cut at `maximum` bytes with a marker.
-pub(crate) fn bounded(text: &str, maximum: usize) -> String {
-    if text.len() <= maximum {
-        return text.to_owned();
-    }
-    let mut end = maximum;
-    while !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    format!("{}\n[truncated]\n", &text[..end])
 }
 
 /// Runs a tool with the base environment, the definition's granted variables and

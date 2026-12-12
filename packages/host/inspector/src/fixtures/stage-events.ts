@@ -4,7 +4,10 @@ import type {StageState} from '@githubnext/projections-renderer-testing'
 /** A renderer event that only records something in the stage's state. */
 export type RecordedEvent = Exclude<RendererFrameEvent, {type: 'ready' | 'rendered' | 'failed'}>
 
-/** Records what a renderer reported: its selection, steps, controls, legend, summary, height, opened files and errors. */
+/**
+ * Records what a renderer reported: its selection, steps, controls, legend, summary, drawn size, what it draws beyond the
+ * Changes scope, height, opened files and errors.
+ */
 export function recordEvent(state: StageState, event: RecordedEvent): void {
   switch (event.type) {
     case 'select':
@@ -26,6 +29,12 @@ export function recordEvent(state: StageState, event: RecordedEvent): void {
     case 'summary':
       if (event.items.length) state.summary = event.items
       else delete state.summary
+      break
+    case 'drawn':
+      state.drawn = {items: event.items, changes: event.changes}
+      break
+    case 'scope':
+      state.scopeContext = event.context
       break
     case 'height':
       state.height = event.px

@@ -235,6 +235,45 @@ test('the clipping probe finds descenders a trimmed box cuts and digits past the
   ])
 })
 
+/**
+ * Text under a box pinned in its scroll box (`diff-clipping` at full width): a table's Change column, pinned to the
+ * frame's right edge, over the end of a cell the table had no room for, which a still image can't scroll to. Only text
+ * that is drawn there counts: not the tail an ellipsis hides, not visually hidden text, and not text drawn above the
+ * pinned box.
+ */
+test('the covered probe finds text under a pinned box, and none hidden by an ellipsis, visually hidden or drawn above it', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'chromium-desktop', 'One engine shows the probe works; the checks run in every one.')
+  const stage = await openStage(page, harnessInspector(), {scenario: 'runtime-policy/deployment', progress: 1, comparisonMode: 'diff'})
+  await stage.measure('settle')
+  expect(await stage.measure<string[]>('covered')).toEqual([])
+  await stage.frame.locator('.pk').evaluate(root => {
+    const fixture = document.createElement('div')
+    // Each a scroll box 240px wide with a row wider than it: what it holds, then a column pinned at the box's right edge.
+    const row = (holds: string) => `
+      <div style="overflow-x:auto;width:240px;font-size:14px;line-height:20px">
+        <div style="position:relative;display:flex;width:400px">
+          <span style="flex:none;width:320px;white-space:nowrap">${holds}</span>
+          <span class="pinned" style="position:sticky;right:0;z-index:1;width:80px;background:#fff">Change</span>
+        </div>
+      </div>`
+    fixture.innerHTML = [
+      row('greater_than_or_equal_to: 0, less_than_or_equal_to: 50'),
+      // A box that clips its line short of the column: the rest is hidden, not covered.
+      row('<span style="display:block;overflow:hidden;width:150px">a clip box hides the end of this line</span>'),
+      // Visually hidden text under the column is never drawn.
+      row('<span style="position:absolute;top:0;left:200px;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">hidden words</span>'),
+      // Text on a layer above the column is drawn over it.
+      row('<span style="position:relative;z-index:2">drawn above the pinned column on a layer of its own</span>'),
+    ].join('')
+    root.prepend(fixture)
+  })
+  expect(await stage.measure<string[]>('covered')).toEqual([
+    expect.stringMatching(/^span\.pinned is pinned over the text "greater_than_or_equal_to: 0, less_than/u),
+  ])
+})
+
 test("the clipping probe finds an item's text drawn over another item, and none over empty room", async ({page}, info) => {
   test.skip(info.project.name !== 'chromium-desktop', 'One engine shows the probe works; the checks run in every one.')
   const stage = await openStage(page, harnessInspector(), {scenario: 'runtime-policy/deployment', progress: 1, comparisonMode: 'diff'})
@@ -261,13 +300,15 @@ test("the clipping probe finds an item's text drawn over another item, and none 
       <div style="${row};height:22px;margin-top:20px;font-size:12px;line-height:12px;white-space:pre" data-entity-id="fixture-mixed">gjpy
 CAPS</div>
       <div style="${row};height:9px" data-entity-id="fixture-mixed-next"></div>
-      <div class="fixture-wrapper" style="width:200px;margin-top:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-indent:-20px"><span style="display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;text-indent:0;vertical-align:top">broadcastReconnectNotification</span></div>`
+      <div class="fixture-wrapper" style="width:200px;margin-top:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-indent:-20px"><span style="display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;text-indent:0;vertical-align:top">broadcastReconnectNotification</span></div>
+      <div class="fixture-start-cut" style="width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left"><span style="direction:ltr;unicode-bidi:isolate">pkg.broadcastReconnectNotification.WithItsTail</span></div>`
     root.prepend(fixture)
   })
   const found = (await stage.measure<string[]>('clipping')).filter(line => line.includes('fixture-'))
   // Text past both sides of a thin row is drawn over the row under it; a box that keeps a text's start sits in one that
   // hides it. Capitals in a row trimmed to them, whose line box reaches past it, draw no ink over the next, nor does a last line
-  // of capitals under a line with descenders.
+  // of capitals under a line with descenders. A right-to-left box cuts at its left, its end: text it
+  // cuts there isn't pulled before its start.
   expect(found).toEqual([
     expect.stringMatching(/^div\[data-entity-id="fixture-grows"\]'s text "a signature that wraps[^"]*" is drawn [\d.]+px past its top/u),
     expect.stringMatching(/^div\[data-entity-id="fixture-thin"\]'s text "thin row" is drawn [\d.]+px past its bottom/u),

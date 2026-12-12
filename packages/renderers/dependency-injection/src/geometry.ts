@@ -1,4 +1,6 @@
 import {cardFooterHeight, cardHeight, cardTextMetrics, diffCardMetrics, layerGap, trackSpacing} from '@githubnext/projections-renderer-kit'
+import {diCardWidth, diColumnGap, headerLift, textInset} from './constants.js'
+export {pillGap} from './constants.js'
 
 /*
  * Card geometry shared by the model's layouts and the cards that draw them,
@@ -13,11 +15,11 @@ import {cardFooterHeight, cardHeight, cardTextMetrics, diffCardMetrics, layerGap
  * `trackSpacing`).
  */
 export const diMetrics = {
-  width: 264,
+  width: diCardWidth,
   height: cardHeight('service'),
   body: cardHeight('service') - cardFooterHeight,
   footer: cardFooterHeight,
-  columnGap: 56,
+  columnGap: diColumnGap,
   rowGap: layerGap + 2 * trackSpacing,
 }
 
@@ -29,13 +31,13 @@ export function diCardHeight(comparing: boolean): number {
 export const halfWidth = diMetrics.width / 2
 export const halfHeight = diMetrics.height / 2
 /** Where text starts and ends, from the card's centre: after the lifetime mark (`lifetimeMark`, an icon), and the kit card's inset at the right. */
-export const textX = -halfWidth + 27
+export const textX = -halfWidth + textInset
 export const rightX = halfWidth - cardTextMetrics.inset
 /** Baselines from the card's top: the kind line (the contract and the lifetime), then the implementation under it. */
 export const kindBaseline = cardTextMetrics.firstBaseline
 export const labelBaseline = cardTextMetrics.labelBaseline
 /** Where the kind line's part of the card ends and the implementation's begins, from the card's top. */
-export const headerHeight = kindBaseline + (labelBaseline - kindBaseline) / 2 - 3
+export const headerHeight = kindBaseline + (labelBaseline - kindBaseline) / 2 - headerLift
 
 /**
  * Approximate advance per character, in card units, of each card text style at the type scale's default size
@@ -59,8 +61,6 @@ export const lineRoom = rightX - textX
 /** Approximate advance of human and monospace text at `font-size-xs`, in card units. */
 export const sansAdvance = cardTextMetrics.proseAdvance
 export const monoAdvance = cardTextMetrics.monoAdvance
-/** Space between two dependencies on a change line. */
-export const pillGap = 10
 
 /**
  * The registration's part of a card: the top right, holding the lifetime label `width` card units wide (and the gap

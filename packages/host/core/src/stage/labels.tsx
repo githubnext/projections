@@ -3,11 +3,10 @@ import type {Side} from '../modes.js'
 import {paneGeometry} from './arrangement.js'
 import {PaneHeading, paneRevisionLabel, srOnly} from './pane-heading.js'
 import {useWholePixels} from './whole-pixels.js'
+import {labelPadding, chipHeight, chipTop, chipPadding} from '../constants.js'
 
 /** `PaneLabel`'s edge, which its heading's rule repeats. */
 const labelBorder = '1px solid var(--projections-color-border, #d1d9e0)'
-/** `PaneLabel`'s inline padding, and so the gap between its heading's parts. */
-const labelPadding = 7
 
 const labelStyle: CSSProperties = {
   boxSizing: 'border-box',
@@ -81,11 +80,6 @@ function titleOf(label: ReactNode) {
   return typeof label === 'string' ? {title: label} : {}
 }
 
-/** The chip's height and its gap below the frame's top edge, CSS px: as much as its inset at the side. */
-const chipHeight = 28
-const chipTop = 12
-/** The chip's inline padding, CSS px, and so the gap between its heading's parts. */
-const chipPadding = 10
 /** The chip's edge, which its heading's rule repeats. */
 const chipBorder = 'var(--ph-pane-chip-border, var(--ph-utility-border, 1px solid var(--projections-color-divider, #d1d9e0)))'
 

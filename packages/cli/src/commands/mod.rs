@@ -2,16 +2,19 @@
 //! parses the command line and dispatches here; options several commands share,
 //! and writing their documents, are here.
 
+mod argv;
 mod authoring;
 mod canvas;
 mod enforce;
 mod environment;
 mod explore;
 mod image;
+mod migrate;
 mod review;
 mod serve;
 mod show;
 mod sweep_progress;
+mod tokens;
 mod view;
 mod view_page;
 mod view_process;
@@ -22,9 +25,11 @@ pub use enforce::{Enforce, enforce};
 pub use environment::{Cache, Doctor, Prepare, Workspace, cache, doctor, prepare, workspace};
 pub use explore::{Adopt, Explore, adopt, explore};
 pub use image::{FocusOn, ImageMode, Png, Side, Theme};
+pub use migrate::{Migrate, migrate};
 pub use review::{Bookmark, PullRequest, bookmark, pull_request};
 pub use serve::{Mcp, Serve, mcp, serve};
 pub use show::{Compare, Format, List, Show, compare, list, show};
+pub use tokens::{Tokens, tokens};
 pub use view::{View, ViewCommand, ViewMode, ViewShow, view};
 
 use std::{
@@ -205,6 +210,12 @@ fn present(value: &Value, format: &Format, text: impl FnOnce() -> String, notice
         io::stdout().lock().write_all(text().as_bytes())?;
         Ok(())
     }
+}
+
+/// Writes structural verification as a SARIF 2.1.0 log to a new file (`--sarif`).
+fn write_sarif(path: &Path, projections: &[crate::verification::sarif::Projection<'_>]) -> Result<()> {
+    let log = crate::verification::sarif::log(projections, crate::VERSION);
+    crate::create_file(path, crate::json_text::pretty(&log)?.as_bytes())
 }
 
 /// A failure the command's own output already describes (a batch's failed

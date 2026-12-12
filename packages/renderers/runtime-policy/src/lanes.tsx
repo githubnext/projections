@@ -1,8 +1,8 @@
 import {escapeProse, type Entity} from '@githubnext/projections-schemas'
 import {identifier, keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {classifyChange, isChanged} from '@githubnext/projections-renderer-kit'
-import {Icon, useSelectControl} from '@githubnext/projections-renderer-kit/react'
-import {effectIcon, type HookItem, type ProbeItem, type SelectorItem} from './model.js'
+import {Icon, useDrawnItem, useSelectControl} from '@githubnext/projections-renderer-kit/react'
+import {chipsChange, effectIcon, type HookItem, type ProbeItem, type SelectorItem} from './model.js'
 import {conditionLines, effectProse, hookSummary, stabilityText} from './prose.js'
 import {emphasisStyle, inherits, markOf, regionOf, runAttributes, runs, showsStatus, type Frame, type Inherit, type Run} from './frame.js'
 import {Chips} from './chips.js'
@@ -15,6 +15,8 @@ import {Prose} from './breaks.js'
  */
 export function Lane({hook, frame}: {hook: HookItem; frame: Frame}) {
   const selectControl = useSelectControl()
+  // A hook's lane is one thing drawn, a change when the hook changed; its probes and rules are rows of their own.
+  useDrawnItem(isChanged(hook.row))
   const {type, stability} = hookSummary(hook.entity)
   const strength = frame.strength(hook)
   const selected = frame.props.selectedId === hook.row.id
@@ -155,6 +157,7 @@ function Rule({rule, frame, region, run}: {rule: SelectorItem; frame: Frame; reg
       frame={frame}
       run={run}
       className="rp-rule"
+      presentsChanges={chipsChange(rule.chips)}
       part
       inherited={inherits(rule, region)}
       main={

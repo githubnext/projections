@@ -3408,9 +3408,6 @@
   "packages/renderers/kit/src/layout/layout-graph.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/renderers/kit/src/layout/placement.ts": {

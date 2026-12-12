@@ -270,6 +270,15 @@ export const blockAspect = 3
 /** An empty boundary's height: its heading band and its footer. */
 export const emptyBoundaryHeight = 52 + 24
 
+// layout/layout-graph.ts
+
+/** Above this many cards, a graph with boundaries grows its layer gap only once (see `layOutFitting`). */
+export const compoundGrowthLimit = 80
+/** Crowding, in pixels, a layout lets be rather than grow its layer gap for. */
+export const redoneAbove = 0.5
+/** Recent layouts kept by input, so a new step order or direction reuses them instead of laying out again. */
+export const recentLimit = 24
+
 // layout/model.ts
 
 /** The width of a card laid out without one of its own; `GraphCanvas` sizes cards to their text (`graphCardWidth`). */

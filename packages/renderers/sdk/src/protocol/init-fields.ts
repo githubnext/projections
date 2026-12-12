@@ -2,12 +2,13 @@
 import {kindColors, type ComparisonReview, type KindColor} from '@githubnext/projections-schemas'
 import {rendererLimits, type RendererKind} from './frame.js'
 import {label, record} from './validation.js'
+import {protocolLimits} from '../constants.js'
 
 /** A definition's kind presentation, keeping only well-formed entries (see `RendererProjection.kinds`). */
 export function parseKinds(value: unknown): Record<string, RendererKind> | undefined {
   if (!record(value)) return undefined
   const kinds: Record<string, RendererKind> = {}
-  for (const [kind, entry] of Object.entries(value).slice(0, 64)) {
+  for (const [kind, entry] of Object.entries(value).slice(0, protocolLimits.kinds)) {
     if (!kind || kind.length > rendererLimits.summaryKind || !record(entry)) continue
     const {color, noun} = entry
     const parsed: RendererKind = {}

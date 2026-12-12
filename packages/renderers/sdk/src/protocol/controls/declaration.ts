@@ -1,6 +1,7 @@
 // The controls a renderer asks the host to draw: their declarations and how they are validated.
 import {rendererLimits} from '../frame.js'
 import {record, finite, keys, controlIdPattern, label} from '../validation.js'
+import {protocolLimits} from '../../constants.js'
 
 /** Icons hosts map to their design system for action controls. */
 export const controlIcons = [
@@ -62,7 +63,7 @@ const common = ['id', 'label', 'description', 'group', 'groupLabel', 'type']
 /** Validates the fields every control shares: a new ID, a label, and optional description, group and group label. */
 function parseBase(item: Fields, ids: ReadonlySet<string>): ControlBase | undefined {
   if (typeof item.id !== 'string' || !controlIdPattern.test(item.id) || ids.has(item.id) || !label(item.label)) return undefined
-  if (item.description !== undefined && !label(item.description, 300)) return undefined
+  if (item.description !== undefined && !label(item.description, protocolLimits.description)) return undefined
   if (item.group !== undefined && (typeof item.group !== 'string' || !controlIdPattern.test(item.group))) return undefined
   if (item.groupLabel !== undefined && !label(item.groupLabel)) return undefined
   return {
@@ -84,7 +85,7 @@ function parseChoices(value: unknown[]): {value: string; label: string}[] | unde
       !keys(choice, ['value', 'label']) ||
       typeof choice.value !== 'string' ||
       !choice.value ||
-      choice.value.length > 64 ||
+      choice.value.length > protocolLimits.choiceValue ||
       values.has(choice.value) ||
       !label(choice.label)
     ) {
@@ -128,7 +129,7 @@ const parsers: Record<string, (item: Fields, base: ControlBase) => RendererContr
       return undefined
     }
     if (!(min < max) || !(step > 0) || item.default < min || item.default > max) return undefined
-    if (item.unit !== undefined && !label(item.unit, 16)) return undefined
+    if (item.unit !== undefined && !label(item.unit, protocolLimits.unit)) return undefined
     return {...base, type: 'range', min, max, step, default: item.default, ...(item.unit === undefined ? {} : {unit: item.unit})}
   },
   action(item, base) {

@@ -1,5 +1,6 @@
 import type {ColorMode} from './protocol/frame.js'
 import {defaultIconTokens, iconNames, iconToken, type IconTokenName} from './icons.js'
+import {chartColors} from './constants.js'
 
 /**
  * Version of the theme token set. Hosts send `theme.version`; renderers can
@@ -246,7 +247,8 @@ export const token = {
   var: tokenVar,
   color: (name: ColorTokenName): string => tokenVar(`color-${name}` as ThemeTokenName),
   /** A categorical palette color, `chart-1` to `chart-16`, for parts marked `data-projections-category`. */
-  chart: (index: number): string => tokenVar(`chart-${(((Math.trunc(index) % 16) + 16) % 16) + 1}` as ThemeTokenName),
+  chart: (index: number): string =>
+    tokenVar(`chart-${(((Math.trunc(index) % chartColors) + chartColors) % chartColors) + 1}` as ThemeTokenName),
   space: (step: SpaceStep): string => tokenVar(`space-${step}`),
   fontSize: (step: FontSizeStep): string => tokenVar(step === 'md' ? 'font-size' : `font-size-${step}`),
   fontWeight: (step: FontWeightStep): string => tokenVar(`font-weight-${step}`),

@@ -41,7 +41,7 @@ import {
   type IconNode,
 } from 'lucide'
 import {partIconSvgs} from './part-icons.generated.js'
-import {iconTokenLength, badgeStrokeWidth} from './constants.js'
+import {iconTokenLength, badgeStrokeWidth, arrowRight, badgeBox, hexRadix, upwardTurns} from './constants.js'
 export {iconTokenLength} from './constants.js'
 
 /**
@@ -209,7 +209,7 @@ export function isIconValue(value: string): boolean {
 
 /** An SVG document as a CSS image value, for an icon token. */
 export function svgIconValue(svg: string): string {
-  return `url("data:image/svg+xml,${encodeURIComponent(svg).replaceAll(/[()]/gu, character => `%${character.charCodeAt(0).toString(16).toUpperCase()}`)}")`
+  return `url("data:image/svg+xml,${encodeURIComponent(svg).replaceAll(/[()]/gu, character => `%${character.charCodeAt(0).toString(hexRadix).toUpperCase()}`)}")`
 }
 
 function lucide(node: IconNode): string {
@@ -281,25 +281,12 @@ export function iconMaskStyle(name: string): Record<string, string> {
   }
 }
 
-/** The one arrow, pointing right: a shaft 9 long and a head whose legs reach 3.5 back and out. */
-const arrowRight: readonly (readonly [number, number])[][] = [
-  [
-    [7.5, 12],
-    [16.5, 12],
-  ],
-  [
-    [13, 8.5],
-    [16.5, 12],
-    [13, 15.5],
-  ],
-]
-
 /** The arrow turned a whole number of quarter turns clockwise about the disc's centre, so every arrow is the same shape. */
 function arrow(quarterTurns: number): string[] {
   return arrowRight.map(line => {
     const points = line.map(([x, y]) => {
       let point: [number, number] = [x, y]
-      for (let turn = 0; turn < quarterTurns; turn++) point = [24 - point[1], point[0]]
+      for (let turn = 0; turn < quarterTurns; turn++) point = [badgeBox - point[1], point[0]]
       return point
     })
     return `M${points.map(([x, y]) => `${x} ${y}`).join('L')}`
@@ -322,7 +309,7 @@ const badgeGlyphs: Record<BadgeIconName, readonly string[]> = {
   // A text cursor: renamed, a change to an item's name (moved is the arrow).
   renamed: ['M9.5 7.5H14.5', 'M12 7.5V16.5', 'M9.5 16.5H14.5'],
   moved: arrow(0),
-  upgraded: arrow(3),
+  upgraded: arrow(upwardTurns),
   downgraded: arrow(1),
   // The arrow with a head at each end: changed either way, beside upgraded and downgraded.
   changed: ['M12 5.5V18.5', 'M8.5 9L12 5.5L15.5 9', 'M8.5 15L12 18.5L15.5 15'],

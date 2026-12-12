@@ -51,10 +51,13 @@ well as on `pull_request`, as [the step](ci.md#the-step) does. When the base
 branch's run hasn't projected its commit yet, the comment says so and never
 extracts it; it updates when the pull request's workflow next completes. A pull
 request that changes a projection's definition can't be compared from saved
-extractions, so the comment shows its head alone. Because `workflow_run` runs
-the default branch's workflow with the base repository's token, and nothing
-checks out or extracts the pull request, pull requests from forks get the
-comment too.
+extractions, so the comment shows its head alone. A projection with a custom
+comparator is listed as not compared: CI's artifacts don't carry its
+comparator's rules yet, and Projections never compares it with the wrong ones.
+Custom renderers aren't in the artifacts either, so each projection is drawn
+with the built-in renderer for its schema. Because `workflow_run` runs the
+default branch's workflow with the base repository's token, and nothing checks
+out or extracts the pull request, pull requests from forks get the comment too.
 
 To arrange the jobs yourself, use the commands directly, for example
 `githubnext/projections/compare@v0` in a job with `actions: read`,

@@ -120,11 +120,6 @@ impl File {
     pub fn lists_models(&self) -> bool {
         !self.unnamed_registries.is_empty() || self.registrations.iter().any(|registration| registration.registry)
     }
-
-    /// Whether it registers models, by any call this reads.
-    pub fn registers(&self) -> bool {
-        !self.unnamed_registries.is_empty() || !self.registrations.is_empty()
-    }
 }
 
 pub fn read(path: &str, source: &str) -> File {
@@ -141,6 +136,8 @@ pub fn read(path: &str, source: &str) -> File {
         match token.ident() {
             Some("import") => at = imports(&tokens, at + 1, &mut file.imports),
             Some("type") => at = types(&tokens, at + 1, &mut file.structs),
+            // An interface type's methods are declared, not called.
+            Some("interface") if tokens.get(at + 1).is_some_and(|next| next.is('{')) => at = closing(&tokens, at + 1),
             Some("func") => {
                 if let Some((receiver, table, line)) = table_name(&tokens, at + 1) {
                     file.table_names.insert(receiver, (table, line));
@@ -332,6 +329,19 @@ fn mapper(tokens: &[Token], at: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn declarations_of_register_model_are_not_calls() {
+        let file = read(
+            "main.go",
+            "package main\n\nvar registry interface {\n\tRegisterModel(beans ...any)\n}\n\nfunc RegisterModel(beans ...any) {}\n\nfunc (r *Registry) RegisterModel(beans ...any) {}\n\nfunc init() { x.Sync(new(User)) }\n",
+        );
+        assert!(!file.lists_models());
+        assert_eq!(file.registrations.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), ["User"]);
+        let called = read("main.go", "package main\n\nfunc init() { RegisterModel(models...) }\n");
+        assert!(called.lists_models());
+        assert_eq!(called.unnamed_registries, [3]);
+    }
 
     #[test]
     fn bare_literals_register_and_nested_ones_do_not() {

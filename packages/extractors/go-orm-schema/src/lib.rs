@@ -175,7 +175,8 @@ pub fn collect(cx: &Context) -> Result<Value> {
 /// Whether Go `source` registers a model with xorm or GORM, as this extractor reads registrations: explore proposes it
 /// only where some file does.
 pub fn registers_models(source: &str) -> bool {
-    read::read("", source).registers()
+    let file = read::read("", source);
+    !file.registrations.is_empty() || !file.unnamed_registries.is_empty()
 }
 
 #[cfg(test)]

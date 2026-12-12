@@ -288,6 +288,16 @@ fn the_runners_module_cache_is_given_what_the_users_holds_of_the_versions_go_sum
     ] {
         fs::write(versions.join(file), file).unwrap();
     }
+    // The toolchain go.mod asks for, which the user's Go downloaded when it switched to it, and another.
+    let toolchains = downloads.join("golang.org").join("toolchain").join("@v");
+    fs::create_dir_all(&toolchains).unwrap();
+    for file in [
+        "v0.0.1-go1.27.4.linux-amd64.zip",
+        "v0.0.1-go1.27.4.linux-amd64.mod",
+        "v0.0.1-go1.27.40.linux-amd64.zip",
+    ] {
+        fs::write(toolchains.join(file), file).unwrap();
+    }
     let record = Path::new("sum.golang.org").join("lookup").join("example.test").join("!dep@v1.0.0");
     fs::create_dir_all(downloads.join("sumdb").join(record.parent().unwrap())).unwrap();
     fs::write(downloads.join("sumdb").join(&record), "checksums").unwrap();
@@ -357,10 +367,23 @@ fn the_runners_module_cache_is_given_what_the_users_holds_of_the_versions_go_sum
     };
     let root = scratch();
     fs::write(root.join("go.sum"), go_sum).unwrap();
+    fs::write(
+        root.join("go.mod"),
+        "module example.test/app\n\ngo 1.24\n\ntoolchain go1.27.4 // pinned\n",
+    )
+    .unwrap();
+    let switched = runner
+        .join("cache")
+        .join("download")
+        .join("golang.org")
+        .join("toolchain")
+        .join("@v");
     let go = fake(Some("go1.27.1"), &granted);
     let definition = json!({"id":"go","extractor":"go-example","inputs":{"goPath":FAKE_GO},"execution":{"environment":names}});
     run_helper(&go.context(&root, definition), "packages", vec!["./...".into()]).unwrap();
     check(&go.runs.lock().unwrap());
+    // `go run` of the shipped helper runs with GOTOOLCHAIN=local, so never switches: no toolchain is given.
+    assert!(!switched.exists());
 
     // A prebuilt helper runs `go` too, and its runner's module cache is given the same.
     fs::remove_dir_all(&runner).unwrap();
@@ -371,6 +394,13 @@ fn the_runners_module_cache_is_given_what_the_users_holds_of_the_versions_go_sum
     let runs = go.runs.lock().unwrap();
     assert_eq!(runs.last().unwrap().0[0], "/opt/go-helper");
     check(&runs);
+    // A prebuilt helper's Go may switch, so the toolchain go.mod names is given, and only that one.
+    let mut given: Vec<String> = fs::read_dir(&switched)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    given.sort();
+    assert_eq!(given, ["v0.0.1-go1.27.4.linux-amd64.mod", "v0.0.1-go1.27.4.linux-amd64.zip"]);
     drop(runs);
     fs::remove_dir_all(&root).unwrap();
     fs::remove_dir_all(&home).unwrap();
@@ -398,26 +428,35 @@ fn a_module_cache_the_user_set_and_granted_is_used_as_it_is() {
 
 #[test]
 fn a_workspace_member_names_versions_through_its_own_go_sum() {
-    let go_work = "go 1.24\n\nuse ./api // the API\nuse (\n\t./store\n\t\"./tools/gen\"\n\t../outside\n)\n";
-    assert_eq!(super::modules::members_of(go_work), ["./api", "./store", "./tools/gen"]);
+    let go_work = "go 1.24\n\nuse ./api // the API\nuse (\n\t./store\n\t\"./tools/gen\"\n\t../shared\n\t/elsewhere\n)\n";
+    assert_eq!(
+        super::modules::members_of(go_work),
+        ["./api", "./store", "./tools/gen", "../shared"]
+    );
     let root = scratch();
-    fs::create_dir_all(root.join("store")).unwrap();
-    fs::write(root.join("go.work"), go_work).unwrap();
-    let sums = super::modules::sums(&root, &root.join("store"));
+    let workspace = root.join("go");
+    fs::create_dir_all(workspace.join("store")).unwrap();
+    fs::write(workspace.join("go.work"), go_work).unwrap();
+    let sums = super::modules::sums(&root, &workspace.join("store"));
+    // A member above the workspace is read while it is in the repository.
     let expected: Vec<PathBuf> = [
-        root.join("store").join("go.sum"),
-        root.join("go.work.sum"),
-        root.join("./api").join("go.sum"),
-        root.join("./store").join("go.sum"),
-        root.join("./tools/gen").join("go.sum"),
+        workspace.join("store").join("go.sum"),
+        workspace.join("go.work.sum"),
+        workspace.join("api").join("go.sum"),
+        workspace.join("store").join("go.sum"),
+        workspace.join("tools").join("gen").join("go.sum"),
+        root.join("shared").join("go.sum"),
     ]
     .into();
     assert_eq!(sums, expected);
+    // One that leaves the repository is not.
+    let sums = super::modules::sums(&workspace, &workspace.join("store"));
+    assert!(!sums.contains(&root.join("shared").join("go.sum")), "{sums:?}");
     // Outside a workspace, only the module's own.
-    fs::remove_file(root.join("go.work")).unwrap();
+    fs::remove_file(workspace.join("go.work")).unwrap();
     assert_eq!(
-        super::modules::sums(&root, &root.join("store")),
-        [root.join("store").join("go.sum")]
+        super::modules::sums(&root, &workspace.join("store")),
+        [workspace.join("store").join("go.sum")]
     );
     fs::remove_dir_all(&root).unwrap();
 }

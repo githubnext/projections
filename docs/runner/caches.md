@@ -119,10 +119,13 @@ rewrites in place (`.ziphash`, checksum records) are copied, so it never writes
 to yours. Go reads them from its module cache before asking anyone, so a module
 you already downloaded and verified is never fetched or checked again, even
 offline, and your cache is only read. A prebuilt Go helper (`goHelperPath`) gets
-the same. Nothing that decides which versions exist or how other modules are
-fetched changes: `GOPROXY`, `GOPRIVATE`, `GONOPROXY`, `GONOSUMDB`, `GOSUMDB`,
-`GOFLAGS` and your `.netrc` or `GOAUTH` are left alone, and a module's version
-list still comes from its proxy.
+the same. When Go may switch toolchains (`GOTOOLCHAIN` other than `local`), the
+toolchain `go.mod` asks for (its `toolchain` directive, else its `go` version)
+is given too, if your cache holds it as Go downloaded it
+(`golang.org/toolchain`). Nothing that decides which versions exist or how other
+modules are fetched changes: `GOPROXY`, `GOPRIVATE`, `GONOPROXY`, `GONOSUMDB`,
+`GOSUMDB`, `GOFLAGS` and your `.netrc` or `GOAUTH` are left alone, and a
+module's version list still comes from its proxy.
 
 Between the revisions of a sweep, and when you run `projections cache prune`, a
 cache over its budget is trimmed: its least recently used entries are removed

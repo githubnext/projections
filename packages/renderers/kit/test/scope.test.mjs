@@ -194,14 +194,18 @@ test('folded parts stand as one unchanged part of their entity, and opening a fo
   const {model: folded, folds} = scopedModel(schemaModel, shown, 'fold')
   const fold = folded.entities.find(row => row.id === 'pk-fold:orders')
   assert.ok(fold && isFold(fold.id))
-  assert.equal(fold.after.label, '2 unchanged columns')
+  // No noun is declared for `column`: the kind as written, never a plural the kit derives.
+  assert.equal(fold.after.label, 'column (2) unchanged')
   assert.equal(fold.after.kind, 'column')
+  const columns = kind => (kind === 'column' ? {singular: 'column', plural: 'columns'} : undefined)
+  const declared = scopedModel(schemaModel, shown, 'fold', new Set(), new Map(), columns).model
+  assert.equal(declared.entities.find(row => row.id === 'pk-fold:orders').after.label, '2 unchanged columns')
   assert.deepEqual([...folds.get('pk-fold:orders')].toSorted(), ['orders.id', 'orders.total'])
   assert.ok(folded.after.relationships.some(item => item.from === 'orders' && item.to === 'pk-fold:orders'))
   // An open fold shows its parts and stays, as the way to fold them again.
   const open = scopedModel(schemaModel, shown, 'fold', new Set(['pk-fold:orders'])).model
   const hide = open.entities.find(row => row.id === 'pk-fold:orders')
-  assert.equal(hide.after.label, 'Hide 2 unchanged columns')
+  assert.equal(hide.after.label, 'Hide unchanged column (2)')
   assert.deepEqual(hide.after.data, {open: true})
   assert.ok(open.entities.some(row => row.id === 'orders.total'))
   assert.ok(open.after.relationships.some(item => item.from === 'orders' && item.to === 'orders.total'))
@@ -541,8 +545,11 @@ test("a card's neighbours that nothing else needs are grouped by direction and k
   const card = scoped.model.entities.find(row => row.id === group.id)
   assert.deepEqual(
     [card.status, card.after.kind, card.after.label, card.after.data],
-    ['unchanged', 'package', '3 unchanged packages', {count: 3}],
+    ['unchanged', 'package', 'package (3) unchanged', {count: 3}],
   )
+  const packages = kind => (kind === 'package' ? {singular: 'package', plural: 'packages'} : undefined)
+  const declared = scopedModel(all, shown, 'omit', new Set(), groups, packages).model.entities.find(row => row.id === group.id)
+  assert.equal(declared.after.label, '3 unchanged packages')
   const link = scoped.model.relationships.find(row => row.id === `${group.id}:link`)
   // A canvas tells a group's card and link from every other row in any view, as one fades out of a view without it.
   assert.deepEqual(
@@ -561,7 +568,7 @@ test("a card's neighbours that nothing else needs are grouped by direction and k
   )
   assert.deepEqual(drawnBeyondScope(all, 'omit', undefined, 'graph', true).toSorted(), extra.toSorted())
   // Open, its members are drawn with their links, and the card stays as the way to fold them again.
-  const open = scopedModel(all, shown, 'omit', new Set([group.id]), groups).model
+  const open = scopedModel(all, shown, 'omit', new Set([group.id]), groups, packages).model
   const opened = open.entities.find(row => row.id === group.id).after
   assert.deepEqual([opened.label, opened.data.open], ['3 unchanged packages', true])
   for (const id of ['pg', 'debug', 'tzinfo', 'app>pg', 'app>debug', 'app>tzinfo']) {

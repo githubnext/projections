@@ -59,11 +59,11 @@ export function DependencyGraph(props: RendererProps) {
   const [anchor, setAnchor] = useState<GraphAnchor>()
   const all = props.controls.transitive === true
   const paths = props.controls.paths === true ? 'all' : 'primary'
-  // The Changes scope's group cards count their members as the graph names them (`namedGroups`).
-  const named = useMemo(() => namedGroups(model, props.scope), [model, props.scope])
   // A card counting cards of one kind, such as a fold of packages removed together, says them as the graph draws them.
   const frameNoun = useKindNoun()
   const nouns = useMemo(() => drawnNouns(whole, frameNoun), [whole, frameNoun])
+  // The Changes scope's group cards count their members as the graph names them (`namedGroups`).
+  const named = useMemo(() => namedGroups(model, props.scope, nouns), [model, props.scope, nouns])
   const view = useMemo(
     () => dependencyView(named, schedule, all ? 'all' : expanded, paths, whole),
     [named, schedule, all, expanded, paths, whole],

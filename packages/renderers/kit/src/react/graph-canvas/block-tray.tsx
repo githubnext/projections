@@ -1,27 +1,40 @@
 // A sibling block's tray: an inset well its cards sit in, which its shared relationships enter and leave, captioned
 // with how many cards it holds and, while their changes are emphasized, how many of them each change touches.
-import {humanizeKind} from '@githubnext/projections-renderer-sdk/presentation'
+import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import {classifyChange, statusGlyphs, statusLabels, type ChangeClassification} from '../../emphasis.js'
 import type {TransitionBlock, TransitionNode} from '../../graph-transition.js'
 import {blockPadding} from '../../layout/blocks.js'
 import {displayed} from './cards.js'
 import type {Drawing} from './drawing.js'
 import {surfaceMark} from '../../surfaces.js'
-import {countedAttribute, countOfAttribute} from '../../counts.js'
+import {countedAttribute, countOfAttribute, kindCountText} from '../../counts.js'
+import {useKindNoun} from '../kind-nouns.js'
 import {captionBaseline} from '../../constants.js'
 import {isDrawn} from '../../policy/emphasis.js'
 
 const changeOrder: readonly ChangeClassification[] = ['added', 'removed', 'modified', 'renamed']
 
-/** How many cards of what: `11 tools`, or `6 entities` for cards of several kinds. */
-function countWords(members: readonly TransitionNode[], total: number, locale?: string): string {
+/** Cards of several kinds, as a tray counts them. */
+const entities: SummaryNoun = {singular: 'entity', plural: 'entities'}
+
+/**
+ * How many cards of what: `11 tools` in their kind's declared words (`noun`), else that kind as written (`tool (11)`,
+ * `kindCountText`), or `6 entities` for cards of several kinds.
+ */
+function countWords(
+  members: readonly TransitionNode[],
+  total: number,
+  noun: (kind: string) => SummaryNoun | undefined,
+  locale?: string,
+): string {
   const [kind, ...others] = new Set(members.map(node => displayed(node).kind))
-  const noun = kind !== undefined && !others.length ? humanizeKind(kind) : {singular: 'entity', plural: 'entities'}
-  return `${total.toLocaleString(locale)} ${total === 1 ? noun.singular : noun.plural}`
+  if (kind === undefined || others.length) return kindCountText(total, '', entities, locale)
+  return kindCountText(total, kind, noun(kind), locale)
 }
 
 export function BlockTray({block, nodes, drawing}: {block: TransitionBlock; nodes: ReadonlyMap<string, TransitionNode>; drawing: Drawing}) {
   const {props} = drawing
+  const noun = useKindNoun()
   const members = block.members.map(id => nodes.get(id)).filter(node => node !== undefined)
   if (!members.length) return null
   // The changes its cards show now, each counted once.
@@ -36,7 +49,7 @@ export function BlockTray({block, nodes, drawing}: {block: TransitionBlock; node
     return count === undefined ? [] : [{change, count: count.toLocaleString(props.locale)}]
   })
   // It counts the cards it holds as drawn, so the caption never names one the frame doesn't draw.
-  const words = countWords(members, members.length, props.locale)
+  const words = countWords(members, members.length, noun, props.locale)
   const left = block.x - block.width / 2,
     top = block.y - block.height / 2
   const receded = members.every(node => drawing.receded(node.id))

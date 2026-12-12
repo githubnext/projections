@@ -68,10 +68,19 @@ function withoutIds({ids: _ids, ...fact}: SummaryFactItem): SummaryFactItem {
 }
 
 /**
- * A kind's words, as the summary bar words its count: the definition's noun (`presentation.kinds.<kind>.noun`), else
- * the renderer's (`SummaryNouns`), else the host's (`humanizeKind`).
+ * A kind's words, as the summary bar words its count: the declared ones (`declaredKindNoun`), else the host's
+ * (`humanizeKind`).
  */
 export function kindNoun(kind: string, kinds?: RendererProjection['kinds'], nouns?: SummaryNouns): SummaryNoun {
+  return declaredKindNoun(kind, kinds, nouns) ?? humanizeKind(kind)
+}
+
+/**
+ * A kind's declared words: the definition's noun (`presentation.kinds.<kind>.noun`), else the renderer's
+ * (`SummaryNouns`); `undefined` when neither declares one. What the kit draws counts a kind in them, never in words
+ * it derives (`kindCountText`).
+ */
+export function declaredKindNoun(kind: string, kinds?: RendererProjection['kinds'], nouns?: SummaryNouns): SummaryNoun | undefined {
   const defined = kinds !== undefined && Object.hasOwn(kinds, kind) ? kinds[kind]?.noun : undefined
   if (defined !== undefined) return {singular: defined.singular, plural: defined.plural}
   const rendererEntry = () => {
@@ -84,7 +93,7 @@ export function kindNoun(kind: string, kinds?: RendererProjection['kinds'], noun
     return 'distinct' in entry ? entry.noun : entry
   }
   const words = entryWords()
-  return words ? {singular: words.singular, plural: words.plural} : humanizeKind(kind)
+  return words ? {singular: words.singular, plural: words.plural} : undefined
 }
 
 /**

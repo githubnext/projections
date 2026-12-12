@@ -2,4 +2,4 @@
 // `/policy` entry isn't part of `@githubnext/projections-sdk`, which re-exports the kit's root and `/react` only.
 export {presenceOpacity, presenceStatus, type PresenceStatus} from './policy/presence.js'
 export {onSide, sideOf, statusOnSide, type ComparisonSide, type Revisions} from './policy/sides.js'
-export {foldLabel, type DrawnKind} from './scope-parts.js'
+export {foldLabel, undeclaredNouns, type DrawnKind, type KindNounOf} from './scope-parts.js'

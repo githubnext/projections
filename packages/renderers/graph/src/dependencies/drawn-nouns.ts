@@ -13,15 +13,18 @@ export const drawnKindNouns: Readonly<Record<DrawnKind, SummaryNoun>> = {
 const isDrawnKind = (kind: string): kind is DrawnKind => Object.hasOwn(drawnKindNouns, kind)
 
 /**
- * The words for each kind the graph draws (`displayKind`), given the frame's words for each extracted kind (the
- * definition's noun, else the renderer's, as the summary bar counts it). A drawn kind takes the words of the one kind
+ * The words for each kind the graph draws (`displayKind`), given the frame's declared words for each extracted kind
+ * (the definition's noun, else the renderer's, as the summary bar counts it; `undefined` where neither declares one). A drawn kind takes the words of the one kind
  * its cards were extracted as, when every card of that kind is drawn as it: an npm workspace's `external-package`s are
  * drawn as packages and counted in the definition's words for them. Where that can't say (a Cargo `package` drawn
  * both as a workspace and as a package, or packages of several kinds), a workspace or package is counted in the
- * graph's own words for it (`drawnKindNouns`), and any other kind in the frame's. Never the words for another kind:
+ * graph's own words for it (`drawnKindNouns`), and any other kind in the frame's, if any. Never the words for another kind:
  * the summary bar calls the members of an npm workspace, extracted as `package`, workspaces.
  */
-export function drawnNouns(model: Pick<ComparisonModel, 'entities'>, frame: (kind: string) => SummaryNoun): (kind: string) => SummaryNoun {
+export function drawnNouns(
+  model: Pick<ComparisonModel, 'entities'>,
+  frame: (kind: string) => SummaryNoun | undefined,
+): (kind: string) => SummaryNoun | undefined {
   const extractedAs = new Map<string, Set<string>>()
   const drawnAs = new Map<string, Set<string>>()
   const add = (map: Map<string, Set<string>>, key: string, value: string) => map.set(key, (map.get(key) ?? new Set()).add(value))

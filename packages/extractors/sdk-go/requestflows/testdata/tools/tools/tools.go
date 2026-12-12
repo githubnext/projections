@@ -7,6 +7,12 @@ const (
 	PublishTool = "publish"
 )
 
+// Call is one call of a tool.
+type Call struct {
+	Name      string
+	Arguments string
+}
+
 // ReadOnly is whether a tool only reads.
 func ReadOnly(name string) bool {
 	switch name {

@@ -12,15 +12,19 @@ import (
 type Server struct{ db *sql.DB }
 
 // Run dispatches a tool call by its name.
-func (s *Server) Run(ctx context.Context, name string) error {
+func (s *Server) Run(ctx context.Context, call tools.Call) error {
 	switch {
-	case name == tools.SearchTool:
+	case call.Name == tools.SearchTool:
 		return s.search(ctx)
-	case name == tools.PublishTool:
+	case call.Name == tools.PublishTool:
 		return s.publish(ctx)
+	case call.Arguments == "":
+		return s.validate(ctx)
 	}
 	return nil
 }
+
+func (s *Server) validate(ctx context.Context) error { return ctx.Err() }
 
 func (s *Server) search(ctx context.Context) error {
 	_, err := s.db.QueryContext(ctx, "select title from posts")
@@ -38,3 +42,12 @@ func (s *Server) Routes(mux *http.ServeMux) {
 }
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {}
+
+// Start starts the server's background work.
+func (s *Server) Start(ctx context.Context) {
+	go s.sweep(ctx)
+}
+
+func (s *Server) sweep(ctx context.Context) {
+	_, _ = s.db.ExecContext(ctx, "delete from posts where expired")
+}

@@ -18,11 +18,10 @@ const routeGroupMinimum = 2
 func groupRoutes(g *Graph, entries []*Entry) {
 	groups := map[string][]*Entry{}
 	for _, entry := range entries {
-		path, _ := entry.Data["path"].(string)
-		if entry.Kind != "route" {
+		if entry.route == nil {
 			continue
 		}
-		if prefix := groupPrefix(path); prefix != "" {
+		if prefix := groupPrefix(entry.route.path); prefix != "" {
 			groups[prefix] = append(groups[prefix], entry)
 		}
 	}

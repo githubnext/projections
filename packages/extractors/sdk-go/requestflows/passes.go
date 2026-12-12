@@ -4,8 +4,10 @@ package requestflows
 // is Default with passes of its own put before or after a named one, or one replaced.
 
 import (
+	"fmt"
 	"go/types"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
@@ -50,42 +52,56 @@ func (p Passes) index(name string) int {
 	return -1
 }
 
-// Before is p with add inserted before the pass named name (at the end when there is none).
+// Before is p with add inserted before the pass named name. Without one, the composition fails when it runs, naming the
+// passes it has.
 func (p Passes) Before(name string, add ...Pass) Passes {
 	at := p.index(name)
 	if at < 0 {
-		at = len(p)
+		return append(slices.Clone(p), p.missing("before", name))
 	}
-	return append(append(append(Passes{}, p[:at]...), add...), p[at:]...)
+	return slices.Concat(p[:at], add, p[at:])
 }
 
-// After is p with add inserted after the pass named name (at the end when there is none).
+// After is p with add inserted after the pass named name. Without one, the composition fails when it runs.
 func (p Passes) After(name string, add ...Pass) Passes {
 	at := p.index(name)
 	if at < 0 {
-		return append(append(Passes{}, p...), add...)
+		return append(slices.Clone(p), p.missing("after", name))
 	}
-	return append(append(append(Passes{}, p[:at+1]...), add...), p[at+1:]...)
+	return slices.Concat(p[:at+1], add, p[at+1:])
 }
 
-// Replace is p with the pass named name replaced by with.
+// Replace is p with the pass named name replaced by with. Without one, the composition fails when it runs.
 func (p Passes) Replace(name string, with Pass) Passes {
-	out := append(Passes{}, p...)
-	if at := out.index(name); at >= 0 {
-		out[at] = with
+	at := p.index(name)
+	if at < 0 {
+		return append(slices.Clone(p), p.missing("in place of", name))
 	}
+	out := slices.Clone(p)
+	out[at] = with
 	return out
 }
 
-// Without is p without the pass named name.
+// Without is p without the pass named name. Without one, the composition fails when it runs.
 func (p Passes) Without(name string) Passes {
-	var out Passes
-	for _, pass := range p {
-		if pass.Name != name {
-			out = append(out, pass)
-		}
+	at := p.index(name)
+	if at < 0 {
+		return append(slices.Clone(p), p.missing("without", name))
 	}
-	return out
+	return slices.Concat(p[:at], p[at+1:])
+}
+
+// missing is a pass that fails the composition: it was to put a pass where (before, after, …) one named name it
+// doesn't have.
+func (p Passes) missing(where, name string) Pass {
+	var names []string
+	for _, pass := range p {
+		names = append(names, pass.Name)
+	}
+	return Pass{Name: "missing " + name, Run: func(*Flow) error {
+		return fmt.Errorf("the composition was to run a pass %s %q, which it doesn't have; its passes are %s", where, name,
+			strings.Join(names, ", "))
+	}}
 }
 
 // Default is the go-request-flows built-in: the passes its inputs (options) describe.
@@ -101,34 +117,15 @@ func Default(options Options) Passes {
 	}
 }
 
-// Step is one thing an entry point runs: a module function (Func) or a function literal, in a role (handler,
-// middleware) that is the function's kind when drawn and the data of the entry's call to it.
-type Step struct {
-	Role string
-	Func *types.Func
-	lit  *fnFacts
-}
-
-// Entry is an entry point: an entity the Reach pass draws calling the functions its steps run, and from which what it
-// reaches is followed. Routes are entry points; an extension adds its own (a tool, a job, a message handler).
-type Entry struct {
-	ID, Kind, Label string
-	Data            map[string]any
-	// File and Line, when File is set, are its evidence: a path relative to the module, or absolute.
-	File  string
-	Line  int
-	Steps []Step
-	// Reaches are the systems it reaches, set by the Reach pass.
-	Reaches []string
-}
-
 // Flow is what passes share: the analysis they draw from, the graph they draw, the entry points and the metadata.
 type Flow struct {
 	*Analysis
 	Options  Options
 	Graph    *Graph
-	Entries  []*Entry
 	Metadata map[string]any
+	// entries are the entry points, in the order passes added them, and byID each by its ID.
+	entries []*Entry
+	byID    map[string]*Entry
 	// drawn and folds are the Reach pass's decisions, which Capabilities follows.
 	drawn map[*types.Func]bool
 	folds map[*types.Func][]string
@@ -179,30 +176,27 @@ func (f *Flow) Component(fn *types.Func, role string) string {
 }
 
 // drawEntry draws an entry point's entity.
-func (f *Flow) drawEntry(entry *Entry) {
-	f.Graph.Entity(&extractor.Entity{ID: entry.ID, Kind: entry.Kind, Label: entry.Label, Data: entry.Data, Evidence: f.Evidence(entry.File, entry.Line)})
+func (f *Flow) drawEntry(entry *Entry) error {
+	return Draw(f.Graph, Node[any]{ID: entry.ID, Kind: entry.Kind, Label: entry.Label, Data: entry.Data, Evidence: f.Evidence(entry.File, entry.Line)})
 }
 
 // roles are the roles entry points give functions: a handler's wins over any other.
 func (f *Flow) roles() map[*types.Func]string {
 	roles := map[*types.Func]string{}
-	for _, entry := range f.Entries {
+	for _, entry := range f.entries {
 		for _, step := range entry.Steps {
 			if step.Func == nil {
 				continue
 			}
-			if step.Role == roleHandler || roles[step.Func] == "" {
+			// A handler's role wins over any other; between others, the first in byte order.
+			current := roles[step.Func]
+			if current == "" || step.Role == RoleHandler || current != RoleHandler && step.Role < current {
 				roles[step.Func] = step.Role
 			}
 		}
 	}
 	return roles
 }
-
-const (
-	roleHandler    = "handler"
-	roleMiddleware = "middleware"
-)
 
 // walkFolded visits start and, through calls, every function folded into it (not drawn), once each, depth first.
 func (f *Flow) walkFolded(start *fnFacts, visit func(*fnFacts), drawnCallee func(*types.Func)) {
@@ -257,20 +251,20 @@ func Flags() Pass {
 func Routes() Pass {
 	return Pass{Name: PassRoutes, Run: func(flow *Flow) error {
 		for _, r := range flow.f.routes() {
-			entry := &Entry{ID: routeID(r), Kind: "route", Label: r.method + " " + r.path, File: r.file, Line: r.line}
+			entry := &Entry{ID: routeID(r), Kind: "route", Label: r.method + " " + r.path, File: r.file, Line: r.line, route: r}
 			var handlerNames, middlewareNames []string
 			for _, h := range r.handlers {
 				handlerNames = append(handlerNames, h.name)
 				for _, fn := range h.funcs {
-					entry.Steps = append(entry.Steps, Step{Role: roleHandler, Func: fn})
+					entry.Steps = append(entry.Steps, Step{Role: RoleHandler, Func: fn})
 				}
 				for _, lit := range h.lits {
-					entry.Steps = append(entry.Steps, Step{Role: roleHandler, lit: lit})
+					entry.Steps = append(entry.Steps, Step{Role: RoleHandler, lit: lit})
 				}
 			}
 			for _, m := range r.middleware {
 				middlewareNames = append(middlewareNames, m.name)
-				entry.Steps = append(entry.Steps, Step{Role: roleMiddleware, Func: m.fn, lit: m.lit})
+				entry.Steps = append(entry.Steps, Step{Role: RoleMiddleware, Func: m.fn, lit: m.lit})
 			}
 			names := sortedKeys(r.frameworks)
 			for _, name := range names {
@@ -283,7 +277,7 @@ func Routes() Pass {
 				"handler":    strings.Join(unique(handlerNames), ", "),
 				"middleware": ordered(middlewareNames),
 			}
-			flow.Entries = append(flow.Entries, entry)
+			flow.add(entry)
 		}
 		return nil
 	}}
@@ -296,7 +290,7 @@ func Reach() Pass {
 		core := flow.f
 		roles := flow.roles()
 		var literals []*fnFacts
-		for _, entry := range flow.Entries {
+		for _, entry := range flow.entries {
 			for _, step := range entry.Steps {
 				if step.lit != nil {
 					literals = append(literals, step.lit)
@@ -316,7 +310,7 @@ func Reach() Pass {
 			}
 		}
 		reaches := map[string]any{}
-		for _, entry := range flow.Entries {
+		for _, entry := range flow.entries {
 			reached := map[string]bool{}
 			add := func(facts *fnFacts) {
 				for key := range core.reachedBy(facts) {
@@ -325,7 +319,7 @@ func Reach() Pass {
 			}
 			for _, step := range entry.Steps {
 				switch {
-				case step.Role == roleHandler && step.Func != nil:
+				case step.Role == RoleHandler && step.Func != nil:
 					flow.Graph.Relate("calls", entry.ID, flow.Component(step.Func, roles[step.Func]), map[string]any{"role": step.Role})
 					if facts := core.funcs[step.Func]; facts != nil {
 						add(facts)
@@ -340,7 +334,9 @@ func Reach() Pass {
 			}
 			entry.Reaches = core.systems(reached)
 			reaches[entry.ID] = entry.Reaches
-			flow.drawEntry(entry)
+			if err := flow.drawEntry(entry); err != nil {
+				return err
+			}
 		}
 		flow.Metadata["reaches"] = reaches
 		return nil
@@ -390,9 +386,9 @@ func Capabilities() Pass {
 				flow.walkFolded(core.funcs[fn], uses("func:"+fn.FullName()), ignore)
 			}
 		}
-		for _, entry := range flow.Entries {
+		for _, entry := range flow.entries {
 			for _, step := range entry.Steps {
-				literal := step.lit != nil && (step.Role == roleHandler || step.Func == nil || core.funcs[step.Func] == nil)
+				literal := step.lit != nil && (step.Role == RoleHandler || step.Func == nil || core.funcs[step.Func] == nil)
 				if literal {
 					flow.walkFolded(step.lit, uses(entry.ID), ignore)
 				}
@@ -405,7 +401,7 @@ func Capabilities() Pass {
 // RouteGroups groups routes that share their leading path segments in a boundary (see groupRoutes).
 func RouteGroups() Pass {
 	return Pass{Name: PassRouteGroups, Run: func(flow *Flow) error {
-		groupRoutes(flow.Graph, flow.Entries)
+		groupRoutes(flow.Graph, flow.entries)
 		return nil
 	}}
 }

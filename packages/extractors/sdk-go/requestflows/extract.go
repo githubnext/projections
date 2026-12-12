@@ -106,11 +106,27 @@ func Run(analysis *Analysis, root string, options Options, passes Passes) (extra
 	flow := &Flow{Analysis: analysis, Options: options, Graph: NewGraph(), Metadata: map[string]any{}, frameworks: map[string]bool{},
 		root: absolute}
 	for _, pass := range passes {
-		if err := pass.Run(flow); err != nil {
-			return extractor.Extraction{}, fmt.Errorf("%s: %w", pass.Name, err)
+		if err := flow.run(pass); err != nil {
+			return extractor.Extraction{}, err
 		}
 	}
 	return flow.extraction(), nil
+}
+
+// run runs pass, its failure (or panic) an error naming it.
+func (f *Flow) run(pass Pass) (err error) {
+	if pass.Run == nil {
+		return fmt.Errorf("pass %q has no Run function", pass.Name)
+	}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("pass %q failed: %v", pass.Name, recovered)
+		}
+	}()
+	if err := pass.Run(f); err != nil {
+		return fmt.Errorf("pass %q: %w", pass.Name, err)
+	}
+	return nil
 }
 
 // extraction is the flow as an extraction, its evidence relative to the project root.

@@ -3,9 +3,11 @@ package requestflows
 // The core: a loaded module's functions, calls, sinks, routes and convention facts, typed.
 
 import (
+	"fmt"
 	"go/ast"
 	"go/token"
 	"go/types"
+	"strings"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/goprogram"
 )
@@ -73,14 +75,53 @@ func (a *Analysis) Position(fn *types.Func) token.Position {
 	return token.Position{Filename: facts.file, Line: facts.line}
 }
 
-// Lookup is the declared function named as flag checks are named (FunctionName), or by its full name, or nil.
-func (a *Analysis) Lookup(name string) *types.Func {
+// Function is the function the module declares by name: relative to the module, as FunctionName spells it
+// (`internal/flags.(*Flags).Enabled`, `internal/flags.Enabled`), or by its full name.
+func (a *Analysis) Function(name string) (*types.Func, error) {
 	for _, fn := range a.f.order {
 		if FunctionName(fn, a.f.program.Module) == name || fn.FullName() == name {
-			return fn
+			return fn, nil
 		}
 	}
-	return nil
+	return nil, fmt.Errorf("the module declares no function %s: name it relative to the module %s, as "+
+		"internal/flags.(*Flags).Enabled for a method or internal/flags.Enabled for a function, in a package the patterns match",
+		name, a.f.program.Module)
+}
+
+// Type is the named type the module declares by name, relative to the module (`internal/sandbox.ClientToolCall`) or
+// by its full import path.
+func (a *Analysis) Type(name string) (*types.Named, error) {
+	dot := strings.LastIndex(name, ".")
+	if dot > 0 {
+		pkg, typeName := name[:dot], name[dot+1:]
+		for _, p := range a.f.program.Packages {
+			if p.Path() != pkg && p.Path() != a.f.program.Module+"/"+pkg {
+				continue
+			}
+			if declared, ok := p.Scope().Lookup(typeName).(*types.TypeName); ok {
+				if named, ok := declared.Type().(*types.Named); ok {
+					return named, nil
+				}
+			}
+		}
+	}
+	return nil, fmt.Errorf("the module declares no type %s: name it relative to the module %s, as internal/sandbox.ClientToolCall, "+
+		"in a package the patterns match", name, a.f.program.Module)
+}
+
+// Field is the field a struct type the module declares has by name: typeName as Type names it, and field its name.
+// A convention matches an Expression's Field against it.
+func (a *Analysis) Field(typeName, field string) (*types.Var, error) {
+	named, err := a.Type(typeName)
+	if err != nil {
+		return nil, err
+	}
+	if structure, ok := named.Underlying().(*types.Struct); ok {
+		if found := fieldNamed(structure, field); found != nil {
+			return found, nil
+		}
+	}
+	return nil, fmt.Errorf("%s has no field %s", typeName, field)
 }
 
 // FunctionName is a function's name relative to its module: `internal/flags.(*Flags).Enabled` for a method with a

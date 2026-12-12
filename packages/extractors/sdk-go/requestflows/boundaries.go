@@ -17,8 +17,15 @@ const PassBoundaryReach = "boundary-reach"
 // Boundary is a kind of boundary: a system flows leave the module for (or a part of the module a convention treats as
 // one) and whether reaching it writes.
 type Boundary struct {
-	System string
-	Write  bool
+	System string `json:"system"`
+	Write  bool   `json:"write"`
+}
+
+// ReachPath is the data of a `reaches` relationship: the first path that reaches its boundary, the functions from the
+// entry point's step to Via, the one that crosses it.
+type ReachPath struct {
+	Via  string   `json:"via"`
+	Path []string `json:"path"`
 }
 
 // Label is how the boundary is named: "Storage write", "GitHub call".
@@ -63,7 +70,7 @@ type Classify func(caller, callee *types.Func) (Verdict, Boundary)
 func BoundaryReach(classify Classify) Pass {
 	return Pass{Name: PassBoundaryReach, Run: func(flow *Flow) error {
 		core := flow.f
-		for _, entry := range flow.Entries {
+		for _, entry := range flow.entries {
 			type visit struct {
 				facts *fnFacts
 				path  []string
@@ -118,13 +125,20 @@ func BoundaryReach(classify Classify) Pass {
 			sort.Slice(order, func(i, j int) bool { return order[i].ID() < order[j].ID() })
 			if len(order) > 0 {
 				// Drawn here too, so a composition without the Reach pass (boundary reach alone) is complete.
-				flow.drawEntry(entry)
+				if err := flow.drawEntry(entry); err != nil {
+					return err
+				}
 			}
 			for _, b := range order {
-				flow.Graph.Entity(&extractor.Entity{ID: b.ID(), Kind: "boundary", Label: b.Label(),
-					Data: map[string]any{"system": b.System, "write": b.Write}})
+				node := Node[Boundary]{ID: b.ID(), Kind: "boundary", Label: b.Label(), Data: b}
+				if err := Draw(flow.Graph, node); err != nil {
+					return err
+				}
 				path := reached[b]
-				flow.Graph.Relate("reaches", entry.ID, b.ID(), map[string]any{"via": path[len(path)-1], "path": path})
+				edge := Edge[ReachPath]{Kind: "reaches", From: entry.ID, To: b.ID(), Data: ReachPath{Via: path[len(path)-1], Path: path}}
+				if err := Connect(flow.Graph, edge); err != nil {
+					return err
+				}
 			}
 		}
 		flow.Volatile(extractor.Volatile{Collection: "relationships", Kinds: []string{"reaches"}, Path: "/data/via"})

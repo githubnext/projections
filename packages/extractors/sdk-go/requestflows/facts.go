@@ -22,14 +22,33 @@ type Value struct {
 	Func     *types.Func
 }
 
+// Expression is an expression a fact is about, structurally: the variable it starts from and the fields selected
+// from it (`call.ToolName` is the parameter `call` and its field ToolName), so a convention matches what it means
+// rather than how it is spelled. An expression that isn't a variable or a chain of field selections from one has no
+// Root. Text is how it is written, for display only.
+type Expression struct {
+	Root *types.Var
+	Path []*types.Var
+	Type types.Type
+	Text string
+}
+
+// Field is the last field the expression selects, or nil for a plain variable or another expression.
+func (e Expression) Field() *types.Var {
+	if len(e.Path) == 0 {
+		return nil
+	}
+	return e.Path[len(e.Path)-1]
+}
+
 // Test is one comparison of an expression against constants: a `case` of a switch on it (`switch name { case a, b: }`,
 // or `switch { case x == a || x == b: }`), or `==` tests joined by `||` (`return x == a || x == b`, `if x == a {}`).
 type Test struct {
 	// Func is the declared function the test is in.
 	Func *types.Func
-	// Subject is the tested expression as written (`name`, `call.ToolName`), and Values the constants it is tested
-	// against, in source order.
-	Subject string
+	// Subject is the tested expression (`name`, `call.ToolName`), and Values the constants it is tested against, in
+	// source order.
+	Subject Expression
 	Values  []Value
 	// Calls are the module functions the guarded code calls: the case's body, or the if statement's; none for a test
 	// that only yields a boolean.
@@ -53,8 +72,8 @@ type Member struct {
 	Position token.Position
 }
 
-// Field is one struct field given a constant or a function: `x.Field = v`, or `T{Field: v}`.
-type Field struct {
+// Assignment is one struct field given a constant or a function: `x.Field = v`, or `T{Field: v}`.
+type Assignment struct {
 	// Func is the declared function the assignment is in, or nil for a package-level one.
 	Func     *types.Func
 	Field    *types.Var
@@ -62,11 +81,32 @@ type Field struct {
 	Position token.Position
 }
 
+// Goroutine is a function the module starts concurrently: with a `go` statement (`go s.loop(ctx)`, or a literal
+// `go func() { … }()`), or with a library function that runs its argument concurrently (errgroup's Go and TryGo,
+// sync.WaitGroup's Go).
+type Goroutine struct {
+	// Func is the declared function that starts it.
+	Func *types.Func
+	// Target is the module function it runs, or that its literal only calls; nil for a literal that does more.
+	Target *types.Func
+	// Calls are the module functions a literal calls, in source order (Target alone for a function value).
+	Calls    []*types.Func
+	Position token.Position
+}
+
+// spawners are the library functions that run their function argument concurrently, by full name.
+var spawners = map[string]bool{
+	"(*golang.org/x/sync/errgroup.Group).Go":    true,
+	"(*golang.org/x/sync/errgroup.Group).TryGo": true,
+	"(*sync.WaitGroup).Go":                      true,
+}
+
 // Facts are a module's convention facts, in the order its packages were loaded and, within a package, source order.
 type Facts struct {
-	Tests   []Test
-	Members []Member
-	Fields  []Field
+	Tests       []Test
+	Members     []Member
+	Assignments []Assignment
+	Goroutines  []Goroutine
 }
 
 // TestsIn are the tests in fn.
@@ -135,6 +175,12 @@ func (v *factVisitor) walk(node ast.Node) {
 			v.valueSpec(node)
 		case *ast.CompositeLit:
 			v.composite(node, nil)
+		case *ast.GoStmt:
+			v.goroutine(node.Call.Fun, node.Call, node)
+		case *ast.CallExpr:
+			if fn := staticCallee(v.info, node); fn != nil && spawners[fn.FullName()] && len(node.Args) == 1 {
+				v.goroutine(node.Args[0], nil, node)
+			}
 		}
 		return true
 	})
@@ -195,7 +241,33 @@ func (v *factVisitor) calls(body ast.Node) []*types.Func {
 	return out
 }
 
-func (v *factVisitor) text(expr ast.Expr) string { return types.ExprString(unparen(expr)) }
+// expression is expr structurally (see Expression).
+func (v *factVisitor) expression(expr ast.Expr) Expression {
+	expr = unparen(expr)
+	out := Expression{Text: types.ExprString(expr), Type: v.info.TypeOf(expr)}
+	var path []*types.Var
+	for {
+		switch e := expr.(type) {
+		case *ast.SelectorExpr:
+			selection := v.info.Selections[e]
+			if selection == nil || selection.Kind() != types.FieldVal {
+				return out
+			}
+			field, ok := selection.Obj().(*types.Var)
+			if !ok {
+				return out
+			}
+			path = append([]*types.Var{field}, path...)
+			expr = unparen(e.X)
+			continue
+		case *ast.Ident:
+			if root, ok := v.info.Uses[e].(*types.Var); ok {
+				out.Root, out.Path = root, path
+			}
+		}
+		return out
+	}
+}
 
 // switchStmt records each case of a switch on a value, and each case of a tagless switch made of == tests.
 func (v *factVisitor) switchStmt(node *ast.SwitchStmt) {
@@ -216,7 +288,7 @@ func (v *factVisitor) switchStmt(node *ast.SwitchStmt) {
 				}
 			}
 			if len(values) > 0 {
-				v.facts.Tests = append(v.facts.Tests, Test{Func: v.fn, Subject: v.text(node.Tag), Values: values, Calls: v.calls(body),
+				v.facts.Tests = append(v.facts.Tests, Test{Func: v.fn, Subject: v.expression(node.Tag), Values: values, Calls: v.calls(body),
 					Switch: true, Position: v.position(clause)})
 			}
 			continue
@@ -268,12 +340,12 @@ func (v *factVisitor) comparisons(expr ast.Expr) []Test {
 			if _, isConstant := v.value(subject); isConstant {
 				return
 			}
-			text := v.text(subject)
-			at, seen := index[text]
+			expression := v.expression(subject)
+			at, seen := index[expression.Text]
 			if !seen {
 				at = len(out)
-				index[text] = at
-				out = append(out, Test{Func: v.fn, Subject: text})
+				index[expression.Text] = at
+				out = append(out, Test{Func: v.fn, Subject: expression})
 			}
 			out[at].Values = append(out[at].Values, value)
 		}
@@ -297,7 +369,7 @@ func (v *factVisitor) assign(node *ast.AssignStmt) {
 			continue
 		}
 		if value, ok := v.value(node.Rhs[i]); ok {
-			v.facts.Fields = append(v.facts.Fields, Field{Func: v.fn, Field: field, Value: value, Position: v.position(node)})
+			v.facts.Assignments = append(v.facts.Assignments, Assignment{Func: v.fn, Field: field, Value: value, Position: v.position(node)})
 		}
 	}
 }
@@ -380,9 +452,37 @@ func (v *factVisitor) composite(lit *ast.CompositeLit, table types.Object) {
 				continue
 			}
 			if value, ok := v.value(kv.Value); ok {
-				v.facts.Fields = append(v.facts.Fields, Field{Func: v.fn, Field: field, Value: value, Position: v.position(kv)})
+				v.facts.Assignments = append(v.facts.Assignments, Assignment{Func: v.fn, Field: field, Value: value, Position: v.position(kv)})
 			}
 		}
+	}
+}
+
+// goroutine records a goroutine running fun: a function literal, or a function value (called by call, for a `go`
+// statement).
+func (v *factVisitor) goroutine(fun ast.Expr, call *ast.CallExpr, at ast.Node) {
+	if v.fn == nil {
+		return
+	}
+	goroutine := Goroutine{Func: v.fn, Position: v.position(at)}
+	if lit, ok := unparen(fun).(*ast.FuncLit); ok {
+		goroutine.Calls = v.calls(lit.Body)
+		if len(lit.Body.List) == 1 && len(goroutine.Calls) == 1 {
+			goroutine.Target = goroutine.Calls[0]
+		}
+	} else {
+		var target *types.Func
+		if call != nil {
+			target = staticCallee(v.info, call)
+		} else if value, ok := v.value(fun); ok {
+			target = value.Func
+		}
+		if target != nil && target.Pkg() != nil && v.program.Matched[target.Pkg().Path()] {
+			goroutine.Target, goroutine.Calls = target, []*types.Func{target}
+		}
+	}
+	if goroutine.Target != nil || len(goroutine.Calls) > 0 {
+		v.facts.Goroutines = append(v.facts.Goroutines, goroutine)
 	}
 }
 

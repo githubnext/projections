@@ -3,13 +3,17 @@ package requestflows
 // The extraction a composition builds: entities and relationships, each kept once by ID.
 
 import (
+	"bytes"
+	"encoding/json"
+	"fmt"
 	"sort"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
 )
 
 // Graph accumulates an extraction's items, deduplicated by ID: the first entity or relationship with an ID is kept, so
-// passes that draw the same item agree on it without coordinating.
+// passes that draw the same item agree on it without coordinating. Draw and Connect add items with typed data; Entity
+// and Relate, with data as a map, are the escape hatch.
 type Graph struct {
 	entities      map[string]*extractor.Entity
 	relationships map[string]*extractor.Relationship
@@ -72,4 +76,68 @@ func (g *Graph) Replace(entities []*extractor.Entity, relationships []*extractor
 	for _, r := range relationships {
 		g.relationships[r.ID] = r
 	}
+}
+
+// Node is an entity a pass draws with typed data: a struct (or a map, as an escape hatch) that encodes to a JSON
+// object, serialized as encoding/json would (fields by their json tags, in declaration order; map keys sorted).
+type Node[T any] struct {
+	ID, Kind, Label string
+	Data            T
+	Evidence        []extractor.Evidence
+}
+
+// Edge is a relationship a pass draws with typed data (see Node). Its ID is RelationshipID(Kind, From, To).
+type Edge[T any] struct {
+	Kind, From, To string
+	Data           T
+}
+
+// NoData is the data of an item that carries none.
+type NoData struct{}
+
+// Draw adds node to g unless an entity with its ID is drawn already, as Graph.Entity does.
+func Draw[T any](g *Graph, node Node[T]) error {
+	data, err := dataOf(node.Data)
+	if err != nil {
+		return fmt.Errorf("%s: %w", node.ID, err)
+	}
+	g.Entity(&extractor.Entity{ID: node.ID, Kind: node.Kind, Label: node.Label, Data: data, Evidence: node.Evidence})
+	return nil
+}
+
+// Connect adds edge to g unless a relationship with its ID is drawn already, as Graph.Relate does.
+func Connect[T any](g *Graph, edge Edge[T]) error {
+	data, err := dataOf(edge.Data)
+	if err != nil {
+		return fmt.Errorf("%s: %w", RelationshipID(edge.Kind, edge.From, edge.To), err)
+	}
+	g.Relate(edge.Kind, edge.From, edge.To, data)
+	return nil
+}
+
+// dataOf is value as an item's data: a JSON object, nil when empty. A map[string]any passes through unchanged.
+func dataOf(value any) (map[string]any, error) {
+	if value == nil {
+		return nil, nil
+	}
+	if data, ok := value.(map[string]any); ok {
+		return data, nil
+	}
+	text, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	if text[0] != '{' {
+		return nil, fmt.Errorf("data must encode to a JSON object, not %s", text)
+	}
+	decoder := json.NewDecoder(bytes.NewReader(text))
+	decoder.UseNumber()
+	var data map[string]any
+	if err := decoder.Decode(&data); err != nil {
+		return nil, err
+	}
+	if len(data) == 0 {
+		return nil, nil
+	}
+	return data, nil
 }

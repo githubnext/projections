@@ -24,7 +24,9 @@ import {labelGrowth, totalGrowth} from './card-growth.js'
 import {useMassFolds} from './mass-folds.js'
 import {compactCards} from './compact-cards.js'
 import {useNeighbourGroups} from './neighbour-groups.js'
+import {useIdenticalGroups} from './identical-groups.js'
 import {isMassFold} from '../../mass-fold.js'
+import {isIdenticalGroup} from '../../change-groups/model.js'
 
 /**
  * The room a row's card keeps at the right of its kind line for its expander, when it has one (see `EntityCard`): on
@@ -32,7 +34,7 @@ import {isMassFold} from '../../mass-fold.js'
  */
 function expanderRoom(props: GraphCanvasProps, row: EntityChange<Entity>): number {
   const expands =
-    ((props.synthetic?.(row.id) ?? false) || isMassFold(row.id)) &&
+    ((props.synthetic?.(row.id) ?? false) || isMassFold(row.id) || isIdenticalGroup(row.id)) &&
     props.syntheticAction?.((row.after ?? row.before)!)?.expanded !== undefined
   return expands ? expanderMetrics.size + 4 : 0
 }
@@ -71,10 +73,10 @@ interface Laid {
  * host-driven change emphasis. A dozen or more sibling cards removed (or added)
  * together fold into one card that counts them and opens in place
  * (`foldMassChanges`), as do the Changes scope's neighbour groups
- * (`useNeighbourGroups`).
+ * (`useNeighbourGroups`), and in the Changes scope, identical changes (`useIdenticalGroups`).
  */
 export function GraphCanvas(props: GraphCanvasProps) {
-  return <Canvas {...useMassFolds(useNeighbourGroups(props))} />
+  return <Canvas {...useIdenticalGroups(useMassFolds(useNeighbourGroups(props)))} />
 }
 
 function Canvas(props: GraphCanvasProps) {

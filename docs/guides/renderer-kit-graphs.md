@@ -216,6 +216,34 @@ without a `data-entity-id`, since they stand for no item of the host's. Pass
 namespace, as a schema's tables do, so they fold by status and kind alone rather
 than only when they share their neighbours.
 
+**Identical changes.** In the Changes scope, the canvas draws each group of
+identical changes (`identicalGroupMinimum`, four, or more) as one card that
+counts them and opens in place, as it does mass changes. A comparison that says
+which changes are one (`ComparisonModel.groups`) is drawn as it says; otherwise
+the kit's rule finds them (`identicalChangeGroups`). That rule is a default, not
+a contract, and it is structural, never by text: changes group when they have
+the same status and the same delta (each field that changed, with the same value
+before and after). Entities must also share their kind and container.
+Relationships must share one end, the same item, while their other ends are
+items of one kind. So 40 routes gaining the same `requireAuth` call is one
+group, while a call to another middleware, or a timeout moved to the same value
+from a different one, stays a change of its own. A group of entities becomes a
+card in their change's style ("5 jobs modified") that holds the fields they
+changed, so the renderer's field lines draw the shared change once. A group of
+relationships folds the unchanged items at their other ends into one neutral
+card ("40 routes", its status "Added · 40") with one link, in the members'
+change, for them all. A group is drawn so only when nothing else would be
+hidden: members that hold other cards, or other ends that are changed or drawn
+for anything else, stay on their own cards. The card's `data-entity-id` starts
+`pk-same:` (`isIdenticalGroup`), and it lists every member, and the items at
+their ends, in `data-entity-aliases`, so nothing is uncounted: the summary bar
+and the host's counts still count each change. `foldIdenticalChanges` draws the
+groups for a renderer that lays out its own model, and
+`groupIdenticalChanges={false}` turns them off. Grouping is for genuine
+repetition, not a substitute for modeling: when one shared helper gains a
+caller, an extractor should model that one changed relationship, not a derived
+change on every path through the helper.
+
 **Sibling blocks.** When six or more cards (`blockMinimum`) share every
 relationship, they wrap into a block instead of stretching their layer into one
 long row. Sharing every relationship means having the same sources and targets,

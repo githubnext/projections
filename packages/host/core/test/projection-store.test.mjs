@@ -149,7 +149,13 @@ test("the bar's short words for what is hidden name its kind, or items when kind
   assert.equal(scopeHiddenText(mixed), 'Hiding 3 unchanged condition filters and 4 action executors')
   // A kind nothing names is written as written.
   assert.equal(scopeHiddenShort([{kind: 'table', count: 57}]), 'table (57) unchanged, hidden')
-  assert.equal(scopeHiddenText([{kind: 'table', count: 57}, {noun: noun('index', 'indexes'), kind: 'index', count: 2}]), 'Hiding unchanged table (57) and 2 indexes')
+  assert.equal(
+    scopeHiddenText([
+      {kind: 'table', count: 57},
+      {noun: noun('index', 'indexes'), kind: 'index', count: 2},
+    ]),
+    'Hiding unchanged table (57) and 2 indexes',
+  )
   assert.equal(scopeHiddenShort([]), undefined)
 })
 

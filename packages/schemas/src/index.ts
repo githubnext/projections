@@ -12,6 +12,7 @@ import type {
   CustomComparatorSchema,
   KindPresentationSchema,
   PresentationSettingsSchema,
+  ProjectionNounSchema,
   RendererBundleSchema,
   TokenSettingsSchema,
 } from './typebox/definition.js'
@@ -279,6 +280,11 @@ export interface CustomComparator extends Static<typeof CustomComparatorSchema> 
 export interface RendererBundle extends Static<typeof RendererBundleSchema> {}
 /** How viewers present one extraction kind (`presentation.kinds.<kind>`): its color and its summary noun. */
 export interface KindPresentation extends Static<typeof KindPresentationSchema> {}
+/**
+ * What a projection tracks (`presentation.noun`), in the words for one and for any other count: what a comparison
+ * without changes is scoped to ("No workflow changes").
+ */
+export interface ProjectionNoun extends Static<typeof ProjectionNounSchema> {}
 /** Initial settings a definition gives viewers, who can still change them. */
 export interface PresentationSettings extends Static<typeof PresentationSettingsSchema> {}
 /** Which token estimator version, and which family, a definition's extractor estimates tokens with. */

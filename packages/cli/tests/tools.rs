@@ -213,7 +213,13 @@ async fn read_only_tools_answer_from_the_repository() {
             .any(|change| change["entities"].as_array().is_some_and(|ids| !ids.is_empty()))
     );
     let explicit = call(&service, "compare", json!({"projection": "map", "before": "HEAD", "after": "HEAD"})).await;
-    assert!(explicit.text.contains("No changes"), "{}", explicit.text);
+    assert!(
+        explicit
+            .text
+            .contains("No changes tracked by “Repository map”. Both revisions present the same items."),
+        "{}",
+        explicit.text
+    );
     let refused = call(
         &service,
         "compare",

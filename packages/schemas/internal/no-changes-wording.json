@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "No-changes wording cases (internal)",
+  "description": "Generated from packages/schemas/src/repository; internal and unversioned, never published. Validates packages/schemas/fixtures/no-changes-wording.json (see .dollarlint.toml).",
+  "type": "object",
+  "required": ["version", "description", "cases"],
+  "properties": {
+    "version": {"type": "number", "const": 0},
+    "description": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "projection", "heading", "detail", "sentence"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+          "projection": {
+            "type": "object",
+            "required": ["title"],
+            "properties": {
+              "title": {"type": "string", "minLength": 1, "pattern": "\\S"},
+              "noun": {
+                "$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/projectionNoun"
+              }
+            },
+            "additionalProperties": false
+          },
+          "heading": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "detail": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "sentence": {"type": "string", "minLength": 1, "pattern": "\\S"}
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "additionalProperties": false
+}

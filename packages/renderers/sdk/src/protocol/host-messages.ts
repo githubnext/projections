@@ -2,7 +2,7 @@
 import {parseAnnotations} from './annotation-marks.js'
 import {comparisonModes, type ComparisonMode} from './comparison-modes.js'
 import type {RendererTheme} from './frame.js'
-import {focus, isComparisonReview, parseKinds} from './init-fields.js'
+import {focus, isComparisonReview, parseKinds, parseNoun} from './init-fields.js'
 import {environment} from './environment.js'
 import type {HostMessage} from './messages.js'
 import {scrollPosition} from './positions.js'
@@ -34,10 +34,11 @@ function init(message: Fields): HostMessage | undefined {
   ) {
     return undefined
   }
-  // Kinds are presentation hints: malformed entries are dropped rather than refusing the document.
-  const {kinds: rawKinds, ...rest} = raw as Fields
+  // Kinds and the noun are presentation hints: malformed entries are dropped rather than refusing the document.
+  const {kinds: rawKinds, noun: rawNoun, ...rest} = raw as Fields
   const kinds = parseKinds(rawKinds)
-  const projection = {...rest, ...(kinds ? {kinds} : {})}
+  const noun = parseNoun(rawNoun)
+  const projection = {...rest, ...(kinds ? {kinds} : {}), ...(noun ? {noun} : {})}
   if (message.generation !== undefined && !isGeneration(message.generation)) return undefined
   if (message.paintSize !== undefined && message.paintSize !== true) return undefined
   const {projections: _projections, channel: _channel, ...fields} = message

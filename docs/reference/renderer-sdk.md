@@ -985,6 +985,45 @@ motionWindow(step: Pick<ScheduledStep, "radius" | "time"> & Partial<Pick<Schedul
 The part of a step's window in which things move: all of it, less its
 reading lead and tail.
 
+### `NoChangesSubject`
+
+```ts
+interface NoChangesSubject
+```
+
+What a projection says about itself for the words of a comparison without changes.
+
+| Member | Signature | Description |
+|---|---|---|
+| `noun` | `noun?: ProjectionNoun \| undefined` | What it tracks (`presentation.noun`), when its definition declares it. |
+| `title` | `title: string` | The definition's title. |
+
+### `noChangesWords`
+
+```ts
+noChangesWords({ title, noun }: NoChangesSubject): NoChangesWords
+```
+
+What a comparison without changes says, scoped to what the projection tracks, so it never reads as the change
+changing nothing: "No request flow changes" with the definition's noun (`presentation.noun`), else "No changes
+tracked by “Go request flows”" with its title. Both are used as written. The kit's `NoChanges` pane and the host's
+summary say these words, and the CLI words `projections compare` alike
+(`packages/schemas/fixtures/no-changes-wording.json` holds both to them).
+
+### `NoChangesWords`
+
+```ts
+interface NoChangesWords
+```
+
+The words for a comparison without changes (`noChangesWords`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `detail` | `detail: string` | `Both revisions present the same items.`, whatever the projection tracks: it may track one or many. |
+| `heading` | `heading: string` | `No workflow changes`, or without a noun `No changes tracked by “CI”`. |
+| `sentence` | `sentence: string` | The heading and the detail as one line, for text: `No workflow changes. Both revisions present the same items.` |
+
 ### `openingFloorPx`
 
 ```ts
@@ -3017,6 +3056,7 @@ The projection a renderer presents, as `init` names it.
 |---|---|---|
 | `id` | `id: string` | The projection definition's ID, stable across documents of the same projection. |
 | `kinds` | `kinds?: Record<string, RendererKind>` | How the definition presents extraction kinds (`presentation.kinds`), keyed by kind: a color for renderers that color items by kind (a meaning or a categorical hue, painted with theme tokens) and the summary bar's noun. Hosts send it when the definition sets it; renderers ignore kinds they don't draw. |
+| `noun` | `noun?: { plural: string; singular: string }` | What the projection tracks (`presentation.noun`), when the definition declares it: the words a comparison without changes says (`noChangesWords`), "No workflow changes". Hosts send it when the definition sets it. |
 | `renderer` | `renderer: string` | The definition's renderer: its renderer name (for example `graph-horizontal`), or the bundle path of a custom renderer. A bundle that handles several names uses it to choose a variant. |
 | `title` | `title: string` | The definition's title, for headings and accessible names. |
 

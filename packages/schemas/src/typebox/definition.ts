@@ -161,6 +161,19 @@ export const DeterminismClass = define(
 
 const KindNounText = Type.String({minLength: 1, maxLength: maxKindNounLength, pattern: '\\S'})
 
+/** The JSON Schema of a `ProjectionNoun`, the definition schema's `$defs/projectionNoun`. */
+export const ProjectionNounSchema = define(
+  document,
+  'projectionNoun',
+  Closed(
+    {singular: KindNounText, plural: KindNounText},
+    {
+      description:
+        'What the projection tracks, in the words for one and for any other count, such as `{"singular": "workflow", "plural": "workflows"}`. Viewers and the CLI scope a comparison without changes to it, as written: "No workflow changes". It replaces the default noun of a built-in extractor that has one; without either they name the projection\'s title: "No changes tracked by “CI”".',
+    },
+  ),
+)
+
 /** The JSON Schema of a `KindPresentation`, the definition schema's `$defs/kindPresentation`. */
 export const KindPresentationSchema = define(
   document,
@@ -229,6 +242,7 @@ export const PresentationSettingsSchema = define(
           propertyNames: {pattern: '^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$'},
         }),
       ),
+      noun: Type.Optional(ProjectionNounSchema),
       kinds: Type.Optional(KindsSchema),
       versionAttributes: Type.Optional(
         Type.Array(Type.String({minLength: 1, maxLength: maxAttributeNameLength}), {

@@ -1,0 +1,50 @@
+{
+  "version": 0,
+  "description": "What a comparison without changes says, scoped to what its projection tracks so it never reads as the change changing nothing. The renderer SDK's `noChangesWords` (packages/renderers/sdk/src/presentation/no-changes.ts, which the kit's NoChanges pane and the host's summary render) and the CLI's `no_changes_words` (packages/cli/src/render/no_changes.rs, which `projections compare` and the agent tools say) word it alike from the definition's title and its declared `presentation.noun`, as written: no noun, the title.",
+  "cases": [
+    {
+      "id": "declared-noun",
+      "projection": {
+        "title": "Go request flows",
+        "noun": {
+          "singular": "request flow",
+          "plural": "request flows"
+        }
+      },
+      "heading": "No request flow changes",
+      "detail": "Both revisions present the same items.",
+      "sentence": "No request flow changes. Both revisions present the same items."
+    },
+    {
+      "id": "noun-as-written",
+      "projection": {
+        "title": "CI",
+        "noun": {
+          "singular": "GitHub Actions workflow",
+          "plural": "GitHub Actions workflows"
+        }
+      },
+      "heading": "No GitHub Actions workflow changes",
+      "detail": "Both revisions present the same items.",
+      "sentence": "No GitHub Actions workflow changes. Both revisions present the same items."
+    },
+    {
+      "id": "title-fallback",
+      "projection": {
+        "title": "Package map"
+      },
+      "heading": "No changes tracked by “Package map”",
+      "detail": "Both revisions present the same items.",
+      "sentence": "No changes tracked by “Package map”. Both revisions present the same items."
+    },
+    {
+      "id": "title-as-written",
+      "projection": {
+        "title": "Release lint jobs."
+      },
+      "heading": "No changes tracked by “Release lint jobs.”",
+      "detail": "Both revisions present the same items.",
+      "sentence": "No changes tracked by “Release lint jobs.”. Both revisions present the same items."
+    }
+  ]
+}

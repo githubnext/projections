@@ -96,7 +96,7 @@ pub(in crate::tools) fn summarize_comparison(
     if let Some(presence) = &presence {
         let _ = writeln!(out, "{presence}");
     } else if changes.is_empty() {
-        let _ = writeln!(out, "No changes: the projection is the same on both sides.");
+        let _ = writeln!(out, "{}", crate::render::document_no_changes(document).sentence);
     } else {
         let _ = writeln!(
             out,

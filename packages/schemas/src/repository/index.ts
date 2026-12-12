@@ -97,6 +97,12 @@ export const repositorySchemas: RepositorySchema[] = [
     files: 'packages/schemas/fixtures/missing-input-notices.json',
     schema: fixtures.MissingInputNoticesSchema,
   },
+  {
+    name: 'no-changes-wording',
+    title: 'No-changes wording cases',
+    files: 'packages/schemas/fixtures/no-changes-wording.json',
+    schema: fixtures.NoChangesWordingSchema,
+  },
 ]
 
 /** A JSON object, whose fields are still unchecked. */

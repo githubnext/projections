@@ -290,6 +290,21 @@ still override in the UI:
   keyed by control ID (at most 32 entries; IDs must match
   `^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`, and values must be strings, numbers, or
   booleans). Hosts ignore unknown IDs or invalid values and display a notice.
+- `noun` names what the projection tracks, `{"singular": …, "plural": …}` (1–64
+  characters each), such as
+  `{"singular": "request flow", "plural": "request flows"}`. A comparison
+  without changes says it, as written, in the renderer's Changes pane, the
+  viewer's summary, `projections compare` and the agent's tools: "No request
+  flow changes". A built-in extractor whose noun is plain gives a default that
+  the definition's own `noun` replaces; without either they name the title: "No
+  changes tracked by “Go request flows”", so the message never reads as the
+  change changing nothing. The defaults are request flows (`go-request-flows`),
+  workflows (`github-actions-jobs`), schemas (the database extractors),
+  dependencies (the dependency extractors), APIs (the public API extractors and
+  `openapi-spec`) and routes (`rails-routes`, `phoenix-routes`). Each new
+  extraction records the default in its definition (`provenance.definition`), so
+  every surface reads the same words; one saved before keeps the definition it
+  recorded.
 - `kinds` customizes how viewers present extraction kinds, keyed by kind (at
   most 64 entries). Each entry can specify a `color`—used by renderers that
   color items by kind, such as `file-packing` for a weighted hierarchy—using

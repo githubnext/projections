@@ -23,6 +23,10 @@ pub(super) fn describe(lines: &mut Vec<String>, view: &Value, summary: &Value, d
     }
     if view["compared"] == true {
         lines.push(changes_line(view));
+        // What the page says of a comparison without changes, scoped to what the projection tracks.
+        if let Some(words) = view["noChanges"].as_str() {
+            lines.push(words.to_owned());
+        }
     }
     changed_items(lines, view);
     if let Some(count) = view["variation"]["regenerated"].as_u64().filter(|count| *count > 0) {

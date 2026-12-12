@@ -1,5 +1,5 @@
 // What the page presents now, for the agent's current view (`PageView`) and the tab's report of its view.
-import {generatedForm, rowDetails} from '@githubnext/projections-host-vscode'
+import {generatedForm, isScopeChange, rowDetails} from '@githubnext/projections-host-vscode'
 import type {InspectorHandle} from '@githubnext/projections-inspector/mount'
 import type {PageView} from '../current-view/types.js'
 import {showAs} from './tab-state.js'
@@ -36,6 +36,8 @@ function presented(view: View): Partial<PageView> {
       ...(figure.description ? {description: figure.description} : {}),
     })),
     ...(view.comparing ? {mode: view.mode, modes: [...view.availableModes]} : {}),
+    // A comparison without any change, of any kind, says what it tracks, as the page does (`noChangesWords`).
+    ...(view.comparing && !view.rows.some(isScopeChange) ? {noChanges: view.noChanges.sentence} : {}),
     showAs: shownAs(view),
     changesOnly: view.changesOnly,
     ...(view.variation ? {variation: view.variation} : {}),

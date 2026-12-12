@@ -43,3 +43,20 @@ fn a_change_is_listed_with_its_context() {
         "{text}"
     );
 }
+
+#[test]
+fn a_comparison_without_changes_says_what_the_page_says_it_tracks() {
+    let view = json!({
+        "compared": true,
+        "rows": 3,
+        "changes": {},
+        "noChanges": "No workflow changes. Both revisions present the same items.",
+    });
+    let mut lines = Vec::new();
+    describe(&mut lines, &view, &json!({}));
+    let text = lines.join("\n");
+    assert!(
+        text.contains("Changes: none of 3 items.\nNo workflow changes. Both revisions present the same items."),
+        "{text}"
+    );
+}

@@ -2,7 +2,7 @@
 // moves straight back.
 import type {Point} from '../edge-arrows.js'
 import type {GraphLayout} from '../layout.js'
-import type {GraphFrame} from '../graph-transition.js'
+import type {GraphFrame, TransitionNode} from '../graph-transition.js'
 import {followEndpoints, sampleSpline} from '../splines.js'
 import {heldCardInset, heldUnionAttempts, heldUnionSamples, heldVisible} from '../constants.js'
 import {moveCollides} from './collisions.js'
@@ -67,26 +67,57 @@ export function heldUnion(
   return {...held, routes}
 }
 
-/** The cards `moved` that a relationship drawn through a card involves, in any of `samples` frames of `frame`. */
-export function heldCrossings(frame: (progress: number) => GraphFrame, moved: ReadonlySet<string>): Set<string> {
+/** A move between two stages, on the transition's progress (see `LayoutMove`). */
+interface MoveWindow {
+  time: number
+  radius: number
+}
+
+/**
+ * The progress values at which the held union's moves are read: across each move into or out of a stage that holds it
+ * (`held`, by index into `stages`), both ends included, and once while it is held between them.
+ */
+export function heldSamples(stages: readonly GraphLayout[], moves: readonly MoveWindow[], held: GraphLayout): number[] {
+  const samples: number[] = []
+  for (const [index, move] of moves.entries()) {
+    const holds = [stages[index], stages[index + 1]].filter(stage => stage === held).length
+    const start = move.time - move.radius,
+      end = move.time + move.radius
+    // Into or out of it: across the move. Between two of its stages: once, as it holds still.
+    if (holds === 1) for (let step = 0; step <= heldUnionSamples; step++) samples.push(start + ((end - start) * step) / heldUnionSamples)
+    else if (holds === 2) samples.push(move.time)
+  }
+  return samples.map(value => Math.min(1, Math.max(0, value)))
+}
+
+/**
+ * The cards `moved` that a relationship drawn through a card involves at any of the progress values `samples` of
+ * `frame`: a relationship from or to one of them through any card, or any relationship through one of them.
+ */
+export function heldCrossings(
+  frame: (progress: number) => GraphFrame,
+  moved: ReadonlySet<string>,
+  samples: readonly number[],
+): Set<string> {
   const involved = new Set<string>()
-  for (let index = 0; index <= heldUnionSamples; index++) {
-    const drawn = frame(index / heldUnionSamples)
+  const inside = (card: TransitionNode, point: Point) =>
+    point.x > card.x - card.width / 2 + heldCardInset &&
+    point.x < card.x + card.width / 2 - heldCardInset &&
+    point.y > card.y - card.height / 2 + heldCardInset &&
+    point.y < card.y + card.height / 2 - heldCardInset
+  for (const progress of samples) {
+    const drawn = frame(progress)
     const cards = drawn.nodes.filter(node => !node.group && node.opacity > heldVisible)
+    const movedCards = cards.filter(card => moved.has(card.id))
     for (const edge of drawn.edges) {
       if (edge.containment || edge.opacity <= heldVisible) continue
+      const ends = [edge.fromId, edge.toId].filter(id => moved.has(id))
+      const against = ends.length ? cards : movedCards
+      if (!against.length) continue
       const points = sampleSpline(edge.points)
-      for (const card of cards) {
-        if (card.id === edge.fromId || card.id === edge.toId) continue
-        const ids = [card.id, edge.fromId, edge.toId].filter(id => moved.has(id))
-        if (!ids.length) continue
-        const left = card.x - card.width / 2 + heldCardInset,
-          right = card.x + card.width / 2 - heldCardInset,
-          top = card.y - card.height / 2 + heldCardInset,
-          bottom = card.y + card.height / 2 - heldCardInset
-        if (points.some(point => point.x > left && point.x < right && point.y > top && point.y < bottom)) {
-          for (const id of ids) involved.add(id)
-        }
+      for (const card of against) {
+        if (card.id === edge.fromId || card.id === edge.toId || !points.some(point => inside(card, point))) continue
+        for (const id of moved.has(card.id) ? [...ends, card.id] : ends) involved.add(id)
       }
     }
   }
@@ -95,13 +126,15 @@ export function heldCrossings(frame: (progress: number) => GraphFrame, moved: Re
 
 /**
  * Holds `stages`' union (`union`, between the first and last) as `heldUnion` keeps it, and keeps only the cards whose
- * routes the transition (`frame`, built from stages) then never draws through a card, or through which none passes.
+ * relationships the transition (`frame`, built from stages) then never draws through a card, and through which none
+ * passes, read across each move into and out of the held union (`moves`, see `heldSamples`).
  */
 export function holdUnion(
   stages: GraphLayout[],
   union: GraphLayout,
   ends: ReadonlyMap<string, Ends>,
   axis: Point,
+  moves: readonly MoveWindow[],
   frame: (stages: readonly GraphLayout[]) => (progress: number) => GraphFrame,
 ): void {
   const [first, last] = [stages[0], stages.at(-1)]
@@ -112,7 +145,7 @@ export function holdUnion(
     if (held === union) return
     const trial = stages.map((stage, index) => (index > 0 && index < stages.length - 1 && stage === union ? held : stage))
     const moved = new Set([...held.points].filter(([id, point]) => union.points.get(id) !== point).map(([id]) => id))
-    const crossing = heldCrossings(frame(trial), moved)
+    const crossing = heldCrossings(frame(trial), moved, heldSamples(trial, moves, held))
     if (!crossing.size) {
       stages.splice(0, stages.length, ...trial)
       return

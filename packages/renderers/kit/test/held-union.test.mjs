@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {comparisonModel, createGraphTransition, scheduleSteps} from '../dist/index.js'
-import {heldUnion} from '../dist/graph-transition/held-union.js'
+import {heldSamples, heldUnion} from '../dist/graph-transition/held-union.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
 
 // The union a staged transition holds between its first and last steps never moves a card one way that the last step
@@ -62,4 +62,28 @@ test('the held union keeps a card between its ends, unless it would land on anot
   assert.deepEqual(union.points.get('card'), {x: 0, y: 0}, 'the union itself, which the diff draws, is unchanged')
   const crowded = layout({card: {x: 0, y: 0}, other: {x: 0, y: 100}})
   assert.equal(heldUnion(crowded, before, after), crowded)
+})
+
+test('the held union is read across each move into and out of it, however short, and once while it holds', () => {
+  const [before, held, after] = [layout({}), layout({}), layout({})]
+  // A hundred steps: the first move and the last are each a few thousandths of the timeline.
+  const moves = [
+    {time: 0.16, radius: 0.00229},
+    {time: 0.5, radius: 0.00229},
+    {time: 0.84, radius: 0.00229},
+  ]
+  const samples = heldSamples([before, held, held, after], moves, held)
+  for (const move of [moves[0], moves[2]]) {
+    const inside = samples.filter(value => value >= move.time - move.radius - 1e-9 && value <= move.time + move.radius + 1e-9)
+    assert.ok(inside.length > 10, `${inside.length} samples in the move at ${move.time}`)
+    assert.ok(
+      inside.some(value => Math.abs(value - (move.time - move.radius)) < 1e-9),
+      'its start',
+    )
+    assert.ok(
+      inside.some(value => Math.abs(value - (move.time + move.radius)) < 1e-9),
+      'its end',
+    )
+  }
+  assert.ok(samples.includes(0.5), 'once while it holds')
 })

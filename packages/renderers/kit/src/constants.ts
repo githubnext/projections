@@ -223,8 +223,11 @@ export const collisionTolerance = 0.5
 
 // graph-transition/held-union.ts
 
-/** Frames of a transition read to tell whether a card kept in the held union has a route drawn through a card. */
-export const heldUnionSamples = 80
+/**
+ * Frames read across each move into or out of the held union (plus one), to tell whether a card kept in it has a
+ * relationship drawn through a card.
+ */
+export const heldUnionSamples = 24
 /** How many times the held union drops the cards whose routes cross a card, and tries again. */
 export const heldUnionAttempts = 4
 /** How far inside a card's edges a route must reach to pass through it, layout units: touching its border doesn't. */

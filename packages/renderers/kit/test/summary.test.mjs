@@ -183,7 +183,7 @@ test("a renderer's nouns are a new value when a kind's key function is", async (
 })
 
 test("a document's nouns refine the renderer's static ones kind by kind, and keep what they don't name", () => {
-  const base = {
+  const declared = {
     package: {singular: 'package', plural: 'packages'},
     'entities:index': {singular: 'index', plural: 'indexes'},
     trigger: {singular: 'trigger', plural: 'triggers', summary: false},
@@ -197,7 +197,7 @@ test("a document's nouns refine the renderer's static ones kind by kind, and kee
       return kind === 'contains' ? false : undefined
     },
   ]) {
-    const nouns = refinedNouns(base, refinement)
+    const nouns = refinedNouns(declared, refinement)
     // The refinement wins where it names a kind, `false` included.
     assert.deepEqual(nouns('package', 'entities'), {singular: 'workspace', plural: 'workspaces'})
     assert.equal(nouns('contains', 'relationships'), false)
@@ -211,6 +211,6 @@ test("a document's nouns refine the renderer's static ones kind by kind, and kee
     assert.deepEqual(declaredKindNoun('package', undefined, nouns), {singular: 'workspace', plural: 'workspaces'})
   }
   // Either alone is itself.
-  assert.equal(refinedNouns(base, undefined), base)
-  assert.equal(refinedNouns(undefined, base), base)
+  assert.equal(refinedNouns(declared, undefined), declared)
+  assert.equal(refinedNouns(undefined, declared), declared)
 })

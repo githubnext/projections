@@ -80,6 +80,7 @@ const opensAcrossFrom: Record<string, StageWidth | 'pans'> = {
   'graph/npm-mass-removal': 748,
   'graph/npm-react-update': 1280,
   'graph/npm-workspace': 748,
+  'graph/npm-workspace-member-version': 1280,
   'graph/nuget-library': 748,
   'graph/nuget-project-references': 1280,
   'graph/openrewrite-junit5-migration': 'pans',

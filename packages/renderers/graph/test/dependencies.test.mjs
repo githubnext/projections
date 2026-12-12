@@ -22,7 +22,8 @@ import {dependencyContext} from '../node_modules/.cache/test/dependencies/scope.
 import {reachNote} from '../node_modules/.cache/test/dependencies/view.js'
 import {packageFields} from '../node_modules/.cache/test/dependencies/package-fields.js'
 import {displayKind, isCompactSummary} from '../node_modules/.cache/test/dependencies/kinds.js'
-import {foldLabel} from '../../kit/dist/scope-parts.js'
+import {foldLabel} from '@githubnext/projections-renderer-kit/policy'
+import {namedGroups} from '../node_modules/.cache/test/dependencies/groups.js'
 import {isNeighbourGroup} from '../../kit/dist/scope-neighbourhood.js'
 import {subsetContext} from '../../kit/dist/scope-context.js'
 
@@ -1036,7 +1037,7 @@ test('an npm neighbour group counts its members as the graph names them, package
     const members = Array.from({length: count}, (_, index) => ({
       after: {kind: 'external-package', id: `package:p${index}`, label: `p${index}`},
     }))
-    // The renderer declares the kind it draws each member as (`displayKind`); the kit names them by it.
+    // The graph names each member by the kind it draws it as (`displayKind`), with the kit's `foldLabel`.
     assert.equal(foldLabel(members, displayKind), `${count} unchanged ${count === 1 ? 'package' : 'packages'}`)
     assert.equal(foldLabel(members), `${count} unchanged external ${count === 1 ? 'package' : 'packages'}`, 'by default, as extracted')
   }
@@ -1049,9 +1050,13 @@ test('a workspace member whose own version changes groups its unchanged dependen
   const all = await compare(fixture(name(scenario.before)), fixture(name(scenario.after)))
   const scope = changesScope(all, {query: '', changesOnly: true, ids: null})
   const {ids: context, groups} = subsetContext(all, scope, dependencyContext, 'dependencies', 'omit', true)
-  const scoped = scopedModel(all, new Set([...scope.shown, ...context]), 'omit', new Set(), groups, displayKind).model
+  // The kit labels the group with the kinds as extracted; the graph relabels it with its own (`namedGroups`).
+  const scoped = namedGroups(scopedModel(all, new Set([...scope.shown, ...context]), 'omit', new Set(), groups).model, {all, groups})
   const view = dependencyView(scoped, scheduleSteps(scoped), new Set(), 'primary', all)
   const cards = view.model.entities.filter(row => isNeighbourGroup(row.id)).map(row => [row.after.kind, row.after.label])
   // express and zod are packages; @shop/web, a workspace member, is a workspace.
   assert.deepEqual(cards, [['package', 'Unchanged: 2 packages and 1 workspace']])
+  // Its link is named from the revisions, in the same words.
+  const group = view.model.entities.find(row => isNeighbourGroup(row.id))
+  assert.equal(scoped.after.entities.find(entity => entity.id === group.id)?.label, 'Unchanged: 2 packages and 1 workspace')
 })

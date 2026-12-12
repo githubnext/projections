@@ -58,7 +58,7 @@ export {connectingContext, isNeighbourGroup, neighbourGroupMinimum, neighbourGro
 export type {ConnectingContext, NeighbourGroup} from './scope-neighbourhood.js'
 export {layoutFilter, partOwners} from './scope-filter.js'
 export type {ContextPaths} from './scope-context.js'
-export type {ChangesScope, DrawnKind, Folded, ScopedModel, ScopedParts, ScopeView} from './scope.js'
+export type {ChangesScope, Folded, ScopedModel, ScopedParts, ScopeView} from './scope.js'
 export * from './summary.js'
 export {listCap, type ListCap} from './list-cap.js'
 export {cardBox, drawnEdge, edgeEnd, raisedEdges, type OrderedEdge} from './graph-canvas/edges.js'

@@ -4,7 +4,7 @@ import {createContext, use, useCallback, useId, useLayoutEffect, useMemo, useRef
 import type {RendererClient} from '@githubnext/projections-renderer-sdk/client'
 import type {FilterPayload} from '@githubnext/projections-renderer-sdk/protocol'
 import type {ComparisonModel} from '../../model.js'
-import {changesScope, isFold, scopedModel, type ChangesScope, type DrawnKind, type ScopeView} from '../../scope.js'
+import {changesScope, isFold, scopedModel, type ChangesScope, type ScopeView} from '../../scope.js'
 import {drawnBeyondScope, subsetContext} from '../../scope-context.js'
 import type {NeighbourGroup} from '../../scope-neighbourhood.js'
 import type {DocumentModel} from './document.js'
@@ -30,8 +30,6 @@ export function useScopeView(
   const more = subset?.context
   const parts = subset ? (subset.parts ?? 'omit') : undefined
   const grouping = subset?.groups === true
-  const drawnKind = subset?.kind
-  const kindOf = useMemo<DrawnKind | undefined>(() => drawnKind && (entity => drawnKind(entity, renderer)), [drawnKind, renderer])
   const hostScope = useMemo(() => {
     const scope = changesScope(resolved, filter)
     if (!scope || !resolved || !subsetLayout) return scope && {...scope, groups: noGroups}
@@ -51,10 +49,10 @@ export function useScopeView(
     const items = [...openedIds].filter(id => !isFold(id))
     const shown = items.length ? new Set([...hostScope.shown, ...items]) : hostScope.shown
     const folds = new Set([...openedIds].filter(isFold))
-    const narrowed = parts ? scopedModel(resolved, shown, parts, folds, hostScope.groups, kindOf) : undefined
+    const narrowed = parts ? scopedModel(resolved, shown, parts, folds, hostScope.groups) : undefined
     const open = [...folds].flatMap(id => narrowed?.folds.get(id) ?? [])
     return {shown: open.length ? new Set([...shown, ...open]) : shown, narrowed}
-  }, [hostScope, resolved, openedIds, parts, kindOf])
+  }, [hostScope, resolved, openedIds, parts])
   const change = useCallback(
     (ids: Iterable<string>, add: boolean) =>
       setOpened(previous => {

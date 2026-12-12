@@ -44,8 +44,8 @@ export function holdsDrawn(model: ComparisonModel, cards: ReadonlySet<string>): 
 }
 
 /**
- * The kind a renderer draws an entity as (`MountOptions.scope` `kind`), when that isn't its extracted kind: a dependency
- * graph draws npm's `external-package` as a `package`. A fold or group card names its members by it.
+ * The kind a renderer draws an entity as, when that isn't its extracted kind: the dependency graph draws npm's
+ * `external-package` as a `package`, and names a group card's members by it (`foldLabel`).
  */
 export type DrawnKind = (entity: Entity) => string
 
@@ -89,7 +89,6 @@ export function foldParts<X extends Extraction>(
   entities: Set<string>,
   contained: Map<string, Set<string>>,
   open: ReadonlySet<string>,
-  kindOf: DrawnKind = extractedKind,
 ): FoldedParts<X> {
   const folds = new Map<string, string[]>()
   const foldRows: ComparisonModel<X>['entities'] = []
@@ -104,7 +103,7 @@ export function foldParts<X extends Extraction>(
     const kind = [...kinds].toSorted((a, b) => b[1] - a[1])[0]![0]
     const id = `${foldPrefix}${row.id}`
     folds.set(id, hidden)
-    const label = foldLabel(hiddenRows, kindOf)
+    const label = foldLabel(hiddenRows)
     const opened = open.has(id)
     const entity = {
       id,

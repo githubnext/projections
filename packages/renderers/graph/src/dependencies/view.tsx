@@ -7,6 +7,7 @@ import {dependencyView, type DependencyView, type FoldReach} from './model.js'
 import {isCollapseCard, isCompactSummary, isTransitiveSummary, kindIcon, summaryOwner} from './kinds.js'
 import {shownVersionOf, versionStatus} from './versions.js'
 import {foldedFramework} from './fold.js'
+import {namedGroups} from './groups.js'
 import {packageFields} from './package-fields.js'
 import {packageLabelLines, reachNoteNameLimit} from '../constants.js'
 export {packageLabelLines} from '../constants.js'
@@ -50,9 +51,11 @@ export function DependencyGraph(props: RendererProps) {
   const [anchor, setAnchor] = useState<GraphAnchor>()
   const all = props.controls.transitive === true
   const paths = props.controls.paths === true ? 'all' : 'primary'
+  // The Changes scope's group cards count their members as the graph names them (`namedGroups`).
+  const named = useMemo(() => namedGroups(model, props.scope), [model, props.scope])
   const view = useMemo(
-    () => dependencyView(model, schedule, all ? 'all' : expanded, paths, whole),
-    [model, schedule, all, expanded, paths, whole],
+    () => dependencyView(named, schedule, all ? 'all' : expanded, paths, whole),
+    [named, schedule, all, expanded, paths, whole],
   )
   const emphasis = useMemo(
     () => stepEmphasis(view.schedule, progress, highlighting, props.pane),
@@ -89,7 +92,7 @@ export function DependencyGraph(props: RendererProps) {
     rest.delete(owner)
     setExpanded(rest)
     // A selected package the collapse hides is no longer selected.
-    if (selectedId && !shows(dependencyView(model, schedule, rest, paths, whole), selectedId)) onSelect(null)
+    if (selectedId && !shows(dependencyView(named, schedule, rest, paths, whole), selectedId)) onSelect(null)
   }
   // A summary card names what it opens or closes: `Collapse 6 transitive packages of body-parser`.
   const syntheticAction = (entity: Entity) => {

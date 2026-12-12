@@ -24,7 +24,6 @@ import {dependents} from './infrastructure/dependents.js'
 import {infrastructureFacts} from './infrastructure/facts.js'
 import {DependencyGraph} from './dependencies/view.js'
 import {dependencyContext} from './dependencies/scope.js'
-import {displayKind} from './dependencies/kinds.js'
 import {ArchitectureRenderer, architectureNouns} from './architecture/view.js'
 import {dependencyFacts, dependencyNouns} from './dependencies/facts.js'
 import {accepts} from './accepts.js'
@@ -156,8 +155,6 @@ mountRenderer(GraphRenderer, {
     layout: 'subset',
     groups: true,
     context: (all, changes, renderer) => (renderer === 'dependencies' ? dependencyContext(all, changes) : []),
-    // A dependency graph's group cards count packages and workspaces as its cards name them (`displayKind`).
-    kind: (entity, renderer) => (renderer === 'dependencies' ? displayKind(entity) : entity.kind),
   },
   accepts,
   capabilities: {changeHighlighting: 'supported', pace: graphCanvasPace, comparisonModes: ['side-by-side', 'animated', 'swipe', 'diff']},

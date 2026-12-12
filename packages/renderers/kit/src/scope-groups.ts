@@ -2,13 +2,12 @@
 // (`connectingContext`), linked to it, which opens in place.
 import type {Extraction} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from './model.js'
-import {extractedKind, foldLabel, partsOf, sides, type DrawnKind, type FoldedParts, type Side} from './scope-parts.js'
+import {foldLabel, partsOf, sides, type FoldedParts, type Side} from './scope-parts.js'
 import type {NeighbourGroup} from './scope-neighbourhood.js'
 
 /**
  * The cards and links that draw neighbour groups in a scoped model (`scopedModel`): each group an unchanged entity of
- * its members' most common kind, labeled with their counts under the kinds the renderer draws them as (`kindOf`:
- * `3 unchanged packages`), linked to its anchor in the group's
+ * its members' most common kind, labeled with their counts (`3 unchanged packages`), linked to its anchor in the group's
  * direction and kind, in each revision that has the anchor and a member. A group in `open` adds its members to
  * `entities` (their links to the anchor are unchanged, so they are drawn with them) and stays, with the same label and
  * `data.open`, as the way to fold them again (its card says which, `useNeighbourGroups`). Groups whose anchor isn't drawn are left out.
@@ -18,7 +17,6 @@ export function groupRows<X extends Extraction>(
   entities: Set<string>,
   groups: ReadonlyMap<string, NeighbourGroup>,
   open: ReadonlySet<string>,
-  kindOf: DrawnKind = extractedKind,
 ): FoldedParts<X> {
   const folds = new Map<string, string[]>()
   const rows: ComparisonModel<X>['entities'] = []
@@ -36,7 +34,7 @@ export function groupRows<X extends Extraction>(
     }
     const [[kind] = ['']] = [...kinds].toSorted((a, b) => b[1] - a[1])
     const opened = open.has(group.id)
-    const label = foldLabel(members, kindOf)
+    const label = foldLabel(members)
     folds.set(group.id, [...group.members])
     const card = {
       id: group.id,

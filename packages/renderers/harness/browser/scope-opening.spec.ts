@@ -209,9 +209,9 @@ test('a neighbour group card stays where it is on screen in every frame while it
 })
 
 /**
- * A renderer declares the kind it draws each entity as (`MountOptions.scope` `kind`), and a group card counts its members
- * by it: the dependency graph draws npm's `external-package` as a package and a workspace member as a workspace, so the
- * group of @shop/api's unchanged dependencies reads in its words, not the extractor's.
+ * A group card counts its members as the renderer names them: the dependency graph draws npm's `external-package` as a
+ * package and a workspace member as a workspace (`namedGroups`), so the group of @shop/api's unchanged dependencies
+ * reads in its words, not the extractor's.
  */
 test('a group card counts its members as the renderer names them: 2 packages and 1 workspace', async ({page}, info) => {
   test.skip(info.project.name !== 'chromium-desktop', 'One host interaction, in desktop Chromium.')

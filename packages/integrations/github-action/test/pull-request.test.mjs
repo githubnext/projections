@@ -361,9 +361,9 @@ function collect(directory, repo, eventName, event, env) {
 function renderInputs(directory, head, printed) {
   const inputs = path.join(directory, 'inputs')
   mkdirSync(path.join(inputs, 'cli'), {recursive: true})
-  const cli = path.join(inputs, 'cli', 'projections')
+  const standIn = path.join(inputs, 'cli', 'projections')
   writeFileSync(
-    cli,
+    standIn,
     `#!${process.execPath}
 const {writeFileSync} = require('node:fs')
 const args = process.argv.slice(2)
@@ -416,7 +416,7 @@ test(
     assert.equal(loud.status, 0, loud.stderr)
     const index = JSON.parse(readFileSync(path.join(loud.outputs.directory, comparisonIndex), 'utf8'))
     assert.deepEqual(
-      index.projections[0].images.map(image => image.path),
+      index.projections[0].images.map(file => file.path),
       ['teams.light.png', 'teams.dark.png'],
     )
     rmSync(directory, {recursive: true, force: true})

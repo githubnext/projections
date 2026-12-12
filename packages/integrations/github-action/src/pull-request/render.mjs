@@ -88,7 +88,7 @@ function failure(result) {
 }
 
 /** The start of a file the CLI printed to: at most maxCliOutput bytes. */
-function start(file) {
+function printedStart(file) {
   const buffer = Buffer.alloc(maxCliOutput)
   const descriptor = openSync(file, 'r')
   try {
@@ -137,7 +137,7 @@ function draw(id, document) {
       // The sandbox is the runner's own business.
       if (!/sandbox is off/u.test(note.message) && !notes.includes(note.message)) notes.push(note.message)
     }
-    text ??= start(printed).trim()
+    text ??= printedStart(printed).trim()
     images.push({theme, path: name, sha256: sha256(readFileSync(path.join(out, name)))})
   }
   return {images, text, notes}

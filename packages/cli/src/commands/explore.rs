@@ -276,12 +276,8 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
         sweep::blocked::not_adopted(id, error, *swept, candidate)
     }));
     notes.extend(failing.iter().map(|(id, needs)| sweep::needs::not_adopted(id, needs)));
-    let adopted: Vec<String> = args
-        .projections
-        .iter()
-        .filter(|id| !blocked.iter().any(|(blocked, _, _)| blocked == *id) && !failing.iter().any(|(failing, _)| failing == *id))
-        .cloned()
-        .collect();
+    let left_out: Vec<&String> = blocked.iter().map(|(id, _, _)| id).chain(failing_ids.iter().copied()).collect();
+    let adopted: Vec<String> = args.projections.iter().filter(|id| !left_out.contains(id)).cloned().collect();
     if adopted.is_empty() {
         anyhow::bail!("Nothing was adopted: {}", notes.join("; "));
     }

@@ -297,6 +297,34 @@ fn native_go_helper_fills_the_runners_module_cache_from_the_users_and_shares_it(
         "the version the last cell loaded is the most recently used"
     );
     assert_eq!(listing(&users), before, "the user's module cache is left as it was");
+
+    // A prebuilt helper runs `go` too, and finds its module in the user's cache just the same.
+    let prebuilt = scratch.0.join("go-helper");
+    let built = Command::new(&go)
+        .args(["build", "-o"])
+        .arg(&prebuilt)
+        .arg(".")
+        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/go-support/helper"))
+        .env("GOCACHE", &build)
+        .env("GOFLAGS", "-mod=mod")
+        .env("GOTOOLCHAIN", "local")
+        .output()
+        .unwrap();
+    assert!(built.status.success(), "{}", String::from_utf8_lossy(&built.stderr));
+    let fresh = scratch.0.join("toolchains/go-modules-prebuilt");
+    let mut granted = granted;
+    granted.insert("GOMODCACHE".into(), fresh.to_string_lossy().into_owned());
+    let definition = super::common::definition(
+        "go-support",
+        json!({"goPath": go, "goHelperPath": prebuilt}),
+        json!({"timeoutMs":300000,"environment":["HOME","GOPROXY","GOSUMDB","GOFLAGS"],"network":false}),
+    );
+    let loaded =
+        projections_extractor_go_support::run_helper(&go_context(&repository, &definition, &granted), "packages", vec!["./...".into()])
+            .unwrap();
+    assert_eq!(loaded["packages"][0]["path"], "example.test/app", "{loaded}");
+    assert!(fresh.join("example.test/dep@v1.0.0/dep.go").is_file());
+    assert_eq!(listing(&users), before);
     // Go's module cache is read-only; the scratch directory's removal needs it writable.
     Command::new("chmod").arg("-R").arg("u+w").arg(&scratch.0).status().unwrap();
 }

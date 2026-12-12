@@ -75,7 +75,8 @@ fn modules(root: &Path) -> Vec<Entry> {
             }
         }
     }
-    // Downloads: `cache/download/<module>/@v/<version>.zip` and `.ziphash`, with their extracted directory, or alone.
+    // Downloads: `cache/download/<module>/@v/<version>.zip` and `.ziphash`, with their extracted directory, or alone,
+    // and abandoned ones.
     let downloads = root.join("cache").join("download");
     let mut pending = vec![downloads.clone()];
     while let Some(directory) = pending.pop() {
@@ -85,19 +86,25 @@ fn modules(root: &Path) -> Vec<Entry> {
                 pending.push(path);
                 continue;
             }
-            let (Some(module), Some(version)) = (
-                directory
-                    .file_name()
-                    .filter(|name| *name == "@v")
-                    .and_then(|_| directory.parent()?.strip_prefix(&downloads).ok()),
-                entry
-                    .file_name()
-                    .to_str()
-                    .and_then(|name| name.strip_suffix(".zip"))
-                    .map(str::to_owned),
-            ) else {
+            let Some(module) = directory
+                .file_name()
+                .filter(|name| *name == "@v")
+                .and_then(|_| directory.parent()?.strip_prefix(&downloads).ok())
+            else {
                 continue;
             };
+            let name = entry.file_name().to_string_lossy().into_owned();
+            // What Go was writing when it was killed (`<version>.zip<random>.tmp`), removed only when it fetches that
+            // version again.
+            if name.ends_with(".tmp") {
+                found.push(Entry {
+                    bytes: tree_size(&path),
+                    used: fs::symlink_metadata(&path).map_or(SystemTime::UNIX_EPOCH, |metadata| modified(&metadata)),
+                    paths: vec![path],
+                });
+                continue;
+            }
+            let Some(version) = name.strip_suffix(".zip") else { continue };
             let files: Vec<PathBuf> = [path.clone(), directory.join(format!("{version}.ziphash"))]
                 .into_iter()
                 .filter(|file| file.is_file())

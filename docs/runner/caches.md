@@ -112,7 +112,10 @@ The Go extractors fill Projections' module cache from yours first: Go reads the
 downloads in your own module cache (where `go env GOMODCACHE` puts it) as a
 `file://` module proxy ahead of the `GOPROXY` it would use otherwise, so a
 module you already downloaded is copied from disk, never fetched again, and your
-cache is only read. Any other module comes as it would have: `GOPRIVATE`,
+cache is only read. The checksum database records your cache holds are linked
+into Projections' (or copied, across file systems), so a checksum Go verified
+before isn't asked for again. This holds for a prebuilt Go helper
+(`goHelperPath`) too. Any other module comes as it would have: `GOPRIVATE`,
 `GONOPROXY`, `GONOSUMDB`, `GOSUMDB`, `GOFLAGS` and your `.netrc` or `GOAUTH` are
 left alone, so a private module is still fetched directly.
 

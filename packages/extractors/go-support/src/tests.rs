@@ -8,6 +8,7 @@ const FAKE_GO: &str = if cfg!(windows) {
     "/usr/local/go/bin/go"
 };
 
+use super::modules::file_url;
 use super::*;
 use projections_extractor_sdk::{Output, TooMuchOutput, testing};
 use serde_json::json;
@@ -273,8 +274,12 @@ fn the_runners_module_cache_reads_the_users_first_and_leaves_private_modules_alo
     let home_text = home.to_string_lossy().into_owned();
     // Where the fake `go env GOMODCACHE` puts the user's module cache.
     let downloads = Path::new(&format!("{home_text}/go/pkg/mod")).join("cache").join("download");
-    fs::create_dir_all(&downloads).unwrap();
-    let runner = "/home/dev/.cache/projections/toolchains/go-modules";
+    // A checksum database record Go cached when the user downloaded a module.
+    let record = Path::new("sum.golang.org").join("lookup").join("example.test").join("dep@v1.0.0");
+    fs::create_dir_all(downloads.join("sumdb").join(record.parent().unwrap())).unwrap();
+    fs::write(downloads.join("sumdb").join(&record), "checksums").unwrap();
+    let runner = home.join("toolchains").join("go-modules").to_string_lossy().into_owned();
+    let runner = runner.as_str();
     let settings = [
         ("GOPROXY", "https://proxy.corp.example,direct"),
         ("GOPRIVATE", "corp.example/*"),
@@ -311,7 +316,30 @@ fn the_runners_module_cache_reads_the_users_first_and_leaves_private_modules_alo
         assert_eq!(env[*name], *value, "{name}");
     }
     assert!(!env.contains_key("GONOPROXY"));
+    // The record is there for the run's Go, which never asks a module proxy made of a module cache for one.
+    let linked = Path::new(runner).join("cache").join("download").join("sumdb").join(&record);
+    assert_eq!(fs::read_to_string(linked).unwrap(), "checksums");
     drop(runs);
+
+    // A prebuilt helper runs `go` too: its Go reads the user's cache first as well.
+    let go = fake(Some("go1.27.1"), &granted);
+    let root = scratch();
+    let definition = json!({"id":"go","extractor":"go-example","inputs":{"goHelperPath":"/opt/go-helper","goPath":FAKE_GO},
+        "execution":{"environment":names}});
+    run_helper(&go.context(&root, definition), "packages", vec!["./...".into()]).unwrap();
+    let runs = go.runs.lock().unwrap();
+    let asked: Vec<&[String]> = runs.iter().map(|(argv, _)| &argv[..]).collect();
+    assert_eq!(asked[0][1..], ["env", "GOMODCACHE"]);
+    assert_eq!(asked[1][1..], ["env", "GOPROXY"]);
+    let (argv, env) = runs.last().unwrap();
+    assert_eq!(argv[0], "/opt/go-helper");
+    assert_eq!(
+        env["GOPROXY"],
+        format!("{},https://proxy.corp.example,direct", file_url(&downloads))
+    );
+    assert_eq!(env["GOMODCACHE"], runner);
+    drop(runs);
+    fs::remove_dir_all(&root).unwrap();
 
     // Without downloads in the user's cache, GOPROXY is left as it was.
     fs::remove_dir_all(&downloads).unwrap();

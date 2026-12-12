@@ -143,6 +143,15 @@ fn trimming_the_module_cache_removes_whole_least_recently_used_versions_read_onl
         .unwrap()
         .set_modified(downloaded)
         .unwrap();
+    // What Go was downloading when it was killed: removed as one entry, being old.
+    let abandoned = cache.join("cache/download/example.test/heavy/@v/v1.3.0.zip123456.tmp");
+    fs::write(&abandoned, vec![0u8; 100]).unwrap();
+    fs::File::options()
+        .write(true)
+        .open(&abandoned)
+        .unwrap()
+        .set_modified(downloaded)
+        .unwrap();
     let checkout = cache.join("cache/vcs/0123abcd");
     fs::create_dir_all(&checkout).unwrap();
     fs::write(checkout.join("HEAD"), vec![0u8; 400]).unwrap();
@@ -151,15 +160,16 @@ fn trimming_the_module_cache_removes_whole_least_recently_used_versions_read_onl
         .unwrap()
         .set_modified(SystemTime::now() - Duration::from_secs(3500))
         .unwrap();
-    // 3000 bytes of extracted versions and zips, 100 of a download, 400 of a checkout: down to 1500 of 2000.
-    assert_eq!(size(&GO_MODULES, &cache), 3500);
+    // 3000 bytes of extracted versions and zips, 100 of a download, 100 abandoned, 400 of a checkout: down to 1500 of
+    // 2000.
+    assert_eq!(size(&GO_MODULES, &cache), 3600);
     let trimmed = settled(&GO_MODULES, base.path(), 2000);
     assert_eq!(
         (trimmed.before, trimmed.after, trimmed.removed, trimmed.busy),
-        (3500, 1000, 4, false)
+        (3600, 1000, 5, false)
     );
     let downloads = cache.join("cache/download/example.test/heavy/@v");
-    for gone in [&oldest, &older, &checkout] {
+    for gone in [&oldest, &older, &checkout, &abandoned] {
         assert!(!gone.exists(), "{}", gone.display());
     }
     for extension in ["zip", "ziphash"] {

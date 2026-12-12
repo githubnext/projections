@@ -253,6 +253,11 @@ test('two values differing at the end of one long word are excerpted where they 
   // Each side an excerpt that reaches its own end, the whole value in its tooltip.
   assert.equal(markup.match(/data-projections-excerpt=""/gu)?.length, 2)
   assert.match(plain(markup), /^was …q+1, now …q+2$/u)
+  // As a list's members gained and lost too.
+  const members = html(createElement(ValueChange, {font: 'code', before: [`${word}1`], after: [`${word}2`]}))
+  assert.equal(members.match(/data-projections-excerpt=""/gu)?.length, 2)
+  assert.match(plain(members), /…q+1/u)
+  assert.match(plain(members), /…q+2/u)
   // Words that wrap between them are shown whole, though they differ at their end.
   const words = 'the first of many words, all of them shared by both values until the very'
   assert.equal(plain(html(createElement(ValueChange, {before: `${words} end`, after: `${words} start`}))).includes(`${words} start`), true)

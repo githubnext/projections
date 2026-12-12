@@ -9,10 +9,11 @@ import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createInterface} from 'node:readline'
+import {checked, cliPath, isRecord, required} from './support.js'
 
 const noop = () => undefined
 
-const cli = process.env.PROJECTIONS_CLI!
+const cli = cliPath()
 let repository: string
 let cache: string
 let viewer: ChildProcess
@@ -61,7 +62,7 @@ test.beforeAll(async () => {
   })
   url = await new Promise<string>((resolve, reject) => {
     viewer.once('exit', code => reject(new Error(`projections view exited with ${code}`)))
-    createInterface({input: viewer.stdout!}).once('line', resolve)
+    createInterface({input: required(viewer.stdout, "The viewer's standard output")}).once('line', resolve)
   })
 })
 
@@ -92,6 +93,16 @@ interface ViewerState {
   }
   state: {mode?: string; projection?: string; chosenBy?: string}
 }
+const isCurrentView = (value: unknown): value is CurrentView =>
+  isRecord(value) &&
+  Array.isArray(value.content) &&
+  value.content.length === 1 &&
+  isRecord(value.content[0]) &&
+  typeof value.content[0].text === 'string' &&
+  isRecord(value.structuredContent)
+/** The control API's state: these tests read its pages, views and state, and the page's fields only as optional. */
+const isViewerState = (value: unknown): value is ViewerState =>
+  isRecord(value) && typeof value.pages === 'number' && Array.isArray(value.views) && isRecord(value.state)
 /** The `current_view` tool's result. */
 interface CurrentView {
   content: [{text: string}]
@@ -108,8 +119,9 @@ async function control(path: string, body?: unknown) {
   return {status: (await request(path, body)).status}
 }
 const state = async (viewerId?: string) =>
-  (await (await request(viewerId ? `control/state?viewer=${viewerId}` : 'control/state')).json()) as ViewerState
-const currentView = async (body: {viewer?: string} = {}) => (await (await request('control/tool/current_view', body)).json()) as CurrentView
+  checked(await (await request(viewerId ? `control/state?viewer=${viewerId}` : 'control/state')).json(), isViewerState, 'The viewer state')
+const currentView = async (body: {viewer?: string} = {}) =>
+  checked(await (await request('control/tool/current_view', body)).json(), isCurrentView, 'The current_view result')
 
 /** The page's own text, outside renderer frames, and the paths it names. */
 async function pathsIn(page: Page) {
@@ -124,7 +136,7 @@ test('requests without the token are refused, and the bare port says how to get 
   const origin = new URL(url).origin
   const bare = await fetch(`${origin}/`)
   expect(bare.status).toBe(404)
-  const token = new URL(url).pathname.split('/')[1]!
+  const token = required(new URL(url).pathname.split('/')[1], "The link's token")
   expect(await bare.text()).not.toContain(token)
   expect((await fetch(`${origin}/mount.js`)).status).toBe(404)
   expect((await fetch(url)).status).toBe(200)
@@ -148,7 +160,7 @@ test('a page framed by a document that is not a secure context still counts as o
     )
     await page.goto('http://preview.invalid/')
     await expect(page.frameLocator('iframe').locator('.pi-viewer-header')).toContainText('Package map', {timeout: 30_000})
-    expect(await page.frames()[1]!.evaluate(() => isSecureContext)).toBe(false)
+    expect(await required(page.frames()[1], 'The framed viewer').evaluate(() => isSecureContext)).toBe(false)
     await expect.poll(async () => (await state('framed')).pages, {timeout: 15_000}).toBe(1)
   } finally {
     await browser.close()
@@ -168,7 +180,7 @@ test('screenshot --page captures the viewer page, its chrome and all, without co
   const noBrowser = String(shot.stderr).includes('No Chrome, Chromium or Microsoft Edge was found')
   test.skip(noBrowser && !process.env.CI, 'no Chrome, Chromium or Edge is installed')
   expect(shot.status, String(shot.stderr)).toBe(0)
-  const result = JSON.parse(String(shot.stdout)) as Record<string, unknown>
+  const result: unknown = JSON.parse(String(shot.stdout))
   expect(result).toMatchObject({page: true, projection: 'packages', width: 900, height: 600})
   const png = readFileSync(out)
   expect(png.subarray(1, 4).toString()).toBe('PNG')
@@ -342,7 +354,10 @@ test("where a browser blocks renderer frames from loading the viewer's URLs, the
   const frame = page.locator('.ph-frame').first()
   await expect(frame).toHaveAttribute('src', /^blob:/u)
   await expect(frame).toHaveAttribute('sandbox', 'allow-scripts')
-  const renderer = page.frames().find(each => each.url().startsWith('blob:'))!
+  const renderer = required(
+    page.frames().find(each => each.url().startsWith('blob:')),
+    'The renderer frame',
+  )
   // The document is the renderer's, in an opaque origin, under the renderer policy the page put first in its head, and
   // that policy refuses every request.
   expect(await renderer.evaluate(() => globalThis.origin)).toBe('null')
@@ -385,7 +400,12 @@ test('at a canvas width, the header text is whole and centred', async ({page}) =
   await expect(chips.nth(1)).toHaveAttribute('title', subject)
   const measured = await page.evaluate(() => {
     const box = (element: Element) => element.getBoundingClientRect()
-    const headerElement = document.querySelector('.pi-viewer-header')!
+    const find = (selector: string, within: ParentNode = document) => {
+      const found = within.querySelector(selector)
+      if (!found) throw new Error(`No ${selector}`)
+      return found
+    }
+    const headerElement = find('.pi-viewer-header')
     const frame = box(headerElement)
     const border = Number.parseFloat(getComputedStyle(headerElement).borderBottomWidth)
     // Each text's glyphs (ascent to descent) against the box that clips it: negative when tops or descenders are cut.
@@ -397,13 +417,13 @@ test('at a canvas width, the header text is whole and centred', async ({page}) =
       return {text: element.textContent, above: glyphs.top - clip.top, below: clip.bottom - glyphs.bottom}
     })
     // The title's cap height: its box less the padding that keeps its glyphs (styles.css).
-    const title = headerElement.querySelector('.pi-viewer-title')!
+    const title = find('.pi-viewer-title', headerElement)
     const style = getComputedStyle(title)
     const cap = {
       top: box(title).top + Number.parseFloat(style.paddingTop),
       bottom: box(title).bottom - Number.parseFloat(style.paddingBottom),
     }
-    const mark = box(headerElement.querySelector('[data-projections-mark]')!)
+    const mark = box(find('[data-projections-mark]', headerElement))
     return {
       texts,
       mark: {above: mark.top - frame.top, below: frame.bottom - border - mark.bottom, left: mark.left - frame.left},
@@ -414,14 +434,15 @@ test('at a canvas width, the header text is whole and centred', async ({page}) =
         left: box(title).left - frame.left,
       },
       revision: (() => {
-        const pill = headerElement.querySelectorAll('.pi-viewer-revision')[1]!
-        const text = pill.querySelector('.pi-viewer-text')!
+        const pill = headerElement.querySelectorAll('.pi-viewer-revision')[1]
+        if (!pill) throw new Error('No second revision')
+        const text = find('.pi-viewer-text', pill)
         return {truncated: text.scrollWidth > text.clientWidth, width: box(pill).width}
       })(),
-      overflow: document.scrollingElement!.scrollWidth - innerWidth,
+      overflow: (document.scrollingElement ?? document.documentElement).scrollWidth - innerWidth,
       pills: [...headerElement.querySelectorAll('.pi-viewer-pill')].map(pill => {
         const pillStyle = getComputedStyle(pill)
-        const text = pill.querySelector('.pi-viewer-text')!
+        const text = find('.pi-viewer-text', pill)
         const textStyle = getComputedStyle(text)
         // The text's cap: its box less the padding that keeps its glyphs.
         const textCap = {
@@ -502,7 +523,8 @@ test('the toolbar and stage lie flat, edge to edge, under the header, and the su
   await expect(page.locator('.ph')).toHaveAttribute('data-comparison-mode', 'diff')
   const measured = await page.evaluate(() => {
     const read = (selector: string) => {
-      const element = document.querySelector(selector)!
+      const element = document.querySelector(selector)
+      if (!element) throw new Error(`No ${selector}`)
       const {left, right, top, bottom} = element.getBoundingClientRect()
       const style = getComputedStyle(element)
       return {
@@ -516,8 +538,9 @@ test('the toolbar and stage lie flat, edge to edge, under the header, and the su
         background: style.backgroundColor,
       }
     }
-    const host = document.querySelector('.ph-frame-host')!
-    const frame = document.querySelector('.ph-frame')!
+    const host = document.querySelector('.ph-frame-host')
+    const frame = document.querySelector('.ph-frame')
+    if (!host || !frame) throw new Error('No renderer frame and its host')
     return {
       header: read('.pi-viewer-header'),
       toolbar: read('.ph-toolbar'),
@@ -555,12 +578,17 @@ test('the toolbar and stage lie flat, edge to edge, under the header, and the su
   const edges = () =>
     page.evaluate(() => {
       const y = (element: Element) => [element.getBoundingClientRect().top, element.getBoundingClientRect().bottom]
-      const toolbarElement = document.querySelector('.ph-toolbar')!
+      const find = (selector: string) => {
+        const found = document.querySelector(selector)
+        if (!found) throw new Error(`No ${selector}`)
+        return found
+      }
+      const toolbarElement = find('.ph-toolbar')
       return {
-        header: y(document.querySelector('.pi-viewer-header')!),
+        header: y(find('.pi-viewer-header')),
         toolbar: y(toolbarElement),
         rows: [...toolbarElement.querySelectorAll(':scope > .ph-toolbar-row')].map(y),
-        stage: y(document.querySelector('.ph-stage-body')!)[0]!,
+        stage: find('.ph-stage-body').getBoundingClientRect().top,
         // Playback floats on the stage, in its utility area.
         playback: Boolean(document.querySelector('.ph-utility [role="group"][aria-label="Comparison playback"]')),
       }
@@ -604,8 +632,7 @@ test("in the Copilot app's canvas, the renderer's stage, text and families are t
   await openCanvas(page)
   /** The shown renderer frame's stage, text and font, as it paints them. */
   const painted = async () => {
-    const frame = await (await page.locator('.ph iframe').first().elementHandle()).contentFrame()
-    return frame!.evaluate(() => {
+    return (await rendererFrame(page)).evaluate(() => {
       const root = getComputedStyle(document.querySelector('.pk') ?? document.body)
       return {stage: getComputedStyle(document.body).backgroundColor, text: root.color, font: root.fontFamily.split(',')[0]}
     })
@@ -625,7 +652,9 @@ test("in the Copilot app's canvas, the renderer's stage, text and families are t
   await expect.poll(painted).toEqual({stage: 'rgb(20, 22, 28)', text: 'rgb(230, 232, 238)', font: 'Georgia'})
   expect(before.stage).not.toBe('rgb(20, 22, 28)')
   await page.evaluate(() => {
-    document.getElementById('app-theme')!.textContent =
+    const theme = document.getElementById('app-theme')
+    if (!theme) throw new Error('No #app-theme')
+    theme.textContent =
       ':root { --background-color-default: oklch(0.98 0.003 250); --border-color-default: #d1d9e0; --text-color-default: #1f2328; --text-color-muted: #59636e; --color-focus-outline: #0969da; --font-sans: Georgia, serif; --font-mono: Menlo, monospace; }'
     document.documentElement.setAttribute('data-color-mode', 'light')
     document.body.setAttribute('data-color-mode', 'light')
@@ -646,16 +675,21 @@ test("a theme seed in the link colors the stage and chrome in each mode it has, 
   await openCanvas(page, themed(harness))
   /** The renderer frame's stage and text, and the chrome's header, rules and border variable, as they paint. */
   const painted = async () => {
-    const frame = await (await page.locator('.ph iframe').first().elementHandle()).contentFrame()
-    const stage = await frame!.evaluate(() => ({
+    const stage = await (
+      await rendererFrame(page)
+    ).evaluate(() => ({
       stage: getComputedStyle(document.body).backgroundColor,
       text: getComputedStyle(document.querySelector('.pk') ?? document.body).color,
     }))
-    const chrome = await page.locator('.pi-viewer-header').evaluate(header => ({
-      header: getComputedStyle(header).backgroundColor,
-      border: getComputedStyle(header.closest('.pj-root')!).getPropertyValue('--pj-border').trim(),
-      fontSize: getComputedStyle(header).fontSize,
-    }))
+    const chrome = await page.locator('.pi-viewer-header').evaluate(header => {
+      const root = header.closest('.pj-root')
+      if (!root) throw new Error('No .pj-root around the header')
+      return {
+        header: getComputedStyle(header).backgroundColor,
+        border: getComputedStyle(root).getPropertyValue('--pj-border').trim(),
+        fontSize: getComputedStyle(header).fontSize,
+      }
+    })
     return {...stage, ...chrome}
   }
   const dark = {stage: 'rgb(31, 30, 28)', text: 'rgb(236, 235, 231)', header: 'rgb(31, 30, 28)', border: '#3a3935', fontSize: '13px'}
@@ -731,12 +765,13 @@ test("a one-revision view says what it shows once, at the header's end, and its 
   const header = page.locator('.pi-viewer-header')
   await expect(header.locator('.pi-viewer-compared')).toHaveText('Current state')
   await expect(page.getByText('Current state', {exact: true})).toHaveCount(1)
-  const [end, compared] = await Promise.all([header.boundingBox(), header.locator('.pi-viewer-compared').boundingBox()])
-  expect(end!.x + end!.width - (compared!.x + compared!.width)).toBeCloseTo(12, 0)
+  const end = required(await header.boundingBox(), "The header's box")
+  const compared = required(await header.locator('.pi-viewer-compared').boundingBox(), 'The compared box')
+  expect(end.x + end.width - (compared.x + compared.width)).toBeCloseTo(12, 0)
   const toolbar = page.getByRole('group', {name: 'Projection toolbar'})
   await expect(toolbar.locator('.pi-viewer-shown')).toHaveCount(0)
-  const box = (await toolbar.boundingBox())!
-  const stage = (await page.locator('.ph-single').boundingBox())!
+  const box = required(await toolbar.boundingBox(), "The toolbar's box")
+  const stage = required(await page.locator('.ph-single').boundingBox(), "The stage's box")
   expect(box.x).toBeCloseTo(stage.x, 0)
   expect(box.width).toBeCloseTo(stage.width, 0)
 
@@ -746,10 +781,14 @@ test("a one-revision view says what it shows once, at the header's end, and its 
   await expect(header.locator('.pi-viewer-revision')).toHaveAttribute('title', subject)
 })
 
+/** The shown renderer frame. */
+async function rendererFrame(page: Page) {
+  return required(await (await page.locator('.ph iframe').first().elementHandle()).contentFrame(), 'The renderer frame')
+}
+
 /** The shown renderer frame's zoom, as the graph kit marks its scroller. */
 async function zoom(page: Page) {
-  const frame = await (await page.locator('.ph iframe').first().elementHandle()).contentFrame()
-  return frame!.evaluate(() => document.querySelector('[data-projections-scroll]')?.getAttribute('data-zoom') ?? null)
+  return (await rendererFrame(page)).evaluate(() => document.querySelector('[data-projections-scroll]')?.getAttribute('data-zoom') ?? null)
 }
 
 test('at a canvas width, every mode and toolbar control works', async ({page}) => {
@@ -928,7 +967,12 @@ test('a page that loses its server says so, takes no input, and reconnects when 
   await expect(stopped).toBeVisible({timeout: 30_000})
   await expect(stopped).toContainText('Viewer stopped')
   await expect(page.getByRole('status').filter({hasText: 'Viewer stopped'})).toBeVisible()
-  const inert = () => page.evaluate(() => document.querySelector<HTMLElement>('.pi-viewer-body')!.inert)
+  const inert = () =>
+    page.evaluate(() => {
+      const body = document.querySelector<HTMLElement>('.pi-viewer-body')
+      if (!body) throw new Error('No .pi-viewer-body')
+      return body.inert
+    })
   expect(await inert()).toBe(true)
   // It answers again: the page resumes, and its controls with it.
   await page.unroute('**/view/state**')

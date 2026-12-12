@@ -3,6 +3,7 @@ import type {Json} from '../types.js'
 import {signatureDeclaration, typeText, type TypeText} from './text.js'
 import type {UntypedModule} from './untyped.js'
 import {annotation, unwrap} from './written.js'
+import {textOrder} from './printing.js'
 
 /** api/v0 contract facts without the ones that are false or empty, which mean the same as absent ones. */
 export function facts(values: Record<string, Json | undefined>): Json {
@@ -66,7 +67,7 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
         const kind = primitive(value)
         return {text: type(value), ...(kind ? {primitive: kind} : {})}
       })
-      .toSorted((a, b) => (a.text < b.text ? -1 : a.text > b.text ? 1 : 0))
+      .toSorted((a, b) => textOrder(a.text, b.text))
     return {text: written, union}
   }
   /**
@@ -83,7 +84,7 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
         const kind = primitive(item)
         return {text: type(item), ...(kind ? {primitive: kind} : {})}
       })
-      .toSorted((a, b) => (a.text < b.text ? -1 : a.text > b.text ? 1 : 0))
+      .toSorted((a, b) => textOrder(a.text, b.text))
     return {text: type(value, new Set(), expand), union}
   }
   const textFact = (written: string): Json => ({text: written, union: [{text: written}]})

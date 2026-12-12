@@ -10,6 +10,7 @@ import {onlyOption} from './options.js'
 import {workerIds} from './ids.js'
 import {record} from './shared.js'
 import {failureOf} from './report.js'
+import {compareIds} from './values.js'
 
 /**
  * The examined files. A materialized revision has no ignored files; run on a
@@ -18,9 +19,7 @@ import {failureOf} from './report.js'
  * skipped, since they are never program sources.
  */
 async function files(root: string, prefix = '', result: string[] = []): Promise<string[]> {
-  const entries = (await readdir(path.join(root, prefix), {withFileTypes: true})).toSorted((a, b) =>
-    a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
-  )
+  const entries = (await readdir(path.join(root, prefix), {withFileTypes: true})).toSorted((a, b) => compareIds(a.name, b.name))
   if (prefix && entries.some(entry => entry.name === 'CACHEDIR.TAG' && entry.isFile())) return result
   for (const entry of entries) {
     if (entry.name === '.git' || (entry.name === 'node_modules' && entry.isDirectory())) continue
@@ -54,7 +53,7 @@ async function listed(root: string): Promise<string[]> {
     if (entry && (entry.isFile() || entry.isSymbolicLink())) result.push(name)
   }
   if (result.length > 50_000) throw new Error('Extractor input exceeds 50000 files')
-  return result.toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+  return result.toSorted(compareIds)
 }
 
 /** The oldest Node.js release the helper supports: the oldest Node.js release still maintained upstream. */

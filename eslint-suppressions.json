@@ -67,17 +67,11 @@
   "packages/extractors/typescript-support/src/nestjs/entities.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 3
     }
   },
   "packages/extractors/typescript-support/src/nestjs/identity.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/extractors/typescript-support/src/nestjs/links.ts": {
@@ -146,25 +140,16 @@
   "packages/extractors/typescript-support/src/typescript/api.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/extractors/typescript-support/src/typescript/contracts.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 2
     }
   },
   "packages/extractors/typescript-support/src/typescript/declaration.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 5
     }
   },
   "packages/extractors/typescript-support/src/typescript/entries.ts": {
@@ -180,35 +165,19 @@
       "count": 3
     }
   },
-  "packages/extractors/typescript-support/src/typescript/implicit.ts": {
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
   "packages/extractors/typescript-support/src/typescript/model.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 3
     }
   },
-  "packages/extractors/typescript-support/src/typescript/outputs.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
   "packages/extractors/typescript-support/src/typescript/printing.ts": {
     "constants/no-bare-numbers": {
-      "count": 1
-    },
-    "no-nested-ternary": {
       "count": 1
     }
   },
   "packages/extractors/typescript-support/src/typescript/programs.ts": {
     "constants/no-bare-numbers": {
       "count": 5
-    },
-    "no-nested-ternary": {
-      "count": 2
     }
   },
   "packages/extractors/typescript-support/src/typescript/text.ts": {
@@ -217,29 +186,15 @@
     },
     "constants/no-bare-numbers": {
       "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "packages/extractors/typescript-support/src/typescript/untyped.ts": {
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/extractors/typescript-support/src/typescript/versions.ts": {
     "constants/no-bare-numbers": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 4
     }
   },
   "packages/extractors/typescript-support/src/values.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    },
-    "no-nested-ternary": {
       "count": 1
     }
   },
@@ -249,9 +204,6 @@
     },
     "constants/no-bare-numbers": {
       "count": 9
-    },
-    "no-nested-ternary": {
-      "count": 2
     }
   },
   "packages/extractors/typescript-support/test/collectors-typescript.test.ts": {

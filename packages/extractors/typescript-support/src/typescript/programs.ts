@@ -7,6 +7,7 @@ import {missingModules, type MissingModule} from './missing.js'
 import type {SourceFiles} from './files.js'
 import type {Hosts} from './hosts.js'
 import {ExtractorFailure, type Diagnostic} from '../report.js'
+import {textOrder} from './printing.js'
 
 /** No inputs were found in config file. */
 const NO_INPUTS = 18003
@@ -200,7 +201,7 @@ function placedUnresolved(root: string, items: readonly Unresolved[]): Unresolve
   }
   return items
     .map(item => ({...item, file: item.file && place(item.file)}))
-    .toSorted((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)))
+    .toSorted((a, b) => textOrder(a.file, b.file) || a.line - b.line || textOrder(a.name, b.name))
 }
 
 /** Where an unresolved type is written: `Missing` (src/index.d.ts:3), relative to the repository. */

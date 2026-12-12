@@ -12,10 +12,23 @@ interface Implementation {
   source?: unknown
 }
 
+/** The lifetime each of Nest's scopes declares; any other (`DEFAULT`) is a singleton. */
+const declaredLifetimes = new Map<string, 'transient' | 'scoped'>([
+  ['TRANSIENT', 'transient'],
+  ['REQUEST', 'scoped'],
+])
+
+/** What a registration is: an alias of another token, a factory, a class, or else a value. */
+function registrationKind(wrapper: Wrapper): string {
+  if (wrapper.isAlias) return 'alias'
+  if (wrapper.inject) return 'factory'
+  return wrapper.metatype ? 'class' : 'value'
+}
+
 /** The registration's lifetime, as Nest's scope and whether its dependency tree is static decide it. */
 function lifetimes(wrapper: Wrapper) {
   const scope = SCOPES[wrapper.scope ?? 0] ?? 'DEFAULT'
-  const declared = scope === 'TRANSIENT' ? 'transient' : scope === 'REQUEST' ? 'scoped' : 'singleton'
+  const declared = declaredLifetimes.get(scope) ?? 'singleton'
   // A provider that injects a request-scoped one is itself re-created per request.
   const lifetime = declared === 'singleton' && !wrapper.isDependencyTreeStatic() ? 'scoped' : declared
   return {scope, declared, lifetime}
@@ -97,7 +110,7 @@ export class ArchitectureItems {
       ...(typeof token === 'function' ? this.evidence(token) : {}),
     })
     const {scope, declared, lifetime} = lifetimes(wrapper)
-    const kind = wrapper.isAlias ? 'alias' : wrapper.inject ? 'factory' : wrapper.metatype ? 'class' : 'value'
+    const kind = registrationKind(wrapper)
     const data: Record<string, Json> = {
       lifetime,
       scope,

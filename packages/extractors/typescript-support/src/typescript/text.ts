@@ -18,6 +18,17 @@ const MAX_DEPTH = 24
 export const EXPANSION_BUDGET = 320
 
 /**
+ * The type arguments a type spelled by `named` gives: an alias's own (never those of the type it stands for, `type
+ * Names = Array<string>`), else a generic reference's, else none.
+ */
+function givenArguments(checker: ts.TypeChecker, value: ts.Type, named: ts.Symbol): readonly ts.Type[] {
+  if (named === value.aliasSymbol) return value.aliasTypeArguments ?? []
+  return value.flags & ts.TypeFlags.Object && (value as ts.ObjectType).objectFlags & ts.ObjectFlags.Reference
+    ? checker.getTypeArguments(value as ts.TypeReference)
+    : []
+}
+
+/**
  * Renders types, signatures and members as stable declaration text. A type is spelled by name when it is exported,
  * comes from a declaration file, or is a type alias, interface, class or enum another package declares. One its own
  * package declares without exporting has no public name, so it is expanded, unless that would take more than
@@ -187,7 +198,8 @@ export function typeText(
         const text = type(argument, next)
         // An element written with `?` or `[]` after it groups a function, conditional, union or intersection type.
         const suffixed = flag & (ts.ElementFlags.Optional | ts.ElementFlags.Rest)
-        const element = suffixed && /[|&]/u.test(text) ? `(${text})` : suffixed ? operand(text) : text
+        const asOperand = /[|&]/u.test(text) ? `(${text})` : operand(text)
+        const element = suffixed ? asOperand : text
         return `${flag & (ts.ElementFlags.Rest | ts.ElementFlags.Variadic) ? '...' : ''}${element}${flag & ts.ElementFlags.Optional ? '?' : ''}${flag & ts.ElementFlags.Rest ? '[]' : ''}`
       })
       .join(', ')}]`
@@ -216,12 +228,7 @@ export function typeText(
     // A type spelled by name is still the API's: the files declaring it are judged as the API's own.
     for (const declaration of named.declarations ?? []) namedFiles.add(declaration.getSourceFile().fileName)
     // An alias takes its own arguments, never those of the type it stands for (`type Names = Array<string>`).
-    const given =
-      named === value.aliasSymbol
-        ? (value.aliasTypeArguments ?? [])
-        : value.flags & ts.TypeFlags.Object && (value as ts.ObjectType).objectFlags & ts.ObjectFlags.Reference
-          ? checker.getTypeArguments(value as ts.TypeReference)
-          : []
+    const given = givenArguments(checker, value, named)
     // Arguments equal to their defaults are left out, as the source leaves them out (see `withoutDefaults`).
     const arguments_ = withoutDefaults(checker, given, parametersOf(checker, value, named))
     // A recurring type's arguments that are recurring too (a type that is its own argument) are spelled by name alone.

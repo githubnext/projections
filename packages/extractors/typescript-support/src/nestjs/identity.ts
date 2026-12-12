@@ -53,7 +53,10 @@ export function tokenIdentities(modules: NestModule[], origins: ClassOrigins, ke
     if (typeof token === 'string') return `string:${tokenLabel(token)}`
     return ordinaryId(token)
   }
-  const tokenKind = (token: Token): string => (typeof token === 'function' ? 'class' : typeof token === 'symbol' ? 'symbol' : 'string')
+  const tokenKind = (token: Token): string => {
+    if (typeof token === 'function') return 'class'
+    return typeof token === 'symbol' ? 'symbol' : 'string'
+  }
   return {tokenLabel, tokenId, tokenKind}
 }
 

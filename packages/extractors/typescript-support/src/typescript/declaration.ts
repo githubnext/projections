@@ -3,6 +3,7 @@ import type {Json} from '../types.js'
 import {apiKind, facts, literalValue, type Renderer} from './contracts.js'
 import {declares, privateMember} from './symbols.js'
 import {enumDeclaration} from './enums.js'
+import {textOrder} from './printing.js'
 
 type GenericDeclaration = ts.ClassDeclaration | ts.InterfaceDeclaration | ts.TypeAliasDeclaration
 
@@ -44,7 +45,7 @@ function supertypes(checker: ts.TypeChecker, render: Renderer, declaration: Gene
         )
         .toSorted((a, b) => {
           const [left, right] = [`${a.relation} ${a.type}`, `${b.relation} ${b.type}`]
-          return left < right ? -1 : left > right ? 1 : 0
+          return textOrder(left, right)
         })
     : []
 }
@@ -60,7 +61,7 @@ function describeNamespace(checker: ts.TypeChecker, render: Renderer, symbol: ts
   for (const declaration of symbol.declarations ?? []) render.named().add(declaration.getSourceFile().fileName)
   const members = checker
     .getExportsOfModule(symbol)
-    .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .toSorted((a, b) => textOrder(a.name, b.name))
     .map(member => {
       const resolved = member.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(member) : member
       for (const item of resolved.declarations ?? []) render.named().add(item.getSourceFile().fileName)
@@ -93,6 +94,12 @@ function enumOnly(symbol: ts.Symbol): boolean {
 /** Whether a symbol is a namespace of types alone: not merged with a value, an interface, class or type alias. */
 export function typesOnlyNamespace(symbol: ts.Symbol): boolean {
   return Boolean(symbol.flags & ts.SymbolFlags.NamespaceModule) && !(symbol.flags & (ts.SymbolFlags.Value | ts.SymbolFlags.Type))
+}
+
+/** What a value export is: an enum, a namespace, or else a variable. */
+function valueKindOf(symbol: ts.Symbol): 'enum' | 'namespace' | 'variable' {
+  if (symbol.flags & ts.SymbolFlags.Enum) return 'enum'
+  return symbol.flags & ts.SymbolFlags.Module ? 'namespace' : 'variable'
 }
 
 export function describeExport(
@@ -135,20 +142,20 @@ export function describeExport(
   const supers = supertypes(checker, render, genericDeclaration)
   // A variable whose type is a literal is a constant with that value.
   const value = symbol.flags & ts.SymbolFlags.Variable ? literalValue(declared) : undefined
-  const constantValue = value === undefined ? {} : {value}
-  const contract: Json = structured
-    ? isClass
-      ? facts({...apiKind('class'), abstract: Boolean(abstract), supertypes: supers, native: facts(branding)})
-      : facts({...apiKind('interface'), supertypes: supers})
-    : isType
-      ? {...apiKind('alias'), type: render.fact(declared, symbol)}
-      : calls.length
-        ? {...apiKind('function'), signatures: calls.map(call => render.signatureFact(call))}
-        : {
-            ...apiKind(symbol.flags & ts.SymbolFlags.Enum ? 'enum' : symbol.flags & ts.SymbolFlags.Module ? 'namespace' : 'variable'),
-            type: render.fact(declared, symbol),
-            ...constantValue,
-          }
+  const constantValue: {value?: string} = value === undefined ? {} : {value}
+  // What compatibility compares, by what the export is: a class's or interface's shape, an alias's type, a function's
+  // signatures, or else a value's (an enum's, a namespace's or a variable's) type and constant value.
+  const contractOf = (): Json => {
+    if (structured) {
+      return isClass
+        ? facts({...apiKind('class'), abstract: Boolean(abstract), supertypes: supers, native: facts(branding)})
+        : facts({...apiKind('interface'), supertypes: supers})
+    }
+    if (isType) return {...apiKind('alias'), type: render.fact(declared, symbol)}
+    if (calls.length) return {...apiKind('function'), signatures: calls.map(call => render.signatureFact(call))}
+    return {...apiKind(valueKindOf(symbol)), type: render.fact(declared, symbol), ...constantValue}
+  }
+  const contract = contractOf()
   const surface = structured
     ? `${signature}\n${JSON.stringify(branding)}\n${render.type(declared, new Set(), symbol)}\n${isClass ? render.type(checker.getTypeOfSymbolAtLocation(symbol, declaration), new Set(), symbol) : ''}`
     : signature

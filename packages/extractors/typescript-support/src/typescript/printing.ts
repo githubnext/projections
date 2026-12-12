@@ -2,7 +2,10 @@ import ts from 'typescript'
 import {memberName} from './symbols.js'
 
 /** Text in code-unit order: the order union constituents and object members are written in. */
-export const textOrder = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+export function textOrder(a: string, b: string): number {
+  if (a < b) return -1
+  return a > b ? 1 : 0
+}
 
 /** Nodes in the order of their keys' text; nodes with the same key keep their order. */
 const byKey = <T>(nodes: readonly T[], key: (node: T) => string): T[] =>

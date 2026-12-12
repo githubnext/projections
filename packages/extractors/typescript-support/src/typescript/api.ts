@@ -13,6 +13,7 @@ import {ExtractorFailure, type Diagnostic, type Warned} from '../report.js'
 import {resolve} from './symbols.js'
 import type {Unresolved} from './unresolved.js'
 import {untypedModules} from './untyped.js'
+import {textOrder} from './printing.js'
 
 /**
  * Every symbol an entry point exports, resolved through aliases: these are spelled by name in signatures. So are the
@@ -34,8 +35,7 @@ function exportedSymbols(project: Project, entries: Entry[]): {exported: Set<ts.
   }
   // After the entry points' own exports, which keep their own names. A namespace exported under several names is
   // named by the first in name order, and so are its members, whatever order the entry points export them in.
-  const byName = <T>(items: T[], name: (item: T) => string): T[] =>
-    items.toSorted((a, b) => (name(a) < name(b) ? -1 : name(a) > name(b) ? 1 : 0))
+  const byName = <T>(items: T[], name: (item: T) => string): T[] => items.toSorted((a, b) => textOrder(name(a), name(b)))
   namespaces.splice(0, namespaces.length, ...byName(namespaces, ([, , name]) => name))
   for (let next = namespaces.shift(); next; next = namespaces.shift()) {
     const [checker, namespace, name] = next

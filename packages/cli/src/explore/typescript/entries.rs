@@ -39,12 +39,42 @@ pub(super) fn owns(keys: &[(String, bool)], export: &Export, subpath: &str) -> b
     manifest::patterns::subpath_key(keys.iter().map(|(key, _)| key.as_str()), subpath) == Some(export.subpath.as_str())
 }
 
-/// The keys the manifest excludes with `null` under pattern export `export` (`./types/internal/*` beside `./types/*`),
-/// labelled with its conditions: what `inputs.entrypoints` maps to `null` beside the pattern, as the manifest does.
-pub(super) fn exclusions(keys: &[(String, bool)], export: &Export) -> Vec<String> {
-    keys.iter()
-        .filter(|(key, excluded)| *excluded && manifest::patterns::subpath_key([export.subpath.as_str()], key).is_some())
-        .map(|(key, _)| label(key, &export.conditions))
+/// Whether manifest key `key` takes some subpath that pattern export `pattern` matches, as Node resolves it: a subpath
+/// key the pattern matches, or a pattern sharing a match with it that Node prefers. Two patterns share a match when
+/// one's text before the `*` starts the other's and one's text after it ends the other's; the longer of each, around
+/// any text, is then one, and whichever key Node resolves it through is preferred for every match they share.
+fn masks(pattern: &str, key: &str) -> bool {
+    let Some((key_head, key_tail)) = key.split_once('*') else {
+        return manifest::patterns::subpath_key([pattern], key) == Some(pattern);
+    };
+    let Some((head, tail)) = pattern.split_once('*') else {
+        return false;
+    };
+    let head = [head, key_head]
+        .into_iter()
+        .find(|one| one.starts_with(head) && one.starts_with(key_head));
+    let tail = [tail, key_tail]
+        .into_iter()
+        .find(|one| one.ends_with(tail) && one.ends_with(key_tail));
+    let (Some(head), Some(tail)) = (head, tail) else {
+        return false;
+    };
+    manifest::patterns::subpath_key([pattern, key], &format!("{head}_{tail}")) == Some(key)
+}
+
+/// Of the manifest's `keys`, those a proposal doesn't name itself (a `null`, a data or styles export, a pattern that
+/// matched nothing) that take subpaths a `written` pattern export matches (`./types/internal/*` beside
+/// `./types/*.js`), each labelled with that export's conditions: what `inputs.entrypoints` maps to `null` beside the
+/// pattern, so the extractor doesn't expand it over them. `named` are the subpaths it names beside the patterns.
+pub(super) fn exclusions<'a>(keys: &[(String, bool)], written: &[&'a Export], named: impl Iterator<Item = &'a str>) -> Vec<String> {
+    let named: Vec<&str> = named.chain(written.iter().map(|export| export.subpath.as_str())).collect();
+    written
+        .iter()
+        .flat_map(|export| {
+            keys.iter()
+                .filter(|(key, _)| !named.contains(&key.as_str()) && masks(&export.subpath, key))
+                .map(|(key, _)| label(key, &export.conditions))
+        })
         .collect()
 }
 

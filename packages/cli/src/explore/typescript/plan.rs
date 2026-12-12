@@ -502,9 +502,9 @@ fn planned(
         for (label, file) in labelled(fixed).into_iter().chain(if faithful { compact } else { concrete }) {
             entrypoints.entry(label).or_insert_with(|| json!(file));
         }
-        // A written pattern would reach what the manifest excludes with `null` under it (`./types/internal/*` beside
-        // `./types/*`), so each such exclusion is written too, labelled as the pattern is.
-        for label in written.into_iter().flat_map(|export| entries::exclusions(&keys, export)) {
+        // A written pattern would reach what a key the map doesn't name takes from it (a `null`, a data export), so
+        // each such key is written as a `null` too, labelled as the pattern is.
+        for label in entries::exclusions(&keys, &written, subpaths.iter().map(|(subpath, _)| subpath.as_str())) {
             entrypoints.entry(label).or_insert(Value::Null);
         }
         inputs["entrypoints"] = Value::Object(entrypoints);

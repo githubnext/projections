@@ -461,7 +461,7 @@ test("a comparison's reach table lists each entry point's reach by kind, and wha
       .slice(0, 3)
       .map(column => column.key)
       .toSorted(),
-    ['boundary:blobs:write', 'boundary:payments:write', 'boundary:search-index:write'],
+    ['Blobs', 'Payments', 'Search index'],
   )
   const count = key => table.groups.flatMap(([, entries]) => entries).filter(entry => entry.cells.has(key)).length
   const rest = table.columns.slice(3).map(column => count(column.key))
@@ -473,7 +473,10 @@ test("a comparison's reach table lists each entry point's reach by kind, and wha
   assert.deepEqual(changed, ['route:POST /api/exports', 'tool:list_orders_2'])
   const tool = rows(table, 'tool').find(entry => entry.id === 'tool:list_orders_2')
   assert.equal(tool.change, 'unchanged')
-  assert.equal(tool.cells.get('boundary:payments:write').change, 'added')
+  // It newly writes to Payments, through the relationship that says so.
+  const payments = tool.cells.get('Payments')
+  assert.deepEqual([payments.change, payments.writes], ['added', {after: true}])
+  assert.equal(payments.id, 'reaches:tool:list_orders_2->boundary:payments:write')
   assert.equal(rows(table, 'route').find(entry => entry.id === 'route:POST /api/exports').change, 'added')
   // A new explanation of the same reach (its volatile `via` and `path`) isn't a change.
   assert.ok(!rows(table, 'route').find(entry => entry.id === 'route:GET /api/items').changed)
@@ -487,9 +490,42 @@ test("each pane's reach table is its own revision's, marks kept", async () => {
       .map(entry => entry.id)
   assert.ok(!ids('before').includes('route:POST /api/exports'))
   assert.ok(ids('after').includes('route:POST /api/exports') && ids('diff').includes('route:POST /api/exports'))
-  const tool = side => rows(reachOnSide(table, side), 'tool').find(entry => entry.id === 'tool:list_orders_2')
-  assert.equal(tool('before').cells.has('boundary:payments:write'), false)
-  assert.equal(tool('after').cells.get('boundary:payments:write').change, 'added')
+  // Before draws nothing that arrives, After nothing that leaves.
+  const drawn = side => reachOnSide(table, side).groups.flatMap(([, entries]) => entries)
+  const changes = side => drawn(side).flatMap(entry => [entry.change, ...[...entry.cells.values()].map(cell => cell.change)])
+  assert.ok(!changes('before').includes('added'))
+  assert.ok(!changes('after').includes('removed'))
+})
+
+test("a boundary's data says whether it is written, and a reach that starts to write is modified", async () => {
+  const before = fixture('request-flows-reach-before')
+  // Mail's calls become writes, with no other change to the boundary's ID or label.
+  const written = {
+    ...before,
+    entities: before.entities.map(entity =>
+      entity.id === 'boundary:mail:call' ? {...entity, data: {...entity.data, write: true}} : entity,
+    ),
+  }
+  const table = reachTable(comparisonModel(before, written, await engine.compare(before, written)))
+  const cells = table.groups.flatMap(([, entries]) => entries.map(entry => entry.cells.get('Mail'))).filter(Boolean)
+  assert.ok(cells.length > 0 && cells.every(cell => cell.change === 'modified' && cell.writes.after === true))
+})
+
+test("each revision's reach is read from what it has, relationships or metadata, and they meet at the system", async () => {
+  const before = fixture('request-flows-reach-before')
+  const listed = {...before, relationships: before.relationships.filter(row => row.kind !== 'reaches')}
+  const after = fixture('request-flows-reach-before')
+  const table = reachTable(comparisonModel(listed, after, await engine.compare(listed, after)))
+  // The routes reach the same systems either way, and metadata doesn't say what is written: no change.
+  assert.ok(rows(table, 'route').every(entry => !entry.changed))
+})
+
+test('a route listed as reaching nothing is a row, its cells vacant', () => {
+  const document = fixture('go-request-flows-after')
+  const empty = Object.entries(document.metadata.reaches).find(([, systems]) => systems.length === 0)
+  assert.ok(empty, 'the fixture lists a route that reaches nothing')
+  const row = rows(reachTable(extractionModel(document)), 'route').find(entry => entry.id === empty[0])
+  assert.equal(row.cells.size, 0)
 })
 
 test('a comparison whose Before lists no reach reached nothing then', async () => {

@@ -1,35 +1,42 @@
 // What each entry point reaches: the rows and columns of the architecture's reach view. A request flow says where each
 // entry point's flows leave the module as `reaches` relationships to `boundary` entities (an outside system, called or
-// written); a module without them still lists, in `metadata.reaches`, the systems each route reaches.
-import type {Entity, Extraction, Relationship} from '@githubnext/projections-schemas'
+// written: `data.system`, `data.write`); a module without them still lists, in `metadata.reaches`, the systems each route
+// reaches. Each revision is read from whichever it has, and both meet at the system's name.
+import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {compareIds, type ChangeClassification, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 
-/** The relationship kind that says an entry point's flows reach a boundary, and the boundaries' entity kind. */
-export const reachKind = 'reaches'
-export const boundaryKind = 'boundary'
+import {reachedOn, type Reach, type Side} from './reach-sources.js'
 
-/** One column: an outside system, called or written (a boundary entity), or a system `metadata.reaches` names. */
+export {boundaryKind, reachKind} from './reach-sources.js'
+
+/** One column: an outside system, by the name its boundaries give it (`data.system`) or `metadata.reaches` lists. */
 export interface ReachColumn {
   key: string
   label: string
   change: ChangeClassification
 }
 
-/** One cell: whether the entry point gained, lost or kept that reach, and the relationship that says so, if one does. */
+/**
+ * One cell: whether the entry point gained, lost or kept its reach of the system (modified when it newly writes to it, or
+ * no longer does), whether it writes to it in each revision (unknown for `metadata.reaches`, which doesn't say), and the
+ * relationship that says so, if one does.
+ */
 export interface ReachCell {
   change: ChangeClassification
+  writes: Partial<Record<Side, boolean>>
   id?: string
 }
 
-/** One row: an entry point, and its change in each column it reaches in either revision. */
+/** One row: an entry point, its label in each revision it is in, and its change in each system it reaches in either. */
 export interface ReachRow {
   id: string
   label: string
+  labels: Partial<Record<Side, string>>
   kind: string
   change: ChangeClassification
   cells: ReadonlyMap<string, ReachCell>
-  /** Whether anything in the row changed: the entry point itself, or a column it reaches. */
+  /** Whether anything in the row changed: the entry point itself, or a system it reaches. */
   changed: boolean
 }
 
@@ -39,103 +46,71 @@ export interface ReachTable {
   groups: readonly (readonly [string, readonly ReachRow[]])[]
 }
 
-/** A cell's change, from whether the entry point reaches it before and after: one of the two always does. */
-const presence = (before: boolean, after: boolean): ChangeClassification => {
+/** A row's change as a heading draws it: added, removed, renamed, or unchanged (a modified item stays in place). */
+function headingChange(row: EntityChange<Entity>): ChangeClassification {
+  if (row.status === 'added' || row.status === 'removed') return row.status
+  return row.before && row.after && row.before.label !== row.after.label ? 'renamed' : 'unchanged'
+}
+
+/** Whether what one revision or both have arrived, left or stayed. */
+function presence(before: boolean, after: boolean): ChangeClassification {
   if (before && after) return 'unchanged'
   return after ? 'added' : 'removed'
 }
 
-const shown = <T>(row: EntityChange<T> | undefined): T | undefined => row?.after ?? row?.before
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
-
-/** A row's change as a column or row heading draws it: added, removed, or unchanged (a modified item stays in place). */
-function headingChange(row: EntityChange<unknown> | undefined): ChangeClassification {
-  if (row?.status === 'added' || row?.status === 'removed') return row.status
-  return 'unchanged'
+/** A cell's change: its presence in each revision, then, present in both, whether it newly writes or no longer does. */
+function cellChange(before: Reach | undefined, after: Reach | undefined): ChangeClassification {
+  if (!before) return 'added'
+  if (!after) return 'removed'
+  return before.write !== undefined && after.write !== undefined && before.write !== after.write ? 'modified' : 'unchanged'
 }
 
 /**
- * The reach table, or undefined when the document says nothing of reach. A comparison's cell is added or removed when
- * the entry point gained or lost that reach; a `reaches` relationship's `via` and `path` are its explanation, so a
- * change to them alone isn't one.
+ * The reach table, or undefined when neither revision says anything of reach. One revision is its own baseline; in a
+ * comparison, a revision that says nothing of reach reached nothing. A `reaches` relationship's `via` and `path` are
+ * its explanation, so a change to them alone isn't one.
  */
 export function reachTable(model: ComparisonModel): ReachTable | undefined {
-  return fromRelationships(model) ?? fromMetadata(model)
-}
-
-function fromRelationships(model: ComparisonModel): ReachTable | undefined {
+  const after = reachedOn(model, 'after')
+  const before = model.mode === 'comparison' ? reachedOn(model, 'before') : after
+  if (!after && !before) return undefined
   const entities = new Map(model.entities.map(row => [row.id, row]))
-  const reaches = new Map<string, Map<string, {before: boolean; after: boolean; id: string}>>()
-  for (const row of model.relationships) {
-    for (const side of ['before', 'after'] as const) {
-      const relationship: Relationship | undefined = row[side]
-      if (relationship?.kind !== reachKind) continue
-      const from = model.entityRow[side].get(relationship.from)
-      const to = model.entityRow[side].get(relationship.to)
-      if (from === undefined || to === undefined || shown(entities.get(to))?.kind !== boundaryKind) continue
-      const cells = reaches.get(from) ?? new Map<string, {before: boolean; after: boolean; id: string}>()
-      const cell = cells.get(to) ?? {before: false, after: false, id: row.id}
-      cell[side] = true
-      cells.set(to, cell)
-      reaches.set(from, cells)
+  const rows: ReachRow[] = []
+  const systems = new Map<string, {before: boolean; after: boolean}>()
+  for (const id of new Set([...(before?.keys() ?? []), ...(after?.keys() ?? [])])) {
+    const entry = entities.get(id)
+    const entity = entry?.after ?? entry?.before
+    if (!entry || !entity) continue
+    const was = before?.get(id) ?? new Map<string, Reach>()
+    const now = after?.get(id) ?? new Map<string, Reach>()
+    const cells = new Map<string, ReachCell>()
+    for (const system of new Set([...was.keys(), ...now.keys()])) {
+      const [then, current] = [was.get(system), now.get(system)]
+      const seen = systems.get(system) ?? {before: false, after: false}
+      systems.set(system, {before: seen.before || then !== undefined, after: seen.after || current !== undefined})
+      const writes = {
+        ...(then?.write === undefined ? {} : {before: then.write}),
+        ...(current?.write === undefined ? {} : {after: current.write}),
+      }
+      const relationship = current?.id ?? then?.id
+      cells.set(system, {change: cellChange(then, current), writes, ...(relationship === undefined ? {} : {id: relationship})})
     }
+    const change = headingChange(entry)
+    const labels = {...(entry.before ? {before: entry.before.label} : {}), ...(entry.after ? {after: entry.after.label} : {})}
+    const changed = change !== 'unchanged' || [...cells.values()].some(cell => cell.change !== 'unchanged')
+    // The diff names a renamed entry point by both its labels.
+    const label = change === 'renamed' ? `${labels.after} (was ${labels.before})` : entity.label
+    rows.push({id, label, labels, kind: entity.kind, change, cells, changed})
   }
-  if (!reaches.size) return undefined
-  const columns = [...new Set([...reaches.values()].flatMap(cells => [...cells.keys()]))].flatMap(id => {
-    const entity = shown(entities.get(id))
-    return entity ? [{key: id, label: entity.label, change: headingChange(entities.get(id))}] : []
-  })
-  const rows = [...reaches].flatMap(([id, cells]) => {
-    const entity = shown(entities.get(id))
-    if (!entity) return []
-    const changes = new Map([...cells].map(([column, cell]) => [column, {change: presence(cell.before, cell.after), id: cell.id}]))
-    return [reachRow(id, entity, headingChange(entities.get(id)), changes)]
-  })
+  if (!rows.length) return undefined
+  const columns = [...systems].map(([system, seen]) => ({key: system, label: system, change: presence(seen.before, seen.after)}))
   return table(columns, rows)
 }
 
 /**
- * The systems a module without `reaches` relationships lists for each route, in `metadata.reaches`, by the route's ID
- * in its own revision: a route matched across a rename is one row. A comparison whose Before lists nothing reached
- * nothing then; one revision has only its own.
- */
-function fromMetadata(model: ComparisonModel): ReachTable | undefined {
-  const listed = (extraction: Extraction) => {
-    const metadata: unknown = extraction.metadata
-    return isRecord(metadata) && isRecord(metadata.reaches) ? metadata.reaches : undefined
-  }
-  const after = listed(model.after)
-  const before = model.mode === 'comparison' ? listed(model.before) : after
-  if (!after && !before) return undefined
-  const systems = (listing: Record<string, unknown> | undefined, id: string | undefined) => {
-    const value = id === undefined ? undefined : listing?.[id]
-    return new Set(Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : [])
-  }
-  const rows: ReachRow[] = []
-  const names = new Set<string>()
-  for (const entry of model.entities) {
-    const entity = shown(entry)
-    const was = systems(before, entry.before?.id)
-    const now = systems(after, entry.after?.id)
-    if (!entity || (!was.size && !now.size)) continue
-    const cells = new Map<string, ReachCell>()
-    for (const name of new Set([...was, ...now])) {
-      names.add(name)
-      cells.set(name, {change: presence(was.has(name), now.has(name))})
-    }
-    rows.push(reachRow(entry.id, entity, headingChange(entry), cells))
-  }
-  if (!rows.length) return undefined
-  return table(
-    [...names].map(name => ({key: name, label: name, change: 'unchanged' as const})),
-    rows,
-  )
-}
-
-/**
  * The table as one revision of a comparison draws it (`side`, the SDK's `comparisonSide`): Before without what arrives,
- * After without what leaves, each keeping its marks. The diff draws both.
+ * After without what leaves, each with its own labels and marks. The diff draws both, a renamed entry point by its new
+ * label.
  */
 export function reachOnSide(reach: ReachTable, side: 'diff' | 'before' | 'after'): ReachTable {
   if (side === 'diff') return reach
@@ -143,15 +118,14 @@ export function reachOnSide(reach: ReachTable, side: 'diff' | 'before' | 'after'
   const groups = reach.groups.flatMap(([kind, rows]) => {
     const kept = rows
       .filter(row => row.change !== absent)
-      .map(row => ({...row, cells: new Map([...row.cells].filter(([, cell]) => cell.change !== absent))}))
+      .map(row => ({
+        ...row,
+        label: row.labels[side] ?? row.label,
+        cells: new Map([...row.cells].filter(([, cell]) => cell.change !== absent)),
+      }))
     return kept.length ? [[kind, kept] as const] : []
   })
   return {columns: reach.columns.filter(column => column.change !== absent), groups}
-}
-
-function reachRow(id: string, entity: Entity, change: ChangeClassification, cells: ReadonlyMap<string, ReachCell>): ReachRow {
-  const changed = change !== 'unchanged' || [...cells.values()].some(cell => cell.change !== 'unchanged')
-  return {id, label: entity.label, kind: entity.kind, change, cells, changed}
 }
 
 /**

@@ -11,6 +11,7 @@ import {
   Stack,
   useKindNoun,
   type MatrixAxis,
+  type MatrixCell,
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
 import {countText} from '@githubnext/projections-renderer-kit'
@@ -60,10 +61,11 @@ export function ReachView({
                   rows={{
                     name: words.singular,
                     font: 'code',
-                    values: shown.map(row => ({key: row.id, label: row.label, change: row.change})),
+                    values: shown.map(row => ({key: row.id, id: row.id, label: row.label, change: row.change})),
                   }}
                   columns={columns}
-                  cell={(key, column) => cellOf(shown, key, column)}
+                  cell={(key, column) => cellOf(shown, key, column, side)}
+                  emphasis={props.highlighting}
                   onSelect={onSelect}
                   selectedId={selectedId}
                 />
@@ -86,10 +88,21 @@ export function ReachView({
   )
 }
 
-function cellOf(rows: readonly ReachRow[], key: string, column: string | undefined) {
-  const cell = column === undefined ? undefined : rows.find(row => row.id === key)?.cells.get(column)
-  if (!cell) return null
-  return {change: cell.change, ...(cell.id === undefined ? {} : {id: cell.id})}
+/**
+ * A cell: a mark where the entry point calls the system, the word where it writes to it, as the revision drawn says
+ * (the diff, After's unless it left). `metadata.reaches` doesn't say, so its cells are marks.
+ */
+function cellOf(rows: readonly ReachRow[], key: string, column: string | undefined, side: 'diff' | 'before' | 'after'): MatrixCell | null {
+  const row = rows.find(entry => entry.id === key)
+  const cell = column === undefined ? undefined : row?.cells.get(column)
+  if (!row || !cell || column === undefined) return null
+  const writes = side === 'before' ? cell.writes.before : (cell.writes.after ?? cell.writes.before)
+  return {
+    change: cell.change,
+    title: `${row.label} ${writes === true ? 'writes to' : 'reaches'} ${column}`,
+    ...(writes === true ? {content: <span className="pk-label">writes</span>} : {}),
+    ...(cell.id === undefined ? {} : {id: cell.id}),
+  }
 }
 
 function toggled(set: ReadonlySet<string>, key: string): ReadonlySet<string> {

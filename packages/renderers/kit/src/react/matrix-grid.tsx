@@ -28,6 +28,12 @@ export interface MatrixValue {
    * values headings run across, as `DataTableColumn.headingLines` is of a table's columns.
    */
   headingLines?: number | null
+  /**
+   * The ID of the item the heading names, when it is one (a reach grid's entry point): the heading is marked with it
+   * (`data-entity-id`), so the host's filter and annotations find it, and with the grid's `onSelect` it is a unit the
+   * host can select, as a cell with an `id` is.
+   */
+  id?: string | undefined
 }
 
 /** One axis of a `MatrixGrid`: its name, in words, and its values. */
@@ -77,15 +83,57 @@ const change = (value: ChangeClassification | undefined) => (value !== undefined
 const said = (value: ChangeClassification | undefined): value is Exclude<ChangeClassification, 'unchanged'> =>
   value !== undefined && value !== 'unchanged'
 
-/** A value's heading: its label, marked with its change (a kit change region, its status heard first). */
-function Heading({value, code, lines}: {value: MatrixValue; code: boolean; lines?: number | null}) {
+/**
+ * How a cell or heading that draws an item (`id`) presents it: with `onSelect`, a unit the host selects, a button
+ * where anything can be selected; always marked with its ID, so the host's filter and annotations find it.
+ */
+function unitOf(
+  id: string | undefined,
+  onSelect: ((id: string) => void) | undefined,
+  selectedId: string | null | undefined,
+  selectable: boolean,
+  selectControl: ReturnType<typeof useSelectControl>,
+) {
+  const unit = id !== undefined && onSelect !== undefined ? {id, onSelect} : undefined
+  const button = unit !== undefined && selectable
+  const selected = id !== undefined && id === selectedId
+  const attributes = {
+    ...(unit && selectable ? {type: 'button' as const, onClick: () => unit.onSelect(unit.id)} : {}),
+    ...(unit ? {'data-projections-unit': '', ...selectControl(selected)} : {}),
+    ...(id !== undefined ? {'data-entity-id': id} : {}),
+  }
+  return {element: button ? ('button' as const) : ('span' as const), selected, attributes}
+}
+
+/**
+ * A value's heading: its label, marked with its change (a kit change region, its status heard first); a unit the host
+ * selects when it names an item (`id`), as a cell that draws one is.
+ */
+function Heading({
+  value,
+  code,
+  lines,
+  onSelect,
+  selectedId,
+}: {
+  value: MatrixValue
+  code: boolean
+  lines?: number | null
+  onSelect?: ((id: string) => void) | undefined
+  selectedId?: string | null | undefined
+}) {
   const pane = useHeldPane()
   const shown = paneChange(value.change ?? 'unchanged', pane)
-  const changed = said(shown)
   const status = said(shown) && <span className="sr-only">{statusLabels[shown]}: </span>
   const label = value.label ?? value.key
+  const {element: Value, selected, attributes} = unitOf(value.id, onSelect, selectedId, useSelectable(), useSelectControl())
   return (
-    <span className={changed ? 'pk-matrix-value pk-region' : 'pk-matrix-value'} {...change(shown)} {...memberMark(shown, pane)}>
+    <Value
+      className={['pk-matrix-value', said(shown) && 'pk-region', selected && 'selected'].filter(Boolean).join(' ')}
+      {...attributes}
+      {...change(shown)}
+      {...memberMark(shown, pane)}
+    >
       {lines !== undefined && typeof label === 'string' ? (
         <span className="pk-matrix-heading" {...(code ? identifierAttributes : {})}>
           {status}
@@ -99,7 +147,7 @@ function Heading({value, code, lines}: {value: MatrixValue; code: boolean; lines
           {label}
         </span>
       )}
-    </span>
+    </Value>
   )
 }
 
@@ -192,21 +240,16 @@ export function MatrixGrid({
     }
     const changed = said(found.change)
     const content = shows(found.content)
-    const {id} = found
-    // A cell that draws an item the host can select is a unit and a button; one that can't be selected here is still
-    // the item the host's filter and annotations find.
-    const unit = id !== undefined && onSelect !== undefined
-    const Cell = unit && selectable ? 'button' : 'span'
-    const selected = id !== undefined && id === selectedId
+    // A cell that draws an item the host can select is a unit; one that can't be selected here is still the item the
+    // host's filter and annotations find.
+    const {element: Cell, selected, attributes} = unitOf(found.id, onSelect, selectedId, selectable, selectControl)
     return (
       <td key={column?.key ?? row.key}>
         <Cell
           className={['pk-matrix-cell', changed && 'pk-region', selected && 'selected'].filter(Boolean).join(' ')}
-          {...(Cell === 'button' && id !== undefined ? {type: 'button' as const, onClick: () => onSelect?.(id)} : {})}
-          {...(unit ? {'data-projections-unit': '', ...selectControl(selected)} : {})}
+          {...attributes}
           data-marked={content ? undefined : ''}
           title={found.title}
-          {...(id !== undefined ? {'data-entity-id': id} : {})}
           {...change(found.change)}
           {...memberMark(found.change, pane)}
         >
@@ -245,6 +288,8 @@ export function MatrixGrid({
                   value={value}
                   code={codeAxis(line ? rows : columns)}
                   lines={value.headingLines === undefined ? headingLines : value.headingLines}
+                  onSelect={onSelect}
+                  selectedId={selectedId}
                 />
               </th>
             ))}
@@ -264,7 +309,7 @@ export function MatrixGrid({
             rows.values.map(row => (
               <tr key={row.key}>
                 <th scope="row">
-                  <Heading value={row} code={codeAxis(rows)} />
+                  <Heading value={row} code={codeAxis(rows)} onSelect={onSelect} selectedId={selectedId} />
                 </th>
                 {columns ? columns.values.map(column => body(row, column)) : body(row, undefined)}
               </tr>

@@ -431,6 +431,11 @@ test("the reach view lists what each entry point reaches, a comparison's changed
   await expect(grids).toHaveCount(2)
   await expect(frame.locator('table.pk-matrix-grid tbody tr')).toHaveCount(2)
   await expect(frame.locator('table.pk-matrix-grid [data-change="added"]')).not.toHaveCount(0)
+  // An entry point's heading is the entry point: the host finds it, and selecting it reports it.
+  const heading = frame.locator('th [data-entity-id="tool:list_orders_2"]')
+  await expect(heading).toHaveCount(1)
+  await heading.click()
+  await expect.poll(async () => (await renderer.state()).selection).toBe('tool:list_orders_2')
   const unchanged = frame.getByRole('button', {name: '23 unchanged tools'})
   await expect(unchanged).toHaveCount(1)
   await unchanged.click()

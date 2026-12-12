@@ -4488,17 +4488,6 @@ shortestStretch: 0.5
 Shortest stretch a route draws, in drawing units: a shorter stub, run or span (the slivers floating-point joins
 leave) has no direction to read, so it is absorbed into its neighbour.
 
-### `shownStatusParts`
-
-```ts
-shownStatusParts(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }, emphasis: number, reserve: boolean): { drawn: boolean; parts: Array<StatusPart> }
-```
-
-The status parts a status draws at `emphasis`, and whether it draws them: all of them while it does; while it doesn't,
-with `reserve`, those of a status that may wrap (more than one part, or one beside the volatile marker), laid out
-unseen with the marker, so it keeps its height as it fades (a lone part fits the line its holder keeps anyway); else
-none.
-
 ### `showsNoChanges`
 
 ```ts
@@ -6015,7 +6004,7 @@ gets the same by giving it the class `pk-stage`.
 ### `DataTable`
 
 ```ts
-DataTable<T>({ label, columns, rows, comparing, diff, progress, rowProgress, emphasis, tone, selectedId, onSelect, sort, changesFirst, onSortChange, locale, frozen, headingLines, scope, noun, group }: DataTableProps<T>): Element
+DataTable<T>({ label, columns, rows, comparing, diff, progress, rowProgress, emphasis, tone, selectedId, onSelect, sort, changesFirst, onSortChange, locale, frozen, scope, noun, group }: DataTableProps<T>): Element
 ```
 
 A data table: a row per item and a column per property, the first column frozen when it scrolls sideways, every
@@ -6041,7 +6030,6 @@ One column of a `DataTable`: its heading, what its cells show and how it sorts.
 | `changed` | `changed?: (before: T, after: T) => boolean` | Whether the cell changed between a row's two versions: drawn as a value change (was, now) in the diff and tinted in the progress modes. By default, whether `value` differs. |
 | `firstDirection` | `firstDirection?: SortDirection` | The direction a first click on the heading sorts in; `ascending` by default. |
 | `font` | `font?: "code" \| "text" \| ((item: T) => "code" \| "text")` | `code` for identifiers and other symbols (names, paths, versions), in the monospace font; `text` (default) for words. A function chooses it per row, for a column whose rows hold code in some and words in others. |
-| `headingLines` | `headingLines?: null \| number` | This column's heading's most lines, over the table's (`DataTableProps.headingLines`); `null` for no limit. |
 | `id` | `id: string` | Stable ID: letters, digits, `_`, `.` and `-`, at most 48 characters. It names the column in the sort control. |
 | `label` | `label: string` | The column's heading, in words. |
 | `render` | `render?: (item: T) => ReactNode` | A cell's content for one version of a row; the formatted `value` by default. |
@@ -6067,7 +6055,6 @@ Props of `DataTable`.
 | `emphasis` | `emphasis?: (row: TableRow<T>) => number` | A row's change emphasis (`RendererProps.emphasis`): 0 at both endpoints and before its step. |
 | `frozen` | `frozen?: boolean` | Keep the first column in view when the table scrolls sideways; on by default. |
 | `group` | `group?: (row: TableRow<T>) => undefined \| { key: string; label: ReactNode }` | The group a row belongs to (the grant a clause is part of): its `key`, and the `label` its heading row says once, across the table, above its rows, so the rows don't repeat it in a column. Groups keep the order of their first rows in `rows`; a sort orders the rows within each group, and the Changes scope folds each group's rows it doesn't show on their own. A group's heading stays neutral: what changed in it is marked on its rows. Rows of no group (`undefined`) come first, under no heading. |
-| `headingLines` | `headingLines?: null \| number` | The most lines a heading wraps onto before it ends in an ellipsis, its whole text its tooltip and, as ever, its accessible name: three by default (`tableHeadingLines`); `null` for no limit, every heading whole however many lines it takes. A column's own `headingLines` overrides it. |
 | `label` | `label: string` | The table's accessible name, such as what its rows are. |
 | `locale` | `locale?: string` | BCP 47 locale for numbers and comparing strings (`RendererProps.locale`). |
 | `noun` | `noun?: string` | The rows' plural noun, for a fold's words ("12 unchanged languages"); `rows` by default. |
@@ -6493,7 +6480,7 @@ Props of `Group`: only `title` and `children` are required.
 | `id` | `id?: string` | The selection ID of the item the group presents: the group becomes a ring unit and its title selects it. |
 | `level` | `level?: 2 \| 3 \| 4` | The title's heading level; 2 by default. |
 | `mark` | `mark?: ChangeClassification \| { renamed?: boolean \| undefined; status: ChangeStatus }` | In diff mode: the change the group marks (`changeMark`); a removed group's title is struck through and muted. |
-| `meta` | `meta?: ReactNode` | Secondary text after the title, muted: a qualifier such as a source or a kind. Text wraps between its words beside the title where the band is too narrow for it on one line (the wrap-before-truncating rule), never cut short. |
+| `meta` | `meta?: ReactNode` | Secondary text after the title, muted: a qualifier such as a source or a kind. |
 | `onSelect` | `onSelect?: (id: string) => void` | Selects the item (the renderer's `onSelect`), when its title is activated. |
 | `padded` | `padded?: boolean` | Inset the body as one block by the kit's standard inset, the header band's own, so prose, chips or a list line up with the title. |
 | `selected` | `selected?: boolean` | Whether the item is the host's selection: its title is pressed. |
@@ -6578,32 +6565,6 @@ KitRenderer({ component: Renderer, options }: { component: ComponentType<Rendere
 
 Connects a kit renderer component to its host through the renderer frame protocol.
 
-### `LineLimitedText`
-
-```ts
-LineLimitedText({ text, lines, className, label, children }: LineLimitedTextProps): Element
-```
-
-Words whole however many lines they take up to `lines` (a label with `label`, centred on its capitals); past them, cut to that many lines ending in an ellipsis (`pk-line-limit`, text.css), its whole text its tooltip.
-The words stay whole in the document either way, so its accessible name is always all of them. With `null`, always
-whole. Measured as it lays out and again whenever its box resizes, so it is cut only while it doesn't fit.
-
-### `LineLimitedTextProps`
-
-```ts
-interface LineLimitedTextProps
-```
-
-Props of `LineLimitedText`.
-
-| Member | Signature | Description |
-|---|---|---|
-| `children` | `children?: ReactNode` | What draws the words, when not `text` as it is: data text that breaks only where the kit's line-break rule breaks it (`BreakableText`), say. It draws `text`, which stays the tooltip and what is measured. |
-| `className` | `className?: string` | Classes for the text, whole or cut. |
-| `label` | `label?: boolean` | Whether the words are a label while whole (the kit's `pk-label`, centred on their capitals with whole line heights); cut, their lines are whole pixels tall instead (`pk-line-limit`), as tall as the label's. |
-| `lines` | `lines: null \| number` | The most lines they wrap onto before they end in an ellipsis; `null` for no limit. At least 1. |
-| `text` | `text: string` | The words, whole in the tooltip once they are cut. |
-
 ### `ListChangeMark`
 
 ```ts
@@ -6673,7 +6634,7 @@ its value or any of its cells is, and a column when its value is.
 ### `MatrixGrid`
 
 ```ts
-MatrixGrid({ label, rows, columns, cell, caption, vacant, present, across, emphasis, onSelect, selectedId, headingLines }: { across?: boolean; caption?: ReactNode; cell: (row: string, column: string | undefined) => MatrixCell | null; columns?: MatrixAxis; emphasis?: number; headingLines?: null | number; label: string; onSelect?: ((id: string) => void) | undefined; present?: string; rows: MatrixAxis; selectedId?: null | string | undefined; vacant?: string }): Element
+MatrixGrid({ label, rows, columns, cell, caption, vacant, present, across, emphasis, onSelect, selectedId }: { across?: boolean; caption?: ReactNode; cell: (row: string, column: string | undefined) => MatrixCell | null; columns?: MatrixAxis; emphasis?: number; label: string; onSelect?: ((id: string) => void) | undefined; present?: string; rows: MatrixAxis; selectedId?: null | string | undefined; vacant?: string }): Element
 ```
 
 A grid over two axes, as a table: the axes' names in its corner (`os × compiler`), each axis's values once along its
@@ -6684,7 +6645,7 @@ through when it leaves, fading with `emphasis` (or the item's around it); a held
 (`paneShows`), struck through nowhere. A cell that draws an item of its own carries its `id`, and with `onSelect`
 is a unit the host selects (`selectedId`). Leave out `columns` for a single list of cells along `rows`: down the
 side, or with `across`, in one row under the values. `caption` names the grid when several stand together (one per
-further dimension). Headings across the top wrap onto at most `headingLines` lines.
+further dimension).
 
 ### `MatrixValue`
 
@@ -6697,7 +6658,7 @@ One value along a `MatrixGrid` axis.
 | Member | Signature | Description |
 |---|---|---|
 | `change` | `change?: ChangeClassification \| undefined` | The value's own change: it arrives or leaves along with its row or column. |
-| `headingLines` | `headingLines?: null \| number` | A column's heading's most lines, over the grid's (`MatrixGrid`'s `headingLines`); `null` for no limit. Read of the values headings run across, as `DataTableColumn.headingLines` is of a table's columns. |
+| `id` | `id?: string \| undefined` | The ID of the item the heading names, when it is one (a reach grid's entry point): the heading is marked with it (`data-entity-id`), so the host's filter and annotations find it, and with the grid's `onSelect` it is a unit the host can select, as a cell with an `id` is. |
 | `key` | `key: string` | Stable key: unique along its axis. |
 | `label` | `label?: ReactNode` | What the heading says; the key when left out. |
 
@@ -6723,7 +6684,7 @@ How `mountRenderer` connects a renderer component to its host.
 | `nounsOf` | `nounsOf?: SummaryNounsOf` | The renderer's words for the summary bar computed from the document (`SummaryNounsOf`), in place of `nouns` once the document is read. The shell computes them from the whole model whether the renderer's picture or `NoChanges` is drawn, so the summary's words don't depend on either; `declareNouns` still replaces them from the picture. |
 | `scope` | `scope?: { context?: (all: ComparisonModel, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts } \| { layout: "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner when nothing else shown relates to it (the one entity every relationship into it comes from, whatever relationships leave it: a changed event's publisher; and whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to, and keeps the connection rule (`connectingContext`): a card it draws keeps a line whenever All draws one, through its unchanged neighbours, one step out (an endpoint whose style changed keeps `IRepository → CatalogItem`). With `groups`, a canvas that draws group cards (the graph canvas) gets the neighbours nothing else needs as one card per card, direction and relationship kind (`NeighbourGroup`: `3 unchanged packages`), which `scope.expand` opens; without it, every neighbour is drawn. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. The kit tells the host what it adds (`RendererClient.scope`), so the host doesn't count it among what the Changes scope hides. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
 | `steps` | `steps?: "manual" \| "schedule"` | `schedule` (default) reports the end of each scheduled step to the host; `manual` leaves it to the component through `reportSteps`. |
-| `subjectNoun` | `subjectNoun?: string` | What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that doesn't have it (`AbsentDomain`): "Workflow not added yet". Without it, "Not added yet". The Changes scope of a comparison without changes (`NoChanges`) doesn't read it: it says what the definition declares (`presentation.noun`, else its title), as the host and the CLI do. |
+| `subjectNoun` | `subjectNoun?: string` | What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that doesn't have it (`AbsentDomain`): "Workflow not added yet", and of the Changes scope of a comparison without changes (`NoChanges`): "No workflow changes". Without it, "Not added yet" and "No changes". |
 | `uncheckedSurfaces` | `uncheckedSurfaces?: Readonly<Record<string, string>>` | The renderer's reviewed exceptions to the `unchecked-surfaces` check, in one place: each CSS selector names something it draws outside the kit's marked primitives (a line, band or status of its own) and maps to why. The check reports what they match as exempt, with the reason, rather than failing. Prefer the kit's primitives. |
 
 ### `mountRenderer`
@@ -6751,13 +6712,13 @@ width on the same line, never wrapping below or clipping at the edge.
 ### `NoChanges`
 
 ```ts
-NoChanges({ projection }: { projection: NoChangesSubject }): Element
+NoChanges({ noun }: { noun?: string | undefined }): Element
 ```
 
 What a kit renderer draws in the Changes scope of a comparison without changes (`showsNoChanges`), in place of its
-picture: the SDK's `noChangesWords` for `projection` (`init.projection`), which the host's summary and the CLI say
-too. With the definition's noun (`presentation.noun`): "No workflow changes"; without it, its title: "No changes
-tracked by “CI”". It is neutral, as nothing changed; the host's All scope still draws every item.
+picture. `noun` is what the projection describes (`MountOptions.subjectNoun`, for example `schema`): "No schema
+changes", "Both revisions present the same schema." Without a noun: "No changes", "Both revisions present the same
+items." It is neutral, as nothing changed; the host's All scope still draws every item.
 
 ### `Notice`
 
@@ -7569,18 +7530,14 @@ only the other pill. `font="code"` marks the values as code (a type, a
 version, a path, an expression), in the monospace font; the UI font is the
 default, for values in words. `variant="text"` draws the same change as
 text, with no pills: the old value struck through in the removed hue, an
-arrow, then the new one in the added hue (on one line where it fits, wrapping between its words where it doesn't); use it in
+arrow, then the new one in the added hue (always on one line); use it in
 key-value lists and running text, where pills would be loud. A held pane shows only its side's value, in its
 change's hue (modified when both sides have one), struck through nowhere. A text value wraps only between its words
 (`BreakableText`).
 
-It is the kit's one way to show a changed attribute. Its values show whole, wrapping between their words onto as many
-lines as they take, as an unchanged field's value does (the wrap-before-truncating rule), except where they first
-differ inside a word longer than `valueChangeLimit`, which a narrow line would cut before the difference: those show
-from just before it (`wholeChange`). Given a `limit`, a string
-longer than `limit` characters is cut at a word or identifier boundary with an ellipsis (`cutAtBreak`), from the word
-where two long values first differ when what they share would hide it (`cutChange`), whole in its tooltip and in the
-host's details: for a dense row held to its line (`densityCut`), not for text with room to wrap. Two lists of
+It is the kit's one way to show a changed attribute. A string longer than `limit` characters is cut at a word or
+identifier boundary with an ellipsis (`cutAtBreak`), from the word where two long values first differ when what they
+share would hide it (`cutChange`), whole in its tooltip and in the host's details. Two lists of
 strings, numbers or booleans show the members the list gained and lost (`listMembers`), each by name, rather than
 the two lists whole; a list whose members only moved shows whole. In diff mode it marks what it draws as a changed
 value (`data-projections-changed-value`), which the `changes-shown` check looks for.
@@ -7591,8 +7548,7 @@ value (`data-projections-changed-value`), which the `changes-shown` check looks 
 valueChangeLimit: 48
 ```
 
-Most characters an SVG changed value shows by default on its one line (`SvgValueChange` `limit`); longer ones end in
-an ellipsis. `ValueChange` shows its values whole by default, wrapped; pass this as its `limit` to cut a dense row.
+Most characters a changed value shows by default (`ValueChange` `limit`); longer ones end in an ellipsis.
 
 ### `ValueItem`
 

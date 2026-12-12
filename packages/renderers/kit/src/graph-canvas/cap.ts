@@ -27,14 +27,21 @@ export interface GraphCap {
  *
  * Opened on one item (`around`, an entity's ID or a relationship's, whose ends it opens on), the rows are chosen by how
  * near they are to it instead, whatever the graph's size: the item, then what it connects to, then what those connect
- * to, each ring's changes and hubs first, up to `limit`, and nothing it doesn't reach. A layout of the item's
+ * to, each ring's changes and hubs first, up to `focusedLimit`, and nothing it doesn't reach. A layout of the item's
  * neighbourhood draws it among what it connects to, where a layout of the whole graph (or its hubs) puts it wherever
  * the whole graph's layers place it, far from most of its neighbours. An item nothing presented names is ignored.
  */
-export function graphCap(model: ComparisonModel, limit: number, visibleIds?: ReadonlySet<string>, around?: string): GraphCap {
+export function graphCap(
+  model: ComparisonModel,
+  limit: number,
+  visibleIds?: ReadonlySet<string>,
+  around?: string,
+  focusedLimit = limit,
+): GraphCap {
   const rows = model.entities.filter(row => !visibleIds || visibleIds.has(row.id))
   const presented = new Set(rows.map(row => row.id))
   const seeds = around === undefined ? [] : aroundRows(model, around, presented)
+  const budget = seeds.length ? focusedLimit : limit
   if (rows.length <= limit && !seeds.length) {
     return {include: presented, total: rows.length, leftOut: 0, changesLeftOut: 0, relationshipsLeftOut: 0}
   }
@@ -72,7 +79,7 @@ export function graphCap(model: ComparisonModel, limit: number, visibleIds?: Rea
     .toSorted((a, b) => near(a) - near(b) || Number(changed.has(b)) - Number(changed.has(a)) || degree(b) - degree(a) || compareIds(a, b))
   const include = new Set<string>()
   for (const id of ranked) {
-    if (include.size >= limit) break
+    if (include.size >= budget) break
     // A row comes with every boundary that holds it, in either revision, when they all fit.
     const chain = new Set<string>()
     const pending = [id]
@@ -81,7 +88,7 @@ export function graphCap(model: ComparisonModel, limit: number, visibleIds?: Rea
       chain.add(at)
       pending.push(...(parents.get(at) ?? []))
     }
-    if (include.size + chain.size <= limit) for (const member of chain) include.add(member)
+    if (include.size + chain.size <= budget) for (const member of chain) include.add(member)
   }
   return {
     include,

@@ -94,10 +94,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   // Past the limit, the changes and the most connected entities are laid out, with the relationships among them; opened
   // on one item, the item and those nearest it.
   const around = props.focusRequest?.id
-  const cap = useMemo(
-    () => (around === undefined ? graphCap(model, graphEntityLimit, visibleIds) : graphCap(model, focusedEntityLimit, visibleIds, around)),
-    [model, visibleIds, around],
-  )
+  const cap = useMemo(() => graphCap(model, graphEntityLimit, visibleIds, around, focusedEntityLimit), [model, visibleIds, around])
   const {include} = cap
   // Shared prerequisites join and split at one point in a pipeline's own layout (its jobs, and the trigger that starts
   // them); comparisons draw every link.

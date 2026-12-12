@@ -1309,6 +1309,8 @@ test('a graph opened on one item lays out the item and those nearest it, whateve
   assert.ok(graphCap(model, 3, undefined, 'a00->a01').include.has('a00'))
   // An item the view doesn't present is ignored: the graph lays out as it would unopened.
   assert.deepEqual(graphCap(model, 500, undefined, 'missing').include.size, 32)
+  assert.deepEqual(graphCap(model, 500, undefined, 'missing', 5), graphCap(model, 500))
+  assert.deepEqual(graphCap(model, 500, undefined, 'a10', 5), cap)
 })
 
 test('a view opened on one item draws the cards wholly in it and only the relationships whose two ends it draws', () => {

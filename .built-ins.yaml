@@ -1,0 +1,69 @@
+# Decomposable built-ins (docs/design/decomposable-built-ins.md), checked by tools/scripts/check-built-ins.mjs (npm run
+# check:built-ins, part of tools check --fast).
+#
+# decomposed: each built-in that is a thin composition of public, typed utilities, with its parts: library (the public
+# API it composes: Go package directories, Rust crate directories or exports of @githubnext/projections-sdk), entry (its
+# own code, which uses only that API), runtime (Rust crates that only run the library's program, never extraction
+# semantics), composition (the default composition an extension builds on) and conformance (a test that composes a
+# convention of its own on top). Paths are relative to the repository root.
+#
+# pending: the built-ins not decomposed yet. It only shrinks: remove a built-in once it is declared above, and never add
+# one; a new built-in is decomposable from the start.
+decomposed: {}
+pending:
+  - extractors/aspire-app-model
+  - extractors/azure-what-if
+  - extractors/bundler-dependencies
+  - extractors/cargo-dependencies
+  - extractors/code-statistics
+  - extractors/command-output
+  - extractors/composer-dependencies
+  - extractors/django-migrations
+  - extractors/django-schema
+  - extractors/dotnet-di
+  - extractors/dotnet-public-api
+  - extractors/ecto-schema
+  - extractors/efcore-schema
+  - extractors/effect-di
+  - extractors/github-actions-jobs
+  - extractors/github-agentic-workflows
+  - extractors/go-dependencies
+  - extractors/go-orm-schema
+  - extractors/go-public-api
+  - extractors/go-request-flows
+  - extractors/jpa-schema
+  - extractors/mix-dependencies
+  - extractors/nestjs-di
+  - extractors/nuget-dependencies
+  - extractors/openapi-spec
+  - extractors/openrewrite-data-tables
+  - extractors/phoenix-routes
+  - extractors/prisma-schema
+  - extractors/python-dependencies
+  - extractors/python-public-api
+  - extractors/rails-routes
+  - extractors/rails-schema
+  - extractors/renderer-scenarios
+  - extractors/repository-map
+  - extractors/rust-public-api
+  - extractors/scip-file-references
+  - extractors/spring-di
+  - extractors/swift-package-dependencies
+  - extractors/swift-public-api
+  - extractors/terraform-infrastructure
+  - extractors/terraform-modules
+  - extractors/tetragon-policies
+  - extractors/typescript-public-api
+  - extractors/workspace-dependencies
+  - extractors/xcode-modules
+  - renderers/agentic-workflows
+  - renderers/api
+  - renderers/code-statistics
+  - renderers/database
+  - renderers/dependency-injection
+  - renderers/file-packing
+  - renderers/gallery
+  - renderers/github-actions
+  - renderers/graph
+  - renderers/runtime-policy
+  - renderers/text-diff

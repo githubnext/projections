@@ -49,6 +49,41 @@ export const SilentFailuresSchema = Closed({
   ),
 })
 
+/** A built-in, as `.built-ins.yaml` names it: `extractors/<id>` or `renderers/<id>`. */
+const BuiltIn = Type.String({pattern: '^(extractors|renderers)/[a-z0-9]+(-[a-z0-9]+)*$', description: 'A built-in extractor or renderer.'})
+
+/** A Go package or Rust crate directory, or an export of @githubnext/projections-sdk. */
+const LibraryPath = Type.String({
+  minLength: 1,
+  pattern: '^[^/\\\\][^\\\\]*$',
+  description: 'A repository-relative path, or an @githubnext/projections-sdk export.',
+})
+
+const OneOrMore = <T extends ReturnType<typeof Type.String>>(item: T) =>
+  Type.Union([item, Type.Array(item, {minItems: 1, uniqueItems: true})])
+
+/**
+ * `.built-ins.yaml`: each decomposed built-in's parts, and the built-ins not decomposed yet, a list that only shrinks
+ * (tools/scripts/check-built-ins.mjs, docs/design/decomposable-built-ins.md).
+ */
+export const BuiltInsSchema = Closed({
+  decomposed: Dictionary(
+    Closed({
+      library: OneOrMore(LibraryPath),
+      entry: OneOrMore(RepositoryPath),
+      runtime: Type.Optional(OneOrMore(RepositoryPath)),
+      composition: Type.String({
+        minLength: 1,
+        pattern: '\\S',
+        description: "The built-in's default composition, as the conformance test names it.",
+      }),
+      conformance: RepositoryPath,
+    }),
+    {propertyNames: {pattern: '^(extractors|renderers)/[a-z0-9]+(-[a-z0-9]+)*$'}},
+  ),
+  pending: Type.Array(BuiltIn, {uniqueItems: true}),
+})
+
 /** `packages/cli/clippy.toml`: the methods Clippy refuses in the CLI crate (`disallowed_methods`). */
 export const ClippySchema = Closed({
   'disallowed-methods': Type.Array(

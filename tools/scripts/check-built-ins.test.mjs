@@ -1,0 +1,378 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  check,
+  codeLines,
+  entryLineCeiling,
+  extractorBuiltIns,
+  goDeclarations,
+  goImports,
+  goRefers,
+  rendererBuiltIns,
+  rustModules,
+  rustCode,
+  rustPathDependencies,
+  scriptImports,
+  sdkSpecifiers,
+} from './check-built-ins.mjs'
+
+/** An in-memory repository of `files` (path to text). */
+function repository(files) {
+  return {
+    read: path => files[path],
+    list: directory => {
+      const names = Object.keys(files)
+        .filter(path => path.startsWith(`${directory}/`) && !path.slice(directory.length + 1).includes('/'))
+        .map(path => path.slice(directory.length + 1))
+      return names.length ? names : undefined
+    },
+  }
+}
+
+const context = {sdkExports: {'./kit': {}, './extractor': {}}, sdkBundled: new Set(['@githubnext/projections-renderer-kit'])}
+
+/** A decomposed Go built-in: a Rust runner, a library package in the Go SDK, a one-line program and an extension test. */
+const goFiles = {
+  'packages/extractors/sdk-go/go.mod': 'module github.com/githubnext/projections/packages/extractors/sdk-go\n\ngo 1.24.0\n',
+  'packages/extractors/sdk-go/flows/flows.go':
+    'package flows\n\n// Default is the composition.\nfunc Default() []Pass { return nil }\n\ntype (\n\tPass func() error\n\tother int\n)\n',
+  'packages/extractors/sdk-go/flows/extend_test.go':
+    'package flows_test\n\nimport (\n\t"testing"\n\n\t"github.com/githubnext/projections/packages/extractors/sdk-go/flows"\n)\n\nfunc TestExtend(t *testing.T) { _ = append(flows.Default(), nil) }\n',
+  'packages/extractors/sdk-go/cmd/flows/main.go':
+    'package main\n\nimport (\n\t"os"\n\n\t"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"\n\t"github.com/githubnext/projections/packages/extractors/sdk-go/flows"\n)\n\nfunc main() { extractor.Run(os.Stdin, flows.Default()) }\n',
+  'packages/extractors/flows/Cargo.toml':
+    '[package]\nname = "projections-extractor-flows"\n\n[dependencies]\nanyhow = "1"\nprojections-extractor-go-support = { path = "../go-support" }\nprojections-extractor-sdk = { path = "../sdk" }\n\n[dev-dependencies]\nprojections-extractor-testing = { path = "../testing" }\n',
+  'packages/extractors/flows/src/lib.rs': '//! Flows.\npub fn collect() {}\n\n#[cfg(test)]\nmod tests;\n',
+  'packages/extractors/flows/README.md': '# Flows\n\n## Extending\n\nCompose flows.Default.\n',
+}
+const goDeclaration = {
+  library: 'packages/extractors/sdk-go/flows',
+  entry: ['packages/extractors/flows/src/lib.rs', 'packages/extractors/sdk-go/cmd/flows/main.go'],
+  runtime: 'packages/extractors/go-support',
+  composition: 'flows.Default',
+  conformance: 'packages/extractors/sdk-go/flows/extend_test.go',
+}
+
+const run = (files, registry, options = {}) =>
+  check({builtIns: ['extractors/flows', 'renderers/graph'], registry, repo: repository(files), context, ...options})
+
+test('the built-ins are the catalog’s extractors and the renderers the Inspector bundles', () => {
+  const catalog =
+    'register! {\n    projections_extractor_go_request_flows => GO_TIMEOUT,\n    projections_extractor_rails_routes => 1,\n}\n'
+  assert.deepEqual(extractorBuiltIns(catalog), ['extractors/go-request-flows', 'extractors/rails-routes'])
+  const inspector = {
+    dependencies: {
+      '@githubnext/projections-renderer-sdk': '0',
+      '@githubnext/projections-renderer-testing': '0',
+      '@githubnext/projections-renderer-graph': '0',
+      '@githubnext/projections-engine': '0',
+    },
+  }
+  assert.deepEqual(rendererBuiltIns(inspector), ['renderers/graph'])
+})
+
+test('a decomposed Go built-in passes every check', () => {
+  assert.deepEqual(run(goFiles, {decomposed: {'extractors/flows': goDeclaration}, pending: ['renderers/graph']}), [])
+})
+
+test('every built-in is decomposed or pending, never both, and pending names only built-ins', () => {
+  assert.deepEqual(run(goFiles, {decomposed: {}, pending: ['renderers/graph', 'renderers/gone']}), [
+    '.built-ins.yaml: extractors/flows is a built-in without a decomposition; declare its library, entry, composition and conformance test under decomposed (docs/design/decomposable-built-ins.md)',
+    '.built-ins.yaml: renderers/gone is not a built-in; remove it from pending',
+  ])
+  assert.deepEqual(run(goFiles, {decomposed: {'extractors/flows': goDeclaration}, pending: ['extractors/flows', 'renderers/graph']}), [
+    '.built-ins.yaml: extractors/flows is decomposed: remove it from pending',
+  ])
+})
+
+test('pending only shrinks: an entry missing from the base list, or a built-in new since the base, is an addition', () => {
+  const registry = {decomposed: {}, pending: ['extractors/flows', 'renderers/graph']}
+  assert.deepEqual(run(goFiles, registry, {basePending: ['extractors/flows', 'renderers/graph', 'renderers/old']}), [])
+  assert.match(
+    run(goFiles, registry, {basePending: ['renderers/graph']})[0],
+    /extractors\/flows was added to pending; the list only shrinks/u,
+  )
+  // Before the list existed, only built-ins already in the base revision may be pending.
+  const existed = name => name === 'renderers/graph'
+  assert.match(run(goFiles, registry, {existedInBase: existed})[0], /extractors\/flows was added to pending/u)
+  assert.deepEqual(run(goFiles, registry, {existedInBase: () => true}), [])
+})
+
+test('a Go library is a public, importable package with exported names', () => {
+  const declared = library => ({decomposed: {'extractors/flows': {...goDeclaration, library}}, pending: ['renderers/graph']})
+  const files = {
+    ...goFiles,
+    'packages/extractors/sdk-go/internal/core/core.go': 'package core\n\nfunc Core() {}\n',
+    'packages/extractors/go-support/helper/go.mod': 'module github.com/githubnext/projections/collectors/go\n',
+    'packages/extractors/go-support/helper/flows/flows.go': 'package flows\n\nfunc private() {}\n',
+  }
+  const problems = run(files, declared(['packages/extractors/sdk-go/internal/core', 'packages/extractors/go-support/helper/flows']))
+  assert.ok(problems.some(problem => problem.includes('internal/core is an internal package')))
+  assert.ok(
+    problems.some(problem => problem.includes("module github.com/githubnext/projections/collectors/go, which go get can't resolve")),
+  )
+  assert.ok(problems.some(problem => problem.includes('helper/flows exports nothing')))
+  assert.ok(run(files, declared('packages/extractors/sdk-go/cmd/flows')).some(problem => problem.includes('is a main package, a program')))
+})
+
+test('a Go entry imports only public API and uses nothing declared beside it', () => {
+  const files = {
+    ...goFiles,
+    'packages/extractors/sdk-go/cmd/flows/main.go':
+      'package main\n\nimport "github.com/githubnext/projections/packages/extractors/sdk-go/internal/core"\n\n// convention uses the private helper.\nfunc main() { core.Run(convention(), "convention") }\n',
+    'packages/extractors/sdk-go/cmd/flows/convention.go': 'package main\n\nfunc convention() int { return 0 }\n',
+  }
+  const problems = run(files, {decomposed: {'extractors/flows': goDeclaration}, pending: ['renderers/graph']})
+  assert.ok(
+    problems.some(problem => problem.includes('imports github.com/githubnext/projections/packages/extractors/sdk-go/internal/core')),
+  )
+  assert.ok(
+    problems.some(problem => problem.includes('uses convention, declared beside it in packages/extractors/sdk-go/cmd/flows/convention.go')),
+  )
+})
+
+test('a Rust entry declares no private modules and depends only on its library, runtime and the SDK', () => {
+  const files = {
+    ...goFiles,
+    'packages/extractors/flows/src/lib.rs': '//! Flows.\nmod detail;\npub fn collect() {}\n\n#[cfg(test)]\nmod tests;\n',
+    'packages/extractors/flows/Cargo.toml':
+      '[package]\nname = "projections-extractor-flows"\n\n[dependencies]\nprojections-extractor-sdk = { path = "../sdk" }\nprojections-extractor-ruby-support = { path = "../ruby-support" }\n',
+  }
+  const problems = run(files, {decomposed: {'extractors/flows': goDeclaration}, pending: ['renderers/graph']})
+  assert.ok(problems.some(problem => problem.includes('declares module detail')))
+  assert.ok(problems.some(problem => problem.includes('depends on packages/extractors/ruby-support')))
+})
+
+test('a renderer entry imports its library and the published SDK, nothing private', () => {
+  const files = {
+    'packages/renderers/graph/src/main.tsx':
+      "import {mount} from '@githubnext/projections-renderer-kit'\nimport {layout} from '../../graph-core/src/layout'\nimport {view} from './view'\nimport {engine} from '@githubnext/projections-engine'\nmount(view(layout(engine)))\n",
+    'packages/renderers/graph/src/view.tsx': 'export const view = () => null\n',
+    'packages/renderers/graph/test/extend.test.mjs':
+      "import {architecture} from '@githubnext/projections-sdk/graph'\narchitecture.with([])\n",
+    'packages/renderers/graph/README.md': '# Graph\n',
+  }
+  const declaration = {
+    library: '@githubnext/projections-sdk/graph',
+    entry: ['packages/renderers/graph/src/main.tsx', 'packages/renderers/graph/src/view.tsx'],
+    composition: 'architecture.with',
+    conformance: 'packages/renderers/graph/test/extend.test.mjs',
+  }
+  const problems = check({
+    builtIns: ['renderers/graph'],
+    registry: {decomposed: {'renderers/graph': declaration}},
+    repo: repository(files),
+    context,
+  })
+  assert.deepEqual(problems, [
+    'renderers/graph: @githubnext/projections-sdk/graph is not an export of @githubnext/projections-sdk (packages/sdk/package.json), the published TypeScript SDK',
+    'renderers/graph: packages/renderers/graph/src/main.tsx imports ../../graph-core/src/layout, private code beside the entry rather than its library',
+    "renderers/graph: packages/renderers/graph/src/main.tsx imports @githubnext/projections-engine, which @githubnext/projections-sdk doesn't publish",
+    'renderers/graph: packages/renderers/graph/README.md has no "## Extending" section: say how to compose a convention on top',
+  ])
+})
+
+test('the conformance test composes the default composition through the library, and the README says how', () => {
+  const files = {
+    ...goFiles,
+    'packages/extractors/sdk-go/flows/extend_test.go': 'package flows\n\nfunc helper() {}\n',
+    'packages/extractors/flows/README.md': '# Flows\n\n## Extended reading\n',
+  }
+  const problems = run(files, {decomposed: {'extractors/flows': goDeclaration}, pending: ['renderers/graph']})
+  assert.ok(problems.some(problem => problem.includes('is not a test')))
+  assert.ok(problems.some(problem => problem.includes('never uses flows.Default')))
+  assert.ok(problems.some(problem => problem.includes('has no "## Extending" section')))
+  assert.match(
+    run(goFiles, {decomposed: {'extractors/flows': {library: 'x'}}, pending: ['renderers/graph']})[0],
+    /declares no entry, composition, conformance/u,
+  )
+})
+
+test('an entry stays a composition: its code lines, tests aside, stay under the ceiling', () => {
+  const body = Array.from({length: entryLineCeiling + 1}, (_, index) => `    let _v${index} = ${index};`).join('\n')
+  assert.equal(
+    codeLines('lib.rs', `//! Docs.\n// A comment.\nfn f() {\n${body}\n}\n#[cfg(test)]\nmod tests {\n${body}\n}\n`),
+    entryLineCeiling + 3,
+  )
+  const files = {...goFiles, 'packages/extractors/flows/src/lib.rs': `//! Flows.\npub fn collect() {\n${body}\n}\n`}
+  assert.ok(
+    run(files, {decomposed: {'extractors/flows': goDeclaration}, pending: ['renderers/graph']}).some(problem =>
+      problem.includes(`more than the ${entryLineCeiling} a composition needs`),
+    ),
+  )
+})
+
+test('source readers find code, not comments or strings', () => {
+  const go =
+    'package main\n\nimport (\n\t"fmt"\n\tx "example.com/x"\n)\n\nimport "os"\n\nconst (\n\tA = 1\n\t_ = 2\n)\n\nvar b, c = 1, 2\n\nfunc (r T) Method() {}\nfunc helper() { fmt.Println("helper in a string") }\n'
+  assert.deepEqual(goImports(go), ['fmt', 'example.com/x', 'os'])
+  assert.deepEqual(goDeclarations(go), ['A', 'b', 'c', 'helper'])
+  assert.equal(goRefers('func f() { x.helper(); s := "helper" } // helper', 'helper'), false)
+  assert.equal(goRefers('func f() { helper() }', 'helper'), true)
+  assert.deepEqual(rustModules('mod a;\npub mod b;\npub(crate) mod c;\n// mod d;\nmod e {\n}\n#[cfg(test)]\nmod tests;\n'), [
+    'a',
+    'b',
+    'c',
+    'e',
+  ])
+  assert.deepEqual(
+    rustPathDependencies(
+      'packages/extractors/x',
+      '[dependencies]\na = { path = "../a" }\nb = "1"\n\n[dev-dependencies]\nc = { path = "../c" }\n',
+    ),
+    ['packages/extractors/a'],
+  )
+  assert.deepEqual(scriptImports("import a from './a'\nexport {b} from \"b\"\nconst c = await import('c')\n// import d from 'd'\n"), [
+    './a',
+    'b',
+    'c',
+  ])
+})
+
+test('review regressions: whole declarations, field keys, Cargo tables, test-only items and SDK entries', () => {
+  // Every name of a declaration, single or grouped.
+  assert.deepEqual(goDeclarations('package x\n\nvar unused, convention = 1, 2\nconst (\n\ta, B = 1, 2\n\tc int = 3\n)\n'), [
+    'unused',
+    'convention',
+    'a',
+    'B',
+    'c',
+  ])
+  // A composite literal's field key is the library type's field, not the sibling declaration.
+  assert.equal(goRefers('func main() { flows.Run(flows.Options{Limit: 10}) }', 'Limit'), false)
+  assert.equal(goRefers('func main() { x := Limit; _ = map[int]int{Limit: 1} }', 'Limit'), true)
+  // Dependencies as their own table, per target and inherited from the workspace; dev-dependencies aside.
+  const manifest = [
+    '[dependencies]',
+    'shared = { workspace = true }',
+    '[dependencies.ruby-support]',
+    'path = "../ruby-support"',
+    "[target.'cfg(unix)'.dependencies]",
+    'unix-only = { path = "../unix-only" }',
+    '[dev-dependencies]',
+    'testing = { path = "../testing" }',
+  ].join('\n')
+  assert.deepEqual(
+    rustPathDependencies('packages/extractors/x', manifest, '[workspace.dependencies]\nshared = { path = "packages/shared" }\n'),
+    ['packages/shared', 'packages/extractors/ruby-support', 'packages/extractors/unix-only'],
+  )
+  // A test-only item before production code hides only itself.
+  const code = rustCode(
+    '#[cfg(test)]\nuse std::fs;\nmod detail;\n#[cfg(test)]\n#[allow(dead_code)]\nmod tests {\n  fn t() { {} }\n}\nfn after() {}\n',
+  )
+  assert.deepEqual(rustModules(code), ['detail'])
+  assert.match(code, /fn after/u)
+  assert.doesNotMatch(code, /fn t\(/u)
+  assert.deepEqual(
+    [...sdkSpecifiers([['packages/sdk/src/kit.ts', "export * from '@githubnext/projections-renderer-kit'\nimport x from 'react'\n"]])],
+    ['@githubnext/projections-renderer-kit'],
+  )
+})
+
+test('an entry may import only the SDK entries the SDK publishes, and a Go conformance test is an external package', () => {
+  const files = {
+    'packages/renderers/graph/src/main.tsx': "import {policy} from '@githubnext/projections-renderer-kit/policy'\nmount(policy)\n",
+    'packages/renderers/graph/test/extend.test.mjs':
+      "import {architecture} from '@githubnext/projections-sdk/kit'\narchitecture.with([])\n",
+    'packages/renderers/graph/README.md': '# Graph\n\n## Extending\n',
+  }
+  const declaration = {
+    library: '@githubnext/projections-sdk/kit',
+    entry: 'packages/renderers/graph/src/main.tsx',
+    composition: 'architecture.with',
+    conformance: 'packages/renderers/graph/test/extend.test.mjs',
+  }
+  assert.deepEqual(
+    check({builtIns: ['renderers/graph'], registry: {decomposed: {'renderers/graph': declaration}}, repo: repository(files), context}),
+    [
+      "renderers/graph: packages/renderers/graph/src/main.tsx imports @githubnext/projections-renderer-kit/policy, which @githubnext/projections-sdk doesn't publish",
+    ],
+  )
+  const internal = {
+    ...goFiles,
+    'packages/extractors/sdk-go/flows/extend_test.go':
+      'package flows\n\nimport "testing"\n\nfunc TestExtend(t *testing.T) { _ = append(Default(), nil) // flows.Default\n}\n',
+  }
+  assert.ok(
+    run(internal, {decomposed: {'extractors/flows': goDeclaration}, pending: ['renderers/graph']}).some(problem =>
+      problem.includes('from an external test package'),
+    ),
+  )
+})
+
+test('review regressions, round two: references after a colon, literals in Rust, SDK exports and the own entry', () => {
+  // A case and a map key are references; only a struct literal's key names a field.
+  assert.equal(goRefers('func f(x int) { switch x {\n\tcase Limit:\n\t} }', 'Limit'), true)
+  assert.equal(goRefers('var m = map[int]int{Limit: 1}', 'Limit'), true)
+  assert.equal(goRefers('var o = flows.Options{Name: "x", Limit: 1}', 'Limit'), false)
+  assert.equal(goRefers('var o = []flows.Options{{Limit: 1}}', 'Limit'), false)
+  // A `//` in a string and a `{` in a char are neither a comment nor a brace.
+  const code = rustCode(
+    '#[cfg(test)]\nconst URL: &str = "https://example.test";\nmod detail;\n#[cfg(test)]\nfn t() { let _ = \'{\'; }\nfn after() {}\n',
+  )
+  assert.deepEqual(rustModules(code), ['detail'])
+  assert.match(code, /fn after/u)
+  // An export of the SDK is public API; the built-in's own entry must be declared.
+  const files = {
+    'packages/renderers/graph/src/main.tsx': "import {mount} from '@githubnext/projections-sdk/kit'\nmount()\n",
+    'packages/renderers/graph/test/extend.test.mjs':
+      "import {architecture} from '@githubnext/projections-sdk/kit'\narchitecture.with([])\n",
+    'packages/renderers/graph/README.md': '# Graph\n\n## Extending\n',
+  }
+  const declaration = {
+    library: '@githubnext/projections-sdk/kit',
+    entry: 'packages/renderers/graph/src/main.tsx',
+    composition: 'architecture.with',
+    conformance: 'packages/renderers/graph/test/extend.test.mjs',
+  }
+  const published = {...context, sdkBundled: new Set([...context.sdkBundled, '@githubnext/projections-sdk/kit'])}
+  const checked = entry =>
+    check({
+      builtIns: ['renderers/graph'],
+      registry: {decomposed: {'renderers/graph': {...declaration, entry}}},
+      repo: repository(files),
+      context: published,
+    })
+  assert.deepEqual(checked('packages/renderers/graph/src/main.tsx'), [])
+  assert.deepEqual(checked('packages/renderers/graph/test/extend.test.mjs').slice(0, 1), [
+    'renderers/graph: its entry must include packages/renderers/graph/src/main.ts or packages/renderers/graph/src/main.tsx, the code the catalog or the Inspector runs',
+  ])
+})
+
+test('review regressions, round three: commented Cargo headers', () => {
+  const manifest = [
+    '[dependencies] # runtime',
+    'private = { path = "../private" }',
+    '[dev-dependencies] # tests only',
+    'testing = { path = "../testing" }',
+  ].join('\n')
+  assert.deepEqual(rustPathDependencies('packages/extractors/x', manifest), ['packages/extractors/private'])
+})
+
+test('review regressions, round four: a Rust conformance test is an integration test', () => {
+  const files = {
+    'packages/extractors/core/Cargo.toml': '[package]\nname = "projections-core"\n',
+    'packages/extractors/core/src/lib.rs':
+      '//! Core.\npub fn default() {}\n#[test]\nfn t() { use crate as projections_core; projections_core::default(); }\n',
+    'packages/extractors/core/tests/extend.rs': '#[test]\nfn extends() { projections_core::default(); }\n',
+    'packages/extractors/flows/Cargo.toml':
+      '[package]\nname = "projections-extractor-flows"\n\n[dependencies]\nprojections-core = { path = "../core" }\n',
+    'packages/extractors/flows/src/lib.rs': '//! Flows.\npub fn collect() { projections_core::default() }\n',
+    'packages/extractors/flows/README.md': '# Flows\n\n## Extending\n',
+  }
+  const declaration = conformance => ({
+    library: 'packages/extractors/core',
+    entry: 'packages/extractors/flows/src/lib.rs',
+    composition: 'default()',
+    conformance,
+  })
+  const checked = conformance =>
+    check({
+      builtIns: ['extractors/flows'],
+      registry: {decomposed: {'extractors/flows': declaration(conformance)}},
+      repo: repository(files),
+      context,
+    })
+  assert.deepEqual(checked('packages/extractors/core/tests/extend.rs'), [])
+  assert.ok(checked('packages/extractors/core/src/lib.rs').some(problem => problem.includes('an integration test in tests/ for Rust')))
+})

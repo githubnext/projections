@@ -83,6 +83,13 @@ that runs the same commands from anywhere, using the checkout you are in.
   [create a projection](docs/agents/create-projection.md#visual-craft). That
   includes the standing rule that a modified item shows what changed in it (each
   changed field's old and new value), never only that it changed.
+- Built-ins are decomposable: every built-in extractor and renderer is a thin
+  composition of public, typed utilities (its library), so a team adds its house
+  conventions with a small pass of its own, never by forking, patching or
+  swapping a helper. A declarative input is only sugar over a pass. Declare a
+  new built-in in `.built-ins.yaml`, never under `pending`, which only shrinks;
+  `npm run check:built-ins` enforces it (see
+  [decomposable built-ins](docs/design/decomposable-built-ins.md)).
 - Model a lifecycle (anything with more than two states, a timer, a poll or a
   result that comes back later) as an explicit state machine with
   `@githubnext/projections-machine`, not with boolean refs, effect timers or

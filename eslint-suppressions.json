@@ -65,17 +65,11 @@
   "packages/extractors/typescript-support/src/nestjs/entities.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 3
     }
   },
   "packages/extractors/typescript-support/src/nestjs/identity.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/extractors/typescript-support/src/nestjs/links.ts": {
@@ -132,25 +126,16 @@
   "packages/extractors/typescript-support/src/typescript/api.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/extractors/typescript-support/src/typescript/contracts.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 2
     }
   },
   "packages/extractors/typescript-support/src/typescript/declaration.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 5
     }
   },
   "packages/extractors/typescript-support/src/typescript/entries.ts": {
@@ -163,54 +148,18 @@
       "count": 1
     }
   },
-  "packages/extractors/typescript-support/src/typescript/implicit.ts": {
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
   "packages/extractors/typescript-support/src/typescript/model.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 3
     }
   },
-  "packages/extractors/typescript-support/src/typescript/outputs.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/extractors/typescript-support/src/typescript/printing.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/extractors/typescript-support/src/typescript/programs.ts": {
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
   "packages/extractors/typescript-support/src/typescript/text.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 8
-    },
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "packages/extractors/typescript-support/src/typescript/untyped.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/extractors/typescript-support/src/typescript/versions.ts": {
-    "no-nested-ternary": {
-      "count": 4
     }
   },
   "packages/extractors/typescript-support/src/values.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    },
-    "no-nested-ternary": {
       "count": 1
     }
   },

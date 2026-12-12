@@ -3,6 +3,7 @@ import type {Json} from '../types.js'
 import {apiKind, facts, literalValue, type Renderer} from './contracts.js'
 import {declares, privateMember} from './symbols.js'
 import {enumDeclaration} from './enums.js'
+import {textOrder} from './printing.js'
 
 type GenericDeclaration = ts.ClassDeclaration | ts.InterfaceDeclaration | ts.TypeAliasDeclaration
 
@@ -44,7 +45,7 @@ function supertypes(checker: ts.TypeChecker, render: Renderer, declaration: Gene
         )
         .toSorted((a, b) => {
           const [left, right] = [`${a.relation} ${a.type}`, `${b.relation} ${b.type}`]
-          return left < right ? -1 : left > right ? 1 : 0
+          return textOrder(left, right)
         })
     : []
 }
@@ -60,7 +61,7 @@ function describeNamespace(checker: ts.TypeChecker, render: Renderer, symbol: ts
   for (const declaration of symbol.declarations ?? []) render.named().add(declaration.getSourceFile().fileName)
   const members = checker
     .getExportsOfModule(symbol)
-    .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .toSorted((a, b) => textOrder(a.name, b.name))
     .map(member => {
       const resolved = member.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(member) : member
       for (const item of resolved.declarations ?? []) render.named().add(item.getSourceFile().fileName)
@@ -95,6 +96,22 @@ export function typesOnlyNamespace(symbol: ts.Symbol): boolean {
   return Boolean(symbol.flags & ts.SymbolFlags.NamespaceModule) && !(symbol.flags & (ts.SymbolFlags.Value | ts.SymbolFlags.Type))
 }
 
+/** What a value export is: an enum, a namespace, or else a variable. */
+function valueKindOf(symbol: ts.Symbol): 'enum' | 'namespace' | 'variable' {
+  if (symbol.flags & ts.SymbolFlags.Enum) return 'enum'
+  return symbol.flags & ts.SymbolFlags.Module ? 'namespace' : 'variable'
+}
+
+/** What an export is, as its signature and contract describe it: a class or an interface, a type alias, a function, or else a value. */
+type ExportForm = 'class' | 'interface' | 'alias' | 'function' | 'value'
+
+/** An export's form: structured (a class's or an interface's), a type alias, callable, or else a value. */
+function exportForm(structured: boolean, isClass: boolean, isType: boolean, calls: number): ExportForm {
+  if (structured) return isClass ? 'class' : 'interface'
+  if (isType) return 'alias'
+  return calls > 0 ? 'function' : 'value'
+}
+
 export function describeExport(
   checker: ts.TypeChecker,
   render: Renderer,
@@ -117,14 +134,17 @@ export function describeExport(
   const heritage = heritageText(checker, render, genericDeclaration)
   const calls = declared.getCallSignatures()
   const abstract = genericDeclaration && declares(genericDeclaration, ts.SyntaxKind.AbstractKeyword)
-  const signature = (() => {
-    const keyword = `${abstract ? 'abstract ' : ''}${isClass ? 'class' : 'interface'}`
-    if (structured) return `${keyword} ${name}${generics}${heritage ? ` ${heritage}` : ''}`
-    if (isType) return `type ${name}${generics} = ${render.type(declared, new Set(), symbol)}`
-    if (calls.length) return calls.map(call => `${name}${render.signature(call)}`).join('; ')
-    if (enumOnly(symbol)) return enumDeclaration(checker, symbol, name)
-    return `${name}: ${render.type(declared, new Set(), symbol)}`
-  })()
+  const form = exportForm(structured, isClass, isType, calls.length)
+  const structuredSignature = () =>
+    `${abstract ? 'abstract ' : ''}${isClass ? 'class' : 'interface'} ${name}${generics}${heritage ? ` ${heritage}` : ''}`
+  const signatures: Record<ExportForm, () => string> = {
+    class: structuredSignature,
+    interface: structuredSignature,
+    alias: () => `type ${name}${generics} = ${render.type(declared, new Set(), symbol)}`,
+    function: () => calls.map(call => `${name}${render.signature(call)}`).join('; '),
+    value: () => (enumOnly(symbol) ? enumDeclaration(checker, symbol, name) : `${name}: ${render.type(declared, new Set(), symbol)}`),
+  }
+  const signature = signatures[form]()
   // Private members make a class nominal: only its instances are assignable to it.
   const branding: Record<string, Json> = isClass
     ? {
@@ -135,20 +155,17 @@ export function describeExport(
   const supers = supertypes(checker, render, genericDeclaration)
   // A variable whose type is a literal is a constant with that value.
   const value = symbol.flags & ts.SymbolFlags.Variable ? literalValue(declared) : undefined
-  const constantValue = value === undefined ? {} : {value}
-  const contract: Json = structured
-    ? isClass
-      ? facts({...apiKind('class'), abstract: Boolean(abstract), supertypes: supers, native: facts(branding)})
-      : facts({...apiKind('interface'), supertypes: supers})
-    : isType
-      ? {...apiKind('alias'), type: render.fact(declared, symbol)}
-      : calls.length
-        ? {...apiKind('function'), signatures: calls.map(call => render.signatureFact(call))}
-        : {
-            ...apiKind(symbol.flags & ts.SymbolFlags.Enum ? 'enum' : symbol.flags & ts.SymbolFlags.Module ? 'namespace' : 'variable'),
-            type: render.fact(declared, symbol),
-            ...constantValue,
-          }
+  const constantValue: {value?: string} = value === undefined ? {} : {value}
+  // What compatibility compares, by what the export is: a class's or interface's shape, an alias's type, a function's
+  // signatures, or else a value's (an enum's, a namespace's or a variable's) type and constant value.
+  const contracts: Record<ExportForm, () => Json> = {
+    class: () => facts({...apiKind('class'), abstract: Boolean(abstract), supertypes: supers, native: facts(branding)}),
+    interface: () => facts({...apiKind('interface'), supertypes: supers}),
+    alias: () => ({...apiKind('alias'), type: render.fact(declared, symbol)}),
+    function: () => ({...apiKind('function'), signatures: calls.map(call => render.signatureFact(call))}),
+    value: () => ({...apiKind(valueKindOf(symbol)), type: render.fact(declared, symbol), ...constantValue}),
+  }
+  const contract = contracts[form]()
   const surface = structured
     ? `${signature}\n${JSON.stringify(branding)}\n${render.type(declared, new Set(), symbol)}\n${isClass ? render.type(checker.getTypeOfSymbolAtLocation(symbol, declaration), new Set(), symbol) : ''}`
     : signature

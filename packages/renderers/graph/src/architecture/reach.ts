@@ -137,14 +137,22 @@ function reachRow(id: string, entity: Entity, change: ChangeClassification, cell
   return {id, label: entity.label, kind: entity.kind, change, cells, changed}
 }
 
-/** Columns with changes first, then by label; rows grouped by kind, by label within. */
+/**
+ * Columns with changes first, then those the most entry points reach, so a wide grid leads with what most of its rows
+ * reach, then by label; rows grouped by kind, by label within.
+ */
 function table(columns: ReachColumn[], rows: ReachRow[]): ReachTable {
   const changedColumns = new Set(
     rows.flatMap(entry => [...entry.cells].filter(([, cell]) => cell.change !== 'unchanged').map(([key]) => key)),
   )
+  const reached = new Map<string, number>()
+  for (const entry of rows) for (const key of entry.cells.keys()) reached.set(key, (reached.get(key) ?? 0) + 1)
   const ordered = columns.toSorted(
     (a, b) =>
-      Number(changedColumns.has(b.key)) - Number(changedColumns.has(a.key)) || compareIds(a.label, b.label) || compareIds(a.key, b.key),
+      Number(changedColumns.has(b.key)) - Number(changedColumns.has(a.key)) ||
+      (reached.get(b.key) ?? 0) - (reached.get(a.key) ?? 0) ||
+      compareIds(a.label, b.label) ||
+      compareIds(a.key, b.key),
   )
   const groups = new Map<string, ReachRow[]>()
   for (const entry of rows.toSorted((a, b) => compareIds(a.label, b.label) || compareIds(a.id, b.id))) {

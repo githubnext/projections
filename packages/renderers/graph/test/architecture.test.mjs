@@ -443,10 +443,19 @@ test("a comparison's reach table lists each entry point's reach by kind, and wha
       ['tool', 24],
     ],
   )
-  // Columns with changes come first.
+  // Columns with changes come first, then those the most entry points reach.
   assert.deepEqual(
-    table.columns.slice(0, 3).map(column => column.key),
+    table.columns
+      .slice(0, 3)
+      .map(column => column.key)
+      .toSorted(),
     ['boundary:blobs:write', 'boundary:payments:write', 'boundary:search-index:write'],
+  )
+  const count = key => table.groups.flatMap(([, entries]) => entries).filter(entry => entry.cells.has(key)).length
+  const rest = table.columns.slice(3).map(column => count(column.key))
+  assert.deepEqual(
+    rest,
+    rest.toSorted((a, b) => b - a),
   )
   const changed = table.groups.flatMap(([, entries]) => entries.filter(entry => entry.changed).map(entry => entry.id))
   assert.deepEqual(changed, ['route:POST /api/exports', 'tool:list_orders_2'])

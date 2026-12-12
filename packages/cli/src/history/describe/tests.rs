@@ -252,6 +252,46 @@ fn branch_changes_name_both_sides_and_count_the_commits() {
 }
 
 #[test]
+fn a_detached_feature_commit_is_compared_from_the_common_ancestor_after_main_moves() {
+    let directory = repository();
+    let root = directory.path();
+    write(root, "base.txt", "base\n");
+    commit(root, "Start");
+    let start = git(root, &["rev-parse", "HEAD"]);
+    git(root, &["checkout", "--quiet", "--detach"]);
+    write(root, "feature.txt", "feature\n");
+    commit(root, "Add feature");
+    let feature = git(root, &["rev-parse", "HEAD"]);
+    git(root, &["checkout", "--quiet", "main"]);
+    write(root, "main.txt", "main\n");
+    commit(root, "Advance main");
+    let tip = git(root, &["rev-parse", "HEAD"]);
+    git(root, &["checkout", "--quiet", "--detach", &feature]);
+    for (opening, opens_on) in [(Opening::Review, "last-commit"), (Opening::LocalEdits, "now")] {
+        let view = described(
+            root,
+            &Request {
+                opening,
+                choices: true,
+                ..Request::default()
+            },
+        );
+        // The common ancestor, never main's tip, which would show main's own file as removed.
+        assert_eq!(view["base"]["headMergeBase"], start.as_str());
+        assert_eq!(view["base"]["commit"], tip.as_str());
+        assert!(view["base"]["mergeBase"].is_null(), "Branch changes is for a branch");
+        assert_eq!(view["choice"]["id"], opens_on, "{opening:?} opens as it did");
+        let branch = view["choices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["id"] == "branch")
+            .unwrap();
+        assert_eq!(branch["reason"], "HEAD is detached");
+    }
+}
+
+#[test]
 fn hosts_choose_what_a_clean_default_branch_opens_on() {
     let directory = repository();
     let root = directory.path();

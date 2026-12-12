@@ -66,6 +66,22 @@ export function sameChoice(a: Choice | undefined, b: Choice | undefined): boolea
   return a.id === 'custom' ? samePair(a.pair, b.pair) : true
 }
 
+/** Whether a choice (and the pair asked for, if any) is the one shown, whose description the folder already has. */
+export function isShown(choice: Choice, pair: RevisionPair | undefined, shown: {choice: Choice; pair: RevisionPair | undefined}): boolean {
+  return sameChoice(choice, shown.choice) && (!pair || samePair(pair, shown.pair))
+}
+
+/**
+ * Whether a pick showed nothing new: the person picked the choice already picked (not one the repository chose) and it
+ * still shows the same pair. A pull request picked again after a new commit shows another pair, so open tabs follow it.
+ */
+export function repeatsPick(
+  before: {choice: Choice | undefined; automatic: boolean; pair: RevisionPair | undefined},
+  after: {choice: Choice; pair: RevisionPair | undefined},
+): boolean {
+  return !before.automatic && sameChoice(after.choice, before.choice) && samePair(before.pair, after.pair)
+}
+
 /** A choice's identity, if it is one this extension knows (for commands and remembered state). */
 export function isChoice(value: unknown): value is Choice {
   const choice = value as Partial<Choice> | null

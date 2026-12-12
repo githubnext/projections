@@ -7,7 +7,7 @@ import {type RevisionPair, samePair} from '../projections/pairs.ts'
 import {pairOf, type Choice, type RepositoryFacts} from './model.ts'
 
 /** A pair as the CLI gives it, without its empty before. */
-const revisions = (pair: {before?: string | null; after: string}): RevisionPair => ({
+export const revisions = (pair: {before?: string | null; after: string}): RevisionPair => ({
   ...(pair.before ? {before: pair.before} : {}),
   after: pair.after,
 })

@@ -18,8 +18,8 @@ import {parsePairs} from './projections/pair-list.js'
 import {samePair, type RevisionPair, type PairList} from './projections/pairs.js'
 import type {ViewDescription} from '@githubnext/projections-schemas/runner'
 import {choiceDetail, choiceIcon, choiceName, choiceText} from './choices/names.js'
-import {isChoice, sameChoice, type Choice, type RepositoryFacts} from './choices/model.js'
-import {effectiveChoice, identifyPair, resolveChoice} from './choices/resolve.js'
+import {isChoice, isShown, repeatsPick, type Choice, type RepositoryFacts} from './choices/model.js'
+import {effectiveChoice, identifyPair, resolveChoice, revisions} from './choices/resolve.js'
 import {definitionEdits, describeView, type ViewInput} from './cli-facts.js'
 import {latestView, sideLabels, viewInput, type PairLabels} from './folder-model/view.js'
 import type {EditState} from './edits.js'
@@ -204,7 +204,7 @@ export class FolderModel implements vscode.Disposable {
   labels(pair: RevisionPair | undefined = this.pair): PairLabels | undefined {
     if (!pair) return undefined
     const view = this.view
-    if (view && samePair({...(view.pair.before ? {before: view.pair.before} : {}), after: view.pair.after}, pair)) return sideLabels(view)
+    if (view && samePair(revisions(view.pair), pair)) return sideLabels(view)
     const other = this.describedOther({pair, hold: true})
     return other ? sideLabels(other) : undefined
   }
@@ -257,7 +257,7 @@ export class FolderModel implements vscode.Disposable {
   /** A choice named as the header line, a tab's control and the status bar show it: `My branch · 3 commits + uncommitted`. */
   describe(choice: Choice = this.choice, pair: RevisionPair | undefined = choice === this.choice ? this.pair : undefined) {
     const facts = this.facts()
-    const own = sameChoice(choice, this.choice) && (!pair || samePair(pair, this.pair))
+    const own = isShown(choice, pair, this)
     const described = own ? undefined : this.describedOther({...viewInput(choice), ...(pair ? {pair} : {})})
     const labels = described ? sideLabels(described) : pair && this.labels(pair)
     return {
@@ -330,7 +330,7 @@ export class FolderModel implements vscode.Disposable {
    * follow it, and counts are for its pair from now on.
    */
   choose(choice: Choice): Promise<void> {
-    const same = sameChoice(choice, this.remembered) && !this.automatic
+    const before = {choice: this.remembered, automatic: this.automatic, pair: this.pair}
     this.remembered = choice
     void this.memento.update(this.choiceKey, choice)
     // Tabs, the side bar and the status bar follow once the CLI has described the pick, in one update, so nothing names
@@ -345,7 +345,7 @@ export class FolderModel implements vscode.Disposable {
         const pair = resolveChoice(choice, this.facts())
         if (pair) this.follow({choice, pair, automatic: false}, 'pick')
       }
-      if (!same) this.changed.fire()
+      if (!repeatsPick(before, {choice, pair: this.pair})) this.changed.fire()
     }
     return this.lease
       .current()

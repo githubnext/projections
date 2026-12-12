@@ -38,7 +38,7 @@ export function described(choice, choices, extra = {}) {
       date: null,
     },
     head: {commit: head, branch: null, dirty: true},
-    base: {ref: 'main', commit: base, mergeBase: null, ahead: null},
+    base: {ref: 'main', commit: base, mergeBase: null, headMergeBase: base, ahead: null},
     uncommitted: {changed: 1, untracked: 1},
     commits: null,
     single: false,

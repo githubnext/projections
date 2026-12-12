@@ -345,10 +345,14 @@ pub fn describe_document(before: Option<&str>, after: &str) -> Value {
     })
 }
 
-/// A side as an agent reads it: its short commit (or ref) and how hosts name it.
+/// A side as an agent reads it: the ref the pair names (a commit shortened) and how hosts name it.
 fn side_line(side: &Value) -> String {
     let reference = side["ref"].as_str().unwrap_or_default();
-    let short = side["commit"].as_str().map_or_else(|| reference.to_owned(), sides::short);
+    let short = if sides::full_commit(reference) {
+        sides::short(reference)
+    } else {
+        reference.to_owned()
+    };
     match side["text"].as_str() {
         Some(text) => format!("{short} ({text})"),
         None => short,

@@ -120,16 +120,15 @@ pub fn definition_edits(runner: &Runner, root: &Path) -> BTreeMap<String, Edits>
     let status = status_entries(&String::from_utf8_lossy(&status));
     let mut listing = vec!["ls-tree", "-r", "--name-only", "-z", "HEAD", "--"];
     listing.extend(definitions.values().map(|(path, _)| path.as_str()));
-    let committed: Vec<String> = runner
-        .git(root, &listing, None, STATUS_LIMIT)
-        .map(|text| {
-            String::from_utf8_lossy(&text)
-                .split('\0')
-                .filter(|path| !path.is_empty())
-                .map(str::to_owned)
-                .collect()
-        })
-        .unwrap_or_default();
+    // Without a `HEAD`, nothing is committed: every definition is new.
+    let committed: Vec<String> = match runner.git(root, &listing, None, STATUS_LIMIT) {
+        Ok(text) => String::from_utf8_lossy(&text)
+            .split('\0')
+            .filter(|path| !path.is_empty())
+            .map(str::to_owned)
+            .collect(),
+        Err(_) => Vec::new(),
+    };
     let hashes = hashes(runner, root, &status);
     for (id, (path, _)) in &definitions {
         if !committed.contains(path) {

@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client'
 import {ProjectionsMark, cn} from '@githubnext/projections-host/ui/components'
 import {InspectorHostProvider, useInspectorHost, type InspectorHost} from '../host.js'
 import {StartupShell} from '../mount.js'
+import type {ViewSide} from '@githubnext/projections-schemas/runner'
 import type {SwitcherItem} from '../shell/switcher.js'
 import type {ViewerState} from './state.js'
 import {readPanePinned, setPanePinned, usePaneShown} from './pane.js'
@@ -169,18 +170,46 @@ function Pill({className, title, children, ...rest}: {className: string; title: 
   )
 }
 
+/** The choices that are two revisions someone named, which the header shows as both sides rather than a choice. */
+const namedRevisions = (id: string) => id === 'custom' || id === 'document' || id.startsWith('pair:')
+
+/** A side as its pill names it: a commit by its subject, as people know it, else its name (`main`, `Working tree`). */
+const sidePill = (side: ViewSide) => (side.kind === 'commit' && side.subject ? side.subject : side.name)
+
 /**
- * What is compared, at the header's end, as the runner describes it (`GET /api/view`): the choice as a pill and both
- * sides named after it, `Branch changes` then `main → your files · 3 commits`, cut short and whole on hover.
+ * What is compared, at the header's end, as the runner describes it (`GET /api/view`): a choice as a pill with both
+ * sides named after it (`Branch changes`, then `main → your files · 3 commits`), or two named revisions as a pill each.
+ * Each is cut short and whole on hover.
  */
 function Compared({state}: {state: ViewerState}) {
-  const choice = state.description?.choice
-  if (!choice) {
+  const description = state.description
+  if (!description) {
     return state.compared ? (
       <Pill className="pi-viewer-compared pj:max-w-[55%] pj:shrink-0" title={state.compared}>
         {state.compared}
       </Pill>
     ) : null
+  }
+  const {choice, before, after} = description
+  if (namedRevisions(choice.id)) {
+    const pill = (side: ViewSide, name: 'before' | 'after') => (
+      <Pill className="pi-viewer-revision pj:max-w-[32ch]" title={side.title} data-side={name}>
+        {sidePill(side)}
+      </Pill>
+    )
+    return (
+      <span className="pi-viewer-compared pj:flex pj:max-w-[55%] pj:shrink-0 pj:items-center pj:gap-1.5" aria-label={choice.text}>
+        {before && (
+          <>
+            {pill(before, 'before')}
+            <span aria-hidden="true" className="pi-viewer-text pj:shrink-0 pj:text-xs pj:text-muted-foreground">
+              →
+            </span>
+          </>
+        )}
+        {pill(after, 'after')}
+      </span>
+    )
   }
   return (
     <span

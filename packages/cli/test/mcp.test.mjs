@@ -187,7 +187,7 @@ test('projections mcp shows a projection in the viewer: open_projection, current
   assert.equal(shown.isError, false, shown.text)
   const url = shown.structuredContent.url
   assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{64}\/$/u)
-  assert.match(shown.text, /Showing: Last commit\. Before HEAD~1/u)
+  assert.match(shown.text, /Showing: Last commit \(previous commit → last commit\)\. Before HEAD~1 \([0-9a-f]{8} · /u)
   assert.equal((await fetch(url)).status, 200)
   assert.equal((await fetch(new URL('/', url))).status, 404)
 

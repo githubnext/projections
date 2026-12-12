@@ -182,7 +182,9 @@ test('the page reflects what the agent shows, reports the selection and mirrors 
   const first = await context.newPage()
   await first.goto(url)
   await expect(first.locator('.pi-viewer-header')).toContainText('Package map')
-  await expect(first.locator('.pi-viewer-compared')).toHaveText('Last commit')
+  // The runner's description names the choice, then both sides (#929).
+  await expect(first.locator('.pi-viewer-choice')).toHaveText('Last commit')
+  await expect(first.locator('.pi-viewer-detail')).toHaveText('previous commit → last commit')
   await expect.poll(async () => (await state()).page?.view?.status, {timeout: 30_000}).toBe('ok')
 
   // The agent shows another mode and selects an item: the page follows and says so.
@@ -381,8 +383,12 @@ test('at a canvas width, the header text is whole and centred', async ({page}) =
   await expect(header.locator('[data-projections-mark]')).toBeVisible()
   const chips = header.locator('.pi-viewer-revision')
   await expect(chips).toHaveCount(2)
-  await expect(chips.nth(0)).toHaveAttribute('title', 'b uses a')
-  await expect(chips.nth(1)).toHaveAttribute('title', subject)
+  // A branch by its name, a commit off every branch by its subject; both whole on hover.
+  await expect(chips.nth(0)).toHaveText('main')
+  await expect(chips.nth(0)).toHaveAttribute('title', /^main · "b uses a"/u)
+  await expect(chips.nth(1)).toHaveText(subject)
+  // Whole on hover, with the commit.
+  await expect(chips.nth(1)).toHaveAttribute('title', new RegExp(`"${subject}"[^\\n]*\\n[0-9a-f]{40}$`, 'u'))
   const measured = await page.evaluate(() => {
     const box = (element: Element) => element.getBoundingClientRect()
     const headerElement = document.querySelector('.pi-viewer-header')!
@@ -729,7 +735,7 @@ test("a one-revision view says what it shows once, at the header's end, and its 
   await expect(page.locator('.ph')).toHaveAttribute('data-renderer-status', 'ready', {timeout: 60_000})
   await expect(page.locator('.ph')).toHaveAttribute('data-mode', 'extraction')
   const header = page.locator('.pi-viewer-header')
-  await expect(header.locator('.pi-viewer-compared')).toHaveText('Current state')
+  await expect(header.locator('.pi-viewer-choice')).toHaveText('Current state')
   await expect(page.getByText('Current state', {exact: true})).toHaveCount(1)
   const [end, compared] = await Promise.all([header.boundingBox(), header.locator('.pi-viewer-compared').boundingBox()])
   expect(end!.x + end!.width - (compared!.x + compared!.width)).toBeCloseTo(12, 0)
@@ -743,7 +749,7 @@ test("a one-revision view says what it shows once, at the header's end, and its 
   // A commit rather than the working tree: the toolbar adds only its short hash, which the header doesn't say.
   expect((await control('control/show', {projection: 'packages', after: long})).status).toBe(200)
   await expect(toolbar.locator('.pi-viewer-shown')).toHaveText(long.slice(0, 7), {timeout: 30_000})
-  await expect(header.locator('.pi-viewer-revision')).toHaveAttribute('title', subject)
+  await expect(header.locator('.pi-viewer-revision')).toHaveText(subject)
 })
 
 /** The shown renderer frame's zoom, as the graph kit marks its scroller. */

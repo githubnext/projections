@@ -88,7 +88,7 @@ async function state(): Promise<ViewerState> {
 test('a saved comparison plays, selects and discloses its details as a live one does', async ({page}) => {
   await page.goto(url)
   await expect(page.locator('.pi-viewer-header')).toContainText('Dependencies')
-  await expect(page.locator('.pi-viewer-compared')).toHaveAttribute('aria-label', 'Saved comparison')
+  await expect(page.locator('.pi-viewer-compared')).toHaveAttribute('aria-label', /^Saved comparison · /u)
   await expect.poll(async () => (await state()).page?.view?.status, {timeout: 30_000}).toBe('ok')
   const frame = page.locator('.ph iframe').first().contentFrame()
 

@@ -51,15 +51,16 @@ pub(crate) struct State {
 impl State {
     pub fn read(runner: &Runner, root: &Path) -> Self {
         let head = runner.resolve(root, "HEAD").ok();
-        let entries = runner
-            .git(
-                root,
-                &["status", "--porcelain=v1", "-z", "--untracked-files=all"],
-                None,
-                STATUS_LIMIT,
-            )
-            .map(|status| status_entries(&String::from_utf8_lossy(&status)))
-            .unwrap_or_default();
+        // A status Git can't give (a bare repository) is a clean one: there is no working tree to change.
+        let entries = match runner.git(
+            root,
+            &["status", "--porcelain=v1", "-z", "--untracked-files=all"],
+            None,
+            STATUS_LIMIT,
+        ) {
+            Ok(status) => status_entries(&String::from_utf8_lossy(&status)),
+            Err(_) => Vec::new(),
+        };
         let untracked = entries.iter().filter(|entry| entry.code == "??").count() as u64;
         let changed = entries.len() as u64 - untracked;
         let dirty = !entries.is_empty();

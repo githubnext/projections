@@ -10,6 +10,7 @@ export async function browserHarness(engine = 'chromium') {
       '/dist/browser.js': ['text/javascript', '../dist/browser.js'],
       '/dist/engine.js': ['text/javascript', '../dist/engine.js'],
       '/dist/encoding.js': ['text/javascript', '../dist/encoding.js'],
+      '/dist/constants.js': ['text/javascript', '../dist/constants.js'],
       '/dist/decoding.js': ['text/javascript', '../dist/decoding.js'],
       '/dist/transport.js': ['text/javascript', '../dist/transport.js'],
       '/dist/wasm-transport.js': ['text/javascript', '../dist/wasm-transport.js'],

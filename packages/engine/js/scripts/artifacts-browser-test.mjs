@@ -43,7 +43,7 @@ const assets = new Map([
     {
       type: 'text/javascript',
       body: `
-    import {loadArtifact} from '/artifacts/index.js'
+    import {loadArtifact} from '/engine/dist/artifacts/index.js'
     import {createWorkerEngine} from '/engine/dist/worker.js'
     window.runArtifactChecks = async () => {
       const engine = await createWorkerEngine()
@@ -66,10 +66,11 @@ const assets = new Map([
     },
   ],
 ])
-// Served as a bundler would resolve them: the artifacts module's schemas dependency from its package.
+// Served as a bundler would resolve them: the artifacts module beside the rest of dist/ (it imports ../constants.js),
+// and its schemas dependency from its package.
 const schemas = new URL('./', import.meta.resolve('@githubnext/projections-schemas'))
 for (const [prefix, directory] of [
-  ['/artifacts/', new URL('../dist/artifacts/', import.meta.url)],
+  ['/engine/dist/artifacts/', new URL('../dist/artifacts/', import.meta.url)],
   ['/engine/dist/', new URL('../dist/', import.meta.url)],
   ['/schemas/', schemas],
 ]) {

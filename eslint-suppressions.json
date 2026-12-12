@@ -121,11 +121,6 @@
       "count": 11
     }
   },
-  "packages/engine/js/src/artifacts/index.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
   "packages/engine/js/src/comparator-transport.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
@@ -139,19 +134,9 @@
       "count": 2
     }
   },
-  "packages/engine/js/src/encoding.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
   "packages/engine/js/src/engine.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    }
-  },
-  "packages/engine/js/src/native.ts": {
-    "constants/no-bare-numbers": {
-      "count": 4
     }
   },
   "packages/engine/js/src/transport.ts": {
@@ -179,9 +164,6 @@
     }
   },
   "packages/engine/js/src/worker.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    },
     "no-nested-ternary": {
       "count": 2
     }

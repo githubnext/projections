@@ -27,9 +27,19 @@ export interface CompactCardFaceProps {
  * line and no status footer: what it stands for has no change. Drawn inside a `.graph-node.pk-compact` (as
  * `CompactCard` and the graph canvas draw it), it is quieter than the cards around it.
  */
-export function CompactCardFace({label, icon, expanded, textScale, max}: CompactCardFaceProps) {
+export function CompactCardFace(props: CompactCardFaceProps) {
+  return <SizedCompactFace {...props} />
+}
+
+/**
+ * A compact card's face drawn at `size`, its surface's width and height, when the graph canvas draws it at another
+ * size than `compactCard`'s: while the canvas moves a card between a full card's size and its compact one, its surface
+ * keeps to the size its relationships are routed to. Internal to the canvas (`EntityCard`).
+ */
+export function SizedCompactFace({size, ...face}: CompactCardFaceProps & {size?: {width: number; height: number} | undefined}) {
+  const {label, icon, expanded, textScale, max} = face
   const card = compactCard({label, icon: icon !== undefined, expander: expanded !== undefined, textScale, max})
-  const {width, height} = card
+  const {width, height} = size ?? card
   const left = -width / 2 + compactCardMetrics.inset
   return (
     <>

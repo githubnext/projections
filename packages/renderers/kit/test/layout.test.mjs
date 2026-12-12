@@ -2291,3 +2291,47 @@ test('a corridor attempt the polish budget runs out on tests no more routes and 
   assert.ok(attempt.route(300, 200, 600))
   assert.equal(tested, others.length)
 })
+
+test('a compact card moving between a full card and its compact size draws its surface at the size it is routed to', async () => {
+  const revision = extraction(
+    'graph/v0',
+    [entity('a'), entity('group', 'package', {label: '2 unchanged packages'})],
+    [relationship('ag', 'a', 'group')],
+  )
+  const model = comparisonModel(revision, revision, await compare(revision, revision))
+  const laid = await createGraphTransition(model, [], {heights: new Map([['group', compactCardMetrics.height]])})
+  // Halfway through a move from a full card's 74 units, as `morphFrames` draws it: taller and wider than compact.
+  const moving = {width: 220, height: 51}
+  // The same transition, its own properties kept (its bounds, its layouts), with the group drawn mid-move.
+  const transition = Object.assign(progress => {
+    const frame = laid(progress)
+    return {...frame, nodes: frame.nodes.map(node => (node.id === 'group' ? {...node, ...moving} : node))}
+  }, laid)
+  const markup = renderToStaticMarkup(
+    createElement(LaidOutGraph, {
+      model,
+      transition,
+      comparing: true,
+      onSelect: () => undefined,
+      orientation: 'vertical',
+      cap: graphCap(model, 100),
+      textScale: 1,
+      progress: 1,
+      selectedId: null,
+      emphasis: () => 0,
+      icon: () => 'package',
+      compact: row => row.id === 'group',
+      synthetic: id => id === 'group',
+      syntheticAction: row => (row.id === 'group' ? {label: `Show ${row.label}`, expanded: false} : undefined),
+    }),
+  )
+  const card = /<g data-graph-synthetic="group"[^>]*>(.*?)<\/g>(?=<g data-|<g class="graph-arrow|<\/svg)/su.exec(markup)
+  assert.ok(card, markup)
+  assert.match(
+    card[1],
+    new RegExp(
+      `<rect class="node-surface"[^>]* x="${-moving.width / 2}" y="${-moving.height / 2}" width="${moving.width}" height="${moving.height}"`,
+      'u',
+    ),
+  )
+})

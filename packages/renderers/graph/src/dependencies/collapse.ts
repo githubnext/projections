@@ -132,15 +132,17 @@ export function summaryCards(
     const open = opened.before.has(by) || opened.after.has(by)
     const ownerRow = rows.get(by)!
     const id = `${transitivePrefix}${by}`
+    // The packages it counts, open or closed: an open card counts what it would closed, so it keeps its count and status.
+    const countedIn = open ? opened : ownedIn
     // What each revision counts: the packages its owner pulls in there, none where the owner isn't.
     const countIn = (side: 'before' | 'after'): number => {
-      const members = (open ? opened[side] : ownedIn[side]).get(by) ?? []
+      const members = countedIn[side].get(by) ?? []
       return ownerRow[side] ? members.filter(member => rows.get(member)?.[side]).length : 0
     }
     const counts = {before: countIn('before'), after: countIn('after')}
     if (!counts.before && !counts.after) continue
     // A card whose count differs between revisions, or that counts a changed package, is modified.
-    const counted = [...(ownedIn.before.get(by) ?? []), ...(ownedIn.after.get(by) ?? [])]
+    const counted = [...(countedIn.before.get(by) ?? []), ...(countedIn.after.get(by) ?? [])]
     const changes =
       counts.before !== counts.after ||
       counted.some(member => {

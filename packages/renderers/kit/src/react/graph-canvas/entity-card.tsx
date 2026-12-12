@@ -16,7 +16,7 @@ import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/inter
 import {isMassFold} from '../../mass-fold.js'
 import {surfaceMark} from '../../surfaces.js'
 import {expanderMetrics} from '../../constants.js'
-import {CompactCardFace} from './compact-card.js'
+import {SizedCompactFace} from './compact-card.js'
 import {rowIcons} from '../../card-icons.js'
 export {expanderMetrics} from '../../constants.js'
 
@@ -72,11 +72,12 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
     >
       <title>{`${whole.length ? `${whole.join(' ')}\n` : ''}${subtitle ? `${subtitle}\n` : ''}${entity.id}${entity.confidence ? ` (${entity.confidence})` : ''}`}</title>
       {compact ? (
-        <CompactCardFace
+        <SizedCompactFace
           label={entity.label}
           icon={compactIcon(node, props.icon)}
           expanded={action?.expanded}
           textScale={props.textScale}
+          size={{width: node.width, height: node.height}}
         />
       ) : (
         <>

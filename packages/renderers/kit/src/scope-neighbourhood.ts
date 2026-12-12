@@ -106,10 +106,11 @@ function linesOf(model: ComparisonModel, card: (id: string) => string): Map<stri
         const key = `${own}\n${row.id}\n${direction}`
         if (seen.has(key)) continue
         seen.add(key)
-        lines.set(own, [
-          ...(lines.get(own) ?? []),
-          {row: row.id, end, other, otherCard, direction, kind: item.kind, changed: isScopeChange(row)},
-        ])
+        // Appended in place: a card with many lines is indexed in linear time.
+        const line = {row: row.id, end, other, otherCard, direction, kind: item.kind, changed: isScopeChange(row)}
+        const known = lines.get(own)
+        if (known) known.push(line)
+        else lines.set(own, [line])
       }
     }
   }
@@ -188,7 +189,12 @@ export function connectingContext(
   for (const anchor of anchors) {
     const own = (lines.get(anchor) ?? []).filter(line => !line.changed)
     offered.set(anchor, own)
-    for (const line of own) reach.set(line.otherCard, new Set([...(reach.get(line.otherCard) ?? []), anchor]))
+    // Added in place: many anchors sharing one neighbour are counted in linear time.
+    for (const line of own) {
+      const anchorsOf = reach.get(line.otherCard)
+      if (anchorsOf) anchorsOf.add(anchor)
+      else reach.set(line.otherCard, new Set([anchor]))
+    }
   }
   const drawnCards = new Set(model.entities.filter(row => drawn.has(row.id)).map(row => card(row.id)))
   const shared = (neighbour: string, anchor: string) =>

@@ -225,3 +225,40 @@ test('a group card counts its members as the renderer names them: 2 packages and
   await expect(group).toHaveAttribute('aria-label', 'Show Unchanged: 2 packages and 1 workspace')
   await expect(frame.locator('svg.graph')).not.toContainText('external')
 })
+
+/**
+ * Folding a group hides its members: one that was selected is no longer, as the host would otherwise keep a selection the
+ * graph no longer draws. The anchor, which the fold leaves drawn, stays selected.
+ */
+test('folding a neighbour group clears a selection it hides, and keeps one it leaves drawn', async ({page}, info) => {
+  test.skip(info.project.name !== 'chromium-desktop', 'One host interaction, in desktop Chromium.')
+  const inspector = harnessInspector()
+  const load = {scenario: 'graph/bundler-ruby-update', comparisonMode: 'diff', width: 1280, height: 720} as const
+  const {subject} = await openStage(page, inspector, load)
+  const stage = await openStage(page, inspector, {...load, filter: {query: '', changesOnly: true, ids: null, scope: changesScope(subject)}})
+  const frame = await rendererFrame(page)
+  const show = frame.getByRole('button', {name: 'Show 2 unchanged packages', exact: true})
+  const hide = frame.getByRole('button', {name: 'Hide 2 unchanged packages', exact: true})
+  const members = frame.locator('[data-entity-id^="package:"]')
+  const selection = async () => (await stage.state()).selection ?? null
+  await show.dispatchEvent('click')
+  await expect(members).toHaveCount(2)
+  const member = (await members.first().getAttribute('data-entity-id')) ?? ''
+  expect(member).not.toBe('')
+  await members.first().dispatchEvent('click')
+  await expect.poll(selection).toBe(member)
+  await hide.dispatchEvent('click')
+  await expect(members).toHaveCount(0)
+  await expect.poll(selection, {message: 'the hidden member is no longer selected'}).toBeNull()
+  // The anchor stays drawn when its group folds, and stays selected.
+  const anchor = (await frame.locator('[data-entity-id]:not([data-entity-id^="package:"])').first().getAttribute('data-entity-id')) ?? ''
+  expect(anchor).not.toBe('')
+  await show.dispatchEvent('click')
+  await expect(members).toHaveCount(2)
+  await stage.select(anchor)
+  await expect.poll(selection).toBe(anchor)
+  await hide.dispatchEvent('click')
+  // Its members are gone once the folded model draws, which is when a hidden selection is cleared.
+  await expect(members).toHaveCount(0)
+  expect(await selection()).toBe(anchor)
+})

@@ -1060,3 +1060,24 @@ test('a workspace member whose own version changes groups its unchanged dependen
   const group = view.model.entities.find(row => isNeighbourGroup(row.id))
   assert.equal(scoped.after.entities.find(entity => entity.id === group.id)?.label, 'Unchanged: 2 packages and 1 workspace')
 })
+
+test('an opened summary that counts a changed package stays a full modified card, its link modified too', async () => {
+  const model = await compare(fixture('npm-workspace-v2'), fixture('npm-workspace-v3'))
+  const id = 'transitive:package:react-dom'
+  const closed = viewRow(dependencyView(model, scheduleSteps(model), new Set()), id)
+  const view = dependencyView(model, scheduleSteps(model), new Set(['package:react-dom']))
+  const opened = viewRow(view, id)
+  // It counts the scheduler, which React DOM's bump moves; opening it reveals the scheduler but changes nothing it counts.
+  assert.ok(ids(view).includes('package:scheduler'))
+  assert.equal(closed.status, 'modified')
+  assert.equal(opened.status, 'modified')
+  assert.equal(isCompactSummary(opened), false)
+  assert.deepEqual(
+    [opened.before.data, opened.after.data],
+    [
+      {count: 1, expanded: true},
+      {count: 1, expanded: true},
+    ],
+  )
+  assert.equal(view.model.relationships.find(row => row.id === 'transitive-edge:package:react-dom')?.status, 'modified')
+})

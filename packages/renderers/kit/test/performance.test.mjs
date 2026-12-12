@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {comparisonModel, createGraphTransition, layerGap, layoutGraph, scheduleSteps} from '../dist/index.js'
+import {comparisonModel, connectingContext, createGraphTransition, layerGap, layoutGraph, scheduleSteps} from '../dist/index.js'
 import {layoutRuns} from '../dist/engine/node.js'
 import {crossingWork} from '../dist/routes/crossing-work.js'
 import {routingWork} from '../dist/layout/routing-work.js'
@@ -307,4 +307,74 @@ test('a graph whose hubs hundreds of routes share lays out within its polish bud
   assert.ok([...layout.routes.values()].every(route => route.every(point => Number.isFinite(point.x) && Number.isFinite(point.y))))
   // Polished in full, about 200 million.
   assert.ok(compared <= 100_000_000, `${compared} segment pairs compared`)
+})
+
+/**
+ * The connection rule (`connectingContext`) indexes every card's lines and which unconnected cards reach each neighbour
+ * once per scope: linear in the relationships, so a large fan-out stays cheap. Eight times the relationships may take
+ * about eight times as long; the bound is four times that, well below the sixty-four times of copying a growing list
+ * or set for each addition.
+ */
+const linearGrowth = 32
+const scaleFactor = 8
+
+/** The best of three timings of `work`, ms: the least a run takes, not a pause the machine made. */
+function fastest(work) {
+  let best = Number.POSITIVE_INFINITY
+  for (let run = 0; run < 3; run++) {
+    const start = performance.now()
+    work()
+    best = Math.min(best, performance.now() - start)
+  }
+  return best
+}
+
+/** A comparison of `entities` and `relationships` in which `modified` changed and nothing else did. */
+function modifiedModel(entities, relationships, modified) {
+  const document = version =>
+    extraction(
+      'graph/v0',
+      entities.map(id => entity(id, 'module', modified.includes(id) ? {data: {version}} : {})),
+      relationships.map(([id, from, to]) => relationship(id, from, to)),
+    )
+  const changes = modified.map(id => ({id, collection: 'entities', before: [id], after: [id], status: 'modified', correspondence: 'exact'}))
+  return comparisonModel(document(1), document(2), {protocolVersion: 0, changes, steps: [{changes: modified}]})
+}
+
+/** How much longer `connectingContext` takes on a model `scaleFactor` times larger (`build(n)`: its model and scope). */
+function growth(build, size) {
+  const [small, large] = [build(size), build(size * scaleFactor)]
+  const time = ({model, shown}) => fastest(() => connectingContext(model, shown, 'omit', true))
+  time(small)
+  return time(large) / Math.max(time(small), 0.01)
+}
+
+test("the connection rule indexes a card's many lines in linear time", () => {
+  // One changed hub and its unchanged dependencies: the hub's lines grow to one per dependency.
+  const hub = size => {
+    const leaves = Array.from({length: size}, (_, index) => `leaf-${index}`)
+    const model = modifiedModel(
+      ['hub', ...leaves],
+      leaves.map(leaf => [`hub>${leaf}`, 'hub', leaf]),
+      ['hub'],
+    )
+    return {model, shown: new Set(['hub'])}
+  }
+  const ratio = growth(hub, 4000)
+  assert.ok(ratio < linearGrowth, `${scaleFactor} times the lines took ${ratio.toFixed(1)} times as long`)
+})
+
+test('the connection rule finds the cards that share one neighbour in linear time', () => {
+  // Many changed cards, each connected only through one unchanged neighbour they all share.
+  const shared = size => {
+    const cards = Array.from({length: size}, (_, index) => `card-${index}`)
+    const model = modifiedModel(
+      [...cards, 'shared'],
+      cards.map(card => [`${card}>shared`, card, 'shared']),
+      cards,
+    )
+    return {model, shown: new Set(cards)}
+  }
+  const ratio = growth(shared, 2000)
+  assert.ok(ratio < linearGrowth, `${scaleFactor} times the cards took ${ratio.toFixed(1)} times as long`)
 })

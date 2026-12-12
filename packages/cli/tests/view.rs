@@ -928,7 +928,6 @@ fn listing_definitions_runs_no_git_per_custom_renderer() {
             })
             .min()
             .unwrap();
-        drop(call);
         drop(input);
         child.wait().unwrap();
         let _ = fs::remove_dir_all(&root);

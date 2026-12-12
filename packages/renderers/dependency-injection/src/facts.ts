@@ -11,6 +11,12 @@ function declaredWords(kind: string): [string, string] {
   return noun ? [noun.singular, noun.plural] : [kind, kind]
 }
 
+/** A rename fact's words for a kind (`declaredWords`): `services renamed`. */
+function renamedWords(kind: string): [string, string] {
+  const [one, other] = declaredWords(kind)
+  return [`${one} renamed`, `${other} renamed`]
+}
+
 /** A unit's kind, in the extraction's own words: a `service`, or an `implementation` no registration resolves. */
 export const unitKind = (unit: DiUnit): string => (unit.serviceId ? 'service' : 'implementation')
 
@@ -60,7 +66,7 @@ export function diFacts(model: ComparisonModel<DependencyInjectionExtraction>): 
     fact(
       `${kind}-renamed`,
       both.filter(unit => unit.renamed && unitKind(unit.unit) === kind),
-      declaredWords(kind).map(words => `${words} renamed`) as [string, string],
+      renamedWords(kind),
       'renamed',
     )
   }

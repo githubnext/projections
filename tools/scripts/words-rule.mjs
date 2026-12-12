@@ -21,9 +21,15 @@ const isLiteral = (node, value) => node.type === 'Literal' && node.value === val
 /** Methods that format a number, which a unit such as seconds may follow: `${elapsed.toFixed(1)}s`. */
 const numberFormats = new Set(['toFixed', 'toPrecision'])
 
-/** Whether an expression formats a number, so an `s` after it is a unit (seconds), not an ending. */
-const isFormattedNumber = node =>
-  node?.type === 'CallExpression' && node.callee.type === 'MemberExpression' && numberFormats.has(node.callee.property.name)
+/** `Math`'s rounding, whose result a unit such as seconds may follow: `${Math.round(ms / 1000)}s`. */
+const roundings = new Set(['round', 'floor', 'ceil', 'trunc'])
+
+/** Whether a call formats or rounds a number, so an `s` after it is a unit (seconds), not an ending. */
+const isFormattedNumber = node => {
+  if (node?.type !== 'CallExpression' || node.callee.type !== 'MemberExpression') return false
+  const {object, property} = node.callee
+  return numberFormats.has(property.name) || (object.type === 'Identifier' && object.name === 'Math' && roundings.has(property.name))
+}
 
 /** @type {import('eslint').Rule.RuleModule} */
 const noDerivedPlurals = {

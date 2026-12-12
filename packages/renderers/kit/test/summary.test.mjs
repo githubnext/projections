@@ -37,12 +37,12 @@ const comparison = {
   steps: [{changes: ['x1', 'x2', 'x3', 'x4']}],
 }
 
-test('a kit renderer summarizes every kind with the counts the host checks, in the host words without nouns', () => {
+test('a kit renderer summarizes every kind with the counts the host checks, without words where it names none', () => {
   const summary = rendererSummary({...base, mode: 'extraction', extraction: before})
   assert.deepEqual(summary, {
     items: [
-      {type: 'count', collection: 'entities', kind: 'service', count: 2, noun: {singular: 'service', plural: 'services'}},
-      {type: 'count', collection: 'relationships', kind: 'calls', count: 1, noun: {singular: 'call', plural: 'calls'}},
+      {type: 'count', collection: 'entities', kind: 'service', count: 2},
+      {type: 'count', collection: 'relationships', kind: 'calls', count: 1},
     ],
   })
   assert.deepEqual(valid(summary), {type: 'summary', ...summary})
@@ -54,7 +54,7 @@ test('the renderer nouns word its kinds, in count order; a comparison adds its c
     {calls: {singular: 'call site', plural: 'call sites'}, cache: false},
   )
   assert.deepEqual(summary.items, [
-    {type: 'count', collection: 'entities', kind: 'service', count: 1, removed: 1, noun: {singular: 'service', plural: 'services'}},
+    {type: 'count', collection: 'entities', kind: 'service', count: 1, removed: 1},
     {
       type: 'count',
       collection: 'relationships',
@@ -116,7 +116,7 @@ test("the definition's nouns (presentation.kinds) word its kinds over the render
   const plain = rendererSummary(subject, {calls: {singular: 'call site', plural: 'call sites'}})
   assert.deepEqual(nouns(plain, 'cache'), {singular: 'cache tier', plural: 'cache tiers'})
   assert.deepEqual(nouns(plain, 'calls'), {singular: 'request', plural: 'requests'})
-  assert.deepEqual(nouns(plain, 'service'), {singular: 'service', plural: 'services'}, 'a kind with only a color keeps the host words')
+  assert.equal(nouns(plain, 'service'), undefined, 'a kind with only a color has no words')
   assert.deepEqual(
     plain.items.map(item => item.kind),
     rendererSummary({...subject, projection: base.projection}, {calls: {singular: 'call site', plural: 'call sites'}}).items.map(

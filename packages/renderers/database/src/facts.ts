@@ -29,6 +29,12 @@ function renamedWords(kind: string): [string, string] {
   return noun ? [noun.singular, noun.plural] : [kind, kind]
 }
 
+/** A rename fact's words for a kind (`renamedWords`): `views renamed`. */
+function renamedFact(kind: string): [string, string] {
+  const [one, other] = renamedWords(kind)
+  return [`${one} renamed`, `${other} renamed`]
+}
+
 /**
  * The summary bar's schema facts: what the kind counts can't say about a comparison, counted from the comparison and
  * the extracted schema, each filtering to the rows it names. Columns of tables in both revisions whose type changed
@@ -123,7 +129,7 @@ export function databaseFacts(model: ComparisonModel): SummaryFactItem[] {
             renamed(row, row.before && row.after && row.before.label !== row.after.label ? [{key: 'label', word: 'Renamed'}] : [])
           )
         }),
-        renamedWords(kind).map(words => `${words} renamed`) as [string, string],
+        renamedFact(kind),
         'renamed',
       )
     }

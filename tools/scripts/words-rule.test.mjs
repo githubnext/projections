@@ -23,6 +23,7 @@ tester.run('words/no-derived-plurals', wordsPlugin.rules['no-derived-plurals'], 
     "const mark = ok ? '' : '!'",
     // A unit after a formatted number, and an escape in a raw regular expression.
     'const took = `${seconds.toFixed(1)}s`',
+    'const took = `(${Math.round(ms / 1000)}s)`',
     'const pattern = String.raw`--${hue}\\s*`',
   ],
   invalid: [

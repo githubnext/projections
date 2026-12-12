@@ -66,7 +66,10 @@ export interface GroupProps {
    * group holds before reading. Give every group of a view one, or none.
    */
   icon?: IconName | undefined
-  /** Secondary text after the title, muted: a qualifier such as a source or a kind. */
+  /**
+   * Secondary text after the title, muted: a qualifier such as a source or a kind. Text wraps between its words beside
+   * the title where the band is too narrow for it on one line (the wrap-before-truncating rule), never cut short.
+   */
   meta?: ReactNode
   /**
    * How many items the group lists, shown muted after the title (before any `meta`), counted from the entries its rows
@@ -161,7 +164,7 @@ export function Group({
   const marks = mark !== undefined ? changeMark(mark) : {}
   useDrawnGroup({id, change, mark, holdsChanges})
   // The wrap-before-truncating rule: a text title wraps between its words (`BreakableText`), the band growing to hold
-  // its lines, and only a word longer than the band is cut, whole in the title's tooltip.
+  // its lines, and only a word longer than the band is cut, whole in the title's tooltip. Text meta wraps so too.
   const text = typeof title === 'string' ? title : undefined
   const shown = breakable(title)
   const label = join('pk-group-label', 'pk-label', marks['data-change'] !== undefined && 'pk-diff-text')
@@ -178,23 +181,26 @@ export function Group({
     >
       <header className="pk-group-header" {...surfaceMark('band')}>
         <Heading className="pk-group-title pk-type-heading" id={heading}>
-          {/* The icon sits in a line of its own, so it shares the title's baseline in every engine. */}
-          {icon !== undefined && (
-            <span className="pk-group-icon">
-              <Icon name={icon} />
-            </span>
-          )}
-          {id !== undefined && onSelect && selectable ? (
-            <button type="button" className={label} {...code} title={text} aria-pressed={selected} onClick={() => onSelect(id)}>
-              {shown}
-            </button>
-          ) : (
-            <span className={label} {...code} title={text}>
-              {shown}
-            </span>
-          )}
+          {/* The icon and the title stay on one line together, the title wrapping beside the icon (layout.css). */}
+          <span className="pk-group-name">
+            {/* The icon sits in a line of its own, so it shares the title's baseline in every engine. */}
+            {icon !== undefined && (
+              <span className="pk-group-icon">
+                <Icon name={icon} />
+              </span>
+            )}
+            {id !== undefined && onSelect && selectable ? (
+              <button type="button" className={label} {...code} title={text} aria-pressed={selected} onClick={() => onSelect(id)}>
+                {shown}
+              </button>
+            ) : (
+              <span className={label} {...code} title={text}>
+                {shown}
+              </span>
+            )}
+          </span>
           <GroupCountLabel count={count} />
-          {meta !== undefined && <span className="pk-group-meta pk-label">{meta}</span>}
+          {meta !== undefined && <span className="pk-group-meta pk-label">{breakable(meta)}</span>}
         </Heading>
         {actions !== undefined && <div className="pk-group-actions">{actions}</div>}
         {change && <ChangeStatus className="pk-group-status" change={change} emphasis={emphasis} />}

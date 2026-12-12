@@ -10,9 +10,15 @@ import {ValueChange} from '../src/react/diff-components.js'
 import {ValueList} from '../src/react/value-list.js'
 import {densityCut} from '../src/cut.js'
 import {Identifier} from '../src/react/components.js'
+import {Comparing} from '../src/react/shell/frame.js'
 import {BreakableText} from '../src/react/breakable.js'
 import {textNodes, wordBreaks} from '../../testing/src/measure/text-breaks.js'
+import {unpaddedText} from '../../testing/src/measure/frames/padding.js'
+import {Field, Fields} from '../src/react/fields.js'
 import '../react.css'
+
+/** How the page's long-word change is given (`showLongWordChange`). */
+type LongWordKind = 'value' | 'list' | 'members' | 'shared-endings'
 
 declare global {
   var showCuts: (width: number) => void
@@ -26,6 +32,22 @@ declare global {
   var showChange: (width: number) => void
   var changeBreaks: () => ReturnType<typeof wordBreaks>
   var digestBox: () => {width: number; whole: number; shown: string; breaks: number}
+  var showSignatureChange: (width: number) => void
+  var showCutIdentifier: (width: number) => void
+  var showLongWordChange: (width: number, kind?: LongWordKind) => void
+  var visiblePills: () => string[]
+  var cutWords: () => string[]
+  var unpadded: () => ReturnType<typeof unpaddedText>
+  var showMeta: (width: number) => void
+  var metaBoxes: () => {
+    text: string
+    lines: number
+    clipped: boolean
+    height: number
+    below: boolean
+    inset: number
+    iconBeside: boolean | undefined
+  }[]
 }
 
 /** An action pinned by its digest, as GitHub Actions names a container step. */
@@ -113,6 +135,235 @@ globalThis.titleLines = () => {
   range.selectNodeContents(title)
   return new Set([...range.getClientRects()].filter(box => box.width > 0).map(box => Math.round(box.top))).size
 }
+
+/** A function's signature, longer than `valueChangeLimit`, whose return type changed: as an app-modules renderer shows one. */
+export const signatureChange = {
+  before: 'function preloadCode(pathname: string): Promise<void>',
+  after: 'function preloadCode(pathname: string, options?: {signal?: AbortSignal}): Promise<void>',
+}
+
+/** The signature's change as a fact of a full-width card, in code, with the kit's default limit (sveltekit trial). */
+globalThis.showSignatureChange = width => {
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk', style: {width}},
+        h(ContentView, {
+          children: h(EntityCard, {
+            id: 'preloadCode',
+            label: 'preloadCode',
+            titleFont: 'code',
+            selected: false,
+            onSelect: () => undefined,
+            children: h(Facts, {
+              children: h(Fact, {label: 'signature', font: 'code', children: h(ValueChange, {font: 'code', ...signatureChange})}),
+            }),
+          }),
+        }),
+      ),
+    )
+  })
+}
+
+/**
+ * Cards in a grid whose field's value is an identifier with a segment longer than the value's column
+ * (`apiregistration.`), as a Helm chart's API service names its version: the segment is set whole and cut short.
+ */
+globalThis.showCutIdentifier = width => {
+  const card = (id: string) =>
+    h(EntityCard, {
+      key: id,
+      id,
+      kind: 'Resource',
+      label: 'APIService',
+      titleFont: 'code',
+      subtitle: `${id}-apiservice.yaml`,
+      subtitleFont: 'code',
+      selected: false,
+      onSelect: () => undefined,
+      children: h(Fields, {
+        children: [
+          h(Field, {key: 'version', name: 'apiVersion', children: h(Identifier, null, 'apiregistration.k8s.io/v1')}),
+          h(Field, {
+            key: 'enabled',
+            name: 'enabled by',
+            children: h(Identifier, null, '.Capabilities.APIVersions.Has "apiregistration.k8s.io/v1"'),
+          }),
+        ],
+      }),
+    })
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk', style: {width}},
+        h(ContentView, {children: h(CardGrid, {children: ['custom-metrics', 'external-metrics'].map(card)})}),
+      ),
+    )
+  })
+}
+
+/**
+ * A change between two values that are one long word each, differing only at its end (a generated name, a key): the
+ * word is set whole and cut at its line's end, so drawn whole the two would read alike.
+ */
+globalThis.showLongWordChange = (width, kind = 'value') => {
+  const word = 'q'.repeat(60)
+  const [before, after] = [`${word}1`, `${word}2`]
+  // As a value; as a list's one member replaced (its gained and lost members, `MemberChange`), inferred or supplied; and
+  // as two members replaced whose starts tell them apart (After @zachshallbetter's review of #960).
+  const sides = {
+    value: {before, after},
+    list: {before: [before], after: [after]},
+    members: {members: {removed: [before], added: [after]}},
+    'shared-endings': {members: {removed: [`namea${before}`, `nameb${before}`], added: [`namea${after}`, `nameb${after}`]}},
+  }[kind]
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk', style: {width}},
+        h(ContentView, {
+          children: h(EntityCard, {
+            id: 'key',
+            label: 'key',
+            selected: false,
+            onSelect: () => undefined,
+            children: h(Facts, {
+              children: h(Fact, {
+                label: 'value',
+                font: 'code',
+                children: h(ValueChange, {font: 'code', ...sides}),
+              }),
+            }),
+          }),
+        }),
+      ),
+    )
+  })
+}
+
+/** Each change pill's text as drawn: the characters no box inside the pill cuts off (`pk-unbreakable`). */
+globalThis.visiblePills = () =>
+  [...document.querySelectorAll('.pk-change-pill')].map(pill => {
+    const range = document.createRange()
+    let shown = ''
+    for (const node of textNodes(pill)) {
+      if (node.parentElement?.closest('.sr-only')) continue
+      for (let offset = 0; offset < node.data.length; offset++) {
+        range.setStart(node, offset)
+        range.setEnd(node, offset + 1)
+        const box = range.getBoundingClientRect()
+        const middle = box.left + box.width / 2
+        let drawn = box.width > 0
+        for (let clip = node.parentElement; drawn && clip && clip !== pill; clip = clip.parentElement) {
+          if (getComputedStyle(clip).overflowX === 'visible') continue
+          const edge = clip.getBoundingClientRect()
+          drawn = middle >= edge.left && middle <= edge.right
+        }
+        if (drawn) shown += node.data.charAt(offset)
+      }
+    }
+    return shown
+  })
+
+/** The words set whole and cut short (`pk-unbreakable`), as their text runs past their box. */
+globalThis.cutWords = () =>
+  [...document.querySelectorAll('.pk-unbreakable-text')].flatMap(word =>
+    word.scrollWidth > word.clientWidth + 0.5 ? [word.textContent] : [],
+  )
+
+globalThis.unpadded = () => unpaddedText()
+
+/**
+ * Groups with meta in a comparison, each reserving its status cell: a short code title with a few words of meta, as a
+ * command line's renderer describes each command (vite trial), and a long title with longer meta.
+ */
+globalThis.showMeta = width => {
+  const modified = {status: 'modified'} as const
+  flushSync(() => {
+    root.render(
+      h(
+        Comparing,
+        {value: true},
+        h(
+          'div',
+          {className: 'pk', style: {width}},
+          h(ContentView, {
+            children: [
+              h(Group, {
+                key: 'build',
+                title: 'build',
+                titleFont: 'code',
+                meta: 'build for production',
+                change: modified,
+                children: h('p', null, 'Body'),
+              }),
+              h(Group, {
+                key: 'options',
+                title: 'Shared options',
+                meta: 'options every command accepts',
+                change: modified,
+                children: h('p', null, 'Body'),
+              }),
+              h(Group, {key: 'long', title: longTitle, meta: 'Scheduled task triggers', change: modified, children: h('p', null, 'Body')}),
+              h(Group, {
+                key: 'longer',
+                title: 'serve',
+                titleFont: 'code',
+                meta: 'start a dev server in the current directory, watching every configured root for changes',
+                change: modified,
+                children: h('p', null, 'Body'),
+              }),
+              // A command's title, with its icon, longer than a phone's band: it wraps beside the icon.
+              h(Group, {
+                key: 'command',
+                title: 'parcel report shipments.json --late-only',
+                titleFont: 'code',
+                icon: 'command',
+                meta: 'late shipments',
+                change: modified,
+                children: h('p', null, 'Body'),
+              }),
+            ],
+          }),
+        ),
+      ),
+    )
+  })
+}
+
+/** The boxes of an element's text, one per line part. */
+const textBoxes = (element: Element) => {
+  const range = document.createRange()
+  range.selectNodeContents(element)
+  return [...range.getClientRects()].filter(box => box.width > 0)
+}
+
+/**
+ * Each group's meta: its text, how many lines it is drawn on, whether it is cut, its height, whether it is under its
+ * title rather than beside it, and how far its text starts from the title's.
+ */
+globalThis.metaBoxes = () =>
+  [...document.querySelectorAll('.pk-group-meta')].map(meta => {
+    const lines = textBoxes(meta)
+    const title = meta.parentElement?.querySelector('.pk-group-label')
+    const words = title ? textBoxes(title) : []
+    const below = words.length > 0 && Math.min(...lines.map(box => box.top)) >= Math.max(...words.map(box => box.bottom)) - 0.5
+    // The title's first line beside its icon, not under it.
+    const icon = meta.parentElement?.querySelector('.pk-group-icon')?.getBoundingClientRect()
+    const iconBeside = icon && words.length > 0 ? Math.min(...words.map(box => box.top)) < icon.bottom : undefined
+    return {
+      text: meta.textContent,
+      lines: new Set(lines.map(box => Math.round(box.top))).size,
+      clipped: meta.scrollWidth > meta.clientWidth + 0.5,
+      height: meta.getBoundingClientRect().height,
+      below,
+      inset: Math.min(...lines.map(box => box.left)) - Math.min(...words.map(box => box.left)),
+      iconBeside,
+    }
+  })
 
 globalThis.showDigest = width => {
   flushSync(() => {

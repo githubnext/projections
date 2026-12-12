@@ -6476,7 +6476,7 @@ Props of `Group`: only `title` and `children` are required.
 | `id` | `id?: string` | The selection ID of the item the group presents: the group becomes a ring unit and its title selects it. |
 | `level` | `level?: 2 \| 3 \| 4` | The title's heading level; 2 by default. |
 | `mark` | `mark?: ChangeClassification \| { renamed?: boolean \| undefined; status: ChangeStatus }` | In diff mode: the change the group marks (`changeMark`); a removed group's title is struck through and muted. |
-| `meta` | `meta?: ReactNode` | Secondary text after the title, muted: a qualifier such as a source or a kind. |
+| `meta` | `meta?: ReactNode` | Secondary text after the title, muted: a qualifier such as a source or a kind. Text wraps between its words beside the title where the band is too narrow for it on one line (the wrap-before-truncating rule), never cut short. |
 | `onSelect` | `onSelect?: (id: string) => void` | Selects the item (the renderer's `onSelect`), when its title is activated. |
 | `padded` | `padded?: boolean` | Inset the body as one block by the kit's standard inset, the header band's own, so prose, chips or a list line up with the title. |
 | `selected` | `selected?: boolean` | Whether the item is the host's selection: its title is pressed. |
@@ -7506,14 +7506,18 @@ only the other pill. `font="code"` marks the values as code (a type, a
 version, a path, an expression), in the monospace font; the UI font is the
 default, for values in words. `variant="text"` draws the same change as
 text, with no pills: the old value struck through in the removed hue, an
-arrow, then the new one in the added hue (always on one line); use it in
+arrow, then the new one in the added hue (on one line where it fits, wrapping between its words where it doesn't); use it in
 key-value lists and running text, where pills would be loud. A held pane shows only its side's value, in its
 change's hue (modified when both sides have one), struck through nowhere. A text value wraps only between its words
 (`BreakableText`).
 
-It is the kit's one way to show a changed attribute. A string longer than `limit` characters is cut at a word or
-identifier boundary with an ellipsis (`cutAtBreak`), from the word where two long values first differ when what they
-share would hide it (`cutChange`), whole in its tooltip and in the host's details. Two lists of
+It is the kit's one way to show a changed attribute. Its values show whole, wrapping between their words onto as many
+lines as they take, as an unchanged field's value does (the wrap-before-truncating rule), except where they first
+differ inside a word longer than `valueChangeLimit`, which a narrow line would cut before the difference: those show
+from just before it (`wholeChange`). Given a `limit`, a string
+longer than `limit` characters is cut at a word or identifier boundary with an ellipsis (`cutAtBreak`), from the word
+where two long values first differ when what they share would hide it (`cutChange`), whole in its tooltip and in the
+host's details: for a dense row held to its line (`densityCut`), not for text with room to wrap. Two lists of
 strings, numbers or booleans show the members the list gained and lost (`listMembers`), each by name, rather than
 the two lists whole; a list whose members only moved shows whole. In diff mode it marks what it draws as a changed
 value (`data-projections-changed-value`), which the `changes-shown` check looks for.
@@ -7524,7 +7528,8 @@ value (`data-projections-changed-value`), which the `changes-shown` check looks 
 valueChangeLimit: 48
 ```
 
-Most characters a changed value shows by default (`ValueChange` `limit`); longer ones end in an ellipsis.
+Most characters an SVG changed value shows by default on its one line (`SvgValueChange` `limit`); longer ones end in
+an ellipsis. `ValueChange` shows its values whole by default, wrapped; pass this as its `limit` to cut a dense row.
 
 ### `ValueItem`
 

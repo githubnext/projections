@@ -1,4 +1,4 @@
-import {expect, test} from '@playwright/test'
+import {expect, test, type Page} from '@playwright/test'
 import {build} from 'vite'
 import {fileURLToPath} from 'node:url'
 import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
@@ -117,4 +117,206 @@ test('a box cut on one line is reported by whether its first word fits it, whate
       `×${scale}`,
     ).toEqual(['Optimize the media library database'])
   }
+})
+
+test("a group's meta stays beside its title where it fits whole, else wraps on its own lines under it, never cut", async ({
+  page: target,
+}) => {
+  await target.setContent(await textCutPage())
+  const texts = [
+    'build for production',
+    'options every command accepts',
+    'Scheduled task triggers',
+    'start a dev server in the current directory, watching every configured root for changes',
+    'late shipments',
+  ]
+  await target.evaluate(() => globalThis.showMeta(1280))
+  const wide = await target.evaluate(() => globalThis.metaBoxes())
+  // With room, each meta is one line beside its title, as it was.
+  expect(wide.map(meta => [meta.lines, meta.below])).toEqual(texts.map(() => [1, false]))
+  for (const width of [390, 320]) {
+    await target.evaluate(shown => globalThis.showMeta(shown), width)
+    const narrow = await target.evaluate(() => globalThis.metaBoxes())
+    expect(narrow.map(meta => meta.text)).toEqual(texts)
+    for (const meta of narrow) {
+      expect(meta.clipped, `${width}px: "${meta.text}" is whole`).toBe(false)
+      expect(meta.height, `${width}px: "${meta.text}" is drawn`).toBeGreaterThan(0)
+      // Under a title with no icon, its text starts where the title's does, at the band's inset.
+      if (meta.below && meta.iconBeside === undefined) {
+        expect(Math.abs(meta.inset), `${width}px: "${meta.text}" starts under the title's text`).toBeLessThan(1)
+      }
+    }
+    // A title too long for the band wraps beside its icon, never under it.
+    expect(narrow[4]?.iconBeside, `${width}px`).toBe(true)
+    const [short, , , long] = narrow
+    // A few words that fit beside a short title stay there; a long title puts its meta under it.
+    expect(short?.below, `${width}px`).toBe(false)
+    expect(narrow[2]?.below, `${width}px`).toBe(true)
+    // Meta longer than the band wraps between its words on lines of its own, rather than ending in an ellipsis.
+    expect(long?.below, `${width}px`).toBe(true)
+    expect(long?.lines, `${width}px`).toBeGreaterThan(1)
+    expect(
+      (await target.evaluate(() => globalThis.cuts())).map(found => found.text),
+      `${width}px`,
+    ).toEqual([])
+  }
+})
+
+test('a value change wraps its values whole by default, never cut at a character count', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  for (const width of [1280, 390]) {
+    await target.evaluate(shown => globalThis.showSignatureChange(shown), width)
+    const pills = await target.locator('.pk-change-pill').evaluateAll(found => found.map(pill => pill.textContent))
+    // Both sides whole (each pill's text after its words for assistive technology), with no ellipsis.
+    expect(
+      pills.map(text => text.replace(/^(?:was |, now |now )/u, '')),
+      `${width}px`,
+    ).toEqual([
+      'function preloadCode(pathname: string): Promise<void>',
+      'function preloadCode(pathname: string, options?: {signal?: AbortSignal}): Promise<void>',
+    ])
+    expect(
+      (await target.evaluate(() => globalThis.cuts())).map(found => found.text),
+      `${width}px`,
+    ).toEqual([])
+  }
+})
+
+test("a word cut short in a card's field keeps the card's padding: only what is drawn of it is measured", async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  // Across widths, the hidden rest of the cut word ends at every distance from the card's edge, touching it at some.
+  for (let width = 1180; width <= 1300; width += 3) {
+    await target.evaluate(shown => globalThis.showCutIdentifier(shown), width)
+    // The quoted segment is longer than the value's column, so it is cut.
+    expect(await target.evaluate(() => globalThis.cutWords()), `${width}px`).toContain('"apiregistration.')
+    // The frame-edges check's measure reads the drawn text, inset from the card's edge, not the text its box hides.
+    expect(await target.evaluate(() => globalThis.unpadded()), `${width}px`).toEqual([])
+  }
+})
+
+test('a change inside one long word shows where the two values differ, though the word is cut at its line', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  for (const [width, kind] of [
+    [1280, 'value'],
+    [390, 'value'],
+    [1280, 'list'],
+    [390, 'list'],
+    [390, 'members'],
+  ] as const) {
+    await target.evaluate(([shown, given]) => globalThis.showLongWordChange(shown, given), [width, kind] as const)
+    const [was = '', now = ''] = await target.evaluate(() => globalThis.visiblePills())
+    // The two sides read differently as drawn: each shows its own last character.
+    expect(was, `${width}px`).not.toEqual(now)
+    expect(was.replace(/…$/u, '').endsWith('1'), `${width}px: ${was}`).toBe(true)
+    expect(now.replace(/…$/u, '').endsWith('2'), `${width}px: ${now}`).toBe(true)
+    expect(
+      (await target.evaluate(() => globalThis.cuts())).map(found => found.text),
+      `${width}px`,
+    ).toEqual([])
+  }
+})
+
+test('members a long word changed in, whose ends read alike, keep the start that tells them apart', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  for (const width of [1280, 390]) {
+    await target.evaluate(shown => globalThis.showLongWordChange(shown, 'shared-endings'), width)
+    const shown = await target.evaluate(() => globalThis.visiblePills())
+    // Their start up to where they differ (`namea`, `nameb`), and their own ends, all drawn.
+    expect(shown, `${width}px`).toEqual([
+      expect.stringMatching(/^namea.*1$/u),
+      expect.stringMatching(/^nameb.*1$/u),
+      expect.stringMatching(/^namea.*2$/u),
+      expect.stringMatching(/^nameb.*2$/u),
+    ])
+  }
+})
+
+/** Frames of the `frame-edges` measure's edge cases (each its own class, as the measure reports a frame and side once). */
+async function unpaddedIn(target: Page, markup: string) {
+  await target.setContent(await textCutPage())
+  return target.evaluate(html => {
+    document.body.insertAdjacentHTML('beforeend', html)
+    return globalThis.unpadded()
+  }, markup)
+}
+
+test('frame-edges skips a line that a box inside the frame hides below its clip', async ({page: target}) => {
+  const reported = await unpaddedIn(
+    target,
+    `<div style="width:160px;border:1px solid black"><div style="height:4px;overflow:hidden;position:relative"><span style="position:absolute;left:0;top:16px;white-space:nowrap">hidden line</span></div></div>
+     <div style="width:160px;border:1px solid black">visible line</div>`,
+  )
+  expect(reported.map(item => item.text)).toEqual(['visible line'])
+})
+
+test('frame-edges clips text to the padding box of a box that cuts it, inside its border', async ({page: target}) => {
+  const reported = await unpaddedIn(
+    target,
+    `<div style="width:160px;border:1px solid black"><span style="display:inline-block;box-sizing:border-box;width:100%;padding-left:8px;border-right:8px solid transparent;white-space:nowrap;overflow:hidden">com.example.identifier.that.is.much.longer.than.the.displayed.column</span></div>`,
+  )
+  expect(reported).toEqual([])
+})
+
+test('frame-edges still reads text a clip margin lets a box draw past its edge', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  test.skip(!(await target.evaluate(() => CSS.supports('overflow-clip-margin', '32px'))), 'overflow-clip-margin unsupported')
+  const reported = await unpaddedIn(
+    target,
+    `<div style="width:280px;min-height:40px;border:1px solid black"><div style="height:4px;overflow:clip;overflow-clip-margin:32px;position:relative"><span style="position:absolute;left:0;top:8px;white-space:nowrap">visible within the margin</span></div></div>`,
+  )
+  expect(reported.map(({text, side}) => [text, side])).toEqual([['visible within the margin', 'left']])
+})
+
+test("frame-edges leaves a row scrolled under its frame's edge to the scroll box, which cuts nothing", async ({page: target}) => {
+  // A wide table's scroll box flush with its group's sides: the row runs under the group's edge, scrolled.
+  const reported = await unpaddedIn(
+    target,
+    `<div style="width:200px;border:1px solid black;padding-block:8px"><div style="overflow-x:auto"><div style="width:600px;padding-inline:12px;white-space:nowrap">a row of cells wider than its frame, scrolled sideways</div></div></div>`,
+  )
+  expect(reported).toEqual([])
+})
+
+// After @zachshallbetter's review of #960: only a scroll edge flush with the frame's lets a line run under it.
+test('frame-edges exempts a line only past a scroll edge flush with its frame, not one set in from it', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  const measured = await target.evaluate(() => {
+    const line = (name: string) => `${name} contains enough words to reach well past the edge of this scroll box`
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<div class="flush-frame" style="width:160px;border:1px solid black"><div class="flush-scroll" style="overflow-x:auto;white-space:nowrap">${line('scrolled')}</div></div>
+       <div class="inset-frame" style="width:160px;border:1px solid black"><div class="inset-scroll" style="margin-inline:1px;overflow-x:auto;white-space:nowrap">${line('inset')}</div></div>
+       <div class="start-frame" style="width:160px;border:1px solid black"><div style="overflow-x:auto;white-space:nowrap">${line('unscrolled')}</div></div>
+       <div class="truncated-frame" style="width:160px;border:1px solid black"><div style="overflow:hidden;padding-left:8px;white-space:nowrap">${line('truncated')}</div></div>`,
+    )
+    const scrollers = [...document.querySelectorAll<HTMLElement>('.flush-scroll, .inset-scroll')]
+    for (const box of scrollers) box.scrollLeft = 30
+    return {
+      offsets: scrollers.map(box => box.scrollLeft),
+      edges: globalThis.unpadded().map(({text, side}) => [(text ?? '').split(' ')[0] ?? '', side]),
+    }
+  })
+  expect(measured.offsets).toEqual([30, 30])
+  // Scrolled flush: under the frame's edge on both sides. Set in by 1px: unpadded. Unscrolled: its start is at the edge.
+  expect(measured.edges).toEqual([
+    ['inset', 'left'],
+    ['inset', 'right'],
+    ['unscrolled', 'left'],
+    ['truncated', 'right'],
+  ])
+})
+
+test('frame-edges reads text a clip margin lets a box draw past its sides', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  test.skip(!(await target.evaluate(() => CSS.supports('overflow-clip-margin', '8px'))), 'overflow-clip-margin unsupported')
+  const reported = await unpaddedIn(
+    target,
+    `<div class="margin-right" style="width:160px;border:1px solid black"><div style="margin-inline:8px;overflow:clip;overflow-clip-margin:8px;white-space:nowrap">a long line reaches the right frame edge</div></div>
+     <div class="margin-left" style="width:160px;border:1px solid black"><div style="margin-inline:8px;overflow:clip;overflow-clip-margin:8px"><span style="position:relative;left:-24px">left frame edge</span></div></div>
+     <div class="zero-margin" style="width:160px;border:1px solid black"><div style="margin-inline:8px;overflow:clip;white-space:nowrap">this long line stops short of the right frame edge</div></div>
+     <div class="hidden-margin" style="width:160px;border:1px solid black"><div style="margin-inline:8px;overflow:hidden;overflow-clip-margin:8px;white-space:nowrap">this long hidden line stops short of the right frame edge</div></div>`,
+  )
+  expect(reported.map(({text, side}) => [text, side])).toEqual([
+    ['a long line reaches the right frame edge', 'right'],
+    ['left frame edge', 'left'],
+  ])
 })

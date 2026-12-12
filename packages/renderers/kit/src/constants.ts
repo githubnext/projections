@@ -409,7 +409,16 @@ export const textAnchorShare: Record<'start' | 'middle' | 'end', number> = {star
 
 // react/diff-components.tsx
 
-/** Most characters a changed value shows by default (`ValueChange` `limit`); longer ones end in an ellipsis. */
+/**
+ * How many characters of a word set whole a change shows before where its two values first differ, where they differ
+ * inside a word longer than `valueChangeLimit` (`wholeChange`): enough to read the word's end as a continuation, few
+ * enough that the difference shows on the narrowest line.
+ */
+export const changeLead = 4
+/**
+ * Most characters an SVG changed value shows by default on its one line (`SvgValueChange` `limit`); longer ones end in
+ * an ellipsis. `ValueChange` shows its values whole by default, wrapped; pass this as its `limit` to cut a dense row.
+ */
 export const valueChangeLimit = 48
 
 // react/drag-pan.ts

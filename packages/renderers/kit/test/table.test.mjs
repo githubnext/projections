@@ -104,7 +104,7 @@ test('the table is a labelled table whose sorted heading says its direction', ()
   assert.equal(markup.match(/aria-sort="descending"/gu)?.length, 1)
   assert.match(
     markup,
-    /role="columnheader"[^>]*aria-sort="descending"[^>]*><button type="button" class="pk-table-sort"><span class="pk-table-text">Lines/u,
+    /role="columnheader"[^>]*aria-sort="descending"[^>]*><button type="button" class="pk-table-sort"><span class="pk-table-text pk-label">Lines/u,
   )
   assert.equal(markup.match(/role="rowheader"/gu)?.length, rows.length)
 })
@@ -321,6 +321,27 @@ test("a cell's own text is a label; a column's rendered content keeps its own li
   assert.match(markup, /<span class="pk-table-text pk-label">/u)
   assert.match(markup, /<span class="pk-table-text"><div class="owner">/u)
   assert.match(markup, /<span class="pk-table-reserve-other" aria-hidden="true"><div class="owner">/u)
+})
+
+test("a column's `render` runs once for each version a cell shows, whatever it reads that content for", () => {
+  for (const diff of [false, true]) {
+    let calls = 0
+    const counted = [
+      {
+        id: 'name',
+        label: 'Name',
+        value: item => item.name,
+        render: item => {
+          calls += 1
+          return item.name
+        },
+      },
+    ]
+    table({columns: counted, progress: 1, diff})
+    // One call for each distinct version (an unchanged row's two are one item; a modified row has two).
+    const versions = new Set(rows.flatMap(row => [row.before, row.after].filter(Boolean)))
+    assert.equal(calls, versions.size, `diff: ${diff}`)
+  }
 })
 
 test("a wrapping column's changed value is drawn whole in the diff; another column cuts a long one", () => {

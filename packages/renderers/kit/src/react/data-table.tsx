@@ -278,18 +278,18 @@ export function DataTable<T>({
                 >
                   {onSortChange && isSortable(column) ? (
                     <button type="button" className="pk-table-sort" onClick={() => onSortChange(nextSort(sorted, column))}>
-                      <span className="pk-table-text">{column.label}</span>
+                      <span className="pk-table-text pk-label">{column.label}</span>
                       <SortMark direction={direction} />
                     </button>
                   ) : (
-                    <span className="pk-table-text">{column.label}</span>
+                    <span className="pk-table-text pk-label">{column.label}</span>
                   )}
                 </div>
               )
             })}
             {comparing && (
               <div role="columnheader" className="pk-table-cell pk-table-heading pk-table-status">
-                <span className="pk-table-text">Change</span>
+                <span className="pk-table-text pk-label">Change</span>
               </div>
             )}
           </div>

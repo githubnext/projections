@@ -45,6 +45,18 @@ export interface TableMode {
   headed?: boolean
   /** Rows in groups by their name's first letter (`group`), each group's heading once above its rows. */
   grouped?: boolean
+  /** An extraction, not a comparison: no Change column, each row as it is. */
+  extraction?: boolean
+  /** The first column draws each name itself (`render`), as plain text in its font (`code` or `text`). */
+  rendered?: 'code' | 'text'
+  /** The table on the stage on its own, as a renderer of one table draws it, not in a `Group`. */
+  bare?: boolean
+  /** Nine columns whose headings are longer than their values, wider together than the frame. */
+  wide?: boolean
+  /** Whether the first column is frozen (`frozen`); on by default. */
+  frozen?: boolean
+  /** Headings are buttons that sort (`onSortChange`). */
+  sortable?: boolean
 }
 
 declare global {
@@ -237,8 +249,33 @@ const settingRows: TableRow<Setting>[] = [
   status: 'added' as const,
 }))
 
-/** The columns a mode shows: with the exports list, with the summary, or the plain ones. */
-function columnsOf({long = false, listed = false, headed = false}: TableMode): DataTableColumn<Package>[] {
+// Nine columns, as a renderer of a library's runtime adapters lays them out: headings longer than the values under them.
+const wideColumns: DataTableColumn<Package>[] = [
+  ...columns,
+  ...[
+    'Request handler (handle)',
+    'Static files (serve-static)',
+    'WebSocket helper (upgrade)',
+    'Static site generation (toSSG)',
+    'Connection info (getConnInfo)',
+    'Published to',
+  ].map((heading, index) => ({
+    id: `wide-${index}`,
+    label: heading,
+    value: (item: Package) => `${item.name.toLowerCase()}_${index}`,
+    font: 'code' as const,
+  })),
+]
+
+/** The columns a mode shows: with the exports list, with the summary, nine wide ones, or the plain ones. */
+function columnsOf({long = false, listed = false, headed = false, wide = false, rendered}: TableMode): DataTableColumn<Package>[] {
+  if (wide) return wideColumns
+  if (rendered) {
+    // With the summary, it too is drawn by `render`, which returns nothing for a version without one.
+    const [first, ...rest] = long ? longColumns : columns
+    const drawn = rest.map(column => (column.id === 'summary' ? {...column, render: (item: Package) => item.summary} : column))
+    return first ? [{...first, font: rendered, render: item => item.name}, ...drawn] : drawn
+  }
   if (listed) return listedColumns
   if (headed) return [{id: 'summary', label: 'Summary', value: item => item.summary, wrap: true}, ...columns]
   return long ? longColumns : columns
@@ -262,9 +299,26 @@ const groupedRows: TableRow<Package>[] = [
 const groupedShown = new Set([...shown, 'linker'])
 const groupedScope = {changes: groupedShown, context: new Set<string>(), shown: groupedShown}
 
+// A summary that appears and wraps: nothing for Before's version, two lines for After's.
+const gainedRows: TableRow<Package>[] = [
+  ...longRows,
+  {
+    id: 'docs',
+    before: {name: 'Docs', version: '1.0.0', files: 3},
+    after: {
+      name: 'Docs',
+      version: '1.0.0',
+      files: 3,
+      summary: 'Builds the reference pages from every package it is given and links each symbol to its source line',
+    },
+    status: 'modified',
+  },
+]
+
 /** The rows a mode shows: in groups, with long summaries, with a run the Changes scope folds, or the plain ones. */
-function rowsOf({long = false, folded = false, grouped = false, headed = false}: TableMode): TableRow<Package>[] {
+function rowsOf({long = false, folded = false, grouped = false, headed = false, rendered}: TableMode): TableRow<Package>[] {
   if (grouped) return groupedRows
+  if (long && rendered) return gainedRows
   if (long || headed) return longRows
   return folded ? foldedRows : rows
 }
@@ -299,15 +353,21 @@ globalThis.showTable = mode => {
     })
     return
   }
+  const {extraction = false, bare = false, frozen = true, sortable = false} = mode
   const table = h(DataTable<Package>, {
     label: 'Packages',
     columns: columnsOf(mode).map(column => (fit ? {...column, width: 'fit' as const} : column)),
-    rows: rowsOf(mode),
-    comparing: true,
-    diff,
+    rows: extraction
+      ? rowsOf(mode)
+          .filter(row => row.after)
+          .map(row => ({id: row.id, after: row.after, before: row.after, status: 'unchanged' as const}))
+      : rowsOf(mode),
+    comparing: !extraction,
+    diff: diff && !extraction,
     progress,
-    emphasis: () => emphasis,
-    frozen: true,
+    emphasis: () => (extraction ? 0 : emphasis),
+    frozen,
+    ...(sortable ? {onSortChange: () => undefined} : {}),
     selectedId: null,
     onSelect: () => undefined,
     ...(folded ? {scope: grouped ? groupedScope : scope} : {}),
@@ -320,7 +380,7 @@ globalThis.showTable = mode => {
         {className: 'pk', ...(folded ? {'data-mode': 'comparison', 'data-scope': 'changes'} : {})},
         h(ContentView, {
           children: [
-            h(Group, {key: 'group', title: 'Packages', children: table}),
+            bare ? h('div', {key: 'group'}, table) : h(Group, {key: 'group', title: 'Packages', children: table}),
             ...(folded ? [models(emphasis)] : []),
             // Tags beside it, in words and as code.
             h('p', {key: 'tags'}, h(Tag, {code: true, children: 'net/http'}), ' ', h(Tag, {children: 'Singleton'})),

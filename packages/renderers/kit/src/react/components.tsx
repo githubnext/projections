@@ -87,13 +87,20 @@ export function VariedMarker({emphasis = 1, change}: {emphasis?: number; change?
  * A change's status as an icon and a word per part (Added, Renamed and
  * Modified, …), tinted with the change color, so status never rests on color
  * alone. Fades with `emphasis` and is empty at 0. `boxed` gives each word its
- * own box (`.pk-status-word`), which a footer strip can end in an ellipsis.
+ * own box (`.pk-status-word`), which a footer strip ends in an ellipsis where its parts don't fit, the whole status
+ * its tooltip.
  */
 function StatusText({change, emphasis, boxed = false}: {change: StatusChange; emphasis: number; boxed?: boolean}) {
   const parts = isDrawn(emphasis) ? statusParts(change) : []
   if (!parts.length) return null
   return (
-    <span className="pk-status-text" style={{opacity: Math.min(1, emphasis)}} aria-hidden={!isAnnounced(emphasis)}>
+    <span
+      className="pk-status-text"
+      style={{opacity: Math.min(1, emphasis)}}
+      aria-hidden={!isAnnounced(emphasis)}
+      // A footer's words may end in an ellipsis (status.css): its whole status is its tooltip.
+      {...(boxed ? {title: parts.map(part => part.label).join(', ')} : {})}
+    >
       {parts.map(part => (
         <span key={part.status} className={`pk-status-part ${part.status}`} data-change-status={part.status}>
           <Icon name={part.icon} />

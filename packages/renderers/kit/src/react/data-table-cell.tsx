@@ -11,6 +11,15 @@ import type {TableRow} from '../table.js'
 const present = (value: ReactNode) => value !== undefined && value !== null && value !== false && value !== ''
 
 /**
+ * Whether a column's rendered content is plain text (a string or a number) or nothing (`present`), as a version without
+ * the value renders: a cell sets either as it sets its own text, as a label. Anything else a `render` returns (an
+ * element, a list) is content with lines of its own.
+ */
+export function plainText(content: ReactNode): boolean {
+  return typeof content === 'string' || typeof content === 'number' || !present(content)
+}
+
+/**
  * A version as a pill in its side's hue while its change is emphasized, in its own font; as `room`, the same box
  * unmarked, which a cell reserves unseen.
  */

@@ -42,8 +42,8 @@ function paneValue(before: ReactNode, after: ReactNode, pane: Pane): {value: Rea
  *
  * It is the kit's one way to show a changed attribute. Its values show whole, wrapping between their words onto as many
  * lines as they take, as an unchanged field's value does (the wrap-before-truncating rule), except where they first
- * differ inside a word set whole, which a narrow line would cut before the difference: those show from just before it
- * (`wholeChange`). Given a `limit`, a string
+ * differ inside a word longer than `valueChangeLimit`, which a narrow line would cut before the difference: those show
+ * from just before it (`wholeChange`). Given a `limit`, a string
  * longer than `limit` characters is cut at a word or identifier boundary with an ellipsis (`cutAtBreak`), from the word
  * where two long values first differ when what they share would hide it (`cutChange`), whole in its tooltip and in the
  * host's details: for a dense row held to its line (`densityCut`), not for text with room to wrap. Two lists of

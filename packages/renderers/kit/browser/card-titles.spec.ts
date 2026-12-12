@@ -48,7 +48,7 @@ for (const width of [1280, 390]) {
     await target.setContent(await titlePage())
     await target.evaluate(frame => globalThis.showTitles(frame), width)
     const cards = await target.evaluate(() => globalThis.titleBoxes())
-    expect(cards.map(card => card.id)).toEqual(['code-inline', 'code-stacked', 'text-inline', 'code-short'])
+    expect(cards.map(card => card.id)).toEqual(['code-inline', 'code-stacked', 'text-inline', 'code-short', 'code-wrapped', 'code-plain'])
     const height = (box: {top: number; bottom: number}) => box.bottom - box.top
     if (width === 1280) {
       // The route wraps on a card of the grid's width: each of its pills is taller than one line.
@@ -56,7 +56,10 @@ for (const width of [1280, 390]) {
       const [short] = cards.find(card => card.id === 'code-short')?.pills ?? []
       expect(wrapping && short && height(wrapping) > 1.5 * height(short), 'the route wraps').toBe(true)
     }
-    for (const card of cards) {
+    // A name in code that is no change is still trimmed to its capitals, where the browser trims.
+    const plain = cards.find(card => card.id === 'code-plain')
+    expect(['trim-both', ''], 'a plain code name keeps its trim').toContain(plain?.trim)
+    for (const card of cards.filter(drawn => drawn.pills.length > 0)) {
       const lowest = Math.max(...card.pills.map(pill => pill.bottom))
       expect(lowest, `${card.id}: the title's box holds its pills`).toBeLessThanOrEqual(card.title.bottom + slack)
       for (const box of card.below) {

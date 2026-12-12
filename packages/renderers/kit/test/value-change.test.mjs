@@ -218,12 +218,13 @@ test("a card named by a change in code keeps its name's lines whole, so its pill
       mark: 'modified',
     }),
   )
-  // The change is the name label's own child, which the stylesheet's exemption from trimming matches.
+  // The change is inside the name label, which the stylesheet's exemption from trimming matches.
   assert.match(
     card,
     /<span class="pk-entity-card-label pk-type-title pk-label pk-diff-text" data-projections-identifier=""><span class="pk-value-change"/u,
   )
   // Trimmed to its capitals, a label holding a change would end at its first pill's first baseline (status.css).
   const css = readFileSync(new URL('../styles/status.css', import.meta.url), 'utf8')
-  assert.match(css, /^\.pk :is\([^{]*\.pk-entity-card-label[^{]*\)\.pk-label:has\(> \.pk-value-change\) \{\n {2}text-box: none;/mu)
+  // Wherever the change is inside the name: a renderer may hold it in an element of its own.
+  assert.match(css, /^\.pk \.pk-entity-card-label\.pk-label:has\(\.pk-value-change\) \{\n {2}text-box: none;/mu)
 })

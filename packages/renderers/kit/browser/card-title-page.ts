@@ -19,6 +19,8 @@ export interface TitleBoxes {
   pills: {top: number; bottom: number}[]
   /** Each box under the title: its identifier and its fields' names and values. */
   below: {top: number; bottom: number; text: string}[]
+  /** The title's `text-box-trim`: `trim-both` for a label trimmed to its capitals. */
+  trim: string
 }
 
 declare global {
@@ -33,12 +35,24 @@ const short = {before: 'PUT /items/{id}', after: 'PATCH /items/{id}'}
 
 const noop = () => undefined
 
-const card = (id: string, change: {before: string; after: string}, titleFont: TextFont, layout: 'inline' | 'stacked') =>
+/** How a card's title holds its change: as the title itself, or inside an element of the renderer's own. */
+type Holder = 'bare' | 'wrapped'
+
+const card = (
+  id: string,
+  change: {before: string; after: string},
+  titleFont: TextFont,
+  layout: 'inline' | 'stacked',
+  holder: Holder = 'bare',
+) =>
   h(EntityCard, {
     key: id,
     id,
     titleFont,
-    label: h(ValueChange, {layout, before: change.before, after: change.after}),
+    label:
+      holder === 'wrapped'
+        ? h('span', {title: 'Route'}, h(ValueChange, {layout, before: change.before, after: change.after}))
+        : h(ValueChange, {layout, before: change.before, after: change.after}),
     identifier: 'Endpoint',
     selected: false,
     onSelect: noop,
@@ -69,6 +83,17 @@ globalThis.showTitles = width => {
               card('code-stacked', route, 'code', 'stacked'),
               card('text-inline', route, 'text', 'inline'),
               card('code-short', short, 'code', 'inline'),
+              card('code-wrapped', route, 'code', 'stacked', 'wrapped'),
+              // A name in code that is no change: trimmed to its capitals, as every code name is.
+              h(EntityCard, {
+                key: 'code-plain',
+                id: 'code-plain',
+                titleFont: 'code',
+                label: 'GetTodoItems',
+                identifier: 'Query',
+                selected: false,
+                onSelect: noop,
+              }),
             ],
           }),
         }),
@@ -95,5 +120,6 @@ globalThis.titleBoxes = () =>
       title: edges(title),
       pills: [...title.querySelectorAll('.pk-change-pill')].map(edges),
       below,
+      trim: getComputedStyle(title).getPropertyValue('text-box-trim'),
     }
   })

@@ -113,12 +113,14 @@
  * nothing around it clips them. It applies to the labels that hold their content on lines of their own: a chip's
  * (`Chip`, `ValueList display="chips"`), a relationship's (`RelationshipItem`) and a card's name in code
  * (`EntityCard` `titleFont="code"`, layout.css), whose trim would end the name at its first pill's first baseline, so
- * pills below it, or a pill's wrapped lines, were drawn over the card's identifier and fields. A relationship's change as text
+ * pills below it, or a pill's wrapped lines, were drawn over the card's identifier and fields; a card's name holds its
+ * change anywhere inside it, in an element of the renderer's own too (a tooltip's `span`). A relationship's change as text
  * (`variant="text"`, `ValueText`) takes it too: its marks' inline boxes are taller than a trimmed label in WebKit, which
  * the relationship's row would clip, and the line box centres its text as well as the trim does. A group's meta sets
  * its change on the band's one line instead (layout.css).
  */
-.pk :is(.pk-chip-label, .pk-relationship > button > .pk-label, .pk-entity-card-label).pk-label:has(> .pk-value-change) {
+.pk :is(.pk-chip-label, .pk-relationship > button > .pk-label).pk-label:has(> .pk-value-change),
+.pk .pk-entity-card-label.pk-label:has(.pk-value-change) {
   text-box: none;
   padding-block: 0;
 }

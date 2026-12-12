@@ -1,0 +1,50 @@
+{
+  "$schema": "./cases.schema.json#/$defs/keys",
+  "$comment": "patterns.ts subpathKey, as entries.ts applies it to a wildcard's matches and to inputs.entrypoints; Rust manifest::patterns::subpath_key. Each subpath with the key Node resolves it through, or null when none matches.",
+  "cases": [
+    {
+      "name": "a more specific pattern owns what a broader one also matches, in either order",
+      "keys": ["./types/*", "./types/internal/*"],
+      "subpaths": [
+        ["./types/one", "./types/*"],
+        ["./types/internal/two", "./types/internal/*"],
+        ["./types/internal", "./types/*"]
+      ]
+    },
+    {
+      "name": "the order keys are written in doesn't decide",
+      "keys": ["./types/internal/*", "./types/*"],
+      "subpaths": [
+        ["./types/internal/two", "./types/internal/*"],
+        ["./types/one", "./types/*"]
+      ]
+    },
+    {
+      "name": "a key without a star owns its own subpath before any pattern",
+      "keys": ["./*", "./features/*", "./features/special"],
+      "subpaths": [
+        ["./features/special", "./features/special"],
+        ["./features/other", "./features/*"],
+        ["./index", "./*"]
+      ]
+    },
+    {
+      "name": "with the same text before the star, the longer key is more specific",
+      "keys": ["./*", "./*.js"],
+      "subpaths": [
+        ["./one.js", "./*.js"],
+        ["./one", "./*"]
+      ]
+    },
+    {
+      "name": "a star stands for some text, and a key with two stars matches nothing",
+      "keys": ["./types/*", "./a/*/b/*", "."],
+      "subpaths": [
+        ["./types/", null],
+        ["./a/x/b/y", null],
+        [".", "."],
+        ["./other", null]
+      ]
+    }
+  ]
+}

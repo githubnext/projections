@@ -29,15 +29,18 @@ function ordered(entries: [string, unknown][]): [string, unknown][] {
 }
 
 /**
- * JSON Schema documents from TypeBox schemas: draft 2020-12, with an absolute `$id` per document, shared
- * definitions in the `$defs` of the document that defines them and `$ref`s everywhere else.
+ * JSON Schema documents from TypeBox schemas: draft 2020-12, with an absolute `$id` per document (at its major
+ * `version`, default 0), shared definitions in the `$defs` of the document that defines them and `$ref`s everywhere
+ * else, another major version of the same document included.
  */
-export function emit(documents: {name: string; title: string; schema: TSchema}[], version = 0): EmittedSchema[] {
-  const published = new Set(documents.map(document => document.name))
+export function emit(documents: {name: string; title: string; schema: TSchema; version?: number}[]): EmittedSchema[] {
+  const published = new Set(documents.map(document => schemaUrl(document.name, document.version)))
   return documents.map(document => {
+    const version = document.version ?? 0
     const reference = (home: Home) => {
-      if (!published.has(home.document)) throw new Error(`${document.name} refers to unpublished ${home.document}`)
-      const base = home.document === document.name ? '' : schemaUrl(home.document, version)
+      const target = schemaUrl(home.document, home.version)
+      if (!published.has(target)) throw new Error(`${document.name} v${version} refers to unpublished ${target}`)
+      const base = target === schemaUrl(document.name, version) ? '' : target
       return home.name === undefined ? base || '#' : `${base}#/$defs/${home.name}`
     }
     // Maps of names to schemas keep their order; only schema keywords are ordered.
@@ -67,7 +70,7 @@ export function emit(documents: {name: string; title: string; schema: TSchema}[]
     }
     const root = serialize(document.schema, true)
     if (!isObject(root)) throw new Error(`${document.name}'s schema is not an object`)
-    const definitions = definitionsOf(document.name)
+    const definitions = definitionsOf(document.name, version)
     const json = Object.fromEntries(
       ordered([
         ['$schema', 'https://json-schema.org/draft/2020-12/schema'],

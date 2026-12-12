@@ -27,6 +27,9 @@ import {flushClass, GroupBody} from './group-body.js'
 import type {TextFont} from './type.js'
 import {titleClass} from './card-title.js'
 
+/** The status a member's region says: renamed where it was renamed, else its change's status. */
+const statusOf = (change: {renamed?: boolean | undefined; status: Status}) => (change.renamed ? 'renamed' : change.status)
+
 interface StatusChange {
   status: Status
   renamed?: boolean | undefined
@@ -344,7 +347,7 @@ export function EntityCard({
       {...listedMark()}
       {...place?.slot}
       hidden={folded}
-      data-status={mark === undefined && change && region !== undefined ? (change.renamed ? 'renamed' : change.status) : undefined}
+      data-status={mark === undefined && change && region !== undefined ? statusOf(change) : undefined}
       {...(region !== undefined ? changeMark(region) : {})}
       {...cardMemberMark(mark, pane)}
       style={style as CSSProperties}

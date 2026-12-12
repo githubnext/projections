@@ -30,7 +30,9 @@ export function isRootEntity(entity: Entity): boolean {
 
 /**
  * The kind a card names: `workspace` for workspace members (npm, pnpm, Yarn
- * and Cargo), `package` for installed packages; other kinds as extracted.
+ * and Cargo), `package` for installed packages; other kinds as extracted. The
+ * Changes scope's group cards count their members by it too (`MountOptions.scope`
+ * `kind`): `3 unchanged packages`, not `3 unchanged external packages`.
  */
 export function displayKind(entity: Entity): string {
   if (entity.data?.workspaceMember === true) return 'workspace'
@@ -52,6 +54,15 @@ export function isTransitiveSummary(id: string): boolean {
 /** The row whose transitive packages a summary card stands for. */
 export function summaryOwner(id: string): string {
   return id.slice(transitivePrefix.length)
+}
+
+/**
+ * The compact summary rule: a summary card that counts no change (an unchanged one) is drawn compact, as one quiet line
+ * (`GraphCanvasProps.compact`), and says what it counts as `31 transitive packages`, open or closed, having no kind line
+ * to say it. A changed one (added, removed or modified) keeps its full card, whose status band says how it changed.
+ */
+export function isCompactSummary(row: Pick<EntityChange<Entity>, 'id' | 'status'>): boolean {
+  return isTransitiveSummary(row.id) && row.status === 'unchanged'
 }
 
 /** Whether a summary card collapses its expanded owner's packages rather than showing them. */

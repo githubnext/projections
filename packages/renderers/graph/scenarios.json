@@ -26,6 +26,14 @@
       }
     },
     {
+      "id": "endpoint-access",
+      "title": "Endpoints change style, and keep what they touch",
+      "description": "Three item endpoints move from controllers to minimal APIs; nothing they reach changes. No changed link connects them, so in the Changes scope each keeps its unchanged repository and specification links (the connection rule), and the aggregate and specifications they reach, drawn neutral as context; the brands endpoint, the basket service and the Basket aggregate are left out.",
+      "renderer": "graph",
+      "before": "fixtures/endpoint-access-before.json",
+      "after": "fixtures/endpoint-access-after.json"
+    },
+    {
       "id": "module-version-pin",
       "title": "A version pin changed on a relationship",
       "description": "Five modules whose requirements pin versions: checkout moves its pin on ledger-client from 2.3.1 to 2.4.0, and nothing else changes. The modified relationship's old and new pin show on the card it points to.",
@@ -1928,6 +1936,14 @@
       "renderer": "dependencies",
       "before": "fixtures/npm-workspace-v2.json",
       "after": "fixtures/npm-workspace-v3.json"
+    },
+    {
+      "id": "npm-workspace-member-version",
+      "title": "A workspace member's own version",
+      "description": "@shop/api moves from 1.5.0 to 1.6.0 and nothing it depends on changes. In the Changes scope no changed link connects it, so its three unchanged dependencies are drawn as one group card, counted as the graph names them: two packages and a workspace.",
+      "renderer": "dependencies",
+      "before": "fixtures/npm-workspace-v2.json",
+      "after": "fixtures/npm-workspace-api-version.json"
     },
     {
       "id": "npm-express-5",

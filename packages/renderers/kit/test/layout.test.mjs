@@ -5,6 +5,10 @@ import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {
   cardHeight,
+  cardIconRoom,
+  cardWidthRange,
+  compactCard,
+  compactCardMetrics,
   cardWidth,
   comparisonModel,
   arrowHeadLength,
@@ -19,6 +23,7 @@ import {
   wrapAcross,
 } from '../dist/index.js'
 import {wrapRows} from '../dist/layout/wraps.js'
+import {layerGap} from '../dist/layout/placement.js'
 import {LaidOutGraph} from '../dist/react/graph-canvas/laid-out-graph.js'
 import {graphCap} from '../dist/graph-canvas/cap.js'
 import {freePorts} from '../dist/layout/back-edge-ports.js'
@@ -2092,6 +2097,135 @@ test('cards whose relationships all run back in their union are laid out in its 
   }
 })
 
+test("a wider-gap try places its cards as the first did, though their straight relationships can't name its alignment", async () => {
+  // Three endpoints, two applying a specification each, all reaching one aggregate: which relationships run straight
+  // can't tell the alignment ELK kept, an endpoint over each specification in three columns, from one that names a
+  // column more. Its routes need a wider layer gap; that try once took the alignment named and drew four columns.
+  const nodes = ['update', 'get', 'list', 'page', 'byId', 'catalog'].map(id => ({id, kind: 'card', width: 216, height: 72}))
+  const edges = [
+    ['list', 'catalog'],
+    ['list', 'page'],
+    ['get', 'catalog'],
+    ['get', 'byId'],
+    ['update', 'catalog'],
+    ['update', 'byId'],
+    ['page', 'catalog'],
+    ['byId', 'catalog'],
+  ].map(([from, to], index) => ({id: `e${index}`, from, to, kind: 'uses'}))
+  const across = layout => [...layout.points].map(([id, point]) => [id, Math.round(point.x)])
+  const first = await layoutGraph(nodes, edges, {layerGap})
+  const fitted = await layoutGraph(nodes, edges)
+  assert.ok(fitted.layerGap > layerGap, 'the routes ask for a wider gap')
+  assert.deepEqual(across(fitted), across(first))
+  assert.equal(new Set(across(fitted).map(([, x]) => x)).size, 3)
+})
+
+test('a compact card is one line, as wide as its icon, label and expander need, and never wider than the widest card', () => {
+  const {height, inset, gap} = compactCardMetrics
+  const plain = compactCard({
+    label: '2 unchanged packages',
+    icon: false,
+    expander: false,
+  })
+  assert.equal(plain.height, height)
+  assert.ok(plain.height < cardHeight('package', false), 'shorter than an entity card without a footer')
+  assert.equal(plain.label, '2 unchanged packages')
+  assert.equal(plain.width % 2, 0, 'an even width, so its sides fall on whole units')
+  const full = compactCard({
+    label: '2 unchanged packages',
+    icon: true,
+    expander: true,
+  })
+  assert.ok(full.width >= plain.width + gap + 14, 'room for the icon and the expander')
+  assert.equal(full.label, '2 unchanged packages')
+  const long = compactCard({
+    label: `Unchanged: ${'x'.repeat(80)}`,
+    icon: true,
+    expander: true,
+  })
+  const widest = 2 * Math.floor((cardWidthRange.max + cardIconRoom) / 2)
+  assert.equal(long.width, widest, 'the widest graph card with an icon')
+  assert.match(long.label, /…$/u, 'a label too long for the widest card is cut short')
+  assert.ok(long.label.length * 6.6 <= widest - 2 * inset, 'the cut label fits between the insets')
+  // A renderer's own widest card holds what the graph's would cut.
+  const own = compactCard({label: '21 unchanged registrations', icon: true, expander: true, max: 264})
+  assert.equal(own.label, '21 unchanged registrations')
+  assert.ok(own.width <= 264)
+})
+
+test('a card of a fixed height keeps it in every layout, whatever its footer, growth or diff height', async () => {
+  const before = extraction(
+    'graph/v0',
+    [entity('a'), entity('b'), entity('group', 'package')],
+    [relationship('ab', 'a', 'b'), relationship('ag', 'a', 'group')],
+  )
+  const after = extraction(
+    'graph/v0',
+    [entity('a', 'module', {data: {v: 2}}), entity('b'), entity('group', 'package')],
+    [relationship('ab', 'a', 'b'), relationship('ag', 'a', 'group')],
+  )
+  const model = comparisonModel(before, after, await compare(before, after))
+  const heights = new Map([['group', compactCardMetrics.height]])
+  for (const options of [{heights}, {heights, grow: new Map([['group', 40]])}, {heights, diffOnly: {heights: new Map([['group', 120]])}}]) {
+    const transition = await createGraphTransition(model, scheduleSteps(model), options)
+    for (let index = 0; index <= 10; index++) {
+      const group = transition(index / 10).nodes.find(node => node.id === 'group')
+      assert.equal(group.height, compactCardMetrics.height, `${JSON.stringify(Object.keys(options))} at ${index / 10}`)
+    }
+    // Its relationship meets its border: the route ends on its top face.
+    const frame = transition(1)
+    const group = frame.nodes.find(node => node.id === 'group')
+    const link = frame.edges.find(edge => edge.id === 'ag')
+    const end = link.points.at(-1)
+    assert.ok(
+      Math.abs(end.y - (group.y - group.height / 2)) < 1,
+      `the route ends at the card's top (${end.y}, ${group.y - group.height / 2})`,
+    )
+  }
+})
+
+test('a compact card draws one line: its icon, its label and its expander, with no kind line and no status footer', async () => {
+  const revision = extraction(
+    'graph/v0',
+    [entity('a'), entity('group', 'package', {label: '2 unchanged packages'})],
+    [relationship('ag', 'a', 'group')],
+  )
+  const model = comparisonModel(revision, revision, await compare(revision, revision))
+  const heights = new Map([['group', compactCardMetrics.height]])
+  const transition = await createGraphTransition(model, [], {heights})
+  const props = {
+    model,
+    transition,
+    comparing: true,
+    onSelect: () => undefined,
+    orientation: 'vertical',
+    cap: graphCap(model, 100),
+    textScale: 1,
+  }
+  const markup = renderToStaticMarkup(
+    createElement(LaidOutGraph, {
+      ...props,
+      progress: 1,
+      selectedId: null,
+      emphasis: () => 0,
+      icon: () => 'package',
+      compact: row => row.id === 'group',
+      synthetic: id => id === 'group',
+      syntheticAction: row => (row.id === 'group' ? {label: `Show ${row.label}`, expanded: false} : undefined),
+    }),
+  )
+  const card = /<g data-graph-synthetic="group"[^>]*>(.*?)<\/g>(?=<g data-|<g class="graph-arrow|<\/svg)/su.exec(markup)
+  assert.ok(card, markup)
+  assert.match(card[0], /class="graph-node[^"]* pk-compact"/u)
+  assert.match(card[0], /aria-expanded="false"/u)
+  assert.match(card[0], /aria-label="Show 2 unchanged packages"/u)
+  assert.match(card[1], /class="node-compact-label"[^>]*>2 unchanged packages</u)
+  assert.match(card[1], /data-card-icon="package"/u)
+  assert.match(card[1], /class="node-expander"/u)
+  assert.doesNotMatch(card[1], /node-kind|node-label|node-footer|node-status/u)
+  assert.match(card[1], new RegExp(`<rect class="node-surface"[^>]* height="${compactCardMetrics.height}"`, 'u'))
+})
+
 test('a trunk swap begun with the polish budget spent counts no crossings and moves nothing', async () => {
   const {swapTrunks} = await import('../dist/layout/routing/trunk-swaps.js')
   const {runAt} = await import('../dist/layout/routing/runs.js')
@@ -2156,4 +2290,48 @@ test('a corridor attempt the polish budget runs out on tests no more routes and 
   polishing = true
   assert.ok(attempt.route(300, 200, 600))
   assert.equal(tested, others.length)
+})
+
+test('a compact card moving between a full card and its compact size draws its surface at the size it is routed to', async () => {
+  const revision = extraction(
+    'graph/v0',
+    [entity('a'), entity('group', 'package', {label: '2 unchanged packages'})],
+    [relationship('ag', 'a', 'group')],
+  )
+  const model = comparisonModel(revision, revision, await compare(revision, revision))
+  const laid = await createGraphTransition(model, [], {heights: new Map([['group', compactCardMetrics.height]])})
+  // Halfway through a move from a full card's 74 units, as `morphFrames` draws it: taller and wider than compact.
+  const moving = {width: 220, height: 51}
+  // The same transition, its own properties kept (its bounds, its layouts), with the group drawn mid-move.
+  const transition = Object.assign(progress => {
+    const frame = laid(progress)
+    return {...frame, nodes: frame.nodes.map(node => (node.id === 'group' ? {...node, ...moving} : node))}
+  }, laid)
+  const markup = renderToStaticMarkup(
+    createElement(LaidOutGraph, {
+      model,
+      transition,
+      comparing: true,
+      onSelect: () => undefined,
+      orientation: 'vertical',
+      cap: graphCap(model, 100),
+      textScale: 1,
+      progress: 1,
+      selectedId: null,
+      emphasis: () => 0,
+      icon: () => 'package',
+      compact: row => row.id === 'group',
+      synthetic: id => id === 'group',
+      syntheticAction: row => (row.id === 'group' ? {label: `Show ${row.label}`, expanded: false} : undefined),
+    }),
+  )
+  const card = /<g data-graph-synthetic="group"[^>]*>(.*?)<\/g>(?=<g data-|<g class="graph-arrow|<\/svg)/su.exec(markup)
+  assert.ok(card, markup)
+  assert.match(
+    card[1],
+    new RegExp(
+      `<rect class="node-surface"[^>]* x="${-moving.width / 2}" y="${-moving.height / 2}" width="${moving.width}" height="${moving.height}"`,
+      'u',
+    ),
+  )
 })

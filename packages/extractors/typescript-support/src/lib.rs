@@ -223,21 +223,17 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
     {
         inputs.as_object_mut().map(|inputs| inputs.remove("tsconfig"));
     }
+    let empty = |value: &Value| value.as_array().is_some_and(Vec::is_empty) || value.as_object().is_some_and(serde_json::Map::is_empty);
     for name in ["tsconfigs", "entrypoints"] {
+        // Entry points written empty name nothing to leave out, and are kept for the helper to reject.
+        let written_empty = name == "entrypoints" && inputs.get(name).is_some_and(empty);
         match inputs.get_mut(name) {
             Some(Value::Array(items)) => {
                 let mut kept = vec![];
                 for mut item in items.drain(..) {
-                    // A package's subpath map, among several packages' entry points: its own entries that are present.
+                    // A package's subpath map, among several packages' entry points.
                     if let Value::Object(entries) = &mut item {
-                        let mut present = serde_json::Map::new();
-                        for (key, value) in std::mem::take(entries) {
-                            if keep(cx, &value)? {
-                                present.insert(key, value);
-                            }
-                        }
-                        *entries = present;
-                        if !entries.is_empty() {
+                        if keep_map(entries, |value| keep(cx, value))? {
                             kept.push(item);
                         }
                     } else if keep(cx, &item)? {
@@ -247,24 +243,45 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
                 *items = kept;
             }
             Some(Value::Object(entries)) => {
-                let mut kept = serde_json::Map::new();
-                for (key, value) in std::mem::take(entries) {
-                    if keep(cx, &value)? {
-                        kept.insert(key, value);
-                    }
-                }
-                *entries = kept;
+                keep_map(entries, |value| keep(cx, value))?;
             }
             _ => {}
         }
-        if inputs
-            .get(name)
-            .is_some_and(|value| value.as_array().is_some_and(Vec::is_empty) || value.as_object().is_some_and(serde_json::Map::is_empty))
-        {
+        if !written_empty && inputs.get(name).is_some_and(empty) {
             inputs.as_object_mut().map(|inputs| inputs.remove(name));
         }
     }
     Ok((declared == 0 || present > 0).then_some(request))
+}
+
+/// Keeps the entries of a subpath map of `inputs.entrypoints` that `keep` finds present, with its `null`s, which exclude
+/// subpaths, and a `null` for each it doesn't, while it still names a source: its `null`s alone, once the sources it named are gone, are no entry points.
+/// A map that named no source, or still holds a value that is neither, is kept for the helper to reject. Whether the
+/// map is kept.
+fn keep_map(entries: &mut serde_json::Map<String, Value>, mut keep: impl FnMut(&Value) -> Result<bool>) -> Result<bool> {
+    let named = names_source(entries);
+    let mut kept = serde_json::Map::new();
+    for (key, value) in std::mem::take(entries) {
+        // A subpath whose source is missing stays out, so a pattern beside it doesn't reach it from another file.
+        let value = if keep(&value)? { value } else { Value::Null };
+        kept.insert(key, value);
+    }
+    let whole = !named || holds_entry(&kept);
+    if whole {
+        *entries = kept;
+    }
+    Ok(whole)
+}
+
+/// Whether a subpath map of `inputs.entrypoints` names a source path, rather than only `null`s that exclude subpaths.
+fn names_source(entries: &serde_json::Map<String, Value>) -> bool {
+    entries.values().any(Value::is_string)
+}
+
+/// Whether a subpath map of `inputs.entrypoints` holds anything but `null`s: a source path, or a value the helper
+/// rejects.
+fn holds_entry(entries: &serde_json::Map<String, Value>) -> bool {
+    entries.values().any(|value| !value.is_null())
 }
 
 /// Whether an entry point pattern (`src/*.ts`) matches one of the revision's files, recording it as an anchor of the
@@ -410,7 +427,7 @@ mod tests {
         // A pattern that matches files is kept beside the fixed entry point; one that matches none is missing.
         assert_eq!(
             request["projection"]["definition"]["inputs"]["entrypoints"],
-            json!({".": "src/index.ts", "./*": "./src/./*.ts"})
+            json!({".": "src/index.ts", "./*": "./src/./*.ts", "./components/*": null})
         );
         assert_eq!(cx.missing_inputs(), ["components/*.tsx"]);
         // Outside a declared scope, a pattern can't be examined: that's an error, as it is for a path.
@@ -482,14 +499,60 @@ mod tests {
             root.path(),
             json!({"id": "api", "extractor": "typescript-public-api", "inputs": {
                 "tsconfigs": ["a/tsconfig.json", "c/tsconfig.json"],
-                "entrypoints": [{".": "a/src/index.ts", "./gone": "a/src/gone.ts"}, {".": "b/src/index.ts"}, {".": "c/src/index.ts"}],
+                "entrypoints": [
+                    {".": "a/src/index.ts", "./gone": "a/src/gone.ts", "./internal/*": null},
+                    {".": "b/src/index.ts"},
+                    {".": "c/src/index.ts", "./internal/*": null},
+                ],
             }}),
         );
         let request = present_inputs(&cx).unwrap().unwrap();
-        // A package the revision lacks entirely drops out, and so does an entry point it lacks.
+        // A package the revision lacks entirely drops out, its `null`s with it, and an entry point it lacks is excluded,
+        // so no pattern beside it reaches it from another file.
         assert_eq!(
             request["projection"]["definition"]["inputs"],
-            json!({"tsconfigs": ["a/tsconfig.json"], "entrypoints": [{".": "a/src/index.ts"}, {".": "b/src/index.ts"}]})
+            json!({"tsconfigs": ["a/tsconfig.json"], "entrypoints": [{".": "a/src/index.ts", "./gone": null, "./internal/*": null}, {".": "b/src/index.ts"}]})
+        );
+        // One map's `null`s alone, once its sources are gone, are left out, while a map that never named a source, or
+        // names something else, is kept for the helper to reject.
+        let inputs = |entrypoints: Value| {
+            let definition = json!({"id": "api", "extractor": "typescript-public-api", "inputs": {"tsconfig": "a/tsconfig.json", "entrypoints": entrypoints}});
+            present_inputs(&projections_extractor_sdk::testing::context(root.path(), definition))
+                .unwrap()
+                .unwrap()["projection"]["definition"]["inputs"]
+                .clone()
+        };
+        assert_eq!(
+            inputs(json!({".": "a/src/gone.ts", "./internal/*": null})),
+            json!({"tsconfig": "a/tsconfig.json"})
+        );
+        assert_eq!(
+            inputs(json!([{"./internal/*": null}, {".": false}])),
+            json!({"tsconfig": "a/tsconfig.json", "entrypoints": [{"./internal/*": null}, {".": false}]})
+        );
+        assert_eq!(
+            inputs(json!({"./internal/*": null})),
+            json!({"tsconfig": "a/tsconfig.json", "entrypoints": {"./internal/*": null}})
+        );
+        // An exact entry point whose source is missing stays excluded beside a pattern that would reach it.
+        assert_eq!(
+            inputs(json!({"./*": "a/src/*.ts", "./index": "a/special.ts"})),
+            json!({"tsconfig": "a/tsconfig.json", "entrypoints": {"./*": "a/src/*.ts", "./index": null}})
+        );
+        // Entry points written empty, or holding a value that is neither a path nor `null`, stay for the helper to reject.
+        for entrypoints in [json!({}), json!([])] {
+            assert_eq!(
+                inputs(entrypoints.clone()),
+                json!({"tsconfig": "a/tsconfig.json", "entrypoints": entrypoints})
+            );
+        }
+        assert_eq!(
+            inputs(json!({".": "a/src/gone.ts", "./broken": false})),
+            json!({"tsconfig": "a/tsconfig.json", "entrypoints": {".": null, "./broken": false}})
+        );
+        assert_eq!(
+            inputs(json!([{".": "a/src/gone.ts", "./broken": false}])),
+            json!({"tsconfig": "a/tsconfig.json", "entrypoints": [{".": null, "./broken": false}]})
         );
     }
 }

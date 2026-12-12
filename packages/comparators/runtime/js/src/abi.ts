@@ -62,6 +62,37 @@ export type ComparatorErrorCode =
   | 'worker'
   | 'cancelled'
 
+/** Every error code, so a code a Worker sends back can be checked: the compiler keeps it complete. */
+const errorCodes = {
+  'invalid-module': true,
+  'forbidden-import': true,
+  'missing-export': true,
+  'invalid-export': true,
+  'invalid-input': true,
+  'input-too-large': true,
+  'out-of-fuel': true,
+  deadline: true,
+  'memory-limit': true,
+  'table-limit': true,
+  trap: true,
+  'invalid-return': true,
+  'output-too-large': true,
+  'invalid-output': true,
+  'comparator-error': true,
+  worker: true,
+  cancelled: true,
+} as const satisfies Record<ComparatorErrorCode, true>
+
+/** Whether a value is one of the error codes. */
+export const isErrorCode = (value: unknown): value is ComparatorErrorCode => typeof value === 'string' && Object.hasOwn(errorCodes, value)
+
+/**
+ * `bytes` over an `ArrayBuffer`, which WebAssembly and Web Crypto take: the same view when it is one, else a copy (of a
+ * `SharedArrayBuffer`'s bytes).
+ */
+export const ownBytes = (bytes: Uint8Array): Uint8Array<ArrayBuffer> =>
+  bytes.buffer instanceof ArrayBuffer ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length) : new Uint8Array(bytes)
+
 /** A comparator module could not be loaded or run. Never falls back to another comparison. */
 export class ComparatorRuntimeError extends Error {
   override name = 'ComparatorRuntimeError'

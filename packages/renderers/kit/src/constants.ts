@@ -189,6 +189,14 @@ export const pillMetrics = {height: 17, baseline: 13, padding: 3} as const
  */
 export const badgeMetrics = {height: 16, inset: 6, gap: 4, row: 20, accent: 4, icon: 10, iconGap: 4, tagGap: 10}
 
+// graph-canvas/compact-card.ts
+
+/**
+ * A compact card (see `compactCard`), in card units: one line `height` tall, its icon and its expander `inset` from
+ * its sides, and `gap` between its text and its expander.
+ */
+export const compactCardMetrics = {height: 28, inset: 10, gap: 6} as const
+
 // graph-canvas/fan-in.ts
 
 /** The least room between two ports on a hub's in face, so each arrowhead stands apart from the next. */
@@ -393,6 +401,11 @@ export const hashMinLength = 32
  * identifies it, and a stable length reads the same at every width (`wrapText`, and `BreakableText`'s `pk-hash`).
  */
 export const hashShownLength = 12
+
+// react/components.tsx
+
+/** How much of an SVG status line's width lies before its `x`, by its anchor: none at the start, half in the middle, all at the end. */
+export const textAnchorShare: Record<'start' | 'middle' | 'end', number> = {start: 0, middle: 0.5, end: 1}
 
 // react/diff-components.tsx
 

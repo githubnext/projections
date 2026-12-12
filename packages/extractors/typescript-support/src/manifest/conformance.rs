@@ -15,6 +15,7 @@ const RANGES: &str = include_str!("../../conformance/ranges.json");
 const TYPES_VERSIONS: &str = include_str!("../../conformance/types-versions.json");
 const PATTERNS: &str = include_str!("../../conformance/patterns.json");
 const ALTERNATIVES: &str = include_str!("../../conformance/alternatives.json");
+const KEYS: &str = include_str!("../../conformance/keys.json");
 
 #[derive(Deserialize)]
 struct Section<T> {
@@ -91,6 +92,13 @@ struct AlternativesCase {
     name: String,
     target: String,
     alternatives: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct KeysCase {
+    name: String,
+    keys: Vec<String>,
+    subpaths: Vec<(String, Option<String>)>,
 }
 
 /// The cases of the rule whose file's text is `text`.
@@ -175,5 +183,15 @@ fn patterns_expose() {
 fn alternatives_of_targets() {
     for case in cases::<AlternativesCase>(ALTERNATIVES) {
         assert_eq!(alternatives(&case.target), case.alternatives, "alternatives: {}", case.name);
+    }
+}
+
+#[test]
+fn keys() {
+    for case in cases::<KeysCase>(KEYS) {
+        for (subpath, expected) in &case.subpaths {
+            let found = patterns::subpath_key(case.keys.iter().map(String::as_str), subpath);
+            assert_eq!(found, expected.as_deref(), "keys: {}: {subpath}", case.name);
+        }
     }
 }

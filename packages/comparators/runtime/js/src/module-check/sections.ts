@@ -1,6 +1,7 @@
 // The sections of a comparator module the ABI checks read: types, imports, functions, memories and exports.
 import {errors} from '../abi.js'
 import {Reader, type Limits, type ValueType} from './reader.js'
+import {hexRadix, wasmFunctionType, wasmImportKind, wasmPreamble, wasmSection} from '../constants.js'
 
 export interface FunctionType {
   params: ValueType[]
@@ -24,7 +25,7 @@ export interface Sections {
 /** Reads the sections the checks need, skipping the rest. */
 export function readSections(bytes: Uint8Array): Sections {
   const reader = new Reader(bytes)
-  for (const expected of [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]) {
+  for (const expected of wasmPreamble) {
     if (reader.byte() !== expected) errors.invalidModule('not a core WebAssembly module')
   }
   const sections: Sections = {
@@ -44,13 +45,13 @@ export function readSections(bytes: Uint8Array): Sections {
     const section = new Reader(bytes, end)
     section.offset = reader.offset
     reader.offset = end
-    if (id === 1) readTypes(section, sections)
-    else if (id === 2) readImports(section, sections)
-    else if (id === 3) {
+    if (id === wasmSection.type) readTypes(section, sections)
+    else if (id === wasmSection.import) readImports(section, sections)
+    else if (id === wasmSection.function) {
       for (let count = section.unsigned(); count > 0; count--) sections.functions.push(section.unsigned())
-    } else if (id === 5) {
+    } else if (id === wasmSection.memory) {
       for (let count = section.unsigned(); count > 0; count--) sections.memories.push(section.limits())
-    } else if (id === 7) readExports(section, sections)
+    } else if (id === wasmSection.export) readExports(section, sections)
   }
   return sections
 }
@@ -58,7 +59,7 @@ export function readSections(bytes: Uint8Array): Sections {
 function readTypes(section: Reader, sections: Sections): void {
   for (let count = section.unsigned(); count > 0; count--) {
     const form = section.byte()
-    if (form !== 0x60) errors.invalidModule('unsupported type definition')
+    if (form !== wasmFunctionType) errors.invalidModule('unsupported type definition')
     const params = Array.from({length: section.unsigned()}, () => section.valueType())
     const results = Array.from({length: section.unsigned()}, () => section.valueType())
     sections.types.push({params, results})
@@ -69,23 +70,23 @@ function readImports(section: Reader, sections: Sections): void {
   for (let count = section.unsigned(); count > 0; count--) {
     sections.imports.push(`${section.name()}.${section.name()}`)
     const kind = section.byte()
-    if (kind === 0x00) {
+    if (kind === wasmImportKind.function) {
       section.unsigned()
       sections.importedFunctions++
-    } else if (kind === 0x01) {
+    } else if (kind === wasmImportKind.table) {
       section.valueType()
       section.limits()
-    } else if (kind === 0x02) {
+    } else if (kind === wasmImportKind.memory) {
       section.limits()
       sections.importedMemories++
-    } else if (kind === 0x03) {
+    } else if (kind === wasmImportKind.global) {
       section.valueType()
       section.byte()
-    } else if (kind === 0x04) {
+    } else if (kind === wasmImportKind.tag) {
       section.byte()
       section.unsigned()
     } else {
-      errors.invalidModule(`unsupported import kind 0x${kind.toString(16)}`)
+      errors.invalidModule(`unsupported import kind 0x${kind.toString(hexRadix)}`)
     }
   }
 }

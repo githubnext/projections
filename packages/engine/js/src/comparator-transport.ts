@@ -9,6 +9,15 @@ interface ComparatorExports extends WebAssembly.Exports {
   projections_compare: (pointer: number, length: number) => bigint
 }
 
+/** Whether an instance exports the comparator module ABI: its memory and the two functions. */
+function isComparatorExports(exports: WebAssembly.Exports): exports is ComparatorExports {
+  return (
+    exports.memory instanceof WebAssembly.Memory &&
+    typeof exports.projections_alloc === 'function' &&
+    typeof exports.projections_compare === 'function'
+  )
+}
+
 export async function loadComparatorBytes(options: ComparatorModuleOptions = {}): Promise<ArrayBuffer> {
   if (options.module !== undefined) {
     const view = ArrayBuffer.isView(options.module)
@@ -40,14 +49,8 @@ export async function createComparatorTransport(options: ComparatorModuleOptions
       }
       try {
         const instance = await WebAssembly.instantiate(module, {})
-        const exports = instance.exports as ComparatorExports
-        if (
-          !(exports.memory instanceof WebAssembly.Memory) ||
-          typeof exports.projections_alloc !== 'function' ||
-          typeof exports.projections_compare !== 'function'
-        ) {
-          throw new EngineTransportError('Wasm module does not implement the comparator module ABI')
-        }
+        const exports = instance.exports
+        if (!isComparatorExports(exports)) throw new EngineTransportError('Wasm module does not implement the comparator module ABI')
         const pointer = exports.projections_alloc(input.length) >>> 0
         if (!pointer) throw new EngineTransportError('Comparator input allocation failed')
         new Uint8Array(exports.memory.buffer, pointer, input.length).set(input)

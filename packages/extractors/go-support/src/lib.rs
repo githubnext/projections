@@ -7,7 +7,9 @@
 //! mode turns them into one JSON document; extractors choose the mode.
 
 use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::{Context, Scratch, execute, input, parse_json, path, repository_path, run, strings, tool_failure};
+use projections_extractor_sdk::{
+    Context, Scratch, TOOLCHAIN_CACHES, execute, input, parse_json, path, repository_path, run, slashed, strings, tool_failure,
+};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -60,10 +62,12 @@ pub fn module(definition: &Value) -> Result<Option<String>> {
 /// With `inputs.goHelperPath` the prebuilt helper runs directly. Otherwise the
 /// shipped helper source runs with `go run` using the repository's Go
 /// (`inputs.goPath`, default `go`), which must be at least [`MINIMUM_GO`]; Go
-/// uses the user's own module cache, the build cache the runner gives every
-/// extractor in `GOCACHE` (Projections' own, kept to a budget), a private `GOPATH`, a private
+/// uses the build and module caches the runner gives every extractor in `GOCACHE`
+/// and `GOMODCACHE` (Projections' own, kept to a budget; the module cache filled
+/// from the user's own before the network, [`seeded_proxy`]), a private `GOPATH`, a private
 /// `GOTMPDIR` in the temporary directory and `GOTOOLCHAIN=local`, plus any `GOPATH`, `GOMODCACHE`,
-/// `GOTOOLCHAIN` and `GOFLAGS` granted through `execution.environment`.
+/// `GOTOOLCHAIN` and `GOFLAGS` granted through `execution.environment`. Without the
+/// runner's module cache, a granted `GOMODCACHE` or else the user's own is used as it is.
 pub fn run_helper(cx: &Context, mode: &str, patterns: Vec<String>) -> Result<Value> {
     run_helper_with(cx, mode, vec![], patterns)
 }
@@ -128,6 +132,13 @@ pub fn run_helper_with(cx: &Context, mode: &str, options: Vec<String>, patterns:
         );
         env.insert("GOMODCACHE".into(), cache.unwrap());
     }
+    // The runner's module cache reads the user's own as a module proxy first, so
+    // nothing they already downloaded is fetched again.
+    if runner_cache(cx, "GOMODCACHE")
+        && let Some(proxy) = seeded_proxy(cx, &helper, &executable, &env)?
+    {
+        env.insert("GOPROXY".into(), proxy);
+    }
     // The runner gives every extractor its own build cache; without one (run by
     // hand, or by another host), the user's, else a private one.
     if !env.contains_key("GOCACHE") {
@@ -164,17 +175,9 @@ const GO_CONFIGURATION: [&str; 11] = [
 /// the rest are caches and `GOPATH`, which [`go_environment`] decides.
 const USER_CONFIGURATION: &[&str] = GO_CONFIGURATION.split_at(8).0;
 
-/// Runs the helper with the base environment, `env` and the definition's grants
-/// except those that only locate the user's Go configuration: they serve
-/// [`user_setting`], and the build never reads the user's `go env -w` settings.
+/// Runs the helper in [`build_environment`].
 fn run_go(cx: &Context, helper: &Path, argv: Vec<String>, env: BTreeMap<String, String>) -> Result<Value> {
-    let granted: Vec<String> = cx
-        .granted()?
-        .into_iter()
-        .filter(|name| !USER_CONFIGURATION.contains(&name.as_str()))
-        .collect();
-    let mut environment = cx.environment(&granted);
-    environment.extend(env);
+    let environment = build_environment(cx, env)?;
     let output = cx
         .run(helper, &argv, None, &environment)
         .map_err(|error| match toolchain_advice(&format!("{error:#}")) {
@@ -182,6 +185,67 @@ fn run_go(cx: &Context, helper: &Path, argv: Vec<String>, env: BTreeMap<String, 
             None => tool_failure(&argv[0], error),
         })?;
     parse_json(&output.stdout).context("Extractor tool did not produce valid JSON")
+}
+
+/// Whether `variable` names a toolchain cache the runner keeps (Projections' own,
+/// trimmed to a budget) rather than one the user set and granted: the runner lists
+/// it in [`TOOLCHAIN_CACHES`].
+fn runner_cache(cx: &Context, variable: &str) -> bool {
+    cx.environment(&[])
+        .get(TOOLCHAIN_CACHES)
+        .is_some_and(|names| names.split(',').any(|name| name == variable))
+}
+
+/// The base environment, `env` and the definition's grants except those that
+/// only locate the user's Go configuration: they serve [`user_setting`], and the
+/// build never reads the user's `go env -w` settings.
+fn build_environment(cx: &Context, env: BTreeMap<String, String>) -> Result<BTreeMap<String, String>> {
+    let granted: Vec<String> = cx
+        .granted()?
+        .into_iter()
+        .filter(|name| !USER_CONFIGURATION.contains(&name.as_str()))
+        .collect();
+    let mut environment = cx.environment(&granted);
+    environment.extend(env);
+    Ok(environment)
+}
+
+/// `GOPROXY` for the runner's module cache: the downloads in the user's own module
+/// cache (where `go env GOMODCACHE` puts it for their Go configuration) as a
+/// `file://` module proxy, ahead of the `GOPROXY` the build would use otherwise
+/// (`go env GOPROXY` in [`build_environment`]). A module already downloaded is
+/// copied from disk; any other comes as it would have, and the variables that
+/// decide how (`GOPRIVATE`, `GONOPROXY`, `GONOSUMDB`, `GOSUMDB`, `GOFLAGS`, `.netrc`
+/// or `GOAUTH`) are left alone, so a private module is still fetched directly.
+/// `None` when the user has no module cache downloads to read.
+fn seeded_proxy(cx: &Context, helper: &Path, executable: &str, env: &BTreeMap<String, String>) -> Result<Option<String>> {
+    let Some(user) = user_setting(cx, helper, executable, env, "GOMODCACHE")? else {
+        return Ok(None);
+    };
+    let downloads = Path::new(&user).join("cache").join("download");
+    if env.get("GOMODCACHE") == Some(&user) || !downloads.is_dir() {
+        return Ok(None);
+    }
+    let argv = [executable.to_owned(), "env".into(), "GOPROXY".into()];
+    let proxy = cx.run(helper, &argv, None, &build_environment(cx, env.clone())?)?.stdout;
+    let proxy = proxy.trim();
+    Ok((!proxy.is_empty()).then(|| format!("{},{proxy}", file_url(&downloads))))
+}
+
+/// `path` as a `file://` URL Go reads a module proxy from: `/`-separated, a Windows
+/// drive after a third slash, and every byte but unreserved ones percent-encoded,
+/// `,` and `|` (`GOPROXY`'s separators) included.
+fn file_url(path: &Path) -> String {
+    let text = slashed(path);
+    let mut url = String::from(if text.starts_with('/') { "file://" } else { "file:///" });
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || b"/-._~:".contains(&byte) {
+            url.push(char::from(byte));
+        } else {
+            url.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    url
 }
 
 /// What to do when the module needs a newer Go than the one that ran, which
@@ -204,18 +268,22 @@ fn toolchain_advice(failure: &str) -> Option<String> {
 /// already built are reused: what `go env <name>` reports, or `None` when it
 /// reports no absolute directory (for example `GOCACHE=off`).
 fn user_setting(cx: &Context, helper: &Path, executable: &str, env: &BTreeMap<String, String>, name: &str) -> Result<Option<String>> {
-    let mut query = env.clone();
+    let mut query = cx.environment(&cx.granted()?);
+    query.extend(env.clone());
     query.remove("GOPATH");
     query.extend(cx.environment(&GO_CONFIGURATION.map(String::from)));
-    let output = execute(
-        cx,
-        helper,
-        vec![executable.to_owned(), "env".into(), name.into()],
-        None,
-        query,
-        true,
-    )?;
-    let value = output.trim();
+    // The runner's caches are Projections' own, never where the user's are.
+    for variable in ["GOCACHE", "GOMODCACHE"] {
+        if runner_cache(cx, variable) {
+            query.remove(variable);
+        }
+    }
+    cx.require_trust()?;
+    let argv = [executable.to_owned(), "env".into(), name.into()];
+    let output = cx
+        .run(helper, &argv, None, &query)
+        .map_err(|error| tool_failure(executable, error))?;
+    let value = output.stdout.trim();
     Ok((!value.is_empty() && Path::new(value).is_absolute()).then(|| value.to_owned()))
 }
 

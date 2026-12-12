@@ -121,6 +121,9 @@ impl Fake {
                         Some(home) => format!("{home}/go/pkg/mod\n"),
                         None => "\n".into(),
                     }
+                } else if argv[1..] == ["env", "GOPROXY"] {
+                    let proxy = environment.get("GOPROXY").map_or("https://proxy.golang.org,direct", String::as_str);
+                    format!("{proxy}\n")
                 } else if argv[1..] == ["env", "GOCACHE"] {
                     match environment.get("HOME") {
                         Some(home) => format!("{home}/.cache/go-build\n"),
@@ -262,6 +265,94 @@ fn the_build_cache_the_runner_gives_is_used_without_a_grant() {
     );
     let (_, env) = runs.last().unwrap();
     assert_eq!(env["GOCACHE"], runner);
+}
+
+#[test]
+fn the_runners_module_cache_reads_the_users_first_and_leaves_private_modules_alone() {
+    let home = scratch();
+    let home_text = home.to_string_lossy().into_owned();
+    // Where the fake `go env GOMODCACHE` puts the user's module cache.
+    let downloads = Path::new(&format!("{home_text}/go/pkg/mod")).join("cache").join("download");
+    fs::create_dir_all(&downloads).unwrap();
+    let runner = "/home/dev/.cache/projections/toolchains/go-modules";
+    let settings = [
+        ("GOPROXY", "https://proxy.corp.example,direct"),
+        ("GOPRIVATE", "corp.example/*"),
+        ("GONOSUMDB", "corp.example/*"),
+        ("GOSUMDB", "sum.golang.org"),
+        ("GOFLAGS", "-mod=mod"),
+    ];
+    let mut granted = vec![
+        ("HOME", home_text.as_str()),
+        ("GOMODCACHE", runner),
+        ("GOCACHE", "/home/dev/.cache/projections/toolchains/go-build"),
+        (projections_extractor_sdk::TOOLCHAIN_CACHES, "GOCACHE,GOMODCACHE"),
+    ];
+    granted.extend(settings);
+    let go = fake(Some("go1.27.1"), &granted);
+    let names: Vec<&str> = ["HOME"].into_iter().chain(settings.map(|(name, _)| name)).collect();
+    collect_with(&go, &names).unwrap();
+    let runs = go.runs.lock().unwrap();
+    // The user's module cache is asked for without the runner's in the way, and the build's GOPROXY without the
+    // user's configuration, as the build runs.
+    let (_, lookup) = runs.iter().find(|(argv, _)| argv[1..] == ["env", "GOMODCACHE"]).unwrap();
+    assert!(!lookup.contains_key("GOMODCACHE"));
+    let (_, asked) = runs.iter().find(|(argv, _)| argv[1..] == ["env", "GOPROXY"]).unwrap();
+    assert!(!asked.contains_key("HOME"));
+    let (argv, env) = runs.last().unwrap();
+    assert_eq!(argv[1], "run");
+    assert_eq!(env["GOMODCACHE"], runner);
+    assert_eq!(
+        env["GOPROXY"],
+        format!("{},https://proxy.corp.example,direct", file_url(&downloads))
+    );
+    // A module GOPRIVATE names skips every proxy, the user's cache included, and is fetched directly as before.
+    for (name, value) in &settings[1..] {
+        assert_eq!(env[*name], *value, "{name}");
+    }
+    assert!(!env.contains_key("GONOPROXY"));
+    drop(runs);
+
+    // Without downloads in the user's cache, GOPROXY is left as it was.
+    fs::remove_dir_all(&downloads).unwrap();
+    let go = fake(Some("go1.27.1"), &granted);
+    collect_with(&go, &names).unwrap();
+    let runs = go.runs.lock().unwrap();
+    assert_eq!(runs.last().unwrap().1["GOPROXY"], "https://proxy.corp.example,direct");
+    assert!(runs.iter().all(|(argv, _)| argv[1..] != ["env", "GOPROXY"]));
+    fs::remove_dir_all(&home).unwrap();
+}
+
+#[test]
+fn a_module_cache_the_user_set_and_granted_is_used_as_it_is() {
+    let granted = [
+        ("HOME", FAKE_HOME),
+        ("GOMODCACHE", "/ci/modules"),
+        ("GOCACHE", "/runner/go-build"),
+        (projections_extractor_sdk::TOOLCHAIN_CACHES, "GOCACHE"),
+    ];
+    let go = fake(Some("go1.27.1"), &granted);
+    collect_with(&go, &["HOME", "GOMODCACHE"]).unwrap();
+    let runs = go.runs.lock().unwrap();
+    assert!(
+        runs.iter().all(|(argv, _)| argv[1] != "env" || argv[2] == "GOVERSION"),
+        "nothing is asked"
+    );
+    let (_, env) = runs.last().unwrap();
+    assert_eq!(env["GOMODCACHE"], "/ci/modules");
+    assert!(!env.contains_key("GOPROXY"));
+}
+
+#[test]
+fn module_proxy_urls_escape_what_goproxy_and_urls_would_misread() {
+    assert_eq!(
+        file_url(Path::new("/home/dev/go/pkg/mod/cache/download")),
+        "file:///home/dev/go/pkg/mod/cache/download"
+    );
+    assert_eq!(file_url(Path::new("/srv/a b/x,y|z%")), "file:///srv/a%20b/x%2Cy%7Cz%25");
+    if cfg!(windows) {
+        assert_eq!(file_url(Path::new(r"D:\work\go")), "file:///D:/work/go");
+    }
 }
 
 #[test]

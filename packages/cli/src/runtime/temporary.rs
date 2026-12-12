@@ -107,7 +107,7 @@ fn private(directory: &Path) -> std::io::Result<()> {
 /// Removes `directory`. If that fails, it gives its owner (this process's
 /// user) access to every directory inside, which Go's read-only module cache
 /// takes away, and tries again. Links are never followed.
-fn remove(directory: &Path) {
+pub(crate) fn remove(directory: &Path) {
     if fs::remove_dir_all(directory).is_ok() || fs::symlink_metadata(directory).is_err() {
         return;
     }

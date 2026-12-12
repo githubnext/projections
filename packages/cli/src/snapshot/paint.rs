@@ -216,6 +216,9 @@ mod tests {
     /// How late the frame that draws late runs its next animation frame, ms: past `FIRST_FRAME_WAIT`.
     const LATE: u64 = 3_000;
 
+    /// How long the capture a second later (`Settled::later`) may take.
+    const LATER_CAPTURE: Duration = Duration::from_secs(10);
+
     /// What the page's frames do (see `page`).
     #[derive(Clone, Copy, PartialEq, Eq)]
     enum Kind {
@@ -315,6 +318,7 @@ mod tests {
             let mut buffer = vec![0; reader.output_buffer_size()];
             let frame = reader.next_frame(&mut buffer).unwrap();
             let (width, height, channels) = (frame.width as usize, frame.height as usize, frame.color_type.samples());
+            assert!(channels >= 3, "a capture is RGB or RGBA, not {:?}", frame.color_type);
             let distance = |pixel: &[u8], to: [u8; 3]| pixel.iter().zip(to).map(|(a, b)| u32::from(a.abs_diff(b))).sum::<u32>();
             let rows = height / 20..height - height / 20;
             let share = 1.0 / rows.len() as f64;
@@ -349,12 +353,13 @@ mod tests {
     }
 
     /// What `settled` found: the capture's rows, how long its one settle took, the rows of a capture a second later
-    /// when the first drew too little (said in a failure, never asserted), and how long settling again took.
+    /// when the first drew too little (said in a failure, never asserted; why not, if it couldn't be taken), and, with
+    /// frames off the viewport, how long settling again took.
     struct Settled {
         rows: Rows,
         settling: Duration,
-        later: Option<Rows>,
-        again: Duration,
+        later: Option<Result<Rows, String>>,
+        again: Option<Duration>,
     }
 
     impl Settled {
@@ -363,9 +368,11 @@ mod tests {
             if self.rows.drawn > MOST {
                 return Ok(());
             }
-            let later = self
-                .later
-                .map_or_else(String::new, |later| format!("; a capture a second later: {later}"));
+            let later = match &self.later {
+                None => String::new(),
+                Some(Ok(later)) => format!("; a capture a second later: {later}"),
+                Some(Err(error)) => format!("; a capture a second later failed: {error}"),
+            };
             Err(format!("the capture settled in {:?}: {}{later}", self.settling, self.rows))
         }
     }
@@ -446,30 +453,30 @@ mod tests {
         let started = Instant::now();
         settle(&mut browser, &session, deadline).unwrap();
         let settling = started.elapsed();
-        let mut capture = || {
-            let shot = browser
-                .call(
-                    "Page.captureScreenshot",
-                    json!({"format": "png", "fromSurface": true}),
-                    Some(&session),
-                    deadline,
-                )
-                .unwrap();
-            Rows::read(&browser::base64_decode(shot["data"].as_str().unwrap()).unwrap())
+        let mut capture = |deadline: Instant| -> anyhow::Result<Rows> {
+            let shot = browser.call(
+                "Page.captureScreenshot",
+                json!({"format": "png", "fromSurface": true}),
+                Some(&session),
+                deadline,
+            )?;
+            let data = shot["data"].as_str().context("The capture has no data")?;
+            Ok(Rows::read(&browser::base64_decode(data)?))
         };
-        let rows = capture();
-        // Only to say in a failure whether the frame showed its sheet once given longer.
+        let rows = capture(deadline).unwrap();
+        // Only to say in a failure whether the frame showed its sheet once given longer: with a deadline of its own, as
+        // the first settle may have spent most of the test's, and failing only into the message.
         let later = (kind != Kind::Offscreen && rows.drawn <= MOST).then(|| {
             thread::sleep(Duration::from_secs(1));
-            capture()
+            capture(Instant::now() + LATER_CAPTURE).map_err(|error| format!("{error:#}"))
         });
         // Settled again, once the frame on the viewport shows its sheet: what settling waits for the frames off it, which
         // a slow machine's rasterizing doesn't add to.
-        let started = Instant::now();
-        if offscreen {
+        let again = offscreen.then(|| {
+            let started = Instant::now();
             settle(&mut browser, &session, deadline).unwrap();
-        }
-        let again = started.elapsed();
+            started.elapsed()
+        });
         let _ = pool.give(browser, page_session);
         Some(Settled {
             rows,
@@ -495,9 +502,10 @@ mod tests {
     /// settling the page takes about one `FIRST_FRAME_WAIT`, not one each nor the capture's deadline.
     #[test]
     fn settling_passes_over_a_frame_off_the_viewport() {
-        let Some(Settled { again, .. }) = settled(Kind::Offscreen) else {
+        let Some(settled) = settled(Kind::Offscreen) else {
             return;
         };
+        let again = settled.again.expect("frames off the viewport are settled again");
         // About one `FIRST_FRAME_WAIT` (four, one after another, are 8 s), with room for a slow runner.
         assert!(again < 3 * FIRST_FRAME_WAIT, "settled again in {again:?}");
     }

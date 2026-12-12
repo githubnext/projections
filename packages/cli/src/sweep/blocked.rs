@@ -103,7 +103,8 @@ pub enum Swept {
 /// What adopting says of a candidate it skips because every extraction of it failed: whose extractions they were
 /// (`swept`), the first `error`, and the needs explore reported for it (`reported`: its candidate, or its sweep row),
 /// which may be why. A candidate is skipped only for that: one never swept is adopted, or swept by adopt first; one
-/// with an unmet need is tried, as `-p` tries it, since a need can be reported wrongly.
+/// with an unmet need is tried, as `-p` tries it, since a need can be reported wrongly. Only a need explore marks
+/// `fails`, which it reports by the extractor's own rule, leaves one out unswept ([`super::needs::leave_out`]).
 pub fn not_adopted(id: &str, error: &str, swept: Swept, reported: Option<&Value>) -> String {
     let whose = match swept {
         Swept::Kept => "every extraction of it failed when it was last swept",

@@ -4,6 +4,7 @@
 import {existsSync, readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {git, matches, walk, type Command} from './repo.ts'
+import {markerProbeLength} from '../constants.ts'
 
 /** What a generator needs before it can run. */
 export type Need = 'build' | 'cli' | 'nightly' | 'rust' | 'dist' | 'network' | 'browser' | 'toolchains'
@@ -367,7 +368,7 @@ export function markedFiles(root: string, files: readonly string[] = walkAll(roo
   return files.filter(path => {
     if (!/\.(?:md|ts|js|mjs|json|ya?ml|rs)$/u.test(path)) return false
     try {
-      return marker.test(readFileSync(join(root, path), 'utf8').slice(0, 300).split('\n')[0] ?? '')
+      return marker.test(readFileSync(join(root, path), 'utf8').slice(0, markerProbeLength).split('\n')[0] ?? '')
     } catch {
       return false
     }

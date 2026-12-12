@@ -1,9 +1,10 @@
 // Version strings: comparing them, matching them against simple ranges and finding them in a tool's output.
+import {decimalRadix} from '../constants.ts'
 
 /** Compares dotted versions numerically: negative when a < b. */
 export function compareVersions(a: string, b: string): number {
-  const left = a.split(/[.-]/u).map(part => Number.parseInt(part, 10) || 0)
-  const right = b.split(/[.-]/u).map(part => Number.parseInt(part, 10) || 0)
+  const left = a.split(/[.-]/u).map(part => Number.parseInt(part, decimalRadix) || 0)
+  const right = b.split(/[.-]/u).map(part => Number.parseInt(part, decimalRadix) || 0)
   for (let index = 0; index < Math.max(left.length, right.length); index++) {
     const difference = (left[index] ?? 0) - (right[index] ?? 0)
     if (difference) return difference

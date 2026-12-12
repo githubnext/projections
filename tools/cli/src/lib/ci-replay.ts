@@ -10,70 +10,10 @@ import {pathToFileURL} from 'node:url'
 import type {Change, CiPlan, Execution} from './ci-plan.ts'
 import type {CiRules} from './ci-rules.ts'
 import {git} from './repo.ts'
-import {rendererCoverageMinutes} from '../constants.ts'
+import {ciPrices, kindExamples, kindsListed, oneDecimalPlace, plannerArchiveBytes, shortCommitLength} from '../constants.ts'
 
-/**
- * Runner-minutes per check: medians of the last 8 full runs on main and of pull request runs (narrowed harness jobs,
- * docs), and `browser (rest)` as its setup and build plus each suite it runs. Measured 2026-11-21; public-product and
- * the Windows jobs 2026-11-22, from #183's warm run. Refresh them from a recent run's job times when they drift. A
- * check not listed costs nothing, and is named in the report.
- */
-export const PRICES = {
-  checks: {
-    docs: 0.6,
-    'public-product (ubuntu-latest, checks)': 16.4,
-    'public-product (ubuntu-latest, Node)': 11.1,
-    'public-product (ubuntu-latest, Rust)': 15,
-    'public-product (macos-latest, Rust)': 17.9,
-    'public-product (macos-latest, Node)': 22.4,
-    verus: 2,
-    windows: 21.1,
-    'windows-node': 19.9,
-    'windows-integration (browser)': 18.6,
-    'windows-integration (VS Code)': 15,
-    package: 12.7,
-    'release-config': 0.4,
-    coverage: 1.3,
-    'renderer-coverage': rendererCoverageMinutes,
-    'actions-lock': 0.2,
-    // Checks a replayed base may still have: public-product on Linux and windows-integration before #183 split them.
-    'public-product (ubuntu-latest)': 36.8,
-    'windows-integration': 32.8,
-  } as Record<string, number>,
-  /** A shard of a job the workflow shards (the rules' `shards`), by job. */
-  shards: {'mutants-diff': 2.1} as Record<string, number>,
-  /** A browser job by suite, or by Playwright project for the renderer harness. */
-  browser: {
-    'packages/host/core': 21.9,
-    'tools/storybook': 16.7,
-    'packages/host/inspector': 18,
-    'chromium-desktop': 18.1,
-    'webkit-desktop': 18.8,
-    'chromium-mobile': 20.2,
-    'webkit-mobile': 19.6,
-    // The timed checks alone: the job's build, and about three minutes of tests.
-    performance: 13,
-  } as Record<string, number>,
-  /** A harness job narrowed to some renderers, by project. */
-  narrowed: {
-    'chromium-desktop': 15.7,
-    'webkit-desktop': 16.4,
-    'chromium-mobile': 15.1,
-    'webkit-mobile': 19,
-    performance: 13,
-  } as Record<string, number>,
-  macos: {full: 27.1, narrowed: 18.6},
-  rest: {
-    setup: 12.4,
-    suites: {
-      'packages/host/vscode-ui': 8.2,
-      'packages/cli': 3.2,
-      'packages/engine/js': 0.7,
-      'examples/renderers/minimal': 0.25,
-      'packages/comparators/runtime/js': 0.05,
-    } as Record<string, number>,
-  },
-}
+/** Runner-minutes per check, from `constants.ts`. */
+export const PRICES = ciPrices
 
 export interface Priced {
   runners: number
@@ -149,7 +89,10 @@ export async function loadPlanner(
 /** A copy of the planner and rules at `ref`, in a temporary directory, and how to remove it. */
 export function checkoutPlanner(root: string, ref: string): {directory: string; remove: () => void} {
   const directory = mkdtempSync(join(tmpdir(), 'ci-replay-'))
-  const archive = spawnSync('git', ['archive', ref, 'tools/cli/src/lib', '.github/ci-rules.json'], {cwd: root, maxBuffer: 1 << 28})
+  const archive = spawnSync('git', ['archive', ref, 'tools/cli/src/lib', '.github/ci-rules.json'], {
+    cwd: root,
+    maxBuffer: plannerArchiveBytes,
+  })
   if (archive.status !== 0) throw new Error(`git archive ${ref} failed: ${archive.stderr.toString()}`)
   const tar = spawnSync('tar', ['-x', '-C', directory], {input: archive.stdout})
   if (tar.status !== 0) throw new Error(`tar failed: ${tar.stderr.toString()}`)
@@ -173,7 +116,7 @@ export function mergedCommits(root: string, ref: string, count: number): Commit[
       const diff = git(root, ['diff-tree', '--no-commit-id', '--name-only', '-r', '--no-renames', `${sha}^`, sha])
       // A shallow clone's last commit has no parent to compare with: replaying it as an empty change would be wrong.
       if (diff === undefined) {
-        throw new Error(`Can't diff ${sha.slice(0, 12)} with its parent; fetch more history (git fetch --deepen ${count})`)
+        throw new Error(`Can't diff ${sha.slice(0, shortCommitLength)} with its parent; fetch more history (git fetch --deepen ${count})`)
       }
       return {sha, subject, paths: diff.split('\n').filter(Boolean)}
     })
@@ -209,7 +152,7 @@ export interface Replay {
 }
 
 /** A difference with its minutes rounded for the report, after any sums. */
-const round = (item: Difference): Difference => ({...item, minutes: Math.round(item.minutes * 10) / 10})
+const round = (item: Difference): Difference => ({...item, minutes: Math.round(item.minutes * oneDecimalPlace) / oneDecimalPlace})
 
 const side = (items: readonly Priced[]): Side => ({
   runners: items.reduce((sum, item) => sum + item.runners, 0),
@@ -277,14 +220,14 @@ export function replay(
       const key = JSON.stringify([found.added, found.removed, found.changedChecks])
       const kind = kinds.get(key) ?? {count: 0, added: found.added, removed: found.removed, changed: found.changedChecks, examples: []}
       kind.count++
-      if (kind.examples.length < 3) kind.examples.push(path)
+      if (kind.examples.length < kindExamples) kind.examples.push(path)
       kinds.set(key, kind)
     }
     result.files = {
       count: files.length,
       changed,
       minutes: Math.round(minutes),
-      kinds: [...kinds.values()].toSorted((a, b) => b.count - a.count).slice(0, 20),
+      kinds: [...kinds.values()].toSorted((a, b) => b.count - a.count).slice(0, kindsListed),
     }
   }
   result.unpriced = [...unpriced].toSorted()

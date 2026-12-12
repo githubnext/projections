@@ -3,6 +3,7 @@
 import {Cli, z} from 'incur'
 import {ciExplainReport, ciReplayReport} from './commands/work/ci.ts'
 import {guard, next} from './outcome.ts'
+import {replayedCommits, replayExampleCommits} from './constants.ts'
 
 const trace = z.array(z.string()).describe('The rules that ran or skipped it: ✓ held, ✗ did not, indented by nesting')
 
@@ -63,15 +64,15 @@ export function ciCommands(root: string) {
   ci.command('replay', {
     description:
       'Before changing .github/ci-rules.json or the planner: the plans of the last merged pull requests and of every tracked file alone, under the rules and planner at --base and in the working tree, compared by check (suites, shards and filters included) and priced in runner-minutes',
-    hint: "Local only, not a CI step. Prices are measured job times in tools/cli/src/lib/ci-replay.ts. Plans use this checkout's graph for both sides.",
+    hint: "Local only, not a CI step. Prices are measured job times (`ciPrices` in tools/cli/src/constants.ts). Plans use this checkout's graph for both sides.",
     options: z.object({
       base: z.string().default('origin/main').describe('The rules and planner to compare with, and whose history to replay'),
-      commits: z.number().default(40).describe('How many merged pull requests (first-parent commits of --base) to replay'),
+      commits: z.number().default(replayedCommits).describe('How many merged pull requests (first-parent commits of --base) to replay'),
       files: z.boolean().default(true).describe('Also plan every tracked file alone'),
     }),
     examples: [
       {description: 'The working tree against origin/main'},
-      {options: {commits: 100, files: false}, description: 'More history, no files'},
+      {options: {commits: replayExampleCommits, files: false}, description: 'More history, no files'},
     ],
     output: z.object({
       base: z.string(),

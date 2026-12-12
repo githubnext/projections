@@ -6,6 +6,7 @@ import {existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSyn
 import {dirname, join, relative, sep} from 'node:path'
 import type {Unit} from './packages.ts'
 import {newestOutput} from './repo.ts'
+import {gitOutputBytes} from '../constants.ts'
 
 /** `incomplete`: a `tools build` of it started and didn't succeed, so its outputs may be partial whatever their times. */
 export type BuildState = 'unbuilt' | 'stale' | 'incomplete' | 'current'
@@ -80,7 +81,7 @@ function workspaceFiles(root: string, directory: string): string[] {
   const listed = spawnSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', directory], {
     cwd: root,
     encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
+    maxBuffer: gitOutputBytes,
   })
   if (listed.status === 0) return listed.stdout.split('\0').filter(path => path !== '' && isFile(join(root, path)))
   const files: string[] = []

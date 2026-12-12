@@ -3,6 +3,7 @@ import {TOOLS} from '../lib/gates.ts'
 import {findDoc, loadDocs, search} from '../lib/docs.ts'
 import {headings, section} from '../lib/markdown.ts'
 import {UsageError} from './work/change-set.ts'
+import {sectionsListed, summaryHeadingLevel} from '../constants.ts'
 
 export function docsSearch(root: string, query: string, limit: number) {
   const hits = search(loadDocs(root), query, limit).map(({score: _score, ...hit}) => hit)
@@ -34,7 +35,7 @@ export function docsRead(root: string, target: string, options: {section?: strin
         `${doc.path} has no section "${options.section}"`,
         `Sections: ${headings(doc.text)
           .map(heading => heading.text)
-          .slice(0, 20)
+          .slice(0, sectionsListed)
           .join('; ')}`,
       )
     }
@@ -51,7 +52,7 @@ export function docsRead(root: string, target: string, options: {section?: strin
     ...(truncated
       ? {
           headings: headings(text)
-            .filter(heading => heading.line > options.maxLines && heading.level <= 3)
+            .filter(heading => heading.line > options.maxLines && heading.level <= summaryHeadingLevel)
             .map(heading => heading.text),
         }
       : {}),

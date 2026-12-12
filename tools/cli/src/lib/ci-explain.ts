@@ -4,6 +4,7 @@
 import type {RepoFacts} from './ci-facts.ts'
 import {executions, type CiPlan, type Execution} from './ci-plan.ts'
 import {changes, holds, resolveGroups, type CiRules, type Context, type When} from './ci-rules.ts'
+import {changedPathsShown, fewItems} from '../constants.ts'
 
 export interface Trace {
   holds: boolean
@@ -25,7 +26,7 @@ export interface Explanation {
   checks: Execution[]
 }
 
-const few = (items: readonly string[], limit = 4) =>
+const few = (items: readonly string[], limit = fewItems) =>
   items.length > limit ? `${items.slice(0, limit).join(', ')} and ${items.length - limit} more` : items.join(', ')
 
 /** The chain from a reached unit back to the touched one it depends on: [unit, via, …, touched]. */
@@ -65,7 +66,7 @@ export function trace(when: When, context: Context, plan: CiPlan): Trace {
   }
   if ('changes' in when) {
     const what = Array.isArray(when.changes)
-      ? `changes ${few(when.changes, 6)}`
+      ? `changes ${few(when.changes, changedPathsShown)}`
       : when.changes.facts === 'coverage'
         ? 'changes a file a coverage gate watches'
         : 'changes a file a cargo-mutants configuration examines'

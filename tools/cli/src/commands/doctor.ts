@@ -9,6 +9,7 @@ import {loadUnits} from '../lib/packages.ts'
 import {newestMtime, onPath, probe, readText, type Command} from '../lib/repo.ts'
 import {availableMemory, gigabytes, playwrightBrowsers} from '../lib/machine.ts'
 import {nightly, toolchains, type Status} from '../lib/toolchains.ts'
+import {lockfileSlackMs, lowMemoryBytes, unbuiltListed} from '../constants.ts'
 
 export interface Finding {
   check: string
@@ -101,7 +102,7 @@ export function buildFindings(root: string): Finding[] {
     findings.push({
       check: 'workspace builds',
       status: 'warn',
-      detail: `${unbuilt.length} workspaces not built (${unbuilt.slice(0, 4).join(', ')}${unbuilt.length > 4 ? ', …' : ''})`,
+      detail: `${unbuilt.length} workspaces not built (${unbuilt.slice(0, unbuiltListed).join(', ')}${unbuilt.length > unbuiltListed ? ', …' : ''})`,
       fix: 'npm run build',
     })
   }
@@ -156,7 +157,7 @@ export function doctorReport(root: string) {
   )
   const lock = join(root, 'node_modules/.package-lock.json')
   if (!existsSync(lock)) findings.push({check: 'dependencies', status: 'fail', detail: 'node_modules is not installed', fix: 'npm ci'})
-  else if (statSync(join(root, 'package-lock.json')).mtimeMs > statSync(lock).mtimeMs + 1000) {
+  else if (statSync(join(root, 'package-lock.json')).mtimeMs > statSync(lock).mtimeMs + lockfileSlackMs) {
     findings.push({check: 'dependencies', status: 'warn', detail: 'package-lock.json changed since the last install', fix: 'npm ci'})
   } else findings.push({check: 'dependencies', status: 'ok', detail: 'node_modules matches package-lock.json; npm ci is not needed'})
   findings.push(...registryFindings(root, probe(root, ['npm', 'config', 'get', 'registry'])))
@@ -177,7 +178,7 @@ export function doctorReport(root: string) {
   }
   const memory = availableMemory()
   findings.push(
-    memory.available < 4 * 1024 ** 3
+    memory.available < lowMemoryBytes
       ? {
           check: 'memory',
           status: 'warn',

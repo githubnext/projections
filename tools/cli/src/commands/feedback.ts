@@ -5,6 +5,7 @@ import {TOOLS} from '../lib/gates.ts'
 import {buildDraft, currentOs, FEEDBACK_LABEL, repositorySlug, similarity, type FeedbackInput} from '../lib/feedback.ts'
 import {git, onPath, probe, readJson} from '../lib/repo.ts'
 import {UsageError} from './work/change-set.ts'
+import {duplicateSimilarity, ghTimeoutMs, similarIssuesShown, twoDecimalPlaces} from '../constants.ts'
 
 interface Manifest {
   version?: string
@@ -22,7 +23,7 @@ export function feedbackRepository(root: string): string {
 }
 
 function gh(root: string, args: string[]): {ok: boolean; stdout: string; stderr: string} {
-  const result = spawnSync('gh', args, {cwd: root, encoding: 'utf8', timeout: 60_000})
+  const result = spawnSync('gh', args, {cwd: root, encoding: 'utf8', timeout: ghTimeoutMs})
   return {ok: result.status === 0, stdout: text(result.stdout), stderr: text(result.stderr)}
 }
 
@@ -93,14 +94,14 @@ export function feedbackReport(root: string, options: FeedbackOptions) {
   ])
   const open = listed.ok ? (JSON.parse(listed.stdout || '[]') as {number: number; title: string; url: string}[]) : []
   const similar = open
-    .map(issue => ({...issue, similarity: Math.round(similarity(issue.title, draft.title) * 100) / 100}))
-    .filter(issue => issue.similarity >= 0.4)
+    .map(issue => ({...issue, similarity: Math.round(similarity(issue.title, draft.title) * twoDecimalPlaces) / twoDecimalPlaces}))
+    .filter(issue => issue.similarity >= duplicateSimilarity)
     .toSorted((a, b) => b.similarity - a.similarity)
   if (similar.length) {
     return {
       status: 'duplicate?' as const,
       repository,
-      similar: similar.slice(0, 3),
+      similar: similar.slice(0, similarIssuesShown),
       draft: preview,
       next: [
         `${TOOLS} feedback ${JSON.stringify(options.summary)} --submit --comment ${similar[0]?.number}  — add this as a comment instead`,

@@ -3,6 +3,7 @@
 import {existsSync, realpathSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {delimiter, isAbsolute, join, parse, relative, resolve, sep} from 'node:path'
+import {devStampLength} from '../constants.ts'
 
 export const PACKAGE = '@githubnext/projections-sdk'
 /** The packed package, at a path that never changes, so `file:` references to it stay valid across updates. */
@@ -41,7 +42,7 @@ export function nextVersion(base: string, next = process.env.PROJECTIONS_NEXT_VE
 export function devVersion(base: string, commit: string, dirty: boolean, now = new Date()): string {
   // A numeric prerelease identifier can't have a leading zero; an all-digit hash gets git describe's `g` prefix.
   const id = /^\d+$/u.test(commit) ? `g${commit}` : commit
-  const stamp = now.toISOString().replaceAll(/\D/gu, '').slice(0, 14)
+  const stamp = now.toISOString().replaceAll(/\D/gu, '').slice(0, devStampLength)
   return `${nextVersion(base)}-dev.${id}${dirty ? `.dirty.${stamp}` : ''}`
 }
 

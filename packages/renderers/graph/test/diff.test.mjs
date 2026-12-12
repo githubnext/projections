@@ -54,17 +54,12 @@ test('a version change names the part that moved', () => {
     after: {id: 'p', kind: 'package', label: 'p', data: {version: after}},
   })
   assert.deepEqual(
-    versionStatus(change('4.21.2', '5.1.0'), {bump: true})?.map(part => part.label),
+    versionStatus(change('4.21.2', '5.1.0'))?.map(part => part.label),
     ['Major upgrade'],
   )
   assert.deepEqual(
-    versionStatus(change('1.2.4', '1.2.3'), {bump: true})?.map(part => part.label),
+    versionStatus(change('1.2.4', '1.2.3'))?.map(part => part.label),
     ['Patch downgrade'],
-  )
-  assert.deepEqual(
-    versionStatus(change('4.21.2', '5.1.0'))?.map(part => part.label),
-    ['Upgraded'],
-    'other modes keep the direction only',
   )
 })
 

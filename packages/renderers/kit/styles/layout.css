@@ -170,9 +170,10 @@
   border-start-end-radius: var(--pk-group-inner-radius);
 }
 /*
- * The heading's lines: the icon, the title, the count and the meta, a space apart, the meta beside the title where it
- * fits whole and otherwise on a line of its own under it (the wrap-before-truncating rule). The space is each item's
- * margin, not a gap, so an item that starts a line of its own starts at the band's inset, under the title's text.
+ * The heading's lines: the name (the icon and the title), the count and the meta, a space apart, the count and the meta
+ * beside the name where they fit whole and otherwise on lines of their own under it (the wrap-before-truncating rule).
+ * The space is each item's margin, not a gap, so an item that starts a line of its own starts at the band's inset,
+ * under the title's text.
  */
 .pk .pk-group-title {
   display: flex;
@@ -188,6 +189,14 @@
 }
 .pk .pk-group-title > * + * {
   margin-inline-start: var(--projections-space-1);
+}
+/* The name keeps the icon and the title on one line: a title too long for it wraps beside the icon, never under it. */
+.pk .pk-group-name {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--projections-space-1);
+  min-width: 0;
 }
 /*
  * The title keeps the band's size in either font: a code title has no sans text beside it to line up with. Its text

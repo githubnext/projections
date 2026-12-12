@@ -352,7 +352,8 @@
  * needn't sit about its capitals as the words' face's do (on some platforms' metrics they sit a pixel or two off), so
  * on its line alone the name's capitals would be off its middle, and a card holding only its name, a bar no taller than
  * a chip, would show them off its centre (the label-centring check); trimmed, they are centred whatever the face, and
- * every line of the name is whole.
+ * every line of the name is whole. A name that is a change (`ValueChange`) is not trimmed: its pills are labels of their
+ * own, which the name holds on its lines' own boxes however many lines they take (status.css).
  */
 /* The card's first line: its kind (or its name), and an aside at its end. */
 .pk .pk-entity-card-top {

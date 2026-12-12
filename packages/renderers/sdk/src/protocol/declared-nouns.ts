@@ -11,18 +11,22 @@ export function parseDeclaredNouns(value: unknown): DeclaredNouns | undefined {
   if (!record(value)) return undefined
   const entries = Object.entries(value)
   if (entries.length > protocolLimits.nouns) return undefined
-  const result: Record<string, DeclaredNoun | false> = {}
+  const result: [string, DeclaredNoun | false][] = []
   for (const [key, entry] of entries) {
-    if (!declaredNounKeyPattern.test(key)) return undefined
-    if (entry === false) {
-      result[key] = false
-      continue
-    }
-    if (!record(entry) || !keys(entry, ['singular', 'plural', 'summary'])) return undefined
-    if (entry.summary !== undefined && entry.summary !== false) return undefined
-    const noun = summaryNoun({singular: entry.singular, plural: entry.plural})
-    if (!noun) return undefined
-    result[key] = entry.summary === false ? {...noun, summary: false} : noun
+    const declared = declaredNoun(entry)
+    if (!declaredNounKeyPattern.test(key) || declared === undefined) return undefined
+    result.push([key, declared])
   }
-  return result
+  // Built from entries, so a key such as `__proto__` stays an own entry rather than setting the prototype.
+  return Object.fromEntries(result)
+}
+
+/** One validated entry: `false`, or a summary noun with an optional `summary: false`. */
+function declaredNoun(entry: unknown): DeclaredNoun | false | undefined {
+  if (entry === false) return false
+  if (!record(entry) || !keys(entry, ['singular', 'plural', 'summary'])) return undefined
+  if (entry.summary !== undefined && entry.summary !== false) return undefined
+  const noun = summaryNoun({singular: entry.singular, plural: entry.plural})
+  if (!noun) return undefined
+  return entry.summary === false ? {...noun, summary: false} : noun
 }

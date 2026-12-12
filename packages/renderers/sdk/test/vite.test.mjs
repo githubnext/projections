@@ -180,7 +180,9 @@ test('a view builds into the bundle with renderer.json from the same config', as
 })
 
 test("a renderer's declared nouns go into renderer.json and, unless its view words kinds itself, to the kit", async () => {
-  const nouns = {service: {singular: 'service', plural: 'services'}, 'relationships:contains': false}
+  const nouns = JSON.parse(
+    '{"service": {"singular": "service", "plural": "services"}, "relationships:contains": false, "__proto__": false}',
+  )
   const root = stubRenderer({'src/view.js': 'export default function View() { return "view" }\n'})
   try {
     const kit = join(root, 'kit').replaceAll('\\', '/')
@@ -195,6 +197,8 @@ test("a renderer's declared nouns go into renderer.json and, unless its view wor
     // eslint-disable-next-line no-new-func -- Runs the built bundle's script, as the renderer document would.
     new Function(html.slice(html.lastIndexOf('<script>') + '<script>'.length, html.lastIndexOf('</script>')))()
     assert.deepEqual(globalThis.mounted.options.nouns, nouns)
+    // A kind named `__proto__` reaches the kit as an entry, never as the nouns' prototype.
+    assert.equal(Object.hasOwn(globalThis.mounted.options.nouns, '__proto__'), true)
     assert.throws(
       () => rendererConfig({view: 'src/view.js', name: 'nouns', title: 'Nouns', nouns: {service: {singular: 'service'}}}),
       /nouns/u,

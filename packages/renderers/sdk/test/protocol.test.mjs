@@ -331,6 +331,11 @@ test('a manifest declares nouns by kind or by collection and kind, each a noun o
   assert.deepEqual(parseRendererManifest(manifest).nouns, nouns)
   assert.deepEqual(parseDeclaredNouns(nouns), nouns)
   assert.equal(parseDeclaredNouns([]), undefined)
+  // A kind named `__proto__` is an entry like any other, never the result's prototype.
+  const proto = parseRendererManifest(
+    JSON.parse('{"format": "projections.renderer", "version": 0, "name": "p", "title": "P", "handles": [], "nouns": {"__proto__": false}}'),
+  ).nouns
+  assert.deepEqual(Object.entries(proto), [['__proto__', false]])
 })
 
 test('parseRendererManifest validates bundle manifests', () => {

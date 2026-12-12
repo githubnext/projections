@@ -76,6 +76,12 @@ test('a renderer declares nouns as plain data, followed through consts, spreads 
   assert.deepEqual(keyLocation(nouns, 'relationships:contains'), {file: 'packages/renderers/actions/src/declared-nouns.ts', line: 3})
   assert.deepEqual(reader.property(config, options, 'handles'), ['actions', 'workflows'])
   assert.equal(reader.property(config, options, 'comparisonModes'), undefined)
+  // As JavaScript assigns them, a later property or spread wins over an earlier one.
+  const files = {'vite.config.ts': "const later = {nouns: {}}\nrendererConfig({nouns: {job: false}, ...later, title: 'A', title: 'B'})\n"}
+  const overridden = sourceReader(file => files[file], ts)
+  const overriding = overridden.rendererConfig('vite.config.ts')
+  assert.deepEqual(overridden.property('vite.config.ts', overriding, 'nouns'), {})
+  assert.equal(overridden.property('vite.config.ts', overriding, 'title'), 'B')
 })
 
 test('anything but plain data is an error naming its file and line, never a guess', () => {

@@ -129,13 +129,20 @@ export function sourceReader(read, ts) {
     return options
   }
 
-  /** The property `name` of an object literal in `file`, read as plain data, or undefined when it has none. */
+  /**
+   * The property `name` of an object literal in `file`, read as plain data as JavaScript assigns it: the last property
+   * or spread that sets it wins. Undefined when nothing sets it.
+   */
   const property = (file, literal, name) => {
-    for (const item of literal.properties) {
+    for (const item of literal.properties.toReversed()) {
       if (ts.isPropertyAssignment(item) && propertyName(file, item.name) === name) return value(file, item.initializer)
       if (ts.isShorthandPropertyAssignment(item) && item.name.text === name) {
         const found = binding(file, name, item)
         return value(found.file, found.node)
+      }
+      if (ts.isSpreadAssignment(item)) {
+        const spread = value(file, item.expression)
+        if (spread !== null && typeof spread === 'object' && Object.hasOwn(spread, name)) return spread[name]
       }
     }
     return undefined

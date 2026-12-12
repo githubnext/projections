@@ -9,7 +9,7 @@
 // Everything is read from source (sources.mjs), never by running anything, so any revision extracts, built or not.
 // The kinds are what the extractor's tests check it emits; the nouns are the renderer's declared data (`nouns` in its
 // rendererConfig, written into renderer.json). rules.yaml holds the rules this extraction is judged by.
-import {readdirSync, readFileSync} from 'node:fs'
+import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import path from 'node:path'
 import {request, result} from '@githubnext/projections-sdk/extractor'
@@ -30,26 +30,9 @@ const read = file => {
     throw error
   }
 }
-/** Directories never read: dependencies and build output, which no revision's sources hold. */
-const skipped = new Set(['node_modules', 'dist', 'target', '.git'])
-const list = directory => {
-  const files = []
-  const walk = relative => {
-    let entries
-    try {
-      entries = readdirSync(path.join(repo, relative), {withFileTypes: true})
-    } catch (error) {
-      if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return
-      throw error
-    }
-    for (const entry of entries) {
-      const child = `${relative}/${entry.name}`
-      if (entry.isDirectory() && !skipped.has(entry.name)) walk(child)
-      else if (entry.isFile()) files.push(child)
-    }
-  }
-  walk(directory)
-  return files.toSorted()
-}
+// The revision's own files, as the runner lists them (tracked, or untracked and not ignored): never ignored scratch
+// output or installed dependencies.
+const files = request.files()
+const list = directory => files.filter(file => file.startsWith(`${directory}/`))
 
 result({schema: 'api/v0', ...extraction(builtIns({read, list, parseYaml, ts}))})

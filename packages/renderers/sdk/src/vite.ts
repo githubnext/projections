@@ -192,7 +192,7 @@ const component = View ?? fallback
 if (typeof component !== 'function')
   throw new Error(${json(`${options.view ?? path} exports no renderer component: export it as \`View\` or as the default export`)})
 const renderer = mountRenderer(component, {
-  ${options.nouns ? `nouns: ${json(options.nouns)},\n  ` : ''}...viewOptions,
+  ${options.nouns ? `nouns: JSON.parse(${json(json(options.nouns))}),\n  ` : ''}...viewOptions,
   name: ${json(options.name)},
   ${options.accepts ? `accepts: ${json(options.accepts)},\n  ` : ''}capabilities: ${json(capabilities)},
 })

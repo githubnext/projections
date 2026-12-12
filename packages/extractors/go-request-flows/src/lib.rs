@@ -9,7 +9,7 @@
 
 use anyhow::Result;
 use projections_extractor_go_support::{module, package_sources, run_program};
-use projections_extractor_sdk::{Context, Descriptor, Trust, exported, path};
+use projections_extractor_sdk::{Context, Descriptor, Trust, exported, extraction, path};
 use serde_json::{Value, json};
 
 pub const ID: &str = "go-request-flows";
@@ -104,13 +104,47 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
 pub const PROGRAM: &str = "./cmd/go-request-flows";
 
 pub fn collect(cx: &Context) -> Result<Value> {
+    let d = cx.definition();
+    let module = module(d)?;
+    // A revision without the module (before it was added) has no routes, and needs no Go to say so: the module's
+    // go.mod, or at the root a go.work, says it is there.
+    let manifest = match &module {
+        Some(module) => format!("{module}/go.mod"),
+        None => "go.mod".to_owned(),
+    };
+    if !cx.subject_exists(&manifest)? && (module.is_some() || !cx.subject_exists("go.work")?) {
+        return Ok(absent());
+    }
     // The module must stay inside the repository, without symlinks on the way; the program reads it from the request.
-    if let Some(module) = module(cx.definition())? {
-        path(cx.root(), &module, false, true)?;
+    if let Some(module) = &module {
+        path(cx.root(), module, false, true)?;
     }
     let request = serde_json::to_string(cx.request())?;
     exported(run_program(cx, PROGRAM, vec![], Some(&request))?, "architecture/v0")
 }
+
+/// The extraction of a revision without the module, as the program writes it: no items, the ecosystem, and the
+/// program's limitations, which it lists first in every extraction.
+fn absent() -> Value {
+    extraction(
+        "architecture/v0",
+        vec![],
+        vec![],
+        Some(json!({"ecosystem": "go", "limitations": LIMITATIONS})),
+    )
+}
+
+/// What the analysis always leaves out: `requestflows.Limitations` in the Go SDK, which a test keeps equal.
+const LIMITATIONS: [&str; 5] = [
+    "Routes are those registered with a constant path through net/http, chi, gorilla/mux, gin, echo or fiber; a path built at run time is shown as the expression in braces, and routes registered by reflection or from configuration aren't found.",
+    "Router values are followed through variables, fields, parameters, results and interface methods without regard to order, so a router passed to the same function from two places gets both prefixes; middleware added with Use applies to every route of its router (below its prefix, for fiber), wherever it was registered.",
+    "Flows follow static calls, function values the code refers to (a closure or method value is taken to run), interface calls resolved to every module type that implements the interface in the packages the serving main packages import, \
+     and calls through a struct field, a package variable, a module function's parameter or a constructor's http.Handler result to everything the module stores, passes or returns there; \
+     a call through a function-typed local reaches the module functions assigned to it, and other calls through locals, and reflection, aren't followed.",
+    "A flow ends where it leaves the module at a known client library; the module's own packages are followed only where inputs.patterns matches them. An HTTP client call names the host of a constant URL among its arguments, or else of those the calling function spells, \
+     or else of the one its package spells, and never a host on this machine (localhost, 127.0.0.1, ::1); a package whose name ends in test is test support and skipped.",
+    "A function with one caller in its own package is folded into that caller; a call reads or writes a store by its client method's name (an unrecognized method only calls), and a feature flag is named only by a constant key; a package-level variable's initializer isn't followed.",
+];
 
 #[cfg(test)]
 mod tests {
@@ -188,5 +222,30 @@ mod tests {
             assert!(collect(&cx).is_err(), "{module}");
         }
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A revision without the module has no routes, and the program, which would need Go, never runs.
+    #[test]
+    fn a_revision_without_the_module_is_absent_without_go() {
+        let root = scratch();
+        fs::remove_file(root.join("go.mod")).unwrap();
+        for inputs in [json!({}), json!({"module": "services/api"})] {
+            let definition = json!({"id": ID, "extractor": ID, "inputs": inputs});
+            let cx = testing::trusted(&root, definition).with_tools(|_| unreachable!("Go never runs"));
+            let extraction = collect(&cx).and_then(|extraction| cx.finish(extraction)).unwrap();
+            assert_eq!(extraction["presence"], "absent");
+            assert_eq!(extraction["entities"], json!([]));
+        }
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// The Rust side's limitations are the Go SDK's, which the program lists first.
+    #[test]
+    fn the_limitations_are_the_go_sdks() {
+        let go = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../sdk-go/requestflows/extract.go")).unwrap();
+        for limitation in LIMITATIONS {
+            let first = limitation.split(", ").next().unwrap();
+            assert!(go.contains(first), "{first}");
+        }
     }
 }

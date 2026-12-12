@@ -120,13 +120,14 @@ function graphFacts({model, rendererName, controls}: SummaryFactContext) {
 /**
  * The summary bar's words for one document, by renderer, refining the static `declaredNouns` from the whole document
  * (the Changes scope lays out only part of it, and the Changes scope of a comparison without changes draws no
- * picture): a dependency graph's workspaces and packages, and the kinds an architecture or infrastructure graph draws
- * only as boundaries, which are no figures.
+ * picture): a dependency graph's workspaces and packages and its NuGet target memberships, which are no figures, and
+ * an architecture or infrastructure graph's containment and the kinds it draws only as boundaries, which are no figures
+ * either.
  */
 function graphNounsOf({model, rendererName}: SummaryFactContext): SummaryNouns {
   if (rendererName === 'dependencies') return dependencyNouns(model)
   if (rendererName === 'architecture') return architectureNouns(model)
-  if (rendererName === 'infrastructure') return boundaryNouns(model, boundaryKinds)
+  if (rendererName === 'infrastructure') return {contains: false, ...boundaryNouns(model, boundaryKinds)}
   return {}
 }
 

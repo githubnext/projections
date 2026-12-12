@@ -81,6 +81,8 @@ export const declaredNouns = {
   uses: {singular: 'use', plural: 'uses'},
   imports: {singular: 'import', plural: 'imports'},
   parent: {singular: 'parent link', plural: 'parent links'},
-  contains: false,
-  resolved: false,
+  // Drawn as edges on the graph and DAG; architecture and infrastructure draw containment as boundaries and
+  // dependencies leave NuGet's target memberships out, which their `nounsOf` say.
+  contains: {singular: 'containment link', plural: 'containment links'},
+  resolved: {singular: 'target membership', plural: 'target memberships'},
 } as const satisfies DeclaredNouns

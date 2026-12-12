@@ -308,6 +308,24 @@ test("a DAG's summary bar counts its precedes relationships as dependencies, not
   assert.equal(summaryCountText(one[1].count, one[1].noun), '1 dependency')
 })
 
+test('the graph and DAG count the containment and memberships they draw as edges', () => {
+  const extraction = {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [
+      {id: 'a', kind: 'module', label: 'a'},
+      {id: 'b', kind: 'module', label: 'b'},
+    ],
+    relationships: [{id: 'a>b', kind: 'contains', from: 'a', to: 'b'}],
+  }
+  // Architecture and infrastructure draw containment as boundaries and leave it out in their \`nounsOf\`.
+  const items = summaryItems({mode: 'extraction', extraction}, declaredNouns)
+  assert.deepEqual(
+    items.map(item => summaryCountText(item.count, item.noun)),
+    ['2 modules', '1 containment link'],
+  )
+})
+
 test("a package's card shows what changed beside its version, but not what only restates it", () => {
   const cobra = data => ({id: 'package:cobra', kind: 'package', label: 'github.com/spf13/cobra', data})
   const row = (before, after) => ({id: 'package:cobra', status: 'modified', before: cobra(before), after: cobra(after)})

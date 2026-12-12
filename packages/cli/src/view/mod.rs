@@ -11,11 +11,14 @@
 //! (`TOKEN/view/state`), report the person's selection, mode and what they
 //! present (`TOKEN/view/report`), and switch it to the projection the person
 //! picks from the title (`TOKEN/view/choose`). Agents drive it through
-//! `TOKEN/control/…`, which answer as the view tools do.
+//! `TOKEN/control/…`, which answer as the view tools do, and only to a request
+//! that also carries the viewer's control key ([`CONTROL_KEY_SCHEME`]): the URL
+//! lets a page show the viewer, not drive it.
 
 pub mod address;
 pub mod client;
 pub mod documents;
+mod guard;
 mod named;
 mod pages;
 pub mod registry;
@@ -51,10 +54,9 @@ use pages::control_state;
 use show::show;
 use state::{Chooser, ViewState};
 
-/// The page's policy: the Inspector's, except that it may be framed (the
-/// Copilot app shows it in a canvas), and that it admits renderer documents
-/// the page opens itself. Framing grants nothing: the page has no writes, and a
-/// framer must already know the token.
+/// The page's policy: the Inspector's, except that the page may be framed by the
+/// sources `frame_ancestors` lists ([`frame_ancestors`]), and that it admits
+/// renderer documents the page opens itself.
 ///
 /// A browser that won't load a renderer's URL into its sandboxed frame (Claude
 /// Code's Preview pane refuses loopback requests from opaque origins) gets the
@@ -65,10 +67,90 @@ use state::{Chooser, ViewState};
 /// own script, where its code reads it), `data:` fonts and media, and `blob:`
 /// workers and media. The renderer's own policy, from its document, still
 /// forbids requests and frames.
-pub fn viewer_csp(nonce: &str) -> String {
+pub fn viewer_csp(nonce: &str, frame_ancestors: &str) -> String {
     format!(
-        "default-src 'self'; script-src 'self' 'nonce-{nonce}' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' blob: http://localhost:* http://127.0.0.1:*; base-uri 'self'"
+        "default-src 'self'; script-src 'self' 'nonce-{nonce}' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' blob: http://localhost:* http://127.0.0.1:*; frame-ancestors {frame_ancestors}; base-uri 'self'"
     )
+}
+
+/// Who may frame the viewer's page, unless more are asked for ([`FRAME_ANCESTORS_VARIABLE`]): the page itself, and
+/// pages served on loopback (an agent harness's preview on `localhost`). An app that shows the page in a web view of its
+/// own (a browser tab, the GitHub Copilot app's canvas) doesn't frame it, so needs nothing here. A web page elsewhere
+/// that learned the link can't show the page inside its own, to dress it up or steer the person's clicks.
+pub const DEFAULT_FRAME_ANCESTORS: &str = "'self' http://127.0.0.1:* http://localhost:*";
+
+/// The environment variable that lets more pages frame the viewer's page: CSP `frame-ancestors` sources, separated by
+/// spaces (`vscode-webview: https://preview.example`), added to [`DEFAULT_FRAME_ANCESTORS`]. A desktop host that frames
+/// the page in a document of its own sets it for the processes that start the viewer. As in any CSP, `*` admits every
+/// web page but no custom scheme (name `vscode-webview:` itself), and a bare scheme (`https:`) admits every page with
+/// that scheme.
+pub const FRAME_ANCESTORS_VARIABLE: &str = "PROJECTIONS_VIEW_FRAME_ANCESTORS";
+
+/// The page's `frame-ancestors` sources: [`DEFAULT_FRAME_ANCESTORS`] and those `extra` lists (the value of
+/// [`FRAME_ANCESTORS_VARIABLE`]). An extra source that isn't one is refused rather than dropped, since it would
+/// otherwise change the rest of the policy, or leave an embedder wondering why its frame stays blank.
+pub fn frame_ancestors(extra: Option<&str>) -> Result<String> {
+    let mut sources = DEFAULT_FRAME_ANCESTORS.to_owned();
+    for source in extra.unwrap_or_default().split_ascii_whitespace() {
+        anyhow::ensure!(
+            frame_source(source),
+            "{FRAME_ANCESTORS_VARIABLE} lists {source:?}, which isn't a frame-ancestors source: name schemes (app:), origins (https://host:port) or *, separated by spaces"
+        );
+        sources.push(' ');
+        sources.push_str(source);
+    }
+    Ok(sources)
+}
+
+/// The page's `frame-ancestors` sources, with those [`FRAME_ANCESTORS_VARIABLE`] adds in this process's environment.
+pub fn frame_ancestors_from_environment() -> Result<String> {
+    frame_ancestors(std::env::var(FRAME_ANCESTORS_VARIABLE).ok().as_deref())
+}
+
+/// Whether `source` is a `frame-ancestors` source as CSP writes one: `'self'`, `'none'`, `*`, a scheme (`app:`), or a
+/// host with an optional scheme, port and path (`https://*.example.com:8443/pane`). Anything else (a `;` that would
+/// end the directive, a port that isn't one) is a source the browser would ignore, leaving an embedder's frame blank.
+fn frame_source(source: &str) -> bool {
+    if matches!(source, "'self'" | "'none'" | "*") {
+        return true;
+    }
+    let (scheme, rest) = match source.split_once("://") {
+        Some((scheme, rest)) => (Some(scheme), rest),
+        None => match source.strip_suffix(':') {
+            Some(scheme) => return csp_scheme(scheme),
+            None => (None, source),
+        },
+    };
+    if scheme.is_some_and(|scheme| !csp_scheme(scheme)) {
+        return false;
+    }
+    let (authority, path) = rest.find('/').map_or((rest, ""), |slash| rest.split_at(slash));
+    let (host, port) = authority
+        .split_once(':')
+        .map_or((authority, None), |(host, port)| (host, Some(port)));
+    csp_host(host)
+        && port.is_none_or(|port| port == "*" || (!port.is_empty() && port.bytes().all(|byte| byte.is_ascii_digit())))
+        && path
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"/-._~%!$&()*+=@".contains(&byte))
+}
+
+/// A CSP scheme: a letter, then letters, digits, `+`, `-` or `.`.
+fn csp_scheme(scheme: &str) -> bool {
+    scheme.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
+        && scheme
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'-' | b'.'))
+}
+
+/// A CSP host: `*`, or dot-separated labels of letters, digits and `-`, the first of which may be `*`.
+fn csp_host(host: &str) -> bool {
+    let host = host.strip_prefix("*.").unwrap_or(host);
+    host == "*"
+        || (!host.is_empty()
+            && host
+                .split('.')
+                .all(|label| !label.is_empty() && label.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')))
 }
 
 /// A fresh script nonce for one page response: 128 random bits, as hex.
@@ -77,6 +159,12 @@ pub(crate) fn script_nonce() -> String {
     rand::rng().fill_bytes(&mut bytes);
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
+/// How a request to `TOKEN/control/…` carries the viewer's control key: `Authorization: Bearer KEY`. The key is a
+/// second secret, new each time a viewer starts and never in its URL, so the link a page, a browser's history or an
+/// embedder holds shows the viewer but can't drive it; only the viewer's record (owner-only, in the per-user cache)
+/// gives it, to the CLI processes that drive it. A web page can't send the header to another origin without a CORS
+/// preflight, which the viewer never grants.
+pub const CONTROL_KEY_SCHEME: &str = "Bearer";
 const MAX_RESPONSE_BYTES: usize = crate::artifact::MAX_RESPONSE_BYTES;
 /// How long a stopping viewer lets its open requests finish: a page's event streams never do on their own.
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(2);
@@ -88,8 +176,10 @@ pub struct ViewerOptions {
     pub idle: Option<Duration>,
     /// The revision whose definition extracts every side; the working tree's by default.
     pub definition_revision: Option<String>,
-    /// The session token, to keep the project's URL (see [`address`]); a new random one by default.
+    /// The session token, to keep the project's URL for a while (see [`address`]); a new random one by default.
     pub token: Option<String>,
+    /// Who may frame its page ([`frame_ancestors`]); [`DEFAULT_FRAME_ANCESTORS`] by default.
+    pub frame_ancestors: Option<String>,
 }
 
 /// Where a viewer that starts listens.
@@ -111,26 +201,32 @@ pub struct Start {
 }
 
 /// Starts a viewer for the project of the repository at `root` at its kept address, so a restarted viewer serves the
-/// URL the last one did: its token, and its port unless that is taken (or another is asked for). Keeps the address it
-/// started at.
+/// URL the last one did: its port unless that is taken (or another is asked for), and, at that port, its token while
+/// that may be reused ([`address::token_for`]). Keeps the address it started at.
 pub fn start_kept(service: Arc<Service>, root: &Path, start: Start) -> Result<Viewer> {
     let kept = address::read(root);
-    let token = start
-        .replacing
-        .as_ref()
-        .map(|(_, token)| token.clone())
-        .or_else(|| kept.as_ref().map(|address| address.token.clone()))
-        .unwrap_or_else(address::new_token);
-    let options = |port: u16| ViewerOptions {
-        port,
-        idle: start.idle,
-        definition_revision: start.definition_revision.clone(),
-        token: Some(token.clone()),
+    let replacing = start.replacing.as_ref().map(|(port, token)| (*port, token.as_str()));
+    let now = address::now();
+    let frame_ancestors = frame_ancestors_from_environment()?;
+    // The token depends on the port it binds (see `address::token_for`): it is chosen for each port tried.
+    let start_at = |service: Arc<Service>, port: u16| -> Result<(Viewer, String, u64)> {
+        let (token, issued) = address::token_for(kept.as_ref(), replacing, port, now);
+        let viewer = Viewer::start(
+            service,
+            ViewerOptions {
+                port,
+                idle: start.idle,
+                definition_revision: start.definition_revision.clone(),
+                token: Some(token.clone()),
+                frame_ancestors: Some(frame_ancestors.clone()),
+            },
+        )?;
+        Ok((viewer, token, issued))
     };
-    let viewer = match start.port {
-        Port::Exactly(port) if port != 0 => Viewer::start(service, options(port))
+    let (viewer, token, issued) = match start.port {
+        Port::Exactly(port) if port != 0 => start_at(service, port)
             .with_context(|| format!("Port {port} is taken: stop what uses it, or pass another --port (or none, for any free one)"))?,
-        Port::Exactly(_) => Viewer::start(service, options(0))?,
+        Port::Exactly(_) => start_at(service, 0)?,
         Port::Kept => {
             let mut ports: Vec<u16> = start
                 .replacing
@@ -141,18 +237,17 @@ pub fn start_kept(service: Arc<Service>, root: &Path, start: Start) -> Result<Vi
             ports.retain(|port| *port != 0);
             ports.dedup();
             // The kept port may have been taken meanwhile: then the viewer has a new one, and keeps that.
-            let started = ports
-                .into_iter()
-                .find_map(|port| Viewer::start(service.clone(), options(port)).ok());
+            let started = ports.into_iter().find_map(|port| start_at(service.clone(), port).ok());
             match started {
-                Some(viewer) => viewer,
-                None => Viewer::start(service, options(0))?,
+                Some(started) => started,
+                None => start_at(service, 0)?,
             }
         }
     };
     let address = Address {
         port: viewer.port(),
         token,
+        issued,
     };
     if let Err(error) = address::write(root, &address) {
         eprintln!("projections: the viewer's address isn't kept, so it changes when it restarts: {error:#}");
@@ -163,6 +258,10 @@ pub fn start_kept(service: Arc<Service>, root: &Path, start: Start) -> Result<Vi
 struct Shared {
     service: Arc<Service>,
     token: String,
+    /// The key its control endpoints need (see [`CONTROL_KEY_SCHEME`]).
+    control: String,
+    /// Who may frame its page: the `frame-ancestors` sources of its policy ([`viewer_csp`]).
+    frame_ancestors: String,
     port: u16,
     /// This server's own random name: a page that reconnects to another server at the same URL (one started with
     /// --trust replacing it) loads afresh, rather than keep what it learned from the last one.
@@ -214,6 +313,11 @@ impl Viewer {
         let shared = Arc::new(Shared {
             service,
             token: token.clone(),
+            control: address::new_token(),
+            frame_ancestors: options
+                .frame_ancestors
+                .clone()
+                .unwrap_or_else(|| DEFAULT_FRAME_ANCESTORS.to_owned()),
             port,
             instance: instance.iter().map(|byte| format!("{byte:02x}")).collect(),
             views: NamedViews::new(options.definition_revision.clone()),
@@ -246,6 +350,11 @@ impl Viewer {
     /// The page's URL, with its token.
     pub fn url(&self) -> &str {
         &self.url
+    }
+
+    /// The key its control endpoints need, for its record (see [`CONTROL_KEY_SCHEME`]).
+    pub fn control_key(&self) -> &str {
+        &self.shared.control
     }
 
     /// The port it listens on.

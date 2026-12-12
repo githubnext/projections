@@ -1,14 +1,27 @@
 //! The viewer's address, kept per project: the port it last listened on and its session token, so a viewer that
-//! restarts (after `projections view stop`, its idle exit or a reboot) serves the same URL and a person's bookmark,
-//! open tab or app pane finds it again. It lives beside the record in the per-user cache (`views/<key>.address.json`,
-//! owner-only in an owner-only directory), never in the repository. `projections view stop --rotate` forgets it, so
-//! the next viewer has a new token and every earlier link stops working.
+//! restarts (after `projections view stop`, its idle exit or a reboot) serves the same URL and a person's open tab or
+//! app pane, which keeps asking at it, finds it again. The port is kept for good; the token is reused only by a viewer
+//! that starts within [`TOKEN_REUSE`] of its making, so a link seen once (in a browser's history, a log or a
+//! screenshot) doesn't outlive every restart. A running viewer, and one replacing it, keep their token however old it
+//! is, so ending a disclosed link at once still takes `--rotate`. It lives beside the record in the per-user cache
+//! (`views/<key>.address.json`, owner-only in an owner-only directory), never in the repository.
+//! `projections view stop --rotate` forgets it, so the next viewer has a new token at once and every earlier link stops
+//! working.
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
 
 use anyhow::Result;
 use rand::RngCore;
 use serde_json::{Value, json};
+
+/// How long after its token was made a viewer that starts reuses it: long enough that the pages a person keeps open
+/// through a working day's restarts (an idle exit, `projections view stop`, `--trust` replacing a viewer) reconnect,
+/// short enough that a link seen once doesn't work for good. A viewer that started within it keeps its token while it
+/// runs, since its open pages hold it; the next one to start after it makes a new one, at the same port.
+pub const TOKEN_REUSE: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Where a project's viewer listens, and the token every path starts with.
 #[derive(Clone, Debug, PartialEq)]
@@ -16,11 +29,20 @@ pub struct Address {
     /// 0 for any free port.
     pub port: u16,
     pub token: String,
+    /// When the token was made, in seconds since the Unix epoch; 0 when unknown (an earlier version's file), which is
+    /// too long ago to reuse.
+    pub issued: u64,
 }
 
 impl Address {
     fn json(&self) -> Value {
-        json!({"format": "projections.viewer-address", "version": 1, "port": self.port, "token": self.token})
+        json!({"format": "projections.viewer-address", "version": 1, "port": self.port, "token": self.token, "issued": self.issued})
+    }
+
+    /// Whether a viewer that starts at `now` (seconds since the Unix epoch) may serve this token again: it was made
+    /// less than [`TOKEN_REUSE`] ago. One made in the future (a clock set back) is never reused.
+    pub fn reusable(&self, now: u64) -> bool {
+        self.issued <= now && now - self.issued < TOKEN_REUSE.as_secs()
     }
 
     fn parse(value: &Value) -> Option<Self> {
@@ -31,8 +53,31 @@ impl Address {
         Some(Self {
             port: u16::try_from(value["port"].as_u64()?).ok()?,
             token,
+            issued: value["issued"].as_u64().unwrap_or(0),
         })
     }
+}
+
+/// The token a viewer that starts at `now` on `port` serves, and when it was made. A token is served again only at the
+/// port it was served at, since open pages keep asking there: at another, a new one, or whoever takes the freed port
+/// (another user on the machine) would catch the token from those pages. So: the token of the viewer it replaces, at
+/// that viewer's port, whose pages are open now, dated when the kept one was if it is that one, else unknown (0, too
+/// long ago to reuse again, so the replacement doesn't start the while afresh); else the kept one at the kept port
+/// while it is [`reusable`](Address::reusable); else a new one, made now. Port 0 (any free one) always has a new one.
+pub fn token_for(kept: Option<&Address>, replacing: Option<(u16, &str)>, port: u16, now: u64) -> (String, u64) {
+    if let Some((_, token)) = replacing.filter(|(at, _)| *at == port && port != 0) {
+        let issued = kept.filter(|kept| kept.token == token).map_or(0, |kept| kept.issued);
+        return (token.to_owned(), issued);
+    }
+    match kept.filter(|kept| kept.port == port && port != 0 && kept.reusable(now)) {
+        Some(kept) => (kept.token.clone(), kept.issued),
+        None => (new_token(), now),
+    }
+}
+
+/// Now, in seconds since the Unix epoch, as [`Address::issued`] counts.
+pub fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs())
 }
 
 /// A new random session token: 256 bits, as 64 lowercase hex digits.
@@ -76,9 +121,9 @@ pub fn forget(root: &Path) -> bool {
     path(root).is_ok_and(|file| std::fs::remove_file(file).is_ok())
 }
 
-/// Whether `file` is a regular file (not a link) that only the current user can read or write: a token another user
-/// could read or plant is never used.
-fn private_file(file: &Path) -> bool {
+/// Whether `file` is a regular file (not a link) that only the current user can read or write: a token or key another
+/// user could read or plant is never used.
+pub(super) fn private_file(file: &Path) -> bool {
     let Ok(metadata) = std::fs::symlink_metadata(file) else {
         return false;
     };
@@ -104,6 +149,7 @@ mod tests {
         let address = Address {
             port: 4100,
             token: new_token(),
+            issued: 1_800_000_000,
         };
         assert_eq!(Address::parse(&address.json()), Some(address.clone()));
         for token in ["", "ab12", &"A".repeat(64), &"0".repeat(63), "../x"] {
@@ -115,6 +161,54 @@ mod tests {
         value["port"] = json!(70000);
         assert_eq!(Address::parse(&value), None);
         assert_eq!(Address::parse(&json!({"format": "projections.viewer"})), None);
+        // An earlier version's file, which says nothing of when its token was made: its port is kept, its token isn't.
+        let mut earlier = address.json();
+        earlier.as_object_mut().unwrap().remove("issued");
+        let earlier = Address::parse(&earlier).unwrap();
+        assert_eq!((earlier.port, earlier.issued), (4100, 0));
+        assert!(!earlier.reusable(address.issued));
+    }
+
+    #[test]
+    fn a_kept_token_is_reused_only_for_a_while_after_it_was_made_and_only_at_its_port() {
+        let day = TOKEN_REUSE.as_secs();
+        let made = 1_800_000_000;
+        let kept = Address {
+            port: 4100,
+            token: new_token(),
+            issued: made,
+        };
+        // Within the while, at its port, the kept token, still dated when it was made.
+        assert_eq!(token_for(Some(&kept), None, 4100, made + day - 1), (kept.token.clone(), made));
+        // After it, or with a clock set back before it was made, a new one, made now.
+        for now in [made + day, made + 10 * day, made - 1] {
+            let (fresh, issued) = token_for(Some(&kept), None, 4100, now);
+            assert_ne!(fresh, kept.token, "at {now}");
+            assert_eq!(issued, now);
+        }
+        // At another port (its own was taken, or another was asked for), or any free one, a new one: open pages keep
+        // asking at the old port, and whoever takes it would catch the token.
+        for port in [4101, 0] {
+            let (fresh, issued) = token_for(Some(&kept), None, port, made + 1);
+            assert_ne!(fresh, kept.token, "at port {port}");
+            assert_eq!(issued, made + 1);
+        }
+        // A viewer replacing a running one (one started with --trust) at its port keeps its token, whose pages are open,
+        // with the date it was made: the while doesn't start again.
+        assert_eq!(
+            token_for(Some(&kept), Some((4100, &kept.token)), 4100, made + 2 * day),
+            (kept.token.clone(), made)
+        );
+        // Replacing one whose token isn't the kept one, when it was made is unknown: kept, but never reused again.
+        let (token, issued) = token_for(Some(&kept), Some((4200, "ab12")), 4200, made);
+        assert_eq!((token.as_str(), issued), ("ab12", 0));
+        assert_eq!(token_for(None, Some((4200, "ab12")), 4200, made), ("ab12".to_owned(), 0));
+        // Replacing it at another port: a new one.
+        let (fresh, _) = token_for(Some(&kept), Some((4100, &kept.token)), 4300, made);
+        assert_ne!(fresh, kept.token);
+        let (fresh, issued) = token_for(None, None, 4100, made);
+        assert!(valid_token(&fresh));
+        assert_eq!(issued, made);
     }
 
     #[test]

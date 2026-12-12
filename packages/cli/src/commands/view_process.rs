@@ -28,10 +28,10 @@ pub(super) fn same_port(record: &registry::Record, port: Option<u16>) -> Result<
 
 /// Stops the viewer `record` names and waits until its URL no longer answers, so its port is free.
 pub(super) async fn stop_viewer(root: &Path, record: &registry::Record) -> Result<()> {
-    let response = client::request(&record.url, "POST", "control/stop", None, Duration::from_secs(10)).await?;
+    let response = client::request(record.endpoint(), "POST", "control/stop", None, Duration::from_secs(10)).await?;
     ensure!(response.status == 200, "The viewer refused to stop ({})", response.status);
     for _ in 0..100 {
-        if client::request(&record.url, "GET", "control/state", None, Duration::from_secs(1))
+        if client::request(record.endpoint(), "GET", "control/state", None, Duration::from_secs(1))
             .await
             .is_err()
         {
@@ -45,8 +45,11 @@ pub(super) async fn stop_viewer(root: &Path, record: &registry::Record) -> Resul
 
 /// Starts `projections view` in the background for this project of `root`,
 /// stopping itself when idle, and returns its URL once it is recorded and
-/// answers. With `trust`, it replaces a viewer running without trust. It listens on `port`, else the project's kept one.
-pub(super) async fn start_viewer(root: &Path, trust: bool, port: Option<u16>) -> Result<String> {
+/// answers, with the record that says how to reach it. With `trust`, it replaces a viewer running without trust. It
+/// listens on `port`, else the project's kept one.
+pub(super) async fn start_viewer(root: &Path, trust: bool, port: Option<u16>) -> Result<registry::Record> {
+    // Said here, since the viewer's own output goes nowhere.
+    crate::view::frame_ancestors_from_environment()?;
     let mut command = std::process::Command::new(std::env::current_exe()?);
     // The same project as this command's, which a viewer started at the repository's root wouldn't find again.
     let project = crate::project::prefix();
@@ -84,7 +87,7 @@ pub(super) async fn start_viewer(root: &Path, trust: bool, port: Option<u16>) ->
             && record.pid == child.id()
         {
             eprintln!("Started the Projections viewer: {}", record.url);
-            return Ok(record.url);
+            return Ok(record);
         }
         if let Some(status) = child.try_wait()? {
             bail!("The viewer stopped as it started ({status})");
@@ -113,8 +116,10 @@ fn keep_standard_handles() {
     }
 }
 
-/// Opens `url` in the default browser.
+/// Opens `url` in the default browser, through [`launch_page`]: the URL, with its token, is in no process's arguments
+/// (another user can read those: `/proc` on Linux, `ps` elsewhere), neither the opener's nor a browser it starts.
 pub(super) fn open_browser(url: &str) -> Result<()> {
+    let page = launch_page(&crate::cache::base()?, url)?;
     let mut command = if cfg!(target_os = "macos") {
         std::process::Command::new("open")
     } else if cfg!(windows) {
@@ -125,11 +130,64 @@ pub(super) fn open_browser(url: &str) -> Result<()> {
         std::process::Command::new("xdg-open")
     };
     command
-        .arg(url)
+        .arg(&page)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()
         .context("Cannot open the default browser")?;
     Ok(())
+}
+
+/// Writes the page that sends a browser to `url`, owner-only in the per-user cache under `base`
+/// (`views/<digest of the URL>.open.html`, one per URL, so they don't pile up), and returns its path, which names no
+/// token. It sends the browser on at once (`<meta http-equiv="refresh">`), without a referrer, and links to `url` for
+/// one that doesn't.
+fn launch_page(base: &Path, url: &str) -> Result<std::path::PathBuf> {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(url.as_bytes());
+    let name: String = digest[..16].iter().map(|byte| format!("{byte:02x}")).collect();
+    let file = base.join("views").join(format!("{name}.open.html"));
+    let href = html_attribute(url);
+    let page = format!(
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"referrer\" content=\"no-referrer\"><meta http-equiv=\"refresh\" content=\"0; url={href}\"><title>Projections</title></head><body><a href=\"{href}\">Open the Projections viewer</a></body></html>"
+    );
+    registry::write_private_bytes(&file, page.as_bytes())?;
+    Ok(file)
+}
+
+/// `text` as an HTML attribute value between double quotes.
+fn html_attribute(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_launch_page_sends_the_browser_on_without_its_path_naming_the_token() {
+        let base = std::env::temp_dir().join(format!("viewer-launch-{}", crate::view::address::new_token()));
+        let token = "a".repeat(64);
+        let url = format!("http://127.0.0.1:4100/{token}/?viewer=side&theme=%7B%22a%22%7D\"><script>");
+        let page = launch_page(&base, &url).unwrap();
+        assert!(!page.to_string_lossy().contains(&token), "the path names no token");
+        let html = std::fs::read_to_string(&page).unwrap();
+        let href = format!("http://127.0.0.1:4100/{token}/?viewer=side&amp;theme=%7B%22a%22%7D&quot;&gt;&lt;script&gt;");
+        assert!(html.contains(&format!("content=\"0; url={href}\"")), "{html}");
+        assert!(html.contains(&format!("<a href=\"{href}\">")), "{html}");
+        assert!(!html.contains("<script>"), "{html}");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(&page).unwrap().permissions().mode() & 0o777, 0o600);
+        }
+        // The same URL again replaces its page.
+        assert_eq!(launch_page(&base, &url).unwrap(), page);
+        let _ = std::fs::remove_dir_all(base);
+    }
 }

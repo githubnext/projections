@@ -14,6 +14,7 @@ use subtle::ConstantTimeEq;
 
 use super::{
     MAX_RESPONSE_BYTES, Shared, Views,
+    guard::{LIVENESS, NEEDS_CONTROL_KEY, NEEDS_JSON, controls, declares_json, holds_control_key, loopback_host},
     pages::{control_state, page_state, query_map, report},
     show::{choose, show},
     state::{Chooser, ViewState},
@@ -69,7 +70,7 @@ pub(super) fn json_response(status: StatusCode, value: &Value) -> Response {
     response
 }
 
-fn bytes_response(bytes: Vec<u8>, kind: &str, csp: Option<&str>) -> Response {
+pub(super) fn bytes_response(bytes: Vec<u8>, kind: &str, csp: Option<&str>) -> Response {
     let mut response = Body::from(bytes).into_response();
     let headers = response.headers_mut();
     if let Ok(kind) = HeaderValue::from_str(kind) {
@@ -78,21 +79,14 @@ fn bytes_response(bytes: Vec<u8>, kind: &str, csp: Option<&str>) -> Response {
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     headers.insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
     headers.insert(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
-    if let Some(csp) = csp.and_then(|csp| HeaderValue::from_str(csp).ok()) {
+    if let Some(csp) = csp {
+        // A page served without its policy would run unconfined: one that can't be a header fails instead.
+        let Ok(csp) = HeaderValue::from_str(csp) else {
+            return text(StatusCode::INTERNAL_SERVER_ERROR, "The page's content security policy is invalid");
+        };
         headers.insert(header::CONTENT_SECURITY_POLICY, csp);
     }
     response
-}
-
-/// Whether the request's `Host` is this server on loopback, so a page another
-/// site rebinds a name to can't reach it.
-pub(super) fn loopback_host(request: &Request, port: u16) -> bool {
-    let Some(host) = request.headers().get(header::HOST).and_then(|value| value.to_str().ok()) else {
-        return false;
-    };
-    ["127.0.0.1", "localhost", "[::1]"]
-        .iter()
-        .any(|name| host.eq_ignore_ascii_case(&format!("{name}:{port}")))
 }
 
 pub(super) async fn route(State(shared): State<Arc<Shared>>, request: Request) -> Response {
@@ -131,6 +125,17 @@ pub(super) async fn route(State(shared): State<Arc<Shared>>, request: Request) -
 
 async fn handle(shared: &Arc<Shared>, request: Request, path: &str) -> Result<Response, Failure> {
     let method = request.method().clone();
+    if controls(path) && !holds_control_key(&request, &shared.control) {
+        if method == Method::GET && path == LIVENESS {
+            return Ok(json_response(StatusCode::OK, &json!({"pid": std::process::id()})));
+        }
+        discard(request).await;
+        return Err((StatusCode::FORBIDDEN, NEEDS_CONTROL_KEY.to_owned()));
+    }
+    if method == Method::POST && !controls(path) && !declares_json(&request) {
+        discard(request).await;
+        return Err((StatusCode::UNSUPPORTED_MEDIA_TYPE, NEEDS_JSON.to_owned()));
+    }
     if let Some(name) = path.strip_prefix("/control/tool/")
         && method == Method::POST
     {
@@ -193,7 +198,7 @@ async fn endpoint(shared: &Arc<Shared>, request: Request, method: &Method, path:
             bytes_response(
                 page(&nonce).into_bytes(),
                 "text/html; charset=utf-8",
-                Some(&super::viewer_csp(&nonce)),
+                Some(&super::viewer_csp(&nonce, &shared.frame_ancestors)),
             )
         }
         (Method::GET, "/viewer.js") => {

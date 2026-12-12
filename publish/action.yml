@@ -42,7 +42,12 @@ outputs:
 runs:
   using: composite
   steps:
-    # A run that rendered no snapshot uploaded no artifact: publish then says so and commits nothing.
+    # A run that rendered no snapshot uploaded no artifact: nothing is committed then. The directory starts empty, so
+    # an earlier download in the same job is never committed in its place.
+    - id: clear
+      if: inputs.snapshots == ''
+      shell: bash
+      run: rm -rf "$RUNNER_TEMP/projections-publish"
     - id: download
       if: inputs.snapshots == ''
       continue-on-error: true
@@ -51,6 +56,7 @@ runs:
         name: ${{ inputs.artifact-name }}
         path: ${{ runner.temp }}/projections-publish
     - id: publish
+      if: inputs.snapshots != '' || steps.download.outcome == 'success'
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}

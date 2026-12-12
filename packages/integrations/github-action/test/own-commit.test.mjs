@@ -157,6 +157,20 @@ const allowed = [
     reason: "The comment input: the run's own summary as a comment. The comment command replaces it.",
   },
   {
+    file: 'packages/integrations/github-action/src/publish-target.mjs',
+    line: 'subject.head !==',
+    rules: ['other-commit'],
+    commands: ['project'],
+    reason: "Checks the snapshots publish commits are of the event's own pull request head; nothing is read or extracted.",
+  },
+  {
+    file: 'packages/integrations/github-action/src/publish-target.mjs',
+    line: 'pull?.head?.sha',
+    rules: ['other-commit'],
+    commands: ['project'],
+    reason: "Checks the snapshots publish commits are of the event's own pull request; nothing is read or extracted.",
+  },
+  {
     file: 'packages/integrations/github-action/src/lib.mjs',
     line: "'--in-place',",
     rules: ['extract'],

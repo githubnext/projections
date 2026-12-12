@@ -9,7 +9,7 @@
 import {appendFileSync, existsSync, readFileSync} from 'node:fs'
 import path from 'node:path'
 import {gitBlobSha, snapshotIndex} from './lib.mjs'
-import {checkSnapshots, deprecatedPublishNames, deprecatedPublishOptions, publishTarget} from './publish-target.mjs'
+import {checkSnapshots, deprecatedPublishNames, deprecatedPublishOptions, publishTarget, subjectProblem} from './publish-target.mjs'
 
 const environment = process.env
 const output = (name, value) => {
@@ -23,8 +23,10 @@ if (!existsSync(path.join(directory, snapshotIndex))) {
   process.exit(0)
 }
 const index = JSON.parse(readFileSync(path.join(directory, snapshotIndex), 'utf8'))
+// Testing the publish command: another event, in place of the workflow's own.
 const test = environment.PROJECTIONS_TEST_EVENT_PATH
 const event = JSON.parse(readFileSync(test || environment.GITHUB_EVENT_PATH, 'utf8'))
+const eventName = test ? environment.PROJECTIONS_TEST_EVENT_NAME : environment.GITHUB_EVENT_NAME
 const repository = environment.GITHUB_REPOSITORY ?? ''
 
 /** The target from the publish command's inputs, or from the Action's deprecated ones. */
@@ -42,13 +44,19 @@ function target() {
   return options.reason ? options : publishTarget(index.subject, event, options, repository, deprecatedPublishNames)
 }
 
+// Checked before anything is committed: they may come from an artifact another job uploaded.
+const snapshots = checkSnapshots(index, name => readFileSync(path.join(directory, name)))
+const problem = subjectProblem(index.subject, eventName, event)
+if (problem) throw new Error(`These snapshots can't be published from this run: ${problem}`)
 const destination = target()
 if (!destination.branch) {
   console.log(`Snapshots are not committed: ${destination.reason}.`)
   process.exit(0)
 }
-// Checked before anything is committed: they may come from an artifact another job uploaded.
-const snapshots = checkSnapshots(index, name => readFileSync(path.join(directory, name)))
+if (!snapshots.length) {
+  console.log('There are no snapshots to commit.')
+  process.exit(0)
+}
 
 // Testing the publish command: a stand-in for GitHub's API.
 const api = `${environment.PROJECTIONS_TEST_API_URL || environment.GITHUB_API_URL || 'https://api.github.com'}/repos/${repository}`

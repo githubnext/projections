@@ -58,6 +58,7 @@ runs:
       uses: ./publish
       env:
         PROJECTIONS_TEST_EVENT_PATH: ${{ steps.fixture.outputs.event }}
+        PROJECTIONS_TEST_EVENT_NAME: pull_request
         PROJECTIONS_TEST_API_URL: ${{ steps.github.outputs.url }}
       with:
         snapshots: ${{ steps.action.outputs.snapshots-directory }}

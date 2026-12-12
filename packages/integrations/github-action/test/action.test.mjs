@@ -34,7 +34,13 @@ import {
   writerProfile,
 } from '../src/lib.mjs'
 import {deprecationWarnings} from '../src/deprecated.mjs'
-import {deprecatedPublishNames, deprecatedPublishOptions, publishTarget, repositoryDirectory} from '../src/publish-target.mjs'
+import {
+  deprecatedPublishNames,
+  deprecatedPublishOptions,
+  publishTarget,
+  repositoryDirectory,
+  subjectProblem,
+} from '../src/publish-target.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const cli = path.join(root, `packages/cli/dist/projections${process.platform === 'win32' ? '.exe' : ''}`)
@@ -964,6 +970,27 @@ test('snapshots: listed IDs, file names, what each projection renders, and where
   assert.deepEqual(publishTarget(pull, pullEvent, branch, 'octo-org/delivery'), pullTarget)
   const fork = {...pullEvent, pull_request: {...pullEvent.pull_request, head: {ref: 'feature', repo: {full_name: 'someone/delivery'}}}}
   assert.match(publishTarget(pull, fork, branch, 'octo-org/delivery').reason, /forks/u)
+  const own = {after: push.revision, ref: push.ref}
+  assert.equal(subjectProblem(push, 'push', own), undefined)
+  assert.match(subjectProblem(push, 'push', {...own, ref: 'refs/heads/feature'}), /pushed commit/u)
+  assert.match(subjectProblem(pull, 'push', own), /pushed commit/u)
+  const pullRun = {pull_request: {number: 7, head: {sha: pull.head}}}
+  assert.equal(subjectProblem(pull, 'pull_request', pullRun), undefined)
+  assert.match(subjectProblem({...pull, number: 8}, 'pull_request', pullRun), /pull request #7/u)
+  assert.match(subjectProblem(push, 'pull_request', pullRun), /pull request #7/u)
+  assert.equal(subjectProblem(pull, 'workflow_run', {workflow_run: {head_sha: pull.head}}), undefined)
+  assert.match(subjectProblem(push, 'workflow_run', {workflow_run: {head_sha: pull.head}}), /pull request/u)
+  assert.match(subjectProblem(pull, 'schedule', {}), /not schedule/u)
+  // A fork's pull_request run commits nothing, whatever the snapshots claim to be.
+  assert.match(publishTarget(push, {...fork, ...own}, {...inputs, branch: 'images'}, 'octo-org/delivery').reason, /forks/u)
+  // A workflow run's pull request branches are never the dedicated branch.
+  const workflowRun = {
+    repository: {default_branch: 'main'},
+    workflow_run: {head_branch: 'feature', pull_requests: [{base: {ref: 'release'}, head: {ref: 'feature'}}]},
+  }
+  for (const name of ['feature', 'release']) {
+    assert.throws(() => publishTarget(pull, workflowRun, {...inputs, branch: name}, 'o/r'), /dedicated branch/u)
+  }
   // A workflow_run consumer runs with the base repository's token, whoever's the pull request.
   assert.deepEqual(publishTarget(pull, {repository: {default_branch: 'main'}, workflow_run: {}}, branch, 'octo-org/delivery'), pullTarget)
   for (const name of ['main', 'feature', '-x', 'a..b', 'a.lock', 'a b']) {
@@ -1104,9 +1131,25 @@ test('the snapshot script renders the projected commit with the real CLI', t => 
   assert.match(missing.result.stdout, /::warning title=Projection snapshot files::.*no-browser/u)
 })
 
-function publish(api, directory, event, inputs) {
+/**
+ * The event a run of the snapshots' own subject has (their push, or their pull request at its head), on `event`,
+ * unless `match` is false; and its name.
+ */
+function subjectEvent(directory, event, match) {
+  const index = path.join(directory, snapshotIndex)
+  const subject = existsSync(index) ? JSON.parse(readFileSync(index, 'utf8')).subject : undefined
+  if (subject?.kind === 'pull-request') {
+    const pull = event.pull_request ?? {}
+    const own = {...pull, number: subject.number, head: {...pull.head, sha: subject.head}}
+    return {name: 'pull_request', event: match ? {...event, pull_request: own} : event}
+  }
+  return {name: 'push', event: match && subject ? {...event, after: subject.revision, ref: subject.ref} : event}
+}
+
+function publish(api, directory, base, inputs, {match = true} = {}) {
   const eventPath = path.join(directory, 'publish-event.json')
   const outputs = path.join(directory, 'publish-outputs.txt')
+  const {name, event} = subjectEvent(directory, base, match)
   writeFileSync(eventPath, JSON.stringify(event))
   writeFileSync(outputs, '')
   return new Promise((resolve, reject) => {
@@ -1118,6 +1161,7 @@ function publish(api, directory, event, inputs) {
         GITHUB_SERVER_URL: 'https://github.com',
         GITHUB_REPOSITORY: 'octo-org/delivery',
         GITHUB_EVENT_PATH: eventPath,
+        GITHUB_EVENT_NAME: name,
         GITHUB_OUTPUT: outputs,
         PROJECTIONS_SNAPSHOTS: directory,
         ...inputs,
@@ -1233,6 +1277,12 @@ test("publish refuses snapshots that aren't the PNGs their index lists, and says
     writeFileSync(index, JSON.stringify(renamed))
     assert.match((await publish(api, directory, event, {})).stderr, /is not files's light snapshot/u)
     assert.equal(api.requests.length, 0)
+    // Snapshots of another commit than the run's event names are refused, whatever they claim.
+    const other = snapshotDirectory({kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')}, [['files.light.png', 'light']])
+    const claimed = await publish(api, other, {...event, after: repeatedSha('c'), ref: 'refs/heads/main'}, {}, {match: false})
+    assert.notEqual(claimed.status, 0)
+    assert.match(claimed.stderr, /can't be published from this run: they aren't of the pushed commit c{7}/u)
+    assert.equal(api.requests.length, 0)
     const empty = await publish(api, mkdtempSync(path.join(tmpdir(), 'projections-publish-')), event, {})
     assert.equal(empty.status, 0, empty.stderr)
     assert.match(empty.stdout, /::notice title=Projections snapshots::No snapshots to commit/u)
@@ -1323,8 +1373,10 @@ test("the Action's deprecated snapshots inputs keep their behaviour until they a
   const {parse} = await import('yaml')
   const job = parse(text.slice(text.indexOf('publish:')))
   assert.deepEqual(job.publish.permissions, {contents: 'write'})
+  // Each step keeps its event: pushes still go to the default branch, pull requests to the dedicated branch.
   assert.deepEqual(job.publish.steps, [
-    {uses: 'githubnext/projections/publish@v0', with: {path: 'docs/100%', branch: 'projections-snapshots'}},
+    {if: "github.event_name == 'push'", uses: 'githubnext/projections/publish@v0', with: {path: 'docs/100%'}},
+    {if: "github.event_name == 'pull_request'", uses: 'githubnext/projections/publish@v0', with: {branch: 'projections-snapshots'}},
   ])
 })
 

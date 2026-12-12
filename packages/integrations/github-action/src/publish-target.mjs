@@ -23,6 +23,45 @@ export const defaultSnapshotsPath = '.github/projections/snapshots'
 /** The commit message of snapshots publish commits for a push, unless `message` says otherwise. */
 export const defaultSnapshotsMessage = 'Update Projections snapshots'
 
+/** The branches an event names: the default branch, and a pull request's base and head, a workflow run's included. */
+function eventBranches(event) {
+  const pulls = [event?.pull_request, ...(event?.workflow_run?.pull_requests ?? [])]
+  return [
+    event?.repository?.default_branch,
+    event?.workflow_run?.head_branch,
+    ...pulls.flatMap(pull => [pull?.base?.ref, pull?.head?.ref]),
+  ].filter(Boolean)
+}
+
+/**
+ * Why snapshots can't be the ones this workflow run's event made, or undefined when they can: a push's must be of
+ * the pushed commit and ref; a pull request's of that pull request and head; a workflow_run's of a pull request whose
+ * head the run ran for. Any other event publishes nothing. The snapshots may come from an artifact, so their subject
+ * is checked against the event before it decides where they go.
+ */
+export function subjectProblem(subject, eventName, event) {
+  if (eventName === 'push') {
+    if (subject?.kind !== 'push' || subject.revision !== event?.after || subject.ref !== event?.ref) {
+      return `they aren't of the pushed commit ${String(event?.after).slice(0, 7)} on ${event?.ref}`
+    }
+    return undefined
+  }
+  const pull = event?.pull_request
+  if (eventName === 'pull_request') {
+    if (subject?.kind !== 'pull-request' || subject.number !== pull?.number || subject.head !== pull?.head?.sha) {
+      return `they aren't of pull request #${pull?.number}'s head ${String(pull?.head?.sha).slice(0, 7)}`
+    }
+    return undefined
+  }
+  if (eventName === 'workflow_run') {
+    if (subject?.kind !== 'pull-request' || subject.head !== event?.workflow_run?.head_sha) {
+      return `they aren't of a pull request at the head ${String(event?.workflow_run?.head_sha).slice(0, 7)} the triggering run ran for`
+    }
+    return undefined
+  }
+  return `publish runs on push, pull_request and workflow_run events, not ${eventName}`
+}
+
 /**
  * Where the publish command commits a run's snapshots, if anywhere (`{reason}` says why not), from their subject:
  *
@@ -39,10 +78,12 @@ export function publishTarget(subject, event, {branch, path, message}, repositor
   const pull = event?.pull_request
   if (branch) {
     if (!branchName.test(branch)) throw new Error(`${names.branch} ${JSON.stringify(branch)} is not a valid branch name`)
-    if ([defaultBranch, pull?.base?.ref, pull?.head?.ref].includes(branch)) {
+    if (eventBranches(event).includes(branch)) {
       throw new Error(`${names.branch} must be a dedicated branch, not the pull request base, head or default branch`)
     }
   }
+  // A fork's pull_request run gets a read-only token, whatever the snapshots claim to be.
+  if (pull && pull.head?.repo?.full_name !== repository) return {reason: 'pull requests from forks get a read-only token'}
   if (subject.kind === 'push') {
     if (typeof defaultBranch !== 'string' || subject.ref !== `refs/heads/${defaultBranch}`) {
       return {reason: `snapshots are committed only for pushes to the default branch${defaultBranch ? ` (${defaultBranch})` : ''}`}
@@ -53,8 +94,6 @@ export function publishTarget(subject, event, {branch, path, message}, repositor
     return {branch, directory, orphan: true, message: text}
   }
   if (!branch) return {reason: `a pull request's snapshots are committed only to a dedicated branch, and ${names.branch} is not set`}
-  // A fork's pull_request run gets a read-only token. Other events, such as a workflow_run, run with the base repository's.
-  if (pull && pull.head?.repo?.full_name !== repository) return {reason: 'pull requests from forks get a read-only token'}
   return {branch, directory: `pull/${subject.number}`, orphan: true, message: `Projections snapshots for #${subject.number}`}
 }
 

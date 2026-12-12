@@ -2,7 +2,10 @@
 //!
 //! A built-in extractor runs a program its inputs may name by path: a prebuilt Go helper (`goHelperPath`), a
 //! `terraformPath`, a command's program. Replacing that file at the same path changes what the extraction holds while
-//! the definition, the tree and the environment stay as they were, so the key names each such file's identity too.
+//! the definition, the tree and the environment stay as they were, so the key names each absolute one's identity too.
+//! A relative one is in the examined tree, whose identity covers it, or isn't, and then where it runs from depends on
+//! where the extraction is placed (the user's checkout, a fresh copy, a persistent workspace), which is decided after
+//! the cache is looked up: such an extraction isn't cached, as one reading declared build outputs isn't.
 //!
 //! The identity is the file's metadata, not a digest of its bytes. A helper or toolchain binary can be tens of
 //! megabytes, and the key is taken for every cached extraction, hits included (a comparison takes one per revision),
@@ -21,15 +24,13 @@ use std::{
 
 use serde_json::{Value, json};
 
-use crate::extractors::{Program, programs};
+use crate::extractors::programs;
 
-/// The executables `definition`'s built-in extractor, and each built-in its custom one builds on
-/// (`extractor.upstream`), run from a path: each file a launch starts ([`launched`]), with its identity
-/// ([`identity`]), `null` when there's no file there. A relative path is from `project`, the project's directory in
-/// the user's checkout, unless `tracked` (given its repository path) says the examined tree holds it as a regular file,
-/// whose bytes the key's tree already identifies. A name looked up on `PATH` (`go`, `terraform`) isn't a path: the
-/// environment's toolchain commands identify those.
-pub(super) fn identities(project: &Path, definition: &Value, tracked: impl Fn(&str) -> bool) -> BTreeMap<String, Value> {
+/// The paths of the programs `definition`'s built-in extractor, and each built-in its custom one builds on
+/// (`extractor.upstream`), runs: each a path from the project's directory (its program's own directory joined) or an
+/// absolute one. A name looked up on `PATH` (`go`, `terraform`) isn't a path: the environment's toolchain commands
+/// identify those.
+fn paths(definition: &Value) -> Vec<String> {
     let upstream = definition["extractor"]["upstream"]
         .as_object()
         .into_iter()
@@ -38,33 +39,43 @@ pub(super) fn identities(project: &Path, definition: &Value, tracked: impl Fn(&s
     std::iter::once(definition.clone())
         .chain(upstream)
         .flat_map(|definition| programs(&definition))
-        .filter_map(|program| located(project, &program, &tracked))
+        .filter(|program| program.program.contains(['/', '\\']))
+        .map(|program| match program.directory {
+            Some(directory) if !Path::new(&program.program).is_absolute() => format!("{directory}/{}", program.program),
+            _ => program.program,
+        })
+        .collect()
+}
+
+/// The absolute paths `definition` runs programs from ([`paths`]): each file a launch starts ([`launched`]), with its
+/// identity ([`identity`]), `null` when there's no file there.
+pub(super) fn identities(definition: &Value) -> BTreeMap<String, Value> {
+    paths(definition)
+        .into_iter()
+        .filter(|path| Path::new(path).is_absolute())
         .map(|path| {
+            let path = launched(&path, |path| Path::new(path).is_file());
             let identity = identity(Path::new(&path));
             (path, identity)
         })
         .collect()
 }
 
-/// The file a launch of `program` starts, when a path names it and the examined tree doesn't hold it.
-fn located(project: &Path, program: &Program, tracked: impl Fn(&str) -> bool) -> Option<String> {
-    let named = &program.program;
-    if !named.contains(['/', '\\']) {
-        return None;
-    }
-    if Path::new(named).is_absolute() {
-        return Some(launched(named, |path| Path::new(path).is_file()));
-    }
-    let relative = match &program.directory {
-        Some(directory) => format!("{directory}/{named}"),
-        None => named.clone(),
-    };
-    let relative = launched(&relative, |relative| project.join(relative).is_file());
-    // A path that leaves the repository has no repository path, and so no tree holds it.
-    if projections_extractor_sdk::project_path(crate::project::prefix(), &relative).is_ok_and(|path| tracked(&path)) {
-        return None;
-    }
-    Some(project.join(relative).to_string_lossy().into_owned())
+/// Whether an extraction of `definition` reads files the examined tree doesn't hold, where it is placed: its declared
+/// build outputs, or a program it runs from a relative path ([`runs_unheld`]). The tree can't identify them.
+pub(super) fn reads_outside_the_tree(definition: &Value, tracked: impl Fn(&str) -> bool) -> bool {
+    !super::build_outputs::declared(definition).is_empty() || runs_unheld(definition, tracked)
+}
+
+/// Whether `definition` runs a program from a relative path the examined tree doesn't hold as a regular file, as
+/// `tracked` (given a repository path) says: one ignored or untracked, a tracked symlink (the tree holds its link
+/// text, not its target), or one outside the repository. Where it runs from depends on where the extraction is placed.
+fn runs_unheld(definition: &Value, tracked: impl Fn(&str) -> bool) -> bool {
+    paths(definition).iter().filter(|path| !Path::new(path).is_absolute()).any(|path| {
+        // A launch in a copy of the tree starts the file it holds: on Windows, `helper.exe` first.
+        let held = |path: &str| projections_extractor_sdk::project_path(crate::project::prefix(), path).is_ok_and(|path| tracked(&path));
+        !held(&launched(path, held))
+    })
 }
 
 /// The file a process launch of `path` starts: on Windows, one not ending in `.exe` with `.exe` added when `exists`
@@ -154,38 +165,43 @@ mod tests {
     }
 
     #[test]
-    fn a_helper_named_by_path_is_identified_until_the_tree_holds_it() {
-        let project = tempfile::tempdir().unwrap();
+    fn a_helper_named_by_an_absolute_path_is_identified() {
         let outside = tempfile::tempdir().unwrap();
         let helper = outside.path().join("helper");
         fs::write(&helper, "first").unwrap();
         let absolute = helper.to_string_lossy().into_owned();
-        let untracked = |_: &str| false;
 
-        let found = identities(project.path(), &go(&absolute), untracked);
+        let found = identities(&go(&absolute));
         assert_eq!(found.keys().collect::<Vec<_>>(), [&absolute]);
         assert_eq!(found[&absolute]["size"], "first".len());
-
-        // A relative one is from the project, and the tree's identity covers it when the tree holds it.
-        let relative = identities(project.path(), &go("./bin/helper"), untracked);
-        let resolved = project.path().join("./bin/helper").to_string_lossy().into_owned();
-        assert_eq!(relative[&resolved], Value::Null);
-        assert!(identities(project.path(), &go("./bin/helper"), |path| path == "bin/helper").is_empty());
+        // A relative one isn't: the tree covers it, or the extraction isn't cached.
+        assert!(identities(&go("./bin/helper")).is_empty());
 
         // Names looked up on PATH aren't identified, nor is anything an extractor that runs nothing names.
-        assert!(
-            identities(
-                project.path(),
-                &json!({"extractor": "go-public-api", "inputs": {"goPath": "go"}}),
-                untracked
-            )
-            .is_empty()
-        );
-        assert!(identities(project.path(), &json!({"extractor": "repository-map"}), untracked).is_empty());
+        assert!(identities(&json!({"extractor": "go-public-api", "inputs": {"goPath": "go"}})).is_empty());
+        assert!(identities(&json!({"extractor": "repository-map"})).is_empty());
 
         // A built-in a custom extractor builds on counts too.
         let custom = json!({"extractor": {"command": ["x"], "upstream": {"api": go(&absolute)}}});
-        assert!(identities(project.path(), &custom, untracked).contains_key(&absolute));
+        assert!(identities(&custom).contains_key(&absolute));
+    }
+
+    #[test]
+    fn a_relative_helper_the_tree_does_not_hold_as_a_regular_file_runs_unheld() {
+        let suffix = std::env::consts::EXE_SUFFIX;
+        let launched = format!("bin/helper{suffix}");
+        // Ignored or untracked, or a tracked symlink, which `tracked` doesn't count.
+        assert!(runs_unheld(&go("./bin/helper"), |_| false));
+        assert!(!runs_unheld(&go("./bin/helper"), |path| path == launched));
+        // Outside the repository, no tree holds it.
+        assert!(runs_unheld(&go("../helper"), |_| true));
+        // An absolute one, a name on PATH and a definition that runs nothing don't.
+        assert!(!runs_unheld(&go("/opt/go-helper"), |_| false));
+        assert!(!runs_unheld(
+            &json!({"extractor": "go-public-api", "inputs": {"goPath": "go"}}),
+            |_| false
+        ));
+        assert!(!runs_unheld(&json!({"extractor": "repository-map"}), |_| false));
     }
 
     #[test]
@@ -194,7 +210,7 @@ mod tests {
         let named = directory.path().join("helper").to_string_lossy().into_owned();
         let started = format!("{named}{}", std::env::consts::EXE_SUFFIX);
         fs::write(&started, "helper").unwrap();
-        let found = identities(directory.path(), &go(&named), |_| false);
+        let found = identities(&go(&named));
         assert_eq!(found.keys().collect::<Vec<_>>(), [&started]);
         assert_eq!(found[&started]["size"], "helper".len());
     }

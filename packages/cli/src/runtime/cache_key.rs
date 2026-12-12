@@ -83,7 +83,7 @@ pub struct KeyParts<'a> {
     pub isolation: Option<String>,
     /// A nested project's prefix, empty for the repository's own.
     pub project: &'a str,
-    /// The executables the extractor runs from a path the examined tree doesn't hold (a prebuilt helper), each with
+    /// The executables the extractor runs from an absolute path (a prebuilt helper), each with
     /// its file's identity: replacing one at the same path changes the extraction.
     pub executables: BTreeMap<String, Value>,
 }

@@ -80,7 +80,7 @@ impl Runner {
     /// who makes it, the definition digest (and a nested definition's project), the
     /// examined tree (and the definition revision's, when it differs), the access
     /// mode, the environment the extractor receives and the executables it runs
-    /// from paths the tree doesn't hold.
+    /// from absolute paths.
     pub(super) fn cache_key(
         &self,
         examined: &Revision,
@@ -105,8 +105,7 @@ impl Runner {
             Some(self.identity(program)?)
         };
         let tree = self.keyed_tree(examined, definition, digest, files_only)?;
-        let project = crate::project::directory(&self.repository_root()?);
-        let executables = super::executables::identities(&project, definition, |path| examined.is_regular(path));
+        let executables = super::executables::identities(definition);
         super::cache_key::cache_key(&super::cache_key::KeyParts {
             producer: super::cache_key::Producer::of(definition),
             definition_digest: digest,

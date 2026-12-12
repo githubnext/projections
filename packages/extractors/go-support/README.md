@@ -95,9 +95,8 @@ Go (the release it builds with, not an older one):
 project's Go writes for each dependency, and export data from a newer Go than
 the helper's is a format it can't read: the extraction then fails saying to
 rebuild the helper with the project's Go. Rebuild it when the project upgrades
-Go. A rebuilt helper at the same path is a new
-[extraction cache](../../../docs/runner/caches.md#extraction-cache) key, so
-cached extractions from the old one aren't served.
+Go. The [extraction cache](../../../docs/runner/caches.md#extraction-cache)
+never serves an extraction from a helper since rebuilt at the same path.
 
 ## Tests
 

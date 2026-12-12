@@ -271,6 +271,11 @@ test('two values differing at the end of one long word are excerpted where they 
     const prefix = 'x'.repeat(50)
     for (const start of ['a', 'b']) assert.match(shown(`${prefix}a`, `${prefix}b`), new RegExp(`xxxx…xxxx${start}…q{4}${end}`, 'u'))
   }
+  // A repeated member is compared with another text, not with itself.
+  const repeated = plain(
+    html(createElement(ValueChange, {font: 'code', members: {removed: [`${word}1`, `${word}1`], added: [`${word}2`]}})),
+  )
+  assert.match(repeated, /…q{4}1.*…q{4}1.*…q{4}2/u)
   // A list with no word longer than the limit is shown whole, member by member.
   assert.match(plain(html(createElement(ValueChange, {before: ['alpha', 'beta'], after: ['alpha', 'gamma']}))), /beta.*gamma/u)
   // A word only appended to, or one no longer than the old default's cut, shows whole: a line holds it.

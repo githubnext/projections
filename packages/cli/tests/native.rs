@@ -1125,6 +1125,25 @@ fn v2_show_compare_definition_source_and_comparators() {
         text.contains("Comparing raw-a.json (extractor output) with edited.json (extractor output)."),
         "{text}"
     );
+    // Given by an absolute path, extractor output is named in the document by its file's name alone.
+    let absolute = repo.join("raw-a.json");
+    let (ok, json, stderr) = run(
+        repo,
+        path.path(),
+        &[
+            "compare",
+            "--before-extraction",
+            absolute.to_str().unwrap(),
+            "--after-extraction",
+            "edited.json",
+            "-p",
+            "svc",
+            "--json",
+        ],
+    );
+    assert!(ok, "{stderr}");
+    assert!(!json.contains(repo.to_str().unwrap()), "{json}");
+    assert!(json.contains("Supplied as extractor output in raw-a.json;"), "{json}");
 
     // Saved from the working tree, clean and then with an uncommitted change: each named by its file and the commit
     // the working tree was on, in the text as given and in the JSON document by its name alone, since a saved document

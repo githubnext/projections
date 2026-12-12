@@ -1,0 +1,134 @@
+package requestflows
+
+// Boundary reach: what kinds of boundary each entry point reaches through any chain of calls, as items a comparison
+// matches, so "tool X now reaches Storage write" is a plain added relationship rather than something a consumer diffs
+// out of two extractions. Opt-in: Default doesn't run it.
+
+import (
+	"go/types"
+	"sort"
+
+	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
+)
+
+// PassBoundaryReach is BoundaryReach's name. Put it after PassReach, which it reads the entry points' steps from.
+const PassBoundaryReach = "boundary-reach"
+
+// Boundary is a kind of boundary: a system flows leave the module for (or a part of the module a convention treats as
+// one) and whether reaching it writes.
+type Boundary struct {
+	System string
+	Write  bool
+}
+
+// Label is how the boundary is named: "Storage write", "GitHub call".
+func (b Boundary) Label() string {
+	if b.Write {
+		return b.System + " write"
+	}
+	return b.System + " call"
+}
+
+// ID is the boundary entity's ID: `boundary:<system>:write` or `boundary:<system>:call`.
+func (b Boundary) ID() string {
+	if b.Write {
+		return "boundary:" + slug(b.System) + ":write"
+	}
+	return "boundary:" + slug(b.System) + ":call"
+}
+
+// Verdict is what a call is, to boundary reach.
+type Verdict int
+
+const (
+	// Follow is an ordinary call: followed into the callee, when the module declares it.
+	Follow Verdict = iota
+	// Cross is a call that crosses a boundary: the boundary is reached, and the callee isn't followed.
+	Cross
+	// Skip is plumbing (logging, metrics): neither a boundary nor followed.
+	Skip
+)
+
+// Classify says what a call from caller (a declared function, or nil for an entry point's literal) to callee (a module
+// function, or the interface method an interface call names, before it resolves to the module types that implement
+// it) is, and for Cross, which boundary it crosses. A convention declares its own systems and what writes here.
+type Classify func(caller, callee *types.Func) (Verdict, Boundary)
+
+// BoundaryReach draws, for each entry point that reaches a boundary (and the entry point itself), a `reaches` relationship to each kind of boundary it reaches through any
+// chain of calls: the boundaries classify names, and the sinks the core recognizes (their system, a write when the
+// call writes). Each relationship's data names the path that reaches it first (breadth first, callees by name):
+// `via`, the function that crosses, and `path`, the functions from the entry point's step to it. Both are declared
+// volatile, so more or fewer paths to a boundary already reached never count as a change; only the kinds an entry
+// point reaches do. A nil classify follows every call.
+func BoundaryReach(classify Classify) Pass {
+	return Pass{Name: PassBoundaryReach, Run: func(flow *Flow) error {
+		core := flow.f
+		for _, entry := range flow.Entries {
+			type visit struct {
+				facts *fnFacts
+				path  []string
+			}
+			var queue []visit
+			seen := map[*fnFacts]bool{}
+			push := func(facts *fnFacts, path []string) {
+				if facts != nil && !seen[facts] {
+					seen[facts] = true
+					queue = append(queue, visit{facts, path})
+				}
+			}
+			for _, step := range entry.Steps {
+				switch {
+				case step.Func != nil && core.funcs[step.Func] != nil:
+					push(core.funcs[step.Func], []string{displayName(step.Func)})
+				case step.lit != nil:
+					push(step.lit, []string{entry.Label})
+				}
+			}
+			reached := map[Boundary][]string{}
+			var order []Boundary
+			reach := func(b Boundary, path []string) {
+				if _, ok := reached[b]; !ok {
+					reached[b] = path
+					order = append(order, b)
+				}
+			}
+			for len(queue) > 0 {
+				current := queue[0]
+				queue = queue[1:]
+				for _, key := range sortedKeys(current.facts.sinks) {
+					reach(Boundary{System: core.system(core.sinks[key]), Write: current.facts.access[key][accessWrites]}, current.path)
+				}
+				for _, callee := range core.called(current.facts) {
+					verdict, boundary := Follow, Boundary{}
+					if classify != nil {
+						verdict, boundary = classify(current.facts.obj, callee)
+					}
+					switch verdict {
+					case Cross:
+						reach(boundary, current.path)
+					case Follow:
+						for _, fn := range core.concrete(callee) {
+							if facts := core.funcs[fn]; facts != nil && !seen[facts] {
+								push(facts, append(append([]string{}, current.path...), displayName(fn)))
+							}
+						}
+					}
+				}
+			}
+			sort.Slice(order, func(i, j int) bool { return order[i].ID() < order[j].ID() })
+			if len(order) > 0 {
+				// Drawn here too, so a composition without the Reach pass (boundary reach alone) is complete.
+				flow.drawEntry(entry)
+			}
+			for _, b := range order {
+				flow.Graph.Entity(&extractor.Entity{ID: b.ID(), Kind: "boundary", Label: b.Label(),
+					Data: map[string]any{"system": b.System, "write": b.Write}})
+				path := reached[b]
+				flow.Graph.Relate("reaches", entry.ID, b.ID(), map[string]any{"via": path[len(path)-1], "path": path})
+			}
+		}
+		flow.Volatile(extractor.Volatile{Collection: "relationships", Kinds: []string{"reaches"}, Path: "/data/via"})
+		flow.Volatile(extractor.Volatile{Collection: "relationships", Kinds: []string{"reaches"}, Path: "/data/path"})
+		return nil
+	}}
+}

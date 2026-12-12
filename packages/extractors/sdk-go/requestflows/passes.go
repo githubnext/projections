@@ -136,7 +136,13 @@ type Flow struct {
 	frameworks map[string]bool
 	// root is the module directory evidence is relative to.
 	root string
+	// volatile are the data paths whose differences are expected variation (see Volatile).
+	volatile []extractor.Volatile
 }
+
+// Volatile declares a data path of the extraction's items whose differences are expected variation, never a change,
+// such as one of several equally good explanations (see extractor.Volatile).
+func (f *Flow) Volatile(v extractor.Volatile) { f.volatile = append(f.volatile, v) }
 
 // Evidence is the evidence for a position: its file relative to the module directory, or none outside it.
 func (f *Flow) Evidence(file string, line int) []extractor.Evidence {
@@ -170,6 +176,11 @@ func (f *Flow) Component(fn *types.Func, role string) string {
 	f.Graph.Entity(entity)
 	f.Graph.Relate("contains", pkgID, id, nil)
 	return id
+}
+
+// drawEntry draws an entry point's entity.
+func (f *Flow) drawEntry(entry *Entry) {
+	f.Graph.Entity(&extractor.Entity{ID: entry.ID, Kind: entry.Kind, Label: entry.Label, Data: entry.Data, Evidence: f.Evidence(entry.File, entry.Line)})
 }
 
 // roles are the roles entry points give functions: a handler's wins over any other.
@@ -329,8 +340,7 @@ func Reach() Pass {
 			}
 			entry.Reaches = core.systems(reached)
 			reaches[entry.ID] = entry.Reaches
-			flow.Graph.Entity(&extractor.Entity{ID: entry.ID, Kind: entry.Kind, Label: entry.Label, Data: entry.Data,
-				Evidence: flow.Evidence(entry.File, entry.Line)})
+			flow.drawEntry(entry)
 		}
 		flow.Metadata["reaches"] = reaches
 		return nil

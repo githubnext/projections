@@ -142,7 +142,7 @@ func (f *Flow) extraction() extractor.Extraction {
 	}
 	metadata["limitations"] = append(append([]string{}, Limitations...), f.Limitations()...)
 	return extractor.Extraction{Schema: Schema, Entities: entities, Relationships: relationships, Metadata: metadata,
-		Presence: extractor.Present}
+		Volatile: f.volatile, Presence: extractor.Present}
 }
 
 // Extract is a composition's extraction of the project the request names: absent when the revision has no module (its

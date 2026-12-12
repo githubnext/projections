@@ -5,6 +5,7 @@ package requestflows_test
 // README.md's "Extending" section shows.
 
 import (
+	"go/types"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -131,5 +132,64 @@ func TestPassesComposeByName(t *testing.T) {
 	// Composing never changes the default it starts from.
 	if got := names(defaults); !slices.Equal(got, []string{"flag-checks", "flags", "routes", "reach", "capabilities", "route-groups", "detail"}) {
 		t.Errorf("Default changed: %v", got)
+	}
+}
+
+func TestBoundaryReachIsOptInAndDeclaredByTheConvention(t *testing.T) {
+	dir := filepath.Join("testdata", "tools")
+	options := requestflows.Options{Patterns: []string{"./..."}}
+	// A convention's own system: anything in the tools package is the tool registry, which a call only reads.
+	classify := func(caller, callee *types.Func) (requestflows.Verdict, requestflows.Boundary) {
+		if callee.Pkg().Path() == "example.com/tools/tools" {
+			return requestflows.Cross, requestflows.Boundary{System: "Tool registry"}
+		}
+		return requestflows.Follow, requestflows.Boundary{}
+	}
+	passes := requestflows.Default(options).
+		Before(requestflows.PassReach, toolsPass()).
+		After(requestflows.PassReach, requestflows.BoundaryReach(classify))
+	analysis, err := requestflows.Analyze(dir, []string{"./..."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	extraction, err := requestflows.Run(analysis, dir, options, passes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reaches := map[string]extractor.Relationship{}
+	for _, relationship := range extraction.Relationships {
+		if relationship.Kind == "reaches" {
+			reaches[relationship.ID] = relationship
+		}
+	}
+	publish, ok := reaches["reaches:tool:publish->boundary:sql-database:write"]
+	if !ok || len(reaches) != 2 {
+		t.Fatalf("reaches: %v", reaches)
+	}
+	if publish.Data["via"] != "Server.publish" || !slices.Equal(publish.Data["path"].([]string), []string{"Server.publish"}) {
+		t.Errorf("publish reaches through %v", publish.Data)
+	}
+	if _, ok := reaches["reaches:tool:search->boundary:sql-database:call"]; !ok {
+		t.Errorf("search: %v", reaches)
+	}
+	if len(extraction.Volatile) != 2 {
+		t.Errorf("the explanation isn't volatile: %v", extraction.Volatile)
+	}
+	// The built-in alone draws no boundary reach.
+	analysis, err = requestflows.Analyze(dir, []string{"./..."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	builtIn, err := requestflows.Run(analysis, dir, options, requestflows.Default(options))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, relationship := range builtIn.Relationships {
+		if relationship.Kind == "reaches" {
+			t.Errorf("the built-in drew %s", relationship.ID)
+		}
+	}
+	if builtIn.Volatile != nil {
+		t.Errorf("the built-in declared %v", builtIn.Volatile)
 	}
 }

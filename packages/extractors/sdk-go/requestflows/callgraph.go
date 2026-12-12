@@ -85,6 +85,21 @@ func (f *flows) concrete(fn *types.Func) []*types.Func {
 	return []*types.Func{fn}
 }
 
+// called are the module functions and interface methods facts calls, as called (interface calls unresolved), sorted.
+func (f *flows) called(facts *fnFacts) []*types.Func {
+	out := make([]*types.Func, 0, len(facts.calls)+len(facts.dynamic))
+	for fn := range facts.calls {
+		out = append(out, fn)
+	}
+	for method := range facts.dynamic {
+		if !facts.calls[method] {
+			out = append(out, method)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].FullName() < out[j].FullName() })
+	return out
+}
+
 // callees are the module functions facts calls, interface calls resolved.
 func (f *flows) callees(facts *fnFacts) []*types.Func {
 	var out []*types.Func

@@ -15,6 +15,7 @@ import {
   type RendererOptions,
 } from './protocol.js'
 import type {RendererClient} from './client.js'
+import {hexRadix, tokenBytes} from './constants.js'
 
 const noop = () => undefined
 
@@ -67,8 +68,8 @@ export interface EmbeddedRenderer {
 }
 
 function randomToken(view: Window): string {
-  const bytes = view.crypto.getRandomValues(new Uint8Array(24))
-  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+  const bytes = view.crypto.getRandomValues(new Uint8Array(tokenBytes))
+  return Array.from(bytes, byte => byte.toString(hexRadix).padStart(2, '0')).join('')
 }
 
 /**

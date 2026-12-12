@@ -18,6 +18,9 @@ pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_UPSTREAM_BYTES: usize = 2 * 128 * 1024 * 1024;
 /// Diagnostics stay short: the runner shows the start and end of a longer stderr.
 const MAX_DIAGNOSTIC_BYTES: usize = 32 * 1024;
+/// The variable in which the runner lists, comma-separated, the toolchain cache variables it pointed at caches
+/// Projections keeps (`GOCACHE,GOMODCACHE`), so an extractor can tell them from a cache the user set and granted.
+pub const TOOLCHAIN_CACHES: &str = "PROJECTIONS_TOOLCHAIN_CACHES";
 
 /// The revision's own files the runner listed in `listing`: a JSON array of
 /// repository-relative paths. Sorted by bytes, as [`Reader::list`] sorts them.
@@ -560,9 +563,10 @@ impl Context {
             ("TZ".into(), "UTC".into()),
         ]);
         // The toolchain caches the runner gives every extractor (Projections' own, kept to
-        // a budget) are part of the base too: so far Go's build cache, `GOCACHE`.
-        let base = ["PATH", "SystemRoot", "TMPDIR", "TMP", "TEMP", "GOCACHE"];
-        for name in base.into_iter().chain(names.iter().map(String::as_str)) {
+        // a budget) are part of the base too: Go's build cache, `GOCACHE`, and module cache,
+        // `GOMODCACHE`, and the list of those the runner set ([`TOOLCHAIN_CACHES`]).
+        let base = ["PATH", "SystemRoot", "TMPDIR", "TMP", "TEMP", "GOCACHE", "GOMODCACHE"];
+        for name in base.into_iter().chain([TOOLCHAIN_CACHES]).chain(names.iter().map(String::as_str)) {
             if let Some(value) = self.environment.get(name) {
                 environment.insert(name.into(), value.clone());
             }

@@ -7,7 +7,7 @@ the kit's graph-based renderers.
 **Graph canvas (`GraphCanvas`).** The graph, DAG, architecture, infrastructure,
 and dependency graph renderers all share `GraphCanvas`. Alongside
 `RendererProps`, it accepts `orientation`, `compound`, `visibleIds`, `kindLine`,
-`icon`, `describeStatus`, `focus`, `detail`, `prose`, `synthetic`,
+`icon`, `describeStatus`, `focus`, `detail`, `prose`, `synthetic`, `compact`,
 `changedFields` and `changedRelationshipFields`.
 
 **What the canvas draws.** Every renderer says what it draws with every paint
@@ -78,6 +78,16 @@ Several props tailor how cards look and behave:
   monospace.
 - `synthetic(id)` marks presentation-only summary cards and links for collapsed
   items, giving them `data-graph-synthetic` instead of a selection ID.
+- `compact(row)` draws a card as one quiet line (`compactCard`): its icon, its
+  label in sans and its expander, with no kind line and no status footer, on the
+  stage's fill with muted text. It is for a card that stands for items with no
+  change of their own, such as the Changes scope's group of unchanged neighbours
+  (`2 unchanged packages`), and is laid out at its own height and width
+  (`compactCardMetrics`), so its relationships meet its border. It is asked of
+  the row a card is drawn from, so a card fading out of a view that no longer
+  has it stays as it was drawn there. A renderer that draws its own SVG cards
+  draws the same card with `CompactCard` (a button at a given centre) or
+  `CompactCardFace` (its surface and line) from the kit's React entry.
 
 `GraphCanvas` fills the frame height with its caption pinned at the bottom. By
 default, it scales the graph down (never above 1×) and centers it to fit both
@@ -171,25 +181,28 @@ its loop.
 container, or at the top level, whose container stays. The card takes their kind
 and status, so it is drawn in the removed style, and counts them with the
 definition's noun (`presentation.kinds.<kind>.noun`, else the renderer's
-`nouns`, else the host's words): "48 tables removed". It stands for the cards,
-the parts they contain and their relationships: a relationship to a card that
-stays is drawn once from the fold for each other end, kind and direction, and
-the fold and its links join the first step that changes any of them. Additions
-fold the same way. The card keeps a `data-entity-id` of its own (`pk-mass:`, its
-status, kind and container, or for top-level cards the first it folds, so two
-folds of one kind never share it) and lists everything it stands for in
-`data-entity-aliases`, so the host's selection, hover, filter and annotations of
-a folded item find it; the canvas moves a selection, focus request (`--entity`)
-or `focus` of a folded item onto the card. Activating the card, or one of its
-links, opens its cards in place; the card stays, labeled "Hide 48 removed
-tables", as the way to fold them again, until the document changes. `CardGrid`
-folds its `EntityCard`s the same way, and folds a run of a dozen or more
-unchanged cards with nothing between them into a `Fold` band across the grid
-("14 unchanged services"), except under the Changes scope, which shows its
-unchanged cards as context. A grid reads each card's status and kind from its
-`change` row, and a card a fold takes keeps its place, hidden. A single revision
-folds nothing. `Fold` takes an `id` and the IDs it `presents` for a fold the
-host can find its items on.
+`nouns`, else the host's words): "48 tables removed". A renderer that draws
+cards under kinds of its own, other than the kinds the summary bar counts (the
+dependency graph draws an npm workspace's `external-package`s as packages),
+provides its words for them around the canvas with `KindNouns`, built from the
+frame's (`useKindNoun`). It stands for the cards, the parts they contain and
+their relationships: a relationship to a card that stays is drawn once from the
+fold for each other end, kind and direction, and the fold and its links join the
+first step that changes any of them. Additions fold the same way. The card keeps
+a `data-entity-id` of its own (`pk-mass:`, its status, kind and container, or
+for top-level cards the first it folds, so two folds of one kind never share it)
+and lists everything it stands for in `data-entity-aliases`, so the host's
+selection, hover, filter and annotations of a folded item find it; the canvas
+moves a selection, focus request (`--entity`) or `focus` of a folded item onto
+the card. Activating the card, or one of its links, opens its cards in place;
+the card stays, labeled "Hide 48 removed tables", as the way to fold them again,
+until the document changes. `CardGrid` folds its `EntityCard`s the same way, and
+folds a run of a dozen or more unchanged cards with nothing between them into a
+`Fold` band across the grid ("14 unchanged services"), except under the Changes
+scope, which shows its unchanged cards as context. A grid reads each card's
+status and kind from its `change` row, and a card a fold takes keeps its place,
+hidden. A single revision folds nothing. `Fold` takes an `id` and the IDs it
+`presents` for a fold the host can find its items on.
 
 A renderer that lays out its own model, as the database renderer does, folds the
 same way with `useMassFolds(props)`: it returns the props to draw (`model` and
@@ -298,15 +311,20 @@ enough for the longest card text in either revision (`graphCardsWidth`, computed
 from each row's `graphCardWidth` across the kind line, its note, the right-side
 detail, the label, and any comparison status footer), clamped to
 `cardWidthRange` (112–216 units, plus room for an expander when present). Short
-names produce compact cards while every layer stays aligned. `cardTextMetrics`
-holds the insets, baselines, and character advances used to measure text
-(monospace at 0.6 em and the sans average, rounded up at the theme's extra-small
-size; `GraphCanvas` scales these by the theme size divided by 12 so VS Code's 11
-px type yields slightly narrower cards). Text that still exceeds the maximum
-width truncates with an ellipsis (`cutText`, or `kindText` to preserve the end
-of a kind line), with the full string in the tooltip. Because width is fixed
-across all progress values, cards never resize during playback. Single-revision
-views have no change status, so they omit the footer and are 18 units shorter.
+names produce compact cards while every layer stays aligned. A label longer than
+the widest card holds wraps between its words onto up to `titleLines` (3) lines
+(`labelLines`, `cardLabelLines`), the card growing a line for each, and the
+shared width holds only its balanced block's widest line (the
+[wrap-before-truncating rule](renderer-kit-type.md#wrap-before-truncating)).
+`cardTextMetrics` holds the insets, baselines, and character advances used to
+measure text (monospace at 0.6 em and the sans average, rounded up at the
+theme's extra-small size; `GraphCanvas` scales these by the theme size divided
+by 12 so VS Code's 11 px type yields slightly narrower cards). A label past its
+three lines is cut keeping its end (`cutKeepingEnd`), and a kind line or detail
+longer than its one line is cut at its end (`kindText`, `cutText`), each with
+the full string in the tooltip. Because width is fixed across all progress
+values, cards never resize during playback. Single-revision views have no change
+status, so they omit the footer and are 18 units shorter.
 
 **Centered comparison footers.** In a comparison, the footer band centers its
 status icon and wording together at every scale and opacity so text never
@@ -393,6 +411,14 @@ arrive straight takes it at the center. `GraphLayout.ports` stores each edge's
 ports and, for a single S, its band and track (`RoutePorts`), while `tidyRoute`
 strips floating-point slivers. Diff mode renders its union layout with the same
 routing pipeline.
+
+That polish has a budget (`routePolishSamples`): each routing pass weighs routes
+against the others they may cross only until it has walked that many route
+samples testing for crossings. Around hubs hundreds of long routes share, that
+work grows with the square of their routes; past the budget, routes not yet
+built take one S where it is clear and ELK's course elsewhere, runs sharing a
+gap still take tracks of their own in the rule's order, and the polishing passes
+stop. Every route is still drawn, and ordinary graphs stay well within it.
 
 **Splines and transition morphing.** The spline utilities—`splinePath`,
 `interpolateSpline`, `withSegments`, `followEndpoints`, `arrowEnding`,

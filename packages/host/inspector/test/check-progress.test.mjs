@@ -4,11 +4,12 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {CheckProgressTracker} from '../dist/ui/fixtures/check-progress.js'
 
-test('a check run records its first render, what finished and what is running', () => {
+test('a check run records how many checks it runs, its first render, what finished and what is running', () => {
   const tracker = new CheckProgressTracker()
   assert.equal(tracker.current().done, true)
-  const run = tracker.start()
+  const run = tracker.start(53)
   assert.deepEqual(tracker.current(), {
+    checks: 53,
     firstRenderMs: null,
     finished: [],
     running: null,
@@ -36,6 +37,7 @@ test('a check run records its first render, what finished and what is running', 
   assert.deepEqual(
     {...tracker.current(), finished: []},
     {
+      checks: 53,
       firstRenderMs: 1600,
       finished: [],
       running: null,
@@ -44,9 +46,10 @@ test('a check run records its first render, what finished and what is running', 
     },
   )
   // A new run forgets the last, and the old run's callbacks touch only its own progress.
-  const next = tracker.start()
+  const next = tracker.start(1)
   next.onStart('palette')
   run.onStart('relationships')
   assert.equal(tracker.current().running?.id, 'palette')
   assert.equal(tracker.current().finished.length, 0)
+  assert.equal(tracker.current().checks, 1)
 })

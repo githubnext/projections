@@ -7,11 +7,12 @@ import {
   type ProjectionEngine,
 } from '@githubnext/projections-schemas'
 import {validateComparisonDocument, validateExtractionDocument, type SchemaValidator} from './validators.js'
+import {artifactByteLimit} from '../constants.js'
 
 /** A saved artifact `loadArtifact` has verified: an extraction or a comparison, told apart by `format`. */
 export type ArtifactDocument = ExtractionDocument | ComparisonDocument
 /** The largest raw artifact `loadArtifact` accepts, in UTF-8 bytes: 320 MiB, as `limits.artifactBytes`. */
-export const maxArtifactBytes = 320 * 1024 * 1024
+export const maxArtifactBytes = artifactByteLimit
 
 /**
  * Why `loadArtifact` rejected a saved artifact: oversized or non-string input (`ARTIFACT_SIZE`, `ARTIFACT_INPUT`), an

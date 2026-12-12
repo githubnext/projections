@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {test} from 'node:test'
 import {allChecks, checkTitles, ProbeUnanswered, runChecks, selectedChecks} from '../dist/src/index.js'
 import {checkFailures, connectInspector, samples, scenarioKeys} from '../dist/playwright/index.js'
-import {StageRecord, bounded} from '../dist/playwright/bounded.js'
+import {StageRecord, bounded, stageLiveness} from '../dist/playwright/bounded.js'
 
 const noop = () => undefined
 
@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 53)
+  assert.equal(allChecks.length, 54)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -134,6 +134,46 @@ test('checks share a presentation they only read, and load it again once one act
   const acted = fakeDriver(['diff'], {drawn: ['a']})
   await runChecks(acted.driver, subject, {checks: ['affordances', 'identifiers']})
   assert.equal(diffLoads(acted.loads).length, 2)
+})
+
+test("checks that each read a settled view once share its load, and a read that fails is left to the check's own", async () => {
+  const checks = ['text-breaks', 'kind-lines', 'content-top', 'stage-insets']
+  const viewLoads = loads => loads.filter(load => load.comparisonMode === 'diff')
+  const separately = []
+  for (const id of checks) {
+    const {driver} = fakeDriver(['diff'])
+    separately.push(...(await runChecks(driver, subject, {checks: [id]})))
+  }
+  const shared = fakeDriver(['diff'])
+  const failing = new Set(['kindLines'])
+  const measure = shared.driver.measure
+  const measured = []
+  shared.driver.measure = async call => {
+    measured.push(call)
+    if (failing.delete(call)) throw new Error('Not answered')
+    return measure(call)
+  }
+  const together = await runChecks(shared.driver, subject, {checks})
+  const findings = results => results.map(({durationMs: _, ...result}) => result)
+  assert.deepEqual(findings(together), findings(separately))
+  // text-breaks loads the diff at full and phone width and takes every settled read of each, and the other checks read
+  // theirs from those loads, except kind-lines at full width: taking it along failed there, so it loads that view again
+  // and measures it itself.
+  assert.equal(viewLoads(shared.loads).length, 3)
+  assert.equal(measured.filter(call => call === 'kindLines').length, 3)
+  // A run takes along only the reads of the checks it runs.
+  const focused = fakeDriver(['diff'])
+  const focusedMeasure = focused.driver.measure
+  const reads = new Set()
+  focused.driver.measure = async call => {
+    reads.add(call)
+    return focusedMeasure(call)
+  }
+  await runChecks(focused.driver, subject, {checks: ['kind-lines']})
+  assert.deepEqual(
+    [...reads].filter(call => ['textBreaks', 'subjectIcons', 'labelLines', 'contentTop', 'stageInsets'].includes(call)),
+    [],
+  )
 })
 
 test('a shared presentation is loaded before a check waits on it, and a reload that fails answers nothing', async () => {
@@ -876,7 +916,7 @@ test('region-insets fails text of several lines against a change region, once pe
   assert.equal(failing.status, 'fail')
   // Two regions alike, at full and phone width, are one line.
   assert.deepEqual(failing.details, [
-    'In the diff, li.pk-relationship.pk-region[data-entity-id="a"]\'s lines of text are drawn 3px from its left edge: pad a region that holds several lines (the kit\'s `RelationshipItem` does) (4 like it)',
+    'In the diff, li.pk-relationship.pk-region[data-entity-id="a"]\'s lines of text are drawn 3px from its left edge: pad a region or row that holds several lines, or set its text as a label (the kit\'s `pk-label` and `RelationshipItem` do) (4 like it)',
   ])
 })
 
@@ -1016,6 +1056,61 @@ test('text-breaks, kind-lines and label-lines read every view, counting like fin
   )
   assert.equal(labels.status, 'fail')
   assert.match(labels.details[0], /draws the name "handled by" 39px below the first line of its value "OrderCancelled DomainEventHandler"/u)
+})
+
+test("wrap-before-cut's break opportunities are the kit's, and a middle cut is read on both sides", async () => {
+  const {breakOpportunities, couldWrap, hashCut} = await import('../dist/src/measure/text-cuts/shared.js')
+  // As the kit's `textBreaks` (its wrap tests): an acronym's end and a word after digits, no break inside a version's
+  // number or before a closing bracket.
+  assert.deepEqual(breakOpportunities('HTTPServer'), [4])
+  assert.deepEqual(breakOpportunities('Base64Encoder'), [6])
+  assert.deepEqual(breakOpportunities('v2Beta'), [2])
+  assert.deepEqual(breakOpportunities('IClock'), [])
+  assert.deepEqual(breakOpportunities("'3.11'"), [])
+  assert.deepEqual(breakOpportunities('f(a_)'), [1])
+  // None inside an opaque hash, though it mixes cases (the kit's hash rule); a short run is a camelCase word.
+  assert.deepEqual(breakOpportunities('aAbB'.repeat(16)), [])
+  assert.deepEqual(breakOpportunities(`digest: ${'aAbB'.repeat(16)}`), [8])
+  assert.deepEqual(breakOpportunities('aAbB'), [1, 3])
+  // A middle cut (`cutKeepingEnd`) could wrap where its end could, though its start is one word.
+  assert.equal(couldWrap('Refresh…missing episodes'), true)
+  assert.equal(couldWrap('Supercalifragilistic…'), false)
+  // A hash cut at its stable start (the kit's hash rule, in SVG) is cut on purpose, though its first digits in mixed
+  // case read as a camelCase name; so is one in brackets. A shorter or longer cut, or one in a word, is not.
+  const shown = 'aAbB'.repeat(3)
+  assert.equal(hashCut(`${shown}…`), true)
+  assert.equal(hashCut(`[${shown}…`), true)
+  assert.equal(hashCut('aAbB…'), false)
+  assert.equal(hashCut(`${shown}aA…`), false)
+  assert.equal(hashCut(`x${shown}…`), false)
+})
+
+test('wrap-before-cut reads every view and says how to wrap a cut title', async () => {
+  const cutDriver = cuts => ({
+    async load() {
+      return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff', 'animated']}}
+    },
+    async measure(call) {
+      return call === 'textCuts' ? cuts : undefined
+    },
+    sleep: () => Promise.resolve(),
+  })
+  const [clean] = await runChecks(cutDriver([]), subject, {checks: ['wrap-before-cut']})
+  assert.equal(clean.status, 'pass', clean.details.join('\n'))
+  const [cut] = await runChecks(
+    cutDriver([
+      {element: 'g.graph-node[data-entity-id="refresh"]', text: 'Refresh upcoming and miss…', lines: 1},
+      {element: 'g.graph-node[data-entity-id="db"]', text: 'Optimize the…', lines: 2},
+    ]),
+    subject,
+    {checks: ['wrap-before-cut']},
+  )
+  assert.equal(cut.status, 'fail')
+  assert.match(
+    cut.details[0],
+    /^In the diff: g\.graph-node\[data-entity-id="refresh"\] cuts "Refresh upcoming and miss…" on one line, though it could wrap between its words/u,
+  )
+  assert.match(cut.details[1], /cuts "Optimize the…" on its 2 lines, though it could wrap onto 3/u)
 })
 
 test("subject-icons reads every view, and the probe's subjects are the SDK's", async () => {
@@ -1232,6 +1327,61 @@ test('a stage request the page never answers fails, naming it, the scenario and 
     error =>
       /didn't answer measure\(settle\) for graph\/npm-express-5 within 0\.05 s/u.test(error.message) &&
       /status ready, renderer graph, diff, progress 1, painted 1, asked for 1217px; it last answered state/u.test(error.message),
+  )
+})
+
+test('an unanswered stage request says what the page and its renderer frame are doing then', async () => {
+  const record = new StageRecord()
+  await assert.rejects(
+    bounded(record, 'seek(0.72)', new Promise(noop), 50, async () => 'the stage page paints'),
+    error => /didn't answer seek\(0\.72\) within 0\.05 s: .* Now: the stage page paints\.$/u.test(error.message),
+  )
+  await assert.rejects(
+    bounded(record, 'seek(0.72)', new Promise(noop), 50, async () => {
+      throw new Error('page closed')
+    }),
+    error => /Asking the page what it is doing failed: Error: page closed\.$/u.test(error.message),
+  )
+  // A request answered while the page is being asked still failed: it timed out first.
+  let answer
+  const late = new Promise(resolve => {
+    answer = resolve
+  })
+  await assert.rejects(
+    bounded(record, 'seek(0.72)', late, 50, async () => {
+      answer({status: 'ready', progress: 0.72, errors: []})
+      await new Promise(resolve => {
+        setTimeout(resolve, 20)
+      })
+      return 'the stage page paints'
+    }),
+    error => /didn't answer seek\(0\.72\) within 0\.05 s: .* Now: the stage page paints\.$/u.test(error.message),
+  )
+})
+
+test('stage liveness tells a progress the renderer never applied from a page that stopped running', async () => {
+  // A page whose answers are `host` and `frame`, each a value, or undefined for one that never comes.
+  const page = (host, frame) => ({
+    evaluate: async () => host ?? new Promise(noop),
+    frameLocator: () => ({locator: () => ({evaluate: async () => (frame === undefined ? new Promise(noop) : frame)})}),
+  })
+  assert.equal(
+    await stageLiveness(page({progress: 0.72, rendered: 0.73}, '0.73'), 20),
+    "the stage page paints, at progress 0.72, its renderer having acknowledged 0.73; its renderer's frame paints, showing progress 0.73",
+  )
+  assert.equal(
+    await stageLiveness(page(undefined, undefined), 20),
+    "the stage page ran no animation frame within 0.02 s; its renderer's frame ran no animation frame within 0.02 s",
+  )
+  const closed = {
+    evaluate: async () => {
+      throw new Error('Target page, context or browser has been closed')
+    },
+    frameLocator: () => ({locator: () => ({evaluate: async () => null})}),
+  }
+  assert.equal(
+    await stageLiveness(closed, 20),
+    "the stage page couldn't be asked (Target page, context or browser has been closed); its renderer's frame paints, showing no progress",
   )
 })
 

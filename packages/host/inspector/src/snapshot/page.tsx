@@ -68,7 +68,7 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
     if (typeof requested === 'string') return undefined
     if (settings.withheld) {
       return {
-        withheld: `The custom renderer ${requested.bundle} is repository code that differs from the default branch's, so it needs --trust.`,
+        withheld: `The custom renderer ${requested.bundle} is repository code, so it needs --trust.`,
       }
     }
     if (!customRendererBase || !settings.definition) return undefined

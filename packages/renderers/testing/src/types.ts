@@ -26,8 +26,11 @@ export interface StageLoad {
   /** Definition renderer name, matched against the served bundles exactly as hosts do. */
   renderer: string
   subject: StageSubject
-  /** The projection `init` names; `kinds` is the definition's kind presentation (`presentation.kinds`). */
-  projection?: {id: string; title: string; kinds?: NonNullable<RendererProjection['kinds']>}
+  /**
+   * The projection `init` names; `kinds` is the definition's kind presentation (`presentation.kinds`), and `noun` what
+   * it tracks (`presentation.noun`).
+   */
+  projection?: {id: string; title: string} & Pick<RendererProjection, 'kinds' | 'noun'>
   /**
    * The comparison mode to announce in `init`. `'diff'` presents one static
    * comparison: the stage sends no `progress`, and `seek` only waits for a
@@ -206,6 +209,7 @@ export type ProbeCall =
   | 'subjectIcons'
   | 'changedValues'
   | 'labelLines'
+  | 'textCuts'
   | 'viewport'
 
 /** An entity element as painted: its box, effective opacity, paint and visible text. */
@@ -475,10 +479,14 @@ export interface CoveredFrame {
   rule?: string
   /**
    * The side where `fill` leaves a gap in the edge the box's other rows draw (`gap`), or draws its own edge against the
-   * box's (without `gap`).
+   * box's (without `gap`), or where `text` touches the box's inside.
    */
-  side?: 'left' | 'right'
+  side?: 'left' | 'right' | 'bottom'
   gap?: boolean
+  /** Text drawn against the box's inside with no padding between (`unpaddedText`), quoted. */
+  text?: string
+  /** How far `text` is from the box's inside on `side`, CSS px. */
+  inset?: number
 }
 
 /** A change region whose text of several lines is drawn against its edge (probe call `insets`). */
@@ -520,6 +528,16 @@ export interface WordBreak {
   text: string
   /** A separator on its value's last line but this many CSS pixels from its last character, rather than below it. */
   apart?: number
+}
+
+/** Text cut short with an ellipsis where it had room to wrap (probe call `textCuts`). */
+export interface TextCut {
+  /** The entity (or element) holding the text, described. */
+  element: string
+  /** The text as drawn, its ellipsis included. */
+  text: string
+  /** How many lines the text takes: 1 for a box cut on one line, else its wrapped lines. */
+  lines: number
 }
 
 /** A name drawn beside its value but off the value's first line (probe call `labelLines`). */
@@ -772,6 +790,7 @@ export type CheckId =
   | 'subject-icons'
   | 'changes-shown'
   | 'label-lines'
+  | 'wrap-before-cut'
   | 'drawn-reported'
 
 /**
@@ -791,10 +810,12 @@ export interface CheckResult {
 
 /**
  * How a check run the stage started (`StageApi.startChecks`) is going, for a caller that can't wait on its promise,
- * such as `projections check` holding it to a time: the first render's time once it's known, the checks that have
- * finished, the one running and for how long, and whether the run has ended (or why it threw).
+ * such as `projections check` holding it to a time: how many checks it runs, the first render's time once it's known,
+ * the checks that have finished, the one running and for how long, and whether the run has ended (or why it threw).
  */
 export interface CheckProgress {
+  /** How many checks the run runs (`selectedChecks`), which with the first render sets the time a caller allows it. */
+  checks: number
   /** How long the subject's first load took, once it has (`CheckOptions.onLoaded`). */
   firstRenderMs: number | null
   finished: CheckResult[]

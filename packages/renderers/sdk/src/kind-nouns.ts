@@ -1,5 +1,6 @@
 // The host's words for an extraction kind: English plurals, adjectives and phrases.
 import type {SummaryNoun} from './protocol.js'
+import {adjectiveLength, endingLength, iesPluralLength} from './constants.js'
 
 const prepositions = new Set(['on', 'to', 'by', 'of', 'from', 'in', 'for', 'with', 'at', 'into'])
 /** Words whose plural is the same word. */
@@ -45,14 +46,17 @@ export function adjectivalKind(words: readonly string[]): boolean {
   if (words.length > 1 && negations.has(first)) return true
   if (adjectiveLike.has(last)) return false
   if (adjectives.has(last)) return true
-  return (last.length > 4 && /[^e]ed$/u.test(last)) || (last.length > 5 && /(?:able|ible|ous|less)$/u.test(last))
+  return (
+    (last.length > adjectiveLength.ed && /[^e]ed$/u.test(last)) ||
+    (last.length > adjectiveLength.suffix && /(?:able|ible|ous|less)$/u.test(last))
+  )
 }
 
 /** A word's English plural, by the simple rules: `class` → `classes`, `policy` → `policies`, `key` → `keys`. */
 export function pluralWord(word: string): string {
   if (invariant.has(word.toLowerCase())) return word
   if (/[^aeiou]y$/iu.test(word)) return `${word.slice(0, -1)}ies`
-  if (/is$/iu.test(word)) return `${word.slice(0, -2)}es`
+  if (/is$/iu.test(word)) return `${word.slice(0, -endingLength.is)}es`
   if (/(?:[sxz]|ch|sh)$/iu.test(word)) return `${word}es`
   return `${word}s`
 }
@@ -98,8 +102,8 @@ export function humanizeKind(kind: string): SummaryNoun {
   if (words.length > 1 && prepositions.has(last.toLowerCase())) return {singular: phrase, plural: phrase}
   if (invariant.has(last.toLowerCase()) || adjectivalKind(words)) return {singular: phrase, plural: phrase}
   // Already plural: make the singular.
-  if (/[^aeiou]ies$/iu.test(last) && last.length > 4) return noun(`${last.slice(0, -3)}y`, last)
-  if (/(?:ss|x|z|ch|sh)es$/iu.test(last)) return noun(last.slice(0, -2), last)
+  if (/[^aeiou]ies$/iu.test(last) && last.length > iesPluralLength) return noun(`${last.slice(0, -endingLength.ies)}y`, last)
+  if (/(?:ss|x|z|ch|sh)es$/iu.test(last)) return noun(last.slice(0, -endingLength.es), last)
   if (/[^su]s$/iu.test(last) && !/(?:is|ss)$/iu.test(last)) return noun(last.slice(0, -1), last)
   return noun(last, pluralWord(last))
 }

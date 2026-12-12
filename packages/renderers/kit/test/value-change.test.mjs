@@ -1,9 +1,10 @@
 import {test} from 'node:test'
+import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {cutAtBreak, cutChange, diffCardText, relationshipFieldLines, relationshipLines} from '../dist/index.js'
-import {Chip, SvgValueChange, ValueChange, ValueMark} from '../dist/react.js'
+import {cutAtBreak, cutChange, cutKeepingEnd, diffCardText, relationshipFieldLines, relationshipLines} from '../dist/index.js'
+import {Chip, EntityCard, SvgValueChange, ValueChange, ValueMark} from '../dist/react.js'
 import {plain} from './markup.mjs'
 
 const html = node => renderToStaticMarkup(node)
@@ -16,6 +17,17 @@ test('a long value is cut at a word or identifier boundary, never inside a word'
   assert.equal(cutAtBreak('supercalifragilistic', 8), 'superca…', 'a first word longer than the room is cut inside itself')
 })
 
+test('a name cut past its lines keeps its end, where names that share a start differ', () => {
+  assert.equal(cutKeepingEnd('short', 10), 'short')
+  // Both the start and the end are whole words, and the end takes up to two thirds of the room.
+  assert.equal(cutKeepingEnd('Refresh upcoming and missing episodes', 26), 'Refresh…missing episodes')
+  assert.equal(cutKeepingEnd('Refresh upcoming and missing series', 26), 'Refresh…missing series')
+  assert.equal(cutKeepingEnd('Microsoft.Extensions.DependencyInjection.Abstractions', 24), 'Microsoft.…Abstractions')
+  // An end longer than its share of the room: one long word is cut at its end, as `wrapText` cuts one.
+  assert.equal(cutKeepingEnd('x'.repeat(30), 10), `${'x'.repeat(9)}…`)
+  assert.ok(cutKeepingEnd('Refresh upcoming and missing episodes', 26).length <= 26)
+})
+
 test("a change's two long values start where they first differ when what they share would hide it", () => {
   const before = 'add-labels max 3, only bug, enhancement, question, documentation'
   const after = `${before}, priority`
@@ -23,6 +35,24 @@ test("a change's two long values start where they first differ when what they sh
   assert.deepEqual(cutChange('1.2.3', '1.2.4', 30), ['1.2.3', '1.2.4'], 'short values stay whole')
   const [was, now] = cutChange('a completely different sentence about cats', 'another sentence entirely, about dogs', 20)
   assert.ok(was.endsWith('…') && now.endsWith('…') && !was.startsWith('…'), 'values that differ from the start keep it')
+})
+
+test("a change's side that starts past what both share is an excerpt, which the wrap-before-cut check passes by", () => {
+  const before = 'add-labels max 3, only bug, enhancement, question, documentation'
+  const after = `${before}, priority`
+  const excerpts = props =>
+    html(createElement(ValueChange, {before, after, limit: 30, ...props})).match(/data-projections-excerpt=""/gu) ?? []
+  for (const props of [{}, {variant: 'text'}, {variant: 'text', font: 'code'}]) {
+    assert.equal(excerpts(props).length, 2, JSON.stringify(props))
+  }
+  // A value cut only at its end is no excerpt: its ellipsis hides text, not a start both share.
+  assert.doesNotMatch(html(createElement(ValueChange, {before: `x ${before}`, after: 'y', limit: 30})), /data-projections-excerpt/u)
+  // So is each member of a list's change cut against the other it would read alike with.
+  const [was, now] = ['common.namespace.shared.component.old.Member', 'common.namespace.shared.component.new.Member']
+  for (const variant of ['pills', 'text']) {
+    const markup = html(createElement(ValueChange, {before: [was], after: [now], limit: 30, variant}))
+    assert.equal(markup.match(/data-projections-excerpt=""/gu)?.length, 2, variant)
+  }
 })
 
 test('a value change marks what it draws as a changed value, cut to its limit with the whole in its tooltip', () => {
@@ -33,6 +63,22 @@ test('a value change marks what it draws as a changed value, cut to its limit wi
   assert.ok(!plain(markup).includes(long), 'the whole value is left to the tooltip')
   assert.match(html(createElement(ValueChange, {before: 'a', after: 'b', variant: 'text'})), marked)
   assert.equal(plain(html(createElement(ValueChange, {before: long, after: 'x', limit: false}))).includes(long), true)
+})
+
+test('a cut value long enough to be set whole keeps the whole value in every tooltip, never the cut', () => {
+  const long = 'abcdefghijklmnopqrstuvwx'
+  const titles = props =>
+    [...html(createElement(ValueChange, {limit: 16, ...props})).matchAll(/title="([^"]*)"/gu)].map(([, title]) => title)
+  for (const props of [
+    {before: [long], after: []},
+    {before: [long], after: [], variant: 'text'},
+    {before: long, after: 'x'},
+    {before: long, after: 'x', variant: 'text'},
+  ]) {
+    const found = titles(props)
+    assert.ok(found.length > 1, 'the value and its long segment both have a tooltip')
+    assert.deepEqual(new Set(found), new Set([long]), JSON.stringify(props))
+  }
 })
 
 test("a list's change shows the members it gained and lost by name, not the two lists whole", () => {
@@ -159,4 +205,26 @@ test('values that would read alike are written as JSON, so the line still shows 
   const relationship = data => ({id: 'r', kind: 'uses', from: 'a', to: 'b', data})
   const row = {id: 'r', status: 'modified', before: relationship({optional: false}), after: relationship({optional: 'false'})}
   assert.deepEqual(relationshipLines(row), [{key: 'optional', before: 'false', after: '"false"'}])
+})
+
+test("a card named by a change in code keeps its name's lines whole, so its pills sit inside it, wrapped or not", () => {
+  const card = html(
+    createElement(EntityCard, {
+      id: 'route',
+      titleFont: 'code',
+      label: createElement(ValueChange, {layout: 'inline', before: 'PUT /items/{id}', after: 'PATCH /items/{id}'}),
+      selected: false,
+      onSelect: () => undefined,
+      mark: 'modified',
+    }),
+  )
+  // The change is inside the name label, which the stylesheet's exemption from trimming matches.
+  assert.match(
+    card,
+    /<span class="pk-entity-card-label pk-type-title pk-label pk-diff-text" data-projections-identifier=""><span class="pk-value-change"/u,
+  )
+  // Trimmed to its capitals, a label holding a change would end at its first pill's first baseline (status.css).
+  const css = readFileSync(new URL('../styles/status.css', import.meta.url), 'utf8')
+  // Wherever the change is inside the name: a renderer may hold it in an element of its own.
+  assert.match(css, /^\.pk \.pk-entity-card-label\.pk-label:has\(\.pk-value-change\) \{\n {2}text-box: none;/mu)
 })

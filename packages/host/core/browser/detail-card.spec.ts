@@ -38,6 +38,33 @@ async function layout(page: Page) {
   }
 }
 
+/** Whether `element` is where it was three frames ago. */
+const still = (element: Element) =>
+  new Promise<boolean>(resolve => {
+    const before = JSON.stringify(element.getBoundingClientRect())
+    const after = (frames: number) => {
+      requestAnimationFrame(() => {
+        if (frames > 1) after(frames - 1)
+        else resolve(JSON.stringify(element.getBoundingClientRect()) === before)
+      })
+    }
+    after(3)
+  })
+
+/**
+ * Waits until the card about `id` stands beside its item, where a click in it aims. The card opens in the stage's top
+ * corner (`data-placement="over"`) until the renderer reports where it draws the item, then moves beside it, and is
+ * placed again once the slot below it shows that anchor (`Selection anchor`), a line taller. On CI's Linux WebKit the
+ * anchor can land after Playwright has found a button in the card stable and before it presses it, so the press lands
+ * where the card was: wait for the card's last place first.
+ */
+async function placed(page: Page, id: string) {
+  await expect(card(page)).toHaveAttribute('data-detail-card', id)
+  await expect(card(page)).not.toHaveAttribute('data-placement', 'over')
+  await expect(output(page, 'Selection anchor')).not.toHaveText('none')
+  await expect.poll(() => card(page).evaluate(still)).toBe(true)
+}
+
 /** Whether the card is inside the viewport. */
 async function inViewport(page: Page) {
   const box = (await card(page).boundingBox())!
@@ -159,16 +186,18 @@ test('a connection selects its item and moves the card; evidence asks the host t
   await page.setViewportSize({width: 1440, height: 900})
   await open(page, 'before=v1&after=v3')
   await frame(page).locator('[data-entity-id="payments"][role="button"]').first().click()
-  await expect(card(page)).toHaveAttribute('data-detail-card', 'payments')
+  await placed(page, 'payments')
   const first = (await card(page).boundingBox())!
   // Payments → Audit log (calls), added: a relationship; its card lists its endpoints.
   await card(page).getByRole('button', {name: 'Payments → Audit log (calls), Added'}).click()
   await expect(output(page, 'Host selection')).toHaveText('audit-payments')
   await expect(card(page)).toHaveAttribute('data-detail-card', 'audit-payments')
   await expect(card(page).getByRole('heading', {level: 3})).toBeFocused()
+  await placed(page, 'audit-payments')
   await card(page).getByRole('button', {name: 'To: Audit log, Added'}).click()
   await expect(output(page, 'Host selection')).toHaveText('audit')
   await expect(card(page).getByRole('heading', {name: 'Audit log', level: 3})).toBeFocused()
+  await placed(page, 'audit')
   await expect.poll(async () => JSON.stringify(await card(page).boundingBox())).not.toBe(JSON.stringify(first))
   // An added item's fields are its new values.
   await expect(card(page).locator('.ph-detail-status .ph-change-pill')).toHaveText(['Added'])

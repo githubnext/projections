@@ -71,7 +71,7 @@ pub(super) fn candidates(
         let mut proposal = candidate(descriptor, EXTRACTOR, basis, adopted(authored), descriptor["template"].clone());
         let mut needs = vec![json!({"kind": "configuration", "message":
             "no package declares its public API (exports, types or typings) beside a tsconfig.json: set inputs.tsconfig, or inputs.entrypoints"})];
-        needs.extend(installed(&project, "", committed));
+        needs.extend(installed(&project, "", committed, &proposal["definition"]));
         proposal["needs"] = json!(needs);
         found.push(proposal);
     }
@@ -165,18 +165,33 @@ fn packages(
             let mut definition = descriptor["template"].clone();
             definition["id"] = json!(id);
             definition["title"] = json!(format!("{}: {name}", descriptor["title"].as_str().unwrap_or(EXTRACTOR)));
-            definition["inputs"] = plan.inputs;
+            definition["inputs"] = plan.inputs.clone();
             if let Some(timeout) = timeout(plan.sources) {
                 definition["execution"]["timeoutMs"] = json!(timeout);
             }
-            let tsconfig = definition["inputs"]["tsconfig"].clone();
             // As `named::recount` counts it, before grouping, so an adopted package keeps its own proposal.
             let adopted = super::named::adopted_among(authored, &id, EXTRACTOR, &definition["inputs"]);
             let adopted = adopted.as_str();
+            // An adopted package's needs are its definition's: the extractor reads that definition's inputs.
+            let own_definition = authored
+                .iter()
+                .find(|item| adopted.is_some_and(|adopted| item["id"] == adopted))
+                .copied();
+            let own = own_definition.map(|own| &own["inputs"]);
+            let tsconfig = own
+                .and_then(|inputs| inputs.get("tsconfig"))
+                .unwrap_or(&plan.inputs["tsconfig"])
+                .clone();
+            let plan = match own {
+                Some(inputs) => plan::adopted(&project, &planned, &planned_listed, &package, &program, plan, inputs),
+                None => plan,
+            };
             let basis = json!({"pattern": "**/package.json", "count": 1, "examples": [manifest], "file": manifest, "project": directory});
+            // The definition the extractor runs with: its prepare steps are the ones that run.
+            let runs = own_definition.cloned().unwrap_or_else(|| definition.clone());
             let mut proposal = candidate(descriptor, &id, basis, adopted, definition);
             let mut needs: Vec<Value> = plan.needs;
-            needs.extend(installed(&project, directory, committed));
+            needs.extend(installed(&project, directory, committed, &runs));
             needs.extend(unbuilt(plan.builds, tsconfig.as_str()));
             needs.extend(generated::ungenerated(&project, tracked, directory, &value, &plan.entries));
             proposal["needs"] = json!(needs);

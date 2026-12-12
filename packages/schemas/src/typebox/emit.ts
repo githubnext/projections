@@ -13,6 +13,9 @@ export interface EmittedSchema {
 const first = ['$schema', '$id', '$ref', 'title', 'description', 'type', 'const', 'enum', 'additionalProperties', 'required', 'properties']
 const last = new Set(['$defs'])
 
+/** A JSON object: a schema, or a map of names to schemas. */
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+
 function ordered(entries: [string, unknown][]): [string, unknown][] {
   const rank = (key: string) => {
     const index = first.indexOf(key)
@@ -26,15 +29,18 @@ function ordered(entries: [string, unknown][]): [string, unknown][] {
 }
 
 /**
- * JSON Schema documents from TypeBox schemas: draft 2020-12, with an absolute `$id` per document, shared
- * definitions in the `$defs` of the document that defines them and `$ref`s everywhere else.
+ * JSON Schema documents from TypeBox schemas: draft 2020-12, with an absolute `$id` per document (at its major
+ * `version`, default 0), shared definitions in the `$defs` of the document that defines them and `$ref`s everywhere
+ * else, another major version of the same document included.
  */
-export function emit(documents: {name: string; title: string; schema: TSchema}[], version = 0): EmittedSchema[] {
-  const published = new Set(documents.map(document => document.name))
+export function emit(documents: {name: string; title: string; schema: TSchema; version?: number}[]): EmittedSchema[] {
+  const published = new Set(documents.map(document => schemaUrl(document.name, document.version)))
   return documents.map(document => {
+    const version = document.version ?? 0
     const reference = (home: Home) => {
-      if (!published.has(home.document)) throw new Error(`${document.name} refers to unpublished ${home.document}`)
-      const base = home.document === document.name ? '' : schemaUrl(home.document, version)
+      const target = schemaUrl(home.document, home.version)
+      if (!published.has(target)) throw new Error(`${document.name} v${version} refers to unpublished ${target}`)
+      const base = target === schemaUrl(document.name, version) ? '' : target
       return home.name === undefined ? base || '#' : `${base}#/$defs/${home.name}`
     }
     // Maps of names to schemas keep their order; only schema keywords are ordered.
@@ -47,7 +53,7 @@ export function emit(documents: {name: string; title: string; schema: TSchema}[]
       const home = top ? undefined : homeOf(value)
       if (home) {
         // A use of a shared definition: a `$ref`, with any annotations the use adds (such as a description).
-        const definition = definitionAt(home) as unknown as Record<string, unknown>
+        const definition: Readonly<Record<string, unknown>> = {...definitionAt(home)}
         const extras = Object.entries(value).filter(([key, item]) => definition[key] !== item)
         return Object.fromEntries(
           ordered([...extras.map(([key, item]) => [key, serialize(item, false)] as [string, unknown]), ['$ref', reference(home)]]),
@@ -57,13 +63,14 @@ export function emit(documents: {name: string; title: string; schema: TSchema}[]
         ordered(
           Object.entries(value).map(([key, item]) => [
             key,
-            ['properties', 'patternProperties', '$defs'].includes(key) ? names(item as Record<string, unknown>) : serialize(item, false),
+            ['properties', 'patternProperties', '$defs'].includes(key) && isObject(item) ? names(item) : serialize(item, false),
           ]),
         ),
       )
     }
-    const root = serialize(document.schema, true) as Record<string, unknown>
-    const definitions = definitionsOf(document.name)
+    const root = serialize(document.schema, true)
+    if (!isObject(root)) throw new Error(`${document.name}'s schema is not an object`)
+    const definitions = definitionsOf(document.name, version)
     const json = Object.fromEntries(
       ordered([
         ['$schema', 'https://json-schema.org/draft/2020-12/schema'],

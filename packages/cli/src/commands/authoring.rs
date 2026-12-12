@@ -10,7 +10,7 @@ use anyhow::{Context, Result, bail, ensure};
 use clap::{Args, Subcommand, ValueEnum};
 use serde_json::{Value, json};
 
-use super::{Execution, install_cancellation, output, reported};
+use super::{Execution, argv::command_argv, install_cancellation, output, reported};
 use crate::{artifact, browser, check, engine, fixtures, help_text, runtime::Runner, scaffold};
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -114,8 +114,9 @@ pub struct Check {
     /// PROJECTIONS_BROWSER_NO_SANDBOX is 1
     #[arg(long)]
     pub browser_no_sandbox: bool,
-    /// Seconds the renderer checks may take on each scenario. Default: 60 times the scenario's first render, at least 120
-    /// and at most 900. When it runs out, the checks that finished keep their results and the running one fails
+    /// Seconds the renderer checks may take on each scenario. Default: for each check the scenario runs, 3 seconds and 3
+    /// times its first render, at least 120 and at most 900. When it runs out, the checks that finished keep their results
+    /// and the running one fails
     #[arg(long, value_name = "SECONDS")]
     pub timeout: Option<u64>,
     /// Write or rewrite the snapshots of comparator tests (never their expectations)
@@ -177,9 +178,7 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
     let extractor = match (args.extractor, args.command, args.language) {
         (Some(id), _, _) if args.inputs.is_empty() => Some(scaffold::Extractor::Builtin(id)),
         (Some(id), _, _) => Some(scaffold::Extractor::BuiltinWith(id, inputs(&args.inputs)?)),
-        (None, Some(command), _) => Some(scaffold::Extractor::Command(
-            artifact::parse(&command).context("--command must be a JSON array of strings")?,
-        )),
+        (None, Some(command), _) => Some(scaffold::Extractor::Command(command_argv(&command)?)),
         (None, None, Some(language)) => Some(scaffold::Extractor::Starter(Some(match language {
             Language::Node => scaffold::Language::Node,
             Language::Python => scaffold::Language::Python,

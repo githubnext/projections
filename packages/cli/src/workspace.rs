@@ -197,6 +197,14 @@ pub fn state(runner: &Runner, root: &Path) -> State {
         0,
     )));
     state.insert("working-tree".into(), fingerprint);
+    // Where the default branch is: Branch changes is named and counted from it, and it moves (a fetch, a commit in
+    // another worktree) with nothing here changing. Its own kind, since a working-tree result isn't out of date then.
+    let tip = crate::history::default_branch(runner, root).and_then(|branch| runner.resolve(root, &branch).ok());
+    let tip = tip
+        .unwrap_or_default()
+        .bytes()
+        .fold(0u64, |hash, byte| hash.wrapping_mul(31).wrapping_add(u64::from(byte)));
+    state.insert("default-branch".into(), vec![Some((tip, None, 0))]);
     state
 }
 
@@ -309,5 +317,32 @@ mod tests {
         after.insert("renderer:b".into(), vec![None]);
         assert_eq!(changes(&before, &after), ["definitions", "renderer:b", "extractor:a"]);
         assert!(changes(&after, &after).is_empty());
+    }
+
+    #[test]
+    fn the_default_branch_moving_is_its_own_change() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let git = |args: &[&str]| {
+            let output = std::process::Command::new("git")
+                .args(["-c", "user.name=T", "-c", "user.email=t@example.invalid"])
+                .args(args)
+                .current_dir(root)
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{output:?}");
+            String::from_utf8(output.stdout).unwrap().trim().to_owned()
+        };
+        git(&["init", "--quiet", "--initial-branch=main"]);
+        fs::write(root.join("a.txt"), "a\n").unwrap();
+        git(&["add", "."]);
+        git(&["commit", "--quiet", "-m", "Start"]);
+        git(&["checkout", "--quiet", "-b", "feature"]);
+        let runner = Runner::new(root.to_path_buf(), false);
+        let before = state(&runner, root);
+        // main moves on, as a commit in another worktree moves it: nothing in this one changes.
+        let advanced = git(&["commit-tree", "-m", "Advance", "-p", "main", "main^{tree}"]);
+        git(&["update-ref", "refs/heads/main", &advanced]);
+        assert_eq!(changes(&before, &state(&runner, root)), ["default-branch"]);
     }
 }

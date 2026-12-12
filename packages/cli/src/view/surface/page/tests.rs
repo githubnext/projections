@@ -53,7 +53,7 @@ fn a_comparison_without_changes_says_what_the_page_says_it_tracks() {
         "noChanges": "No workflow changes. Both revisions present the same items.",
     });
     let mut lines = Vec::new();
-    describe(&mut lines, &view, &json!({}));
+    describe(&mut lines, &view, &json!({}), "the working tree's");
     let text = lines.join("\n");
     assert!(
         text.contains("Changes: none of 3 items.\nNo workflow changes. Both revisions present the same items."),

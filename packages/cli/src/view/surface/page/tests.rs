@@ -44,12 +44,29 @@ fn a_change_is_listed_with_its_context() {
     );
 }
 
+#[test]
+fn a_comparison_without_changes_says_what_the_page_says_it_tracks() {
+    let view = json!({
+        "compared": true,
+        "rows": 3,
+        "changes": {},
+        "noChanges": "No workflow changes. Both revisions present the same items.",
+    });
+    let mut lines = Vec::new();
+    describe(&mut lines, &view, &json!({}), "the working tree's");
+    let text = lines.join("\n");
+    assert!(
+        text.contains("Changes: none of 3 items.\nNo workflow changes. Both revisions present the same items."),
+        "{text}"
+    );
+}
+
 /// The page report both agent adapters read (`tests/fixtures/agent-views.json`): its mode in the toolbar's order, its
-/// counts, a split, and the selection read as VS Code's current view reads them (`pageLines`).
+/// counts, a split, the words of a comparison without changes, and the selection read as VS Code's current view reads them (`pageLines`).
 #[test]
 fn the_page_report_reads_as_vs_codes() {
     let fixture: serde_json::Value = serde_json::from_str(include_str!("../../../../tests/fixtures/agent-views.json")).unwrap();
-    for page in [&fixture["page"], &fixture["page"]["split"]] {
+    for page in [&fixture["page"], &fixture["page"]["split"], &fixture["page"]["unchanged"]] {
         let view = &page["view"];
         let mut lines = Vec::new();
         describe(&mut lines, view, &json!({"status": view["status"]}), "the working tree's");

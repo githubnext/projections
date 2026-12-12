@@ -916,7 +916,7 @@ test('region-insets fails text of several lines against a change region, once pe
   assert.equal(failing.status, 'fail')
   // Two regions alike, at full and phone width, are one line.
   assert.deepEqual(failing.details, [
-    'In the diff, li.pk-relationship.pk-region[data-entity-id="a"]\'s lines of text are drawn 3px from its left edge: pad a region that holds several lines (the kit\'s `RelationshipItem` does) (4 like it)',
+    'In the diff, li.pk-relationship.pk-region[data-entity-id="a"]\'s lines of text are drawn 3px from its left edge: pad a region or row that holds several lines, or set its text as a label (the kit\'s `pk-label` and `RelationshipItem` do) (4 like it)',
   ])
 })
 

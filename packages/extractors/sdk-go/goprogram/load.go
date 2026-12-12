@@ -37,7 +37,7 @@ type listed struct {
 	Incomplete      bool
 	Error           *struct{ Err string }
 	DepsErrors      []*struct{ Err string }
-	Module          *struct{ Path, GoVersion string }
+	Module          *struct{ Path, GoVersion, Dir string }
 }
 
 // Program is the type-checked program: the packages the patterns matched, in
@@ -93,6 +93,7 @@ func list(dir string, patterns []string) ([]*listed, error) {
 	for {
 		pkg := new(listed)
 		if err := decoder.Decode(pkg); errors.Is(err, io.EOF) {
+			markUsed(packages)
 			return packages, nil
 		} else if err != nil {
 			return nil, fmt.Errorf("go list output: %w", err)

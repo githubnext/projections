@@ -495,13 +495,8 @@
       0 0 / 100% var(--stroke) no-repeat,
     linear-gradient(var(--pk-band-ink), var(--pk-band-ink));
 }
-.pk .pk-entity-card-foot > .pk-change-footer .pk-status-part {
-  min-width: 0;
-}
+/* A footer's words end in an ellipsis where its parts don't fit (status.css), on the card's tighter lines. */
 .pk .pk-entity-card-foot > .pk-change-footer .pk-status-word {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   line-height: var(--projections-line-height-tight);
 }
 .pk .pk-relationship-list {

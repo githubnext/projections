@@ -120,3 +120,37 @@ func (v *factVisitor) comparisons(expr ast.Expr) []Test {
 	collect(expr)
 	return out
 }
+
+// guards records the module predicates cond calls, alone or as terms an `&&` joins, as guards of body.
+func (v *factVisitor) guards(cond ast.Expr, body ast.Node, at ast.Node) {
+	if v.fn == nil {
+		return
+	}
+	var terms []ast.Expr
+	var collect func(expr ast.Expr)
+	collect = func(expr ast.Expr) {
+		if binary, ok := unparen(expr).(*ast.BinaryExpr); ok && binary.Op == token.LAND {
+			collect(binary.X)
+			collect(binary.Y)
+			return
+		}
+		terms = append(terms, unparen(expr))
+	}
+	collect(cond)
+	for _, term := range terms {
+		negated := false
+		if not, ok := term.(*ast.UnaryExpr); ok && not.Op == token.NOT {
+			term, negated = unparen(not.X), true
+		}
+		call, ok := term.(*ast.CallExpr)
+		if !ok || len(call.Args) == 0 {
+			continue
+		}
+		predicate := staticCallee(v.info, call)
+		if predicate == nil || predicate.Pkg() == nil || !v.program.Matched[predicate.Pkg().Path()] {
+			continue
+		}
+		v.facts.Guards = append(v.facts.Guards, Guard{Func: v.fn, Predicate: predicate, Argument: v.expression(call.Args[0]),
+			Negated: negated, Calls: v.calls(body), Position: v.position(at)})
+	}
+}

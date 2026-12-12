@@ -52,6 +52,9 @@ own `go` command ([`goprogram`](../goprogram)) and returns an `Analysis`:
   - `Members`: the constant keys of map, slice and array literals, and the table
     that holds them.
   - `Assignments`: struct fields given a constant or a function.
+  - `Guards`: branches that run when a module predicate holds
+    (`if remoteAttemptTool(call.ToolName) { … }`), with the predicate's argument
+    structurally and the guarded calls.
   - `Goroutines`: the functions the module starts concurrently (`go` statements,
     errgroup's `Go`, sync.WaitGroup's `Go`).
 

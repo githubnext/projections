@@ -78,6 +78,21 @@ type Assignment struct {
 	Position token.Position
 }
 
+// Guard is a branch that runs when a module predicate holds: `if remoteAttemptTool(call.ToolName) { … }`, also as one
+// of the terms an `&&` joins. A convention whose predicates list names (a tool's capability) reads which names reach
+// the guarded calls.
+type Guard struct {
+	// Func is the declared function the branch is in, and Predicate the module function its condition calls.
+	Func      *types.Func
+	Predicate *types.Func
+	// Argument is the predicate's first argument, structurally; Negated, whether the condition is `!predicate(…)`.
+	Argument Expression
+	Negated  bool
+	// Calls are the module functions the guarded branch calls, in source order.
+	Calls    []*types.Func
+	Position token.Position
+}
+
 // Goroutine is a function the module starts concurrently: with a `go` statement (`go s.loop(ctx)`, or a literal
 // `go func() { … }()`), or with a library function that runs its argument concurrently (errgroup's Go and TryGo,
 // sync.WaitGroup's Go).
@@ -104,6 +119,7 @@ type Facts struct {
 	Members     []Member
 	Assignments []Assignment
 	Goroutines  []Goroutine
+	Guards      []Guard
 }
 
 // TestsIn are the tests in fn.

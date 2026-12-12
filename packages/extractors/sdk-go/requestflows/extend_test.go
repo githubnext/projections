@@ -29,13 +29,17 @@ type capability struct {
 const tools requestflows.Namespace = "tool"
 
 // toolsPass is a team's convention: each constant a capability predicate lists is a tool, and the predicate that
-// lists it says whether it reads or writes the agent's store. The dispatcher's cases, those testing the Name field of
-// a tools.Call, say what each tool runs.
+// lists it says whether it reads or writes the agent's store, and a branch the predicate guards runs for each tool it
+// lists. The dispatcher's cases, those testing the Name field of a tools.Call, say what each tool runs.
 func toolsPass() requestflows.Pass {
 	predicates := []struct{ name, access string }{{"tools.ReadOnly", "reads"}, {"tools.Writes", "writes"}}
 	return requestflows.Pass{Name: "tools", Run: func(flow *requestflows.Flow) error {
 		store := requestflows.Node[requestflows.NoData]{ID: "service:agent-store", Kind: "service", Label: "Agent store"}
 		if err := requestflows.Draw(flow.Graph, store); err != nil {
+			return err
+		}
+		name, err := flow.Field("tools.Call", "Name")
+		if err != nil {
 			return err
 		}
 		for _, predicate := range predicates {
@@ -48,6 +52,13 @@ func toolsPass() requestflows.Pass {
 					entry, err := flow.AddEntry(tools, value.Text, value.Text, tool{Tool: value.Text})
 					if err != nil {
 						return err
+					}
+					for _, guard := range flow.Facts().Guards {
+						if guard.Predicate == fn && !guard.Negated && guard.Argument.Field() == name {
+							for _, call := range guard.Calls {
+								entry.Runs(call)
+							}
+						}
 					}
 					edge := requestflows.Edge[capability]{Kind: predicate.access, From: entry.ID, To: store.ID, Data: capability{predicate.name}}
 					if err := requestflows.Connect(flow.Graph, edge); err != nil {
@@ -81,6 +92,9 @@ func TestATeamsConventionComposesOnTheDefault(t *testing.T) {
 		`calls:tool:publish->func:(*example.com/tools/server.Server).publish`,
 		`writes:func:(*example.com/tools/server.Server).publish->sink:database:sql-database`,
 		`reads:func:(*example.com/tools/server.Server).search->sink:database:sql-database`,
+		// A branch the Writes predicate guards runs for each tool it lists.
+		`calls:tool:publish->func:(*example.com/tools/server.Server).audit`,
+		`calls:tool:archive->func:(*example.com/tools/server.Server).audit`,
 		// A loop started in the background is an entry point too.
 		`calls:background:go server.(*Server).sweep->func:(*example.com/tools/server.Server).sweep`,
 		`writes:func:(*example.com/tools/server.Server).sweep->sink:database:sql-database`,
@@ -155,6 +169,8 @@ func TestBoundaryReachIsOptInAndDeclaredByTheConvention(t *testing.T) {
 	}
 	want := []string{
 		"reaches:background:go server.(*Server).sweep->boundary:sql-database:write",
+		// Through the branch Writes guards.
+		"reaches:tool:archive->boundary:sql-database:write",
 		"reaches:tool:publish->boundary:sql-database:write",
 		"reaches:tool:search->boundary:sql-database:call",
 	}
@@ -162,7 +178,8 @@ func TestBoundaryReachIsOptInAndDeclaredByTheConvention(t *testing.T) {
 		t.Fatalf("reaches %v", reaches)
 	}
 	publish, _ := c.Relationship("reaches:tool:publish->boundary:sql-database:write")
-	if publish.Data["via"] != "Server.publish" || !slices.Equal(publish.Data["path"].([]any), []any{"Server.publish"}) {
+	// The first path breadth first, through the steps in the order the passes added them: the guarded audit first.
+	if publish.Data["via"] != "Server.audit" || !slices.Equal(publish.Data["path"].([]any), []any{"Server.audit"}) {
 		t.Errorf("publish reaches through %v", publish.Data)
 	}
 	if len(c.Volatile) != 2 {

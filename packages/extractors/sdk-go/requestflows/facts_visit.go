@@ -56,6 +56,7 @@ func (v *factVisitor) walk(node ast.Node) {
 			v.switchStmt(node)
 		case *ast.IfStmt:
 			v.equalTests(node.Cond, node.Body, node)
+			v.guards(node.Cond, node.Body, node)
 		case *ast.ReturnStmt:
 			for _, result := range node.Results {
 				v.equalTests(result, nil, result)

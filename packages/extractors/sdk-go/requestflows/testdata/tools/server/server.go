@@ -13,6 +13,9 @@ type Server struct{ db *sql.DB }
 
 // Run dispatches a tool call by its name.
 func (s *Server) Run(ctx context.Context, call tools.Call) error {
+	if tools.Writes(call.Name) && ctx.Err() == nil {
+		s.audit(ctx, call.Name)
+	}
 	switch {
 	case call.Name == tools.SearchTool:
 		return s.search(ctx)
@@ -25,6 +28,10 @@ func (s *Server) Run(ctx context.Context, call tools.Call) error {
 }
 
 func (s *Server) validate(ctx context.Context) error { return ctx.Err() }
+
+func (s *Server) audit(ctx context.Context, name string) {
+	_, _ = s.db.ExecContext(ctx, "insert into audit (tool) values ($1)", name)
+}
 
 func (s *Server) search(ctx context.Context) error {
 	_, err := s.db.QueryContext(ctx, "select title from posts")

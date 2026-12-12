@@ -183,7 +183,7 @@ export class FolderModel implements vscode.Disposable {
         key,
         this.lease
           .current()
-          .then(runner => describeView(runner, {...input, pinned: true}))
+          .then(runner => describeView(runner, {pinned: true, ...input}))
           .then(
             view => {
               this.described.set(key, view)
@@ -201,7 +201,7 @@ export class FolderModel implements vscode.Disposable {
     if (!pair) return undefined
     const view = this.view
     if (view && samePair({...(view.pair.before ? {before: view.pair.before} : {}), after: view.pair.after}, pair)) return sideLabels(view)
-    const other = this.describedOther({pair})
+    const other = this.describedOther({pair, hold: true})
     return other ? sideLabels(other) : undefined
   }
 
@@ -210,7 +210,7 @@ export class FolderModel implements vscode.Disposable {
     const known = this.labels(pair)
     if (known) return known
     const runner = await this.lease.current()
-    return describeView(runner, {pair, pinned: true}).then(sideLabels, () => undefined)
+    return describeView(runner, {pair, hold: true}).then(sideLabels, () => undefined)
   }
 
   /** The folder's backend, for asking the CLI a fact. */

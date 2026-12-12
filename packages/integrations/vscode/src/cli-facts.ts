@@ -16,7 +16,9 @@ export interface ViewInput {
   choice?: string | undefined
   pair?: RevisionPair | undefined
   title?: string | undefined
-  /** The host holds this pair (a pinned tab), rather than resolving the choice again as refs move. */
+  /** The pair stays as it is, rather than the choice resolving again as refs move. */
+  hold?: boolean
+  /** A pinned tab's pair: held, and its title says so. */
   pinned?: boolean
   /** List every choice the repository offers, each with whether it applies here. */
   choices?: boolean
@@ -39,6 +41,7 @@ export function viewPath(input: ViewInput): string {
   set('title', input.title)
   set('projection', input.projection)
   set('definitionRevision', input.definitionRevision)
+  if (input.hold) query.set('hold', 'true')
   if (input.pinned) query.set('pinned', 'true')
   if (input.choices) query.set('choices', 'true')
   return `/api/view?${query.toString()}`
@@ -90,7 +93,7 @@ export async function scopedTree(runner: Pick<Runner, 'request'>, tree: string, 
 
 /** The commits refs name here (`working-tree` and unknown refs name none), as the CLI resolves a pair's sides. */
 export async function resolveCommits(runner: Pick<Runner, 'request'>, pair: RevisionPair): Promise<(string | undefined)[]> {
-  const view = await describeView(runner, {pair, pinned: true}).catch(() => undefined)
+  const view = await describeView(runner, {pair, hold: true}).catch(() => undefined)
   return [view?.before?.commit ?? undefined, view?.after.commit ?? undefined]
 }
 

@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {test} from 'node:test'
 import {allChecks, checkTitles, ProbeUnanswered, runChecks, selectedChecks} from '../dist/src/index.js'
 import {checkFailures, connectInspector, samples, scenarioKeys} from '../dist/playwright/index.js'
-import {StageRecord, bounded} from '../dist/playwright/bounded.js'
+import {StageRecord, bounded, stageLiveness} from '../dist/playwright/bounded.js'
 
 const noop = () => undefined
 
@@ -1327,6 +1327,61 @@ test('a stage request the page never answers fails, naming it, the scenario and 
     error =>
       /didn't answer measure\(settle\) for graph\/npm-express-5 within 0\.05 s/u.test(error.message) &&
       /status ready, renderer graph, diff, progress 1, painted 1, asked for 1217px; it last answered state/u.test(error.message),
+  )
+})
+
+test('an unanswered stage request says what the page and its renderer frame are doing then', async () => {
+  const record = new StageRecord()
+  await assert.rejects(
+    bounded(record, 'seek(0.72)', new Promise(noop), 50, async () => 'the stage page paints'),
+    error => /didn't answer seek\(0\.72\) within 0\.05 s: .* Now: the stage page paints\.$/u.test(error.message),
+  )
+  await assert.rejects(
+    bounded(record, 'seek(0.72)', new Promise(noop), 50, async () => {
+      throw new Error('page closed')
+    }),
+    error => /Asking the page what it is doing failed: Error: page closed\.$/u.test(error.message),
+  )
+  // A request answered while the page is being asked still failed: it timed out first.
+  let answer
+  const late = new Promise(resolve => {
+    answer = resolve
+  })
+  await assert.rejects(
+    bounded(record, 'seek(0.72)', late, 50, async () => {
+      answer({status: 'ready', progress: 0.72, errors: []})
+      await new Promise(resolve => {
+        setTimeout(resolve, 20)
+      })
+      return 'the stage page paints'
+    }),
+    error => /didn't answer seek\(0\.72\) within 0\.05 s: .* Now: the stage page paints\.$/u.test(error.message),
+  )
+})
+
+test('stage liveness tells a progress the renderer never applied from a page that stopped running', async () => {
+  // A page whose answers are `host` and `frame`, each a value, or undefined for one that never comes.
+  const page = (host, frame) => ({
+    evaluate: async () => host ?? new Promise(noop),
+    frameLocator: () => ({locator: () => ({evaluate: async () => (frame === undefined ? new Promise(noop) : frame)})}),
+  })
+  assert.equal(
+    await stageLiveness(page({progress: 0.72, rendered: 0.73}, '0.73'), 20),
+    "the stage page paints, at progress 0.72, its renderer having acknowledged 0.73; its renderer's frame paints, showing progress 0.73",
+  )
+  assert.equal(
+    await stageLiveness(page(undefined, undefined), 20),
+    "the stage page ran no animation frame within 0.02 s; its renderer's frame ran no animation frame within 0.02 s",
+  )
+  const closed = {
+    evaluate: async () => {
+      throw new Error('Target page, context or browser has been closed')
+    },
+    frameLocator: () => ({locator: () => ({evaluate: async () => null})}),
+  }
+  assert.equal(
+    await stageLiveness(closed, 20),
+    "the stage page couldn't be asked (Target page, context or browser has been closed); its renderer's frame paints, showing no progress",
   )
 })
 

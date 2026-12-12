@@ -91,9 +91,10 @@ impl Runner {
         }
         if let Some(path) = supplied {
             document["provenance"]["reproducibility"] = json!("unknown");
+            // By its name alone: a saved document holds no path of the machine that made it.
             document["provenance"]["limitations"] = json!([format!(
                 "Supplied as extractor output in {}; no extractor ran, so the revision names only the definition's.",
-                path.display()
+                crate::render::file_name(path)
             )]);
         }
         for limitation in examined.skipped_limitations(super::effective_scope(definition).as_deref()) {

@@ -1,5 +1,5 @@
 // The graph drawn for one laid-out transition.
-import {useCallback, useMemo, useRef, useState, type CSSProperties} from 'react'
+import {useMemo, useRef, useState, type CSSProperties} from 'react'
 import {entityLabels, keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererFocus} from '@githubnext/projections-renderer-sdk/protocol'
 import {emphasisInset} from '../../border.js'
@@ -10,7 +10,7 @@ import {useFraming, useGraphZoom} from './framing.js'
 import {focusArea, type FocusArea} from '../../graph-canvas/focus.js'
 import {boundariesHoldingChanges} from '../../graph-canvas/holds-changes.js'
 import {EntityCard} from './entity-card.js'
-import {GraphFooter, type StripRoom} from './graph-footer.js'
+import {GraphFooter} from './graph-footer.js'
 import {EdgeOrigins} from './edge-origins.js'
 import {Arrowheads, drawnLinks, GraphLink, linkRecedes, RaisedLink, raisedLinks} from './graph-link.js'
 import {GroupNode} from './group-node.js'
@@ -18,49 +18,16 @@ import {BlockTray} from './block-tray.js'
 import type {TransitionEdge} from '../../graph-transition.js'
 import {provisional, useViewChange, type Drawn} from './moving-view.js'
 import {useAnchoredScroll} from './anchored-scroll.js'
-import {StageCover, StageInsetBottom, useSelectable, useStageCover, useStageInsetBottom} from '../shell/frame.js'
+import {useSelectable} from '../shell/frame.js'
 import {useDrawnPart} from '../drawn-report.js'
 import {changedEnds, drawnSize} from '../../drawn.js'
-import {graphPadding} from '../../constants.js'
 /** The footer's selection strip: none where nothing is selectable, else reserved where a focus can fill it, else as needed. */
 function footerStrip(selectable: boolean, focusable: boolean): 'none' | 'reserved' | 'needed' {
   if (!selectable) return 'none'
   return focusable ? 'reserved' : 'needed'
 }
 
-/**
- * The graph, with its footer strip floating over the stage's foot (see `GraphFooter`). To the drawing, the strip is
- * one more thing overlaid at the frame's foot: its box is added to the host's cover (`stage-cover`), and the band the
- * host keeps at the foot (`stage-inset-bottom`) reaches up to the strip's top edge and the drawing's own padding above
- * it, so the fit, the opening view and a focus keep clear of it as of the host's overlays, and the last row scrolls
- * clear of both.
- */
 export function LaidOutGraph(props: LaidOutGraphProps) {
-  const [strip, setStrip] = useState<StripRoom>()
-  const onStrip = useCallback((next: StripRoom | undefined) => setStrip(last => (sameRoom(last, next) ? last : next)), [])
-  const cover = useStageCover()
-  const insetBottom = useStageInsetBottom()
-  const foot = strip ? Math.max(insetBottom ?? 0, strip.foot + graphPadding) : insetBottom
-  // Only a host that sends a cover gets the strip in it; one that sends only bands keeps clear of the strip by its band.
-  const covered = useMemo(() => (cover && strip ? [...cover, strip.rect] : cover), [cover, strip])
-  return (
-    <StageInsetBottom value={foot}>
-      <StageCover value={covered}>
-        <GraphDrawing {...props} onStrip={onStrip} />
-      </StageCover>
-    </StageInsetBottom>
-  )
-}
-
-/** Whether two measurements of the strip's room are the same. */
-function sameRoom(a: StripRoom | undefined, b: StripRoom | undefined): boolean {
-  if (!a || !b) return a === b
-  return (
-    a.foot === b.foot && a.rect.x === b.rect.x && a.rect.y === b.rect.y && a.rect.width === b.rect.width && a.rect.height === b.rect.height
-  )
-}
-
-function GraphDrawing(props: LaidOutGraphProps & {onStrip: (room: StripRoom | undefined) => void}) {
   const {progress, onSelect, comparing, transition, orientation, cap} = props
   // Where nothing can be selected, the footer strip is never drawn: every pane of the view keeps the same room.
   const selectable = useSelectable()
@@ -69,6 +36,8 @@ function GraphDrawing(props: LaidOutGraphProps & {onStrip: (room: StripRoom | un
   const target = useMemo(() => (diff ? transition.diff : transition(progress)), [diff, transition, progress])
   const {framing, bounds, flush} = useFraming(transition, diff)
   const scroller = useRef<HTMLDivElement>(null)
+  // How far the footer strip, floating over the stage's foot, reaches up from the stage's bottom edge (`GraphFooter`).
+  const [strip, setStrip] = useState(0)
   // What was drawn last, as of the last render: a new view moves from it.
   const [drawnLast, setDrawnLast] = useState<Drawn>()
   // The synthetic relationships under the pointer and under keyboard focus, by key: the SDK rings only entities.
@@ -133,6 +102,7 @@ function GraphDrawing(props: LaidOutGraphProps & {onStrip: (room: StripRoom | un
     orientation,
     drawn,
     hold,
+    strip,
   )
   if (drawnLast?.transition !== transition || drawnLast.target !== target || drawnLast.bounds !== bounds || drawnLast.scale !== scale) {
     setDrawnLast({transition, target, bounds, scale})
@@ -242,10 +212,10 @@ function GraphDrawing(props: LaidOutGraphProps & {onStrip: (room: StripRoom | un
           sharedOpen={sharedOpen}
           setSharedOpen={setSharedOpen}
           onSelect={onSelect}
-          onRoom={props.onStrip}
+          onRoom={setStrip}
         />
       </div>
-      {/* Under the drawing, which starts at the frame's top as every renderer's content does. */}
+      {/* Under the stage, which starts at the frame's top as every renderer's content does. */}
       <Notice shown={cap.include.size} total={cap.total} noun="entities">
         {leftOut(cap)}
       </Notice>

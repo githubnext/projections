@@ -18,8 +18,11 @@ import {cutCardMargin, graphPadding, layoutEpsilon, pixelTolerance, strokeRoom} 
  * `useFraming`), so they line up with the host's column; and above it the host's `stage-inset-top`, where it sends
  * one, so the graph opens below what the host overlays on the frame's top. A host that says exactly what it overlays
  * (`stage-cover`) leaves the top to `useCoveredPadding`, which moves it down only where the fitted graph would reach.
+ * Below it, at least `strip` (how far the footer strip floating over the stage's foot reaches up from the stage's
+ * bottom edge, see `GraphFooter`) and `graphPadding` above that, so the drawing keeps clear of the strip as it is fitted,
+ * opened, focused and scrolled to its end.
  */
-export function useGraphPadding(): GraphPadding {
+export function useGraphPadding(strip = 0): GraphPadding {
   const x = useStageInset() ?? graphPadding
   const insetTop = useStageInsetTop()
   const insetBottom = useStageInsetBottom()
@@ -27,7 +30,8 @@ export function useGraphPadding(): GraphPadding {
   // only bands keeps clear of them.
   const covered = Boolean(useStageCover())
   const top = covered ? graphPadding : (insetTop ?? graphPadding)
-  const y = covered ? graphPadding : Math.max(graphPadding, insetBottom ?? 0)
+  const band = covered ? graphPadding : Math.max(graphPadding, insetBottom ?? 0)
+  const y = strip > 0 ? Math.max(band, strip + graphPadding) : band
   return useMemo(() => ({x, y, top}), [x, y, top])
 }
 
@@ -97,7 +101,8 @@ export function useFraming(transition: GraphTransition, diff: boolean) {
  * without an area fits everything whatever the floor. Zoom
  * enlarges it. All of it comes from the framing (every layout the transition passes through), so the scale only
  * changes with the frame, never while scrubbing. `hold` keeps a drawn scale across a new layout (see
- * `StageZoomOptions.hold`). Also reads the theme's border widths.
+ * `StageZoomOptions.hold`). `strip` is the room the footer strip takes at the stage's foot (`useGraphPadding`). Also
+ * reads the theme's border widths.
  */
 export function useGraphZoom(
   scroller: RefObject<HTMLDivElement | null>,
@@ -108,10 +113,11 @@ export function useGraphZoom(
   orientation: 'vertical' | 'horizontal' = 'vertical',
   drawn: readonly ContentBox[] = [],
   hold?: {key: unknown; scale: number},
+  strip = 0,
 ) {
   const {area, request} = focus
   const floor = useOpeningFloor(scroller, framing)
-  const padding = useCoveredPadding(scroller, bounds, useGraphPadding())
+  const padding = useCoveredPadding(scroller, bounds, useGraphPadding(strip))
   const flush = useStageInset() !== undefined
   // The scale drawn last: zoomed in, a content-sized stage grows to it (see `FitOptions.drawnScale`).
   const [drawnScale, setDrawnScale] = useState(0)

@@ -1,21 +1,13 @@
 // The graph's footer strip: the focused item's label or caption, and the menu of shared dependencies.
 import {useLayoutEffect, useRef, type RefObject} from 'react'
-import type {CoverRect} from '../../fit.js'
 import type {TransitionEdge, TransitionNode} from '../../graph-transition.js'
+import {useStageInsetBottom} from '../shell/frame.js'
 import {displayed} from './cards.js'
-
-/** The room the drawn footer strip takes over the stage's foot (see `GraphFooter`). */
-export interface StripRoom {
-  /** The strip's box, CSS px from the frame's top left, as a host's `stage-cover` rectangles are. */
-  rect: CoverRect
-  /** How far the strip's top edge lies above the frame's bottom edge, CSS px. */
-  foot: number
-}
 
 /**
  * The footer strip floats over the stage's foot, above what the host overlays there (`stage-inset-bottom`), as the
  * host's own overlays do: the stage and its dot grid run under it to the frame's bottom edge, and the drawing scrolls
- * under it. The drawing keeps clear of it as it does of them (`onRoom`, which `LaidOutGraph` adds to the host's cover).
+ * under it. The drawing keeps clear of it as it does of them (`onRoom`, which `LaidOutGraph` pads the drawing's foot by).
  * It takes room when it has something to say: the focused item's label or the shared dependencies. A renderer that can
  * focus items (it passes GraphCanvas `focus`, if only as `undefined`) has the strip from the start, so focusing never
  * changes the drawing's room and its fit. Until something is focused, the strip is blank and paints nothing
@@ -35,8 +27,8 @@ export function GraphFooter(props: {
   sharedOpen: boolean
   setSharedOpen: (open: boolean | ((open: boolean) => boolean)) => void
   onSelect: (id: string) => void
-  /** Told the room the strip takes whenever it changes, and undefined while it isn't drawn. */
-  onRoom: (room: StripRoom | undefined) => void
+  /** Told how far the strip reaches up from the stage's bottom edge, CSS px, whenever it changes; 0 while it isn't drawn. */
+  onRoom: (room: number) => void
 }) {
   const {caption, strip, shared, nodeById, sharedOpen, setSharedOpen, onSelect, onRoom} = props
   const drawn = strip === 'reserved' || (strip === 'needed' && (caption !== '' || shared.length > 0))
@@ -78,35 +70,25 @@ export function GraphFooter(props: {
 }
 
 /**
- * Measures the room the strip (`element`) takes while it is `drawn`, on every resize of it or of the frame (which moves
- * it), and tells `onRoom`; undefined while it isn't drawn.
+ * Measures how far the strip (`element`) reaches up from the bottom edge of the stage it floats over (its parent) while
+ * it is `drawn`, and tells `onRoom`; 0 while it isn't drawn. It is measured again whenever the strip, the stage (which a
+ * notice under it shortens) or the frame resizes, and when the host's `stage-inset-bottom`, which places it, changes.
  */
-function useStripRoom(element: RefObject<HTMLDivElement | null>, drawn: boolean, onRoom: (room: StripRoom | undefined) => void): void {
+function useStripRoom(element: RefObject<HTMLDivElement | null>, drawn: boolean, onRoom: (room: number) => void): void {
+  const insetBottom = useStageInsetBottom()
   useLayoutEffect(() => {
     const strip = element.current
-    if (!drawn || !strip) {
-      onRoom(undefined)
+    const stage = strip?.parentElement
+    if (!drawn || !strip || !stage) {
+      onRoom(0)
       return undefined
     }
-    const frame = strip.ownerDocument.documentElement
-    const view = strip.ownerDocument.defaultView
-    const measure = () => {
-      const box = strip.getBoundingClientRect()
-      const top = Math.floor(box.top)
-      onRoom({
-        rect: {
-          x: Math.floor(box.left + (view?.scrollX ?? 0)),
-          y: top + Math.floor(view?.scrollY ?? 0),
-          width: Math.ceil(box.width),
-          height: Math.ceil(box.bottom) - top,
-        },
-        foot: Math.max(0, frame.clientHeight - top),
-      })
-    }
+    const measure = () => onRoom(Math.max(0, Math.ceil(stage.getBoundingClientRect().bottom - strip.getBoundingClientRect().top)))
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(strip)
-    observer.observe(frame)
+    observer.observe(stage)
+    observer.observe(strip.ownerDocument.documentElement)
     return () => observer.disconnect()
-  }, [element, drawn, onRoom])
+  }, [element, drawn, onRoom, insetBottom])
 }

@@ -6542,6 +6542,17 @@ KindLegend({ kinds, label }: { kinds: Array<string>; label?: string }): Element 
 Distinct entity kinds, as a legend the host draws once beside every pane.
 Outside a kit renderer it draws them as compact chips.
 
+### `KindNouns`
+
+```ts
+KindNouns(props: ProviderProps<(kind: string) => SummaryNoun>): ReactNode
+```
+
+A kind's words in this frame (`kindNoun`): the definition's noun, else the renderer's, else the host's. Outside a kit
+renderer, the host's words. The cards that count items by kind, such as a fold of items removed together
+(`useMassFolds`), word their kind with it. A renderer that draws items under kinds of its own, other than the kinds
+the summary bar counts, provides its words for them around what it draws, from the frame's (`useKindNoun`).
+
 ### `KitRenderer`
 
 ```ts
@@ -7254,6 +7265,14 @@ useHeldPane(): "after" | "before" | undefined
 ```
 
 The held pane this frame shows (`HeldPane`), or undefined.
+
+### `useKindNoun`
+
+```ts
+useKindNoun(): (kind: string) => SummaryNoun
+```
+
+A kind's words in this frame, as the summary bar words it (see `KindNouns`).
 
 ### `useLegend`
 

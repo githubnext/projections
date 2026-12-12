@@ -4,7 +4,9 @@ import {kindNoun} from '../summary.js'
 
 /**
  * A kind's words in this frame (`kindNoun`): the definition's noun, else the renderer's, else the host's. Outside a kit
- * renderer, the host's words.
+ * renderer, the host's words. The cards that count items by kind, such as a fold of items removed together
+ * (`useMassFolds`), word their kind with it. A renderer that draws items under kinds of its own, other than the kinds
+ * the summary bar counts, provides its words for them around what it draws, from the frame's (`useKindNoun`).
  */
 export const KindNouns = createContext<(kind: string) => SummaryNoun>(kind => kindNoun(kind))
 

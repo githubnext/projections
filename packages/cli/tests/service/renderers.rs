@@ -124,7 +124,7 @@ async fn renderer_statuses(fixture: &Fixture, revisions: &[&str]) -> Vec<u16> {
 }
 
 #[tokio::test]
-async fn custom_renderers_need_trust_unless_they_match_the_default_branch() {
+async fn custom_renderers_need_trust_on_every_revision() {
     let fixture = Fixture::new(false, false, false).await;
     let repo = fixture.root.join("repo");
     custom_renderer(&repo, "<!doctype html><p>base</p>");
@@ -133,23 +133,16 @@ async fn custom_renderers_need_trust_unless_they_match_the_default_branch() {
     custom_renderer(&repo, "<!doctype html><p>side</p>");
     let side = commit_all(&repo);
     git(&repo, &["checkout", "--quiet", &base]);
+    // The working tree and HEAD hold the default branch's bundle, byte for byte: it is repository code all the same.
+    default_branch(&repo, &base);
 
-    // Without a default branch to compare with, every custom renderer is withheld.
     let policy = |definitions: &Value| definitions["policies"][0].clone();
     let definitions = fixture.get("/api/definitions").await.json();
     assert_eq!(definitions["executionAuthorized"], false);
     assert_eq!(
-        policy(&definitions),
-        json!({"id": "custom", "requiresTrust": false, "rendererRequiresTrust": true})
-    );
-    let revisions = ["working-tree", base.as_str(), side.as_str()];
-    assert_eq!(renderer_statuses(&fixture, &revisions).await, [403, 403, 403]);
-
-    default_branch(&repo, &base);
-    assert_eq!(
-        fixture.get("/api/definitions").await.json()["policies"],
+        definitions["policies"],
         json!([
-            {"id": "custom", "requiresTrust": false, "rendererRequiresTrust": false},
+            {"id": "custom", "requiresTrust": false, "rendererRequiresTrust": true},
             {"id": "example", "requiresTrust": true, "rendererRequiresTrust": false},
         ])
     );
@@ -158,14 +151,15 @@ async fn custom_renderers_need_trust_unless_they_match_the_default_branch() {
         policy(&definitions),
         json!({"id": "custom", "requiresTrust": false, "rendererRequiresTrust": true})
     );
-    assert_eq!(renderer_statuses(&fixture, &revisions).await, [200, 200, 403]);
+    let revisions = ["working-tree", base.as_str(), side.as_str()];
+    assert_eq!(renderer_statuses(&fixture, &revisions).await, [403, 403, 403]);
     let prefix = fixture.get("/api/renderers").await.json()["customRendererBase"].clone();
     let response = fixture
-        .request("GET", &format!("{}{side}/custom/index.html", prefix.as_str().unwrap()), vec![], b"")
+        .request("GET", &format!("{}{base}/custom/index.html", prefix.as_str().unwrap()), vec![], b"")
         .await;
     assert!(response.text().contains("--trust"), "{}", response.text());
 
-    // A built-in extractor that runs no repository code needs no --trust.
+    // A built-in extractor that runs no repository code needs no --trust; the built-in renderer draws its extraction.
     let job = fixture.job(json!({"projectionId": "custom", "before": "HEAD"})).await;
     let job = fixture.finished(job["id"].as_str().unwrap()).await;
     assert_eq!(job["status"], "completed", "{job}");
@@ -178,24 +172,8 @@ async fn custom_renderers_need_trust_unless_they_match_the_default_branch() {
     assert!(fixture.get("/api/definitions").await.json().get("commit").is_none());
     assert_eq!(
         renderer_statuses(&fixture, &["HEAD", head["commit"].as_str().unwrap()]).await,
-        [400, 200]
+        [400, 403]
     );
-
-    // Uncommitted changes to the renderer are repository code the default branch doesn't have.
-    custom_renderer(&repo, "<!doctype html><p>edited</p>");
-    assert_eq!(policy(&fixture.get("/api/definitions").await.json())["rendererRequiresTrust"], true);
-    assert_eq!(renderer_statuses(&fixture, &["working-tree"]).await, [403]);
-    git(&repo, &["checkout", "--quiet", "--", "."]);
-
-    // A checked-out pull request head is HEAD and the working tree, and still differs from the default branch.
-    git(&repo, &["checkout", "--quiet", "side"]);
-    assert_eq!(policy(&fixture.get("/api/definitions").await.json())["rendererRequiresTrust"], true);
-    assert_eq!(renderer_statuses(&fixture, &revisions).await, [403, 200, 403]);
-    // One that leaves the renderer alone runs it.
-    git(&repo, &["checkout", "--quiet", "-b", "unchanged", &base]);
-    fs::write(repo.join("unrelated.txt"), "unrelated").unwrap();
-    let unchanged = commit_all(&repo);
-    assert_eq!(renderer_statuses(&fixture, &["working-tree", unchanged.as_str()]).await, [200, 200]);
     fixture.close().await;
 }
 
@@ -217,8 +195,8 @@ async fn trusted_services_run_every_custom_renderer() {
     fixture.close().await;
 }
 
-/// A renderer development server serves the package's live sources, not the
-/// bundle the trust policy compared, so the Inspector is offered one only with --trust.
+/// A renderer development server serves the package's live sources, repository
+/// code like the built bundle, so the Inspector is offered one only with --trust.
 #[tokio::test]
 async fn renderer_development_servers_need_trust() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -258,8 +236,7 @@ async fn renderer_development_servers_need_trust() {
             serde_json::to_vec(&json!({"id": "custom", "extractor": "repository-map", "renderer": {"bundle": "ui/dist"}})).unwrap(),
         )
         .unwrap();
-        let commit = commit_all(&repo);
-        default_branch(&repo, &commit);
+        commit_all(&repo);
         fs::create_dir_all(repo.join("ui/node_modules/.projections")).unwrap();
         fs::write(
             repo.join("ui/node_modules/.projections/renderer-dev-server.json"),
@@ -277,10 +254,7 @@ async fn renderer_development_servers_need_trust() {
             }
             tokio::time::sleep(std::time::Duration::from_millis(200)).await;
         }
-        assert_eq!(
-            policy["rendererRequiresTrust"], false,
-            "the built bundle matches the default branch's"
-        );
+        assert_eq!(policy["rendererRequiresTrust"], true, "a custom renderer is repository code");
         assert_eq!(policy.get("rendererDevServer").is_some(), trust, "{trust}: {policy}");
         fixture.close().await;
     }

@@ -444,7 +444,7 @@ pub fn list(directory: &Path, args: List) -> Result<()> {
                 ""
             },
             if projection["rendererRequiresTrust"] == true {
-                "; its custom renderer differs from the default branch's and requires --trust"
+                "; its custom renderer is repository code and requires --trust"
             } else {
                 ""
             }

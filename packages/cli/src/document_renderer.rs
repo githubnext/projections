@@ -153,11 +153,11 @@ pub fn from_repository(repo: &Path, trust: bool, definition: &Value, revision: &
         Err(error) if !trust => return Ok(withheld(revision, format!("{error:#}"))),
         Err(error) => return Err(error),
     };
-    if !trust && crate::runtime::Runner::new(repo.to_path_buf(), false).renderer_requires_trust(definition, &revision)? {
+    if !trust && crate::runtime::Runner::renderer_requires_trust(definition) {
         let bundle = bundle_of(definition);
         return Ok(withheld(
             &revision,
-            format!("The custom renderer {bundle} is repository code that differs from the default branch's, so it needs --trust"),
+            format!("The custom renderer {bundle} is repository code, so it needs --trust"),
         ));
     }
     Ok(FromRepository { revision, withheld: None })

@@ -1698,8 +1698,8 @@ fn the_card_frame_is_transparent_outside_its_corners_unless_matted() {
 }
 
 /// A definition's custom renderer is served from its definition revision, under
-/// the same trust rule as `inspect`: one that differs from the default branch's
-/// needs --trust, even when it is checked out.
+/// the same trust rule as `inspect`: every custom renderer needs --trust, the
+/// default branch's included.
 #[test]
 fn custom_renderers_run_from_their_revision_and_others_need_trust() {
     let Some(browser) = prerequisites("snapshot custom renderers") else {
@@ -1749,7 +1749,10 @@ fn custom_renderers_run_from_their_revision_and_others_need_trust() {
         succeeded(&result);
         (fs::read(file(name)).unwrap(), String::from_utf8_lossy(&result.stderr).into_owned())
     };
-    let (own, notes) = run("custom.png", &["show", &custom, "-p", "files"]);
+    // The default branch's own renderer is repository code too.
+    let (_, notes) = run("merged-withheld.png", &["show", &custom, "-p", "files"]);
+    assert!(notes.contains("needs --trust"), "{notes}");
+    let (own, notes) = run("custom.png", &["show", &custom, "-p", "files", "--trust"]);
     assert!(!notes.contains("note:"), "{notes}");
     let (withheld, notes) = run("withheld.png", &["show", &side, "-p", "files"]);
     assert!(notes.contains("needs --trust"), "{notes}");
@@ -1804,9 +1807,9 @@ fn exported(page: &Path) -> (Option<String>, Vec<String>) {
     (custom, names)
 }
 
-/// `--html` holds a custom renderer under the same trust rule as `--png`: the default branch's runs without --trust;
-/// one that differs is left out without it, with a note, for the built-in renderer of its schema, and held with it;
-/// and `--definition-revision` picks the renderer of the definition that applied. Writing a page runs no browser.
+/// `--html` holds a custom renderer under the same trust rule as `--png`: without --trust it is left out, with a note,
+/// for the built-in renderer of its schema, the default branch's included, and held with it; and
+/// `--definition-revision` picks the renderer of the definition that applied. Writing a page runs no browser.
 #[test]
 fn html_pages_hold_custom_renderers_under_the_trust_rule() {
     if !assets().join("renderers/index.json").is_file() {
@@ -1860,8 +1863,11 @@ fn html_pages_hold_custom_renderers_under_the_trust_rule() {
             .is_some_and(|html| html.contains(&format!("content=\"{version}\"")))
     };
     let ((custom, _), notes) = export("merged.html", &["show", &merged, "-p", "files"]);
+    assert!(notes.contains("needs --trust"), "{notes}");
+    assert!(custom.is_none(), "the default branch's renderer needs --trust too");
+    let ((custom, _), notes) = export("merged-trusted.html", &["show", &merged, "-p", "files", "--trust"]);
     assert!(!notes.contains("note:"), "{notes}");
-    assert!(marked(&custom, "merged"), "the default branch's renderer runs without --trust");
+    assert!(marked(&custom, "merged"));
     let ((custom, builtins), notes) = export("withheld.html", &["show", &changed, "-p", "files"]);
     assert!(notes.contains("needs --trust"), "{notes}");
     assert!(custom.is_none(), "a changed renderer is left out without --trust");

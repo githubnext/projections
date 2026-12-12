@@ -29,8 +29,8 @@ export type {
 /**
  * What using a definition requires, as `projections list` reports it:
  * `requiresTrust` when its extractor runs repository code, and
- * `rendererRequiresTrust` when its custom renderer is repository code that
- * differs from the bundle at the revision's merge base with the default branch.
+ * `rendererRequiresTrust` when it has a custom renderer, which is repository
+ * code on every revision.
  */
 export interface InspectorPolicy {
   id: string

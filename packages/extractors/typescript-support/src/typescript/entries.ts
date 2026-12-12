@@ -118,22 +118,30 @@ function addPackage(project: Project, resolve: Resolve, entries: Entry[], pkg: P
 
 /**
  * The entries a pattern in `inputs.entrypoints` names (`{"./*": "src/*.ts"}`): each program module it matches that its
- * package exposes, under the subpath with the `*` its match.
+ * package exposes and that it `owns` (`subpathKey`), under the subpath with the `*` its match. A pattern whose tracked
+ * matches another key all owns (a `null` excluding them) has none, rather than matching nothing: they aren't read.
  */
-function explicitPattern(project: Project, subpath: string, relative: string): Entry[] {
+function explicitPattern(project: Project, subpath: string, relative: string, owns: (concrete: string) => boolean): Entry[] {
   if (subpath.split('*').length !== 2) {
     throw new Error(
       `\`inputs.entrypoints\` pattern ${code(relative)} needs a subpath key with exactly one \`*\` (for example \`{"./*": "src/*.ts"}\`), not ${code(subpath)}`,
     )
   }
+  const concrete = (star: string): string => subpath.split('*').join(star)
   const matched = patternModules(project, slash(path.resolve(project.root, relative)))
-  if (!matched.length) throw new Error(`\`inputs.entrypoints\` pattern ${code(relative)} matched no program sources`)
-  return matched.map(({star, relative: file}) => ({
-    pkg: owner(project, path.resolve(project.root, file)),
-    subpath: subpath.split('*').join(star),
-    file: path.resolve(project.root, file),
-    wildcard: true,
-  }))
+  if (!matched.length) {
+    const tracked = patternMatches(slash(path.normalize(relative)), project.context.files)
+    if (tracked.length && tracked.every(({star}) => !owns(concrete(star)))) return []
+    throw new Error(`\`inputs.entrypoints\` pattern ${code(relative)} matched no program sources`)
+  }
+  return matched
+    .filter(({star}) => owns(concrete(star)))
+    .map(({star, relative: file}) => ({
+      pkg: owner(project, path.resolve(project.root, file)),
+      subpath: concrete(star),
+      file: path.resolve(project.root, file),
+      wildcard: true,
+    }))
 }
 
 /**
@@ -145,9 +153,7 @@ function explicitEntries(project: Project, resolve: Resolve, map: EntryMap): Ent
   const keys = map.map(([subpath]) => subpath)
   return map.flatMap(([subpath, relative]): Entry[] => {
     if (relative === null) return []
-    if (relative.includes('*')) {
-      return explicitPattern(project, subpath, relative).filter(entry => subpathKey(keys, entry.subpath) === subpath)
-    }
+    if (relative.includes('*')) return explicitPattern(project, subpath, relative, concrete => subpathKey(keys, concrete) === subpath)
     const pkg = owner(project, path.resolve(project.root, relative))
     return [{pkg, subpath, file: resolve(pkg, subpath, relative), wildcard: false}]
   })

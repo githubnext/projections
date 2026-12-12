@@ -229,8 +229,10 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
                 let mut kept = vec![];
                 for mut item in items.drain(..) {
                     // A package's subpath map, among several packages' entry points: its own entries that are present,
-                    // and its `null`s, which exclude subpaths, while it still names a source.
+                    // and its `null`s, which exclude subpaths, while it still names a source. One that named none is
+                    // kept for the helper to reject.
                     if let Value::Object(entries) = &mut item {
+                        let named = names_source(entries);
                         let mut present = serde_json::Map::new();
                         for (key, value) in std::mem::take(entries) {
                             if keep(cx, &value)? {
@@ -238,7 +240,7 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
                             }
                         }
                         *entries = present;
-                        if entries.values().any(Value::is_string) {
+                        if !named || names_source(entries) {
                             kept.push(item);
                         }
                     } else if keep(cx, &item)? {
@@ -248,13 +250,17 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
                 *items = kept;
             }
             Some(Value::Object(entries)) => {
+                let named = names_source(entries);
                 let mut kept = serde_json::Map::new();
                 for (key, value) in std::mem::take(entries) {
                     if keep(cx, &value)? {
                         kept.insert(key, value);
                     }
                 }
-                *entries = kept;
+                // Its `null`s alone, once the sources it named are gone, are no entry points.
+                if !named || names_source(&kept) {
+                    *entries = kept;
+                }
             }
             _ => {}
         }
@@ -266,6 +272,11 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
         }
     }
     Ok((declared == 0 || present > 0).then_some(request))
+}
+
+/// Whether a subpath map of `inputs.entrypoints` names a source path, rather than only `null`s that exclude subpaths.
+fn names_source(entries: &serde_json::Map<String, Value>) -> bool {
+    entries.values().any(Value::is_string)
 }
 
 /// Whether an entry point pattern (`src/*.ts`) matches one of the revision's files, recording it as an anchor of the
@@ -495,6 +506,27 @@ mod tests {
         assert_eq!(
             request["projection"]["definition"]["inputs"],
             json!({"tsconfigs": ["a/tsconfig.json"], "entrypoints": [{".": "a/src/index.ts", "./internal/*": null}, {".": "b/src/index.ts"}]})
+        );
+        // One map's `null`s alone, once its sources are gone, are left out, while a map that never named a source, or
+        // names something else, is kept for the helper to reject.
+        let inputs = |entrypoints: Value| {
+            let definition = json!({"id": "api", "extractor": "typescript-public-api", "inputs": {"tsconfig": "a/tsconfig.json", "entrypoints": entrypoints}});
+            present_inputs(&projections_extractor_sdk::testing::context(root.path(), definition))
+                .unwrap()
+                .unwrap()["projection"]["definition"]["inputs"]
+                .clone()
+        };
+        assert_eq!(
+            inputs(json!({".": "a/src/gone.ts", "./internal/*": null})),
+            json!({"tsconfig": "a/tsconfig.json"})
+        );
+        assert_eq!(
+            inputs(json!([{"./internal/*": null}, {".": false}])),
+            json!({"tsconfig": "a/tsconfig.json", "entrypoints": [{"./internal/*": null}, {".": false}]})
+        );
+        assert_eq!(
+            inputs(json!({"./internal/*": null})),
+            json!({"tsconfig": "a/tsconfig.json", "entrypoints": {"./internal/*": null}})
         );
     }
 }

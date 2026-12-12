@@ -1247,6 +1247,15 @@ test('a subpath a more specific export excludes with null is no entry, as Node r
     './types/internal/state.js State',
     './types/payload.js Payload',
   ])
+  // A pattern whose matches are all excluded adds nothing, rather than matching nothing.
+  const internalOnly = Object.fromEntries(Object.entries(files).filter(([file]) => file !== 'types/payload.d.ts'))
+  const onlyExcluded = await fixture(t, internalOnly, 'typescript-public-api', {
+    entrypoints: {'.': 'src/index.ts', './types/*': 'types/*', './types/internal/*': null},
+  })
+  assert.deepEqual(
+    (await collectTypeScript(onlyExcluded)).entities.filter(node => node.kind !== 'member').map(node => node.label),
+    ['index'],
+  )
   await assert.rejects(labels({entrypoints: {'./types/internal/*': null}}), /must name at least one source path/u)
   await assert.rejects(labels({entrypoints: {'.': 'src/index.ts', './types/internal/*': false}}), /or \x60null\x60 to exclude a subpath/u)
 })

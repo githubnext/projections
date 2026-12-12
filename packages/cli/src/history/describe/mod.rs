@@ -7,6 +7,7 @@
 //! between them on purpose is an input: the choice a host opens on
 //! ([`Opening`]) and how much its label says ([`Verbosity`]).
 
+mod branch;
 pub mod choices;
 pub mod names;
 pub mod sides;

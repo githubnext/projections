@@ -5,7 +5,7 @@ import {extractionPresence, extractionSize} from './presence.mjs'
 import {proseSpans} from './prose.mjs'
 import {verificationMarkdown, withVerification} from './verification.mjs'
 
-export {artifactManifest, artifactPath, artifactProblems, readProfile, writerProfile} from './artifact.mjs'
+export {artifactManifest, artifactPath, artifactProblems, projectionId, readProfile, writerProfile} from './artifact.mjs'
 export const commentMarker = '<!-- projections:sticky-comment -->'
 export const commitSha = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
 /** The diagnostic the CLI reports when a definition's build outputs aren't on disk: nothing in this job produced them. */
@@ -221,6 +221,10 @@ function code(value) {
   const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : ''
   return `${fence}${pad}${text}${pad}${fence}`
 }
+
+/** Escapers for repository text in Markdown, for the compare and comment commands (pull-request/). */
+export {plain as markdownText, code as markdownCode, html as htmlText}
+
 const count = (number, one, many) => `${number} ${number === 1 ? one : many}`
 const short = sha => code(String(sha ?? '').slice(0, 7))
 

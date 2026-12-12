@@ -1,6 +1,6 @@
 // The Action's commands, each an action.yml, in GitHub's pattern for a repository of several actions: the project
 // command at the repository root (`githubnext/projections@v0`) and each other command in a directory of its own
-// (`githubnext/projections/publish@v0`). Each declares only its own inputs: an input none of its steps reads belongs
+// (`githubnext/projections/publish@v0`, `compare` and `comment`). Each declares only its own inputs: an input none of its steps reads belongs
 // to another command, or to none. The project command's inputs that belong to another command are deprecated, naming
 // it, until they are removed.
 import test from 'node:test'
@@ -27,8 +27,8 @@ function readInputs(value) {
   return new Set([...JSON.stringify(value).matchAll(/\binputs\.([\w-]+)/gu)].map(match => match[1]))
 }
 
-test('the commands are the project command and publish', () => {
-  assert.deepEqual(Object.keys(commands).toSorted(), ['project', 'publish'])
+test('the commands are project, publish, compare and comment', () => {
+  assert.deepEqual(Object.keys(commands).toSorted(), ['comment', 'compare', 'project', 'publish'])
 })
 
 test('each action.yml declares only its own inputs: every input it declares, its steps read, and no other', () => {

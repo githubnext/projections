@@ -53,8 +53,12 @@ inputs:
     default: 'true'
   comment:
     description: >-
-      Also post the summary as one pull request comment, updated on each run (needs pull-requests write). Like the
-      summary, it reports only this run's own projections.
+      Deprecated: the pull request workflow's comment command replaces it, with what the pull request changes. Until
+      it is removed, also posts the summary as one pull request comment, updated on each run (needs pull-requests
+      write).
+    deprecationMessage: >-
+      Use githubnext/projections/.github/workflows/pull-request.yml@v0 on workflow_run, or the comment command
+      githubnext/projections/comment@v0 (docs/setup/ci.md#pull-request-comments).
     default: 'false'
   hosted-url:
     description: >-
@@ -168,6 +172,7 @@ runs:
         INPUT_SNAPSHOTS_COMMIT_MESSAGE: ${{ inputs.snapshots-commit-message }}
         INPUT_SNAPSHOTS_BRANCH: ${{ inputs.snapshots-branch }}
         INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
+        INPUT_COMMENT: ${{ inputs.comment }}
       run: node "$GITHUB_ACTION_PATH/packages/integrations/github-action/src/deprecations.mjs"
     - id: install
       shell: bash
@@ -263,6 +268,7 @@ runs:
         PROJECTIONS_SNAPSHOT_IMAGES: ${{ steps.publish-snapshots.outputs.images }}
         PROJECTIONS_SNAPSHOTS_ARTIFACT_URL: ${{ steps.upload-snapshots.outputs.artifact-url }}
       run: node "$GITHUB_ACTION_PATH/packages/integrations/github-action/src/summary.mjs"
+    # Deprecated (comment): the comment command replaces it.
     - if: inputs.comment == 'true' && steps.collect.outputs.pull-request != ''
       shell: bash
       env:

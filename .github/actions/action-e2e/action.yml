@@ -3,8 +3,9 @@ description: >-
   Run this checkout's GitHub Action (the CLI built from source) on a pull request in a small repository with a Python
   and a Node extractor, with snapshots, and check what it produced (packages/integrations/github-action/test/e2e/). The
   checkout is a depth-1 clone of the merge commit alone: the Action projects only the commit its job checked out. Then
-  the publish command commits the snapshots to a stand-in for GitHub's API. Expects the workspace built (npm run
-  build), so the source build reuses its target directory.
+  the publish command commits the snapshots, and the compare and comment commands comment on the pull request, against
+  stand-ins for GitHub's API. Expects the workspace built (npm run build), so the source build reuses its target
+  directory.
 runs:
   using: composite
   steps:
@@ -74,5 +75,55 @@ runs:
         status=0
         node packages/integrations/github-action/test/e2e/verify-publish.mjs "$STATE" "$SNAPSHOTS" projections-e2e-snapshots \
           "$COMMIT" "$IMAGES" || status=$?
+        kill "$SERVER" || true
+        exit $status
+    # compare and comment, against a stand-in for GitHub's API (test/fake-pull-request-api.mjs) that serves this run as
+    # the pull request's, with the artifact the Action uploaded, and no base branch run yet.
+    - id: pull-request-api
+      shell: bash
+      env:
+        MANIFEST: ${{ steps.action.outputs.manifest }}
+        EVENT: ${{ steps.fixture.outputs.event }}
+        ARTIFACT: projections-e2e-${{ runner.os }}
+      run: |
+        directory="$RUNNER_TEMP/projections-e2e-pull-request"
+        mkdir -p "$directory"
+        node packages/integrations/github-action/test/e2e/pull-request.mjs setup "$MANIFEST" "$EVENT" "$ARTIFACT" "$directory/setup.json"
+        node packages/integrations/github-action/test/fake-pull-request-api.mjs "$directory/state.json" "$GITHUB_REPOSITORY" \
+          "$directory/setup.json" > "$directory/url" 2> "$directory/log" < /dev/null &
+        echo "pid=$!" >> "$GITHUB_OUTPUT"
+        for _ in $(seq 100); do
+          if [ -s "$directory/url" ]; then break; fi
+          sleep 0.1
+        done
+        echo "url=$(cat "$directory/url")" >> "$GITHUB_OUTPUT"
+        echo "state=$directory/state.json" >> "$GITHUB_OUTPUT"
+        cli="$RUNNER_TEMP/projections-cli/bin/projections"
+        if [ "$RUNNER_OS" = Windows ]; then cli="$cli.exe"; fi
+        echo "cli=$cli" >> "$GITHUB_OUTPUT"
+    - id: compare
+      uses: ./compare
+      env:
+        PROJECTIONS_TEST_API_URL: ${{ steps.pull-request-api.outputs.url }}
+        # The CLI the Action built from source, in place of installing a release.
+        PROJECTIONS_TEST_CLI: ${{ steps.pull-request-api.outputs.cli }}
+      with:
+        run-id: ${{ github.run_id }}
+        artifact-name: projections-e2e-${{ runner.os }}
+        comparison-artifact-name: projections-e2e-comparison-${{ runner.os }}
+        retention-days: '1'
+    - uses: ./comment
+      env:
+        PROJECTIONS_TEST_API_URL: ${{ steps.pull-request-api.outputs.url }}
+      with:
+        comparison: ${{ steps.compare.outputs.directory }}
+        artifact-url: ${{ steps.compare.outputs.artifact-url }}
+    - shell: bash
+      env:
+        STATE: ${{ steps.pull-request-api.outputs.state }}
+        SERVER: ${{ steps.pull-request-api.outputs.pid }}
+      run: |
+        status=0
+        node packages/integrations/github-action/test/e2e/pull-request.mjs verify "$STATE" || status=$?
         kill "$SERVER" || true
         exit $status

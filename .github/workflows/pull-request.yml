@@ -1,0 +1,86 @@
+# Projections on pull requests, in one step: what each pull request changes in your projections, with diff images, in
+# one sticky comment. Call it from a workflow of yours that runs on workflow_run, when the workflow that runs the
+# Projections Action completes, pinned at the same version (docs/setup/ci.md#pull-request-comments):
+#
+#   on:
+#     workflow_run:
+#       workflows: [Projections]
+#       types: [completed]
+#   jobs:
+#     pull-request:
+#       if: github.event.workflow_run.event == 'pull_request'
+#       uses: githubnext/projections/.github/workflows/pull-request.yml@v0
+#       permissions: {actions: read, contents: write, pull-requests: write}
+#
+# It wires three commands, each in a job with only the permissions it needs: compare (actions: read) joins the pull
+# request run's artifact with the base branch's and draws what changed; publish (contents: write) commits the images to
+# a dedicated branch; comment (pull-requests: write) posts them. It never checks out or extracts a commit, so it is
+# safe for pull requests from forks: on workflow_run it runs the default branch's workflow with the base repository's
+# token. `$/` runs each command at this workflow's own commit.
+name: Projections pull request
+on:
+  workflow_call:
+    inputs:
+      artifact-name:
+        description: The artifact the Projections Action uploads (its artifact-name)
+        type: string
+        default: projections
+      snapshots-branch:
+        description: >-
+          The dedicated branch (created without history when missing) to commit the images to, under
+          pull/<number>/compare/, so the comment shows them; needs contents: write. Empty links the comparison artifact
+          instead.
+        type: string
+        default: projections-snapshots
+      retention-days:
+        description: Days to keep the comparison artifact (0 uses the repository default)
+        type: number
+        default: 0
+permissions: {}
+jobs:
+  compare:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      skip: ${{ steps.compare.outputs.skip }}
+      notable: ${{ steps.compare.outputs.notable }}
+      artifact-url: ${{ steps.compare.outputs.artifact-url }}
+    steps:
+      - id: compare
+        uses: $/compare
+        with:
+          artifact-name: ${{ inputs.artifact-name }}
+          retention-days: ${{ inputs.retention-days }}
+  publish:
+    needs: compare
+    if: needs.compare.outputs.skip == 'false' && needs.compare.outputs.notable == 'true' && inputs.snapshots-branch != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      images: ${{ steps.publish.outputs.images }}
+    steps:
+      - id: publish
+        uses: $/publish
+        with:
+          artifact-name: projections-comparison
+          branch: ${{ inputs.snapshots-branch }}
+  comment:
+    needs: [compare, publish]
+    # Without images when publish was skipped or failed: the comment links the artifact instead.
+    if: ${{ !cancelled() && needs.compare.outputs.skip == 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: $/comment
+        with:
+          images: ${{ needs.publish.outputs.images }}
+          artifact-url: ${{ needs.compare.outputs.artifact-url }}

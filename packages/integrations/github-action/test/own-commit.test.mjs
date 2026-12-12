@@ -154,7 +154,14 @@ const allowed = [
     line: "method: '",
     rules: ['writes'],
     commands: ['project'],
-    reason: "The comment input: the run's own summary as a comment. The comment command replaces it.",
+    reason: 'The deprecated comment input, until it is removed; the comment command replaces it.',
+  },
+  {
+    file: 'packages/integrations/github-action/src/publish-target.mjs',
+    line: '/compare`',
+    rules: ['compare'],
+    commands: ['project'],
+    reason: "Where publish commits the compare command's images; the project command compares nothing.",
   },
   {
     file: 'packages/integrations/github-action/src/publish.mjs',
@@ -181,7 +188,7 @@ const allowed = [
     file: 'packages/integrations/github-action/src/lib.mjs',
     line: "'--in-place',",
     rules: ['extract'],
-    commands: ['publish'],
+    commands: ['publish', 'compare', 'comment'],
     reason: "cliArguments' own body, which only the project command's collect.mjs calls.",
   },
 ]
@@ -202,6 +209,8 @@ const commands = {
     },
   },
   publish: {file: 'publish/action.yml', rules: ['git', 'checkout', 'merge-base', 'extract']},
+  compare: {file: 'compare/action.yml', rules: ['git', 'checkout', 'merge-base', 'extract']},
+  comment: {file: 'comment/action.yml', rules: ['git', 'checkout', 'merge-base', 'extract']},
 }
 
 /**

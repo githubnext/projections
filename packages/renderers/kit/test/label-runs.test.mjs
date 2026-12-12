@@ -154,6 +154,28 @@ test('a cut keeps whole graphemes, at either end', () => {
   assert.deepEqual(cutRuns([words('🚀 go'), code('/v1')], 1), [words('🚀…')])
 })
 
+test('a grapheme spanning two runs is kept whole by a cut at either end, and by wrapping', () => {
+  // A letter in words and its combining accent in code are one grapheme: no cut or line break goes between them.
+  const accent = '\u0301'
+  const end = [words('pre e'), code(accent), words(' suffix')]
+  assert.deepEqual(cutRuns(end, labelRunsWidth([words('pre e'), code('…')])), [words('pre …')])
+  const whole = [words('pre e'), code(accent), words('…')]
+  assert.deepEqual(cutRuns(end, labelRunsWidth(whole)), whole)
+  const start = [words('prefix e'), code(`${accent} end`)]
+  assert.deepEqual(cutRuns(start, labelRunsWidth([code(`…${accent} end`)]), 1, 'start'), [code('… end')])
+  // The least a label keeps is whole graphemes too, though they overflow, spanning runs as they do.
+  assert.deepEqual(cutRuns([words('x'), code(' nightly')], 1), [words('x…')])
+  assert.deepEqual(cutRuns([words('👩'), code('\u200d💻x')], 1), [words('👩'), code('\u200d💻…')])
+  assert.deepEqual(cutRuns([code('x🇺'), words('🇸')], 1, 1, 'start'), [code('…🇺'), words('🇸')])
+  // Zach's narrow card: the accent stays on the line with its letter.
+  const wrapped = [words('pre e'), code(`${accent} end`)]
+  assert.deepEqual(labelRunLines(wrapped, labelRunsWidth([words('pre e')]), 3), [
+    [words('pre ')],
+    [words('e'), code(`${accent} `)],
+    [code('end')],
+  ])
+})
+
 test('a diff card draws a mixed label run by run, each run in its font, and wraps it whole', () => {
   const runs = [words('Run '), code('user.id'), words(' cleanup')]
   const entity = {id: 't', kind: 'task', label: 'Run user.id cleanup'}

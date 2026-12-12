@@ -4,6 +4,7 @@ import {svgStatusWidth} from './svg-status.js'
 import {statusParts, type StatusPart} from './emphasis.js'
 import {cardIconRoom, hasIcon} from './card-icons.js'
 import {wrapCut, wrapText, textSegments} from './wrap.js'
+import {graphemeBoundaries} from './graphemes.js'
 import {cardLabelRuns, cutRuns, labelRunsWidth, runAdvance, runStyle, type LabelCut} from './label-runs.js'
 import {cardTextMetrics, cardWidthRange, subtitleMetrics, kindLineLength} from './constants.js'
 export {cardTextMetrics, cardWidthRange, subtitleMetrics, kindLineLength} from './constants.js'
@@ -263,9 +264,26 @@ export function graphCardsWidth(rows: readonly EntityChange<Entity>[], text: Gra
 /** The runs a single run's lines make: each line one run of its format. */
 const asRuns = (lines: readonly string[], format: LabelRun['format']): LabelRun[][] => lines.map(text => (text ? [{text, format}] : []))
 
-/** Pieces a line of mixed runs may break between: each run's break opportunities (`textSegments`), and its ends. */
-function pieces(runs: readonly LabelRun[]): LabelRun[] {
-  return runs.flatMap(run => textSegments(run.text).map(text => ({text, format: run.format})))
+/**
+ * Pieces a line of mixed runs may break between: each run's break opportunities (`textSegments`) and its ends, where
+ * they are grapheme boundaries of the whole label (`graphemeBoundaries`). A grapheme spanning two runs (a letter in
+ * words and its accent in code) keeps its runs together in one piece, each in its own font.
+ */
+function pieces(runs: readonly LabelRun[]): LabelRun[][] {
+  const boundaries = new Set(graphemeBoundaries(runs.map(run => run.text).join('')))
+  const all: LabelRun[][] = []
+  let piece: LabelRun[] = []
+  let offset = 0
+  for (const run of runs) {
+    for (const text of textSegments(run.text)) {
+      piece.push({text, format: run.format})
+      offset += text.length
+      if (!boundaries.has(offset)) continue
+      all.push(piece)
+      piece = []
+    }
+  }
+  return all
 }
 
 /** The width of a line less the spaces it ends in, which don't count against its room. */
@@ -295,21 +313,21 @@ export function labelRunLines(runs: readonly LabelRun[], room: number, max = 1, 
   let line: LabelRun[] = []
   const all = pieces(runs)
   for (const [index, piece] of all.entries()) {
-    if (lineWidth([...line, piece], textScale) <= room) {
-      line.push(piece)
+    if (lineWidth([...line, ...piece], textScale) <= room) {
+      line.push(...piece)
       continue
     }
     // A line with lines left after it is done; the piece starts the next, if it fits there on its own.
     if (line.length && lines.length < max - 1) {
       lines.push(line)
       line = []
-      if (lineWidth([piece], textScale) <= room) {
-        line.push(piece)
+      if (lineWidth(piece, textScale) <= room) {
+        line.push(...piece)
         continue
       }
     }
     // The last line, or a piece wider than a whole line: what is left is cut to fit.
-    lines.push(cutRuns([...line, ...all.slice(index)], room, textScale, 'end'))
+    lines.push(cutRuns([...line, ...all.slice(index).flat()], room, textScale, 'end'))
     return lines.map(normalizedRuns)
   }
   lines.push(line)

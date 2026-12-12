@@ -4,6 +4,8 @@ import {changedValue, identifier as identifierAttributes} from '@githubnext/proj
 import {listSigns, type ListMembers} from '../diff/lines.js'
 import {cutAtBreak, cutChange, excerptAttribute} from '../cut.js'
 import {breakable} from './breakable.js'
+import {textSegments} from '../wrap.js'
+import {changeLead, longSegment} from '../constants.js'
 
 /**
  * A value as `ValueChange` shows it: a string over `limit` characters cut at a word or identifier boundary
@@ -16,6 +18,36 @@ export function cut(value: ReactNode, limit: number | false): {shown: ReactNode;
 }
 
 export type Cut = ReturnType<typeof cut>
+
+/** Where the segment (`textSegments`) of `text` that holds the character at `index` starts, and the segment, trimmed. */
+function segmentAt(text: string, index: number): {start: number; word: string} | undefined {
+  let start = 0
+  for (const segment of textSegments(text)) {
+    if (index < start + segment.length) return {start, word: segment.trim()}
+    start += segment.length
+  }
+  return undefined
+}
+
+/**
+ * A change's two values shown whole (`ValueChange` with no `limit`), unless they first differ inside a word set whole
+ * (`longSegment` characters or more, which `BreakableText` cuts at its line's end where the line is narrower) further in
+ * than `changeLead` characters: a narrow line would cut both before the difference, and they would read alike. Then
+ * each is an excerpt from `changeLead` characters before it, which shows it at any width, the whole value in its
+ * tooltip; the wrap-before-cut check passes an excerpt by (`excerptMark`).
+ */
+export function wholeChange(before: ReactNode, after: ReactNode): [Cut, Cut] {
+  if (typeof before !== 'string' || typeof after !== 'string') return [{shown: before}, {shown: after}]
+  const same = sharedStart(before, after)
+  const hides = [before, after].some(text => {
+    const found = segmentAt(text, same)
+    return found !== undefined && found.word.length >= longSegment && same - found.start > changeLead
+  })
+  if (!hides) return [{shown: before}, {shown: after}]
+  const from = same - changeLead
+  const excerpt = (text: string): Cut => ({shown: `…${text.slice(from)}`, whole: text, excerpt: true})
+  return [excerpt(before), excerpt(after)]
+}
 
 /**
  * A change's two values as `ValueChange` shows them: two strings over `limit` cut together, from the word where they

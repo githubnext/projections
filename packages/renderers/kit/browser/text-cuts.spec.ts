@@ -1,4 +1,4 @@
-import {expect, test} from '@playwright/test'
+import {expect, test, type Page} from '@playwright/test'
 import {build} from 'vite'
 import {fileURLToPath} from 'node:url'
 import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
@@ -192,4 +192,65 @@ test("a word cut short in a card's field keeps the card's padding: only what is 
     // The frame-edges check's measure reads the drawn text, inset from the card's edge, not the text its box hides.
     expect(await target.evaluate(() => globalThis.unpadded()), `${width}px`).toEqual([])
   }
+})
+
+test('a change inside one long word shows where the two values differ, though the word is cut at its line', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  for (const width of [1280, 390]) {
+    await target.evaluate(shown => globalThis.showLongWordChange(shown), width)
+    const [was = '', now = ''] = await target.evaluate(() => globalThis.visiblePills())
+    // The two sides read differently as drawn: each shows its own last character.
+    expect(was, `${width}px`).not.toEqual(now)
+    expect(was.replace(/…$/u, '').endsWith('1'), `${width}px: ${was}`).toBe(true)
+    expect(now.replace(/…$/u, '').endsWith('2'), `${width}px: ${now}`).toBe(true)
+    expect(
+      (await target.evaluate(() => globalThis.cuts())).map(found => found.text),
+      `${width}px`,
+    ).toEqual([])
+  }
+})
+
+/** Frames of the `frame-edges` measure's edge cases, added to the page, and what it reports of them. */
+async function unpaddedIn(target: Page, markup: string) {
+  await target.setContent(await textCutPage())
+  return target.evaluate(html => {
+    document.body.insertAdjacentHTML('beforeend', html)
+    return globalThis.unpadded()
+  }, markup)
+}
+
+test('frame-edges skips a line that a box inside the frame hides below its clip', async ({page: target}) => {
+  const reported = await unpaddedIn(
+    target,
+    `<div style="width:160px;border:1px solid black"><div style="height:4px;overflow:hidden;position:relative"><span style="position:absolute;left:0;top:16px;white-space:nowrap">hidden line</span></div></div>
+     <div style="width:160px;border:1px solid black">visible line</div>`,
+  )
+  expect(reported.map(item => item.text)).toEqual(['visible line'])
+})
+
+test('frame-edges clips text to the padding box of a box that cuts it, inside its border', async ({page: target}) => {
+  const reported = await unpaddedIn(
+    target,
+    `<div style="width:160px;border:1px solid black"><span style="display:inline-block;box-sizing:border-box;width:100%;padding-left:8px;border-right:8px solid transparent;white-space:nowrap;overflow:hidden">com.example.identifier.that.is.much.longer.than.the.displayed.column</span></div>`,
+  )
+  expect(reported).toEqual([])
+})
+
+test('frame-edges still reads text a clip margin lets a box draw past its edge', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  test.skip(!(await target.evaluate(() => CSS.supports('overflow-clip-margin', '32px'))), 'overflow-clip-margin unsupported')
+  const reported = await unpaddedIn(
+    target,
+    `<div style="width:280px;min-height:40px;border:1px solid black"><div style="height:4px;overflow:clip;overflow-clip-margin:32px;position:relative"><span style="position:absolute;left:0;top:8px;white-space:nowrap">visible within the margin</span></div></div>`,
+  )
+  expect(reported.map(({text, side}) => [text, side])).toEqual([['visible within the margin', 'left']])
+})
+
+test("frame-edges leaves a row scrolled under its frame's edge to the scroll box, which cuts nothing", async ({page: target}) => {
+  // A wide table's scroll box flush with its group's sides: the row runs under the group's edge, scrolled.
+  const reported = await unpaddedIn(
+    target,
+    `<div style="width:200px;border:1px solid black;padding-block:8px"><div style="overflow-x:auto"><div style="width:600px;padding-inline:12px;white-space:nowrap">a row of cells wider than its frame, scrolled sideways</div></div></div>`,
+  )
+  expect(reported).toEqual([])
 })

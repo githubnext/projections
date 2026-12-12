@@ -246,3 +246,14 @@ test('a value change shows its values whole by default, and cuts them only to a 
   assert.match(plain(dense), /…/u)
   assert.ok(dense.includes(`title="${after.replaceAll('<', '&lt;').replaceAll('>', '&gt;')}"`), 'the whole value in its tooltip')
 })
+
+test('two values differing at the end of one long word are excerpted where they differ, not shown whole', () => {
+  const word = 'q'.repeat(60)
+  const markup = html(createElement(ValueChange, {font: 'code', before: `${word}1`, after: `${word}2`}))
+  // Each side an excerpt that reaches its own end, the whole value in its tooltip.
+  assert.equal(markup.match(/data-projections-excerpt=""/gu)?.length, 2)
+  assert.match(plain(markup), /^was …q+1, now …q+2$/u)
+  // Words that wrap between them are shown whole, though they differ at their end.
+  const words = 'the first of many words, all of them shared by both values until the very'
+  assert.equal(plain(html(createElement(ValueChange, {before: `${words} end`, after: `${words} start`}))).includes(`${words} start`), true)
+})

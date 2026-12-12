@@ -4,7 +4,7 @@ import {statusLabels, type ChangeClassification, type Pane} from '../emphasis.js
 import {formatValue, listMembers, type ListMembers} from '../diff/lines.js'
 import {cutChange} from '../cut.js'
 import {presenceStatus} from '../policy/presence.js'
-import {cutBoth, excerptMark, MemberChange, scalarList, type Cut, type Scalar} from './value-change-parts.js'
+import {cutBoth, wholeChange, excerptMark, MemberChange, scalarList, type Cut, type Scalar} from './value-change-parts.js'
 import {breakable} from './breakable.js'
 import {CodeValue} from './code-value.js'
 import {Chip} from './chip.js'
@@ -41,7 +41,9 @@ function paneValue(before: ReactNode, after: ReactNode, pane: Pane): {value: Rea
  * (`BreakableText`).
  *
  * It is the kit's one way to show a changed attribute. Its values show whole, wrapping between their words onto as many
- * lines as they take, as an unchanged field's value does (the wrap-before-truncating rule). Given a `limit`, a string
+ * lines as they take, as an unchanged field's value does (the wrap-before-truncating rule), except where they first
+ * differ inside a word set whole, which a narrow line would cut before the difference: those show from just before it
+ * (`wholeChange`). Given a `limit`, a string
  * longer than `limit` characters is cut at a word or identifier boundary with an ellipsis (`cutAtBreak`), from the word
  * where two long values first differ when what they share would hide it (`cutChange`), whole in its tooltip and in the
  * host's details: for a dense row held to its line (`densityCut`), not for text with room to wrap. Two lists of
@@ -71,7 +73,10 @@ export function ValueChange({
   code?: boolean
   /** `pills` (the default): each side in its own pill; `text`: plain text in the change hues. */
   variant?: 'pills' | 'text'
-  /** Most characters a string value shows, cut past them; `false` (the default) shows it whole, wrapped. */
+  /**
+   * Most characters a string value shows, cut past them; `false` (the default) shows it whole, wrapped, unless that
+   * could hide where the two values differ (`wholeChange`).
+   */
   limit?: number | false
   /**
    * A list's change as the members it gained and lost, worked out already (a `FieldLine`'s `members`): drawn instead of
@@ -92,7 +97,8 @@ export function ValueChange({
     if (!scalarList(value)) return value
     return ambiguous ? JSON.stringify(value) : listed(value)
   }
-  const [was, now] = cutBoth(asRead(before), asRead(after), limit)
+  const [read, reread] = [asRead(before), asRead(after)]
+  const [was, now] = limit === false ? wholeChange(read, reread) : cutBoth(read, reread, limit)
   const has = present
   const label = isCode ? identifierAttributes : {}
   if (pane && variant === 'pills') {

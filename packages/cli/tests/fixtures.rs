@@ -402,6 +402,27 @@ fn renderer_manifests_keep_valid_accepts_and_reject_invalid_ones() {
 }
 
 #[test]
+fn renderer_manifests_keep_declared_nouns_and_reject_invalid_ones() {
+    let manifest = json!({"format": "projections.renderer", "version": 0, "name": "jobs", "title": "Jobs", "handles": [],
+        "nouns": {"job": {"singular": "job", "plural": "jobs"}, "entities:step": {"singular": "step", "plural": "steps", "summary": false},
+            "relationships:contains": false}});
+    assert_eq!(renderer_manifest(&manifest).unwrap(), manifest);
+    for nouns in [
+        json!([]),
+        json!({"job": true}),
+        json!({"job": {"singular": "job"}}),
+        json!({"job": {"singular": "job", "plural": " "}}),
+        json!({"job": {"singular": "job", "plural": "jobs", "summary": true}}),
+        json!({"job": {"singular": "job", "plural": "jobs", "article": "a"}}),
+        json!({"": false}),
+    ] {
+        let mut invalid = manifest.clone();
+        invalid["nouns"] = nouns.clone();
+        assert!(renderer_manifest(&invalid).is_err(), "{nouns}");
+    }
+}
+
+#[test]
 fn renderer_manifest_titles_are_at_most_200_characters_counted_as_code_points() {
     let manifest = |title: String| json!({"format": "projections.renderer", "version": 0, "name": "x", "title": title, "handles": []});
     assert!(renderer_manifest(&manifest("🧭".repeat(200))).is_ok());

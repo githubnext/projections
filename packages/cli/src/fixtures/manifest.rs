@@ -20,7 +20,16 @@ pub fn renderer_manifest(value: &Value) -> Result<Value> {
     );
     fields(
         value,
-        &["format", "version", "name", "title", "handles", "comparisonModes", "accepts"],
+        &[
+            "format",
+            "version",
+            "name",
+            "title",
+            "handles",
+            "comparisonModes",
+            "accepts",
+            "nouns",
+        ],
         "Renderer manifest",
     )?;
     let name = value["name"].as_str().unwrap_or_default();
@@ -85,7 +94,50 @@ pub fn renderer_manifest(value: &Value) -> Result<Value> {
         );
         manifest["accepts"] = accepts.clone();
     }
+    if let Some(nouns) = value.get("nouns") {
+        let valid = nouns.as_object().is_some_and(|nouns| {
+            nouns.len() <= MAX_DECLARED_NOUNS && nouns.iter().all(|(key, entry)| noun_key(key) && declared_noun(entry))
+        });
+        ensure!(
+            valid,
+            "Renderer manifest nouns must map kinds to a singular and plural noun, or to false"
+        );
+        manifest["nouns"] = nouns.clone();
+    }
     Ok(manifest)
+}
+
+/// The most kinds a manifest declares nouns for, as renderer/v0's `nouns` allows.
+const MAX_DECLARED_NOUNS: usize = 256;
+/// The longest kind a declared noun's key names, in characters.
+const MAX_NOUN_KIND: usize = 256;
+/// The longest declared noun, in UTF-16 code units, as the renderer SDK's parser counts it.
+const MAX_NOUN: usize = 64;
+
+/// A `nouns` key: a kind, optionally after the collection it names it in (`entities:index`), as the SDK's
+/// `declaredNounKeyPattern` matches it.
+fn noun_key(key: &str) -> bool {
+    let kind = |text: &str| (1..=MAX_NOUN_KIND).contains(&text.chars().count());
+    kind(key)
+        || ["entities:", "relationships:"]
+            .iter()
+            .any(|prefix| key.strip_prefix(prefix).is_some_and(kind))
+}
+
+/// A `nouns` entry: `false`, or a singular and a plural noun with an optional `summary: false`.
+fn declared_noun(entry: &Value) -> bool {
+    let word = |value: &Value| {
+        value
+            .as_str()
+            .is_some_and(|word| !word.trim().is_empty() && word.encode_utf16().count() <= MAX_NOUN)
+    };
+    entry == &Value::Bool(false)
+        || entry.as_object().is_some_and(|object| {
+            object.keys().all(|key| ["singular", "plural", "summary"].contains(&key.as_str()))
+                && word(&entry["singular"])
+                && word(&entry["plural"])
+                && object.get("summary").is_none_or(|summary| summary == &Value::Bool(false))
+        })
 }
 
 /// The bundle directory a package's `package.json` names in `projections.renderer`.

@@ -291,7 +291,8 @@ export const smoothstepCoefficient = 3
 
 /**
  * The protocol's own lengths and counts: a control's description, a choice's or a control message's value, a range's
- * unit, the kinds a definition presents, the `accepts` entries, a manifest's title and `handles`, and a label.
+ * unit, the kinds a definition presents, the `accepts` entries, a manifest's title, `handles` and declared `nouns`,
+ * and a label.
  */
 export const protocolLimits = {
   description: 300,
@@ -302,6 +303,7 @@ export const protocolLimits = {
   accepts: 32,
   title: 200,
   handles: 100,
+  nouns: 256,
   label: 80,
 }
 

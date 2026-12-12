@@ -8,6 +8,7 @@ import {
   isComparisonReview,
   parseComparisonModes,
   parseHostMessage,
+  parseDeclaredNouns,
   parseRendererManifest,
   supportedComparisonModes,
   parseRendererMessage,
@@ -320,6 +321,18 @@ test('renderer fragments round-trip and reject short or missing channels', () =>
   assert.equal(readRendererFragment(''), undefined)
 })
 
+test('a manifest declares nouns by kind or by collection and kind, each a noun or false', () => {
+  const nouns = {
+    service: {singular: 'service', plural: 'services'},
+    'entities:index': {singular: 'index', plural: 'indexes', summary: false},
+    'relationships:contains': false,
+  }
+  const manifest = {format: 'projections.renderer', version: 0, name: 'basic', title: 'Basic', handles: [], nouns}
+  assert.deepEqual(parseRendererManifest(manifest).nouns, nouns)
+  assert.deepEqual(parseDeclaredNouns(nouns), nouns)
+  assert.equal(parseDeclaredNouns([]), undefined)
+})
+
 test('parseRendererManifest validates bundle manifests', () => {
   const manifest = {format: 'projections.renderer', version: 0, name: 'basic', title: 'Basic', handles: ['graph', 'dag']}
   assert.deepEqual(parseRendererManifest(manifest), manifest)
@@ -341,6 +354,13 @@ test('parseRendererManifest validates bundle manifests', () => {
     {...manifest, handles: 'graph'},
     {...manifest, handles: ['Graph']},
     {...manifest, handles: Array.from({length: 101}, (_, i) => `h${i}`)},
+    {...manifest, nouns: {service: {singular: 'service'}}},
+    {...manifest, nouns: {service: {singular: 'service', plural: ' '}}},
+    {...manifest, nouns: {service: {singular: 'service', plural: 'services', summary: true}}},
+    {...manifest, nouns: {service: {singular: 'service', plural: 'services', article: 'a'}}},
+    {...manifest, nouns: {service: true}},
+    {...manifest, nouns: {'': false}},
+    {...manifest, nouns: Object.fromEntries(Array.from({length: 257}, (_, i) => [`k${i}`, false]))},
   ]) {
     assert.throws(() => parseRendererManifest(invalid), Error, JSON.stringify(invalid)?.slice(0, 80))
   }

@@ -95,4 +95,5 @@ export type {
   RendererEnvelope,
 } from './protocol/messages.js'
 export {acceptsExtraction, describeAccepts, parseAccepts, parseRendererManifest} from './protocol/manifest.js'
+export {parseDeclaredNouns} from './protocol/declared-nouns.js'
 export type {RendererManifest, RendererAccepts, AcceptedExtraction} from './protocol/manifest.js'

@@ -191,6 +191,9 @@ runs:
         # The authoring surface: its files, rules language and CLI (self-authoring-api), and its TypeScript SDK.
         node --test .github/projections/self-authoring-api/
         packages/cli/dist/projections check -p self-authoring-api -p self-authoring-sdk --trust
+        # The built-ins: each kind a built-in extractor emits and the noun its default renderer declares.
+        node --test .github/projections/built-ins/
+        packages/cli/dist/projections check -p built-ins --trust
     # Structural verification (docs/guides/structural-verification.md): the repository's own rules,
     # .github/projections/<id>/rules.yaml, judge this revision's extractions. The rule tests of the projections the
     # self-projection doesn't check run first, then every projection's rules are enforced, as the projection step

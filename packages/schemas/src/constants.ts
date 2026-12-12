@@ -135,6 +135,8 @@ export const maxScenarios = 1000
 export const maxRendererHandles = 100
 /** The most domain schema and vocabulary pairs one renderer bundle accepts (`accepts`). */
 export const maxRendererAccepts = 32
+/** The most kinds one renderer bundle declares nouns for (`nouns`). */
+export const maxRendererNouns = 256
 
 // Definitions
 

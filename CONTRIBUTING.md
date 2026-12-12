@@ -350,8 +350,8 @@ Every change must uphold these rules (you can print them anytime with
   workspace may only import first-party packages it declares, and never reach
   into another workspace's shipped `src/` by path (see the layer table in
   `.github/projections/workspace-dependencies/rules.yaml`).
-- First-party extractors, comparators, and renderers use the same public SDKs as
-  third parties.
+- First-party extractors, comparators and renderers use the same public SDKs as
+  anyone; [built-ins are decomposable](docs/design/decomposable-built-ins.md).
 - Lifecycles in the hosts and integrations are modeled as explicit state
   machines (`packages/machine`), each backed by an `explore` test;
   `npm run check:machines` keeps implicit state from creeping back in.

@@ -1,0 +1,149 @@
+// Decomposable built-ins (docs/design/decomposable-built-ins.md): every built-in extractor and renderer is a thin,
+// documented composition of public, typed utilities, so a team can use it as is or compose the same utilities with a
+// little code of its own. .built-ins.yaml declares each decomposed built-in's parts, and this checks, per built-in:
+//   (a) its library is public: a Go package of a module `go get` resolves from this repository (never `internal` or
+//       `main`) with exported names, a Rust library crate, or an export of @githubnext/projections-sdk;
+//   (b) its entry (the built-in's own code) uses only that public API: no first-party import, crate or module beyond
+//       its library, the public SDKs and its declared runtime, and nothing declared beside it in its package;
+//   (c) a conformance test composes a convention of its own on top of the built-in's default composition, through the
+//       library, without changing the built-in;
+//   (d) its README has an "Extending" section.
+// Built-ins not yet decomposed are listed under `pending`, a ratchet: an entry is removed once its built-in is
+// declared, a stale entry fails, and an entry can never be added (it must be in the base revision's list, or, before
+// the list existed, its built-in must exist in the base revision), so every new built-in is decomposable from the start.
+// Usage: node tools/scripts/check-built-ins.mjs [--base <revision>]
+import {spawnSync} from 'node:child_process'
+import {existsSync, readFileSync, readdirSync, statSync} from 'node:fs'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {parse} from 'yaml'
+import {decompositionProblems, design, firstPartyScope, registryFile} from './check-built-ins/decomposition.mjs'
+
+export * from './check-built-ins/decomposition.mjs'
+export * from './check-built-ins/sources.mjs'
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The built-ins.
+
+/** `extractors/<id>` for each crate the catalog registers (`projections_extractor_<id> => <timeout>`). */
+export function extractorBuiltIns(catalogSource) {
+  return [...catalogSource.matchAll(/^\s+projections_extractor_(\w+)\s*=>/gmu)].map(([, name]) => `extractors/${name.replaceAll('_', '-')}`)
+}
+
+/** `renderers/<id>` for each built-in renderer workspace the Inspector bundles (not the SDK or testing workspaces). */
+export function rendererBuiltIns(inspectorManifest) {
+  const infrastructure = new Set(['sdk', 'kit', 'testing', 'harness'])
+  return Object.keys({...inspectorManifest.dependencies, ...inspectorManifest.devDependencies})
+    .filter(name => name.startsWith(`${firstPartyScope}renderer-`))
+    .map(name => name.slice(`${firstPartyScope}renderer-`.length))
+    .filter(id => !infrastructure.has(id))
+    .map(id => `renderers/${id}`)
+}
+
+export function check({builtIns, registry, repo, context, basePending, existedInBase}) {
+  const decomposed = registry?.decomposed ?? {}
+  const pending = registry?.pending ?? []
+  const known = new Set(builtIns)
+  const problems = []
+  for (const name of builtIns) {
+    if (name in decomposed && pending.includes(name)) {
+      problems.push(`${registryFile}: ${name} is decomposed: remove it from pending`)
+    } else if (!(name in decomposed) && !pending.includes(name)) {
+      problems.push(
+        `${registryFile}: ${name} is a built-in without a decomposition; declare its library, entry, composition and conformance test under decomposed (${design})`,
+      )
+    }
+  }
+  for (const name of Object.keys(decomposed)) {
+    if (!known.has(name)) problems.push(`${registryFile}: ${name} is declared under decomposed but is not a built-in`)
+    else problems.push(...decompositionProblems(repo, name, decomposed[name], context))
+  }
+  const listed = new Set()
+  for (const name of pending) {
+    if (listed.has(name)) problems.push(`${registryFile}: ${name} is listed twice under pending`)
+    listed.add(name)
+    if (!known.has(name)) problems.push(`${registryFile}: ${name} is not a built-in; remove it from pending`)
+    const added = basePending ? !basePending.includes(name) : existedInBase && !existedInBase(name)
+    if (added) {
+      problems.push(
+        `${registryFile}: ${name} was added to pending; the list only shrinks, so a new built-in is decomposable from the start (${design})`,
+      )
+    }
+  }
+  return problems
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** The repository on disk. */
+export function diskRepository(root) {
+  return {
+    read: path => {
+      const file = join(root, path)
+      return existsSync(file) && statSync(file).isFile() ? readFileSync(file, 'utf8') : undefined
+    },
+    list: path => {
+      const directory = join(root, path)
+      if (!existsSync(directory) || !statSync(directory).isDirectory()) return undefined
+      return readdirSync(directory, {withFileTypes: true})
+        .filter(entry => entry.isFile())
+        .map(entry => entry.name)
+    },
+  }
+}
+
+/**
+ * Git in the repository: `{ok, output}`. A command that fails is an answer here (no such revision or path), never an
+ * error to hide, so its status is the outcome.
+ */
+function gitIn(root) {
+  return (...args) => {
+    const ran = spawnSync('git', args, {cwd: root, encoding: 'utf8'})
+    return {ok: ran.status === 0, output: ran.stdout.trim()}
+  }
+}
+
+/** The revision to compare the ratchet with: `--base`, else the merge base with origin/main, else the first parent. */
+function baseRevision(git, argv) {
+  const given = argv.indexOf('--base')
+  if (given >= 0) return argv[given + 1]
+  const head = git('rev-parse', 'HEAD')
+  const mergeBase = git('merge-base', 'HEAD', 'origin/main')
+  if (mergeBase.ok && mergeBase.output !== head.output) return mergeBase.output
+  const first = git('rev-parse', '--verify', '--quiet', 'HEAD^')
+  return first.ok ? first.output : ''
+}
+
+if (import.meta.main) {
+  const root = fileURLToPath(new URL('../../', import.meta.url))
+  const git = gitIn(root)
+  const repo = diskRepository(root)
+  const builtIns = [
+    ...extractorBuiltIns(repo.read('packages/extractors/catalog/src/lib.rs') ?? ''),
+    ...rendererBuiltIns(JSON.parse(repo.read('packages/host/inspector/package.json') ?? '{}')),
+  ]
+  const sdk = JSON.parse(repo.read('packages/sdk/package.json') ?? '{}')
+  const context = {
+    sdkExports: sdk.exports ?? {},
+    // The workspaces the SDK bundles and publishes under its own name (renderer SDK, kit, testing, schemas).
+    sdkBundled: new Set(Object.keys({...sdk.dependencies, ...sdk.devDependencies}).filter(name => name.startsWith(firstPartyScope))),
+  }
+  const registry = parse(repo.read(registryFile) ?? '') ?? {}
+  const revision = baseRevision(git, process.argv)
+  let basePending
+  let existedInBase
+  if (revision) {
+    const listed = git('show', `${revision}:${registryFile}`)
+    if (listed.ok) basePending = parse(listed.output)?.pending ?? []
+    else existedInBase = name => git('cat-file', '-e', `${revision}:packages/${name}/README.md`).ok
+  } else console.log(`No base revision to compare ${registryFile} with, so additions to pending go unchecked`)
+  const problems = check({builtIns, registry, repo, context, basePending, existedInBase})
+  for (const problem of problems) console.log(problem)
+  if (problems.length) process.exitCode = 1
+  else {
+    const done = Object.keys(registry.decomposed ?? {}).length
+    console.log(
+      `Built-ins: ${done} of ${builtIns.length} decomposed; ${(registry.pending ?? []).length} pending in ${registryFile}, which only shrinks`,
+    )
+  }
+}

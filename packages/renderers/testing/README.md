@@ -47,7 +47,9 @@ Build the bundle before the tests. The checks:
   painted as in an unchanged comparison of that revision. Parts marked
   `data-projections-category="<key>"` paint a categorical colour: a palette
   ranked over both revisions is allowed, as long as each key keeps one colour
-  from Before to After.
+  from Before to After. On rows marked `data-projections-stripe`, the raised,
+  subtle and transparent surfaces compare as the same stripe. Other fills still
+  count in comparisons across revisions.
 - `step-holds`: Around each reported step end, and 250 ms later, nothing moves,
   fades or repaints.
 - `highlight-scope`: After each step, only entities that step or an earlier one

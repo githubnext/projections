@@ -106,8 +106,9 @@ const categoricalColors = (style: CSSStyleDeclaration) =>
  * again as it compares across revisions (`across`): each mark's sizes by scale, its size-bearing paint without its
  * lengths, and the list's items in a canonical order; so is one holding text about the view around it
  * (`data-projections-context`), which that reading leaves out, and a striped item (`data-projections-stripe`), whose
- * surface it reads as `stripe`: its own background, and any part's opaque background the same as its own. The plain reading keeps the order, paint and context
- * as drawn, for comparisons within one revision.
+ * neutral surface it reads as `stripe`: the raised, subtle, or transparent background and any part's opaque
+ * background the same as its own. The plain reading keeps the order, paint and context as drawn, for comparisons
+ * within one revision.
  */
 export type {ScaledMark} from './ordered.js'
 
@@ -119,6 +120,22 @@ export interface AcrossRevisions {
 }
 
 const marked = '[data-projections-scale], [data-projections-order], [data-projections-context], [data-projections-stripe]'
+
+/** The row surface that may vary with stripe placement. Transparent declarations share their parent's base surface. */
+function stripeSurface(element: Element): string | undefined {
+  const style = getComputedStyle(element)
+  const background = normalizeColors(style.backgroundColor)
+  if (colorAlpha(background) === 0) return background
+  const context = canvasContext()
+  if (!context) return undefined
+  for (const token of ['--projections-color-surface-raised', '--projections-color-bg-subtle']) {
+    // An unset or invalid theme color leaves the canvas fill alone.
+    context.fillStyle = 'transparent'
+    context.fillStyle = style.getPropertyValue(token).trim()
+    if (normalizeColors(context.fillStyle) === background) return background
+  }
+  return undefined
+}
 
 export function paintOf(
   element: Element,
@@ -150,10 +167,7 @@ function read(
   const categories: Record<string, string> = {}
   // A striped item's surface follows its place in its list, which differs between views of one revision: across them
   // it reads as the stripe, on the item and wherever a part paints the same surface (a frozen cell over it).
-  const stripe =
-    acrossRevisions && element.hasAttribute('data-projections-stripe')
-      ? normalizeColors(getComputedStyle(element).getPropertyValue('background-color'))
-      : undefined
+  const stripe = acrossRevisions && element.hasAttribute('data-projections-stripe') ? stripeSurface(element) : undefined
   const striped = (node: Element, value: string) =>
     stripe !== undefined && (node === element || (value === stripe && colorAlpha(value) > 0))
   const visit = (node: Element, root: boolean) => {

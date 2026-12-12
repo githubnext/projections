@@ -1,0 +1,73 @@
+// The cards the person can see: what a new scope keeps in place (see `useViewChange`).
+import {useEffect, type Dispatch, type RefObject, type SetStateAction} from 'react'
+import {cardsInViewKept, cardsInViewSettleMs, pixelTolerance} from '../../constants.js'
+
+/** No cards in view: before the view is first read. */
+export const noCardsInView: readonly string[] = []
+
+/** A drawn card's ID: an entity's, or a synthetic card's (a fold's). */
+function cardId(element: Element): string | null {
+  return element.getAttribute('data-entity-id') ?? element.getAttribute('data-graph-synthetic')
+}
+
+/**
+ * The cards in `scroller`'s view, best first: changed cards (`data-change`) before unchanged ones, then those wholly in
+ * view, then the nearest the view's centre; at most `cardsInViewKept`. Boundaries are left out: they hold cards, rather
+ * than being one to keep in place.
+ */
+export function cardsInView(scroller: HTMLElement): string[] {
+  const view = scroller.getBoundingClientRect()
+  const centre = {x: view.left + view.width / 2, y: view.top + view.height / 2}
+  const seen = [...scroller.querySelectorAll('svg.graph .graph-node:not(.graph-group)')].flatMap(element => {
+    const id = cardId(element)
+    const box = element.getBoundingClientRect()
+    const width = Math.min(box.right, view.right) - Math.max(box.left, view.left),
+      height = Math.min(box.bottom, view.bottom) - Math.max(box.top, view.top)
+    if (id === null || width <= 0 || height <= 0) return []
+    const whole = width >= box.width - pixelTolerance && height >= box.height - pixelTolerance
+    const distance = Math.hypot(box.left + box.width / 2 - centre.x, box.top + box.height / 2 - centre.y)
+    return [{id, changed: element.hasAttribute('data-change'), whole, distance}]
+  })
+  return seen
+    .toSorted((a, b) => Number(b.changed) - Number(a.changed) || Number(b.whole) - Number(a.whole) || a.distance - b.distance)
+    .slice(0, cardsInViewKept)
+    .map(card => card.id)
+}
+
+/**
+ * Reads the cards in view (`cardsInView`) into `setIds`: on the next animation frame after what is drawn (`drawn`)
+ * changes or a view change stops moving the cards (`moving`), and once the view rests after the person scrolls or it
+ * resizes; never while a view change moves the cards. The same cards keep the same value, so the drawing doesn't
+ * render again as the person scrolls.
+ */
+export function useCardsInView(
+  scrollerRef: RefObject<HTMLElement | null>,
+  drawn: unknown,
+  moving: boolean,
+  setIds: Dispatch<SetStateAction<readonly string[]>>,
+): void {
+  useEffect(() => {
+    const element = scrollerRef.current
+    const view = element?.ownerDocument.defaultView
+    if (!element || !view || moving) return undefined
+    const read = () => {
+      const next = cardsInView(element)
+      setIds(current => (current.length === next.length && current.every((id, index) => id === next[index]) ? current : next))
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const settle = () => {
+      clearTimeout(timer)
+      timer = setTimeout(read, cardsInViewSettleMs)
+    }
+    const request = view.requestAnimationFrame(read)
+    element.addEventListener('scroll', settle, {passive: true})
+    const observer = new ResizeObserver(settle)
+    observer.observe(element)
+    return () => {
+      view.cancelAnimationFrame(request)
+      clearTimeout(timer)
+      element.removeEventListener('scroll', settle)
+      observer.disconnect()
+    }
+  }, [scrollerRef, drawn, moving, setIds])
+}

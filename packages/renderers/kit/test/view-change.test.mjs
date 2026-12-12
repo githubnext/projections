@@ -1,0 +1,142 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {morphFrames, openingPresence} from '../dist/graph-canvas/view-change.js'
+import {foldsOf, keptCard} from '../dist/react/graph-canvas/moving-view.js'
+
+// A change of view (a group opened, the Changes scope and All): every frame between the two views, on one clock.
+
+const card = (id, x, y, extra = {}) => ({id, x, y, width: 200, height: 60, opacity: 1, group: false, status: 'unchanged', ...extra})
+const frame = (nodes, edges = []) => ({nodes, edges, junctions: [], blocks: [], width: 1000, height: 1000})
+/** A route from `from`'s right face to `to`'s left face, as a straight cubic. */
+const route = (from, to) => {
+  const start = {x: from.x + from.width / 2, y: from.y},
+    end = {x: to.x - to.width / 2, y: to.y}
+  const third = share => ({x: start.x + (end.x - start.x) * share, y: start.y + (end.y - start.y) * share})
+  return [start, third(1 / 3), third(2 / 3), end]
+}
+const edge = (from, to) => ({
+  key: `${from.id}-${to.id}`,
+  id: `${from.id}-${to.id}`,
+  fromId: from.id,
+  toId: to.id,
+  opacity: 1,
+  status: 'unchanged',
+  points: route(from, to),
+  shared: false,
+  containment: false,
+  local: 0,
+})
+
+// The Changes scope: a changed card and the fold standing for its two unchanged dependencies, far away from where All
+// draws them. All: the card and the two dependencies, without the fold.
+const changed = card('changed', 100, 100, {status: 'modified'})
+const fold = card('fold', 400, 100, {height: 28})
+const one = card('one', 400, -900)
+const two = card('two', 400, -800)
+const changes = frame([changed, fold], [edge(changed, fold)])
+const all = frame([changed, one, two], [edge(changed, one), edge(changed, two)])
+const folds = new Map([
+  ['one', 'fold'],
+  ['two', 'fold'],
+])
+const mixes = Array.from({length: 101}, (_, index) => index / 100)
+const byId = drawn => new Map(drawn.nodes.map(node => [node.id, node]))
+
+test('the cards a fold stands for open out of its card and fold back into it on the same frames, backwards', () => {
+  // As it first shows, a member has come an eighth of the way out of the fold's card towards where All puts it, rather
+  // than appearing there, 900 units away.
+  const early = 0.12
+  const first = byId(morphFrames(changes, all, early, folds))
+  for (const member of [one, two]) {
+    const drawn = first.get(member.id)
+    const expected = {x: fold.x + (member.x - fold.x) * early, y: fold.y + (member.y - fold.y) * early}
+    assert.ok(Math.hypot(drawn.x - expected.x, drawn.y - expected.y) < 1e-6, `${member.id} at ${drawn.x}, ${drawn.y}`)
+    assert.ok(drawn.opacity < 0.05, `${member.id} starts faint: ${drawn.opacity}`)
+  }
+  for (const mix of mixes.slice(1, -1)) {
+    const opening = byId(morphFrames(changes, all, mix, folds))
+    const closing = byId(morphFrames(all, changes, 1 - mix, folds))
+    for (const id of ['one', 'two', 'changed']) {
+      const a = opening.get(id),
+        b = closing.get(id)
+      assert.equal(a === undefined, b === undefined, `${id} at ${mix}`)
+      if (!a) continue
+      for (const key of ['x', 'y', 'width', 'height', 'opacity']) assert.ok(Math.abs(a[key] - b[key]) < 1e-9, `${id}.${key} at ${mix}`)
+    }
+  }
+  assert.equal(openingPresence(0), 0)
+  assert.equal(openingPresence(1), 1)
+})
+
+test('no card moves, resizes or fades in a step more than its whole change spread over the step', () => {
+  for (const [from, to] of [
+    [changes, all],
+    [all, changes],
+  ]) {
+    let previous
+    for (const mix of mixes) {
+      const drawn = byId(morphFrames(from, to, mix, folds))
+      if (previous) {
+        for (const [id, node] of drawn) {
+          const was = previous.get(id)
+          if (!was) {
+            assert.ok(node.opacity < 0.1, `${id} appears at ${mix} already ${node.opacity} opaque`)
+            continue
+          }
+          // A move from a fold's card to a member's place is at most 1,000 units; a hundredth of that per step,
+          // with room for the move's last step landing on the end layout.
+          assert.ok(Math.hypot(node.x - was.x, node.y - was.y) <= 12, `${id} jumps at ${mix}`)
+          assert.ok(Math.abs(node.opacity - was.opacity) <= 0.05, `${id} pops at ${mix}: ${was.opacity} to ${node.opacity}`)
+        }
+        for (const [id, was] of previous) {
+          if (!drawn.has(id)) assert.ok(was.opacity < 0.1, `${id} vanishes at ${mix} from ${was.opacity}`)
+        }
+      }
+      previous = drawn
+    }
+  }
+})
+
+test('a relationship only one view draws stays on its cards while they move, and fades with the card it brings', () => {
+  for (const [from, to] of [
+    [changes, all],
+    [all, changes],
+  ]) {
+    for (const mix of mixes.slice(1, -1)) {
+      const drawn = morphFrames(from, to, mix, folds)
+      const nodes = byId(drawn)
+      for (const link of drawn.edges) {
+        const source = nodes.get(link.fromId),
+          target = nodes.get(link.toId)
+        const start = link.points[0],
+          end = link.points.at(-1)
+        assert.ok(Math.abs(start.x - (source.x + source.width / 2)) < 1e-6, `${link.key} leaves its source's face at ${mix}`)
+        assert.ok(Math.abs(start.y - source.y) < 1e-6, `${link.key} leaves its source at ${mix}`)
+        assert.ok(Math.abs(end.x - (target.x - target.width / 2)) < 1e-6, `${link.key} reaches its target's face at ${mix}`)
+        assert.ok(Math.abs(end.y - target.y) < 1e-6, `${link.key} reaches its target at ${mix}`)
+        assert.ok(link.opacity <= Math.min(source.opacity, target.opacity) + 1e-9, `${link.key} outlasts its cards at ${mix}`)
+      }
+    }
+  }
+})
+
+test('a new scope keeps in place the first card in view both scopes draw, and boundaries are never it', () => {
+  const boundary = card('boundary', 0, 0, {group: true})
+  const before = frame([boundary, card('gone', 0, 0), changed, fold])
+  const after = frame([boundary, changed, one])
+  assert.equal(keptCard(['boundary', 'gone', 'changed', 'fold'], before, after), 'changed')
+  assert.equal(keptCard(['gone', 'fold'], before, after), undefined)
+})
+
+test('the cards folds stand for: neighbour groups’ members and what a drawn card presents', () => {
+  const groups = new Map([['fold', {members: ['one', 'two']}]])
+  const aliases = id => (id === 'changed' ? ['framework'] : undefined)
+  assert.deepEqual(
+    [...foldsOf(changes, groups, aliases)],
+    [
+      ['one', 'fold'],
+      ['two', 'fold'],
+      ['framework', 'changed'],
+    ],
+  )
+})

@@ -215,6 +215,25 @@ export const focusMargin = 24
 export const viewChangeMs = 420
 /** The least mix a view change's frame draws: its first frame is already under way, never exactly at its start. */
 export const firstFrameMix = 1e-6
+/** Where in a view change (0 to 1) a card only the old view draws has faded out, where it was. */
+export const viewChangeLeft = 0.45
+/** Where in a view change (0 to 1) a card only the new view draws starts to fade in, where it goes. */
+export const viewChangeArrives = 0.45
+/**
+ * The part of a view change (0 to 1) over which a card opening out of a fold fades in as it moves out of the fold's
+ * card. A card folding back into one fades out over the mirror of it (1 minus each end), so closing a fold draws the
+ * frames opening it does, backwards.
+ */
+export const viewChangeOpening = {start: 0.1, end: 0.7} as const
+/** Where in a view change (0 to 1) a relationship between two cards both views draw, that only one view has, has faded. */
+export const viewChangeRewired = 0.6
+/**
+ * The cards in view a scope change may keep in place (see `useCardsInView`): the best few, changed ones first, so one
+ * the new scope also draws is among them.
+ */
+export const cardsInViewKept = 8
+/** How long the view rests after a scroll or resize before the cards in it are read again, ms. */
+export const cardsInViewSettleMs = 120
 
 // graph-transition/collisions.ts
 

@@ -173,8 +173,9 @@ test('a neighbour group card opens in place to draw the neighbours it counts, an
   // The group is a compact card: one line, well under half an entity card's height.
   const group = frame.getByRole('button', {name: 'Hide 2 unchanged packages', exact: true})
   await expect(group).toHaveClass(/pk-compact/u)
-  const [groupBox, cardBox] = [await group.boundingBox(), await cards.first().boundingBox()]
-  expect(groupBox?.height ?? Number.POSITIVE_INFINITY).toBeLessThan((cardBox?.height ?? 0) / 2)
+  // The neighbours open out of the group's card, growing from its size to their own.
+  const groupHeight = (await group.boundingBox())?.height ?? Number.POSITIVE_INFINITY
+  await expect.poll(async () => (await cards.first().boundingBox())?.height ?? 0).toBeGreaterThan(2 * groupHeight)
   await group.click()
   await expect(cards).toHaveCount(0)
 })

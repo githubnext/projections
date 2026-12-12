@@ -16,7 +16,7 @@ import {Arrowheads, drawnLinks, GraphLink, linkRecedes, RaisedLink, raisedLinks}
 import {GroupNode} from './group-node.js'
 import {BlockTray} from './block-tray.js'
 import type {TransitionEdge} from '../../graph-transition.js'
-import {provisional, useViewChange, type Drawn} from './moving-view.js'
+import {foldsOf, provisional, useViewChange, type Drawn} from './moving-view.js'
 import {useAnchoredScroll} from './anchored-scroll.js'
 import {useSelectable} from '../shell/frame.js'
 import {useDrawnPart} from '../drawn-report.js'
@@ -45,6 +45,10 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   // Before the host's filter, every item is drawn provisionally: the first scope it chooses is drawn at once.
   const changesKey = props.scope ? `changes:${props.scope.shown.size}` : 'all'
   const scopeKey = props.filtered === false ? provisional : changesKey
+  // The cards this view's folds stand for, which open out of them or fold into them as the view changes.
+  const {aliases} = props
+  const groups = props.scope?.groups
+  const folds = useMemo(() => foldsOf(target, groups, aliases), [target, groups, aliases])
   const {frame, hold, overflow, change} = useViewChange(
     scroller,
     drawnLast,
@@ -53,6 +57,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
     target,
     props.reducedMotion,
     scopeKey,
+    folds,
   )
   // What the graph draws once settled, after its folds, scope and cap: the target frame's cards and boundaries that
   // show, each a change when changed, holding changes folded into it, or joined by a changed relationship it draws.
@@ -102,7 +107,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
     hold,
   )
   if (drawnLast?.transition !== transition || drawnLast.target !== target || drawnLast.bounds !== bounds || drawnLast.scale !== scale) {
-    setDrawnLast({transition, target, bounds, scale})
+    setDrawnLast({transition, target, bounds, scale, folds})
   }
   useAnchoredScroll(scroller, change, transition, target, bounds, scale, keep)
   const draw = drawing(props, diff, emphasisInset(borders), borders.normal, selectable)

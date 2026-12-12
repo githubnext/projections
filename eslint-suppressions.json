@@ -3414,11 +3414,6 @@
       "count": 7
     }
   },
-  "packages/renderers/kit/src/graph-canvas/view-change.ts": {
-    "constants/no-bare-numbers": {
-      "count": 4
-    }
-  },
   "packages/renderers/kit/src/graph-transition/bands.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2

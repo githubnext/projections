@@ -252,3 +252,12 @@ change regions. Pass a `caption` to place several grids side by side, one per
 extra dimension. With one axis (no `columns`), cells run down the side by
 default. Pass `across` to place them in one row under their values instead,
 keeping a few short values (such as versions) to two rows.
+
+Headings across the top wrap, as a `DataTable`'s do, so a long one such as
+`global.rel.tunnels.api.visualstudio.com` never widens the grid past its frame.
+A heading wraps onto at most three lines (`headingLines`, `tableHeadingLines`),
+then ends in an ellipsis with its whole text as its tooltip; its accessible name
+is always the whole heading. A `code` axis breaks only where the kit's
+line-break rule does (`BreakableText`), and a `text` axis between its words.
+Pass `headingLines={null}` for no limit, or set a value's own `headingLines` to
+override the grid's. Where the frame has room, every heading stays on one line.

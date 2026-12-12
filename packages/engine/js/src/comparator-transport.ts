@@ -1,5 +1,4 @@
 import {EngineTransportError, limits, mib, sha256, type DefaultComparator} from './transport.js'
-import {packedBits, packedHalfBits, packedLowMask} from './constants.js'
 
 /** The default comparator module: bytes or a URL, never a precompiled module, so its digest is known. */
 export type ComparatorModuleOptions = {module: BufferSource; url?: never} | {url?: URL | string; module?: never}
@@ -52,9 +51,9 @@ export async function createComparatorTransport(options: ComparatorModuleOptions
         const pointer = exports.projections_alloc(input.length) >>> 0
         if (!pointer) throw new EngineTransportError('Comparator input allocation failed')
         new Uint8Array(exports.memory.buffer, pointer, input.length).set(input)
-        const packed = BigInt.asUintN(packedBits, exports.projections_compare(pointer, input.length))
-        const outputPointer = Number(packed >> packedHalfBits)
-        const outputLength = Number(packed & packedLowMask)
+        const packed = BigInt.asUintN(64, exports.projections_compare(pointer, input.length))
+        const outputPointer = Number(packed >> 32n)
+        const outputLength = Number(packed & 0xffff_ffffn)
         if (!outputPointer || outputLength > limits.responseBytes || outputPointer + outputLength > exports.memory.buffer.byteLength) {
           throw new EngineTransportError('Comparator output violated its byte limit')
         }

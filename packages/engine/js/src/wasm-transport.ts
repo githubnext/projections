@@ -1,5 +1,4 @@
 import {EngineTransportError, limits, mib} from './transport.js'
-import {packedHalfBits, packedLowMask} from './constants.js'
 
 /**
  * Where the engine's WebAssembly module comes from: `module`, a compiled `WebAssembly.Module` or its bytes (for offline
@@ -48,8 +47,8 @@ export async function createWasmTransport(options: WasmEngineOptions): Promise<(
       if (!inputPointer) throw new EngineTransportError('Wasm request allocation failed')
       new Uint8Array(exports.memory.buffer, inputPointer, input.length).set(input)
       const packed = exports.engine_call(inputPointer, input.length)
-      outputPointer = Number(packed & packedLowMask)
-      outputLength = Number(packed >> packedHalfBits)
+      outputPointer = Number(packed & 0xffff_ffffn)
+      outputLength = Number(packed >> 32n)
       if (!outputPointer || outputLength > limits.responseBytes) {
         throw new EngineTransportError('Wasm response violated its byte limit')
       }

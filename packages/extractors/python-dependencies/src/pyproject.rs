@@ -29,6 +29,55 @@ impl Manifest {
             .or_else(|| self.document["tool"]["poetry"]["version"].as_str())
     }
 
+    /// The Python versions the project supports: `[project] requires-python`, else the `python` constraint of Poetry's
+    /// `[tool.poetry.dependencies]`.
+    pub fn requires_python(&self) -> Result<Option<String>> {
+        if let Some(value) = self.document["project"].get("requires-python") {
+            let text = value
+                .as_str()
+                .with_context(|| format!("{}: project.requires-python must be a string", self.path))?;
+            return Ok(Some(text.to_owned()));
+        }
+        Ok(self.document["tool"]["poetry"]["dependencies"]
+            .get("python")
+            .and_then(|value| poetry_dependency("python", value).0.specifier))
+    }
+
+    /// The PEP 517 build backend, `[build-system] build-backend`.
+    pub fn build_backend(&self) -> Result<Option<String>> {
+        match self.document["build-system"].get("build-backend") {
+            Some(value) => Ok(Some(
+                value
+                    .as_str()
+                    .with_context(|| format!("{}: build-system.build-backend must be a string", self.path))?
+                    .to_owned(),
+            )),
+            None => Ok(None),
+        }
+    }
+
+    /// What building the project needs installed, `[build-system] requires` (PEP 518): each requirement as written,
+    /// sorted, since their order means nothing; `None` without the key.
+    pub fn build_requires(&self) -> Result<Option<Vec<String>>> {
+        let Some(value) = self.document["build-system"].get("requires") else {
+            return Ok(None);
+        };
+        let label = "build-system.requires";
+        let mut requires = value
+            .as_array()
+            .with_context(|| format!("{}: {label} must be an array", self.path))?
+            .iter()
+            .map(|item| {
+                item.as_str()
+                    .map(|text| text.trim().to_owned())
+                    .with_context(|| format!("{}: {label} items must be strings", self.path))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        requires.sort();
+        requires.dedup();
+        Ok(Some(requires))
+    }
+
     /// uv workspace `members` and `exclude` globs, when the manifest is a uv workspace root.
     pub fn workspace(&self) -> Option<(Vec<String>, Vec<String>)> {
         let workspace = self.document["tool"]["uv"].get("workspace")?;

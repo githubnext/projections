@@ -1906,6 +1906,7 @@ name = "projections-extractor-python-dependencies"
 version = "0.5.0"
 dependencies = [
  "anyhow",
+ "projections-comparator-default",
  "projections-extractor-sdk",
  "serde_json",
  "toml",

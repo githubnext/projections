@@ -289,6 +289,7 @@
       "confidence": "authoritative",
       "data": {
         "path": ".",
+        "requiresPython": "^3.10",
         "version": "2.1.0"
       },
       "evidence": [

@@ -42,6 +42,8 @@ It covers Python packages only. For Node use
   `[tool.poetry]` dependencies, groups and extras, and PDM's and uv's
   development dependencies. For a uv workspace, every member
   `[tool.uv.workspace]` selects.
+- Each project's `requires-python` (or Poetry's `python` constraint) and its
+  `[build-system]` table: `build-backend` and the `requires` building it needs.
 - One lockfile: `uv.lock` (version 1), `poetry.lock` (lock-version 1.x or 2.x)
   or `pdm.lock` (lock_version 4.x).
 - Without a lockfile, pinned requirements files: `requirements*.txt` and
@@ -52,12 +54,14 @@ The manager is chosen from `inputs.manager`, then the lockfile present (or, with
 several, the manager the root `pyproject.toml` configures), then requirements
 files. Nothing is installed or executed.
 
-Each project becomes a `project` entity, and each package it reaches a `package`
-with its `version`. Declared dependencies become typed edges—`dependencies`, an
-extra's `optionalDependencies`, a group's `devDependencies`—recording the
-declared specifier and the resolved version. Because entity IDs exclude
-versions, an upgrade appears as a single modified package rather than a removal
-and an addition.
+Each project becomes a `project` entity, with the Python versions it supports
+(`requiresPython`), its build backend (`buildBackend`) and its build
+requirements (`buildRequires`) as fields, and each package it reaches a
+`package` with its `version`. Declared dependencies become typed
+edges—`dependencies`, an extra's `optionalDependencies`, a group's
+`devDependencies`—recording the declared specifier and the resolved version.
+Because entity IDs exclude versions, an upgrade appears as a single modified
+package rather than a removal and an addition.
 
 ## Options
 
@@ -79,6 +83,10 @@ and an addition.
   [`dependencies`](../renderers/graph.md) renderer labels each by which version
   component moved (`Major upgrade`, `Patch downgrade`), and the summary bar
   groups them into clickable filters, plus how many direct dependencies changed.
+- **Python and build changes** shown as a modified project, each changed field
+  with its old and new value: `requiresPython` raised from `>=3.11` to
+  `>=3.11.5`, a `buildBackend` switched from `hatchling.build` to
+  `setuptools.build_meta`, or a build requirement added to `buildRequires`.
 - **Declaration changes**, such as moving a dependency into a dependency group,
   adding an extra, or widening a specifier from `>=1.2` to `>=1.3`.
 
@@ -119,6 +127,9 @@ packages") to keep the diff focused; toggle **All packages** to expand them.
   `metadata.skipped`.
 - `poetry.lock` and `pdm.lock` don't record which of several locked copies of a
   name a dependency uses, so a dependency on such a name points at every copy.
+- Build requirements are recorded as the project's `buildRequires` field, not
+  resolved as packages: no lockfile pins them, so the graph doesn't show what
+  they pull in.
 - Poetry and PDM path dependencies are packages, not projects; only uv
   workspaces have several projects.
 - Because it reads lockfiles rather than querying an index, it doesn't include

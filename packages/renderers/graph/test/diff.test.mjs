@@ -11,7 +11,7 @@ import {rootChanges} from '../node_modules/.cache/test/dependencies/project-data
 import {packageFields} from '../node_modules/.cache/test/dependencies/package-fields.js'
 import {actionPart, attributeChanges, infrastructureStatus, presentsPlan} from '../node_modules/.cache/test/infrastructure/resources.js'
 import {infrastructureFacts, planFacts} from '../node_modules/.cache/test/infrastructure/facts.js'
-import {graphNouns} from '../node_modules/.cache/test/nouns.js'
+import {declaredNouns} from '../node_modules/.cache/test/declared-nouns.js'
 
 const engine = createNativeEngine()
 const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
@@ -299,12 +299,12 @@ test("a DAG's summary bar counts its precedes relationships as dependencies, not
     entities: [job('build'), job('test'), job('deploy')],
     relationships: [precedes('build', 'test'), precedes('test', 'deploy')],
   }
-  const items = summaryItems({mode: 'extraction', extraction}, graphNouns)
+  const items = summaryItems({mode: 'extraction', extraction}, declaredNouns)
   assert.deepEqual(
     items.map(item => summaryCountText(item.count, item.noun)),
     ['3 jobs', '2 dependencies'],
   )
-  const one = summaryItems({mode: 'extraction', extraction: {...extraction, relationships: [precedes('build', 'test')]}}, graphNouns)
+  const one = summaryItems({mode: 'extraction', extraction: {...extraction, relationships: [precedes('build', 'test')]}}, declaredNouns)
   assert.equal(summaryCountText(one[1].count, one[1].noun), '1 dependency')
 })
 

@@ -336,7 +336,11 @@ fn the_runners_module_cache_is_given_what_the_users_holds_of_the_versions_go_sum
             assert_eq!(fs::read_to_string(linked.join(file)).unwrap(), file);
         }
         assert!(!linked.join("v0.9.0.zip").exists() && !linked.join("list").exists());
-        assert_eq!(fs::read_dir(home.join("toolchains")).unwrap().count(), 1, "nothing beside the runner's cache");
+        assert_eq!(
+            fs::read_dir(home.join("toolchains")).unwrap().count(),
+            1,
+            "nothing beside the runner's cache"
+        );
         let copied = runner.join("cache").join("download").join("sumdb").join(&record);
         assert_eq!(fs::read_to_string(&copied).unwrap(), "checksums");
         // Go rewrites a checksum record or a `.ziphash` in place when it fetches it again: the runner's are copies,

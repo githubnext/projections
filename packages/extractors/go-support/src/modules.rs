@@ -149,7 +149,9 @@ fn module_path(module: &str) -> bool {
         !element.is_empty()
             && !element.starts_with('.')
             && !element.ends_with('.')
-            && element.chars().all(|character| character.is_ascii_alphanumeric() || "-._~".contains(character))
+            && element
+                .chars()
+                .all(|character| character.is_ascii_alphanumeric() || "-._~".contains(character))
     })
 }
 
@@ -158,7 +160,9 @@ fn module_path(module: &str) -> bool {
 fn module_version(version: &str) -> bool {
     version.starts_with('v')
         && !version.contains("..")
-        && version.chars().all(|character| character.is_ascii_alphanumeric() || "-.+".contains(character))
+        && version
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || "-.+".contains(character))
 }
 
 /// A module path element or version as Go's module cache spells it: each capital

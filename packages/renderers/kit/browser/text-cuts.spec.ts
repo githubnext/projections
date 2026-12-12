@@ -128,6 +128,7 @@ test("a group's meta stays beside its title where it fits whole, else wraps on i
     'options every command accepts',
     'Scheduled task triggers',
     'start a dev server in the current directory, watching every configured root for changes',
+    'late shipments',
   ]
   await target.evaluate(() => globalThis.showMeta(1280))
   const wide = await target.evaluate(() => globalThis.metaBoxes())
@@ -140,9 +141,13 @@ test("a group's meta stays beside its title where it fits whole, else wraps on i
     for (const meta of narrow) {
       expect(meta.clipped, `${width}px: "${meta.text}" is whole`).toBe(false)
       expect(meta.height, `${width}px: "${meta.text}" is drawn`).toBeGreaterThan(0)
-      // Under its title, its text starts where the title's does, at the band's inset.
-      if (meta.below) expect(Math.abs(meta.inset), `${width}px: "${meta.text}" starts under the title's text`).toBeLessThan(1)
+      // Under a title with no icon, its text starts where the title's does, at the band's inset.
+      if (meta.below && meta.iconBeside === undefined) {
+        expect(Math.abs(meta.inset), `${width}px: "${meta.text}" starts under the title's text`).toBeLessThan(1)
+      }
     }
+    // A title too long for the band wraps beside its icon, never under it.
+    expect(narrow[4]?.iconBeside, `${width}px`).toBe(true)
     const [short, , , long] = narrow
     // A few words that fit beside a short title stay there; a long title puts its meta under it.
     expect(short?.below, `${width}px`).toBe(false)

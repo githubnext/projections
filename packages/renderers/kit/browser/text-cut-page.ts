@@ -28,7 +28,15 @@ declare global {
   var changeBreaks: () => ReturnType<typeof wordBreaks>
   var digestBox: () => {width: number; whole: number; shown: string; breaks: number}
   var showMeta: (width: number) => void
-  var metaBoxes: () => {text: string; lines: number; clipped: boolean; height: number; below: boolean; inset: number}[]
+  var metaBoxes: () => {
+    text: string
+    lines: number
+    clipped: boolean
+    height: number
+    below: boolean
+    inset: number
+    iconBeside: boolean | undefined
+  }[]
 }
 
 /** An action pinned by its digest, as GitHub Actions names a container step. */
@@ -157,6 +165,16 @@ globalThis.showMeta = width => {
                 change: modified,
                 children: h('p', null, 'Body'),
               }),
+              // A command's title, with its icon, longer than a phone's band: it wraps beside the icon.
+              h(Group, {
+                key: 'command',
+                title: 'parcel report shipments.json --late-only',
+                titleFont: 'code',
+                icon: 'command',
+                meta: 'late shipments',
+                change: modified,
+                children: h('p', null, 'Body'),
+              }),
             ],
           }),
         ),
@@ -182,6 +200,9 @@ globalThis.metaBoxes = () =>
     const title = meta.parentElement?.querySelector('.pk-group-label')
     const words = title ? textBoxes(title) : []
     const below = words.length > 0 && Math.min(...lines.map(box => box.top)) >= Math.max(...words.map(box => box.bottom)) - 0.5
+    // The title's first line beside its icon, not under it.
+    const icon = meta.parentElement?.querySelector('.pk-group-icon')?.getBoundingClientRect()
+    const iconBeside = icon && words.length > 0 ? Math.min(...words.map(box => box.top)) < icon.bottom : undefined
     return {
       text: meta.textContent,
       lines: new Set(lines.map(box => Math.round(box.top))).size,
@@ -189,6 +210,7 @@ globalThis.metaBoxes = () =>
       height: meta.getBoundingClientRect().height,
       below,
       inset: Math.min(...lines.map(box => box.left)) - Math.min(...words.map(box => box.left)),
+      iconBeside,
     }
   })
 

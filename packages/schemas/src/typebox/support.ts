@@ -62,5 +62,4 @@ export function NonBlank(options: object = {}) {
   return Type.String({minLength: 1, pattern: '\\S', ...options})
 }
 
-/** The longest `execution.timeoutMs` a definition may set, in milliseconds: an hour, enough for a toolchain's cold first run. */
-export const MaxTimeoutMs = 3_600_000
+export {maxTimeoutMs as MaxTimeoutMs} from '../constants.js'

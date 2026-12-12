@@ -1,5 +1,12 @@
 import Type from 'typebox'
-import {comparisonModes, domainSchemas, vocabularyNames} from '../constants.js'
+import {
+  comparisonModes,
+  domainSchemas,
+  maxDisplayNameLength,
+  maxRendererAccepts,
+  maxRendererHandles,
+  vocabularyNames,
+} from '../constants.js'
 import {Closed, NonBlank} from './support.js'
 
 /**
@@ -11,9 +18,9 @@ export const RendererManifestSchema = Closed(
     format: Type.Literal('projections.renderer'),
     version: Type.Literal(0),
     name: Type.String({pattern: '^[a-z0-9][a-z0-9-]{0,63}$', description: 'The bundle directory name, such as `basic`.'}),
-    title: NonBlank({maxLength: 200, description: "The renderer's name in hosts' messages and menus."}),
+    title: NonBlank({maxLength: maxDisplayNameLength, description: "The renderer's name in hosts' messages and menus."}),
     handles: Type.Array(Type.String({pattern: '^[a-z0-9][a-z0-9/.-]{0,63}$'}), {
-      maxItems: 100,
+      maxItems: maxRendererHandles,
       description: 'The definition renderer names the bundle presents, such as `["graph", "dag"]`.',
     }),
     comparisonModes: Type.Optional(
@@ -26,7 +33,7 @@ export const RendererManifestSchema = Closed(
     accepts: Type.Optional(
       Type.Array(Closed({schema: Type.Enum([...domainSchemas]), vocabulary: Type.Optional(Type.Enum([...vocabularyNames]))}), {
         minItems: 1,
-        maxItems: 32,
+        maxItems: maxRendererAccepts,
         uniqueItems: true,
         description: 'The extractions the bundle presents, by domain schema and optional vocabulary; absent means any.',
       }),

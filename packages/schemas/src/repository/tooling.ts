@@ -2,6 +2,7 @@
 // reads these files.
 import Type from 'typebox'
 import {Closed, Dictionary} from '../typebox/support.js'
+import {fullPercent} from '../constants.js'
 
 const Text = Type.String({minLength: 1, pattern: '\\S'})
 const RepositoryPath = Type.String({minLength: 1, pattern: '^[^/\\\\][^\\\\]*$', description: 'A repository-relative path.'})
@@ -59,7 +60,7 @@ export const ClippySchema = Closed({
 })
 
 const Glob = Type.String({minLength: 1, description: 'A repository-relative glob: `*` within a path segment, `**` across them.'})
-const Percent = Type.Number({minimum: 0, maximum: 100})
+const Percent = Type.Number({minimum: 0, maximum: fullPercent})
 
 /** `.cargo/coverage.json`: the Rust coverage gates and their thresholds (tools/scripts/rust-coverage.mjs). */
 export const CoverageGatesSchema = Closed({

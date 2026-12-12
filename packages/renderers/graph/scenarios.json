@@ -1938,6 +1938,14 @@
       "after": "fixtures/npm-workspace-v3.json"
     },
     {
+      "id": "npm-workspace-member-version",
+      "title": "A workspace member's own version",
+      "description": "@shop/api moves from 1.5.0 to 1.6.0 and nothing it depends on changes. In the Changes scope no changed link connects it, so its three unchanged dependencies are drawn as one group card, counted as the graph names them: two packages and a workspace.",
+      "renderer": "dependencies",
+      "before": "fixtures/npm-workspace-v2.json",
+      "after": "fixtures/npm-workspace-api-version.json"
+    },
+    {
       "id": "npm-express-5",
       "title": "Express 5 and React 19",
       "description": "A major upgrade: the API moves to Express 5, which replaces most of its transitive packages, swaps lodash for zod, and the web app moves to React 19. The packages Express 5 replaces fold into its card, so the graph shows the direct changes; unchanged transitive packages collapse into summary cards.",

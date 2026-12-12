@@ -290,7 +290,11 @@ export interface MountOptions {
    * packages`), which `scope.expand` opens; without it, every neighbour is drawn. A subset renderer that needs more to
    * place a change than its relationships' endpoints, owners and containers (a
    * package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given
-   * every item, the changes in scope and its renderer name; they show as context. The kit tells the host what it adds
+   * every item, the changes in scope and its renderer name; they show as context. A renderer that draws an entity as
+   * another kind than it was extracted as (a dependency graph draws npm's `external-package` as a `package`) returns
+   * that kind from `kind`, given the entity and its renderer name, so a group or fold card counts its members in the
+   * renderer's words (`3 unchanged packages`, `Unchanged: 2 packages and 1 workspace`), never by rewriting the kit's
+   * label; by default, each kind as extracted. The kit tells the host what it adds
    * (`RendererClient.scope`), so the host doesn't count it among what the Changes scope hides. Passing it declares the
    * `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares
    * `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope.
@@ -302,6 +306,7 @@ export interface MountOptions {
         parts?: ScopedParts
         context?: (all: ComparisonModel, changes: ReadonlySet<string>, renderer: string) => Iterable<string>
         groups?: boolean
+        kind?: (entity: Entity, renderer: string) => string
       }
   /**
    * Hover, anchors, scroll mirroring, the host's filter and annotation badges through `connectInteractions` over

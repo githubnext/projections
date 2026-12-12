@@ -1,6 +1,5 @@
 import type {Entity, Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {isNeighbourGroup} from '@githubnext/projections-renderer-kit'
 
 /** Row ID prefix of a summary card standing for the transitive packages a visible package pulls in. */
 export const transitivePrefix = 'transitive:'
@@ -31,7 +30,9 @@ export function isRootEntity(entity: Entity): boolean {
 
 /**
  * The kind a card names: `workspace` for workspace members (npm, pnpm, Yarn
- * and Cargo), `package` for installed packages; other kinds as extracted.
+ * and Cargo), `package` for installed packages; other kinds as extracted. The
+ * Changes scope's group cards count their members by it too (`MountOptions.scope`
+ * `kind`): `3 unchanged packages`, not `3 unchanged external packages`.
  */
 export function displayKind(entity: Entity): string {
   if (entity.data?.workspaceMember === true) return 'workspace'
@@ -39,13 +40,8 @@ export function displayKind(entity: Entity): string {
 }
 
 export const displayed = (row: EntityChange<Entity>): EntityChange<Entity> => {
-  // A neighbour group's label names its members' kind as the kit read it: an installed package's is `package` here.
-  const label = (entity: Entity) =>
-    isNeighbourGroup(entity.id) && entity.kind === 'external-package'
-      ? entity.label.replace(/ external (packages?)$/u, ' $1')
-      : entity.label
   const show = (entity: Entity | undefined) =>
-    entity && (displayKind(entity) === entity.kind ? entity : {...entity, kind: displayKind(entity), label: label(entity)})
+    entity && (displayKind(entity) === entity.kind ? entity : {...entity, kind: displayKind(entity)})
   const before = show(row.before),
     after = show(row.after)
   return {...row, ...(before ? {before} : {}), ...(after ? {after} : {})}

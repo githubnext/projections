@@ -1,7 +1,7 @@
 // The parts a scoped model keeps of each shown entity: what contains what, and the folds that stand for the parts the
 // scope leaves out.
 import {humanizeKind, isContainment} from '@githubnext/projections-renderer-sdk/presentation'
-import type {Extraction} from '@githubnext/projections-schemas'
+import type {Entity, Extraction} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from './model.js'
 
 /** The ID prefix of a fold `scopedModel` adds: `pk-fold:` and the row ID of the entity whose parts it stands for. */
@@ -44,13 +44,22 @@ export function holdsDrawn(model: ComparisonModel, cards: ReadonlySet<string>): 
 }
 
 /**
- * A fold's label: `7 unchanged columns` for parts of one kind, else `Unchanged: 6 columns, 1 primary key and 2 indexes`,
- * the most numerous kind first.
+ * The kind a renderer draws an entity as (`MountOptions.scope` `kind`), when that isn't its extracted kind: a dependency
+ * graph draws npm's `external-package` as a `package`. A fold or group card names its members by it.
  */
-export function foldLabel(rows: readonly {before?: {kind: string}; after?: {kind: string}}[]): string {
+export type DrawnKind = (entity: Entity) => string
+
+/** An entity's kind as extracted, for a renderer that draws every kind as it is (`DrawnKind`). */
+export const extractedKind: DrawnKind = entity => entity.kind
+
+/**
+ * A fold's label: `7 unchanged columns` for parts of one kind, else `Unchanged: 6 columns, 1 primary key and 2 indexes`,
+ * the most numerous kind first, each part counted under the kind the renderer draws it as (`kindOf`).
+ */
+export function foldLabel(rows: readonly {before?: Entity; after?: Entity}[], kindOf: DrawnKind = extractedKind): string {
   const counts = new Map<string, number>()
   for (const row of rows) {
-    const kind = (row.after ?? row.before)!.kind
+    const kind = kindOf((row.after ?? row.before)!)
     counts.set(kind, (counts.get(kind) ?? 0) + 1)
   }
   const words = [...counts]
@@ -80,6 +89,7 @@ export function foldParts<X extends Extraction>(
   entities: Set<string>,
   contained: Map<string, Set<string>>,
   open: ReadonlySet<string>,
+  kindOf: DrawnKind = extractedKind,
 ): FoldedParts<X> {
   const folds = new Map<string, string[]>()
   const foldRows: ComparisonModel<X>['entities'] = []
@@ -94,7 +104,7 @@ export function foldParts<X extends Extraction>(
     const kind = [...kinds].toSorted((a, b) => b[1] - a[1])[0]![0]
     const id = `${foldPrefix}${row.id}`
     folds.set(id, hidden)
-    const label = foldLabel(hiddenRows)
+    const label = foldLabel(hiddenRows, kindOf)
     const opened = open.has(id)
     const entity = {
       id,

@@ -82,7 +82,8 @@ Several props tailor how cards look and behave:
   label in sans and its expander, with no kind line and no status footer, on the
   stage's fill with muted text. It is for a card that stands for items with no
   change of their own, such as the Changes scope's group of unchanged neighbours
-  (`2 unchanged packages`), and is laid out at its own height and width
+  (`2 unchanged packages`, counted by the kinds the renderer declares with
+  `scope.kind` in `mountRenderer`), and is laid out at its own height and width
   (`compactCardMetrics`), so its relationships meet its border. It is asked of
   the row a card is drawn from, so a card fading out of a view that no longer
   has it stays as it was drawn there. A renderer that draws its own SVG cards

@@ -21,9 +21,10 @@ import {dependencyView} from '../node_modules/.cache/test/dependencies/model.js'
 import {dependencyContext} from '../node_modules/.cache/test/dependencies/scope.js'
 import {reachNote} from '../node_modules/.cache/test/dependencies/view.js'
 import {packageFields} from '../node_modules/.cache/test/dependencies/package-fields.js'
-import {displayed, isCompactSummary} from '../node_modules/.cache/test/dependencies/kinds.js'
+import {displayKind, isCompactSummary} from '../node_modules/.cache/test/dependencies/kinds.js'
 import {foldLabel} from '../../kit/dist/scope-parts.js'
-import {neighbourGroupPrefix} from '../../kit/dist/scope-neighbourhood.js'
+import {isNeighbourGroup} from '../../kit/dist/scope-neighbourhood.js'
+import {subsetContext} from '../../kit/dist/scope-context.js'
 
 const engine = createNativeEngine()
 const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
@@ -1030,19 +1031,27 @@ test('a summary card counting no change is compact and says so in words; a chang
   assert.equal(isCompactSummary({id: 'package:react', status: 'unchanged'}), false, 'only summary cards are compact')
 })
 
-test('an npm neighbour group reads as unchanged packages, the kind its members are drawn as, not external packages', () => {
+test('an npm neighbour group counts its members as the graph names them, packages, not external packages', () => {
   for (const count of [1, 3]) {
     const members = Array.from({length: count}, (_, index) => ({
       after: {kind: 'external-package', id: `package:p${index}`, label: `p${index}`},
     }))
-    const id = `${neighbourGroupPrefix}["workspace:@shop/api","out","dependencies"]`
-    // The kit labels a group with its members' kind as extracted (`3 unchanged external packages`).
-    const group = {id, kind: 'external-package', label: foldLabel(members), data: {count}}
-    const shown = displayed({id, after: group, status: 'unchanged', correspondence: 'exact'}).after
-    assert.equal(shown.kind, 'package')
-    assert.equal(shown.label, `${count} unchanged ${count === 1 ? 'package' : 'packages'}`)
+    // The renderer declares the kind it draws each member as (`displayKind`); the kit names them by it.
+    assert.equal(foldLabel(members, displayKind), `${count} unchanged ${count === 1 ? 'package' : 'packages'}`)
+    assert.equal(foldLabel(members), `${count} unchanged external ${count === 1 ? 'package' : 'packages'}`, 'by default, as extracted')
   }
-  // A package that is not a group keeps its own label.
-  const lodash = {id: 'package:external-packages', kind: 'external-package', label: '2 unchanged external packages'}
-  assert.equal(displayed({id: lodash.id, after: lodash, status: 'unchanged'}).after.label, lodash.label)
+})
+
+test('a workspace member whose own version changes groups its unchanged dependencies as packages and a workspace', async () => {
+  const {scenarios} = JSON.parse(readFileSync(new URL('../scenarios.json', import.meta.url), 'utf8'))
+  const scenario = scenarios.find(item => item.id === 'npm-workspace-member-version')
+  const name = path => path.replace(/^fixtures\//u, '').replace(/\.json$/u, '')
+  const all = await compare(fixture(name(scenario.before)), fixture(name(scenario.after)))
+  const scope = changesScope(all, {query: '', changesOnly: true, ids: null})
+  const {ids: context, groups} = subsetContext(all, scope, dependencyContext, 'dependencies', 'omit', true)
+  const scoped = scopedModel(all, new Set([...scope.shown, ...context]), 'omit', new Set(), groups, displayKind).model
+  const view = dependencyView(scoped, scheduleSteps(scoped), new Set(), 'primary', all)
+  const cards = view.model.entities.filter(row => isNeighbourGroup(row.id)).map(row => [row.after.kind, row.after.label])
+  // express and zod are packages; @shop/web, a workspace member, is a workspace.
+  assert.deepEqual(cards, [['package', 'Unchanged: 2 packages and 1 workspace']])
 })

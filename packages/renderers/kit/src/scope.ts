@@ -10,11 +10,12 @@ import {
 import type {FilterPayload} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Extraction} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from './model.js'
-import {foldParts, foldPrefix, partsOf, sides, type Side} from './scope-parts.js'
+import {extractedKind, foldParts, foldPrefix, partsOf, sides, type DrawnKind, type Side} from './scope-parts.js'
 import {groupRows, openedMembers} from './scope-groups.js'
 import type {NeighbourGroup} from './scope-neighbourhood.js'
 
 export {foldPrefix} from './scope-parts.js'
+export type {DrawnKind} from './scope-parts.js'
 
 export type {ChangesScope} from '@githubnext/projections-renderer-sdk/presentation'
 
@@ -168,7 +169,8 @@ export interface ScopedModel<X extends Extraction = Extraction> {
  * A fold is an unchanged entity of its parts' most common kind, labeled with their counts and contained by its entity
  * in each revision that has it. A fold in `open` shows its parts and stays, labeled `Hide …` with `data.open`, as the
  * way to fold them again. Each neighbour group (`groups`, `connectingContext`) is a card of its own, linked to its
- * anchor, and opens the same way (`groupRows`).
+ * anchor, and opens the same way (`groupRows`). Folds and groups count their members under the kinds the renderer draws
+ * them as (`kindOf`, `DrawnKind`), their extracted kinds by default.
  */
 export function scopedModel<X extends Extraction>(
   model: ComparisonModel<X>,
@@ -176,6 +178,7 @@ export function scopedModel<X extends Extraction>(
   parts: ScopedParts = 'omit',
   open: ReadonlySet<string> = new Set(),
   groups: ReadonlyMap<string, NeighbourGroup> = new Map(),
+  kindOf: DrawnKind = extractedKind,
 ): ScopedModel<X> {
   // An open neighbour group's members are drawn, in their containers, like what the scope shows (`openedMembers`).
   const opened = openedMembers(model, groups, open)
@@ -198,10 +201,10 @@ export function scopedModel<X extends Extraction>(
     rows: foldRows,
     links: foldLinks,
   } = parts === 'fold' && contained
-    ? foldParts(model, entities, contained, open)
+    ? foldParts(model, entities, contained, open, kindOf)
     : {folds: new Map<string, string[]>(), rows: [], links: []}
   // Neighbour groups (`connectingContext`): one card each, linked to its anchor; an open one shows its members.
-  const grouped = groupRows(model, entities, groups, open)
+  const grouped = groupRows(model, entities, groups, open, kindOf)
   for (const [id, members] of grouped.folds) folds.set(id, members)
   const endsShown = (row: ComparisonModel<X>['relationships'][number]) =>
     sides.every(side => {

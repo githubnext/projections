@@ -207,3 +207,21 @@ test('a neighbour group card stays where it is on screen in every frame while it
   await page.clock.resume()
   await expect(frame.locator('[data-entity-id^="package:"]')).toHaveCount(2)
 })
+
+/**
+ * A renderer declares the kind it draws each entity as (`MountOptions.scope` `kind`), and a group card counts its members
+ * by it: the dependency graph draws npm's `external-package` as a package and a workspace member as a workspace, so the
+ * group of @shop/api's unchanged dependencies reads in its words, not the extractor's.
+ */
+test('a group card counts its members as the renderer names them: 2 packages and 1 workspace', async ({page}, info) => {
+  test.skip(info.project.name !== 'chromium-desktop', 'One host interaction, in desktop Chromium.')
+  const inspector = harnessInspector()
+  const load = {scenario: 'graph/npm-workspace-member-version', comparisonMode: 'diff', width: 1280, height: 720} as const
+  const {subject} = await openStage(page, inspector, load)
+  await openStage(page, inspector, {...load, filter: {query: '', changesOnly: true, ids: null, scope: changesScope(subject)}})
+  const frame = await rendererFrame(page)
+  const group = frame.locator('.graph-node.pk-compact')
+  await expect(group).toHaveCount(1)
+  await expect(group).toHaveAttribute('aria-label', 'Show Unchanged: 2 packages and 1 workspace')
+  await expect(frame.locator('svg.graph')).not.toContainText('external')
+})

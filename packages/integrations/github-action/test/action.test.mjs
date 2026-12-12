@@ -2,11 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn, spawnSync} from 'node:child_process'
 import {chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
-import {createServer} from 'node:http'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {Ajv2020} from 'ajv/dist/2020.js'
+import {fakeGitHub} from './fake-github.mjs'
 import {
   artifactManifest,
   artifactPath,
@@ -22,19 +22,19 @@ import {
   readProfile,
   releaseAsset,
   releaseTag,
-  repositoryDirectory,
   sha256,
   snapshotIds,
   snapshotIndex,
   snapshotName,
   snapshotNotes,
   snapshotPlan,
-  snapshotTarget,
   splitBatch,
   uploadsSarif,
   summaryMarkdown,
   writerProfile,
 } from '../src/lib.mjs'
+import {deprecationWarnings} from '../src/deprecated.mjs'
+import {deprecatedPublishNames, deprecatedPublishOptions, publishTarget, repositoryDirectory} from '../src/publish-target.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const cli = path.join(root, `packages/cli/dist/projections${process.platform === 'win32' ? '.exe' : ''}`)
@@ -838,9 +838,6 @@ test('action.yml passes inputs through the environment, pins its actions and kee
     if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through env, not shell text')
     if (step.uses) assert.match(step.uses, /^(?:actions\/(?:upload-artifact|attest)|github\/codeql-action\/upload-sarif)@[a-f0-9]{40}$/u)
   }
-  // The workflow dependency lockfile locks them for CI's `uses: ./` of this action through a never-run composite action.
-  const uses = file => new Set(parse(readFileSync(path.join(root, file), 'utf8')).runs.steps.flatMap(step => step.uses ?? []))
-  assert.deepEqual(uses('.github/actions/action-dependencies/action.yml'), uses('action.yml'))
   // Attesting is opt-in (it needs id-token and attestations write), covers the manifest, and skips forks' pull requests.
   const attest = action.runs.steps.find(step => step.id === 'attest')
   assert.equal(action.inputs.attest.default, 'false')
@@ -937,37 +934,52 @@ test('snapshots: listed IDs, file names, what each projection renders, and where
     {id: 'missing', reason: 'it is not defined at the projected commit'},
   ])
   assert.equal(repositoryDirectory('/docs/images/'), 'docs/images')
-  for (const bad of ['', '../x', 'a/../b', '.git/hooks', 'a b']) assert.throws(() => repositoryDirectory(bad), /snapshots-path/u)
+  for (const bad of ['', '../x', 'a/../b', '.git/hooks', 'a b']) assert.throws(() => repositoryDirectory(bad), /^Error: path /u)
 
   const push = {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')}
-  const inputs = {commit: true, path: '.github/projections/snapshots', branch: '', message: ''}
+  const inputs = {path: '.github/projections/snapshots', branch: '', message: ''}
   const event = {repository: {default_branch: 'main'}}
-  assert.deepEqual(snapshotTarget(push, event, inputs, 'octo-org/delivery'), {
+  assert.deepEqual(publishTarget(push, event, inputs, 'octo-org/delivery'), {
     branch: 'main',
     directory: '.github/projections/snapshots',
     expected: repeatedSha('d'),
     message: 'Update Projections snapshots',
   })
-  assert.match(snapshotTarget({...push, ref: 'refs/heads/feature'}, event, inputs, 'o/r').reason, /default branch \(main\)/u)
-  assert.match(snapshotTarget(push, event, {...inputs, commit: false}, 'o/r').reason, /snapshots-commit/u)
+  assert.match(publishTarget({...push, ref: 'refs/heads/feature'}, event, inputs, 'o/r').reason, /default branch \(main\)/u)
+  // A dedicated branch takes a push's snapshots too, at path, whatever its own tip.
+  assert.deepEqual(publishTarget(push, event, {...inputs, path: 'docs', branch: 'images'}, 'o/r'), {
+    branch: 'images',
+    directory: 'docs',
+    orphan: true,
+    message: 'Update Projections snapshots',
+  })
   const pull = merge
   const pullEvent = {
     repository: {default_branch: 'main'},
     pull_request: {base: {ref: 'main'}, head: {ref: 'feature', repo: {full_name: 'octo-org/delivery'}}},
   }
-  assert.match(snapshotTarget(pull, pullEvent, inputs, 'octo-org/delivery').reason, /snapshots-branch/u)
+  assert.match(publishTarget(pull, pullEvent, inputs, 'octo-org/delivery').reason, /dedicated branch, and branch is not set/u)
   const branch = {...inputs, branch: 'projections-snapshots'}
-  assert.deepEqual(snapshotTarget(pull, pullEvent, branch, 'octo-org/delivery'), {
-    branch: 'projections-snapshots',
-    directory: 'pull/7',
-    orphan: true,
-    message: 'Projections snapshots for #7',
-  })
+  const pullTarget = {branch: 'projections-snapshots', directory: 'pull/7', orphan: true, message: 'Projections snapshots for #7'}
+  assert.deepEqual(publishTarget(pull, pullEvent, branch, 'octo-org/delivery'), pullTarget)
   const fork = {...pullEvent, pull_request: {...pullEvent.pull_request, head: {ref: 'feature', repo: {full_name: 'someone/delivery'}}}}
-  assert.match(snapshotTarget(pull, fork, branch, 'octo-org/delivery').reason, /forks/u)
+  assert.match(publishTarget(pull, fork, branch, 'octo-org/delivery').reason, /forks/u)
+  // A workflow_run consumer runs with the base repository's token, whoever's the pull request.
+  assert.deepEqual(publishTarget(pull, {repository: {default_branch: 'main'}, workflow_run: {}}, branch, 'octo-org/delivery'), pullTarget)
   for (const name of ['main', 'feature', '-x', 'a..b', 'a.lock', 'a b']) {
-    assert.throws(() => snapshotTarget(pull, pullEvent, {...inputs, branch: name}, 'octo-org/delivery'), /snapshots-branch/u)
+    assert.throws(() => publishTarget(pull, pullEvent, {...inputs, branch: name}, 'octo-org/delivery'), /^Error: branch /u)
   }
+  // The Action's deprecated inputs keep their behaviour, and their names, until they are removed.
+  const deprecated = {commit: true, path: 'docs', branch: 'projections-snapshots', message: ''}
+  assert.deepEqual(deprecatedPublishOptions(push, deprecated), {branch: '', path: 'docs', message: ''})
+  assert.match(deprecatedPublishOptions(push, {...deprecated, commit: false}).reason, /snapshots-commit/u)
+  assert.deepEqual(deprecatedPublishOptions(pull, deprecated), {branch: 'projections-snapshots', path: 'docs', message: ''})
+  assert.match(deprecatedPublishOptions(pull, {...deprecated, branch: ''}).reason, /snapshots-branch/u)
+  assert.throws(
+    () => publishTarget(pull, pullEvent, {...inputs, branch: 'main'}, 'o/r', deprecatedPublishNames),
+    /^Error: snapshots-branch /u,
+  )
+  assert.throws(() => publishTarget(push, event, {...inputs, path: '../x'}, 'o/r', deprecatedPublishNames), /^Error: snapshots-path /u)
   // Git's own blob ID.
   const bytes = Buffer.from('snapshot\n')
   const directory = mkdtempSync(path.join(tmpdir(), 'projections-blob-'))
@@ -1092,77 +1104,6 @@ test('the snapshot script renders the projected commit with the real CLI', t => 
   assert.match(missing.result.stdout, /::warning title=Projection snapshot files::.*no-browser/u)
 })
 
-/** An in-memory stand-in for the parts of GitHub's Git database API that publish.mjs uses. */
-async function fakeGitHub({branches = {}, fail} = {}) {
-  const blobs = new Map()
-  const trees = new Map([['tree-0', new Map()]])
-  const commits = new Map()
-  const refs = new Map()
-  for (const [branch, commit] of Object.entries(branches)) {
-    commits.set(commit, {tree: 'tree-0', parents: []})
-    refs.set(branch, commit)
-  }
-  let next = 1
-  const requests = []
-  const server = createServer(async (request, response) => {
-    const chunks = []
-    for await (const chunk of request) chunks.push(chunk)
-    const body = chunks.length ? JSON.parse(Buffer.concat(chunks)) : undefined
-    const url = new URL(request.url, 'http://localhost')
-    const route = url.pathname.replace(/^\/repos\/octo-org\/delivery/u, '')
-    requests.push({method: request.method, route, body, authorization: request.headers.authorization})
-    const reply = (status, value) => {
-      response.writeHead(status, {'content-type': 'application/json'})
-      response.end(JSON.stringify(value ?? {}))
-    }
-    if (fail) return reply(fail)
-    let match
-    if (request.method === 'GET' && (match = /^\/git\/ref\/heads\/(.+)$/u.exec(route))) {
-      const sha = refs.get(decodeURIComponent(match[1]))
-      return sha ? reply(200, {object: {sha}}) : reply(404)
-    }
-    if (request.method === 'GET' && (match = /^\/contents\/(.+)$/u.exec(route))) {
-      const tree = trees.get(commits.get(url.searchParams.get('ref'))?.tree)
-      const blob = tree?.get(match[1].split('/').map(decodeURIComponent).join('/'))
-      return blob ? reply(200, {sha: blob}) : reply(404)
-    }
-    if (request.method === 'GET' && (match = /^\/git\/commits\/(.+)$/u.exec(route))) {
-      return reply(200, {tree: {sha: commits.get(match[1]).tree}})
-    }
-    if (request.method === 'POST' && route === '/git/blobs') {
-      const bytes = Buffer.from(body.content, 'base64')
-      const sha = gitBlobSha(bytes)
-      blobs.set(sha, bytes)
-      return reply(201, {sha})
-    }
-    if (request.method === 'POST' && route === '/git/trees') {
-      const tree = new Map(body.base_tree ? trees.get(body.base_tree) : [])
-      for (const entry of body.tree) tree.set(entry.path, entry.sha)
-      const sha = `tree-${next++}`
-      trees.set(sha, tree)
-      return reply(201, {sha})
-    }
-    if (request.method === 'POST' && route === '/git/commits') {
-      const sha = String(next++).padStart(40, '0')
-      commits.set(sha, {tree: body.tree, parents: body.parents, message: body.message})
-      return reply(201, {sha})
-    }
-    if (request.method === 'PATCH' && (match = /^\/git\/refs\/heads\/(.+)$/u.exec(route))) {
-      refs.set(decodeURIComponent(match[1]), body.sha)
-      return reply(200, {object: {sha: body.sha}})
-    }
-    if (request.method === 'POST' && route === '/git/refs') {
-      refs.set(body.ref.replace(/^refs\/heads\//u, ''), body.sha)
-      return reply(201, {object: {sha: body.sha}})
-    }
-    reply(404)
-  })
-  await new Promise(resolve => {
-    server.listen(0, '127.0.0.1', resolve)
-  })
-  return {url: `http://127.0.0.1:${server.address().port}`, refs, commits, trees, blobs, requests, close: () => server.close()}
-}
-
 function publish(api, directory, event, inputs) {
   const eventPath = path.join(directory, 'publish-event.json')
   const outputs = path.join(directory, 'publish-outputs.txt')
@@ -1204,11 +1145,14 @@ function publish(api, directory, event, inputs) {
   })
 }
 
+/** A snapshots directory as snapshot.mjs writes it: `[name, content]` files, each a PNG made of its content. */
 function snapshotDirectory(subject, files) {
   const directory = mkdtempSync(path.join(tmpdir(), 'projections-publish-'))
   const snapshots = files.map(([name, content]) => {
-    writeFileSync(path.join(directory, name), content)
-    return {path: name, sha256: sha256(Buffer.from(content))}
+    const bytes = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.from(content)])
+    writeFileSync(path.join(directory, name), bytes)
+    const [id, theme] = name.split('.')
+    return {id, theme, path: name, sha256: sha256(bytes)}
   })
   writeFileSync(path.join(directory, snapshotIndex), JSON.stringify({format: 'projections.snapshots', version: 0, subject, snapshots}))
   return directory
@@ -1224,7 +1168,7 @@ test('publish commits snapshots to the default branch only when they changed and
       ['files.dark.png', 'dark'],
     ])
     const event = {repository: {default_branch: 'main'}}
-    const inputs = {INPUT_SNAPSHOTS_COMMIT: 'true', INPUT_SNAPSHOTS_PATH: 'docs/snapshots'}
+    const inputs = {INPUT_PATH: 'docs/snapshots'}
     const first = await publish(api, directory, event, inputs)
     assert.equal(first.status, 0, first.stderr)
     const commit = api.refs.get('main')
@@ -1254,7 +1198,7 @@ test('publish commits snapshots to the default branch only when they changed and
     )
     assert.match(again.stdout, /unchanged/u)
     assert.equal(api.refs.get('main'), commit)
-    // Other branches, and runs without snapshots-commit, never commit.
+    // Other branches never commit.
     const feature = await publish(
       api,
       snapshotDirectory({...subject, ref: 'refs/heads/feature'}, [['files.light.png', 'x']]),
@@ -1263,12 +1207,41 @@ test('publish commits snapshots to the default branch only when they changed and
     )
     assert.match(feature.stdout, /only for pushes to the default branch/u)
     assert.equal(api.refs.get('main'), commit)
+    // With a dedicated branch, a push's snapshots go there instead, the default branch untouched.
+    const dedicated = await publish(api, directory, event, {...inputs, INPUT_BRANCH: 'images', INPUT_MESSAGE: 'Images'})
+    assert.equal(dedicated.status, 0, dedicated.stderr)
+    assert.equal(api.commits.get(api.refs.get('images')).message, 'Images')
+    assert.deepEqual(api.commits.get(api.refs.get('images')).parents, [])
+    assert.equal(api.refs.get('main'), commit)
   } finally {
     api.close()
   }
 })
 
-test('publish puts pull request snapshots on a dedicated branch for the comment, never from forks, and a read-only token only warns', async () => {
+test("publish refuses snapshots that aren't the PNGs their index lists, and says when a run rendered none", async () => {
+  const api = await fakeGitHub({branches: {main: repeatedSha('d')}})
+  try {
+    const event = {repository: {default_branch: 'main'}}
+    const directory = snapshotDirectory({kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')}, [['files.light.png', 'light']])
+    writeFileSync(path.join(directory, 'files.light.png'), 'not the image the index lists')
+    const tampered = await publish(api, directory, event, {})
+    assert.notEqual(tampered.status, 0)
+    assert.match(tampered.stderr, /files\.light\.png isn't the PNG the index lists/u)
+    const index = path.join(directory, snapshotIndex)
+    const renamed = JSON.parse(readFileSync(index, 'utf8'))
+    renamed.snapshots[0].path = '../outside.png'
+    writeFileSync(index, JSON.stringify(renamed))
+    assert.match((await publish(api, directory, event, {})).stderr, /is not files's light snapshot/u)
+    assert.equal(api.requests.length, 0)
+    const empty = await publish(api, mkdtempSync(path.join(tmpdir(), 'projections-publish-')), event, {})
+    assert.equal(empty.status, 0, empty.stderr)
+    assert.match(empty.stdout, /::notice title=Projections snapshots::No snapshots to commit/u)
+  } finally {
+    api.close()
+  }
+})
+
+test('publish puts pull request snapshots on a dedicated branch, never from forks, and a read-only token only warns', async () => {
   const api = await fakeGitHub()
   try {
     const subject = {kind: 'pull-request', number: 7, base: repeatedSha('a'), head: repeatedSha('b'), revision: repeatedSha('e')}
@@ -1280,7 +1253,9 @@ test('publish puts pull request snapshots on a dedicated branch for the comment,
       repository: {default_branch: 'main'},
       pull_request: {base: {ref: 'main'}, head: {ref: 'feature', repo: {full_name: 'octo-org/delivery'}}},
     }
-    const inputs = {INPUT_SNAPSHOTS_BRANCH: 'projections-snapshots'}
+    const unset = await publish(api, directory, event, {})
+    assert.match(unset.stdout, /branch is not set/u)
+    const inputs = {INPUT_BRANCH: 'projections-snapshots'}
     const created = await publish(api, directory, event, inputs)
     assert.equal(created.status, 0, created.stderr)
     const commit = api.refs.get('projections-snapshots')
@@ -1302,12 +1277,55 @@ test('publish puts pull request snapshots on a dedicated branch for the comment,
   const denied = await fakeGitHub({fail: 403})
   try {
     const directory = snapshotDirectory({kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')}, [['files.light.png', 'x']])
-    const result = await publish(denied, directory, {repository: {default_branch: 'main'}}, {INPUT_SNAPSHOTS_COMMIT: 'true'})
+    const result = await publish(denied, directory, {repository: {default_branch: 'main'}}, {})
     assert.equal(result.status, 0, result.stderr)
     assert.match(result.stdout, /::warning title=Projections snapshots::Could not commit the snapshots .*contents: write/u)
   } finally {
     denied.close()
   }
+})
+
+test("the Action's deprecated snapshots inputs keep their behaviour until they are removed, and name what replaces them", async () => {
+  const revision = repeatedSha('d')
+  const api = await fakeGitHub({branches: {main: revision}})
+  try {
+    const push = snapshotDirectory({kind: 'push', ref: 'refs/heads/main', revision}, [['files.light.png', 'light']])
+    const event = {repository: {default_branch: 'main'}}
+    // snapshots-branch never redirects a push: snapshots-commit commits it to the default branch, as before.
+    const deprecated = {
+      INPUT_SNAPSHOTS_COMMIT: 'true',
+      INPUT_SNAPSHOTS_PATH: 'docs/snapshots',
+      INPUT_SNAPSHOTS_COMMIT_MESSAGE: 'Snapshots',
+      INPUT_SNAPSHOTS_BRANCH: 'projections-snapshots',
+    }
+    const committed = await publish(api, push, event, deprecated)
+    assert.equal(committed.status, 0, committed.stderr)
+    assert.deepEqual([...api.trees.get(api.commits.get(api.refs.get('main')).tree).keys()], ['docs/snapshots/files.light.png'])
+    assert.equal(api.commits.get(api.refs.get('main')).message, 'Snapshots')
+    assert.equal(api.refs.get('projections-snapshots'), undefined)
+    const off = await publish(api, push, event, {...deprecated, INPUT_SNAPSHOTS_COMMIT: 'false'})
+    assert.match(off.stdout, /snapshots-commit is not true/u)
+  } finally {
+    api.close()
+  }
+  assert.deepEqual(deprecationWarnings({}), [])
+  assert.deepEqual(deprecationWarnings({'snapshots-commit': 'false', 'snapshots-branch': ''}), [])
+  const [warning, ...more] = deprecationWarnings({
+    'snapshots-commit': 'true',
+    'snapshots-path': 'docs/100%',
+    'snapshots-branch': 'projections-snapshots',
+  })
+  assert.deepEqual(more, [])
+  const text = warning.replaceAll('%0A', '\n').replaceAll('%25', '%')
+  assert.match(text, /^::warning title=Projections: deprecated input::snapshots-commit, snapshots-path, snapshots-branch are deprecated/u)
+  assert.match(text, /docs\/setup\/ci\.md#publishing-snapshots/u)
+  // The example job carries the workflow's values over, quoted where YAML would read them otherwise.
+  const {parse} = await import('yaml')
+  const job = parse(text.slice(text.indexOf('publish:')))
+  assert.deepEqual(job.publish.permissions, {contents: 'write'})
+  assert.deepEqual(job.publish.steps, [
+    {uses: 'githubnext/projections/publish@v0', with: {path: 'docs/100%', branch: 'projections-snapshots'}},
+  ])
 })
 
 test("the Action's presence reading gives the engine's answer on the shared corpus", () => {

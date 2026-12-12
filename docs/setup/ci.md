@@ -230,8 +230,7 @@ release.
 | `enforce` | `true` | Fail the job when a projection's [structural rules](../guides/structural-verification.md#enforce-it-in-ci) fail. Each verification is in the artifact with its extraction, and its violations are annotations either way (or code scanning alerts, with `sarif`). |
 | `sarif` | `false` | Upload the structural verification to [code scanning](../guides/structural-verification.md#sarif-and-code-scanning) instead of annotating its violations. Needs `security-events: write`, and in a private repository `actions: read` and GitHub Code Security. Skipped from forks' pull requests. |
 | `snapshots` | none | Projection IDs to render as PNG [snapshots](#snapshots), light and dark. |
-| `snapshots-commit`, `snapshots-path` | `false`, `.github/projections/snapshots` | On pushes to the default branch, commit the snapshots for embedding in a README. Needs `contents: write`. |
-| `snapshots-branch` | none | On pull requests from this repository, commit the snapshots to this dedicated branch so the comment shows them. Needs `contents: write`. |
+| `snapshots-commit`, `snapshots-path`, `snapshots-commit-message`, `snapshots-branch` | | Deprecated: the [publish command](#publishing-snapshots) replaces them. |
 | `version` | the Action's version | A CLI release such as `v0.1.0`, a major version such as `v0` (its newest stable release), or `latest`. |
 | `build-from-source` | `false` | Build the CLI from the Action's source instead (needs Rust), for testing unreleased versions. |
 | `working-directory`, `artifact-name`, `hosted-url`, `token`, `cli-repository` | | Less common settings, documented in `action.yml`. |
@@ -258,13 +257,14 @@ wasn't produced.
 ## Permissions
 
 On its own, the step only needs `contents: read`—uploading an artifact needs no
-extra permission. Add `pull-requests: write` only if you enable `comment: true`,
-and `contents: write` only for `snapshots-commit` or `snapshots-branch`. When
-editing an existing workflow, scope `permissions:` to that specific job rather
-than the entire workflow. If you enable `trust: true`, keep the job restricted
-to read-only permissions and no secrets (see [Trust](#trust)). Pull requests
-from forks never receive a writable token, so they won't get a PR comment,
-though their job summary and artifact are still generated.
+extra permission. Add `pull-requests: write` only if you enable `comment: true`.
+Committing snapshots is the [publish command's](#publishing-snapshots) job, in a
+job of its own that alone has `contents: write`. When editing an existing
+workflow, scope `permissions:` to that specific job rather than the entire
+workflow. If you enable `trust: true`, keep the job restricted to read-only
+permissions and no secrets (see [Trust](#trust)). Pull requests from forks never
+receive a writable token, so they won't get a PR comment, though their job
+summary and artifact are still generated.
 
 ### Attesting the artifact
 
@@ -310,25 +310,49 @@ the job's container as root. Turn it on only where the container is itself the
 isolation. GitHub-hosted runners without a container don't need it.
 
 ```yaml
-permissions:
-  contents: write       # snapshots-commit and snapshots-branch
-  pull-requests: write  # comment
-# …
+- uses: githubnext/projections@v0
+  with:
+    snapshots: architecture, files
+```
+
+### Publishing snapshots
+
+The step itself never writes to your repository: committing the snapshots is the
+job of the **publish** command, `githubnext/projections/publish@v0`, in a job of
+its own after the one that projects. It downloads the `projections-snapshots`
+artifact of the same run and commits the images through the GitHub API, so it's
+the only job that needs `contents: write`:
+
+```yaml
+jobs:
+  projections:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: githubnext/projections@v0
         with:
           snapshots: architecture, files
-          snapshots-commit: true                # pushes to the default branch
-          snapshots-branch: projections-snapshots # pull request comments
-          comment: true
+  publish:
+    needs: projections
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: githubnext/projections/publish@v0
 ```
 
-**Embedding in a README.** With `snapshots-commit: true`, pushes to the default
-branch commit any changed images to `snapshots-path` (by default
-`.github/projections/snapshots`) through the GitHub API, similar to the original
-repo-visualizer Action's `should_push`. Unchanged images don't create empty
-commits, nothing is pushed if the branch moved in the meantime, and commits made
-with `GITHUB_TOKEN` won't trigger recursive workflows. Embed them with a picture
-element so they adapt to the reader's theme:
+**Embedding in a README.** On pushes to the default branch, publish commits any
+changed images to `path` (by default `.github/projections/snapshots`), similar
+to the original repo-visualizer Action's `should_push`. Unchanged images don't
+create empty commits, nothing is pushed if the branch moved in the meantime, and
+commits made with `GITHUB_TOKEN` won't trigger recursive workflows. Set `branch`
+to commit them to a dedicated branch instead of the default branch. Embed them
+with a picture element so they adapt to the reader's theme:
 
 ```html
 <picture>
@@ -343,16 +367,25 @@ element so they adapt to the reader's theme:
 </picture>
 ```
 
-**Showing in pull request comments.** Because GitHub comments can't render
-Actions artifacts inline, setting `snapshots-branch` commits an in-repo pull
-request's images under `pull/<number>/` on a dedicated orphan branch (created
-automatically if missing, and never your base or head branch). The comment then
-embeds theme-aware thumbnails of the merge commit, pinned to the snapshot
-branch's commit. Readers need read access to the repository, just as they do for
-the code. Fork pull requests receive a read-only token, and without
-`snapshots-branch` nothing is committed—in both cases, the comment links to the
-snapshots artifact instead. The branch accumulates commits as images change, and
-you can delete it anytime to start fresh.
+**A pull request's snapshots.** With `branch` set, publish commits an in-repo
+pull request's images under `pull/<number>/` on that dedicated branch (created
+automatically if missing, and never your default, base or head branch), and
+outputs their commit-pinned URLs as `images`. Readers need read access to the
+repository, just as they do for the code. A pull request run from a fork gets a
+read-only token, so publish commits nothing for it. The branch accumulates
+commits as images change, and you can delete it anytime to start fresh.
+
+Its inputs and outputs are in the
+[GitHub Action reference](../reference/github-action.md#publish).
+
+**Migrating from `snapshots-commit` and `snapshots-branch`.** Earlier versions
+committed the snapshots from the step itself, with `snapshots-commit` (and
+`snapshots-path` and `snapshots-commit-message`) and `snapshots-branch`. They
+still work in this release, with a warning naming the job that replaces them,
+and will be removed in the next: move them to a publish job as above, where
+`snapshots-path` becomes `path`, `snapshots-commit-message` becomes `message`
+and `snapshots-branch` becomes `branch`, and drop `contents: write` from the job
+that projects.
 
 ## Reviewing the results
 

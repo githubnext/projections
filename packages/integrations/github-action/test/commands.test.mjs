@@ -1,0 +1,117 @@
+// The Action's commands, each an action.yml, in GitHub's pattern for a repository of several actions: the project
+// command at the repository root (`githubnext/projections@v0`) and each other command in a directory of its own
+// (`githubnext/projections/publish@v0`). Each declares only its own inputs: an input none of its steps reads belongs
+// to another command, or to none. The project command's inputs that belong to another command are deprecated, naming
+// it, until they are removed.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {existsSync, readFileSync, readdirSync} from 'node:fs'
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {parse} from 'yaml'
+import {deprecatedInputs} from '../src/deprecated.mjs'
+
+const root = fileURLToPath(new URL('../../../../', import.meta.url))
+const read = file => parse(readFileSync(path.join(root, file), 'utf8'))
+
+/** Each command's action.yml: the root's, and every top-level directory's. */
+const commands = Object.fromEntries([
+  ['project', 'action.yml'],
+  ...readdirSync(root, {withFileTypes: true})
+    .filter(entry => entry.isDirectory() && !entry.name.startsWith('.') && existsSync(path.join(root, entry.name, 'action.yml')))
+    .map(entry => [entry.name, `${entry.name}/action.yml`]),
+])
+
+/** The inputs a value (a step, or the outputs) reads through `inputs.<name>` expressions. */
+function readInputs(value) {
+  return new Set([...JSON.stringify(value).matchAll(/\binputs\.([\w-]+)/gu)].map(match => match[1]))
+}
+
+test('the commands are the project command and publish', () => {
+  assert.deepEqual(Object.keys(commands).toSorted(), ['project', 'publish'])
+})
+
+test('each action.yml declares only its own inputs: every input it declares, its steps read, and no other', () => {
+  for (const [command, file] of Object.entries(commands)) {
+    const action = read(file)
+    const declared = Object.keys(action.inputs ?? {})
+    const used = readInputs([action.runs.steps, action.outputs])
+    assert.deepEqual(
+      declared.filter(input => !used.has(input)),
+      [],
+      `${file} declares inputs none of its steps read: they belong to another command, or to none`,
+    )
+    assert.deepEqual(
+      [...used].filter(input => !declared.includes(input)),
+      [],
+      `${file}'s steps read inputs it doesn't declare`,
+    )
+    for (const [name, input] of Object.entries(action.inputs ?? {})) {
+      assert.equal(typeof input.description, 'string', `${command}'s ${name} has no description`)
+      assert.notEqual(input.default, undefined, `${command}'s ${name} has no default: every input is optional`)
+    }
+  }
+})
+
+test("the project command's inputs that belong to another command are deprecated, naming it, until they are removed", () => {
+  const action = read(commands.project)
+  const deprecated = Object.entries(action.inputs)
+    .filter(([, input]) => input.deprecationMessage)
+    .map(([name]) => name)
+  assert.deepEqual(
+    deprecated,
+    deprecatedInputs.map(entry => entry.input),
+    "action.yml's deprecationMessage inputs and deprecated.mjs deprecatedInputs disagree",
+  )
+  for (const entry of deprecatedInputs) {
+    const input = action.inputs[entry.input]
+    assert.ok(commands[entry.command], `${entry.input} names ${entry.command}, which is no command`)
+    assert.match(input.deprecationMessage, new RegExp(`githubnext/projections/${entry.command}@v0`, 'u'))
+    assert.match(input.description, /^Deprecated/u)
+    assert.equal(String(input.default), entry.unset, `${entry.input}'s default is what leaves it off`)
+    if (entry.replacement) {
+      assert.ok(read(commands[entry.command]).inputs[entry.replacement], `${entry.command} has no ${entry.replacement} input`)
+    }
+  }
+  // The step that warns about them is told each one.
+  const warn = action.runs.steps.find(step => step.id === 'deprecations')
+  assert.deepEqual(
+    Object.keys(warn.env).toSorted(),
+    deprecatedInputs.map(entry => `INPUT_${entry.input.toUpperCase().replaceAll('-', '_')}`).toSorted(),
+  )
+  // No other command has deprecated inputs: they are new.
+  for (const [command, file] of Object.entries(commands).filter(([name]) => name !== 'project')) {
+    const inputs = Object.entries(read(file).inputs ?? {})
+    assert.deepEqual(
+      inputs.filter(([, input]) => input.deprecationMessage).map(([name]) => name),
+      [],
+      command,
+    )
+  }
+})
+
+test("each command runs this repository's scripts from its own copy, pins the actions it uses, and passes expressions through env", () => {
+  const all = new Set()
+  for (const [command, file] of Object.entries(commands)) {
+    const action = read(file)
+    assert.equal(action.runs.using, 'composite', command)
+    assert.equal(action.author, 'GitHub Next', command)
+    const prefix = command === 'project' ? '' : '../'
+    for (const step of action.runs.steps) {
+      if (step.run) {
+        assert.equal(step.run.includes('${{'), false, `${command}: expressions must enter through env, not shell text`)
+        for (const [, script] of step.run.matchAll(/"\$GITHUB_ACTION_PATH\/([^"]+)"/gu)) {
+          assert.ok(script.startsWith(`${prefix}packages/integrations/github-action/src/`), `${command} runs ${script}`)
+          assert.ok(existsSync(path.join(root, path.dirname(file), script)), `${command} runs ${script}, which doesn't exist`)
+        }
+      }
+      if (step.uses) {
+        assert.match(step.uses, /^[\w-]+\/[\w./-]+@[a-f0-9]{40}$/u, `${command} must pin ${step.uses} to a commit`)
+        all.add(step.uses)
+      }
+    }
+  }
+  // The workflow dependency lockfile locks them for CI's `uses: ./` of each command through a never-run composite action.
+  const dependencies = new Set(read('.github/actions/action-dependencies/action.yml').runs.steps.map(step => step.uses))
+  assert.deepEqual([...dependencies].toSorted(), [...all].toSorted())
+})

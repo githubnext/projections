@@ -223,6 +223,7 @@ export default defineConfig(
     files: [
       'packages/cli/test/release.test.mjs',
       'packages/integrations/github-action/test/action.test.mjs',
+      'packages/integrations/github-action/test/commands.test.mjs',
       'packages/renderers/agentic-workflows/test/agentic-workflows.test.mjs',
       'packages/schemas/test/prose.test.mjs',
       'tools/scripts/engine-contracts.test.mjs',

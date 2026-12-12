@@ -5,8 +5,12 @@ icon: workflow
 
 # Projections GitHub Action
 
-`action.yml` at the repository root; these are its dependency-free Node scripts.
-Usage, inputs, permissions, trust and retention are in the
+The Action's commands are composite actions, in GitHub's pattern for a
+repository of several actions: the project command, `action.yml` at the
+repository root (`githubnext/projections@v0`), and the publish command,
+[`publish/action.yml`](../../../publish/README.md)
+(`githubnext/projections/publish@v0`). These are their dependency-free Node
+scripts. Usage, inputs, permissions, trust and retention are in the
 [setup guide](../../../docs/setup/ci.md); the artifact format is in the
 [contracts](../../../docs/contracts/saved-documents.md#ci-artifacts).
 
@@ -57,12 +61,17 @@ guards.
   again; no token in its environment): the projected commit's extractions, light
   and dark, into `<id>.<theme>.png` plus a `snapshots.json` index. Failures are
   warnings.
-- `src/publish.mjs`: Commits the snapshots through the Git database API (blobs,
-  tree, commit, ref; never forced, no credentials on disk): on a push to the
-  default branch with `snapshots-commit`, into `snapshots-path`, unless
-  unchanged or the branch moved on; on a pull request from this repository with
-  `snapshots-branch`, under `pull/<number>/` on that branch. Outputs the
-  commit-pinned image URLs. A read-only token produces a warning.
+- `src/publish.mjs`: The publish command. Checks each snapshot is the PNG its
+  `snapshots.json` lists, then commits them through the Git database API (blobs,
+  tree, commit, ref; never forced, no credentials on disk): a push to the
+  default branch's into `path` on that branch, unless unchanged or the branch
+  moved on, or on the dedicated `branch`; a pull request's under
+  `pull/<number>/` on `branch`, never from a fork's `pull_request` run. Outputs
+  the commit-pinned image URLs. A read-only token produces a warning. The
+  project command runs it too for its deprecated `snapshots-commit` and
+  `snapshots-branch` inputs, with their old behaviour, until they are removed.
+- `src/deprecations.mjs`: Warns about each deprecated input a workflow sets,
+  naming the command that replaces it with an example job.
 - `src/summary.mjs`: Writes the job summary from the collected documents alone
   (no token in its environment): what was projected, a table of results, why
   each failed or wasn't produced, the configuration files each extraction
@@ -105,9 +114,15 @@ message when none is installed, except in CI), run `publish.mjs` against an
 in-memory stand-in for GitHub's Git database API, and run `install.mjs` with a
 fake `gh` to prove the checksum is enforced before the attestation.
 `own-commit.test.mjs` fails when `action.yml` or a script it runs could check
-out, fetch, extract or compare a commit other than the one the job checked out.
-To run the Action itself in CI on a synthetic repository (with
-`build-from-source: true`, on a depth-1 checkout of one commit with no remote or
-refs, as `test/e2e/` does), `PROJECTIONS_TEST_EVENT_NAME`,
-`PROJECTIONS_TEST_EVENT_PATH`, `PROJECTIONS_TEST_REF` and `PROJECTIONS_TEST_SHA`
-replace the workflow's own event; they are for that test only.
+out, fetch, extract or compare a commit other than the one the job checked out,
+write anything but its own output, or use an action no one has reviewed; and
+when another command could check out, fetch or extract a commit.
+`commands.test.mjs` fails when an `action.yml` declares an input none of its
+steps reads (each declares only its own), or the project command's inputs that
+belong to another command aren't deprecated, naming it. To run the Action itself
+in CI on a synthetic repository (with `build-from-source: true`, on a depth-1
+checkout of one commit with no remote or refs, as `test/e2e/` does),
+`PROJECTIONS_TEST_EVENT_NAME`, `PROJECTIONS_TEST_EVENT_PATH`,
+`PROJECTIONS_TEST_REF` and `PROJECTIONS_TEST_SHA` replace the workflow's own
+event, and `PROJECTIONS_TEST_API_URL` GitHub's API for publish
+(`test/fake-github.mjs`); they are for that test only.

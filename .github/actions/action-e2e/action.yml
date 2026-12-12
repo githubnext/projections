@@ -2,8 +2,9 @@ name: Projections Action end to end
 description: >-
   Run this checkout's GitHub Action (the CLI built from source) on a pull request in a small repository with a Python
   and a Node extractor, with snapshots, and check what it produced (packages/integrations/github-action/test/e2e/). The
-  checkout is a depth-1 clone of the merge commit alone: the Action projects only the commit its job checked out.
-  Expects the workspace built (npm run build), so the source build reuses its target directory.
+  checkout is a depth-1 clone of the merge commit alone: the Action projects only the commit its job checked out. Then
+  the publish command commits the snapshots to a stand-in for GitHub's API. Expects the workspace built (npm run
+  build), so the source build reuses its target directory.
 runs:
   using: composite
   steps:
@@ -37,3 +38,40 @@ runs:
         SHA: ${{ steps.fixture.outputs.sha }}
         SNAPSHOTS: ${{ steps.action.outputs.snapshots-directory }}
       run: node packages/integrations/github-action/test/e2e/verify.mjs "$MANIFEST" "$CHECKOUT" "$SHA" "$SNAPSHOTS"
+    # A stand-in for GitHub's API (test/fake-github.mjs), in the background until the check is done; its output goes to
+    # files, so the step doesn't wait for it.
+    - id: github
+      shell: bash
+      run: |
+        directory="$RUNNER_TEMP/projections-e2e-github"
+        mkdir -p "$directory"
+        node packages/integrations/github-action/test/fake-github.mjs "$directory/state.json" "$GITHUB_REPOSITORY" \
+          > "$directory/url" 2> "$directory/log" < /dev/null &
+        echo "pid=$!" >> "$GITHUB_OUTPUT"
+        for _ in $(seq 100); do
+          if [ -s "$directory/url" ]; then break; fi
+          sleep 0.1
+        done
+        echo "url=$(cat "$directory/url")" >> "$GITHUB_OUTPUT"
+        echo "state=$directory/state.json" >> "$GITHUB_OUTPUT"
+    - id: publish
+      uses: ./publish
+      env:
+        PROJECTIONS_TEST_EVENT_PATH: ${{ steps.fixture.outputs.event }}
+        PROJECTIONS_TEST_API_URL: ${{ steps.github.outputs.url }}
+      with:
+        snapshots: ${{ steps.action.outputs.snapshots-directory }}
+        branch: projections-e2e-snapshots
+    - shell: bash
+      env:
+        STATE: ${{ steps.github.outputs.state }}
+        SNAPSHOTS: ${{ steps.action.outputs.snapshots-directory }}
+        COMMIT: ${{ steps.publish.outputs.commit }}
+        IMAGES: ${{ steps.publish.outputs.images }}
+        SERVER: ${{ steps.github.outputs.pid }}
+      run: |
+        status=0
+        node packages/integrations/github-action/test/e2e/verify-publish.mjs "$STATE" "$SNAPSHOTS" projections-e2e-snapshots \
+          "$COMMIT" "$IMAGES" || status=$?
+        kill "$SERVER" || true
+        exit $status

@@ -1,11 +1,14 @@
 // The invariant that a CI job projects only the commit it checked out (AGENTS.md#invariants,
-// docs/design/local-execution.md#ci-and-the-base-side), guarded statically over the Action: action.yml's steps and
-// every script they run, with what those import. End to end, test/e2e/ runs the Action on a depth-1 checkout of one
-// commit with no remote or refs, and checks that it projected that commit alone.
+// docs/design/local-execution.md#ci-and-the-base-side), guarded statically over the Action's commands: each
+// action.yml's steps, every script they run, with what those import, and the actions they use. End to end, test/e2e/
+// runs the Action on a depth-1 checkout of one commit with no remote or refs, and checks that it projected that commit
+// alone.
 //
-// The guard covers the producer, the Action. A consumer, such as an event-triggered workflow that downloads the
-// artifacts of separate runs and runs `projections compare` on them (#876), lives outside it and may compare: comparing
-// downloaded artifacts is how consumers work. What neither may do is check out, fetch or extract another commit.
+// The project command (the root action.yml, `githubnext/projections@v0`) is the producer, and pure: it checks out,
+// fetches and reads no commit but the one the job checked out, compares nothing, looks up no other run and writes
+// nothing but its own artifact, attestation and SARIF. The other commands (publish/, and the consumers that download
+// the artifacts of separate runs and compare them) may compare and write, but never check out, fetch or extract a
+// commit either.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -48,6 +51,17 @@ const rules = [
       /[\w^~}]\.\.\.?[\w$^~{]|\}[\^~]|['"\x60][\w./-]+[\^~]\d*['"\x60]|\b(?:FETCH_|ORIG_|MERGE_)?HEAD\b|--(?:from|to|base|head|parity)\b/u,
   },
   {id: 'merge-base', what: 'reads the merge base', pattern: /merge[-_ ]?base/iu},
+  {
+    id: 'writes',
+    what: 'writes to the repository, a pull request or a release, which is for the publish and comment commands',
+    pattern:
+      /method:\s*['"](?:POST|PATCH|PUT|DELETE)['"]|\bgh\s+(?:api|pr|issue|release\s+(?:create|upload|edit|delete))\b|\bgit\s+push\b/u,
+  },
+  {
+    id: 'extract',
+    what: "extracts a commit, which only the project command does, and only the job's own",
+    pattern: /(?<!function )\bcliArguments\(|\bcollect\.mjs\b|['"](?:extract|--in-place)['"]/u,
+  },
   {
     id: 'other-commit',
     what: "reads the event's base, head or before commit, or another commit through the API",
@@ -113,15 +127,61 @@ const allowed = [
     file: 'packages/integrations/github-action/src/publish.mjs',
     line: '?ref=',
     rules: ['other-commit'],
-    reason: 'Reads the snapshots output branch the Action publishes to, to skip unchanged images; nothing is extracted from it.',
+    reason: 'Reads the branch publish commits the snapshots to, to skip unchanged images; nothing is extracted from it.',
   },
   {
     file: 'packages/integrations/github-action/src/publish.mjs',
     line: '/git/commits/',
     rules: ['other-commit'],
-    reason: 'Appends a commit to the snapshots output branch the Action publishes to; nothing is extracted from it.',
+    reason: 'Appends a commit to the branch publish commits the snapshots to; nothing is extracted from it.',
+  },
+  {
+    file: 'packages/integrations/github-action/src/publish.mjs',
+    line: "method: 'POST'",
+    rules: ['writes'],
+    commands: ['project'],
+    reason: 'The deprecated snapshots-commit and snapshots-branch inputs, until they are removed; the publish command replaces them.',
+  },
+  {
+    file: 'packages/integrations/github-action/src/publish.mjs',
+    line: "method: 'PATCH'",
+    rules: ['writes'],
+    commands: ['project'],
+    reason: 'The deprecated snapshots-commit input, until it is removed; the publish command replaces it.',
+  },
+  {
+    file: 'packages/integrations/github-action/src/comment.mjs',
+    line: "method: '",
+    rules: ['writes'],
+    commands: ['project'],
+    reason: "The comment input: the run's own summary as a comment. The comment command replaces it.",
+  },
+  {
+    file: 'packages/integrations/github-action/src/lib.mjs',
+    line: "'--in-place',",
+    rules: ['extract'],
+    commands: ['publish'],
+    reason: "cliArguments' own body, which only the project command's collect.mjs calls.",
   },
 ]
+
+/**
+ * The Action's commands, each an action.yml, and the rules each keeps. Every command keeps away from Git, checkouts
+ * and the merge base; the project command, which projects, keeps every rule but extract, and uses only the actions
+ * named here. The others never extract.
+ */
+const commands = {
+  project: {
+    file: 'action.yml',
+    rules: ['git', 'checkout', 'compare', 'other-runs', 'revision', 'merge-base', 'other-commit', 'writes'],
+    uses: {
+      'actions/upload-artifact': "Uploads this run's own extractions and snapshots as artifacts.",
+      'actions/attest': "Attests this run's own artifact manifest, with attest: true.",
+      'github/codeql-action/upload-sarif': "Uploads this commit's structural verification to code scanning, with sarif: true.",
+    },
+  },
+  publish: {file: 'publish/action.yml', rules: ['git', 'checkout', 'merge-base', 'extract']},
+}
 
 /**
  * A script's text with its comments blanked out, line breaks kept, so prose about the invariant can name what it
@@ -184,23 +244,49 @@ function relativeImports(text) {
   return imports
 }
 
-/** action.yml and the scripts its steps run, with every module they import, relative to the repository root. */
-function actionFiles() {
-  const files = ['action.yml']
-  const action = readFileSync(path.join(root, 'action.yml'), 'utf8')
-  const queue = [...action.matchAll(/\$GITHUB_ACTION_PATH\/([\w./-]+\.m?js)/gu)].map(match => match[1])
+/**
+ * A command's action.yml, the scripts its steps run (`$GITHUB_ACTION_PATH/…`), with every module they import, and the
+ * action.yml of each action of this repository its steps use (`$/…`), relative to the repository root; and the other
+ * actions they use (`owner/name[/path]`).
+ */
+function actionFiles(action) {
+  const files = []
+  const uses = new Set()
+  const queue = [action]
   while (queue.length) {
     const file = path.posix.normalize(queue.shift())
     if (files.includes(file)) continue
     files.push(file)
     const text = readFileSync(path.join(root, file), 'utf8')
-    for (const specifier of relativeImports(text)) queue.push(path.posix.join(path.posix.dirname(file), specifier))
+    if (file.endsWith('action.yml')) {
+      const directory = path.posix.dirname(file)
+      for (const [, script] of text.matchAll(/\$GITHUB_ACTION_PATH\/([\w./-]+\.m?js)/gu)) queue.push(path.posix.join(directory, script))
+      for (const [, local] of text.matchAll(/^\s*(?:-\s+)?uses:\s*\$\/([\w./-]+)/gmu)) queue.push(path.posix.join(local, 'action.yml'))
+      for (const [, name] of text.matchAll(/^\s*(?:-\s+)?uses:\s*([\w.-]+\/[\w./-]+)@/gmu)) uses.add(name)
+    } else {
+      for (const specifier of relativeImports(text)) queue.push(path.posix.join(path.posix.dirname(file), specifier))
+    }
   }
-  return files
+  return {files, uses: [...uses]}
 }
 
-test('the guard finds the Action and the scripts it runs', () => {
-  const files = actionFiles()
+const allows = (finding, command) => entry =>
+  entry.file === finding.file &&
+  finding.content.includes(entry.line) &&
+  entry.rules.includes(finding.rule) &&
+  (entry.commands ?? [command]).includes(command)
+
+/** Everything a command's files do that its rules forbid, but for what `allowed` excuses. */
+function violations(command) {
+  const {file, rules: kept} = commands[command]
+  const found = actionFiles(file).files.flatMap(source =>
+    findings(source, readFileSync(path.join(root, source), 'utf8')).filter(finding => kept.includes(finding.rule)),
+  )
+  return {found, violations: found.filter(finding => !allowed.some(allows(finding, command)))}
+}
+
+test('the guard finds each command and the scripts and actions it runs', () => {
+  const {files, uses} = actionFiles('action.yml')
   for (const file of [
     'action.yml',
     'packages/integrations/github-action/src/collect.mjs',
@@ -208,6 +294,8 @@ test('the guard finds the Action and the scripts it runs', () => {
   ]) {
     assert.ok(files.includes(file), `${file} is not among ${files.join(', ')}`)
   }
+  assert.ok(uses.includes('actions/upload-artifact'), uses.join(', '))
+  assert.ok(actionFiles('publish/action.yml').files.includes('packages/integrations/github-action/src/publish.mjs'))
   // A module runs however it is loaded, so every form of import leads the guard to it.
   assert.deepEqual(
     relativeImports(
@@ -240,7 +328,10 @@ test('import discovery ignores examples in comments and strings without losing r
 })
 
 test('the guard catches what would extract, fetch or compare another commit, and lets the checked-out commit through', () => {
-  const caught = (file, text) => findings(file, text).map(finding => finding.rule)
+  const caught = (file, text, command = 'project') =>
+    findings(file, text)
+      .filter(finding => commands[command].rules.includes(finding.rule))
+      .map(finding => finding.rule)
   assert.deepEqual(caught('a.mjs', "spawnSync('git', ['fetch', 'origin', base])"), ['git'])
   assert.deepEqual(caught('a.mjs', "run('git fetch --depth=1 origin main')"), ['git'])
   assert.deepEqual(caught('action.yml', 'runs:\n  steps:\n    - uses: actions/checkout@v6\n      with:\n        fetch-depth: 0'), [
@@ -265,19 +356,44 @@ test('the guard catches what would extract, fetch or compare another commit, and
   assert.deepEqual(caught('a.mjs', "/*\n * spawnSync('git', ['fetch'])\n */\nconst run = 1"), [])
   // What looks like a comment inside a string is code.
   assert.deepEqual(caught('a.mjs', "execSync('echo /* x */ git fetch origin')"), ['git'])
+  // The project command writes nothing but its own output; the commands that write never extract.
+  assert.deepEqual(caught('a.mjs', "await request('/issues/7/comments', {method: 'POST', body})"), ['writes'])
+  assert.deepEqual(caught('action.yml', 'runs:\n    - run: gh api -X PATCH repos/o/r/git/refs/heads/main'), ['writes'])
+  assert.deepEqual(caught('a.mjs', 'spawnSync(cli, cliArguments(subject, options))', 'publish'), ['extract'])
+  assert.deepEqual(caught('a.mjs', "await request('/git/blobs', {method: 'POST', body})", 'publish'), [])
+  assert.deepEqual(caught('a.mjs', 'export function cliArguments(subject, {trust, output, sarif}) {', 'publish'), [])
 })
 
 test('the Action projects only the commit its job checked out: it never checks out, fetches, extracts or compares another', () => {
-  const found = actionFiles().flatMap(file => findings(file, readFileSync(path.join(root, file), 'utf8')))
-  const allows = finding => entry =>
-    entry.file === finding.file && finding.content.includes(entry.line) && entry.rules.includes(finding.rule)
-  const violations = found.filter(finding => !allowed.some(allows(finding)))
+  const {violations: found} = violations('project')
   assert.equal(
-    violations.length,
+    found.length,
     0,
-    `${violations.map(({file, number, content, what}) => `${file}:${number}: ${what}\n    ${content.trim()}`).join('\n')}\n\n${invariant}`,
+    `${found.map(({file, number, content, what}) => `${file}:${number}: ${what}\n    ${content.trim()}`).join('\n')}\n\n${invariant}`,
   )
-  const stale = allowed.filter(entry => !found.some(finding => allows(finding)(entry)))
+  // Every action it uses is one that writes only this run's own output: a new one is reviewed here first.
+  const {uses} = actionFiles(commands.project.file)
+  const unreviewed = uses.filter(name => !commands.project.uses[name])
+  assert.deepEqual(unreviewed, [], `The project command uses actions no one has checked keep to its own commit.\n\n${invariant}`)
+  assert.deepEqual(
+    Object.keys(commands.project.uses).filter(name => !uses.includes(name)),
+    [],
+    'These actions in `commands.project.uses` are no longer used: remove them',
+  )
+})
+
+test('no command checks out, fetches or extracts a commit; only the project command extracts, its own', () => {
+  for (const command of Object.keys(commands).filter(name => name !== 'project')) {
+    const {violations: found} = violations(command)
+    assert.equal(
+      found.length,
+      0,
+      `${command}: ${found.map(({file, number, content, what}) => `${file}:${number}: ${what}\n    ${content.trim()}`).join('\n')}\n\n${invariant}`,
+    )
+  }
+  const stale = allowed.filter(entry =>
+    (entry.commands ?? ['project']).every(command => !violations(command).found.some(finding => allows(finding, command)(entry))),
+  )
   assert.deepEqual(
     stale.map(entry => `${entry.file}: ${entry.line}`),
     [],

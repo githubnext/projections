@@ -1,23 +1,29 @@
 import Type, {type Static, type TProperties, type TSchema} from 'typebox'
 
 /**
- * Where a shared schema is defined: a published document, and the name of its `$defs` entry (absent for the
- * document's root). The generator emits every other use as a `$ref` to it. The marker is non-enumerable, so
+ * Where a shared schema is defined: a published document, its major version (absent for version 0), and the name of
+ * its `$defs` entry (absent for the document's root). The generator emits every other use as a `$ref` to it. The marker is non-enumerable, so
  * it never appears in a schema's JSON, and TypeBox copies it with the schema (as `Type.Optional` does).
  */
 export interface Home {
   document: string
+  version?: number
   name?: string
 }
 
 const marker = '~projections'
 const registry = new Map<string, TSchema>()
-const key = (home: Home) => `${home.document}#${home.name ?? ''}`
+const key = (home: Home) => `${home.document}/v${home.version ?? 0}#${home.name ?? ''}`
 
-export function define<T extends TSchema>(document: string, name: string | undefined, schema: T): T {
-  const home: Home = name === undefined ? {document} : {document, name}
+/**
+ * Marks `schema` as defined in `document` (at major `version`, default 0): as its root when `name` is undefined, else
+ * as its `$defs` entry `name`.
+ */
+export function define<T extends TSchema>(document: string, name: string | undefined, schema: T, version = 0): T {
+  const home: Home = {document, ...(version ? {version} : {}), ...(name === undefined ? {} : {name})}
   if (registry.has(key(home))) throw new Error(`${key(home)} is defined twice`)
-  if (homeOf(schema)) throw new Error(`${key(home)} is already defined as ${key(homeOf(schema)!)}`)
+  const existing = homeOf(schema)
+  if (existing) throw new Error(`${key(home)} is already defined as ${key(existing)}`)
   registry.set(key(home), schema)
   Object.defineProperty(schema, marker, {value: home, enumerable: false})
   return schema
@@ -33,17 +39,24 @@ export function definitionAt(home: Home): TSchema | undefined {
   return registry.get(key(home))
 }
 
-/** Every named definition in `document`, in definition order. */
-export function definitionsOf(document: string): [string, TSchema][] {
+/** Every named definition in `document` at major `version` (default 0), in definition order. */
+export function definitionsOf(document: string, version = 0): [string, TSchema][] {
   return [...registry].flatMap(([, schema]) => {
-    const home = homeOf(schema)!
-    return home.document === document && home.name !== undefined ? [[home.name, schema] as [string, TSchema]] : []
+    // Every registered schema has a home: `define` registers it with one.
+    const home = homeOf(schema)
+    return home?.document === document && (home.version ?? 0) === version && home.name !== undefined
+      ? [[home.name, schema] as [string, TSchema]]
+      : []
   })
 }
 
+/** Whether `copy` has every own property of `of`, hidden ones included, so it is the same schema. */
+const copies = <T extends object>(copy: object, of: T): copy is T => Reflect.ownKeys(of).every(name => Object.hasOwn(copy, name))
+
 /** `schema` with `options` (such as a use-specific description), still emitted as a `$ref` to its home. */
 export function annotated<T extends TSchema>(schema: T, options: {description?: string}): T {
-  const copy = Object.defineProperties({}, Object.getOwnPropertyDescriptors(schema)) as T
+  const copy = Object.defineProperties({}, Object.getOwnPropertyDescriptors(schema))
+  if (!copies(copy, schema)) throw new Error('A copied schema lost a property')
   return Object.assign(copy, options)
 }
 
@@ -62,5 +75,4 @@ export function NonBlank(options: object = {}) {
   return Type.String({minLength: 1, pattern: '\\S', ...options})
 }
 
-/** The longest `execution.timeoutMs` a definition may set, in milliseconds: an hour, enough for a toolchain's cold first run. */
-export const MaxTimeoutMs = 3_600_000
+export {maxTimeoutMs as MaxTimeoutMs} from '../constants.js'

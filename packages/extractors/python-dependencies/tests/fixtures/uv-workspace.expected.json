@@ -388,6 +388,7 @@
       "confidence": "authoritative",
       "data": {
         "path": ".",
+        "requiresPython": ">=3.10",
         "version": "1.4.0"
       },
       "evidence": [
@@ -403,7 +404,12 @@
     {
       "confidence": "authoritative",
       "data": {
+        "buildBackend": "hatchling.build",
+        "buildRequires": [
+          "hatchling"
+        ],
         "path": "packages/api",
+        "requiresPython": ">=3.10",
         "version": "0.3.0"
       },
       "evidence": [
@@ -419,7 +425,12 @@
     {
       "confidence": "authoritative",
       "data": {
+        "buildBackend": "hatchling.build",
+        "buildRequires": [
+          "hatchling"
+        ],
         "path": "packages/core",
+        "requiresPython": ">=3.10",
         "version": "0.3.0"
       },
       "evidence": [

@@ -226,12 +226,14 @@ commit with its status and verification, and gives the commands that
 
 Before running anything, the Action downloads the matching CLI binary for the
 runner's OS and architecture from GitHub Releases and verifies both its
-`.sha256` digest and its build provenance attestation via
-`gh attestation verify`. By default, it picks the CLI release matching the
-Action's version tag: `@v0.1.0` installs v0.1.0, and `@v0` tracks the latest
-stable v0 release without jumping to v1. Each stable release advances its major
-tag (`v0`), while pinning a commit SHA, branch, or `@latest` installs the latest
-release.
+`.sha256` digest and its build provenance attestation, with no token
+([where the CLI comes from](#where-the-cli-comes-from)). By default, it picks
+the CLI release matching the Action's version tag: `@v0.7.0` installs v0.7.0,
+and `@v0` installs the release that `v0` currently points to, the newest stable
+v0 release, without jumping to v1. Each stable release advances its major tag
+(`v0`), while pinning a commit SHA, branch, or `@latest` installs the latest
+release, resolved once from where
+`github.com/<repository>/releases/latest` redirects.
 
 <!-- prettier-ignore -->
 | Input | Default | Meaning |
@@ -240,16 +242,68 @@ release.
 | `summary` | `true` | Write what was projected, each projection's status and its verification results to the job summary. |
 | `comment` | `false` | Also post the summary as one pull request comment, updated on each run. Like the summary, it reports only this run's projections. Needs `pull-requests: write`. |
 | `retention-days` | repository default | How long GitHub keeps the artifact. |
+| `artifact-profile` | none | A JSON file of the limits a destination of the artifact accepts (an [artifact profile](https://github.com/githubnext/projections/blob/main/docs/contracts/saved-documents.md#limits-and-profiles)). The artifact is checked against it before it's uploaded, and the step fails, naming what exceeds which limit, rather than publish one that destination would reject. |
 | `attest` | `false` | Attest the artifact's manifest with [GitHub artifact attestations](#attesting-the-artifact). Needs `id-token: write` and `attestations: write`. |
 | `fail-on-error` | `false` | Fail the job when a projection fails (`error`). By default failures are reported per projection, in the summary and as annotations, and the job succeeds. A projection that's [not produced](#not-produced) never fails the job. |
-| `enforce` | `true` | Fail the job when a projection's [structural rules](https://github.com/githubnext/projections/blob/main/docs/guides/structural-verification.md#enforce-it-in-ci) fail. Each verification is in the artifact beside its extraction, and its violations are annotations either way (or code scanning alerts, with `sarif`). |
+| `enforce` | `true` | Fail the job when a projection's [structural rules](https://github.com/githubnext/projections/blob/main/docs/guides/structural-verification.md#enforce-it-in-ci) fail. Each verification is in the artifact with its extraction, and its violations are annotations either way (or code scanning alerts, with `sarif`). |
 | `sarif` | `false` | Upload the structural verification to [code scanning](https://github.com/githubnext/projections/blob/main/docs/guides/structural-verification.md#sarif-and-code-scanning) instead of annotating its violations. Needs `security-events: write`, and in a private repository `actions: read` and GitHub Code Security. Skipped from forks' pull requests. |
 | `snapshots` | none | Projection IDs to render as PNG [snapshots](#snapshots), light and dark. |
-| `snapshots-commit`, `snapshots-path` | `false`, `.github/projections/snapshots` | On pushes to the default branch, commit the snapshots for embedding in a README. Needs `contents: write`. |
-| `snapshots-branch` | none | On pull requests from this repository, commit the snapshots to this dedicated branch so the comment shows them. Needs `contents: write`. |
+| `snapshots-commit`, `snapshots-path`, `snapshots-commit-message`, `snapshots-branch` | | Deprecated: the [publish command](#publishing-snapshots) replaces them. |
 | `version` | the Action's version | A CLI release such as `v0.1.0`, a major version such as `v0` (its newest stable release), or `latest`. |
 | `build-from-source` | `false` | Build the CLI from the Action's source instead (needs Rust), for testing unreleased versions. |
+| `cli-path` | none | Use a CLI an earlier step installed and verified instead, [where the job can't reach github.com](#where-the-cli-comes-from). |
 | `working-directory`, `artifact-name`, `hosted-url`, `token`, `cli-repository` | | Less common settings, documented in `action.yml`. |
+
+### Where the CLI comes from
+
+The release is public on github.com, so installing the CLI takes no token on
+any host: github.com, GitHub Enterprise Cloud with data residency (`*.ghe.com`)
+or GitHub Enterprise Server. The install step gets no token, and removes any it
+inherits from everything it runs. It downloads the binary, its `.sha256` and its
+attestation bundle (`<asset>.sigstore.json`) from the release on github.com,
+then verifies the bundle locally with `gh attestation verify --bundle`. Every
+certificate in it must name exactly the release's approval workflow
+(`release-approval.yml`) at the release's tag, and githubnext/projections's
+repository ID, which the Action pins. So an older release, another workflow in
+the repository, a renamed repository or one that took the name can't pass.
+
+It makes no GitHub API request. `@v0` installs the Action's own version, read
+from its checkout, and `latest` comes from the release page's redirect. The only
+other hosts are Sigstore's trust roots, on static CDNs
+(`tuf-repo-cdn.sigstore.dev` and `tuf-repo.github.com`). An explicit
+`version: v0` on an Action pinned to a branch or commit, or `@v0` with another
+`cli-repository`, can't be resolved that way, so it fails: set a release tag or
+`latest` instead. Another `cli-repository` is verified against its own name,
+approval workflow and tag; its repository ID can't be known without the API.
+
+Releases up to v0.6.0 have no bundle, so the Action can't install them. Neither
+does it skip verification: if it can't be done (for example, because the job
+can't reach those hosts), the step fails. In that case, set
+`build-from-source: true`, or install and verify the CLI in an earlier step, for
+example from your organization's mirror of the release, and pass its path as
+`cli-path`:
+
+```yaml
+- run: |
+    # The asset, its .sha256 and its .sigstore.json, from your mirror.
+    cd "$RUNNER_TEMP" && sha256sum --check gh-projections-linux-amd64.sha256
+    GH_CONFIG_DIR="$(mktemp -d)" gh attestation verify gh-projections-linux-amd64 \
+      --bundle gh-projections-linux-amd64.sigstore.json --repo githubnext/projections \
+      --signer-workflow githubnext/projections/.github/workflows/release-approval.yml \
+      --source-ref refs/tags/v0.7.0
+    chmod +x gh-projections-linux-amd64
+- uses: githubnext/projections@v0
+  with:
+    cli-path: ${{ runner.temp }}/gh-projections-linux-amd64
+```
+
+The Action doesn't download or verify a `cli-path` CLI, so that step must verify
+it.
+
+The Action runs the `gh` and `curl` it finds on `PATH`, never ones in the
+checkout, from the runner's temporary directory, and gives `gh` an empty
+configuration directory of its own and only the environment it needs, so no
+`gh` configuration on the runner can add a credential or redirect its requests.
 
 ### Not produced
 
@@ -273,13 +327,14 @@ wasn't produced.
 ## Permissions
 
 On its own, the step only needs `contents: read`—uploading an artifact needs no
-extra permission. Add `pull-requests: write` only if you enable `comment: true`,
-and `contents: write` only for `snapshots-commit` or `snapshots-branch`. When
-editing an existing workflow, scope `permissions:` to that specific job rather
-than the entire workflow. If you enable `trust: true`, keep the job restricted
-to read-only permissions and no secrets (see [Trust](#trust)). Pull requests
-from forks never receive a writable token, so they won't get a PR comment,
-though their job summary and artifact are still generated.
+extra permission. Add `pull-requests: write` only if you enable `comment: true`.
+Committing snapshots is the [publish command's](#publishing-snapshots) job, in a
+job of its own that alone has `contents: write`. When editing an existing
+workflow, scope `permissions:` to that specific job rather than the entire
+workflow. If you enable `trust: true`, keep the job restricted to read-only
+permissions and no secrets (see [Trust](#trust)). Pull requests from forks never
+receive a writable token, so they won't get a PR comment, though their job
+summary and artifact are still generated.
 
 ### Attesting the artifact
 
@@ -325,25 +380,49 @@ the job's container as root. Turn it on only where the container is itself the
 isolation. GitHub-hosted runners without a container don't need it.
 
 ```yaml
-permissions:
-  contents: write       # snapshots-commit and snapshots-branch
-  pull-requests: write  # comment
-# …
+- uses: githubnext/projections@v0
+  with:
+    snapshots: architecture, files
+```
+
+## Publishing snapshots
+
+The step itself never writes to your repository: committing the snapshots is the
+job of the **publish** command, `githubnext/projections/publish@v0`, in a job of
+its own after the one that projects. It downloads the `projections-snapshots`
+artifact of the same run and commits the images through the GitHub API, so it's
+the only job that needs `contents: write`:
+
+```yaml
+jobs:
+  projections:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: githubnext/projections@v0
         with:
           snapshots: architecture, files
-          snapshots-commit: true                # pushes to the default branch
-          snapshots-branch: projections-snapshots # pull request comments
-          comment: true
+  publish:
+    needs: projections
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: githubnext/projections/publish@v0
 ```
 
-**Embedding in a README.** With `snapshots-commit: true`, pushes to the default
-branch commit any changed images to `snapshots-path` (by default
-`.github/projections/snapshots`) through the GitHub API, similar to the original
-repo-visualizer Action's `should_push`. Unchanged images don't create empty
-commits, nothing is pushed if the branch moved in the meantime, and commits made
-with `GITHUB_TOKEN` won't trigger recursive workflows. Embed them with a picture
-element so they adapt to the reader's theme:
+**Embedding in a README.** On pushes to the default branch, publish commits any
+changed images to `path` (by default `.github/projections/snapshots`), similar
+to the original repo-visualizer Action's `should_push`. Unchanged images don't
+create empty commits, nothing is pushed if the branch moved in the meantime, and
+commits made with `GITHUB_TOKEN` won't trigger recursive workflows. Set `branch`
+to commit them to a dedicated branch instead of the default branch. Embed them
+with a picture element so they adapt to the reader's theme:
 
 ```html
 <picture>
@@ -358,16 +437,28 @@ element so they adapt to the reader's theme:
 </picture>
 ```
 
-**Showing in pull request comments.** Because GitHub comments can't render
-Actions artifacts inline, setting `snapshots-branch` commits an in-repo pull
-request's images under `pull/<number>/` on a dedicated orphan branch (created
-automatically if missing, and never your base or head branch). The comment then
-embeds theme-aware thumbnails of the merge commit, pinned to the snapshot
-branch's commit. Readers need read access to the repository, just as they do for
-the code. Fork pull requests receive a read-only token, and without
-`snapshots-branch` nothing is committed—in both cases, the comment links to the
-snapshots artifact instead. The branch accumulates commits as images change, and
-you can delete it anytime to start fresh.
+**A pull request's snapshots.** With `branch` set, publish commits an in-repo
+pull request's images under `pull/<number>/` on that dedicated branch (created
+automatically if missing, and never your default, base or head branch), and
+outputs their commit-pinned URLs as `images`. Readers need read access to the
+repository, just as they do for the code. A pull request run from a fork gets a
+read-only token, so publish commits nothing for it. Run from a `workflow_run`
+event, publish commits only the snapshots of the one pull request GitHub
+associates with the triggering run, which needs `pull-requests: read` too. The
+branch accumulates commits as images change, and you can delete it anytime to
+start fresh.
+
+Its inputs and outputs are in the
+[GitHub Action reference](https://github.com/githubnext/projections/blob/main/docs/reference/github-action.md#publish).
+
+**Migrating from `snapshots-commit` and `snapshots-branch`.** Earlier versions
+committed the snapshots from the step itself, with `snapshots-commit` (and
+`snapshots-path` and `snapshots-commit-message`) and `snapshots-branch`. They
+still work in this release, with a warning naming the job that replaces them,
+and will be removed in the next: move them to a publish job as above, where
+`snapshots-path` becomes `path`, `snapshots-commit-message` becomes `message`
+and `snapshots-branch` becomes `branch`, and drop `contents: write` from the job
+that projects.
 
 ## Reviewing the results
 
@@ -467,6 +558,11 @@ with one of these reasons:
 - The run projected it with another definition.
 - No run of the Projections workflow ran for that commit: its triggers, such as
   a `paths` filter, skipped it.
+- A run of a workflow file that uses the Action at that commit ran for it, but
+  `--ci` didn't count it as the Projections workflow: the file isn't on the
+  default branch yet, doesn't use the Action there, or `ciWorkflows` doesn't
+  name it. The notice names the run and suggests merging the file or naming it
+  with `--ci-workflow`.
 - No run of the Projections workflow has published an artifact for that commit.
 
 If the side can't be extracted locally either (its build output exists only in

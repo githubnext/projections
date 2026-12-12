@@ -213,7 +213,13 @@ async fn read_only_tools_answer_from_the_repository() {
             .any(|change| change["entities"].as_array().is_some_and(|ids| !ids.is_empty()))
     );
     let explicit = call(&service, "compare", json!({"projection": "map", "before": "HEAD", "after": "HEAD"})).await;
-    assert!(explicit.text.contains("No changes"), "{}", explicit.text);
+    assert!(
+        explicit
+            .text
+            .contains("No changes tracked by “Repository map”. Both revisions present the same items."),
+        "{}",
+        explicit.text
+    );
     let refused = call(
         &service,
         "compare",
@@ -422,11 +428,13 @@ async fn an_explore_session_adopts_after_a_preview_and_leaves_ci_to_the_person()
     let preview = call(&service, "adopt", json!({"projections": ["repository-map"], "bookmarks": 0})).await;
     assert!(!preview.error, "{}", preview.text);
     assert!(
-        preview.text.contains("Would create .github/projections/repository-map.json"),
+        preview
+            .text
+            .contains("Would create .github/projections/repository-map/projection.json"),
         "{}",
         preview.text
     );
-    assert!(!root.join(".github/projections/repository-map.json").exists());
+    assert!(!root.join(".github/projections/repository-map/projection.json").exists());
     let token = preview.structured["confirm"].as_str().unwrap();
     let wrong = call(
         &service,
@@ -443,11 +451,11 @@ async fn an_explore_session_adopts_after_a_preview_and_leaves_ci_to_the_person()
     .await;
     assert!(!adopted.error, "{}", adopted.text);
     assert!(
-        adopted.text.contains("Created .github/projections/repository-map.json"),
+        adopted.text.contains("Created .github/projections/repository-map/projection.json"),
         "{}",
         adopted.text
     );
-    assert!(root.join(".github/projections/repository-map.json").is_file());
+    assert!(root.join(".github/projections/repository-map/projection.json").is_file());
     let again = call(&service, "adopt", json!({"projections": ["repository-map"], "confirm": token})).await;
     assert!(again.error && again.text.contains("already adopted"), "{}", again.text);
 

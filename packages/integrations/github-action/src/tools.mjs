@@ -94,14 +94,16 @@ const ghInheritedVariables = [
   'SSL_CERT_FILE',
   'SSL_CERT_DIR',
 ]
+/** Every variable gh, or anything else the install runs, reads a GitHub token from. The install removes them all. */
+export const tokenVariables = ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN']
 let ghConfigDirectory
 /**
- * gh's whole environment, with `token` when it's given: `ghInheritedVariables`, `GH_HOST=host`, so the token goes to
- * that host whatever GH_HOST the workflow set, and a fresh, private, empty `GH_CONFIG_DIR` in `temporary`, removed when
- * the process exits, so no gh configuration on the runner can send the token elsewhere (an `api_host` in `hosts.yml`
- * sends a host's API requests, with its token, to a gateway) or add a stored credential to a call without a token.
+ * gh's whole environment, which carries no token: `ghInheritedVariables`, `GH_HOST=host`, and a fresh, private, empty
+ * `GH_CONFIG_DIR` in `temporary`, removed when the process exits, so no gh configuration on the runner can add a stored
+ * credential to its requests or send them elsewhere (an `api_host` in `hosts.yml` sends a host's API requests, with its
+ * token, to a gateway).
  */
-export function ghEnvironment({host, temporary, token}) {
+export function ghEnvironment({host, temporary}) {
   if (!ghConfigDirectory) {
     ghConfigDirectory = mkdtempSync(path.join(temporary, 'projections-gh-'))
     process.on('exit', () => rmSync(ghConfigDirectory, {recursive: true, force: true}))
@@ -118,6 +120,5 @@ export function ghEnvironment({host, temporary, token}) {
     GH_HOST: host,
     GH_PROMPT_DISABLED: '1',
     GH_NO_UPDATE_NOTIFIER: '1',
-    ...(token ? {GH_TOKEN: token} : {}),
   }
 }

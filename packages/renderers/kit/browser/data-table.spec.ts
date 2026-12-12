@@ -7,8 +7,8 @@ import type {TableMode} from './data-table-page.js'
 /**
  * A renderer that draws its items with the kit's `DataTable` in a `Group`, as the kit's guide composes them, passes the
  * label-centring and frame-edges checks by construction: a cell's text, a code column's identifiers and the pills a
- * changed value or a rename shows are centred on their capitals, a row's status is on whole pixels however tall the
- * row, and the group's edge is drawn as the check allows, in
+ * changed value or a rename shows are centred on their capitals, a row's status and pills are on whole pixels however
+ * tall the row, and the group's edge is drawn as the check allows, in
  * every comparison mode, measured by the checks' own probe, with folds in the table and around a card grid beside it.
  */
 const kit = fileURLToPath(new URL('../', import.meta.url))
@@ -43,6 +43,9 @@ function tablePage() {
   return page
 }
 
+/** The tallest holder the centred-pixels check measures a centred box in, CSS px (its `wholePixelLargest`). */
+const centredRoom = 48
+
 const modes: TableMode[] = [
   {diff: true, progress: 1, emphasis: 1},
   {diff: false, progress: 1, emphasis: 1},
@@ -51,15 +54,65 @@ const modes: TableMode[] = [
   // Folds: a fold's band in the table draws the frame's edge as its rows do, and cards between folds in a group are
   // set in from its edge.
   {diff: true, progress: 1, emphasis: 1, folded: true},
-  // Rows that wrap, as tall as their lines, whose height needn't be whole or even: the status still lands on whole pixels.
+  // Rows that wrap, as tall as their lines, whose height needn't be whole or even: the status and a changed version's
+  // pills beside a summary on two lines still land on whole pixels.
   {diff: true, progress: 1, emphasis: 1, long: true},
   {diff: false, progress: 1, emphasis: 1, long: true},
   // Rows in groups, under the Changes scope: each group's heading once, and its own fold.
   {diff: true, progress: 1, emphasis: 1, folded: true, grouped: true},
   {diff: false, progress: 0.25, emphasis: 0.5, grouped: true},
+  // Columns whose content wraps within them (`wrap`), a changed value's pills wrapping there: plain text and a list.
+  {diff: true, progress: 1, emphasis: 1, listed: true},
+  {diff: false, progress: 1, emphasis: 1, listed: true},
+  // A first column whose content wraps within it: its plain text, one line or more, is centred on its capitals.
+  {diff: true, progress: 1, emphasis: 1, headed: true},
+  {diff: false, progress: 1, emphasis: 0, headed: true},
+  // An extraction, no Change column, in a Group and on its own.
+  {diff: false, progress: 1, emphasis: 0, extraction: true},
+  {diff: false, progress: 1, emphasis: 0, extraction: true, bare: true},
+  // A first column that draws its names itself (`render`) as plain text, code or words: still the cell's own text, a
+  // label, in an extraction and in every comparison mode, a renamed row's pills included (mealie trial F-ed7600325012).
+  {diff: false, progress: 1, emphasis: 0, extraction: true, bare: true, rendered: 'code'},
+  {diff: false, progress: 1, emphasis: 0, extraction: true, bare: true, rendered: 'text'},
+  {diff: true, progress: 1, emphasis: 1, rendered: 'code'},
+  {diff: false, progress: 0.25, emphasis: 0.5, rendered: 'code'},
+  {diff: false, progress: 1, emphasis: 0, rendered: 'text'},
+  // A summary drawn by `render` that one version lacks: nothing on one side, text on the other, still a label.
+  {diff: false, progress: 1, emphasis: 0, rendered: 'text', long: true},
+  // Headings longer than their values, wrapping so the table fits its frame.
+  {diff: true, progress: 1, emphasis: 1, wide: true, bare: true},
 ]
 
-test('a DataTable in a Group, and Tags, centre their labels on their capitals, and edges are drawn over corners', async ({
+/**
+ * Whether a mode draws a changed cell's pills in a row short enough to be centred (`centredRoom`): any that shows a
+ * change, but one of columns that wrap (`listed`), whose every changed row holds a list wrapped onto lines of its own,
+ * as tall as its lines, so none is centred (the probe's `pixels` still measures it), or nine columns narrowed to the
+ * frame (`wide`), whose changed rows' code wraps between its words.
+ */
+function centresPills(mode: TableMode): boolean {
+  if (mode.listed || mode.wide) return false
+  return mode.diff || mode.emphasis > 0
+}
+
+/** What the checks' probe answers to `call` on a top-level page, its own parent. */
+const probeOn = (target: Page, call: string) =>
+  target.evaluate(
+    name =>
+      new Promise<unknown>((resolve, reject) => {
+        const channel = new MessageChannel()
+        channel.port1.addEventListener('message', ({data}: MessageEvent<{id: number; result?: unknown; error?: string}>) => {
+          if (data.id !== 1) return
+          if (data.error) reject(new Error(data.error))
+          else resolve(data.result)
+        })
+        channel.port1.start()
+        window.postMessage({projectionsProbe: 0, type: 'connect'}, '*', [channel.port2])
+        channel.port1.postMessage({id: 1, call: name})
+      }),
+    call,
+  )
+
+test('a DataTable in a Group, and Tags, centre their labels on their capitals, set them in from their regions, and edges are drawn over corners', async ({
   page: target,
 }) => {
   test.setTimeout(120_000)
@@ -88,22 +141,228 @@ test('a DataTable in a Group, and Tags, centre their labels on their capitals, a
         call,
       )
     expect(await probe('labels'), JSON.stringify(mode)).toEqual([])
+    // A changed value's pill in a column that wraps keeps room between its edge and its lines (region-insets).
+    expect(await probe('insets'), JSON.stringify(mode)).toEqual([])
     expect(await probe('frames'), JSON.stringify(mode)).toEqual([])
     expect(await probe('pixels'), JSON.stringify(mode)).toEqual([])
-    // Each row's status (`pk-pixel-centred`) is a whole number of pixels from its cell's top, at most a pixel above
+    // No status word is cut off: a row's status of several parts (Renamed, Modified) wraps in its Change column.
+    const words = await probe('statusText')
+    const cut = Array.isArray(words) ? words.filter(entry => typeof entry === 'object' && entry !== null && 'outOfView' in entry) : words
+    expect(cut, JSON.stringify(mode)).toEqual([])
+    // Each row's status (centred on whole pixels, `pk-pixel-centred`) is a whole number of pixels from its cell's top, at most a pixel above
     // its centre: the gap below it is as large, and less than two pixels larger.
-    const statuses = await target.locator('.pk-pixel-centred').evaluateAll(each =>
+    const statuses = await target.locator('.pk-change-status.pk-pixel-centred').evaluateAll(each =>
       each.map(status => {
         const [box, cell] = [status.getBoundingClientRect(), (status.parentElement ?? status).getBoundingClientRect()]
         return {above: box.top - cell.top, below: cell.bottom - box.bottom}
       }),
     )
-    expect(statuses.length, JSON.stringify(mode)).toBeGreaterThan(0)
+    // An extraction has no Change column.
+    expect(statuses.length > 0, JSON.stringify(mode)).toBe(!mode.extraction)
     for (const {above, below} of statuses) {
       expect(Math.abs(above - Math.round(above)), JSON.stringify(mode)).toBeLessThan(0.02)
       expect(below - above, JSON.stringify(mode)).toBeGreaterThanOrEqual(-0.02)
       expect(below - above, JSON.stringify(mode)).toBeLessThan(2)
     }
+    // So is every pill a changed cell centres in its row, a whole number of pixels below the row's inner top, in a row of
+    // one line or one a wrapped summary makes taller: its arrow, in another font, never carries it off them. Rows as
+    // tall as the centred-pixels check measures in (`centredRoom`): a change wrapped onto lines of its own fills its
+    // cell, as tall as its lines, and isn't centred.
+    const pills = await target.locator('.pk-table-row .pk-change-pill').evaluateAll((each, room) => {
+      return each.flatMap(pill => {
+        const row = pill.closest('.pk-table-row')
+        if (!row || getComputedStyle(pill).visibility === 'hidden' || row.getBoundingClientRect().height > room) return []
+        const inner = row.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(row).borderTopWidth)
+        return [{row: row.getAttribute('data-entity-id'), above: pill.getBoundingClientRect().top - inner}]
+      })
+    }, centredRoom)
+    if (centresPills(mode)) expect(pills.length, JSON.stringify(mode)).toBeGreaterThan(0)
+    for (const {row, above} of pills) {
+      expect(Math.abs(above - Math.round(above)), `${row} ${above}px ${JSON.stringify(mode)}`).toBeLessThan(0.02)
+    }
+  }
+})
+
+test('headings longer than their values wrap, so the table fits its frame and a still image shows every column and status, frozen or not', async ({
+  page: target,
+}) => {
+  // At the full width a still image is checked at; a phone's frame may scroll sideways, as a wide table does, by design.
+  await target.setViewportSize({width: 1280, height: 800})
+  await target.setContent(await tablePage())
+  await target.addScriptTag({path: probeScript})
+  // The hono trial's nine-column table: pinned, the Change column covered the last columns (diff-clipping); unpinned, it
+  // was out of view (status-text).
+  for (const [frozen, sortable] of [
+    [true, false],
+    [false, false],
+    [true, true],
+  ] satisfies [boolean, boolean][]) {
+    const mode: TableMode = {diff: true, progress: 1, emphasis: 1, wide: true, bare: true, frozen, sortable}
+    await target.evaluate(shown => globalThis.showTable(shown), mode)
+    await expect(target.locator('[data-entity-id="engine"]')).toBeVisible()
+    await target.evaluate(() => document.fonts.ready)
+    const fits = await target
+      .locator('.pk-table-scroll')
+      .first()
+      .evaluate(scroll => scroll.scrollWidth <= scroll.clientWidth)
+    expect(fits, JSON.stringify(mode)).toBe(true)
+    // Some heading wraps onto a second line.
+    const tallest = await target.locator('.pk-table-head > .pk-table-heading .pk-table-text').evaluateAll(texts =>
+      Math.max(
+        ...texts.map(text => {
+          const range = document.createRange()
+          range.selectNodeContents(text)
+          return new Set([...range.getClientRects()].map(line => Math.round(line.top))).size
+        }),
+      ),
+    )
+    expect(tallest, JSON.stringify(mode)).toBeGreaterThan(1)
+    // A wrapped heading's lines start where its column's cells do, in a button that sorts too: each line at its text's
+    // start edge, not centred.
+    const ragged = await target.locator('.pk-table-head > .pk-table-heading[data-align="start"] .pk-table-text').evaluateAll(texts =>
+      texts.flatMap(text => {
+        const range = document.createRange()
+        range.selectNodeContents(text)
+        const start = text.getBoundingClientRect().left
+        return [...range.getClientRects()].filter(line => Math.abs(line.left - start) > 1).map(() => text.textContent)
+      }),
+    )
+    expect(ragged, JSON.stringify(mode)).toEqual([])
+    expect(await probeOn(target, 'covered'), JSON.stringify(mode)).toEqual([])
+    expect(await probeOn(target, 'clipping'), JSON.stringify(mode)).toEqual([])
+    // No row's status is out of view (`outOfView`).
+    const statuses = await probeOn(target, 'statusText')
+    expect(Array.isArray(statuses), JSON.stringify(mode)).toBe(true)
+    const hidden = Array.isArray(statuses)
+      ? statuses.filter(entry => typeof entry === 'object' && entry !== null && 'outOfView' in entry)
+      : []
+    expect(hidden, JSON.stringify(mode)).toEqual([])
+    expect(await probeOn(target, 'labels'), JSON.stringify(mode)).toEqual([])
+  }
+})
+
+test('headings wrap onto three lines by default, then end in an ellipsis, whole in their tooltip; `null` lifts the limit and a column may set its own', async ({
+  page: target,
+}) => {
+  await target.setViewportSize({width: 1280, height: 800})
+  await target.setContent(await tablePage())
+  await target.addScriptTag({path: probeScript})
+  const long = 'Connection info for the request it handles (getConnInfo)'
+  /** The long heading as drawn: its lines shown, whether more are hidden, and its tooltip. */
+  const drawn = () =>
+    target
+      .locator('.pk-table-head > .pk-table-heading')
+      .filter({hasText: long})
+      .evaluate(cell => {
+        const text = cell.querySelector('.pk-table-text')
+        const clamp = cell.querySelector('.pk-line-limit')
+        const line = Number.parseFloat(getComputedStyle(text ?? cell).lineHeight)
+        const shown = clamp ? clamp.clientHeight : (text?.scrollHeight ?? 0)
+        return {
+          lines: Math.round(shown / line),
+          hidden: clamp ? clamp.scrollHeight > clamp.clientHeight + 1 : false,
+          title: (clamp ?? text)?.getAttribute('title') ?? null,
+          titled: cell.closest('.pk-table-head')?.querySelectorAll('.pk-table-text[title], .pk-line-limit[title]').length ?? 0,
+          // A cut heading's lines aren't trimmed to its capitals, which would cut its letters at the clamp.
+          trimmed: clamp ? getComputedStyle(clamp).getPropertyValue('text-box-trim') : 'n/a',
+        }
+      })
+  for (const [limits, expected] of [
+    // The default: three lines, the rest hidden behind an ellipsis, the whole heading its tooltip (and only it titled).
+    [{}, {lines: 3, hidden: true, title: long, titled: 1, trimmed: 'none'}],
+    // No limit: every line shown, as long as it takes, and no tooltip.
+    [{headingLines: null}, {lines: 4, hidden: false, title: null, titled: 0, trimmed: 'n/a'}],
+    // The column's own limit over the table's: one line for it, the others still three.
+    [
+      {headingLines: null, columnLines: 1},
+      {lines: 1, hidden: true, title: long, titled: 1, trimmed: 'none'},
+    ],
+    [{columnLines: null}, {lines: 4, hidden: false, title: null, titled: 0, trimmed: 'n/a'}],
+  ] satisfies [Partial<TableMode>, {lines: number; hidden: boolean; title: string | null; titled: number; trimmed: string}][]) {
+    const mode: TableMode = {diff: true, progress: 1, emphasis: 1, wide: true, bare: true, sortable: true, ...limits}
+    await target.evaluate(shown => globalThis.showTable(shown), mode)
+    await target.evaluate(() => document.fonts.ready)
+    await expect.poll(drawn, JSON.stringify(mode)).toEqual(expected)
+    // In every case the table fits its frame, and nothing it hides is cut short of an ellipsis or pressed on a line.
+    expect(await probeOn(target, 'covered'), JSON.stringify(mode)).toEqual([])
+    expect(await probeOn(target, 'clipping'), JSON.stringify(mode)).toEqual([])
+    expect(await probeOn(target, 'insets'), JSON.stringify(mode)).toEqual([])
+    expect(await probeOn(target, 'labels'), JSON.stringify(mode)).toEqual([])
+  }
+})
+
+test('a status of two parts wraps in the Change column and keeps its row as tall with highlighting on and off', async ({page: target}) => {
+  await target.setContent(await tablePage())
+  // The Exporter → Emitter row is renamed and modified: two parts, wider together than the Change column.
+  const row = target.locator('[data-entity-id="export"]')
+  const measured = async (emphasis: number) => {
+    await target.evaluate(shown => globalThis.showTable(shown), {diff: false, progress: 1, emphasis} satisfies TableMode)
+    await target.evaluate(() => document.fonts.ready)
+    return row.evaluate(element => {
+      const parts = [...element.querySelectorAll('.pk-table-status .pk-status-part')].map(part =>
+        Math.round(part.getBoundingClientRect().top),
+      )
+      return {height: element.getBoundingClientRect().height, lines: new Set(parts).size}
+    })
+  }
+  const [marked, unmarked] = [await measured(1), await measured(0)]
+  expect(marked.lines).toBe(2)
+  expect(unmarked.height).toBeCloseTo(marked.height, 2)
+})
+
+test('text cut to its lines is cut again when the block it lays out in narrows, and whole again when it widens', async ({page: target}) => {
+  await target.setContent(await tablePage())
+  await target.evaluate(() => globalThis.showLineLimit())
+  const text = target.locator('#limited > span')
+  const resize = (width: number) =>
+    target.locator('#limited').evaluate((box, to) => {
+      if (box instanceof HTMLElement) box.style.width = `${to}px`
+    }, width)
+  await expect(text).not.toHaveAttribute('title')
+  await resize(160)
+  await expect(text).toHaveClass(/pk-line-limit/u)
+  await expect(text).toHaveAttribute('title', /^A paragraph of words/u)
+  await resize(600)
+  await expect(text).not.toHaveAttribute('title')
+})
+
+test("region-insets measures a row's lines against its own, a marked row's too", async ({page: target}) => {
+  await target.setContent('<!doctype html><html><body></body></html>')
+  await target.addScriptTag({path: probeScript})
+  await target.evaluate(() => {
+    const row = (mark: string) =>
+      `<div role="row" ${mark} style="width:160px;background:#fff;border-top:1px solid #000;border-bottom:1px solid #000;line-height:16px;font:13px/16px sans-serif">words that wrap onto several lines with nothing between them and the lines</div>`
+    document.body.innerHTML = `${row('id="plain"')}${row('id="marked" data-change="modified"')}`
+  })
+  // Both rows, the plain one and the marked one, are reported, each closer to a line than the 2px it keeps.
+  const found: unknown = await probeOn(target, 'insets')
+  const gaps = (Array.isArray(found) ? found : []).map((entry: unknown) =>
+    typeof entry === 'object' && entry !== null && 'gap' in entry ? Number(entry.gap) : Number.NaN,
+  )
+  expect(gaps).toHaveLength(2)
+  for (const gap of gaps) expect(gap).toBeLessThan(2)
+})
+
+test("a value drawn by `render` that one version lacks is still the cell's own text: wrapped, on whole line heights in its row", async ({
+  page: target,
+}) => {
+  await target.setContent(await tablePage())
+  // The Docs row's summary: nothing for Before's version, two lines for After's, unmarked (emphasis 0).
+  for (const progress of [1, 0.5]) {
+    const mode: TableMode = {diff: false, progress, emphasis: 0, rendered: 'text', long: true}
+    await target.evaluate(shown => globalThis.showTable(shown), mode)
+    await target.evaluate(() => document.fonts.ready)
+    const text = target.locator('[data-entity-id="docs"] > .pk-table-cell').nth(3).locator('.pk-table-text').first()
+    await expect(text).toContainText('Builds the reference pages')
+    const lines = await text.evaluate(element => {
+      const height = element.getBoundingClientRect().height
+      const line = Number.parseFloat(getComputedStyle(element).lineHeight)
+      return height / line
+    })
+    // A label is padded back to whole line heights, one for each line it wraps onto (two or more). Text trimmed to its
+    // capitals alone is shorter by a fraction of a line, its first and last lines without their room.
+    expect(lines, JSON.stringify(mode)).toBeGreaterThan(1.95)
+    expect(Math.abs(lines - Math.round(lines)), JSON.stringify(mode)).toBeLessThan(0.05)
   }
 })
 
@@ -133,24 +392,6 @@ test('a long value, changed or one identifier with no spaces, wraps within its c
     }
   }
 })
-
-/** What the checks' probe answers to `call` on a top-level page, its own parent. */
-const probeOn = (target: Page, call: string) =>
-  target.evaluate(
-    name =>
-      new Promise<unknown>((resolve, reject) => {
-        const channel = new MessageChannel()
-        channel.port1.addEventListener('message', ({data}: MessageEvent<{id: number; result?: unknown; error?: string}>) => {
-          if (data.id !== 1) return
-          if (data.error) reject(new Error(data.error))
-          else resolve(data.result)
-        })
-        channel.port1.start()
-        window.postMessage({projectionsProbe: 0, type: 'connect'}, '*', [channel.port2])
-        channel.port1.postMessage({id: 1, call: name})
-      }),
-    call,
-  )
 
 test('a table whose columns all fit still fills its frame, its Change column at the right edge', async ({page: target}) => {
   await target.setContent(await tablePage())
@@ -220,10 +461,16 @@ test('a column of value lists that wrap keeps the table to its frame, every colu
             )
             return [...items, ...(cell && box.right > cell.right + 0.5 ? [pill] : [])]
           }).length
-          // A plain value that wraps keeps its lines' own boxes, with none of a trimmed label's padding.
+          // A plain value that wraps is a label trimmed to its capitals (centred as any cell's text is), and its lines,
+          // with the room the label is given back, end inside its row.
           const padded = [
             ...frame.querySelectorAll('.pk-table-row:not(.pk-table-head) > .pk-table-cell[data-wrap] .pk-table-text.pk-label'),
-          ].filter(text => getComputedStyle(text).paddingTop !== '0px' || getComputedStyle(text).paddingBottom !== '0px').length
+          ].filter(text => {
+            const row = text.closest('.pk-table-row')
+            const trimmed = getComputedStyle(text).getPropertyValue('text-box-trim')
+            const below = row !== null && text.getBoundingClientRect().bottom > row.getBoundingClientRect().bottom + 0.5
+            return below || (CSS.supports('text-box: trim-both cap alphabetic') && (!trimmed || trimmed === 'none'))
+          }).length
           const crushed = [...frame.querySelectorAll('.pk-table-head > .pk-table-cell')].filter(
             cell => cell.scrollWidth > cell.clientWidth + 1,
           ).length

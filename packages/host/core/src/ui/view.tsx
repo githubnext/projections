@@ -144,7 +144,7 @@ function DefaultView({projection: p, props}: {projection: ProjectionController; 
         <Alert role="status" className={cn('ph-no-changes', band, 'pj:*:[svg]:row-span-1 pj:*:[svg]:translate-y-0 pj:*:[svg]:self-center')}>
           <Info className="pj:h-4 pj:w-4" />
           <AlertDescription className="pj:flex pj:flex-wrap pj:items-center pj:gap-x-3 pj:gap-y-1">
-            <span>No changes: both revisions present the same items.</span>
+            <span>{p.noChanges.sentence}</span>
             <Button type="button" variant="outline" size="sm" className="pj:h-7" onClick={() => p.setScope('all')}>
               Show all
             </Button>

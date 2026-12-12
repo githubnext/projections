@@ -40,10 +40,9 @@ prints
 files that don't load, with their diagnostics, and `defaults` says whether the
 projections are the built-in defaults because the working tree defines none.
 Here `requiresTrust` indicates that the extractor runs repository code, while
-`rendererRequiresTrust` means the custom renderer differs from the bundle at the
-revision's merge base with the default branch (`refs/remotes/origin/HEAD`), or
-that there is no default branch to compare against (see
-[trust](../contracts.md#trust)). The Inspector reports the same policy.
+`rendererRequiresTrust` means the projection has a custom renderer, which is
+repository code (see [trust](../contracts.md#trust)). The Inspector reports the
+same policy.
 
 You can also save reusable comparison scenarios in `.projections-bookmarks.json`
 at the project root (not inside a definition directory):

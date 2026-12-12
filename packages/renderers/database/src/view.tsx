@@ -30,10 +30,10 @@ import type {SchemaBox} from './schema.js'
 import {morphSchemaFrame} from './morph.js'
 import {useNaturalHeight, useViewSize} from './view-size.js'
 import {FoldAliases} from './mass-folds.js'
-import {moveMs} from './constants.js'
+import {moveMs, moveEasePower, moveFrames, openingOpacity} from './constants.js'
 
 /** The most one painted frame advances a move: a move spans at least eight frames, however long each takes. */
-const moveFrameMs = moveMs / 8
+const moveFrameMs = moveMs / moveFrames
 
 /**
  * The frame to draw: `frame`, or while the schema moves to a new layout of the same `document` (a new `layout`, as
@@ -66,7 +66,7 @@ function useFrameMorph(frame: SchemaFrame, layout: unknown, document: unknown, r
       const t = Math.min(1, elapsed / moveMs)
       // Drawn in this frame, not in a task after it: otherwise a painted frame can miss a step and the next show two.
       // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- each step must render in its frame, before its layout and paint.
-      flushSync(() => setMove(t >= 1 ? undefined : {from, mix: 1 - (1 - t) ** 3}))
+      flushSync(() => setMove(t >= 1 ? undefined : {from, mix: 1 - (1 - t) ** moveEasePower}))
       if (t < 1) handle = requestAnimationFrame(step)
     }
     setMove({from, mix: 0})
@@ -137,7 +137,9 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
   // What it draws is the frame it settles on, not one it passes through on the way.
   useDrawnPart(useMemo(() => schemaDrawn(target, admittedTags), [target, admittedTags]))
   const crossings = useMemo(() => linkCrossings(frame), [frame])
-  const tableCount = (union ? union.layout : transition!.layouts.at(-1)!).tables.size
+  // What the frame it settles on draws, as it draws it: at Before, Before's tables; in the diff, both revisions'.
+  const tableCount = target.tables.filter(table => table.opacity > 0).length
+  const linkCount = target.links.filter(link => link.opacity > 0).length
   // Opens with the whole schema in view, fitted to the stage (never magnified); zoom enlarges it. Every step shares
   // the transition's width and height, so the fit never changes while scrubbing.
   const width = Math.max(available, Math.ceil(frame.width))
@@ -159,7 +161,7 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
   const opening = useRef<{tables: SchemaBox[]; bounds: SchemaBox}>({tables: [], bounds: {x: 0, y: 0, width: 0, height: 0}})
   useLayoutEffect(() => {
     opening.current = {
-      tables: frame.tables.filter(table => table.opacity > 0.01).map(table => table.box),
+      tables: frame.tables.filter(table => table.opacity > openingOpacity).map(table => table.box),
       bounds: {x: 0, y: 0, width, height: natural ?? frame.height},
     }
   })
@@ -210,7 +212,7 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
           {empty && <EmptyDomain>No database entities in this {props.comparing ? 'comparison' : 'extraction'}.</EmptyDomain>}
           {!empty && (
             <p className="sr-only" role="status">
-              {tableCount} tables, {frame.links.length} relationships shown.
+              {tableCount} tables, {linkCount} relationships shown.
             </p>
           )}
           {/* Kept while a step has no tables, so the framing never changes while scrubbing. */}

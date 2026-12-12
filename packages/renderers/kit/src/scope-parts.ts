@@ -1,7 +1,7 @@
 // The parts a scoped model keeps of each shown entity: what contains what, and the folds that stand for the parts the
 // scope leaves out.
 import {humanizeKind, isContainment} from '@githubnext/projections-renderer-sdk/presentation'
-import type {Extraction} from '@githubnext/projections-schemas'
+import type {Entity, Extraction} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from './model.js'
 
 /** The ID prefix of a fold `scopedModel` adds: `pk-fold:` and the row ID of the entity whose parts it stands for. */
@@ -32,13 +32,34 @@ export function partsOf(model: ComparisonModel): Map<string, Set<string>> {
 }
 
 /**
- * A fold's label: `7 unchanged columns` for parts of one kind, else `Unchanged: 6 columns, 1 primary key and 2 indexes`,
- * the most numerous kind first.
+ * The cards drawn around other drawn cards (a module's boundary around its services, where a canvas draws parts as
+ * cards of their own): a container is connected through what it holds, being drawn to place it (`placingContext`).
  */
-function foldLabel(rows: readonly {before?: {kind: string}; after?: {kind: string}}[]): string {
+export function holdsDrawn(model: ComparisonModel, cards: ReadonlySet<string>): Set<string> {
+  const holding = new Set<string>()
+  for (const [container, children] of partsOf(model)) {
+    if (cards.has(container) && [...children].some(child => cards.has(child))) holding.add(container)
+  }
+  return holding
+}
+
+/**
+ * The kind a renderer draws an entity as, when that isn't its extracted kind: the dependency graph draws npm's
+ * `external-package` as a `package`, and names a group card's members by it (`foldLabel`).
+ */
+export type DrawnKind = (entity: Entity) => string
+
+/** An entity's kind as extracted, for a renderer that draws every kind as it is (`DrawnKind`). */
+export const extractedKind: DrawnKind = entity => entity.kind
+
+/**
+ * A fold's label: `7 unchanged columns` for parts of one kind, else `Unchanged: 6 columns, 1 primary key and 2 indexes`,
+ * the most numerous kind first, each part counted under the kind the renderer draws it as (`kindOf`).
+ */
+export function foldLabel(rows: readonly {before?: Entity; after?: Entity}[], kindOf: DrawnKind = extractedKind): string {
   const counts = new Map<string, number>()
   for (const row of rows) {
-    const kind = (row.after ?? row.before)!.kind
+    const kind = kindOf((row.after ?? row.before)!)
     counts.set(kind, (counts.get(kind) ?? 0) + 1)
   }
   const words = [...counts]

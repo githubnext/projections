@@ -53,38 +53,16 @@ export function newestInMajor(releases, major) {
   return stable[0].tag
 }
 
-/** Where the CLI's releases and their attestations are published. */
+/** Where the CLI's releases and their attestation bundles are published. */
 export const releaseHost = 'github.com'
 
-/** A URL's host name, or the text itself when it isn't a URL, which then matches no expected host. */
-const hostOf = url => (URL.canParse(url) ? new URL(url).hostname.toLowerCase() : url)
-
 /**
- * Why the install sends no token to github.com, or `undefined` when it sends `token`. A job's token belongs to the
- * GitHub host the job runs on, so a job on another one, such as GitHub Enterprise Cloud with data residency
- * (`*.ghe.com`) or GitHub Enterprise Server, never sends it to github.com: that would hand one host's credential to
- * another. This is decided from where the job runs (`GITHUB_SERVER_URL` and `GITHUB_API_URL`), before any request, not
- * from how github.com answers. Outside Actions, where neither is set, the token is sent as given.
- */
-export function tokenlessReason(token, serverUrl, apiUrl) {
-  for (const [url, expected] of [
-    [serverUrl, releaseHost],
-    [apiUrl, `api.${releaseHost}`],
-  ]) {
-    if (!url) continue
-    const host = hostOf(url)
-    if (host !== expected) return `the job runs on ${host}, not ${releaseHost}, so its token stays there`
-  }
-  return token ? undefined : 'no token was given'
-}
-
-/**
- * The release a major tag such as `v0` installs, read from the Action's own checkout rather than the releases API: at
+ * The release a major tag such as `v0` installs, read from the Action's own checkout with no API request: at
  * `uses: githubnext/projections@v0`, the checkout is the commit `v0` points to, the newest stable v0 release's, and
  * its `package.json` carries that release's version (`tools version --tag` holds every shipped manifest to the tag
  * when the release is cut). That holds only for the Action's own releases, so `cliRepository` must be the Action's
- * repository. `{reason}` says why the checkout can't tell, so the releases API resolves it instead: another
- * `cli-repository`, or an explicit `version: v0` on an Action pinned to a branch, a commit or another version.
+ * repository. `{reason}` says why the checkout can't tell, and the install fails then rather than ask the releases API:
+ * another `cli-repository`, or an explicit `version: v0` on an Action pinned to a branch, a commit or another version.
  */
 export function majorFromCheckout(major, action, cliRepository) {
   const {ref, repository, version} = action
@@ -106,6 +84,9 @@ export function majorFromCheckout(major, action, cliRepository) {
  * https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/verify-attestations-offline
  */
 export const projectionsRepositoryId = '1457238537'
+
+/** The repository whose releases publish the CLI, unless the workflow names another `cli-repository`. */
+export const projectionsRepository = 'githubnext/projections'
 
 /** The workflow whose attestation the release's bundle holds: the approved job (release-approval.yml) signs every asset. */
 export const releaseSignerWorkflow = repository => `${repository}/.github/workflows/release-approval.yml`
@@ -137,17 +118,18 @@ function isReleaseSigner(actual, repository, tag) {
 }
 
 /**
- * Why `gh attestation verify --format json`'s results don't prove that the approved job of `repository`, the
- * repository with ID `repositoryId`, signed release `tag`'s asset, or `undefined` when every verified attestation's
- * certificate says exactly that: issued to GitHub Actions, for `releaseSignerIdentity(repository, tag)`, from the source
- * ref `refs/tags/<tag>` of the repository with that ID.
+ * Why `gh attestation verify --format json`'s results don't prove that the approved job of `repository` signed release
+ * `tag`'s asset, or `undefined` when every verified attestation's certificate says exactly that: issued to GitHub
+ * Actions, for `releaseSignerIdentity(repository, tag)`, from the source ref `refs/tags/<tag>`, and, when
+ * `repositoryId` is given, in the repository with that ID.
  */
 export function attestationIdentityProblem(results, {repository, tag, repositoryId}) {
   if (!Array.isArray(results) || !results.length) return 'gh attestation verify reported no verified attestation'
   for (const result of results) {
     const certificate = result?.verificationResult?.signature?.certificate ?? {}
     const id = String(certificate.sourceRepositoryIdentifier ?? '')
-    if (id !== repositoryId) return `an attestation comes from repository ID ${id || '(none)'}, not ${repositoryId}`
+    if (repositoryId !== undefined && id !== repositoryId)
+      return `an attestation comes from repository ID ${id || '(none)'}, not ${repositoryId}`
     if (certificate.issuer !== actionsIssuer) {
       return `an attestation's certificate was issued by ${certificate.issuer ?? '(none)'}, not ${actionsIssuer}`
     }
@@ -163,9 +145,9 @@ export function attestationIdentityProblem(results, {repository, tag, repository
 
 /**
  * The last release published without `<asset>.sigstore.json` beside its assets. Every later release, prereleases
- * included, has one, so only this release and earlier ones fall back to the attestations API.
+ * included, has one; the Action can't install this release or an earlier one, whose attestations only the API serves.
  */
-export const lastReleaseWithoutBundle = 'v0.4.0'
+export const lastReleaseWithoutBundle = 'v0.6.0'
 
 // A release tag (`versionTag`), capturing its major, minor and patch numbers.
 const releaseVersion = /^v(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$/u
@@ -218,24 +200,6 @@ export function latestTagFromRedirect(repository, status, location) {
 
 /** Whether `repository` is an `owner/name` the install may build URLs from: never `.` or `..`, which would leave the repository's path. */
 export const isRepositoryName = repository => /^[A-Za-z0-9-]+\/[\w.-]+$/u.test(repository) && !/\/\.\.?$/u.test(repository)
-
-/** Whether `id` is a repository ID: digits only, so an absent or odd answer is never compared as one. */
-export const isRepositoryId = id => /^\d+$/u.test(String(id ?? ''))
-
-/** The REST API's releases in the shape `gh release list --json tagName,isDraft,isPrerelease` gives `newestInMajor`. */
-export const listedReleases = releases =>
-  releases.map(release => ({
-    tagName: release.tag_name,
-    isDraft: release.draft,
-    isPrerelease: release.prerelease,
-  }))
-
-/** The Sigstore bundles in the attestations API's answer for a digest, one per line, as `gh attestation verify --bundle` reads them. */
-export function attestationBundles(response) {
-  const bundles = (response?.attestations ?? []).map(attestation => attestation?.bundle).filter(Boolean)
-  if (!bundles.length) throw new Error('the attestations API returned no attestation bundle for the asset')
-  return `${bundles.map(bundle => JSON.stringify(bundle)).join('\n')}\n`
-}
 
 /** The expected digest of `asset` in a `sha256sum`-format checksum file, such as the release's `<asset>.sha256`. */
 export function expectedDigest(sums, asset) {

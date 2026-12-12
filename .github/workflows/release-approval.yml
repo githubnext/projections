@@ -100,12 +100,14 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           mkdir bundles
-          # The Action's policy (install.mjs): exactly the approved job at this tag, from githubnext/projections's pinned
-          # repository ID (another repository's is the one its name looks up: this run's).
+          # The Action's policy (install.mjs): exactly the approved job at this tag, in this repository's ID. The Action
+          # pins githubnext/projections's ID (projectionsRepositoryId in release.mjs), checked against the real one here.
           repository_id=$GITHUB_REPOSITORY_ID
-          if [ "$GITHUB_REPOSITORY" = githubnext/projections ]; then repository_id=1457238537; fi
+          if [ "$GITHUB_REPOSITORY" = githubnext/projections ] && [ "$repository_id" != 1457238537 ]; then
+            echo "::error::The Action pins githubnext/projections's repository ID 1457238537, but it is $repository_id"
+            exit 1
+          fi
           signer="https://github.com/$GITHUB_REPOSITORY/.github/workflows/release-approval.yml@$GITHUB_REF"
-          count=0
           for asset in artifacts/gh-projections-*; do
             case "$asset" in *.sha256 | *.sigstore.json) continue ;; esac
             name=$(basename "$asset")
@@ -123,12 +125,15 @@ jobs:
               echo "::error::$name's attestation isn't $signer in repository ID $repository_id: $(jq -c '[.[].verificationResult.signature.certificate | {subjectAlternativeName, sourceRepositoryRef, sourceRepositoryIdentifier}]' verified.json)"
               exit 1
             }
-            count=$((count + 1))
           done
-          if [ "$count" = 0 ]; then
-            echo "::error::No gh-projections-* executable to attach an attestation bundle to"
-            exit 1
-          fi
+          # Every executable the Action installs (releaseAsset in release.mjs) has its bundle: it installs no other way.
+          for name in gh-projections-linux-amd64 gh-projections-linux-arm64 gh-projections-darwin-amd64 \
+            gh-projections-darwin-arm64 gh-projections-windows-amd64.exe gh-projections-windows-arm64.exe; do
+            if [ ! -f "bundles/$name.sigstore.json" ]; then
+              echo "::error::No $name to attach an attestation bundle to, so the Action couldn't install this release there"
+              exit 1
+            fi
+          done
           ls -l bundles
       # announce attaches every artifacts-* artifact to the release.
       - uses: actions/upload-artifact@v7.0.2

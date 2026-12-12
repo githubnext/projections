@@ -14,7 +14,7 @@ definitions into [`packages/schemas/schemas/definition/v0.json`](../../../packag
 | `title` | string |  | At least 1 character. |
 | `description` | string |  | At least 1 character. |
 | `extractor` | string or object | Yes |  |
-| `comparator` | [`comparatorFile`](#comparatorfile) or object or object |  | How changes are matched, explained and ordered. A string or an object with `file` names a custom comparator file (`<name>.comparator.yaml`); an object without `file` is the default comparator, with its options. Omitted, the default comparator with no options. |
+| `comparator` | [`comparatorFile`](#comparatorfile) or object or object |  | How changes are matched, explained and ordered. A string or an object with `file` names a custom comparator file (`comparator.yaml` or `<name>.comparator.yaml`); an object without `file` is the default comparator, with its options. Omitted, the default comparator with no options. |
 | `renderer` | [`renderer`](#renderer) | Yes |  |
 | `inputs` | [`data`](extraction.md#data) |  |  |
 | `correspondence` | map of array of string |  |  |
@@ -75,7 +75,7 @@ No other properties are allowed.
 
 ### `comparatorFile`
 
-A comparator file (`<name>.comparator.yaml` or `.comparator.yml`), relative to the definition's project: the custom comparator, run sandboxed over the default comparator.
+A comparator file (`comparator.yaml` in the projection's folder, `.github/projections/<id>/comparator.yaml`, or any `<name>.comparator.yaml`; or `.yml`), relative to the definition's project: the custom comparator, run sandboxed over the default comparator.
 
 Type: [`path`](#path) and string.
 
@@ -92,6 +92,17 @@ Type: `"hermetic"` or `"pinned-toolchain"` or `"local"` or `"unknown"` or `"exte
 How reproducible the extraction is, like a test's, declared and never enforced: `pure`, a function of the revision's files (cached by tree, and a rerun must match); `environmental`, the files plus the toolchain and dependencies (cached only within one environment; the default for custom extractors); `observed`, live or varying data such as timings or coverage (never reused silently).
 
 Type: `"pure"` or `"environmental"` or `"observed"`.
+
+### `projectionNoun`
+
+What the projection tracks, in the words for one and for any other count, such as `{"singular": "workflow", "plural": "workflows"}`. Viewers and the CLI scope a comparison without changes to it, as written: "No workflow changes". It replaces the default noun of a built-in extractor that has one; without either they name the projection's title: "No changes tracked by “CI”".
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `singular` | string | Yes | Pattern `\S`. At least 1 character. At most 64 characters. |
+| `plural` | string | Yes | Pattern `\S`. At least 1 character. At most 64 characters. |
+
+No other properties are allowed.
 
 ### `kindPresentation`
 
@@ -123,6 +134,7 @@ Initial host and renderer settings for viewers, and how a sweep ranks the projec
 | `mode` | `"animated"` or `"side-by-side"` or `"swipe"` or `"diff"` |  | Initial comparison mode; hosts use it only when the renderer supports it. |
 | `durationMs` | integer |  | Playback duration from before to after at 1× speed, in milliseconds. Omitted, it scales with the number of steps. At least 500. At most 120000. |
 | `rendererOptions` | map of string or number or boolean |  | Initial values of the renderer's declared controls, keyed by control ID. Hosts ignore unknown IDs and invalid values, with a notice. At most 32 properties. |
+| `noun` | [`projectionNoun`](#projectionnoun) |  |  |
 | `kinds` | [`kinds`](#kinds) |  |  |
 | `versionAttributes` | array of string |  | The data attributes of entities and relationships that hold only versions, such as `["version"]` for a dependency graph. When a sweep (`projections explore --sweep`) ranks projections, a change that only moved the versions in these attributes counts as version-only, not as a change. Omitted, no change is version-only. Extractions, comparisons and pictures ignore it. At least 1 item. At most 16 items. Items are unique. |
 

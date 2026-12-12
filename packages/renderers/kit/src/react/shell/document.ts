@@ -56,7 +56,9 @@ export function useTimeline(
 ): Timeline {
   const comparing = init?.mode === 'comparison'
   const diff = isDiff(init)
-  const position = comparing ? (diff ? {...host.progress, progress: 1, direction: 1 as const} : host.progress) : extractionProgress
+  // A diff is drawn at the comparison's end; a comparison otherwise where the host has it.
+  const comparedPosition = diff ? {...host.progress, progress: 1, direction: 1 as const} : host.progress
+  const position = comparing ? comparedPosition : extractionProgress
   const direction = model ? model.latch.update(position.progress, position.direction) : position.direction
   const resolved = model && !(model.model instanceof Error) ? model.model : undefined
   // Diff mode has no timeline: one static comparison, every change emphasized at once.

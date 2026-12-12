@@ -1,6 +1,7 @@
 // Scroll containers: naming them for mirroring between panes, finding them again, and revealing an item in them.
 import type {ScrollPosition} from '../protocol.js'
 import {scrollAttribute} from './attributes.js'
+import {scrollKeyLength} from '../constants.js'
 
 /** Positions the controller set itself, by scroll key (`''` for the document), so it doesn't report them back. */
 export type AppliedScrolls = Map<string, {x: number; y: number}>
@@ -16,7 +17,7 @@ export function scrollKey(target: Element): string | undefined {
     const parent: Element | null = element.parentElement
     path.unshift(`${element.tagName.toLowerCase()}:${parent ? [...parent.children].indexOf(element) : 0}`)
   }
-  return path.join('>').slice(0, 256)
+  return path.join('>').slice(0, scrollKeyLength)
 }
 
 /** The scroll container a key names, or `null` when this document has none. */

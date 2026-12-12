@@ -452,7 +452,8 @@ Contract (`go`):
 Not reproduced: tracking renamed unexported types (apidiff accepts `var V u1`
 becoming `var V u2`, while the comparator reports a type change) and
 module-level comparisons when packages are renamed relative to the module root.
-Packages under `internal/` and `main` packages aren't importable, so they aren't
+Packages under `internal/`, `main` packages and directories of only `_test.go`
+files (in-package or external `x_test` tests) aren't importable, so they aren't
 part of the API.
 
 ## Renderer

@@ -278,3 +278,228 @@ fn imports_resolve_through_a_module_below_the_root_and_table_names_through_any_f
     );
     assert_eq!(entity(&extraction, "table:runner_access")["data"]["tableName"], "TableName()");
 }
+
+/// The columns of `table`, by label, each with its field and database type.
+fn columns(extraction: &Value, table: &str) -> Vec<(String, String, Value)> {
+    let mut found: Vec<(String, String, Value)> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["kind"] == "column" && entity["data"]["table"] == format!("table:{table}"))
+        .map(|entity| {
+            (
+                entity["label"].as_str().unwrap().to_owned(),
+                entity["data"]["field"].as_str().unwrap().to_owned(),
+                entity["data"]["databaseType"].clone(),
+            )
+        })
+        .collect();
+    found.sort_by(|a, b| a.0.cmp(&b.0));
+    found
+}
+
+#[test]
+fn an_xorm_struct_field_is_one_column_unless_it_extends_the_table() {
+    let root = scratch(
+        "forge/v2",
+        "json",
+        &[(
+            "models/repo/protected_tag.go",
+            r#"package repo
+
+import "example.com/forge/models/db"
+
+// TagRules are who may push a matching tag, stored as one JSON column.
+type TagRules struct {
+	AllowedUserIDs []int64
+	AllowedTeamIDs []int64
+}
+
+// TagOptions are stored encoded too.
+type TagOptions struct {
+	RequireSigned bool
+}
+
+// TagNote is embedded without a tag: xorm stores it in one column too.
+type TagNote struct {
+	Text string
+}
+
+// ProtectedTag protects tags matching a pattern.
+type ProtectedTag struct {
+	ID       int64 `xorm:"pk autoincr"`
+	RepoID   int64
+	TagRules `xorm:"'rules' JSON LONGTEXT"`
+	Options  TagOptions `xorm:"TEXT JSON"`
+	TagNote
+	db.Base `xorm:"extends"`
+}
+
+func init() { db.RegisterModel(new(ProtectedTag)) }
+"#,
+        )],
+    );
+    let extraction = extract(&root, json!({}));
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(
+        columns(&extraction, "protected_tag"),
+        [
+            ("created_unix".into(), "CreatedUnix".into(), json!(null)),
+            ("id".into(), "ID".into(), json!(null)),
+            ("options".into(), "Options".into(), json!("TEXT")),
+            ("repo_id".into(), "RepoID".into(), json!(null)),
+            ("rules".into(), "TagRules".into(), json!("LONGTEXT")),
+            ("tag_note".into(), "TagNote".into(), json!(null)),
+            ("updated_unix".into(), "UpdatedUnix".into(), json!(null)),
+        ]
+    );
+}
+
+#[test]
+fn a_gorm_field_its_tag_types_is_a_column_not_an_association() {
+    let root = scratch(
+        "shop",
+        "typed",
+        &[
+            (
+                "models/settings.go",
+                r#"package models
+
+// StoreSettings keeps copies of a profile, encoded in single columns, so neither is an association.
+type StoreSettings struct {
+	ID       uint    `gorm:"primaryKey"`
+	Contact  Profile `gorm:"serializer:json"`
+	Fallback Profile `gorm:"type:json"`
+	Owner    Profile
+}
+"#,
+            ),
+            (
+                "cmd/server/settings.go",
+                "package main\n\nimport (\n\t\"example.com/shop/models\"\n\t\"gorm.io/gorm\"\n)\n\nfunc settings(db *gorm.DB) error { return db.AutoMigrate(&models.StoreSettings{}) }\n",
+            ),
+        ],
+    );
+    let extraction = extract(&root, json!({}));
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(
+        columns(&extraction, "store_settings"),
+        [
+            ("contact".into(), "Contact".into(), json!(null)),
+            ("fallback".into(), "Fallback".into(), json!("json")),
+            ("id".into(), "ID".into(), json!(null)),
+        ]
+    );
+    // An untagged Profile field is still an association, not a column.
+    assert!(!columns(&extraction, "store_settings").iter().any(|(column, ..)| column == "owner"));
+}
+
+/// A migration package of the forge's: a package-level and a function-local snapshot of tables the models declare,
+/// each synced directly.
+const FORGE_MIGRATION: &str = r#"package v2
+
+import "xorm.io/xorm"
+
+type actionRunnerGroupV2 struct {
+	ID      int64 `xorm:"pk autoincr"`
+	OwnerID int64 `xorm:"UNIQUE(owner_name) NOT NULL DEFAULT 0"`
+	Name    string
+}
+
+func (actionRunnerGroupV2) TableName() string { return "action_runner_group" }
+
+// AddRunnerGroups creates the runner group tables.
+func AddRunnerGroups(x *xorm.Engine) error {
+	type ActionRunnerAccess struct {
+		ID                  int64 `xorm:"pk autoincr"`
+		ActionRunnerGroupID int64 `xorm:"UNIQUE(group_repo) NOT NULL"`
+	}
+	return x.Sync(new(actionRunnerGroupV2), new(ActionRunnerAccess))
+}
+"#;
+
+#[test]
+fn code_that_lists_its_xorm_models_reads_direct_syncs_as_schema_changes() {
+    let root = scratch("forge/v2", "registry", &[]);
+    let migrations = root.join("registry/models/migrations/v2");
+    std::fs::create_dir_all(&migrations).unwrap();
+    std::fs::write(migrations.join("v2.go"), FORGE_MIGRATION).unwrap();
+    // A GORM model beside them, which RegisterModel's list doesn't cover.
+    std::fs::write(
+        root.join("registry/models/audit.go"),
+        "package models\n\nimport \"gorm.io/gorm\"\n\ntype AuditEvent struct {\n\tID uint `gorm:\"primaryKey\"`\n}\n\nfunc migrate(db *gorm.DB) error { return db.AutoMigrate(&AuditEvent{}) }\n",
+    )
+    .unwrap();
+    let extraction = extract(&root, json!({}));
+    std::fs::remove_dir_all(&root).unwrap();
+    // RegisterModel lists the xorm models; the migration's Sync of its snapshots adds no table, and AutoMigrate's
+    // still does.
+    assert_eq!(
+        labels(&extraction, "table"),
+        [
+            "action_runner",
+            "action_runner_access",
+            "action_runner_group",
+            "audit_events",
+            "repository",
+            "star",
+            "user"
+        ]
+    );
+    let sources = extraction["metadata"]["sources"].as_array().unwrap();
+    assert!(sources.iter().all(|source| !source.as_str().unwrap().contains("migrations")));
+    assert_eq!(extraction["metadata"]["unresolved"], json!([]));
+}
+
+#[test]
+fn excluded_paths_are_not_read() {
+    let migration = "package migrations\n\nimport \"gorm.io/gorm\"\n\nfunc AddBio(tx *gorm.DB) error {\n\ttype Profile struct {\n\t\tID  uint `gorm:\"primaryKey\"`\n\t\tBio string\n\t}\n\treturn tx.AutoMigrate(&Profile{})\n}\n";
+    let root = scratch("shop", "exclude", &[]);
+    std::fs::create_dir_all(root.join("exclude/migrations")).unwrap();
+    std::fs::write(root.join("exclude/migrations/0002_add_bio.go"), migration).unwrap();
+    let everything = extract(&root, json!({}));
+    let excluded = extract(&root, json!({"exclude": ["exclude/migrations"]}));
+    std::fs::remove_dir_all(&root).unwrap();
+    // Without a list of models, every AutoMigrate declares one, the migration's snapshot too.
+    let profiles = |extraction: &Value| {
+        labels(extraction, "table")
+            .into_iter()
+            .filter(|table| table.starts_with("profiles"))
+            .count()
+    };
+    assert_eq!(profiles(&everything), 2);
+    assert_eq!(profiles(&excluded), 1);
+    assert!(
+        excluded["metadata"]["sources"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|source| !source.as_str().unwrap().starts_with("exclude/migrations"))
+    );
+}
+
+#[test]
+fn a_register_model_call_keeps_the_list_even_when_it_names_no_model() {
+    let source = |registers: &str| {
+        format!(
+            "package main\n\nimport \"xorm.io/xorm\"\n\ntype User struct {{\n\tID int64 `xorm:\"pk autoincr\"`\n}}\n\ntype userV2 struct {{\n\tID   int64\n\tName string\n}}\n\nfunc (userV2) TableName() string {{ return \"user\" }}\n\nvar models = []any{{new(User)}}\n\n// RegisterModel's declaration isn't a call to it.\nfunc RegisterModel(beans ...any) {{}}\n\n{registers}\nfunc migrate(x *xorm.Engine) error {{ return x.Sync(new(userV2)) }}\n"
+        )
+    };
+    let directory = std::env::temp_dir().join(format!("go-orm-schema-unnamed-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    std::fs::write(directory.join("main.go"), source("")).unwrap();
+    let synced = extract(&directory, json!({}));
+    std::fs::write(directory.join("main.go"), source("func init() { RegisterModel(models...) }\n")).unwrap();
+    let listed = extract(&directory, json!({}));
+    std::fs::remove_dir_all(&directory).unwrap();
+    // Without a list, the Sync declares its model.
+    assert_eq!(labels(&synced, "table"), ["user"]);
+    assert_eq!(entity(&synced, "table:user")["data"]["struct"], "userV2");
+    // A list passed as a slice still makes the Sync a schema change; the call it can't read is reported.
+    assert_eq!(listed["presence"], "present");
+    assert_eq!(labels(&listed, "table"), Vec::<String>::new());
+    assert_eq!(
+        listed["metadata"]["unresolved"][0]["reason"],
+        "calls RegisterModel with no model named as new(T), &T{} or T{}, so its models aren't read"
+    );
+}

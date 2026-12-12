@@ -11,6 +11,7 @@ import {
   type RendererManifest,
 } from './protocol.js'
 import {lintRendererStyles} from './style-lint.js'
+import {httpForbidden, shownWarnings, watchSettleMs} from './constants.js'
 
 /**
  * A renderer bundle's build. Give exactly one of `view` and `entry`:
@@ -103,8 +104,11 @@ export function rendererBundlePlugin(options: Omit<RendererBuildOptions, 'entry'
         const script = bundle['renderer.js']
         if (script?.type !== 'chunk') throw new Error('The renderer build produced no renderer.js chunk')
         const style = bundle['renderer.css']
-        const css =
-          style?.type === 'asset' ? (typeof style.source === 'string' ? style.source : new TextDecoder().decode(style.source)) : ''
+        const cssText = () => {
+          if (style?.type !== 'asset') return ''
+          return typeof style.source === 'string' ? style.source : new TextDecoder().decode(style.source)
+        }
+        const css = cssText()
         const others = Object.keys(bundle).filter(name => !['renderer.js', 'renderer.css'].includes(name) && !name.endsWith('.map'))
         if (others.length) throw new Error(`Renderer bundles are a single document; inline these assets instead: ${others.join(', ')}`)
         const notices = bundleNotices(`Third-party software in the ${options.title} renderer bundle (${options.name}/index.html).`, [
@@ -302,7 +306,7 @@ export function rendererDevServerPlugin(options: Omit<RendererBuildOptions, 'out
         // the file's latest content, about 10 ms later. An author's own setting, or no watching, is kept.
         ...(user?.server?.watch === null || user?.server?.watch?.awaitWriteFinish !== undefined
           ? {}
-          : {watch: {awaitWriteFinish: {stabilityThreshold: 10, pollInterval: 10}}}),
+          : {watch: {awaitWriteFinish: {stabilityThreshold: watchSettleMs, pollInterval: watchSettleMs}}}),
       },
       optimizeDeps: {
         // Find dependencies from the entry at startup: optimizing one found later
@@ -361,7 +365,7 @@ export function rendererDevServerPlugin(options: Omit<RendererBuildOptions, 'out
         const host = request.headers.host ?? ''
         const origin = `http://${host}`
         if (!loopback.test(origin)) {
-          response.statusCode = 403
+          response.statusCode = httpForbidden
           response.end('Renderer development servers serve loopback hosts only')
           return
         }
@@ -443,7 +447,7 @@ export function rendererStyleLintPlugin(): Plugin {
     },
     buildEnd() {
       if (!warnings.length) return
-      const shown = warnings.slice(0, 20)
+      const shown = warnings.slice(0, shownWarnings)
       this.warn(
         `${warnings.length} style${warnings.length === 1 ? '' : 's'} bypass the theme; the renderer checks (npm test) measure them as painted. ` +
           `Prefer the kit's components and token(…):\n${shown.join('\n')}${warnings.length > shown.length ? `\n… and ${warnings.length - shown.length} more` : ''}`,

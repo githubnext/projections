@@ -17,8 +17,8 @@ format.
 
 ## Write a rule
 
-Rules live beside the projection they judge, in
-`.github/projections/<id>.rules.yaml`. For the built-in `workspace-dependencies`
+Rules live in the folder of the projection they judge, in
+`.github/projections/<id>/rules.yaml`. For the built-in `workspace-dependencies`
 projection of an npm workspace:
 
 ```yaml
@@ -65,8 +65,8 @@ rules:
 
 ## Test it
 
-Rule tests live in `.github/projections/<id>.rules.test.yaml`. Each case is one
-small extraction and what each rule must find in it:
+Rule tests live beside them, in `.github/projections/<id>/rules.test.yaml`. Each
+case is one small extraction and what each rule must find in it:
 
 ```yaml
 format: projections.rule-tests
@@ -132,7 +132,7 @@ records one. A violation whose items cite no file, such as a Django model label,
 is at its rule in the rules file.
 
 ```text
-✗ workspace-dependencies (.github/projections/workspace-dependencies.rules.yaml): fail
+✗ workspace-dependencies (.github/projections/workspace-dependencies/rules.yaml): fail
   ✗ ui-never-reaches-db [required] violation: 1 unexcepted, 0 excepted of 2 selected
       ✗ `ui` reaches `db` through `ui` → `api` → `db`: `ui` never reaches `data` (ui-never-reaches-db).
         at packages/ui/package.json
@@ -215,15 +215,15 @@ reason:
 
 The [Projections Action](../setup/ci.md) is the projection step. For every
 projection with a rules file, it enforces the rules read from the commit it
-projects, writes a verification document beside the extraction in the artifact
-(`projections/<id>.verification.json`), reports each violation as an annotation
-on the code its evidence cites, as the CLI located it (the file, and the line
-when the extraction records one, so it shows in the pull request's diff) or,
-when it cites none, on the rules file, and lists the results in the job summary
-and pull request comment: unexcepted violations first, then stale and loose
-exceptions, then excepted violations. A failed verification fails the job,
-separately from an extraction failure; set the Action's `enforce: false` to
-report without failing.
+projects, writes a verification document with the extraction in the artifact
+(`verifications/<id>.json`), reports each violation as an annotation on the code
+its evidence cites, as the CLI located it (the file, and the line when the
+extraction records one, so it shows in the pull request's diff) or, when it
+cites none, on the rules file, and lists the results in the job summary and pull
+request comment: unexcepted violations first, then stale and loose exceptions,
+then excepted violations. A failed verification fails the job, separately from
+an extraction failure; set the Action's `enforce: false` to report without
+failing.
 
 On a pull request, the Action projects GitHub's merge commit, so a rule catches
 a violation that only the combination of two pull requests creates, as long as

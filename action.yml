@@ -1,7 +1,7 @@
 name: Projections
 description: >-
-  Project the commit the job checked out in CI, report each projection in the job summary and upload them as an
-  artifact, for viewers and projections compare --ci to compare
+  Project the commit the job checked out in CI, and only that commit, report each projection in the job summary and
+  upload them as an artifact, for viewers, projections compare --ci and the compare command to compare
 author: GitHub Next
 branding:
   icon: layers
@@ -39,6 +39,14 @@ inputs:
   retention-days:
     description: Days to keep the artifact (0 uses the repository default)
     default: '0'
+  artifact-profile:
+    description: >-
+      Path, relative to the workspace, of a JSON file of the limits a destination of the artifact accepts (an artifact
+      profile: projections, files, manifestBytes, documentBytes.extraction and documentBytes.verification, and
+      optionally totalBytes). The artifact is checked against it before it is uploaded, and the step fails, naming what
+      exceeds which limit, rather than publish one that destination would reject. Empty checks only the Action's own
+      limits, which are what the CLI imports.
+    default: ''
   attest:
     description: >-
       Attest the artifact's manifest (GitHub artifact attestations), so `projections --ci --artifact DIR` can
@@ -76,20 +84,24 @@ inputs:
     default: 'false'
   snapshots-commit:
     description: >-
-      On pushes to the default branch, commit the snapshots to snapshots-path, for example to embed them in a README.
-      Skipped when they are unchanged or the branch moved on. Needs contents: write.
+      Deprecated: commit snapshots with githubnext/projections/publish@v0 in a job of its own instead. Until it is
+      removed, on pushes to the default branch, commits the snapshots to snapshots-path. Needs contents: write.
+    deprecationMessage: >-
+      Use githubnext/projections/publish@v0 in a job of its own with contents: write (docs/setup/ci.md#publishing-snapshots).
     default: 'false'
   snapshots-path:
-    description: Repository directory for committed snapshots (<id>.light.png and <id>.dark.png)
+    description: Deprecated, with snapshots-commit; publish's path replaces it. Repository directory for committed snapshots.
+    deprecationMessage: Use the path input of githubnext/projections/publish@v0 (docs/setup/ci.md#publishing-snapshots).
     default: .github/projections/snapshots
   snapshots-commit-message:
-    description: Commit message for snapshots-commit
+    description: Deprecated, with snapshots-commit; publish's message replaces it. Commit message for snapshots-commit.
+    deprecationMessage: Use the message input of githubnext/projections/publish@v0 (docs/setup/ci.md#publishing-snapshots).
     default: Update Projections snapshots
   snapshots-branch:
     description: >-
-      On pull requests from this repository, commit the snapshots to this dedicated branch (created without history
-      when missing) under pull/<number>/, so the comment can show them. Needs contents: write. Empty, or a pull request
-      from a fork, links the snapshots artifact instead.
+      Deprecated: publish's branch replaces it. Until it is removed, on pull requests from this repository, commits the
+      snapshots to this dedicated branch under pull/<number>/. Needs contents: write.
+    deprecationMessage: Use the branch input of githubnext/projections/publish@v0 (docs/setup/ci.md#publishing-snapshots).
     default: ''
   fail-on-error:
     description: >-
@@ -98,9 +110,9 @@ inputs:
     default: 'false'
   enforce:
     description: >-
-      Fail the job when a projection's structural rules fail (.github/projections/<id>.rules.yaml: a required rule with
+      Fail the job when a projection's structural rules fail (.github/projections/<id>/rules.yaml: a required rule with
       an unexcepted violation, a rule that errs, a stale or loose exception, or rules that can't be enforced). Each
-      verification is in the artifact beside its extraction, and its violations are annotations either way. 'false'
+      verification is in the artifact with its extraction, and its violations are annotations either way. 'false'
       reports them without failing.
     default: 'true'
   sarif:
@@ -112,10 +124,9 @@ inputs:
     default: 'false'
   token:
     description: >-
-      Token for downloading and verifying the CLI release on github.com, and for the comment and snapshot commits on
-      the job's own host. It is sent to github.com only from a job on github.com: on another GitHub host (GitHub
-      Enterprise Cloud with data residency, *.ghe.com, or GitHub Enterprise Server), or when it's empty, the public
-      release is downloaded and its attestation verified without a token.
+      Token for the SARIF upload, the comment and snapshot commits, on the job's own host. Installing the CLI uses no
+      token on any host: the public release and its attestation bundle are downloaded from github.com and verified
+      without one.
     default: ${{ github.token }}
 outputs:
   directory:
@@ -152,16 +163,25 @@ outputs:
     description: ID of the uploaded snapshots artifact
     value: ${{ steps.upload-snapshots.outputs.artifact-id }}
   snapshots-commit:
-    description: The commit holding the published snapshots, when they were committed
+    description: Deprecated, with the snapshots-commit and snapshots-branch inputs; publish's commit output replaces it.
     value: ${{ steps.publish-snapshots.outputs.commit }}
 runs:
   using: composite
   steps:
+    # Names the command that replaces each deprecated input a workflow sets; reads only its own environment.
+    - id: deprecations
+      shell: bash
+      env:
+        INPUT_SNAPSHOTS_COMMIT: ${{ inputs.snapshots-commit }}
+        INPUT_SNAPSHOTS_PATH: ${{ inputs.snapshots-path }}
+        INPUT_SNAPSHOTS_COMMIT_MESSAGE: ${{ inputs.snapshots-commit-message }}
+        INPUT_SNAPSHOTS_BRANCH: ${{ inputs.snapshots-branch }}
+        INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
+      run: node "$GITHUB_ACTION_PATH/packages/integrations/github-action/src/deprecations.mjs"
+    # No token: the install downloads and verifies the public release without one, on every host.
     - id: install
       shell: bash
       env:
-        # The token goes to github.com, so a job on another host never puts it in this step's environment.
-        GH_TOKEN: ${{ github.server_url == 'https://github.com' && inputs.token || '' }}
         INPUT_VERSION: ${{ inputs.version }}
         INPUT_CLI_REPOSITORY: ${{ inputs.cli-repository }}
         INPUT_BUILD_FROM_SOURCE: ${{ inputs.build-from-source }}
@@ -177,6 +197,7 @@ runs:
         INPUT_TRUST: ${{ inputs.trust }}
         INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
         INPUT_SARIF: ${{ inputs.sarif }}
+        INPUT_ARTIFACT_PROFILE: ${{ inputs.artifact-profile }}
         ACTION_REPOSITORY: ${{ github.action_repository }}
         ACTION_REF: ${{ github.action_ref }}
       run: node "$GITHUB_ACTION_PATH/packages/integrations/github-action/src/collect.mjs"
@@ -229,6 +250,7 @@ runs:
         if-no-files-found: error
         include-hidden-files: false
         overwrite: true
+    # Deprecated (snapshots-commit and snapshots-branch): githubnext/projections/publish@v0 replaces it.
     - id: publish-snapshots
       if: steps.snapshots.outputs.count != '' && steps.snapshots.outputs.count != '0' && (inputs.snapshots-commit == 'true' || inputs.snapshots-branch != '')
       shell: bash

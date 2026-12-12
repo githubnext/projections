@@ -185,9 +185,21 @@ first release:
 ## Cutting a release
 
 1. Merge the version bump (above), which writes the
-   [release notes](#release-notes). The release is cut from that commit. If any
-   fragments merge after the bump, run `npm run tools -- version <version>`
-   again to add them to the same section and merge the update before tagging.
+   [release notes](#release-notes), through the merge queue. The release is cut
+   from that commit. Other pull requests keep merging meanwhile, with no freeze
+   on `main`: a change to the release version must leave no fragment in
+   `changelog.d/`, which the `release-fragments` gate checks
+   (`npm run check:release-fragments`, part of `tools check`). CI's
+   `release-fragments` job runs it on every pull request and merge group,
+   comparing the release version with the commit the change adds to, and
+   `ci-ok`, the required check, fails with it. So a fragment that merges after
+   the bump fails the release pull request, and bounces it out of the merge
+   queue if it's already queued, rather than shipping its change with its note
+   left for the next release. The failure names each fragment left behind: run
+   `npm run tools -- version <version>` again on the release branch to fold them
+   into the same section, then queue it again. A pull request queued behind the
+   release compares with the release's commit, so it passes and its fragment
+   waits for the next release.
 2. Create and push the tag. Tag rulesets restrict `v*.*.*` creation to
    maintainers and prevent moving or deleting tags afterward:
 
@@ -225,18 +237,17 @@ first release:
 
    The approved job's attestation covers every asset in one Sigstore bundle,
    which it attaches beside each `gh-projections-*` executable as
-   `<asset>.sigstore.json` after verifying each one without a token or a GitHub
-   API request using `gh attestation verify --bundle`. The Action installs
-   without a token on GitHub Enterprise Cloud (`*.ghe.com`), so it verifies that
-   bundle instead of querying the attestations API. Prereleases run the approved
-   job too, so every release after v0.4.0 has the bundle; only for releases up
-   to v0.4.0 does the Action fall back to the attestations API, and a later
-   release without the bundle fails the install. The job checks each copy as the
-   Action does: gh's policy, then every certificate's exact signer identity
-   (`release-approval.yml` at the release's tag) and repository ID
-   (githubnext/projections's pinned 1457238537). The `@v0` tag needs no API
-   request either, because the Action reads its own version from
-   `packages/integrations/github-action/package.json` at the tag, which
+   `<asset>.sigstore.json`. The Action installs the CLI only by verifying that
+   bundle, with no token and no GitHub API request, so the job fails unless
+   every executable the Action can install has one. Before attaching each copy,
+   it checks it as the Action does: `gh attestation verify --bundle` with the
+   approval workflow and the tag, then every certificate's exact signer identity
+   (`release-approval.yml` at the release's tag) and the repository's ID. It
+   also checks that githubnext/projections's ID is still the 1457238537 the
+   Action pins. Prereleases run the approved job too, so every release after
+   v0.6.0 has the bundles; the Action can't install v0.6.0 or earlier. The `@v0`
+   tag needs no API request either, because the Action reads its own version
+   from `packages/integrations/github-action/package.json` at the tag, which
    `tools version --tag` holds to the release tag.
 
    `githubnext-projections-sdk-<version>.tgz` bundles both the renderer SDK and

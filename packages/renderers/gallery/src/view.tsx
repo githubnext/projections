@@ -125,13 +125,18 @@ export function GalleryView(props: Props) {
   }
   const card = (row: Row) => {
     // In the diff, a modified scenario shows the revision chosen for it, its after revision unless the person asks.
-    const side = diff ? (row.after ? (row.before && sides[row.id] === 'before' ? 'before' : 'after') : 'before') : undefined
+    const diffSide = () => {
+      if (!row.after) return 'before'
+      return row.before && sides[row.id] === 'before' ? 'before' : 'after'
+    }
+    const side = diff ? diffSide() : undefined
     // An unchanged scenario keeps one entity throughout, so its frame never reloads as the comparison plays.
-    const entity = side
-      ? row[side]!
-      : row.status === 'unchanged'
-        ? (row.after ?? row.before)!
-        : current(row, timeline.local(row.id, progress))
+    const shownEntity = () => {
+      if (side) return row[side]!
+      if (row.status === 'unchanged') return (row.after ?? row.before)!
+      return current(row, timeline.local(row.id, progress))
+    }
+    const entity = shownEntity()
     const scenario = scenarioOf(entity)
     const changed = comparing && row.status !== 'unchanged'
     return (
@@ -198,6 +203,7 @@ export function GalleryView(props: Props) {
                   }
                 : {})}
               holdsChanges={sectionRuns.some(run => run.rows.some(row => nestedComparison(scenarioOf((row.after ?? row.before)!))))}
+              flush
             >
               {keyed(sectionRuns, run => run.group ?? '').map(([key, {group, rows}]) => (
                 <section key={key} className="gl-run" aria-label={group ?? entity?.label ?? 'Scenarios'}>

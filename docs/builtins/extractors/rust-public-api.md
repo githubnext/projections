@@ -102,10 +102,15 @@ trait implementations—including auto traits (`Send`, `Sync`, `Unpin`,
 IDs use public paths (`rust:throttle::Limiter::check`,
 `rust:throttle::Limiter: Send`), so moving a definition between files without
 changing its public path produces no diff, while a type losing `Send` appears as
-a removed implementation. Blanket implementations and `#[doc(hidden)]` items are
-excluded. Each item also stores contract metadata (`#[non_exhaustive]`, private
-fields, defaults, `repr`, function qualifiers) used by the `api-compatibility`
-rules.
+a removed implementation. An implementation is listed once, under the type that
+implements it, even though rustdoc also lists it under each crate type its
+trait's arguments name: `impl From<Router> for Nested` is `Nested`'s alone. One
+for a reference, a `Box` or a `Pin` of the type, or for a foreign type, is
+listed under the crate type it names, with the implementing type in its ID
+(`rust:throttle::Limiter: From<Limiter> for String`). Blanket implementations
+(for `T`, `&T`, `Box<T>` or `Pin<T>`) and `#[doc(hidden)]` items are excluded.
+Each item also stores contract metadata (`#[non_exhaustive]`, private fields,
+defaults, `repr`, function qualifiers) used by the `api-compatibility` rules.
 
 A re-export of another crate is documented in one of two ways. Glob re-exports
 (`pub use inner::*` or `pub use inner::module::*`), such as a facade crate over
@@ -186,7 +191,8 @@ The default comparator tells you _that_ an item changed. To see whether a change
 is major, minor, or patch, use the `api-compatibility` comparator file that
 ships with Projections. Copy
 [`api-compatibility.comparator.yaml`](../../../packages/comparators/api-compatibility/api-compatibility.comparator.yaml)
-into your repository and reference it in your projection definition:
+into the projection's folder as `comparator.yaml` and reference it in your
+projection definition:
 
 ```json
 {
@@ -195,7 +201,7 @@ into your repository and reference it in your projection definition:
   "extractor": "rust-public-api",
   "renderer": "api",
   "inputs": {"toolchain": "nightly-2026-09-17"},
-  "comparator": ".github/projections/api-compatibility.comparator.yaml"
+  "comparator": ".github/projections/api/comparator.yaml"
 }
 ```
 

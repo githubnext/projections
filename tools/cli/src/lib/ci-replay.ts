@@ -89,7 +89,8 @@ export async function loadPlanner(
 /** A copy of the planner and rules at `ref`, in a temporary directory, and how to remove it. */
 export function checkoutPlanner(root: string, ref: string): {directory: string; remove: () => void} {
   const directory = mkdtempSync(join(tmpdir(), 'ci-replay-'))
-  const archive = spawnSync('git', ['archive', ref, 'tools/cli/src/lib', '.github/ci-rules.json'], {
+  // All of tools/cli/src, not only lib/: the planner's modules import beyond it (`../constants.ts`).
+  const archive = spawnSync('git', ['archive', ref, 'tools/cli/src', '.github/ci-rules.json'], {
     cwd: root,
     maxBuffer: plannerArchiveBytes,
   })

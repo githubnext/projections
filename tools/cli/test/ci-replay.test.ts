@@ -36,6 +36,16 @@ test('a replay finds what a rules change runs differently, by check, and prices 
   }
 })
 
+test('the planner archived at a ref loads, with what its modules import from outside lib/', async () => {
+  const checkout = checkoutPlanner(root, 'HEAD')
+  try {
+    const planner = await loadPlanner(root, join(checkout.directory, 'tools/cli/src/lib'), checkout.directory)
+    assert.ok(planner.rules)
+  } finally {
+    checkout.remove()
+  }
+})
+
 test('the planner at a ref replays its own history unchanged', {skip: shallow && 'a shallow clone has no history'}, async () => {
   const checkout = checkoutPlanner(root, 'HEAD')
   try {

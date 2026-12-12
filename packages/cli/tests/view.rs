@@ -48,6 +48,11 @@ impl Fixture {
 
     /// A fixture whose repository `prepare` adds to, with a service that may run repository code.
     async fn with(trust: bool, prepare: impl FnOnce(&Path)) -> Self {
+        Self::starting(trust, None, prepare).await
+    }
+
+    /// [`Fixture::with`], its viewer applying the definition from `definition_revision` (`view --definition-revision`).
+    async fn starting(trust: bool, definition_revision: Option<&str>, prepare: impl FnOnce(&Path)) -> Self {
         let root = std::env::current_dir()
             .unwrap()
             .join("target")
@@ -95,7 +100,7 @@ impl Fixture {
             ViewerOptions {
                 port: 0,
                 idle: None,
-                definition_revision: None,
+                definition_revision: definition_revision.map(str::to_owned),
                 token: None,
             },
         )
@@ -191,6 +196,46 @@ async fn the_bare_port_says_how_to_get_the_link_without_giving_it() {
 }
 
 #[tokio::test]
+async fn current_view_names_the_definition_the_viewer_applies_and_modes_in_host_order() {
+    let fixture = Fixture::starting(false, Some("HEAD"), |_| {}).await;
+    // A local edit the viewer deliberately doesn't apply.
+    fs::write(
+        fixture.repo.join(".github/projections/packages.json"),
+        r#"{"id": "packages", "title": "Edited map", "extractor": "workspace-dependencies", "renderer": "dependencies"}"#,
+    )
+    .unwrap();
+    let shown = fixture
+        .request("POST", "control/show", Some(&json!({"choice": "last-commit"})))
+        .await
+        .json()
+        .unwrap();
+    let generation = shown["state"]["generation"].clone();
+    let report = json!({"page": "p1", "generation": generation, "view": {"mode": "diff", "modes": ["animated", "swipe", "diff"], "showAs": "renderer"},
+        "summary": {"projection": {"id": "packages"}, "status": "ok"}});
+    assert_eq!(fixture.request("POST", "view/report", Some(&report)).await.status, 200);
+    let read = fixture
+        .request("POST", "control/tool/current_view", Some(&json!({})))
+        .await
+        .json()
+        .unwrap();
+    let text = read["content"][0]["text"].as_str().unwrap();
+    assert!(
+        text.contains("\nDefinition applied: HEAD's: the definition's uncommitted edits are not applied.\n"),
+        "{text}"
+    );
+    assert!(!text.contains("with any uncommitted edits"), "{text}");
+    assert!(text.contains("\nMode: Diff (of Diff, Animated, Swipe).\n"), "{text}");
+    assert!(
+        text.contains("\nShowing: Last commit (previous commit → last commit). Before "),
+        "{text}"
+    );
+    let description = &read["structuredContent"]["description"];
+    assert_eq!(description["definition"]["source"], "revision");
+    assert_eq!(description["definition"]["edits"], "edited");
+    fixture.close().await;
+}
+
+#[tokio::test]
 async fn current_view_says_what_it_saw_when_no_page_counts() {
     let fixture = Fixture::new().await;
     let url = fixture.viewer.url().to_owned();
@@ -281,13 +326,19 @@ async fn show_resolves_choices_and_pages_follow_and_report() {
     assert_eq!(state["mode"], "side-by-side");
     let generation = state["generation"].as_u64().unwrap();
 
-    // Named revisions are said by their subjects.
+    assert_eq!(state["description"]["choice"]["id"], "last-commit");
+    assert_eq!(state["description"]["text"], "Last commit · previous commit → last commit");
+
+    // Named revisions are described by the runner, each side named with its subject.
     let named = fixture
         .request("POST", "control/show", Some(&json!({"before": "HEAD~1", "after": "working-tree"})))
         .await
         .json()
         .unwrap();
-    assert_eq!(named["state"]["compared"], "“Add the package map” → your files");
+    assert_eq!(named["state"]["compared"], "Two revisions");
+    let description = &named["state"]["description"];
+    assert_eq!(description["before"]["subject"], "Add the package map");
+    assert_eq!(description["after"]["name"], "Working tree");
     assert_eq!(named["state"]["mode"], "side-by-side", "the same projection keeps its mode");
 
     // A page long-polls for the next generation; a report from a page that has caught up applies the selection.
@@ -324,7 +375,7 @@ async fn show_resolves_choices_and_pages_follow_and_report() {
 
     for (input, error) in [
         (json!({"projection": "nope"}), "no projection nope"),
-        (json!({"choice": "branch"}), "Branch changes don't apply"),
+        (json!({"choice": "branch"}), "Branch changes doesn't apply here"),
         (json!({"scenario": "nope"}), "no scenario nope"),
         (json!({"before": "no-such-ref"}), "no-such-ref"),
     ] {

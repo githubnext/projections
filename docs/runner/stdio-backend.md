@@ -181,8 +181,11 @@ service tests validate these responses against it
   `{"head": {"commit", "branch", "dirty"}, "defaultBranch", "mergeBase", "bookmarks", "tags", "branches", "suggestions", "default"}`.
   `tags` (up to 20, newest first) and `branches` (up to 30, sorted by last
   commit, with `current`) have the shape `{"name", "commit", "date"}`.
-  `defaultBranch` comes from `origin` (falling back to `main` or `master`), and
-  `mergeBase` is the merge base with it whenever `HEAD` is on another branch.
+  `defaultBranch` is `origin/HEAD`'s branch, the local branch of that name
+  when there is one, else the remote one; without `origin/HEAD`, the first of
+  `main`, `master`, `origin/main` and `origin/master`. Every surface uses this
+  one policy (trust's stricter `origin/HEAD`-only rule is separate). `mergeBase`
+  is the merge base with it whenever `HEAD` is on another branch.
   `suggestions` lists candidate pairs
   `{"before"?, "after", "label", "source", "bookmark"?, "identical", "backwards"?, "error"?}`
   in default-selection priority: bookmarks from `.projections-bookmarks.json`,
@@ -193,8 +196,31 @@ service tests validate these responses against it
   here, since that would require running the extractor). `backwards` flags pairs
   where After is older than Before (such as an ancestor commit, or a commit
   after the working tree). `default` selects the first suggestion that has
-  changes, resolves, and isn't backwards, falling back to `HEAD` (or the working
-  tree) alone.
+  changes, resolves, and isn't backwards, falling back to `HEAD` alone, or, in a
+  repository without commits, the working tree alone (`source: "now"`).
+- `GET /api/view` (repository mode) describes what a view shows, once for every
+  surface: the viewer's header, `current_view` and the other agent tools,
+  screenshots and VS Code's projection tabs render it rather than naming
+  revisions themselves. Its query names what to describe (`choice`, or `before`
+  and `after`, with `title` for a pull request's; neither for the choice a host
+  opens on), `projection`, `definitionRevision`, `scenario` and `pinned`, and
+  two inputs for what differs between hosts on purpose: `opening`, the choice a
+  host opens on (`review`, the default: what the repository suggests reviewing,
+  as `default` above; `local-edits`: Branch changes when ahead, else Uncommitted
+  changes with edits, else Current state), and `verbosity` (`full`, the default:
+  `Branch changes · main → your files · 3 commits`; `compact`: `Branch changes`).
+  It returns the choice (`id`, `name`, `detail`, `text`, `icon`, `title`,
+  `meaning`, `fact`, `automatic`), `requested` when the choice asked for doesn't
+  apply here (with its `reason`; the rest describes the opening choice), the
+  `pair`, both sides (`ref`, `kind`, `name`, `detail`, `text`, `icon`, `title`,
+  `commit`, `subject`, `date`), `base` (the default branch, its commit and the
+  merge base), `head`, `uncommitted` counts, `commits` between the sides,
+  `single`, `backwards`, `pinned`, the `definition` applied as a tagged
+  `source` (`working-tree`, `revision`, `document` or `scenario`) with the
+  projection's uncommitted `edits` (`edited` or `new`), their `editsKey` and
+  whether they are `applied`, the comparison `modes` in the order hosts offer
+  them, and `text`, the one-line label. With `choices=true` it also lists every
+  choice the repository offers, each `available` or with its `reason`.
 - `POST /api/definition` (repository mode) accepts
   `{"projectionId", "parts", "dryRun"?, "digest"?}` to update a working-tree
   definition's `extractor`, `comparator`, or `renderer` (pass `null` to remove

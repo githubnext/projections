@@ -1,0 +1,5 @@
+---
+section: fixes
+---
+
+- **The viewer's header names both sides of what it compares** (Fixes #929). "Branch changes" now reads `Branch changes` then `main → your files · 3 commits`, with the full description on hover, so a viewer says which branch it shows and what it is compared with. The CLI describes a view once (`GET /api/view`: the choice, both sides, the default branch and merge base, the commit count, the definition applied and the comparison modes in order) and the viewer's header, `current_view` and the agent's view notes render that description. `current_view` now names the definition the viewer applies (`HEAD's: the definition's uncommitted edits are not applied` for `view --definition-revision HEAD`) instead of always claiming the working tree's, lists comparison modes in the toolbar's order (Diff first) and says `one revision` and `as a table` as VS Code does. A repository without commits opens on Current state rather than an Uncommitted changes it can't show, and the default branch is chosen by one policy everywhere: `origin/HEAD`'s local branch, else the remote one, else `main`, `master`, `origin/main` or `origin/master`.

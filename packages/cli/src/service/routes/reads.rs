@@ -50,6 +50,14 @@ pub(super) async fn route(state: &Arc<ServiceState>, path: &str, query: Option<&
             let pairs = blocking_runner(state, move |runner| crate::history::pairs(&runner, projection.as_deref())).await?;
             json_response(StatusCode::OK, pairs)
         }
+        "/api/view" => {
+            if state.document.is_some() {
+                return Err(HttpError::new(StatusCode::FORBIDDEN, "Offline review has no repository history"));
+            }
+            let request = view_request(query)?;
+            let description = blocking_runner(state, move |runner| crate::history::describe::describe(&runner, &request)).await?;
+            json_response(StatusCode::OK, description)
+        }
         "/api/scenarios" => {
             if state.document.is_some() {
                 return Err(HttpError::new(
@@ -76,6 +84,35 @@ pub(super) async fn route(state: &Arc<ServiceState>, path: &str, query: Option<&
         _ => return Ok(None),
     };
     Ok(Some(response))
+}
+
+/// `/api/view`'s query: what to describe, and how.
+fn view_request(query: Option<&str>) -> Result<crate::history::describe::Request, HttpError> {
+    use crate::history::describe::{Opening, Request, Verbosity};
+    let value = |name: &str| query_value(query, name);
+    let flag = |name: &str| -> Result<bool, HttpError> { Ok(value(name)?.is_some_and(|value| value == "true" || value.is_empty())) };
+    let invalid = |message: &str| HttpError::new(StatusCode::BAD_REQUEST, message.to_owned());
+    let opening = match value("opening")? {
+        Some(opening) => Opening::parse(&opening).ok_or_else(|| invalid("opening must be review or local-edits"))?,
+        None => Opening::default(),
+    };
+    let verbosity = match value("verbosity")? {
+        Some(verbosity) => Verbosity::parse(&verbosity).ok_or_else(|| invalid("verbosity must be compact or full"))?,
+        None => Verbosity::default(),
+    };
+    Ok(Request {
+        choice: value("choice")?,
+        before: value("before")?,
+        after: value("after")?,
+        title: value("title")?,
+        projection: value("projection")?,
+        opening,
+        verbosity,
+        definition_revision: value("definitionRevision")?,
+        scenario: value("scenario")?,
+        pinned: flag("pinned")?,
+        choices: flag("choices")?,
+    })
 }
 
 /// `/api/changes`: waits for the working tree to change after generation `since`.

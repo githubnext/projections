@@ -1,0 +1,264 @@
+use std::path::Path;
+
+use serde_json::Value;
+
+use super::{Opening, Request, Verbosity, describe};
+use crate::runtime::Runner;
+
+/// Runs Git in `directory`, as the runner does.
+fn git(directory: &Path, args: &[&str]) -> String {
+    let runner = Runner::new(directory.into(), false);
+    String::from_utf8(runner.git(directory, args, None, 16 * 1024 * 1024).unwrap())
+        .unwrap()
+        .trim()
+        .to_owned()
+}
+
+fn commit(directory: &Path, message: &str) {
+    git(directory, &["add", "--all"]);
+    git(
+        directory,
+        &[
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.com",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "--quiet",
+            "--allow-empty",
+            "--message",
+            message,
+        ],
+    );
+}
+
+/// A repository on `main` without commits.
+fn repository() -> tempfile::TempDir {
+    let directory = tempfile::tempdir().unwrap();
+    git(directory.path(), &["init", "--quiet", "--template=", "--initial-branch=main"]);
+    directory
+}
+
+fn write(directory: &Path, path: &str, text: &str) {
+    let path = directory.join(path);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+
+fn described(directory: &Path, request: &Request) -> Value {
+    describe(&Runner::new(directory.into(), false), request).unwrap()
+}
+
+#[test]
+fn a_repository_without_commits_opens_on_your_files_alone() {
+    let directory = repository();
+    write(directory.path(), "a.txt", "a\n");
+    for opening in [Opening::Review, Opening::LocalEdits] {
+        let view = described(
+            directory.path(),
+            &Request {
+                opening,
+                ..Request::default()
+            },
+        );
+        assert_eq!(view["choice"]["id"], "now", "{opening:?}");
+        assert_eq!(view["text"], "Current state · your files as they are now");
+        assert_eq!(view["single"], true);
+        assert_eq!(view["after"]["detail"], "1 untracked");
+    }
+    // Uncommitted changes can't be replayed without a commit, so it is never the suggestion; asked for, it says why.
+    let asked = described(
+        directory.path(),
+        &Request {
+            choice: Some("uncommitted".into()),
+            ..Request::default()
+        },
+    );
+    assert_eq!(asked["requested"]["reason"], "no commits yet");
+    assert_eq!(asked["choice"]["id"], "now");
+}
+
+#[test]
+fn branch_changes_name_both_sides_and_count_the_commits() {
+    let directory = repository();
+    let root = directory.path();
+    write(root, "a.txt", "a\n");
+    commit(root, "Start");
+    git(root, &["checkout", "--quiet", "-b", "feature"]);
+    write(root, "a.txt", "b\n");
+    commit(root, "Change a");
+    write(root, "b.txt", "new\n");
+    for opening in [Opening::Review, Opening::LocalEdits] {
+        let view = described(
+            root,
+            &Request {
+                opening,
+                ..Request::default()
+            },
+        );
+        assert_eq!(view["choice"]["id"], "branch", "{opening:?}");
+        assert_eq!(view["text"], "Branch changes · main → your files · 1 commit + 1 uncommitted");
+        assert_eq!(view["base"]["ref"], "main");
+        assert_eq!(view["base"]["mergeBase"], view["base"]["commit"]);
+        assert_eq!(view["pair"]["before"], view["base"]["mergeBase"]);
+        assert_eq!(view["before"]["kind"], "branch");
+        assert_eq!(view["before"]["name"], "main");
+        assert_eq!(view["before"]["detail"].as_str().unwrap().split(" · ").next(), Some("\"Start\""));
+        assert_eq!(view["after"]["name"], "Working tree");
+        assert_eq!(view["commits"], 1);
+        assert_eq!(view["backwards"], false);
+    }
+    let compact = described(
+        root,
+        &Request {
+            verbosity: Verbosity::Compact,
+            ..Request::default()
+        },
+    );
+    assert_eq!(compact["text"], "Branch changes");
+    // A pair the repository names is that choice; the other way round it runs backwards.
+    let identified = described(
+        root,
+        &Request {
+            before: Some("HEAD".into()),
+            after: Some("working-tree".into()),
+            ..Request::default()
+        },
+    );
+    assert_eq!(identified["choice"]["id"], "uncommitted");
+    let backwards = described(
+        root,
+        &Request {
+            before: Some("HEAD".into()),
+            after: Some("main".into()),
+            ..Request::default()
+        },
+    );
+    assert_eq!(
+        (backwards["choice"]["id"].as_str(), backwards["backwards"].as_bool()),
+        (Some("custom"), Some(true))
+    );
+}
+
+#[test]
+fn hosts_choose_what_a_clean_default_branch_opens_on() {
+    let directory = repository();
+    let root = directory.path();
+    write(root, "a.txt", "a\n");
+    commit(root, "Start");
+    write(root, "a.txt", "b\n");
+    commit(root, "Change a");
+    let review = described(
+        root,
+        &Request {
+            choices: true,
+            ..Request::default()
+        },
+    );
+    assert_eq!(review["choice"]["id"], "last-commit");
+    assert_eq!(
+        (review["pair"]["before"].as_str(), review["pair"]["after"].as_str()),
+        (Some("HEAD~1"), Some("HEAD"))
+    );
+    let local = described(
+        root,
+        &Request {
+            opening: Opening::LocalEdits,
+            ..Request::default()
+        },
+    );
+    assert_eq!(local["choice"]["id"], "now");
+    let listed: Vec<(&str, bool)> = review["choices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|choice| (choice["id"].as_str().unwrap(), choice["available"].as_bool().unwrap()))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            ("now", true),
+            ("uncommitted", true),
+            ("branch", false),
+            ("last-commit", true),
+            ("release", false)
+        ]
+    );
+    assert_eq!(review["choices"][2]["reason"], "you're on main");
+}
+
+#[test]
+fn the_default_branch_prefers_the_local_branch_origin_head_names() {
+    let directory = repository();
+    let root = directory.path();
+    commit(root, "Start");
+    let start = git(root, &["rev-parse", "HEAD"]);
+    git(root, &["branch", "-m", "trunk"]);
+    git(root, &["update-ref", "refs/remotes/origin/trunk", &start]);
+    let runner = Runner::new(root.into(), false);
+    // No origin/HEAD, no main or master: nothing to compare with.
+    assert_eq!(crate::history::default_branch(&runner, root), None);
+    git(root, &["update-ref", "refs/remotes/origin/main", &start]);
+    assert_eq!(crate::history::default_branch(&runner, root).as_deref(), Some("origin/main"));
+    git(root, &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk"]);
+    assert_eq!(crate::history::default_branch(&runner, root).as_deref(), Some("trunk"));
+    git(root, &["branch", "-m", "other"]);
+    assert_eq!(crate::history::default_branch(&runner, root).as_deref(), Some("origin/trunk"));
+}
+
+#[test]
+fn the_definition_applied_is_a_tagged_source_with_its_edits() {
+    let directory = repository();
+    let root = directory.path();
+    let definition = r#"{"id": "map", "extractor": "workspace-dependencies", "renderer": "dependencies"}"#;
+    write(root, ".projections/map/projection.json", definition);
+    commit(root, "Add map");
+    let request = |revision: Option<&str>| Request {
+        projection: Some("map".into()),
+        definition_revision: revision.map(str::to_owned),
+        ..Request::default()
+    };
+    let clean = described(root, &request(None));
+    assert_eq!(clean["definition"]["source"], "working-tree");
+    assert!(clean["definition"]["edits"].is_null());
+    write(
+        root,
+        ".projections/map/projection.json",
+        &definition.replace("map\"", "map\", \"title\": \"Map\""),
+    );
+    let committed = described(root, &request(Some("HEAD")));
+    assert_eq!(committed["definition"]["source"], "revision");
+    assert_eq!(committed["definition"]["edits"], "edited");
+    assert_eq!(committed["definition"]["applied"], false);
+    assert_eq!(
+        committed["definition"]["text"],
+        "HEAD's: the definition's uncommitted edits are not applied"
+    );
+    let edited = described(root, &request(None));
+    assert_eq!(edited["definition"]["applied"], true);
+    assert!(edited["definition"]["editsKey"].is_string());
+    let scenario = described(
+        root,
+        &Request {
+            scenario: Some("empty".into()),
+            ..request(Some("HEAD"))
+        },
+    );
+    assert_eq!(scenario["definition"]["source"], "scenario");
+}
+
+#[test]
+fn modes_are_listed_in_the_order_hosts_offer_them() {
+    let directory = repository();
+    commit(directory.path(), "Start");
+    let view = described(directory.path(), &Request::default());
+    let modes: Vec<&str> = view["modes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|mode| mode["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(modes, ["diff", "side-by-side", "animated", "swipe"]);
+}

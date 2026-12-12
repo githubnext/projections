@@ -16,6 +16,7 @@
 pub mod address;
 pub mod client;
 pub mod documents;
+pub mod modes;
 mod named;
 mod pages;
 pub mod registry;

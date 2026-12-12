@@ -34,9 +34,12 @@ pub(super) async fn current(shared: &Shared, view_of: &NamedView, why: bool) -> 
         );
     };
     let document = view_of.document();
+    let description = &state["description"];
+    // The definition the view applies, as the description says: its metadata is that revision's.
+    let revision = description["definition"]["revision"].as_str().unwrap_or("working-tree");
     let definition = match &document {
         Some(opened) => crate::document_renderer::definition(&opened.document).clone(),
-        None => definition(shared, projection).await,
+        None => definition(shared, projection, revision).await,
     };
     let title = state["title"].as_str().unwrap_or(projection);
     let pages = control["pages"].as_u64().unwrap_or(0);
@@ -70,25 +73,16 @@ pub(super) async fn current(shared: &Shared, view_of: &NamedView, why: bool) -> 
     }
     let compared = state["compared"].as_str().unwrap_or_default();
     let (before, after) = (state["before"].as_str(), state["after"].as_str().unwrap_or("working-tree"));
-    let runner = shared.service.runner();
-    let root = shared.service.repository().to_path_buf();
-    // A document's revisions are its own commits, which the repository here may not have.
-    let saved = document.is_some();
-    let commit = |reference: &str| {
-        (reference != "working-tree")
-            .then(|| {
-                if saved {
-                    Some(reference.to_owned())
-                } else {
-                    runner.resolve(&root, reference).ok()
-                }
-            })
-            .flatten()
-    };
-    revisions(&mut lines, state, compared, (before, after), &commit);
+    let commit = |side: &Value| side["commit"].as_str().map(str::to_owned);
+    lines.extend(crate::history::describe::showing_lines(description, state["scenario"].as_str()));
     let current_page = !page.is_null() && summary["projection"]["id"] == projection;
     if current_page {
-        page::describe(&mut lines, view, summary);
+        page::describe(
+            &mut lines,
+            view,
+            summary,
+            description["definition"]["text"].as_str().unwrap_or("the working tree's"),
+        );
     } else {
         lines.push(
             "No page shows it yet, so its mode, selection and counts aren't known: open the URL for the person, or screenshot renders it."
@@ -135,8 +129,9 @@ pub(super) async fn current(shared: &Shared, view_of: &NamedView, why: bool) -> 
             "title": title,
             "choice": state["choice"],
             "compared": compared,
-            "before": before.map(|before| json!({"ref": before, "commit": commit(before)})),
-            "after": json!({"ref": after, "commit": commit(after)}),
+            "before": before.map(|before| json!({"ref": before, "commit": commit(&description["before"])})),
+            "after": json!({"ref": after, "commit": commit(&description["after"])}),
+            "description": description,
             "scenario": state["scenario"],
             "mode": if current_page { view["mode"].clone() } else { state["mode"].clone() },
             "selection": if current_page { view["selection"].clone() } else { Value::Null },
@@ -245,33 +240,6 @@ fn definition_file(root: &std::path::Path, projection: &str) -> Option<String> {
                 (value["id"] == projection).then_some(relative)
             })
     })
-}
-
-/// What is shown: a renderer scenario, a pair of revisions, or one revision.
-fn revisions(
-    lines: &mut Vec<String>,
-    state: &Value,
-    compared: &str,
-    (before, after): (Option<&str>, &str),
-    commit: &dyn Fn(&str) -> Option<String>,
-) {
-    let side = |reference: &str| match commit(reference) {
-        Some(commit) if commit.starts_with(reference) || reference.len() >= 40 => commit[..8].to_owned(),
-        Some(commit) => format!("{reference} ({})", &commit[..8]),
-        None => reference.to_owned(),
-    };
-    if let Some(scenario) = state["scenario"].as_str() {
-        lines.push(format!("Showing: the renderer scenario {scenario}, not revisions."));
-    } else if let Some(before) = before {
-        lines.push(format!("Showing: {compared}. Before {} → After {}.", side(before), side(after)));
-        lines.push(format!(
-            "Revisions: before {}, after {}.",
-            commit(before).unwrap_or_else(|| before.to_owned()),
-            commit(after).unwrap_or_else(|| after.to_owned())
-        ));
-    } else {
-        lines.push(format!("Showing: {compared}. One revision, {}: nothing is compared.", side(after)));
-    }
 }
 
 /// What the page tells its reader about a failed build ([`BuildState::shown_to_reader`]).

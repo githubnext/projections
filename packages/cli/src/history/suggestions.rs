@@ -32,9 +32,10 @@ fn tree(runner: &Runner, root: &Path, reference: &str, dirty: bool) -> Option<St
         .map(|tree| tree.trim().to_owned())
 }
 
-/// Whether a pair runs backwards: After is an ancestor of Before (it is older in Before's history), or Before is the
-/// working tree and After a commit. Sides on diverged branches are neither.
-fn backwards(runner: &Runner, root: &Path, before: &str, after: &str) -> bool {
+/// Whether a pair runs backwards (After older than Before), the one rule every surface uses: the working tree is the
+/// newest; between commits, by history when one is in the other's (After an ancestor of Before), else, for commits on
+/// diverged branches, by committer date. Dates alone mislead when commits were made out of order.
+pub(crate) fn direction(runner: &Runner, root: &Path, before: &str, after: &str) -> bool {
     if before.is_empty() || before == after || after == WORKING_TREE {
         return false;
     }
@@ -44,10 +45,27 @@ fn backwards(runner: &Runner, root: &Path, before: &str, after: &str) -> bool {
     let (Ok(before), Ok(after)) = (runner.resolve(root, before), runner.resolve(root, after)) else {
         return false;
     };
-    before != after
-        && runner
-            .git_text(root, &["merge-base", "--is-ancestor", "--end-of-options", &after, &before])
+    if before == after {
+        return false;
+    }
+    let ancestor = |ancestor: &str, descendant: &str| {
+        runner
+            .git_text(root, &["merge-base", "--is-ancestor", "--end-of-options", ancestor, descendant])
             .is_ok()
+    };
+    if ancestor(&after, &before) {
+        return true;
+    }
+    if ancestor(&before, &after) {
+        return false;
+    }
+    let date = |commit: &str| {
+        runner
+            .git_text(root, &["log", "-1", "--format=%ct", "--end-of-options", commit, "--"])
+            .ok()
+            .and_then(|text| text.trim().parse::<i64>().ok())
+    };
+    matches!((date(&before), date(&after)), (Some(from), Some(to)) if to < from)
 }
 
 /// The candidates worth offering, each marked `identical`, `backwards` or
@@ -67,7 +85,7 @@ pub(super) fn suggestions(runner: &Runner, root: &Path, dirty: bool, candidates:
         }
         let identical = matches!(&trees, (Some(a), Some(b)) if a == b);
         candidate["identical"] = json!(identical);
-        if backwards(runner, root, &before, &after) {
+        if direction(runner, root, &before, &after) {
             candidate["backwards"] = json!(true);
         }
         // Bookmarks are always listed; other identical candidates aren't worth offering.
@@ -96,7 +114,8 @@ pub(super) fn default_pair(suggestions: &[Value], head: bool) -> Value {
             if head {
                 json!({"after": "HEAD", "label": "HEAD", "source": "head"})
             } else {
-                json!({"after": WORKING_TREE, "label": "Working tree", "source": "working-tree"})
+                // Without commits there is nothing to compare with: your files alone, never "uncommitted changes".
+                json!({"after": WORKING_TREE, "label": "Current state", "source": "now"})
             }
         })
 }

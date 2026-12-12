@@ -5,11 +5,44 @@ use crate::runtime::Runner;
 use serde_json::{Value, json};
 use std::path::Path;
 
+/// The most `git status` output read, in bytes.
+pub(crate) const STATUS_LIMIT: usize = 16 * 1024 * 1024;
+
+/// One `git status --porcelain=v1 -z` entry: its two-letter code and repository-relative path.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct StatusEntry {
+    pub code: String,
+    pub path: String,
+}
+
+/// Parses `git status --porcelain=v1 -z` output; a rename's or copy's original path is skipped.
+pub(crate) fn status_entries(text: &str) -> Vec<StatusEntry> {
+    let mut entries = Vec::new();
+    let mut fields = text.split('\0');
+    while let Some(field) = fields.next() {
+        if field.len() < 4 {
+            continue;
+        }
+        let code = field[..2].to_owned();
+        if code.starts_with(['R', 'C']) {
+            fields.next();
+        }
+        entries.push(StatusEntry {
+            code,
+            path: field[3..].to_owned(),
+        });
+    }
+    entries
+}
+
 /// Where the checkout stands: its `HEAD`, whether the working tree has
 /// changes, its branch, and the default branch it diverged from.
-pub(super) struct State {
+pub(crate) struct State {
     pub head: Option<String>,
     pub dirty: bool,
+    /// The working tree's uncommitted files: changed (tracked) and untracked.
+    pub changed: u64,
+    pub untracked: u64,
     pub branch: Option<String>,
     pub default_branch: Option<String>,
     pub merge_base: Option<String>,
@@ -18,15 +51,18 @@ pub(super) struct State {
 impl State {
     pub fn read(runner: &Runner, root: &Path) -> Self {
         let head = runner.resolve(root, "HEAD").ok();
-        let dirty = runner
+        let entries = runner
             .git(
                 root,
                 &["status", "--porcelain=v1", "-z", "--untracked-files=all"],
                 None,
-                16 * 1024 * 1024,
+                STATUS_LIMIT,
             )
-            .map(|status| !status.is_empty())
-            .unwrap_or(false);
+            .map(|status| status_entries(&String::from_utf8_lossy(&status)))
+            .unwrap_or_default();
+        let untracked = entries.iter().filter(|entry| entry.code == "??").count() as u64;
+        let changed = entries.len() as u64 - untracked;
+        let dirty = !entries.is_empty();
         let branch = runner
             .git_text(root, &["symbolic-ref", "--quiet", "--short", "HEAD"])
             .ok()
@@ -42,6 +78,8 @@ impl State {
         Self {
             head,
             dirty,
+            changed,
+            untracked,
             branch,
             default_branch,
             merge_base,

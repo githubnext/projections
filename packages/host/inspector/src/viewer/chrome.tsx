@@ -169,32 +169,31 @@ function Pill({className, title, children, ...rest}: {className: string; title: 
   )
 }
 
-/** What is compared, at the header's end: two named revisions as pills, short and in full on hover, or the choice in words. */
+/**
+ * What is compared, at the header's end, as the runner describes it (`GET /api/view`): the choice as a pill and both
+ * sides named after it, `Branch changes` then `main → your files · 3 commits`, cut short and whole on hover.
+ */
 function Compared({state}: {state: ViewerState}) {
-  const sides = state.sides
-  if (!sides) {
+  const choice = state.description?.choice
+  if (!choice) {
     return state.compared ? (
       <Pill className="pi-viewer-compared pj:max-w-[55%] pj:shrink-0" title={state.compared}>
         {state.compared}
       </Pill>
     ) : null
   }
-  const pill = (name: string, side: 'before' | 'after') => (
-    <Pill className="pi-viewer-revision pj:max-w-[32ch]" title={name} data-side={side}>
-      {name}
-    </Pill>
-  )
   return (
-    <span className="pi-viewer-compared pj:flex pj:max-w-[55%] pj:shrink-0 pj:items-center pj:gap-1.5" aria-label={state.compared}>
-      {sides.before !== undefined && sides.before !== null && (
-        <>
-          {pill(sides.before, 'before')}
-          <span aria-hidden="true" className="pi-viewer-text pj:shrink-0 pj:text-xs pj:text-muted-foreground">
-            →
-          </span>
-        </>
+    <span
+      className="pi-viewer-compared pj:flex pj:min-w-0 pj:max-w-[55%] pj:items-center pj:gap-1.5"
+      aria-label={choice.text}
+      title={choice.title}
+    >
+      <Pill className="pi-viewer-choice pj:shrink-0" title={choice.title}>
+        {choice.name}
+      </Pill>
+      {choice.detail && (
+        <span className="pi-viewer-detail pi-viewer-text pj:min-w-0 pj:truncate pj:text-xs pj:text-muted-foreground">{choice.detail}</span>
       )}
-      {pill(sides.after, 'after')}
     </span>
   )
 }

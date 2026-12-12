@@ -19,7 +19,9 @@ export async function runPullRequest(request, run, number) {
   const listed = run?.pull_requests?.length
     ? run.pull_requests
     : (
-        await request(`/pulls?state=open&per_page=100&head=${encodeURIComponent(`${repository?.owner?.login}:${run?.head_branch}`)}`)
+        await request(
+          `/pulls?state=open&per_page=100&head=${encodeURIComponent(`${String(repository?.full_name).split('/')[0]}:${run?.head_branch}`)}`,
+        )
       ).filter(pull => pull.head?.repo?.full_name === repository?.full_name)
   const numbers = [...new Set(listed.map(pull => pull.number))]
   if (numbers.length !== 1) return {problem: `run ${run?.id} is associated with ${numbers.length} pull requests, not one`}

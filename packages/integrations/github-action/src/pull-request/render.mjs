@@ -71,6 +71,15 @@ function documentFile(side, entry) {
   return file
 }
 
+/** A saved document's title, or undefined when the document isn't JSON: the CLI then reports it in its turn. */
+function savedTitle(file) {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8')).projection?.title
+  } catch {
+    return undefined
+  }
+}
+
 /** The CLI's own error line, without its prefix. */
 function failure(result) {
   const lines = (result.stderr || `exit status ${result.status}`).trim().split(/\r?\n/u)
@@ -151,7 +160,7 @@ for (const id of ids) {
   const projection = {id, status: decision.status, notable: Boolean(decision.notable)}
   const headDocument = head?.status === 'extracted' ? documentFile('head', head) : undefined
   const titled = headDocument ?? (base?.status === 'extracted' ? documentFile('base', base) : undefined)
-  const title = titled ? JSON.parse(readFileSync(titled, 'utf8')).projection?.title : (head ?? base)?.title
+  const title = (titled && savedTitle(titled)) ?? (head ?? base)?.title
   if (typeof title === 'string' && title) projection.title = title.slice(0, 200)
   if (decision.status === 'failed') projection.message = String(head.diagnostics?.[0]?.message ?? '').slice(0, 500)
   let drawing = decision.draw === 'head' ? headDocument : undefined

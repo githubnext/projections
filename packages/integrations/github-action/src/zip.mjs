@@ -9,6 +9,9 @@ import {inflateRawSync} from 'node:zlib'
 const endOfDirectory = 0x06054b50
 const directoryEntry = 0x02014b50
 const localHeader = 0x04034b50
+/** The fixed parts of a central directory entry and of a local file header. */
+const directoryEntryBytes = 46
+const localHeaderBytes = 30
 /** Where an end-of-central-directory record may start: its fixed part, then a comment of at most 65,535 bytes. */
 const endRecordBytes = 22
 const maxCommentBytes = 0xffff
@@ -39,6 +42,10 @@ export function entryPath(name) {
  * @returns {[string, Buffer][]}
  */
 export function unzip(archive, limit) {
+  // Every field read lies inside the archive, or it is refused as damaged rather than read past its end.
+  const within = (at, length, what) => {
+    if (!Number.isSafeInteger(at) || at < 0 || at + length > archive.length) throw new Error(`The archive has a damaged ${what}`)
+  }
   let end = -1
   for (let offset = archive.length - endRecordBytes; offset >= Math.max(0, archive.length - endRecordBytes - maxCommentBytes); offset--) {
     if (archive.readUInt32LE(offset) === endOfDirectory) {
@@ -47,6 +54,7 @@ export function unzip(archive, limit) {
     }
   }
   if (end < 0) throw new Error('Not a ZIP archive')
+  within(end, endRecordBytes, 'end record')
   const count = archive.readUInt16LE(end + 10)
   let offset = archive.readUInt32LE(end + 16)
   if (count > maxEntries) throw new Error(`The archive has ${count} entries; at most ${maxEntries} are read`)
@@ -54,6 +62,7 @@ export function unzip(archive, limit) {
   const names = new Set()
   let total = 0
   for (let index = 0; index < count; index++) {
+    within(offset, directoryEntryBytes, 'central directory')
     if (archive.readUInt32LE(offset) !== directoryEntry) throw new Error('The archive has a damaged central directory')
     const flags = archive.readUInt16LE(offset + 8)
     const method = archive.readUInt16LE(offset + 10)
@@ -63,6 +72,7 @@ export function unzip(archive, limit) {
     const extraLength = archive.readUInt16LE(offset + 30)
     const commentLength = archive.readUInt16LE(offset + 32)
     const local = archive.readUInt32LE(offset + 42)
+    within(offset + directoryEntryBytes, nameLength + extraLength + commentLength, 'central directory')
     const name = archive.subarray(offset + 46, offset + 46 + nameLength).toString('utf8')
     offset += 46 + nameLength + extraLength + commentLength
     const relative = entryPath(name)
@@ -73,8 +83,10 @@ export function unzip(archive, limit) {
     names.add(relative)
     total += size
     if (total > limit) throw new Error(`The archive's files exceed ${limit} bytes`)
+    within(local, localHeaderBytes, `entry ${name}`)
     if (archive.readUInt32LE(local) !== localHeader) throw new Error(`The archive's entry ${name} is damaged`)
     const start = local + 30 + archive.readUInt16LE(local + 26) + archive.readUInt16LE(local + 28)
+    within(start, compressed, `entry ${name}`)
     const data = archive.subarray(start, start + compressed)
     let bytes
     if (method === stored) bytes = Buffer.from(data)

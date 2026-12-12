@@ -25,6 +25,7 @@ import {
   projectionPlan,
 } from '../src/pull-request/lib.mjs'
 import {checkIndex, comparisonComment, comparisonMarker} from '../src/pull-request/comment.mjs'
+import {runPullRequest} from '../src/run-pull-request.mjs'
 import {fakeGitHub, zip} from './fake-pull-request-api.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -155,6 +156,43 @@ test("an artifact's values can't add a workflow command to the log or Markdown t
   assert.equal(shown('a\u2028b'), '"ab"')
   assert.equal(shown(undefined), 'undefined')
   assert.match(annotation('notice', 't', '100%\n::x'), /^::notice title=t::100%25 ::x$/u)
+})
+
+test('a run from a fork is bound to the one open pull request from its head branch; anything ambiguous is refused', async () => {
+  const run = {id: 9, head_branch: 'feature', head_repository: {full_name: 'fork/delivery'}, pull_requests: []}
+  const pull = (number, repo = 'fork/delivery') => ({number, head: {sha: sha('b'), repo: {full_name: repo}}})
+  const api = listed => {
+    const routes = []
+    const request = async route => {
+      routes.push(route)
+      if (route.startsWith('/pulls?')) return listed
+      return listed.find(value => `/pulls/${value.number}` === route) ?? pull(Number(route.split('/').at(-1)))
+    }
+    return {routes, request}
+  }
+  const one = api([pull(7), pull(8, 'other/delivery')])
+  assert.deepEqual((await runPullRequest(one.request, run, 7)).pull, pull(7))
+  // The owner comes from the head repository's full name.
+  assert.match(one.routes[0], /head=fork%3Afeature/u)
+  assert.match((await runPullRequest(api([pull(7)]).request, run, 8)).problem, /pull request #8 isn't the one run 9 ran for/u)
+  assert.match((await runPullRequest(api([pull(7), pull(8)]).request, run, 7)).problem, /associated with 2 pull requests, not one/u)
+  assert.match((await runPullRequest(api([]).request, run, 7)).problem, /associated with 0 pull requests/u)
+  // From its own repository, the run's list says which, and a head from elsewhere is refused.
+  const own = {...run, pull_requests: [{number: 7}]}
+  assert.match((await runPullRequest(api([pull(7, 'someone/else')]).request, own, 7)).problem, /head isn't the repository run 9 ran for/u)
+})
+
+test('a damaged archive is refused, never read past its end', () => {
+  const archive = zip([['projections.artifact.json', Buffer.from('{}')]])
+  // The central directory's offset, in the end record, points past the archive.
+  const bad = Buffer.from(archive)
+  bad.writeUInt32LE(archive.length + 100, archive.length - 6)
+  assert.throws(() => unzip(bad, 1000), /damaged central directory/u)
+  // An entry's local header offset points past the archive.
+  const local = Buffer.from(archive)
+  const directory = local.readUInt32LE(local.length - 6)
+  local.writeUInt32LE(archive.length + 100, directory + 42)
+  assert.throws(() => unzip(local, 1000), /damaged entry/u)
 })
 
 test('each projection is compared, drawn at the head or only reported, by what both sides hold', () => {
@@ -307,7 +345,18 @@ function script(name, env) {
   writeFileSync(outputs, '')
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [fileURLToPath(new URL(`../src/${name}`, import.meta.url))], {
-      env: {PATH: process.env.PATH, HOME: process.env.HOME, GITHUB_OUTPUT: outputs, ...env},
+      env: {
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
+        // What a Windows process needs to start, and where the CLI finds Chrome or Edge there, as the Action has them.
+        ...Object.fromEntries(
+          ['SystemRoot', 'ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA', 'TEMP', 'TMP'].flatMap(variable =>
+            process.env[variable] ? [[variable, process.env[variable]]] : [],
+          ),
+        ),
+        GITHUB_OUTPUT: outputs,
+        ...env,
+      },
     })
     let stdout = ''
     let stderr = ''

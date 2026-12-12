@@ -11,6 +11,7 @@ import {Field, Fields} from '../src/react/fields.js'
 import {CardGrid, ContentView, EntityCard, Group} from '../src/react/layout-components.js'
 import {Comparing} from '../src/react/shell/frame.js'
 import {ChangeArrow, Replacement, wrappedReplacementAttribute} from '../src/react/replacement.js'
+import {wordBreaks} from '../../testing/src/measure/text-breaks.js'
 import '../react.css'
 
 /** How a replacement is drawn, measured on the page: where its values and its arrow's parts are. */
@@ -44,7 +45,7 @@ declare global {
   var replacementBoxes: () => ReplacementBoxes[]
   var showArrows: () => void
   var showStandalone: () => void
-  var standaloneBoxes: () => {textWrapped: boolean; textArrow: boolean; pillGap: number; overflow: number}
+  var standaloneBoxes: () => {textWrapped: boolean; textArrow: boolean; pillGap: number; overflow: number; breaks: unknown[]}
   var arrowBoxes: () => ArrowBoxes[]
 }
 
@@ -181,16 +182,26 @@ globalThis.replacementBoxes = () =>
 const pill = (text: string, change: 'removed' | 'added') =>
   h(change === 'removed' ? 'del' : 'ins', {className: 'pk-change-pill', 'data-change': change}, h('span', {className: 'pk-label'}, text))
 
-/** `ChangeArrow` on its own, as a renderer composes it: across between two pills on a row, and down before a pill. */
+/**
+ * `ChangeArrow` on its own, as a renderer composes it, held in a box with the pill it points at: across, after an old
+ * pill taller than the new one (its value on two lines), and down before a pill.
+ */
 globalThis.showArrows = () => {
   const row = (children: ReturnType<typeof h>[]) =>
     h('div', {style: {display: 'flex', alignItems: 'baseline', gap: 'var(--projections-space-1)'}}, ...children)
+  const held = (children: ReturnType<typeof h>[]) =>
+    h('span', {style: {display: 'inline-flex', alignItems: 'baseline', gap: 'var(--projections-space-1)'}}, ...children)
+  const tall = h(
+    'del',
+    {className: 'pk-change-pill', 'data-change': 'removed', style: {width: 120}},
+    h('span', {className: 'pk-label'}, changes.rename.before),
+  )
   flushSync(() => {
     root.render(
       h(
         'div',
         {className: 'pk', style: {padding: 16, display: 'grid', gap: 'var(--projections-space-1)', justifyItems: 'start'}},
-        row([pill(changes.version.before, 'removed'), h(ChangeArrow, {layout: 'across'}), pill(changes.version.after, 'added')]),
+        row([tall, held([h(ChangeArrow, {layout: 'across'}), pill(changes.version.after, 'added')])]),
         row([h(ChangeArrow, {layout: 'down'}), pill(changes.rename.after, 'added')]),
       ),
     )
@@ -224,6 +235,12 @@ globalThis.showStandalone = () => {
         'div',
         {className: 'pk', style: {padding: 16, display: 'grid', gap: 'var(--projections-space-3)', justifyItems: 'start'}},
         h('div', {id: 'bare', style: {width: 120}}, h(Replacement, {text: true, was: changes.rename.before, now: changes.rename.after})),
+        // Bare text sides inside an identifier that wraps: each side is read apart.
+        h(
+          'div',
+          {id: 'identified'},
+          h('div', {style: {width: 56}, 'data-projections-identifier': ''}, h(Replacement, {text: true, was: 'alpha', now: 'omega'})),
+        ),
         h('div', {id: 'pills'}, h(Replacement, {was: pill(changes.version.before, 'removed'), now: pill(changes.version.after, 'added')})),
         h(
           'div',
@@ -243,9 +260,11 @@ globalThis.standaloneBoxes = () => {
   const old = pills?.querySelector('del')?.getBoundingClientRect()
   const marks = [...(long?.querySelectorAll('del, ins') ?? [])].map(mark => mark.getBoundingClientRect().right)
   return {
-    textWrapped: bare?.hasAttribute(wrappedReplacementAttribute) ?? false,
+    textWrapped:
+      (bare?.hasAttribute(wrappedReplacementAttribute) ?? false) && document.querySelector('#identified [data-pk-wrapped]') !== null,
     textArrow: getComputedStyle(bare?.querySelector('.pk-change-arrow-stem') ?? document.body).display !== 'none',
     pillGap: (glyph?.left ?? 0) - (old?.right ?? 0),
     overflow: Math.max(...marks) - (long?.getBoundingClientRect().right ?? 0),
+    breaks: wordBreaks(document.querySelector('#identified') ?? document.body),
   }
 }

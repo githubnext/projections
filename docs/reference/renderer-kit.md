@@ -5843,8 +5843,9 @@ ChangeArrow({ layout, className }: { className?: string; layout?: ChangeArrowLay
 ```
 
 The arrow of a change, from an old value to its new one: the kit's own glyph, one arrowhead for every layout. Put it
-in a flex row beside the value it points at (a pill, or a mark in text), as `Replacement` does: it stretches to that
-value's box and centres its shaft on it, on a whole pixel. Pointing `down` (↳), its stem rises from that centre to
+in a flex box with only the value it points at (a pill, or a mark in text), as `Replacement` does: it stretches to
+that box, which is the value's height, and centres its shaft on it, on a whole pixel. In a row with other values, a
+taller one would set its height: hold the arrow and its value in a box of their own. Pointing `down` (↳), its stem rises from that centre to
 the top of the box, then turns across through a rounded corner (`--pk-change-arrow-corner`, half the pill's radius)
 into the same shaft and head, its box widened by `--pk-change-arrow-indent` (the pill's radius, `radius-sm`, by
 default) and the stem standing at that: start the row where the value above starts, and the stem stands where that

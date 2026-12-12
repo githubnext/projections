@@ -109,7 +109,9 @@ test('a replacement turns its arrow back across when its line widens to hold bot
   await expect.poll(table).toEqual(['across', 'across'])
 })
 
-test('a ChangeArrow on its own centres its shaft on the pill it points at, and pointing down rises to its top', async ({page: target}) => {
+test('a ChangeArrow held with its pill centres on that pill beside a taller one, and pointing down rises to its top', async ({
+  page: target,
+}) => {
   await target.setContent(await replacementPage())
   await target.evaluate(() => globalThis.showArrows())
   const [across, down] = await target.evaluate(() => globalThis.arrowBoxes())
@@ -134,4 +136,6 @@ test('a Replacement on its own lays out bare text and bare pills, and a word lon
   expect(Math.abs(boxes.pillGap - 4)).toBeLessThan(slack)
   // A word longer than its line is cut in its mark, never past the box.
   expect(boxes.overflow).toBeLessThanOrEqual(slack)
+  // Bare text sides in an identifier that wraps between them are read apart: no break inside a word.
+  expect(boxes.breaks).toEqual([])
 })

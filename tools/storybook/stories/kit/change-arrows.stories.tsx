@@ -75,10 +75,13 @@ export const Arrows: Story = {
           {(['across', 'down'] as const).map(layout => (
             <div key={layout} style={{display: 'flex', alignItems: 'baseline', gap: 'var(--projections-space-1)'}}>
               <code>{layout}</code>
-              <ChangeArrow layout={layout} />
-              <ins className="pk-change-pill" data-change="added">
-                <span className="pk-label">1.3.0</span>
-              </ins>
+              {/* The arrow held in a box with the pill it points at, so it centres on that pill. */}
+              <span style={{display: 'inline-flex', alignItems: 'baseline', gap: 'var(--projections-space-1)'}}>
+                <ChangeArrow layout={layout} />
+                <ins className="pk-change-pill" data-change="added">
+                  <span className="pk-label">1.3.0</span>
+                </ins>
+              </span>
             </div>
           ))}
         </Stack>

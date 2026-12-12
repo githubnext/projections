@@ -512,7 +512,7 @@ line of its own under the old, after the arrow turned down (`↳`). The kit
 measures which on the page; it never guesses from the text.
 
 - `ChangeArrow({layout})` is the arrow: `across` (→), `down` (↳) or `auto`
-  (whichever its `Replacement` measures). Place it in a flex row beside the
+  (whichever its `Replacement` measures). Hold it in a flex box with only the
   value it points at: it centres its shaft on that value's box, on a whole
   pixel, and pointing down rises to the box's top through a rounded corner. Both
   layouts end in the same arrowhead, the kit's own glyph.

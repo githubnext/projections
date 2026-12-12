@@ -1,7 +1,7 @@
 // A change's arrow (`ChangeArrow`) and a replacement laid out with it (`Replacement`): an old value, an arrow, then the
 // new value, on one line where they fit (→), else the new value under the old one, set in, after an arrow that turns
 // down then across (↳). Which, the kit reads from the page (`layoutFit`), never from the text.
-import type {ReactNode} from 'react'
+import {isValidElement, type ReactNode} from 'react'
 import {changeArrowGlyph, changeArrowPaths} from '../change-arrow.js'
 import {layoutFit} from './layout-fit.js'
 
@@ -19,8 +19,9 @@ const paths = changeArrowPaths(0, centre)
 
 /**
  * The arrow of a change, from an old value to its new one: the kit's own glyph, one arrowhead for every layout. Put it
- * in a flex row beside the value it points at (a pill, or a mark in text), as `Replacement` does: it stretches to that
- * value's box and centres its shaft on it, on a whole pixel. Pointing `down` (↳), its stem rises from that centre to
+ * in a flex box with only the value it points at (a pill, or a mark in text), as `Replacement` does: it stretches to
+ * that box, which is the value's height, and centres its shaft on it, on a whole pixel. In a row with other values, a
+ * taller one would set its height: hold the arrow and its value in a box of their own. Pointing `down` (↳), its stem rises from that centre to
  * the top of the box, then turns across through a rounded corner (`--pk-change-arrow-corner`, half the pill's radius)
  * into the same shaft and head, its box widened by `--pk-change-arrow-indent` (the pill's radius, `radius-sm`, by
  * default) and the stem standing at that: start the row where the value above starts, and the stem stands where that
@@ -68,6 +69,11 @@ const useReplacementLayout = layoutFit(replacements => {
   for (const replacement of wrapped) replacement.setAttribute(wrappedReplacementAttribute, '')
 })
 
+/** A value as a side of a replacement: an element as it is, bare text or anything else in a box of its own, read apart. */
+function side(value: ReactNode): ReactNode {
+  return isValidElement(value) ? value : <span className="pk-replacement-value">{value}</span>
+}
+
 /**
  * A replacement of one value by another, in a change's own marks (`ValueChange`'s pills or text marks, or a renderer's):
  * `was`, a `ChangeArrow`, then `now`, on one line where the two fit (`old → new`), else `now` on a line of its own under
@@ -104,10 +110,10 @@ export function Replacement({
       {...(text ? {'data-replacement': 'text'} : {})}
       {...attributes}
     >
-      {was}
+      {side(was)}
       <span className="pk-replacement-now">
         <ChangeArrow />
-        {now}
+        {side(now)}
       </span>
     </span>
   )

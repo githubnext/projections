@@ -2229,7 +2229,7 @@ fn adopt_takes_the_latest_sweeps_blocked_verdict_while_its_environment_holds() {
     let stderr = fail(run(&here, &adopt));
     assert!(stderr.contains(settled), "{stderr}");
     assert!(
-        stderr.contains("cargo-dependencies isn't adopted: every extraction of it the latest sweep made failed"),
+        stderr.contains("cargo-dependencies isn't adopted: every extraction of it failed when it was last swept"),
         "{stderr}"
     );
     // Run again, the verdict it kept still stands.

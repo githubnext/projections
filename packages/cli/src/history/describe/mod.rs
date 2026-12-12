@@ -92,6 +92,8 @@ pub struct Facts<'a> {
     /// `GET /api/pairs`' response.
     pub(crate) pairs: Value,
     pub(crate) state: State,
+    /// The default branch's tip, which is newer than the merge base once the default branch moves on.
+    pub(crate) base_commit: Option<String>,
     /// How many commits `HEAD` is ahead of the merge base with the default branch.
     pub(crate) ahead: Option<u64>,
 }
@@ -100,12 +102,14 @@ impl<'a> Facts<'a> {
     pub fn read(runner: &'a Runner, projection: Option<&str>) -> Result<Self> {
         let root = runner.repository_root()?;
         let (pairs, state) = super::gather(runner, projection)?;
+        let base_commit = state.default_branch.as_deref().and_then(|base| runner.resolve(&root, base).ok());
         let ahead = state.merge_base.as_deref().and_then(|base| count(runner, &root, base, "HEAD"));
         Ok(Self {
             runner,
             root,
             pairs,
             state,
+            base_commit,
             ahead,
         })
     }
@@ -269,7 +273,7 @@ pub fn describe_with(request: &Request, facts: &Facts) -> Value {
         "after": after.json(),
         "base": {
             "ref": base,
-            "commit": base.and_then(|base| facts.runner.resolve(&facts.root, base).ok()),
+            "commit": facts.base_commit,
             "mergeBase": facts.state.merge_base,
         },
         "head": {"commit": facts.state.head, "branch": facts.state.branch, "dirty": facts.state.dirty},

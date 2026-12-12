@@ -138,6 +138,19 @@ fn with_your_files(names: &str) -> String {
     }
 }
 
+/// Where Branch changes starts: the default branch while the merge base is still its tip, else the merge base by its
+/// short commit, so the detail doesn't read as a comparison with the default branch as it is today.
+fn branch_before(facts: &Facts, pair: Option<&Pair>) -> String {
+    let default = facts.state.default_branch.as_deref().unwrap_or("the default branch");
+    let before = pair.and_then(|pair| pair.before.as_deref());
+    match (before, facts.base_commit.as_deref()) {
+        (Some(before), Some(tip)) if Some(before) == facts.state.merge_base.as_deref() && before != tip => {
+            format!("merge base with {default} ({})", short_ref(before))
+        }
+        _ => default.to_owned(),
+    }
+}
+
 /// What a choice adds to its name: its span with real ref names, then its size. `your files as they are now`,
 /// `last commit → your files · 1 file`, `main → your files · 3 commits + 1 uncommitted`, `#12 Fix login · main →
 /// fix-login`, or the revisions a pair compares.
@@ -153,11 +166,7 @@ pub fn detail(choice: &Choice, facts: &Facts, pair: Option<&Pair>, names: Names)
             };
             format!("last commit → {YOUR_FILES} · {size}")
         }
-        "branch" => format!(
-            "{} → {YOUR_FILES} · {}",
-            facts.state.default_branch.as_deref().unwrap_or("the default branch"),
-            branch_detail(facts)
-        ),
+        "branch" => format!("{} → {YOUR_FILES} · {}", branch_before(facts, pair), branch_detail(facts)),
         "last-commit" => "previous commit → last commit".to_owned(),
         _ if id.starts_with("pr:") => {
             let title = choice.title.clone().unwrap_or_else(|| format!("#{}", &id[3..]));

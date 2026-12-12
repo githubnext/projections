@@ -81,6 +81,45 @@ fn a_repository_without_commits_opens_on_your_files_alone() {
 }
 
 #[test]
+fn branch_changes_name_the_merge_base_once_the_default_branch_moves_on() {
+    let directory = repository();
+    let root = directory.path();
+    write(root, "shared.txt", "shared\n");
+    commit(root, "Start");
+    git(root, &["checkout", "--quiet", "-b", "feature"]);
+    write(root, "feature.txt", "feature\n");
+    commit(root, "Add feature");
+    git(root, &["checkout", "--quiet", "main"]);
+    write(root, "main.txt", "main\n");
+    commit(root, "Advance main");
+    git(root, &["checkout", "--quiet", "feature"]);
+    let view = described(
+        root,
+        &Request {
+            choices: true,
+            ..Request::default()
+        },
+    );
+    let base = view["base"]["mergeBase"].as_str().unwrap();
+    assert_ne!(view["base"]["commit"], base, "main moved past the merge base");
+    assert_eq!(view["pair"]["before"], base);
+    // Not `main → …`, which would read as today's main.
+    let detail = format!("merge base with main ({}) → your files · 1 commit", &base[..8]);
+    assert_eq!(view["choice"]["detail"], detail);
+    assert_eq!(view["text"], format!("Branch changes · {detail}"));
+    assert_eq!(view["before"]["name"], "merge base with main");
+    let listed = view["choices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|choice| choice["id"] == "branch")
+        .unwrap();
+    assert_eq!(listed["detail"], detail);
+    // What `current_view` tells an agent names it the same way.
+    assert!(super::showing_lines(&view, None)[0].contains(&format!("(merge base with main ({}) → your files", &base[..8])));
+}
+
+#[test]
 fn branch_changes_name_both_sides_and_count_the_commits() {
     let directory = repository();
     let root = directory.path();

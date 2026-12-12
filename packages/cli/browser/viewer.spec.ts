@@ -752,6 +752,32 @@ test("a one-revision view says what it shows once, at the header's end, and its 
   await expect(header.locator('.pi-viewer-revision')).toHaveText(subject)
 })
 
+test('branch changes name the merge base, not the default branch, once the default branch moves on', async ({page}) => {
+  const main = git('rev-parse', 'refs/heads/main').toString().trim()
+  const original = git('rev-parse', '--abbrev-ref', 'HEAD').toString().trim()
+  const head = git('rev-parse', 'HEAD').toString().trim()
+  const feature = 'viewer-test-merge-base'
+  git('checkout', '-qb', feature, main)
+  try {
+    write('packages/a/package.json', {name: 'a', version: '2.0.0'})
+    git('commit', '-qam', 'Feature edits a')
+    const advanced = git('commit-tree', `${main}^{tree}`, '-p', main, '-m', 'Advance main').toString().trim()
+    git('update-ref', 'refs/heads/main', advanced, main)
+
+    expect((await control('control/show', {projection: 'packages', choice: 'branch'})).status).toBe(200)
+    await page.setViewportSize(canvas)
+    await page.goto(url)
+    const compared = page.locator('.pi-viewer-header .pi-viewer-compared')
+    const detail = `merge base with main (${main.slice(0, 8)}) → your files · 1 commit`
+    await expect(compared).toHaveAttribute('aria-label', `Branch changes · ${detail}`)
+    await expect(compared.locator('.pi-viewer-detail')).toHaveText(detail)
+  } finally {
+    git('update-ref', 'refs/heads/main', main)
+    git('checkout', '-q', original === 'HEAD' ? head : original)
+    git('branch', '-D', feature)
+  }
+})
+
 test("a long choice name is cut short in the header's room, whole on hover", async ({page}) => {
   const title = `The ${'very '.repeat(20)}long bookmark`
   write('.projections-bookmarks.json', {

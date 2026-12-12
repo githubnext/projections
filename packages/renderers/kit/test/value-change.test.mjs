@@ -258,6 +258,10 @@ test('two values differing at the end of one long word are excerpted where they 
   assert.equal(members.match(/data-projections-excerpt=""/gu)?.length, 2)
   assert.match(plain(members), /…q+1/u)
   assert.match(plain(members), /…q+2/u)
+  // A word only appended to, or one no longer than the old default's cut, shows whole: a line holds it.
+  const labels = 'add-labels max 3, only bug, enhancement, question, documentation'
+  const appended = plain(html(createElement(ValueChange, {variant: 'text', before: labels, after: `${labels}, priority`})))
+  assert.ok(appended.includes(`${labels}, priority`) && !appended.includes('…'), appended)
   // Words that wrap between them are shown whole, though they differ at their end.
   const words = 'the first of many words, all of them shared by both values until the very'
   assert.equal(plain(html(createElement(ValueChange, {before: `${words} end`, after: `${words} start`}))).includes(`${words} start`), true)

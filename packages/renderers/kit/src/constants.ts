@@ -411,8 +411,8 @@ export const textAnchorShare: Record<'start' | 'middle' | 'end', number> = {star
 
 /**
  * How many characters of a word set whole a change shows before where its two values first differ, where they differ
- * inside that word (`wholeChange`): enough to read the word's end as a continuation, few enough that the difference shows
- * on the narrowest line.
+ * inside a word longer than `valueChangeLimit` (`wholeChange`): enough to read the word's end as a continuation, few
+ * enough that the difference shows on the narrowest line.
  */
 export const changeLead = 4
 /**

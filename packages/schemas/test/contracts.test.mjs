@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {domainSchemas, extractionPresence, presenceChange, protocolVersion} from '../dist/index.js'
+import {customComparator, domainSchemas, extractionPresence, presenceChange, protocolVersion} from '../dist/index.js'
 
 test('the public contract has seven domain schemas and no extractor catalog dependency', () => {
   assert.equal(protocolVersion, 0)
@@ -47,4 +47,15 @@ test('presenceChange mirrors the engine on the shared corpus', () => {
   assert.ok(cases.length >= 8)
   for (const {id, request, expectedResult} of cases) assert.deepEqual(presenceChange(request.before, request.after), expectedResult, id)
   assert.deepEqual(extractionPresence({}), {presence: 'unknown', inferred: false})
+})
+
+test('a custom comparator is its file, options and sources; sources that are not paths name none', () => {
+  assert.deepEqual(customComparator('rules.comparator.yaml'), {file: 'rules.comparator.yaml'})
+  assert.deepEqual(customComparator({file: 'c.yaml', options: {strict: true}, sources: ['src/a.ts']}), {
+    file: 'c.yaml',
+    options: {strict: true},
+    sources: ['src/a.ts'],
+  })
+  assert.deepEqual(customComparator({file: 'c.yaml', sources: [1]}), {file: 'c.yaml'})
+  assert.equal(customComparator({options: {}}), undefined)
 })

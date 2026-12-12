@@ -29,7 +29,8 @@ const depth = (failure: Failure) => (failure.instancePath ? failure.instancePath
 
 function failureReason(failure: Failure): string {
   if (failure.keyword === 'enum') {
-    return `must be one of ${(failure.params.allowedValues as unknown[]).map(item => JSON.stringify(item)).join(', ')}`
+    const allowed: unknown = failure.params.allowedValues
+    return `must be one of ${Array.isArray(allowed) ? allowed.map(item => JSON.stringify(item)).join(', ') : JSON.stringify(allowed)}`
   }
   if (failure.keyword === 'const') return `must be ${JSON.stringify(failure.params.allowedValue)}`
   return failure.message

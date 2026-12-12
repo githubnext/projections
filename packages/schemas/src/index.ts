@@ -561,7 +561,7 @@ export function proseSpans(text: string): ProseSpan[] {
   let opening = -1
   let code = false
   for (let index = 0; index < text.length; index++) {
-    const character = text[index]!
+    const character = text.charAt(index)
     const next = text[index + 1]
     if (character === '\\' && (next === '`' || next === '\\')) {
       current += next

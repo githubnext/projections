@@ -10,11 +10,13 @@ import {presenceStatus} from '../policy/presence.js'
 /**
  * The relationships that stay, with the folds' links added to `folding`: a relationship among one fold's items is the
  * card's, its container holding an item is the card's own containment, and one to an item that stays is drawn once
- * from the card for each other end, kind and direction.
+ * from the card for each other end, kind and direction, its ID led by `prefix`. A link takes the status of the rows it
+ * stands for when they share one, else the status of the revisions it is in.
  */
-export function foldRelationships<X extends Extraction>(
+export function foldRelationships<X extends Extraction, F extends {presents: string[]}>(
   model: ComparisonModel<X>,
-  folding: Folding<X>,
+  folding: Folding<X, F>,
+  prefix = massFoldPrefix,
 ): ComparisonModel<X>['relationships'] {
   const kept: ComparisonModel<X>['relationships'] = []
   const merged = new Map<string, {rows: string[]; ends: Partial<Record<Side, {kind: string; from: string; to: string}>>}>()
@@ -53,7 +55,7 @@ export function foldRelationships<X extends Extraction>(
         return holder && from === undefined && fromRow === holder.parent && containment[side](item) ? holder.link : undefined
       }
       const own = ownLink()
-      const id = own ?? `${massFoldPrefix}link:${item.kind}:${from ?? item.from}->${to ?? item.to}`
+      const id = own ?? `${prefix}link:${item.kind}:${from ?? item.from}->${to ?? item.to}`
       // A row still drawn on its own is no alias of the fold.
       if (!untouched.length) {
         folding.hidden.set(row.id, id)
@@ -66,8 +68,12 @@ export function foldRelationships<X extends Extraction>(
       merged.set(id, link)
     }
   }
+  const statusOf = new Map(model.relationships.map(row => [row.id, row.status]))
   for (const [id, {rows, ends}] of merged) {
-    const status = presenceStatus(ends.before !== undefined, ends.after !== undefined, true)
+    const shared = new Set(rows.map(row => statusOf.get(row)))
+    const [only] = shared
+    const status =
+      shared.size === 1 && only !== undefined ? only : presenceStatus(ends.before !== undefined, ends.after !== undefined, true)
     const items = Object.fromEntries(Object.entries(ends).map(([side, end]) => [side, {id, ...end}]))
     folding.links.push({id, ...items, status, correspondence: 'exact'})
     folding.stands.set(id, rows)

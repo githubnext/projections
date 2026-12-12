@@ -7,6 +7,8 @@ import {
 } from '@githubnext/projections-renderer-sdk/presentation'
 import type {InitPayload} from '@githubnext/projections-renderer-sdk/protocol'
 
+import type {ChangeGroup} from './change-groups/model.js'
+
 export type {StepKind} from '@githubnext/projections-renderer-sdk/presentation'
 
 /** One comparison step in presented-row space (see the SDK's `PresentedStep`). */
@@ -44,6 +46,11 @@ export interface ComparisonModel<X extends Extraction = Extraction> {
    * sources are rows of their own, while the host names the change by its ID alone.
    */
   changeRows?: ReadonlyMap<string, readonly string[]>
+  /**
+   * Changes a person reads as one, when the comparison says which (see `ChangeGroup`); without them, the kit's own rule
+   * finds them (`identicalChangeGroups`).
+   */
+  groups?: readonly ChangeGroup[]
 }
 
 function bothSides<T extends Entity | Relationship>(items: readonly T[]): EntityChange<T>[] {

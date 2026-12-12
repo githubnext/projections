@@ -14,6 +14,7 @@ import {CardIcon} from './card-icon.js'
 import {SvgIcon} from '../icons.js'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 import {isMassFold} from '../../mass-fold.js'
+import {isIdenticalGroup} from '../../change-groups/model.js'
 import {surfaceMark} from '../../surfaces.js'
 import {expanderMetrics} from '../../constants.js'
 import {SizedCompactFace} from './compact-card.js'
@@ -30,7 +31,7 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   const synthetic = props.synthetic?.(node.id) ?? false
   const aliases = synthetic ? undefined : props.aliases?.(node.id)
   // A fold of mass changes presents its items to the host, as an entity element, and opens them, as a synthetic card.
-  const opens = synthetic || isMassFold(node.id)
+  const opens = synthetic || isMassFold(node.id) || isIdenticalGroup(node.id)
   const action = opens ? (props.syntheticAction?.(entity) ?? {label: `Show ${entity.label}`}) : undefined
   const expander = action?.expanded !== undefined
   const compact = props.compact?.(node) ?? false

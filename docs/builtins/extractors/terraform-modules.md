@@ -58,7 +58,10 @@ other.
   (`modules/flow-log:aws_flow_log.this`).
 - **Values** are each declaration's arguments as written, one line each, nested
   blocks included (`ingress[0].from_port`), so a comparison names the argument
-  that changed and shows its expression before and after.
+  that changed and shows its expression before and after. A nested block is
+  numbered by its position among the blocks of its type, from `[0]`, even when
+  it's the only one, so adding a block after the others leaves their keys
+  alone.
 - **References** connect a declaration to what its expressions name: variables,
   locals, module calls, data sources and resource attributes, and `depends_on`.
   A call to a module in another directory of the repository (a local `source`
@@ -108,6 +111,11 @@ is planned. Select a resource to bring forward everything that refers to it.
 
 - `count`, `for_each` and conditions aren't evaluated: each block is one entity,
   however many instances (or none) it would make.
+- Nested blocks are known only by their position. Inserting a block before
+  others of its type, removing one from the middle or reordering them shifts the
+  later blocks' numbers, so a comparison shows those blocks as modified (each
+  taking the arguments of the block now in its place) and the last one as
+  added or removed.
 - Values are expressions, not the values Terraform would compute. A string
   written out in full under a secret-sounding argument or local name
   (`password`, `token`, …), and a sensitive variable's default, read

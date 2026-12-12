@@ -46,6 +46,7 @@ What the viewer shows.
 | `title` | string | Yes |  |
 | `choice` | any | Yes | How the revisions were chosen. |
 | `compared` | string | Yes |  |
+| `description` | any | Yes | What is shown, described once for every surface: the choice, both sides, the definition applied (GET /api/view). |
 | `before` | object or null | Yes |  |
 | `after` | object | Yes |  |
 | `after.ref` | string | Yes |  |

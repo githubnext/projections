@@ -4,15 +4,17 @@
 import type {CiRules, When} from './ci-rules.schema.ts'
 import type {RepoFacts} from './ci-facts.ts'
 import type {Unit} from './packages.ts'
-import {matches, readJson} from './repo.ts'
+import {matches, readText} from './repo.ts'
+import {isRecord, parseJsonValue} from './guards.ts'
 
 export type {CiRules, When}
 
 export const RULES = '.github/ci-rules.json'
 
 export function loadCiRules(root: string): CiRules {
-  const rules = readJson<CiRules>(root, RULES)
-  if (!rules || !complete(rules)) {
+  const text = readText(root, RULES)
+  const rules = text === undefined ? undefined : parseJsonValue(text, RULES)
+  if (!isCiRules(rules)) {
     throw new Error(`${RULES} is missing or has no files, jobs or browser`)
   }
   return rules
@@ -53,7 +55,11 @@ export function resolveGroups(rules: CiRules, facts: RepoFacts): Map<string, Set
  * for those the change touches). Dependants are followed only from units that contain or build in a changed file, not
  * from crates whose tests alone read one.
  */
-export function reach(units: readonly Unit[], touched: Iterable<string>, tested: ReadonlySet<string>): Map<string, string> {
+export function reach(
+  units: readonly Pick<Unit, 'path' | 'dependsOn'>[],
+  touched: Iterable<string>,
+  tested: ReadonlySet<string>,
+): Map<string, string> {
   const reverse = new Map<string, string[]>()
   for (const unit of units) {
     for (const dependency of unit.dependsOn) reverse.set(dependency, [...(reverse.get(dependency) ?? []), unit.path])
@@ -62,8 +68,7 @@ export function reach(units: readonly Unit[], touched: Iterable<string>, tested:
   for (const unit of touched) witness.set(unit, unit)
   const queue = [...witness.keys()].filter(unit => !tested.has(unit)).toSorted()
   const expanded = new Set(queue)
-  while (queue.length) {
-    const unit = queue.shift()!
+  for (let unit = queue.shift(); unit !== undefined; unit = queue.shift()) {
     for (const dependant of (reverse.get(unit) ?? []).toSorted()) {
       if (!witness.has(dependant)) witness.set(dependant, unit)
       if (expanded.has(dependant)) continue
@@ -134,12 +139,18 @@ export function reasons(when: When, context: Context): string[] {
 }
 
 /** Whether parsed rules have the files, jobs and browser suites everything else relies on: the file is only JSON. */
-function complete(rules: {files?: readonly unknown[]; jobs?: unknown; browser?: {suites?: unknown}}): boolean {
+/**
+ * Whether a parsed .github/ci-rules.json has what the planner starts from: files, jobs and browser suites.
+ * Without TypeBox at run time (see above) it checks those fields, not their contents; the tools package's tests
+ * validate the whole file against ci-rules.schema.ts.
+ */
+function isCiRules(value: unknown): value is CiRules {
   return (
-    (rules.files?.length ?? 0) > 0 &&
-    rules.jobs !== undefined &&
-    rules.jobs !== null &&
-    rules.browser?.suites !== undefined &&
-    rules.browser.suites !== null
+    isRecord(value) &&
+    Array.isArray(value.files) &&
+    value.files.length > 0 &&
+    isRecord(value.jobs) &&
+    isRecord(value.browser) &&
+    isRecord(value.browser.suites)
   )
 }

@@ -4,6 +4,8 @@ import {join} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 import {dependencyFields, isVersion, lockedCrates, pathDependencies, readRelease, tableVersion} from './release.ts'
 import {readText} from './repo.ts'
+import {isLockfile} from './release-check.ts'
+import {isRecord, parseJson} from './guards.ts'
 
 /** Writes `text` to `file` under `root` when it changed, recording it in `changed`. */
 function update(root: string, file: string, before: string, after: string, changed: string[]) {
@@ -75,9 +77,10 @@ export function setReleaseVersion(root: string, next: string): string[] {
       edits.push({key: 'version', value: next})
     }
     for (const field of dependencyFields) {
-      const dependencies = result[field] as Record<string, string> | undefined
-      for (const name of Object.keys(dependencies ?? {})) {
-        if (releasedWorkspaces.has(name) && dependencies) {
+      const dependencies = result[field]
+      if (!isRecord(dependencies)) continue
+      for (const name of Object.keys(dependencies)) {
+        if (releasedWorkspaces.has(name)) {
           dependencies[name] = next
           edits.push({key: name, within: field, value: next})
         }
@@ -90,12 +93,12 @@ export function setReleaseVersion(root: string, next: string): string[] {
     ...(rootText === undefined ? [] : [{file: 'package.json', text: rootText, released: false}]),
     ...workspaces,
   ]) {
-    const {result, edits} = bump(JSON.parse(text) as Record<string, unknown>, released)
+    const {result, edits} = bump(parseJson(text, isRecord, file), released)
     update(root, file, text, editJson(text, edits, result), changed)
   }
   const npmLock = readText(root, 'package-lock.json')
   if (npmLock !== undefined) {
-    const parsed = JSON.parse(npmLock) as {packages?: Record<string, Record<string, unknown>>}
+    const parsed = parseJson(npmLock, isLockfile, 'package-lock.json')
     for (const workspace of workspaces) {
       const entry = parsed.packages?.[workspace.path]
       if (entry) Object.assign(entry, bump(entry, workspace.released).result)

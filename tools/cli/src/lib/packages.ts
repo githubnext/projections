@@ -6,6 +6,7 @@ import {join} from 'node:path'
 import {goModulePath, goModules} from './go-modules.ts'
 import {describe, type Description} from './markdown.ts'
 import {expandMember, readJson, readText} from './repo.ts'
+import {arrayOf, firstGroups, isRecord, isString, optional, present, recordOf, shape} from './guards.ts'
 
 export type Kind = 'npm' | 'crate' | 'go'
 
@@ -26,16 +27,20 @@ export interface Unit {
   scripts: string[]
 }
 
-interface Manifest {
-  name?: string
-  workspaces?: string[]
-  dependencies?: object
-  devDependencies?: object
-  scripts?: object
-}
+/** A package.json's `scripts`, the field build and CI facts read. */
+export const hasScripts = shape({scripts: optional(recordOf(isString))})
+
+/** The fields of a package.json that units are read from. */
+const isManifest = shape({
+  name: optional(isString),
+  workspaces: optional(arrayOf(isString)),
+  dependencies: optional(isRecord),
+  devDependencies: optional(isRecord),
+  scripts: optional(isRecord),
+})
 
 export function npmWorkspaces(root: string): string[] {
-  const manifest = readJson<Manifest>(root, 'package.json')
+  const manifest = readJson(root, 'package.json', isManifest)
   return (manifest?.workspaces ?? []).flatMap(pattern => expandMember(root, pattern, 'package.json'))
 }
 
@@ -44,14 +49,14 @@ export function cargoMembers(root: string): string[] {
   const text = readText(root, 'Cargo.toml')
   if (!text) return []
   const members = /\[workspace\][\s\S]*?\bmembers\s*=\s*\[([\s\S]*?)\]/u.exec(text)?.[1] ?? ''
-  return [...members.matchAll(/"([^"]+)"/gu)].flatMap(match => expandMember(root, match[1]!, 'Cargo.toml'))
+  return firstGroups(members, /"([^"]+)"/gu).flatMap(member => expandMember(root, member, 'Cargo.toml'))
 }
 
 /** A crate's `[package] name` and the relative paths of its path dependencies (every dependency table). */
 export function parseCrate(text: string): {name: string | undefined; paths: string[]} {
   const name = /\[package\][^[]*?\bname\s*=\s*"([^"]+)"/u.exec(text)?.[1]
   // Dependencies with a path are inline tables (`name = { path = "../x" }`); `[[bin]] path = ...` lines are not.
-  const paths = [...text.matchAll(/^\s*[\w-]+\s*=\s*\{[^}\n]*\bpath\s*=\s*"([^"]+)"/gmu)].map(match => match[1]!)
+  const paths = firstGroups(text, /^\s*[\w-]+\s*=\s*\{[^}\n]*\bpath\s*=\s*"([^"]+)"/gmu)
   return {name, paths}
 }
 
@@ -88,7 +93,7 @@ export function loadUnits(root: string): Unit[] {
   const npmByName = new Map<string, string>()
   const npmDependencies = new Map<string, string[]>()
   for (const path of npmWorkspaces(root)) {
-    const manifest = readJson<Manifest>(root, `${path}/package.json`) ?? {}
+    const manifest = readJson(root, `${path}/package.json`, isManifest) ?? {}
     const entry = unit(path)
     entry.kinds.push('npm')
     if (manifest.name) {
@@ -111,7 +116,7 @@ export function loadUnits(root: string): Unit[] {
     )
   }
   for (const [path, names] of npmDependencies) {
-    const entry = units.get(path)!
+    const entry = unit(path)
     for (const name of names) {
       const dependency = npmByName.get(name)
       if (dependency && dependency !== path) entry.dependsOn.push(dependency)
@@ -120,7 +125,7 @@ export function loadUnits(root: string): Unit[] {
     for (const crate of crates) if (crate !== path && path.startsWith(`${crate}/`)) entry.dependsOn.push(crate)
   }
   for (const [path, dependencies] of crateDependencies) {
-    const entry = units.get(path)!
+    const entry = unit(path)
     for (const dependency of dependencies) if (units.has(dependency) && dependency !== path) entry.dependsOn.push(dependency)
   }
   for (const path of goModules(root, [...units.keys()])) {
@@ -148,6 +153,24 @@ export function findUnit(units: readonly Unit[], target: string): Unit | undefin
   return units.find(unit => unit.path === normalized || unit.names.includes(normalized))
 }
 
+/** The units at `paths`, which come from `units` (as `inDependencyOrder`'s do): one that isn't there is a bug. */
+export function unitsAt(units: readonly Unit[], paths: readonly string[]): Unit[] {
+  const byPath = new Map(units.map(unit => [unit.path, unit]))
+  return paths.map(path => present(byPath.get(path), `The workspace or crate at ${path}`))
+}
+
+/** An npm workspace's package name, which npm's `--workspace` takes. */
+export function npmName(unit: Unit): string {
+  if (!unit.kinds.includes('npm')) throw new Error(`${unit.path} is not an npm workspace`)
+  return present(unit.names[0], `${unit.path}'s package name`)
+}
+
+/** A crate's name, which cargo's `-p` takes: its last name, after an npm workspace's package name when it is both. */
+export function crateName(unit: Unit): string {
+  if (!unit.kinds.includes('crate')) throw new Error(`${unit.path} is not a crate`)
+  return present(unit.names.at(-1), `${unit.path}'s crate name`)
+}
+
 /** Every unit that depends, directly or transitively, on one of `paths` (not including them). */
 export function dependantsOf(units: readonly Unit[], paths: Iterable<string>): string[] {
   const reverse = new Map<string, string[]>()
@@ -157,8 +180,8 @@ export function dependantsOf(units: readonly Unit[], paths: Iterable<string>): s
   const start = new Set(paths)
   const seen = new Set<string>()
   const queue = [...start]
-  while (queue.length) {
-    for (const dependant of reverse.get(queue.shift()!) ?? []) {
+  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+    for (const dependant of reverse.get(next) ?? []) {
       if (!seen.has(dependant) && !start.has(dependant)) {
         seen.add(dependant)
         queue.push(dependant)

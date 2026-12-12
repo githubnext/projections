@@ -29,6 +29,9 @@ export interface Explanation {
 const few = (items: readonly string[], limit = fewItems) =>
   items.length > limit ? `${items.slice(0, limit).join(', ')} and ${items.length - limit} more` : items.join(', ')
 
+/** Whether a matrix job's entry runs: the plan lists the entries it runs, and a job it doesn't plan runs none. */
+const matrixRuns = (planned: boolean | string[] | undefined, entry: string) => Array.isArray(planned) && planned.includes(entry)
+
 /** The chain from a reached unit back to the touched one it depends on: [unit, via, …, touched]. */
 function chain(plan: CiPlan, unit: string): string[] {
   const path = [unit]
@@ -105,7 +108,7 @@ export function explain(plan: CiPlan, rules: CiRules, facts: RepoFacts): Explana
       ? [{check: job, runs: plan.jobs[job] === true, why: traced(job, definition.when)}]
       : definition.matrix.map(entry => ({
           check: `${job} (${entry.name})`,
-          runs: (plan.jobs[job] as string[]).includes(entry.name),
+          runs: matrixRuns(plan.jobs[job], entry.name),
           why: traced(job, entry.when),
         })),
   )

@@ -1,6 +1,5 @@
 // `tools`: this repository's command line for coding agents and people. Every command is defined here with typed
 // arguments, options and output; incur turns the definitions into --help, --llms, --schema, skills and an MCP server.
-import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {Cli, z} from 'incur'
 import {docsRead, docsSearch} from './commands/docs.ts'
@@ -20,7 +19,7 @@ import {verifyReport} from './commands/verify.ts'
 import {visualDiffCommand} from './commands/visual-diff.ts'
 import {gates} from './lib/gates.ts'
 import {generators} from './lib/generated.ts'
-import {cliName, linkedBin} from './lib/invocation.ts'
+import {cliName, linkedBin, toolsVersion} from './lib/invocation.ts'
 import {workspaceRoot} from './lib/repo.ts'
 import {exitCodes, guard, next, progress, settle} from './outcome.ts'
 import {ciCommands} from './ci.ts'
@@ -29,7 +28,7 @@ import {setupCommands} from './setup.ts'
 import {buildProblemLimit, docsReadMaxLines, docsSearchResults, gateProblemLimit, testFailureLimit} from './constants.ts'
 
 const root = process.env.TOOLS_ROOT ?? workspaceRoot
-const {version} = JSON.parse(readFileSync(join(import.meta.dirname, '../package.json'), 'utf8')) as {version: string}
+const version = toolsVersion()
 
 export {exitCodes}
 

@@ -17,7 +17,7 @@ import {
   inputSignature,
   recordBuild,
 } from '../../lib/builds.ts'
-import {findUnit, inDependencyOrder, loadUnits, type Unit} from '../../lib/packages.ts'
+import {findUnit, inDependencyOrder, loadUnits, npmName, type Unit, unitsAt} from '../../lib/packages.ts'
 import {parseProblems, tail, type Problem} from '../../lib/problems.ts'
 import {run} from '../../lib/repo.ts'
 import {changeSet, UsageError} from './change-set.ts'
@@ -130,7 +130,7 @@ export async function buildReport(root: string, options: BuildOptions, progress?
     targets = [unit]
   } else if (options.affected || options.since !== undefined) {
     const set = changeSet(root, options.since)
-    targets = set.affected.changed.map(path => units.find(unit => unit.path === path)!).filter(unit => unit.kinds.includes('npm'))
+    targets = unitsAt(units, set.affected.changed).filter(unit => unit.kinds.includes('npm'))
   } else {
     throw new UsageError('Name a workspace, or pass --affected', `${TOOLS} build packages/renderers/graph; npm run build builds everything`)
   }
@@ -140,9 +140,7 @@ export async function buildReport(root: string, options: BuildOptions, progress?
     closure.add(target.path)
     for (const dependency of dependenciesOf(units, target)) closure.add(dependency.path)
   }
-  const order = inDependencyOrder(units, closure)
-    .map(path => units.find(unit => unit.path === path)!)
-    .filter(builds)
+  const order = unitsAt(units, inDependencyOrder(units, closure)).filter(builds)
   const steps: BuildStep[] = []
   const rebuilt = new Set<string>()
   let failed = false
@@ -172,7 +170,7 @@ export async function buildReport(root: string, options: BuildOptions, progress?
     // Until it succeeds: a build that fails part way can leave outputs newer than their src.
     const previous = buildRecords(root)[unit.path] ?? {}
     recordBuild(root, unit.path, {...previous, building: true})
-    const ran = await run(root, {argv: ['npm', 'run', 'build', '--workspace', unit.names[0]!]})
+    const ran = await run(root, {argv: ['npm', 'run', 'build', '--workspace', npmName(unit)]})
     const seconds = Math.round(ran.durationMs / millisecondsPerTenthOfSecond) / oneDecimalPlace
     if (ran.exitCode === 0) {
       const unchanged = recordSuccess(root, unit, inputs, before, started)

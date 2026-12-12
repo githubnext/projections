@@ -30,7 +30,7 @@ export interface Area {
 export function areas(root: string, units: readonly Unit[]): Area[] {
   const groups = new Map<string, Unit[]>()
   for (const unit of units) {
-    const top = unit.path.split('/')[0]!
+    const top = unit.path.replace(/\/.*/su, '')
     groups.set(top, [...(groups.get(top) ?? []), unit])
   }
   return [...groups].map(([path, members]) => {

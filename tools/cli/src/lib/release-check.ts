@@ -14,6 +14,10 @@ import {
   type VersionProblem,
 } from './release.ts'
 import {readText} from './repo.ts'
+import {isRecord, isString, optional, parseJson, recordOf, shape} from './guards.ts'
+
+/** package-lock.json's `packages`, each an entry whose version and dependencies are checked against its manifest. */
+export const isLockfile = shape({packages: optional(recordOf(isRecord))})
 
 /**
  * Everything that disagrees with one release version: the Cargo workspace's, or the tag's when `tag` is given.
@@ -104,7 +108,7 @@ export function versionProblems(root: string, tag?: string): VersionProblem[] {
   const manifests = [
     ...(rootManifest === undefined
       ? []
-      : [{file: 'package.json', text: rootManifest, manifest: JSON.parse(rootManifest) as Record<string, unknown>}]),
+      : [{file: 'package.json', text: rootManifest, manifest: parseJson(rootManifest, isRecord, 'package.json')}]),
     ...workspaces,
   ]
   for (const {file, text, manifest} of manifests) {
@@ -114,14 +118,14 @@ export function versionProblems(root: string, tag?: string): VersionProblem[] {
         problems.push({
           file,
           line: lineOf(text, Math.max(0, text.indexOf(`"${name}"`))),
-          message: `${String(manifest.name)} depends on ${name} ${range}; workspaces depend on each other at their exact version, ${wanted}`,
+          message: `${String(manifest.name)} depends on ${name} ${isString(range) ? range : JSON.stringify(range)}; workspaces depend on each other at their exact version, ${wanted}`,
         })
       }
     }
   }
   const npmLock = readText(root, 'package-lock.json')
   if (npmLock !== undefined) {
-    const packages = (JSON.parse(npmLock) as {packages?: Record<string, Record<string, unknown>>}).packages ?? {}
+    const packages = parseJson(npmLock, isLockfile, 'package-lock.json').packages ?? {}
     for (const workspace of workspaces) {
       const entry = packages[workspace.path]
       const expected = lockEntry(workspace.manifest)
@@ -137,8 +141,12 @@ export function versionProblems(root: string, tag?: string): VersionProblem[] {
 }
 
 /** A manifest's dependencies on other workspaces, `[name, range]`, every field. */
-function workspaceDependencies(manifest: Record<string, unknown>): [string, string][] {
-  return dependencyFields.flatMap(field => Object.entries((manifest[field] ?? {}) as Record<string, string>))
+function workspaceDependencies(manifest: Record<string, unknown>): [string, unknown][] {
+  // A range that isn't a string is kept, to be reported as the mismatch it is.
+  return dependencyFields.flatMap(field => {
+    const dependencies = manifest[field]
+    return isRecord(dependencies) ? Object.entries(dependencies) : []
+  })
 }
 
 /** What a lockfile entry must agree with its manifest on: the version and the ranges of every dependency. */

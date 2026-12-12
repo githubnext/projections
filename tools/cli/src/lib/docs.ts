@@ -113,6 +113,9 @@ function snippet(line: string, wanted: string[], width = snippetWidth): string {
   return `${at > 0 ? '…' : ''}${line.slice(at, at + width)}${at + width < line.length ? '…' : ''}`
 }
 
+/** The one item of a list that has exactly one. */
+const only = <T>(items: readonly T[]): T | undefined => (items.length === 1 ? items[0] : undefined)
+
 /** Finds a document by path (exact, or a unique suffix), else by title (exact, then a unique substring). */
 export function findDoc(docs: readonly Doc[], target: string): {doc?: Doc; candidates: Doc[]} {
   const normalized = target.replace(/^\.\//u, '').toLowerCase()
@@ -121,10 +124,13 @@ export function findDoc(docs: readonly Doc[], target: string): {doc?: Doc; candi
   const suffix = docs.filter(
     doc => doc.path.toLowerCase().endsWith(`/${normalized}`) || doc.path.toLowerCase().endsWith(`/${normalized}.md`),
   )
-  if (suffix.length === 1) return {doc: suffix[0]!, candidates: []}
+  const bySuffix = only(suffix)
+  if (bySuffix) return {doc: bySuffix, candidates: []}
   const exactTitle = docs.filter(doc => doc.title.toLowerCase() === normalized)
-  if (exactTitle.length === 1) return {doc: exactTitle[0]!, candidates: []}
+  const byTitle = only(exactTitle)
+  if (byTitle) return {doc: byTitle, candidates: []}
   const partial = docs.filter(doc => doc.title.toLowerCase().includes(normalized))
-  if (partial.length === 1) return {doc: partial[0]!, candidates: []}
+  const byPart = only(partial)
+  if (byPart) return {doc: byPart, candidates: []}
   return {candidates: [...suffix, ...exactTitle, ...partial].slice(0, docCandidates)}
 }

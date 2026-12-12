@@ -8,6 +8,7 @@ import {display, run, type Command} from '../lib/repo.ts'
 import {PrerequisiteError} from './install.ts'
 import {UsageError} from './work/change-set.ts'
 import {registryCommitLength} from '../constants.ts'
+import {arrayOf, either, isBoolean, isNumber, isString, oneOf, optional, shape, type Guard} from '../lib/guards.ts'
 
 export const SHADCN_SCRIPT = 'packages/host/core/scripts/shadcn/update.mjs'
 const COMPONENTS = 'packages/host/core/src/ui/components'
@@ -40,6 +41,25 @@ type ScriptResult =
     }
   | {error: {kind: 'usage' | 'prerequisite'; message: string; hint?: string}}
 
+/** The update script's result line: a summary of what it did, or the error that stopped it. */
+const isScriptResult: Guard<ScriptResult> = either(
+  shape({
+    status: oneOf('pass', 'fail'),
+    mode: oneOf('check', 'dry-run', 'update'),
+    style: isString,
+    ours: isString,
+    upstream: isString,
+    registry: shape({
+      repository: isString,
+      head: isString,
+      moved: arrayOf(shape({sha: isString, message: isString, path: isString})),
+    }),
+    components: arrayOf(shape({name: isString, status: isString, conflicts: optional(isNumber), line: optional(isNumber)})),
+    written: isBoolean,
+  }),
+  shape({error: shape({kind: oneOf('usage', 'prerequisite'), message: isString, hint: optional(isString)})}),
+)
+
 export function shadcnCommand(options: ShadcnOptions): Command {
   return {
     argv: [
@@ -55,12 +75,13 @@ export function shadcnCommand(options: ShadcnOptions): Command {
   }
 }
 
-/** The script's one JSON line, the last line of its output that parses. */
+/** The script's one JSON line: the last line of its output that parses as a result. */
 export function parseScriptResult(output: string): ScriptResult | undefined {
   for (const line of output.trimEnd().split('\n').toReversed()) {
     if (!line.startsWith('{')) continue
     try {
-      return JSON.parse(line) as ScriptResult
+      const parsed: unknown = JSON.parse(line)
+      if (isScriptResult(parsed)) return parsed
     } catch {
       continue
     }

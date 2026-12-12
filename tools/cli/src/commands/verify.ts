@@ -4,6 +4,7 @@
 import {spawn} from 'node:child_process'
 import {join} from 'node:path'
 import {PrerequisiteError} from './install.ts'
+import {arrayOf, isNumber, isString, oneOf, optional, parseJson, shape} from '../lib/guards.ts'
 
 export interface VerifyReport {
   status: 'pass' | 'fail'
@@ -14,13 +15,14 @@ export interface VerifyReport {
   next: string[]
 }
 
-interface ScriptReport {
-  status: 'pass' | 'fail' | 'prerequisite'
-  proof?: {verified: number; seconds: number; output: string}
-  mutation?: {caught: number; total: number; seconds: number}
-  problems?: string[]
-  hint?: string
-}
+/** The verify script's report, its last line of output. */
+const isScriptReport = shape({
+  status: oneOf('pass', 'fail', 'prerequisite'),
+  proof: optional(shape({verified: isNumber, seconds: isNumber, output: isString})),
+  mutation: optional(shape({caught: isNumber, total: isNumber, seconds: isNumber})),
+  problems: optional(arrayOf(isString)),
+  hint: optional(isString),
+})
 
 export const VERIFY_SCRIPT = 'packages/engine/verified/scripts/verify.mjs'
 
@@ -46,7 +48,9 @@ export async function verifyReport(
   await new Promise(resolve => {
     child.on('close', resolve)
   })
-  const report = JSON.parse(stdout.trim().split('\n').at(-1) ?? '{}') as ScriptReport
+  const last = stdout.trim().split('\n').at(-1)
+  if (!last) throw new Error(`${VERIFY_SCRIPT} printed no report`)
+  const report = parseJson(last, isScriptReport, `${VERIFY_SCRIPT}'s report`)
   if (report.status === 'prerequisite') throw new PrerequisiteError(report.problems?.[0] ?? 'Verus is unavailable', report.hint)
   const problems = (report.problems ?? []).map(message => ({message}))
   if (report.proof?.output) problems.push({message: report.proof.output})

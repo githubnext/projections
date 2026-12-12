@@ -4,12 +4,17 @@ import {join, posix} from 'node:path'
 import type {Unit} from '../packages.ts'
 import {readJson, walk} from '../repo.ts'
 import {exportedNames, importsOf, skipped, sources} from './syntax.ts'
+import {either, isRecord, isString, optional, recordOf, shape} from '../guards.ts'
 
 type Exports = string | {[condition: string]: Exports} | null
 
+/** A package's `exports`: a path, or conditions and subpaths nested to a path (`null` excludes one). */
+const isExports = (value: unknown): value is Exports =>
+  value === null || isString(value) || (isRecord(value) && Object.values(value).every(isExports))
+
 /** A package's entry points: `[subpath, source file]`, the source standing for its built JavaScript or types. */
 export function entryPoints(root: string, unit: Unit): [string, string][] {
-  const manifest = readJson<{exports?: Record<string, Exports> | string}>(root, `${unit.path}/package.json`) ?? {}
+  const manifest = readJson(root, `${unit.path}/package.json`, shape({exports: optional(either(isString, recordOf(isExports)))})) ?? {}
   const exports = typeof manifest.exports === 'string' ? {'.': manifest.exports} : (manifest.exports ?? {})
   const targetOf = (value: Exports): string | undefined =>
     typeof value === 'string'

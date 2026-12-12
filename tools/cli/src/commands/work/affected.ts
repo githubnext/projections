@@ -2,12 +2,13 @@
 import {TOOLS} from '../../lib/gates.ts'
 import {changeSet} from './change-set.ts'
 import {otherFilesListed, shortCommitLength, suggestedTestCommands} from '../../constants.ts'
+import {present} from '../../lib/guards.ts'
 
 export function affectedReport(root: string, since?: string) {
   const {base, changes, units, affected: change} = changeSet(root, since)
   const byPath = new Map(units.map(unit => [unit.path, unit]))
   const label = (path: string) => {
-    const unit = byPath.get(path)!
+    const unit = present(byPath.get(path), `The workspace or crate at ${path}`)
     return {path, kind: unit.kinds.join('+'), name: unit.names.join(', ')}
   }
   const tests = [...change.changed, ...change.dependants].filter(path => {

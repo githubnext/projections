@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {buildRecords, buildState, dependenciesOf, outputTime} from './builds.ts'
 import type {GateContext, Plan} from './gates.ts'
 import {TOOLS} from './invocation.ts'
-import {inDependencyOrder, type Unit} from './packages.ts'
+import {inDependencyOrder, npmName, type Unit, unitsAt} from './packages.ts'
 import {newestOutput, type Command} from './repo.ts'
 
 export const npm = (...argv: string[]): Command => ({argv: ['npm', ...argv]})
@@ -58,13 +58,14 @@ function withCurrentDependencies(context: GateContext, units: readonly Unit[]): 
 /** `check --fast`'s typecheck: the changed workspaces only, against their dependencies' current dist. */
 export function fastTypecheck(context: GateContext): Plan {
   const changed = new Set(context.affected?.changed ?? [])
-  const units = inDependencyOrder(context.units, changed)
-    .map(path => context.units.find(unit => unit.path === path)!)
-    .filter(unit => unit.kinds.includes('npm') && unit.scripts.includes('typecheck'))
+  const units = unitsAt(context.units, inDependencyOrder(context.units, changed)).filter(
+    unit => unit.kinds.includes('npm') && unit.scripts.includes('typecheck'),
+  )
   if (!units.length) return {skip: 'no changed workspace has a typecheck script'}
   const {ready, note} = withCurrentDependencies(context, units)
-  if (!ready.length) return {skip: note!}
-  return {commands: ready.map(unit => npm('run', 'typecheck', '--workspace', unit.names[0]!)), ...(note ? {note} : {})}
+  // None ready means each waits, so the note names them all.
+  if (!ready.length && note !== undefined) return {skip: note}
+  return {commands: ready.map(unit => npm('run', 'typecheck', '--workspace', npmName(unit))), ...(note ? {note} : {})}
 }
 
 /** The npm workspace a repository path belongs to: the deepest one holding it. */
@@ -91,9 +92,10 @@ export function lintPlan(context: GateContext): Plan {
   const eslint = (...paths: string[]) => npx('eslint', '--quiet', '--no-warn-ignored', ...paths)
   const outside = files.filter(path => !workspaceOf(context, path))
   if (!context.fast) {
-    const units = inDependencyOrder(context.units, [...context.affected.changed, ...context.affected.dependants])
-      .map(path => context.units.find(unit => unit.path === path)!)
-      .filter(unit => unit.kinds.includes('npm'))
+    const units = unitsAt(
+      context.units,
+      inDependencyOrder(context.units, [...context.affected.changed, ...context.affected.dependants]),
+    ).filter(unit => unit.kinds.includes('npm'))
     const commands = [...units.map(unit => eslint(unit.path)), ...(outside.length ? [eslint(...outside)] : [])]
     return commands.length ? {commands} : {skip: 'no TypeScript or JavaScript changed'}
   }

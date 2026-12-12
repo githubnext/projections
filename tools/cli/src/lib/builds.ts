@@ -4,9 +4,10 @@ import {spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync} from 'node:fs'
 import {dirname, join, relative, sep} from 'node:path'
-import type {Unit} from './packages.ts'
 import {newestOutput} from './repo.ts'
 import {gitOutputBytes} from '../constants.ts'
+import {arrayOf, firstGroups, isBoolean, isNumber, isString, optional, parseJson, recordOf, shape} from './guards.ts'
+import {hasScripts, type Unit} from './packages.ts'
 
 /** `incomplete`: a `tools build` of it started and didn't succeed, so its outputs may be partial whatever their times. */
 export type BuildState = 'unbuilt' | 'stale' | 'incomplete' | 'current'
@@ -31,11 +32,23 @@ export interface BuildRecord {
   recorded?: number
 }
 
+/** builds.json: each workspace's record, by path. One this can't read is as good as none (see `buildRecords`). */
+const isBuildRecords = recordOf<BuildRecord>(
+  shape({
+    checked: optional(isNumber),
+    building: optional(isBoolean),
+    changed: optional(isNumber),
+    inputs: optional(isString),
+    outputs: optional(arrayOf(isString)),
+    recorded: optional(isNumber),
+  }),
+)
+
 const recordsFile = (root: string) => join(root, 'node_modules', '.cache', 'projections-tools', 'builds.json')
 
 export function buildRecords(root: string): Record<string, BuildRecord> {
   try {
-    return JSON.parse(readFileSync(recordsFile(root), 'utf8')) as Record<string, BuildRecord>
+    return parseJson(readFileSync(recordsFile(root), 'utf8'), isBuildRecords, recordsFile(root))
   } catch {
     return {}
   }
@@ -128,11 +141,10 @@ export function buildInputs(root: string, unit: Unit): string[] {
   const followed = new Set(tsconfigs)
   for (const path of workspaceInputs(root, unit)) add(join(root, path))
   // Relative `extends` only: a package's tsconfig is a dependency, which the lockfile versions.
-  while (tsconfigs.length) {
-    const tsconfig = tsconfigs.pop()!
+  for (let tsconfig = tsconfigs.pop(); tsconfig !== undefined; tsconfig = tsconfigs.pop()) {
     const extended = /"extends"\s*:\s*("[^"]*"|\[[^\]]*\])/u.exec(readFileSync(tsconfig, 'utf8'))?.[1] ?? ''
-    for (const [, name] of extended.matchAll(/"(\.{1,2}\/[^"]*)"/gu)) {
-      const path = join(dirname(tsconfig), name!.endsWith('.json') ? name! : `${name}.json`)
+    for (const name of firstGroups(extended, /"(\.{1,2}\/[^"]*)"/gu)) {
+      const path = join(dirname(tsconfig), name.endsWith('.json') ? name : `${name}.json`)
       if (isFile(path) && !followed.has(path)) {
         followed.add(path)
         add(path)
@@ -141,13 +153,13 @@ export function buildInputs(root: string, unit: Unit): string[] {
     }
   }
   const manifest = join(directory, 'package.json')
-  const scripts = isFile(manifest) ? ((JSON.parse(readFileSync(manifest, 'utf8')) as {scripts?: Record<string, string>}).scripts ?? {}) : {}
+  const scripts = isFile(manifest) ? (parseJson(readFileSync(manifest, 'utf8'), hasScripts, manifest).scripts ?? {}) : {}
   const queue = ['prebuild', 'build', 'postbuild']
   for (const name of queue) {
     const script = scripts[name]
     if (script === undefined) continue
-    for (const [, run] of script.matchAll(/\bnpm run ([\w:.-]+)/gu)) {
-      for (const next of [`pre${run}`, run!, `post${run}`]) if (!queue.includes(next)) queue.push(next)
+    for (const run of firstGroups(script, /\bnpm run ([\w:.-]+)/gu)) {
+      for (const next of [`pre${run}`, run, `post${run}`]) if (!queue.includes(next)) queue.push(next)
     }
     for (const token of script.split(/[\s"'\x60=;&|()<>]+/u)) {
       if (!/[./]/u.test(token) || token.startsWith('-')) continue

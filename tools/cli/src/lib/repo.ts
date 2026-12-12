@@ -3,6 +3,7 @@ import {spawn, spawnSync} from 'node:child_process'
 import {existsSync, readFileSync, readdirSync, statSync} from 'node:fs'
 import {isAbsolute, join, relative, resolve, sep} from 'node:path'
 import {capturedOutputLimit, commandNotFoundExitCode, gitOutputBytes, probeTimeoutMs} from '../constants.ts'
+import {parseJson, type Guard} from './guards.ts'
 
 /** The workspace root: the directory holding this package's parent, `tools/` (this package is `tools/cli/`). */
 export const workspaceRoot = resolve(import.meta.dirname, '../../../..')
@@ -40,11 +41,13 @@ export function readText(root: string, path: string): string | undefined {
   }
 }
 
-/** The repository's own JSON file at `path`, as the caller's `T`; undefined when there is none. */
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- Callers name the file's type, as `JSON.parse(text) as T` would.
-export function readJson<T = unknown>(root: string, path: string): T | undefined {
+/**
+ * The repository's own JSON file at `path`, checked by `guard`; undefined when there is none. A file that is there but
+ * isn't what `guard` expects is an error naming it.
+ */
+export function readJson<T>(root: string, path: string, guard: Guard<T>): T | undefined {
   const text = readText(root, path)
-  return text === undefined ? undefined : (JSON.parse(text) as T)
+  return text === undefined ? undefined : parseJson(text, guard, path)
 }
 
 /** Every file under `directory` (relative to `root`), skipping ignored directories, as POSIX relative paths. */
@@ -102,7 +105,7 @@ export function newestOutput(root: string, directory: string): number | undefine
 export function globToRegExp(glob: string): RegExp {
   let pattern = ''
   for (let index = 0; index < glob.length; index++) {
-    const char = glob[index]!
+    const char = glob.charAt(index)
     if (char === '*' && glob[index + 1] === '*') {
       const slash = glob[index + 2] === '/'
       pattern += slash ? '(?:.*/)?' : '.*'
@@ -175,12 +178,19 @@ function executable(name: string): {file: string; prefix: string[]} {
   return {file: name, prefix: []}
 }
 
+/** A command line's program and its arguments; one without a program is a bug in whatever built it. */
+function programAndArguments(argv: readonly string[]): [string, string[]] {
+  const [name, ...args] = argv
+  if (name === undefined) throw new Error('A command needs a program to run')
+  return [name, args]
+}
+
 /** Runs a command to completion, capturing interleaved output (bounded to the last `limit` bytes). */
 export function run(root: string, command: Command, options: {limit?: number; echo?: boolean} = {}): Promise<Ran> {
   const limit = options.limit ?? capturedOutputLimit
   const started = Date.now()
-  const [name, ...args] = command.argv
-  const {file, prefix} = executable(name!)
+  const [name, args] = programAndArguments(command.argv)
+  const {file, prefix} = executable(name)
   return new Promise(resolvePromise => {
     let output = ''
     const append = (chunk: Buffer) => {
@@ -201,7 +211,7 @@ export function run(root: string, command: Command, options: {limit?: number; ec
         exitCode: commandNotFoundExitCode,
         output: error.message,
         durationMs: Date.now() - started,
-        ...(error.code === 'ENOENT' ? {missing: name!} : {}),
+        ...(error.code === 'ENOENT' ? {missing: name} : {}),
       })
     })
     child.on('close', code => {
@@ -212,8 +222,8 @@ export function run(root: string, command: Command, options: {limit?: number; ec
 
 /** Runs a short command synchronously, returning trimmed stdout, or undefined when it fails or is missing. */
 export function probe(root: string, argv: readonly string[]): string | undefined {
-  const [name, ...args] = argv
-  const {file, prefix} = executable(name!)
+  const [name, args] = programAndArguments(argv)
+  const {file, prefix} = executable(name)
   const result = spawnSync(file, [...prefix, ...args], {cwd: root, encoding: 'utf8', timeout: probeTimeoutMs})
   return result.status === 0 ? `${result.stdout}${result.stderr}`.trim() : undefined
 }

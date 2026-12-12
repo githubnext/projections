@@ -3,7 +3,7 @@ import type {Affected} from './affected.ts'
 import {TOOLS} from './invocation.ts'
 import {cliBinary, unmet} from './needs.ts'
 import {linkProblems} from './links.ts'
-import {inDependencyOrder, readmeProblems, type Unit} from './packages.ts'
+import {crateName, inDependencyOrder, npmName, readmeProblems, type Unit, unitsAt} from './packages.ts'
 import {parseConsidered, parseFormatCheck, parseProblems, parseStalePages, tail, type Problem} from './problems.ts'
 import {display, onPath, posix, run, type Command} from './repo.ts'
 import {fastTypecheck, lintPlan, npm} from './typed-gates.ts'
@@ -51,15 +51,13 @@ function affectedWorkspaces(context: GateContext, script: string): Unit[] {
   const affected = context.affected
   if (!affected) return []
   const paths = inDependencyOrder(context.units, [...affected.changed, ...affected.dependants])
-  return paths
-    .map(path => context.units.find(unit => unit.path === path)!)
-    .filter(unit => unit.kinds.includes('npm') && unit.scripts.includes(script))
+  return unitsAt(context.units, paths).filter(unit => unit.kinds.includes('npm') && unit.scripts.includes(script))
 }
 
 function workspaceCommands(context: GateContext, script: string): Plan {
   const units = affectedWorkspaces(context, script)
   return units.length
-    ? {commands: units.map(unit => npm('run', script, '--workspace', unit.names[0]!))}
+    ? {commands: units.map(unit => npm('run', script, '--workspace', npmName(unit)))}
     : {skip: `no affected workspace has a ${script} script`}
 }
 
@@ -70,7 +68,7 @@ const affectedCrates = (context: GateContext, changedOnly = false) =>
         unit.kinds.includes('crate') &&
         [...(context.affected?.changed ?? []), ...(changedOnly ? [] : (context.affected?.dependants ?? []))].includes(unit.path),
     )
-    .map(unit => unit.names.at(-1)!)
+    .map(crateName)
 
 /** The Go modules to check: every one, or those the change touches. */
 const goModules = (context: GateContext) =>

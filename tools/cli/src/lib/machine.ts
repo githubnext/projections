@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {spawnSync} from 'node:child_process'
 import {readJson} from './repo.ts'
 import {bytesPerGigabyte, bytesPerKibibyte, defaultMacPageBytes} from '../constants.ts'
+import {arrayOf, isBoolean, isString, optional, shape} from './guards.ts'
 
 /** Available memory in bytes. macOS's free memory excludes reclaimable inactive and purgeable pages; count them. */
 export function availableMemory(): {available: number; total: number} {
@@ -25,9 +26,10 @@ export function availableMemory(): {available: number; total: number} {
 
 /** The Playwright browser revisions node_modules/playwright-core pins, and which are installed. */
 export function playwrightBrowsers(root: string): {name: string; revision: string; installed: boolean}[] | undefined {
-  const manifest = readJson<{browsers: {name: string; revision: string; installByDefault?: boolean}[]}>(
+  const manifest = readJson(
     root,
     'node_modules/playwright-core/browsers.json',
+    shape({browsers: arrayOf(shape({name: isString, revision: isString, installByDefault: optional(isBoolean)}))}),
   )
   if (!manifest) return undefined
   const cache =

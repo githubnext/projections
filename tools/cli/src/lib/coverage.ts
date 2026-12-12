@@ -17,6 +17,24 @@ import {fileURLToPath} from 'node:url'
 import {fullCoverage, leastCoveredFiles} from '../constants.ts'
 import {unexecuted} from './coverage-blocks.ts'
 import {posix, readJson} from './repo.ts'
+import {arrayOf, isBoolean, isNumber, isString, shape} from './guards.ts'
+
+/** A V8 coverage file (`NODE_V8_COVERAGE`): each script's functions and their counted ranges. */
+const isCoverageFile = shape({
+  result: arrayOf<Profiler.ScriptCoverage>(
+    shape({
+      scriptId: isString,
+      url: isString,
+      functions: arrayOf(
+        shape({
+          functionName: isString,
+          isBlockCoverage: isBoolean,
+          ranges: arrayOf(shape({startOffset: isNumber, endOffset: isNumber, count: isNumber})),
+        }),
+      ),
+    }),
+  ),
+})
 
 /** Where the reports go, relative to the repository root; .gitignore lists it. */
 export const COVERAGE_DIRECTORY = 'coverage'
@@ -80,7 +98,7 @@ function recorded(directory: string, workspace: string): ProcessCov[] {
   return readdirSync(directory)
     .filter(name => name.endsWith('.json'))
     .map(name => {
-      const result = readJson<{result: Profiler.ScriptCoverage[]}>(directory, name)?.result ?? []
+      const result = readJson(directory, name, isCoverageFile)?.result ?? []
       return {result: result.filter(script => ownScript(script.url))}
     })
 }

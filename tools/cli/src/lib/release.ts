@@ -6,6 +6,7 @@
 // crates come from the root package.json's `workspaces` and Cargo.toml's `members`, so nothing here lists paths.
 import {cargoMembers, npmWorkspaces} from './packages.ts'
 import {readText} from './repo.ts'
+import {isRecord, parseJson} from './guards.ts'
 
 /** The version of everything that is never released. */
 export const unreleasedVersion = '0.0.0'
@@ -50,7 +51,8 @@ export function tableVersion(text: string, name: string): {value: string; index:
   if (!found) return undefined
   if (/^version\.workspace\s*=\s*true\s*$/mu.test(found.body)) return 'inherited'
   const match = /^version\s*=\s*"([^"]*)"/mu.exec(found.body)
-  return match ? {value: match[1]!, index: found.start + match.index} : undefined
+  const value = match?.[1]
+  return match && value !== undefined ? {value, index: found.start + match.index} : undefined
 }
 
 export interface Crate {
@@ -76,7 +78,10 @@ export const dependencyFields = ['dependencies', 'devDependencies', 'peerDepende
 export const pathDependencies = (text: string) =>
   [...text.matchAll(/^\s*([\w-]+)\s*=\s*\{[^}\n]*\bpath\s*=\s*"[^"]+"[^}\n]*\}/gmu)].flatMap(match => {
     const requirement = /\bversion\s*=\s*"([^"]*)"/u.exec(match[0])
-    return requirement ? [{name: match[1]!, requirement: requirement[1]!, index: match.index + requirement.index}] : []
+    const [name, range] = [match[1], requirement?.[1]]
+    return requirement && name !== undefined && range !== undefined
+      ? [{name, requirement: range, index: match.index + requirement.index}]
+      : []
   })
 
 /** `[[package]]` entries of Cargo.lock without a source: the workspace's own crates. */
@@ -87,8 +92,9 @@ export function lockedCrates(text: string) {
     offset += block.length
     const name = /^name = "([^"]+)"$/mu.exec(block)?.[1]
     const version = /^version = "([^"]+)"$/mu.exec(block)
-    if (!block.startsWith('[[package]]') || !name || !version || /^source = /mu.test(block)) return []
-    return [{name, version: version[1]!, index: start + version.index}]
+    const value = version?.[1]
+    if (!block.startsWith('[[package]]') || !name || !version || value === undefined || /^source = /mu.test(block)) return []
+    return [{name, version: value, index: start + version.index}]
   })
 }
 
@@ -119,7 +125,7 @@ export function readRelease(root: string): Release {
     const file = `${path}/package.json`
     const text = readText(root, file)
     if (text === undefined) return []
-    const manifest = JSON.parse(text) as Record<string, unknown>
+    const manifest = parseJson(text, isRecord, file)
     return [{path, file, name: String(manifest.name), manifest, text, released: isReleased(path)}]
   })
   return {version, crates, workspaces}

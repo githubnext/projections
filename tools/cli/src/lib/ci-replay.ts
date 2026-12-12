@@ -11,6 +11,7 @@ import type {Change, CiPlan, Execution} from './ci-plan.ts'
 import type {CiRules} from './ci-rules.ts'
 import {git} from './repo.ts'
 import {ciPrices, kindExamples, kindsListed, oneDecimalPlace, plannerArchiveBytes, shortCommitLength} from '../constants.ts'
+import {isRecord, isString, parseJson, shape, type Guard} from './guards.ts'
 
 /** Runner-minutes per check, from `constants.ts`. */
 export const PRICES = ciPrices
@@ -68,6 +69,14 @@ interface PlannerModules {
   rules: {loadCiRules: (root: string) => CiRules}
 }
 
+// A planner module from another ref exports these functions, with the signatures this planner calls: a module can be
+// checked for them by name only. A plan module from before `executions` has none, and `fallback` stands in for it.
+const exportsFunction = (module: unknown, name: string) => isRecord(module) && typeof module[name] === 'function'
+const isFactsModule = (module: unknown): module is PlannerModules['facts'] => exportsFunction(module, 'repoFacts')
+const isPlanModule = (module: unknown): module is PlannerModules['plan'] =>
+  isRecord(module) && exportsFunction(module, 'ciPlan') && (module.executions === undefined || exportsFunction(module, 'executions'))
+const isRulesModule = (module: unknown): module is PlannerModules['rules'] => exportsFunction(module, 'loadCiRules')
+
 /** The planner in `lib` (a tools/cli/src/lib directory), with the rules under `rulesRoot`, on this checkout's graph. */
 export async function loadPlanner(
   root: string,
@@ -75,10 +84,14 @@ export async function loadPlanner(
   rulesRoot: string,
   fallback?: (plan: CiPlan, rules: CiRules) => Execution[],
 ): Promise<Planner> {
-  const load = async <T>(name: string) => (await import(pathToFileURL(join(lib, name)).href)) as T
-  const facts = await load<PlannerModules['facts']>('ci-facts.ts')
-  const plan = await load<PlannerModules['plan']>('ci-plan.ts')
-  const rules = (await load<PlannerModules['rules']>('ci-rules.ts')).loadCiRules(rulesRoot)
+  const load = async <T>(name: string, guard: Guard<T>) => {
+    const module: unknown = await import(pathToFileURL(join(lib, name)).href)
+    if (!guard(module)) throw new Error(`${join(lib, name)} isn't the planner module expected: a planner from another time?`)
+    return module
+  }
+  const facts = await load('ci-facts.ts', isFactsModule)
+  const plan = await load('ci-plan.ts', isPlanModule)
+  const rules = (await load('ci-rules.ts', isRulesModule)).loadCiRules(rulesRoot)
   const repo = facts.repoFacts(root)
   const executions = plan.executions
   const checks = executions ?? fallback
@@ -161,12 +174,20 @@ const side = (items: readonly Priced[]): Side => ({
   macos: Math.round(items.reduce((sum, item) => sum + item.macos, 0)),
 })
 
+/** A priced check's name, from the execution `price` serialized. */
+const checkName = (check: string) => parseJson(check, shape({check: isString}), 'A priced check').check
+
 /** What differs between two priced plans: checks added and removed, and checks kept whose suites, shards or filters changed. */
 function difference(name: string, before: Priced, after: Priced): Difference | undefined {
-  const names = (priced: Priced) => priced.checks.map(check => (JSON.parse(check) as Execution).check)
-  const [a, b] = [names(before), names(after)]
+  const [a, b] = [before.checks.map(checkName), after.checks.map(checkName)]
   if (before.checks.join('\n') === after.checks.join('\n')) return undefined
-  const changedChecks = b.filter(check => a.includes(check) && !after.checks.includes(before.checks[a.indexOf(check)]!))
+  // Each name's first execution before, as `a.indexOf` finds it.
+  const was = new Map<string, string>()
+  for (const check of before.checks) if (!was.has(checkName(check))) was.set(checkName(check), check)
+  const changedChecks = b.filter(check => {
+    const execution = was.get(check)
+    return execution !== undefined && !after.checks.includes(execution)
+  })
   return {
     name,
     added: b.filter(check => !a.includes(check)),

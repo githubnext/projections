@@ -454,7 +454,7 @@ export const ArtifactSubjectSchema = Type.Union([
  * verification at `verificationPath`); or, with no document, why there is none: `not-produced` when the projection's
  * build outputs weren't produced in the run, `error` when it failed.
  */
-function artifactProjection(extractionPath: TSchema, verificationPath: TSchema) {
+function artifactProjection<E extends TSchema, V extends TSchema>(extractionPath: E, verificationPath: V) {
   return Type.Union([
     Closed({
       id: ProjectionId,

@@ -17,6 +17,8 @@ export type StaticChecks = [
   Check<Same<T.ComparisonDocument, Static<typeof S.ComparisonDocumentSchema>>>,
   // A manifest is any version a reader accepts: the current schema's or version 0's.
   Check<Same<T.ArtifactManifest, Static<typeof S.ArtifactManifestSchema> | Static<typeof S.ArtifactManifestV0Schema>>>,
+  // An extracted entry's paths are strings, not unknown: the projection schemas keep their path schemas' types.
+  Check<Same<Extract<T.ArtifactProjection, {status: 'extracted'}>['path'], string>>,
   // A scenario is the schema's stricter `oneOf`: one extraction, or before and after.
   Check<[T.Scenario] extends [Static<typeof S.ScenarioSchema>] ? true : false>,
   Check<Same<T.ScenarioExtraction, Static<typeof S.ScenarioExtractionSchema>>>,

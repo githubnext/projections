@@ -5,11 +5,47 @@ use crate::runtime::Runner;
 use serde_json::{Value, json};
 use std::path::Path;
 
+/// The most `git status` output read, in bytes.
+pub(crate) const STATUS_LIMIT: usize = 16 * 1024 * 1024;
+
+/// One `git status --porcelain=v1 -z` entry: its two-letter code and repository-relative path.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct StatusEntry {
+    pub code: String,
+    pub path: String,
+}
+
+/// Parses `git status --porcelain=v1 -z` output; a rename's or copy's original path is skipped.
+pub(crate) fn status_entries(text: &str) -> Vec<StatusEntry> {
+    let mut entries = Vec::new();
+    let mut fields = text.split('\0');
+    while let Some(field) = fields.next() {
+        let (Some(code), Some(path)) = (field.get(..2), field.get(3..)) else {
+            continue;
+        };
+        if path.is_empty() {
+            continue;
+        }
+        // Either column can be a rename or copy: the index's, or the working tree's for an intent-to-add file.
+        if code.contains(['R', 'C']) {
+            fields.next();
+        }
+        entries.push(StatusEntry {
+            code: code.to_owned(),
+            path: path.to_owned(),
+        });
+    }
+    entries
+}
+
 /// Where the checkout stands: its `HEAD`, whether the working tree has
 /// changes, its branch, and the default branch it diverged from.
-pub(super) struct State {
+pub(crate) struct State {
     pub head: Option<String>,
     pub dirty: bool,
+    /// The working tree's uncommitted files: changed (tracked) and untracked.
+    pub changed: u64,
+    pub untracked: u64,
     pub branch: Option<String>,
     pub default_branch: Option<String>,
     pub merge_base: Option<String>,
@@ -18,15 +54,19 @@ pub(super) struct State {
 impl State {
     pub fn read(runner: &Runner, root: &Path) -> Self {
         let head = runner.resolve(root, "HEAD").ok();
-        let dirty = runner
-            .git(
-                root,
-                &["status", "--porcelain=v1", "-z", "--untracked-files=all"],
-                None,
-                16 * 1024 * 1024,
-            )
-            .map(|status| !status.is_empty())
-            .unwrap_or(false);
+        // A status Git can't give (a bare repository) is a clean one: there is no working tree to change.
+        let entries = match runner.git(
+            root,
+            &["status", "--porcelain=v1", "-z", "--untracked-files=all"],
+            None,
+            STATUS_LIMIT,
+        ) {
+            Ok(status) => status_entries(&String::from_utf8_lossy(&status)),
+            Err(_) => Vec::new(),
+        };
+        let untracked = entries.iter().filter(|entry| entry.code == "??").count() as u64;
+        let changed = entries.len() as u64 - untracked;
+        let dirty = !entries.is_empty();
         let branch = runner
             .git_text(root, &["symbolic-ref", "--quiet", "--short", "HEAD"])
             .ok()
@@ -42,6 +82,8 @@ impl State {
         Self {
             head,
             dirty,
+            changed,
+            untracked,
             branch,
             default_branch,
             merge_base,
@@ -105,5 +147,23 @@ impl State {
                 "label": "Your uncommitted changes", "source": "working-tree",
             }));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::status_entries;
+
+    #[test]
+    fn a_rename_in_either_column_skips_its_original_path() {
+        // ` R`: a rename Git sees in the working tree, as for a renamed intent-to-add file.
+        let entries = status_entries("R  moved.txt\0was.txt\0 R new.txt\0old.txt\0 M other.txt\0");
+        let paths: Vec<_> = entries.iter().map(|entry| entry.path.as_str()).collect();
+        assert_eq!(paths, ["moved.txt", "new.txt", "other.txt"]);
+    }
+
+    #[test]
+    fn a_field_that_isnt_an_entry_is_skipped_without_panicking() {
+        assert!(status_entries("€€\0é\0").is_empty());
     }
 }

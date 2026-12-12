@@ -1,6 +1,20 @@
 import {arrowHead, arrowHeadLength, arrowHeadReach} from './arrowhead.js'
 import type {Point} from './edge-arrows.js'
-import {curveMiddle, cutTolerance, layoutEpsilon, pixelTolerance} from './constants.js'
+import {
+  curveMiddle,
+  cutTolerance,
+  layoutEpsilon,
+  pixelTolerance,
+  cubicDegree,
+  cubicPoints,
+  endsPoints,
+  lengthSteps,
+  onAxisTolerance,
+  pathPrecision,
+  runPoints,
+  sampleSpacing,
+  segmentPoints,
+} from './constants.js'
 
 /**
  * A relationship's route: a chain of cubic Bézier segments, `[start, c1, c2,
@@ -13,7 +27,7 @@ const lerp = (a: Point, b: Point, t: number): Point => ({x: a.x + (b.x - a.x) * 
 
 /** A straight segment as one cubic, so every route is a uniform chain. */
 export function lineSpline(from: Point, to: Point): Spline {
-  return [from, lerp(from, to, 1 / 3), lerp(from, to, 2 / 3), to]
+  return [from, lerp(from, to, 1 / cubicDegree), lerp(from, to, 2 / cubicDegree), to]
 }
 
 /** Joins two chains end to start, bridging any gap with a straight cubic. */
@@ -26,9 +40,10 @@ export function joinSplines(first: Spline, second: Spline): Spline {
 
 /** The SVG path data of a chain. */
 export function splinePath(points: Spline): string {
-  const format = (point: Point) => `${Math.round(point.x * 100) / 100},${Math.round(point.y * 100) / 100}`
+  const format = (point: Point) =>
+    `${Math.round(point.x * pathPrecision) / pathPrecision},${Math.round(point.y * pathPrecision) / pathPrecision}`
   let d = `M${format(points[0]!)}`
-  for (let index = 1; index + 2 < points.length; index += 3) {
+  for (let index = 1; index + 2 < points.length; index += segmentPoints) {
     d += ` C${format(points[index]!)} ${format(points[index + 1]!)} ${format(points[index + 2]!)}`
   }
   return d
@@ -38,16 +53,16 @@ export function splinePath(points: Spline): string {
 export function cubicPoint(p0: Point, c1: Point, c2: Point, p1: Point, t: number): Point {
   const s = 1 - t
   return {
-    x: s * s * s * p0.x + 3 * s * s * t * c1.x + 3 * s * t * t * c2.x + t * t * t * p1.x,
-    y: s * s * s * p0.y + 3 * s * s * t * c1.y + 3 * s * t * t * c2.y + t * t * t * p1.y,
+    x: s * s * s * p0.x + cubicDegree * s * s * t * c1.x + cubicDegree * s * t * t * c2.x + t * t * t * p1.x,
+    y: s * s * s * p0.y + cubicDegree * s * s * t * c1.y + cubicDegree * s * t * t * c2.y + t * t * t * p1.y,
   }
 }
 
 /** Points along a chain, about `spacing` apart, for geometry checks. */
-export function sampleSpline(points: Spline, spacing = 3): Point[] {
+export function sampleSpline(points: Spline, spacing = sampleSpacing): Point[] {
   const samples: Point[] = [points[0]!]
-  for (let index = 0; index + 3 < points.length; index += 3) {
-    const [p0, c1, c2, p1] = points.slice(index, index + 4) as [Point, Point, Point, Point]
+  for (let index = 0; index + segmentPoints < points.length; index += segmentPoints) {
+    const [p0, c1, c2, p1] = points.slice(index, index + cubicPoints) as [Point, Point, Point, Point]
     const length = Math.hypot(c1.x - p0.x, c1.y - p0.y) + Math.hypot(c2.x - c1.x, c2.y - c1.y) + Math.hypot(p1.x - c2.x, p1.y - c2.y)
     const count = Math.max(1, Math.ceil(length / spacing))
     for (let step = 1; step <= count; step++) samples.push(cubicPoint(p0, c1, c2, p1, step / count))
@@ -59,39 +74,39 @@ export function sampleSpline(points: Spline, spacing = 3): Point[] {
 function subdivide(points: Spline): Spline {
   let longest = 0,
     length = -1
-  for (let index = 0; index + 3 < points.length; index += 3) {
-    const span = Math.hypot(points[index + 3]!.x - points[index]!.x, points[index + 3]!.y - points[index]!.y)
+  for (let index = 0; index + segmentPoints < points.length; index += segmentPoints) {
+    const span = Math.hypot(points[index + segmentPoints]!.x - points[index]!.x, points[index + segmentPoints]!.y - points[index]!.y)
     if (span > length) {
       length = span
       longest = index
     }
   }
-  const [p0, c1, c2, p1] = points.slice(longest, longest + 4) as [Point, Point, Point, Point]
+  const [p0, c1, c2, p1] = points.slice(longest, longest + cubicPoints) as [Point, Point, Point, Point]
   const a = lerp(p0, c1, curveMiddle),
     b = lerp(c1, c2, curveMiddle),
     c = lerp(c2, p1, curveMiddle)
   const d = lerp(a, b, curveMiddle),
     e = lerp(b, c, curveMiddle),
     middle = lerp(d, e, curveMiddle)
-  return [...points.slice(0, longest + 1), a, d, middle, e, c, ...points.slice(longest + 3)]
+  return [...points.slice(0, longest + 1), a, d, middle, e, c, ...points.slice(longest + segmentPoints)]
 }
 
 /** A chain with exactly `segments` segments drawing the same curve. */
 export function withSegments(points: Spline, segments: number): Spline {
   let result = points
-  while ((result.length - 1) / 3 < segments) result = subdivide(result)
+  while ((result.length - 1) / segmentPoints < segments) result = subdivide(result)
   return result
 }
 
 /** Where each segment of a chain ends, as a fraction of the chain's length (the last is 1). */
 function segmentEnds(points: Spline): number[] {
   const lengths: number[] = []
-  for (let index = 0; index + 3 < points.length; index += 3) {
-    const [p0, c1, c2, p1] = points.slice(index, index + 4) as [Point, Point, Point, Point]
+  for (let index = 0; index + segmentPoints < points.length; index += segmentPoints) {
+    const [p0, c1, c2, p1] = points.slice(index, index + cubicPoints) as [Point, Point, Point, Point]
     let length = 0,
       previous = p0
-    for (let step = 1; step <= 8; step++) {
-      const point = cubicPoint(p0, c1, c2, p1, step / 8)
+    for (let step = 1; step <= lengthSteps; step++) {
+      const point = cubicPoint(p0, c1, c2, p1, step / lengthSteps)
       length += Math.hypot(point.x - previous.x, point.y - previous.y)
       previous = point
     }
@@ -113,8 +128,8 @@ function splitAt(points: Spline, ends: readonly number[], at: readonly number[])
   for (let segment = 0; segment < ends.length; segment++) {
     const start = segment ? ends[segment - 1]! : 0,
       end = ends[segment]!
-    const p1 = points[segment * 3 + 3]!
-    let [p0, c1, c2] = points.slice(segment * 3, segment * 3 + 3) as [Point, Point, Point]
+    const p1 = points[segment * segmentPoints + segmentPoints]!
+    let [p0, c1, c2] = points.slice(segment * segmentPoints, segment * segmentPoints + segmentPoints) as [Point, Point, Point]
     let consumed = 0
     while (cut < at.length && at[cut]! < end - cutTolerance) {
       const fraction = at[cut++]!
@@ -156,7 +171,7 @@ function align(before: Spline, after: Spline): [Spline, Spline] {
   let result: [Spline, Spline] = [splitAt(before, a, cuts), splitAt(after, b, cuts)]
   // Breakpoints closer than the tolerance can leave the two a segment apart; subdivide evenly then.
   if (result[0].length !== result[1].length) {
-    const segments = Math.max(before.length - 1, after.length - 1) / 3
+    const segments = Math.max(before.length - 1, after.length - 1) / segmentPoints
     result = [withSegments(before, segments), withSegments(after, segments)]
   }
   if (!aligned.has(before)) aligned.set(before, new WeakMap())
@@ -190,9 +205,9 @@ export function followEndpoints(points: Spline, source: Point, target: Point): S
   for (let index = 1; index < points.length; index++) {
     distances.push(distances[index - 1]! + Math.hypot(points[index]!.x - points[index - 1]!.x, points[index]!.y - points[index - 1]!.y))
   }
-  const ends = points.length >= 10
-  const first = ends ? distances[3]! : 0,
-    last = ends ? distances.at(-4)! : distances.at(-1)!
+  const ends = points.length >= endsPoints
+  const first = ends ? distances[segmentPoints]! : 0,
+    last = ends ? distances.at(-cubicPoints)! : distances.at(-1)!
   const span = last - first || 1
   return points.map((point, index) => {
     const share = Math.max(0, Math.min(1, (distances[index]! - first) / span))
@@ -250,30 +265,33 @@ export function arrowEnding(
   const {direction, base, lead} = head
   // A route that already ends with a straight run along the head's axis, at least the lead-in long, keeps its
   // course: the shaft is cut at the base, so the route's own S runs into the head.
-  if (points.length >= 7) {
-    const [p, c1, c2] = points.slice(-4) as [Point, Point, Point]
+  if (points.length >= runPoints) {
+    const [p, c1, c2] = points.slice(-cubicPoints) as [Point, Point, Point]
     const run = (tip.x - p.x) * direction.x + (tip.y - p.y) * direction.y
     const offAxis = (point: Point) => Math.abs((point.x - tip.x) * direction.y - (point.y - tip.y) * direction.x)
     if (
       run + outset >= arrowHeadReach - pixelTolerance &&
       run > arrowHeadLength + pixelTolerance &&
-      offAxis(p) < 0.25 &&
-      offAxis(c1) < 0.25 &&
-      offAxis(c2) < 0.25
+      offAxis(p) < onAxisTolerance &&
+      offAxis(c1) < onAxisTolerance &&
+      offAxis(c2) < onAxisTolerance
     ) {
       // Snapped onto the axis exactly (a morph between two such tails can stray by a fraction of a unit).
       const onAxis = {x: tip.x - direction.x * run, y: tip.y - direction.y * run}
-      const shaft = [...points.slice(0, -4), onAxis, ...lineSpline(onAxis, base).slice(1)]
-      if (points.length > 4) {
-        shaft[shaft.length - 5] = {x: shaft.at(-5)!.x + onAxis.x - p.x, y: shaft.at(-5)!.y + onAxis.y - p.y}
+      const shaft = [...points.slice(0, -cubicPoints), onAxis, ...lineSpline(onAxis, base).slice(1)]
+      if (points.length > cubicPoints) {
+        shaft[shaft.length - cubicPoints - 1] = {
+          x: shaft.at(-cubicPoints - 1)!.x + onAxis.x - p.x,
+          y: shaft.at(-cubicPoints - 1)!.y + onAxis.y - p.y,
+        }
       }
       return {shaft, tip, direction, base, head: head.path}
     }
   }
   // How far a point lies past the start of the lead-in, along the head's axis.
   const past = (point: Point) => (point.x - lead.x) * direction.x + (point.y - lead.y) * direction.y
-  let from = points.length - 4
-  while (from > 0 && past(points[from]!) > -1) from -= 3
+  let from = points.length - cubicPoints
+  while (from > 0 && past(points[from]!) > -1) from -= segmentPoints
   const start = points[from]!
   if (from < 0 || past(start) > -1) return {shaft: lineSpline(start, base), tip, direction, base, head: head.path}
   // Leave `start` along the route's own tangent there, so the curve continues the course it was on.
@@ -282,8 +300,9 @@ export function arrowEnding(
     return length > layoutEpsilon ? {x: (toward.x - origin.x) / length, y: (toward.y - origin.y) / length} : undefined
   }
   const tangent =
-    (from > 0 ? (unit(points[from - 1]!, start) ?? unit(points[from - 3]!, start)) : unit(start, points[1]!)) ?? unit(start, lead)!
-  const handle = Math.hypot(lead.x - start.x, lead.y - start.y) / 3
+    (from > 0 ? (unit(points[from - 1]!, start) ?? unit(points[from - segmentPoints]!, start)) : unit(start, points[1]!)) ??
+    unit(start, lead)!
+  const handle = Math.hypot(lead.x - start.x, lead.y - start.y) / cubicDegree
   const shaft = [
     ...points.slice(0, from + 1),
     {x: start.x + tangent.x * handle, y: start.y + tangent.y * handle},

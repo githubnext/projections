@@ -2,13 +2,15 @@ import type {Sweep} from '@githubnext/projections-schemas/runner'
 import type * as vscode from 'vscode'
 import type {ViewingRow} from '../choices/viewing-rows.js'
 import type {FolderModel} from '../folder-model.js'
+import type {RevisionPair} from '../projections/pairs.js'
 
 export interface ViewingHost {
   request: (
     folder: vscode.WorkspaceFolder,
     request: {method: 'GET' | 'POST'; path: string; body?: unknown},
   ) => Promise<{status: number; body: unknown}>
-  resolveCommits: (cwd: string, refs: string[]) => Promise<(string | undefined)[]>
+  /** The commits a pair's sides name here, as the CLI resolves them. */
+  resolveCommits: (folder: vscode.WorkspaceFolder, pair: RevisionPair) => Promise<(string | undefined)[]>
   /** The open pull request of the folder's current branch, if `gh` says there is one. */
   pullRequest: (folder: vscode.WorkspaceFolder, branch: string) => Promise<number | undefined>
 }

@@ -63,7 +63,7 @@ pub(super) struct SweepRun {
     pub(super) changes: Vec<Value>,
     /// The same changes, for bookmarking them.
     pub(super) swept: Vec<crate::sweep::Change>,
-    rows: Vec<Value>,
+    pub(super) rows: Vec<Value>,
     /// The candidates left out, as `explore --sweep` leaves them out ([`crate::explore::cap`]).
     not_swept: Vec<Value>,
     pub(super) cells: Vec<Value>,

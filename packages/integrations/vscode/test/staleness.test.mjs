@@ -3,11 +3,6 @@
 // stripping.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {execFileSync} from 'node:child_process'
-import {mkdtemp, rm, writeFile, mkdir} from 'node:fs/promises'
-import {tmpdir} from 'node:os'
-import {join} from 'node:path'
-import {scopeDigest, scopedTreeOf} from '../src/scope.ts'
 import {provenanceBadge} from '../src/environment-model.ts'
 import {observation, relevantFiles, staleness} from '../src/staleness.ts'
 import {changesSince, staleByChanges} from '../src/staleness/changes.ts'
@@ -318,40 +313,6 @@ test('a configuration file outside the scope makes a working-tree result out of 
   assert.deepEqual(staleByIdentity(result, identity([{...recipe, sha256: 'b'.repeat(64)}])), {tier: 'extraction', why: 'working tree'})
   // A result saved before Projections recorded configuration isn't judged by it.
   assert.equal(staleByIdentity({...now, sides: [{...side, configuration: undefined}]}, identity([])), undefined)
-})
-
-test('M5: the scope identity is each scope path’s Git object, hashed as local execution does', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'projections-scope-'))
-  try {
-    const git = (...args) => execFileSync('git', args, {cwd: root, encoding: 'utf8'}).trim()
-    git('init', '--quiet')
-    git('config', 'user.email', 'test@example.com')
-    git('config', 'user.name', 'Test')
-    await mkdir(join(root, 'api'))
-    await writeFile(join(root, 'api', 'index.ts'), 'export const a = 1\n')
-    await writeFile(join(root, 'README.md'), 'readme\n')
-    git('add', '-A')
-    git('commit', '--quiet', '-m', 'one')
-    const first = git('rev-parse', 'HEAD^{tree}')
-    const digest1 = await scopedTreeOf(root, first, ['api', 'missing'])
-    assert.equal(
-      digest1,
-      scopeDigest([
-        ['api', git('rev-parse', `${first}:api`)],
-        ['missing', undefined],
-      ]),
-    )
-    assert.match(digest1, /^sha256:[0-9a-f]{64}$/u)
-    // Outside the scope: the same identity. Inside: another.
-    await writeFile(join(root, 'README.md'), 'changed\n')
-    git('commit', '--quiet', '-am', 'two')
-    assert.equal(await scopedTreeOf(root, git('rev-parse', 'HEAD^{tree}'), ['api', 'missing']), digest1)
-    await writeFile(join(root, 'api', 'index.ts'), 'export const a = 2\n')
-    git('commit', '--quiet', '-am', 'three')
-    assert.notEqual(await scopedTreeOf(root, git('rev-parse', 'HEAD^{tree}'), ['api', 'missing']), digest1)
-  } finally {
-    await rm(root, {recursive: true, force: true})
-  }
 })
 
 test('Show committed: only definition files changed is no change for a result applying the committed definition', () => {

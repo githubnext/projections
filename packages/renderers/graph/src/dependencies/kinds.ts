@@ -28,6 +28,9 @@ export function isRootEntity(entity: Entity): boolean {
   return entity.data?.workspaceMember === true || rootKinds.has(entity.kind)
 }
 
+/** The kinds the graph draws cards as that no extractor names: its workspace members and installed packages. */
+export type DrawnKind = 'workspace' | 'package'
+
 /**
  * The kind a card names: `workspace` for workspace members (npm, pnpm, Yarn
  * and Cargo), `package` for installed packages; other kinds as extracted. The

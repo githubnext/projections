@@ -3,17 +3,11 @@
 
 use serde_json::Value;
 
-const MODE_NAMES: [(&str, &str); 4] = [
-    ("side-by-side", "Side by side"),
-    ("animated", "Animated"),
-    ("swipe", "Swipe"),
-    ("diff", "Diff"),
-];
-
-/// Says what the page shows, given its `view` and `summary` reports.
-pub(super) fn describe(lines: &mut Vec<String>, view: &Value, summary: &Value) {
-    if let Some(mode) = view["mode"].as_str() {
-        lines.push(mode_line(view, mode));
+/// Says what the page shows, given its `view` and `summary` reports, and the definition the view applies (the
+/// description's, [`crate::history::describe`]).
+pub(super) fn describe(lines: &mut Vec<String>, view: &Value, summary: &Value, definition: &str) {
+    if view["mode"].is_string() || view["showAs"].is_string() {
+        lines.push(mode_line(view));
     }
     status(lines, summary);
     for notice in summary["notices"].as_array().into_iter().flatten() {
@@ -48,27 +42,25 @@ pub(super) fn describe(lines: &mut Vec<String>, view: &Value, summary: &Value) {
     if summary["status"] == "ok" {
         lines.push("Up to date: the viewer extracts again when the working tree changes.".to_owned());
     }
-    lines.push("Definition: the working tree's, with any uncommitted edits.".to_owned());
+    lines.push(format!("Definition applied: {definition}."));
 }
 
-fn mode_name(mode: &str) -> &str {
-    MODE_NAMES.iter().find(|(id, _)| *id == mode).map_or(mode, |(_, name)| name)
-}
-
-fn mode_line(view: &Value, mode: &str) -> String {
-    let offered: Vec<&str> = MODE_NAMES
-        .iter()
-        .filter(|(id, _)| view["modes"].as_array().is_some_and(|modes| modes.iter().any(|item| item == id)))
-        .map(|(_, name)| *name)
+/// The mode line: the mode shown (or one revision), the ones offered in the host's order, and how it is shown.
+fn mode_line(view: &Value) -> String {
+    let offered: Vec<&str> = crate::view::modes::ordered(view["modes"].as_array().into_iter().flatten().filter_map(Value::as_str))
+        .into_iter()
+        .map(crate::view::modes::label)
         .collect();
+    let shown_as = view["showAs"].as_str().filter(|shown| *shown != "renderer");
     format!(
-        "Mode: {}{}{}.",
-        mode_name(mode),
+        "Mode: {}{}{}{}.",
+        view["mode"].as_str().map_or("one revision", crate::view::modes::label),
         if offered.len() > 1 {
             format!(" (of {})", offered.join(", "))
         } else {
             String::new()
         },
+        shown_as.map(|shown| format!(", as a {shown}")).unwrap_or_default(),
         if view["changesOnly"] == true { ", changes only" } else { "" }
     )
 }

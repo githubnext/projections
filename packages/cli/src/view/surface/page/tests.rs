@@ -19,7 +19,7 @@ fn a_change_is_listed_with_its_context() {
         ],
     });
     let mut lines = Vec::new();
-    describe(&mut lines, &view, &json!({}));
+    describe(&mut lines, &view, &json!({}), "the working tree's");
     let text = lines.join("\n");
     assert!(
         text.contains(
@@ -42,4 +42,19 @@ fn a_change_is_listed_with_its_context() {
         text.contains("  context: module module [module] (derived: the comparison was saved without context)"),
         "{text}"
     );
+}
+
+/// The page report both agent adapters read (`tests/fixtures/agent-views.json`): its mode in the toolbar's order, its
+/// counts, a split, and the selection read as VS Code's current view reads them (`pageLines`).
+#[test]
+fn the_page_report_reads_as_vs_codes() {
+    let fixture: serde_json::Value = serde_json::from_str(include_str!("../../../../tests/fixtures/agent-views.json")).unwrap();
+    for page in [&fixture["page"], &fixture["page"]["split"]] {
+        let view = &page["view"];
+        let mut lines = Vec::new();
+        describe(&mut lines, view, &json!({"status": view["status"]}), "the working tree's");
+        let expected: Vec<&str> = page["lines"].as_array().unwrap().iter().filter_map(|line| line.as_str()).collect();
+        let found: Vec<&str> = lines.iter().map(String::as_str).filter(|line| expected.contains(line)).collect();
+        assert_eq!(found, expected, "{lines:#?}");
+    }
 }

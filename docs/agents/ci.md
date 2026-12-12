@@ -275,12 +275,12 @@ wasn't produced.
 On its own, the step only needs `contents: read`—uploading an artifact needs no
 extra permission. Add `pull-requests: write` only if you enable `comment: true`.
 Committing snapshots is the [publish command's](#publishing-snapshots) job, in a
-job of its own that alone has `contents: write`. When
-editing an existing workflow, scope `permissions:` to that specific job rather
-than the entire workflow. If you enable `trust: true`, keep the job restricted
-to read-only permissions and no secrets (see [Trust](#trust)). Pull requests
-from forks never receive a writable token, so they won't get a PR comment,
-though their job summary and artifact are still generated.
+job of its own that alone has `contents: write`. When editing an existing
+workflow, scope `permissions:` to that specific job rather than the entire
+workflow. If you enable `trust: true`, keep the job restricted to read-only
+permissions and no secrets (see [Trust](#trust)). Pull requests from forks never
+receive a writable token, so they won't get a PR comment, though their job
+summary and artifact are still generated.
 
 ### Attesting the artifact
 
@@ -331,13 +331,13 @@ isolation. GitHub-hosted runners without a container don't need it.
     snapshots: architecture, files
 ```
 
-### Publishing snapshots
+## Publishing snapshots
 
-The step itself never writes to your repository: committing the snapshots is
-the job of the **publish** command, `githubnext/projections/publish@v0`, in a
-job of its own after the one that projects. It downloads the
-`projections-snapshots` artifact of the same run and commits the images through
-the GitHub API, so it's the only job that needs `contents: write`:
+The step itself never writes to your repository: committing the snapshots is the
+job of the **publish** command, `githubnext/projections/publish@v0`, in a job of
+its own after the one that projects. It downloads the `projections-snapshots`
+artifact of the same run and commits the images through the GitHub API, so it's
+the only job that needs `contents: write`:
 
 ```yaml
 jobs:
@@ -400,8 +400,8 @@ committed the snapshots from the step itself, with `snapshots-commit` (and
 still work in this release, with a warning naming the job that replaces them,
 and will be removed in the next: move them to a publish job as above, where
 `snapshots-path` becomes `path`, `snapshots-commit-message` becomes `message`
-and `snapshots-branch` becomes `branch`, and drop `contents: write` from the
-job that projects.
+and `snapshots-branch` becomes `branch`, and drop `contents: write` from the job
+that projects.
 
 ## Reviewing the results
 

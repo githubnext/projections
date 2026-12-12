@@ -315,7 +315,7 @@ isolation. GitHub-hosted runners without a container don't need it.
     snapshots: architecture, files
 ```
 
-### Publishing snapshots
+## Publishing snapshots
 
 The step itself never writes to your repository: committing the snapshots is the
 job of the **publish** command, `githubnext/projections/publish@v0`, in a job of

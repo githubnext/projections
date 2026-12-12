@@ -263,20 +263,22 @@ test('headings wrap onto three lines by default, then end in an ellipsis, whole 
           hidden: clamp ? clamp.scrollHeight > clamp.clientHeight + 1 : false,
           title: (clamp ?? text)?.getAttribute('title') ?? null,
           titled: cell.closest('.pk-table-head')?.querySelectorAll('.pk-table-text[title], .pk-line-limit[title]').length ?? 0,
+          // A cut heading's lines aren't trimmed to its capitals, which would cut its letters at the clamp.
+          trimmed: clamp ? getComputedStyle(clamp).getPropertyValue('text-box-trim') : 'n/a',
         }
       })
   for (const [limits, expected] of [
     // The default: three lines, the rest hidden behind an ellipsis, the whole heading its tooltip (and only it titled).
-    [{}, {lines: 3, hidden: true, title: long, titled: 1}],
+    [{}, {lines: 3, hidden: true, title: long, titled: 1, trimmed: 'none'}],
     // No limit: every line shown, as long as it takes, and no tooltip.
-    [{headingLines: null}, {lines: 4, hidden: false, title: null, titled: 0}],
+    [{headingLines: null}, {lines: 4, hidden: false, title: null, titled: 0, trimmed: 'n/a'}],
     // The column's own limit over the table's: one line for it, the others still three.
     [
       {headingLines: null, columnLines: 1},
-      {lines: 1, hidden: true, title: long, titled: 1},
+      {lines: 1, hidden: true, title: long, titled: 1, trimmed: 'none'},
     ],
-    [{columnLines: null}, {lines: 4, hidden: false, title: null, titled: 0}],
-  ] satisfies [Partial<TableMode>, {lines: number; hidden: boolean; title: string | null; titled: number}][]) {
+    [{columnLines: null}, {lines: 4, hidden: false, title: null, titled: 0, trimmed: 'n/a'}],
+  ] satisfies [Partial<TableMode>, {lines: number; hidden: boolean; title: string | null; titled: number; trimmed: string}][]) {
     const mode: TableMode = {diff: true, progress: 1, emphasis: 1, wide: true, bare: true, sortable: true, ...limits}
     await target.evaluate(shown => globalThis.showTable(shown), mode)
     await target.evaluate(() => document.fonts.ready)
@@ -306,6 +308,22 @@ test('a status of two parts wraps in the Change column and keeps its row as tall
   const [marked, unmarked] = [await measured(1), await measured(0)]
   expect(marked.lines).toBe(2)
   expect(unmarked.height).toBeCloseTo(marked.height, 2)
+})
+
+test('text cut to its lines is cut again when the block it lays out in narrows, and whole again when it widens', async ({page: target}) => {
+  await target.setContent(await tablePage())
+  await target.evaluate(() => globalThis.showLineLimit())
+  const text = target.locator('#limited > span')
+  const resize = (width: number) =>
+    target.locator('#limited').evaluate((box, to) => {
+      if (box instanceof HTMLElement) box.style.width = `${to}px`
+    }, width)
+  await expect(text).not.toHaveAttribute('title')
+  await resize(160)
+  await expect(text).toHaveClass(/pk-line-limit/u)
+  await expect(text).toHaveAttribute('title', /^A paragraph of words/u)
+  await resize(600)
+  await expect(text).not.toHaveAttribute('title')
 })
 
 test("a value drawn by `render` that one version lacks is still the cell's own text: wrapped, on whole line heights in its row", async ({

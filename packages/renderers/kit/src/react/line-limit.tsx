@@ -8,6 +8,15 @@ function lineCount(element: Element): number {
   return new Set([...range.getClientRects()].filter(rect => rect.width > 0).map(rect => Math.round(rect.top))).size
 }
 
+/** The nearest box around an element that lays out lines (not inline, nor `display: contents`). */
+function lineBox(element: Element): Element | undefined {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const display = getComputedStyle(node).display
+    if (display !== 'inline' && display !== 'contents') return node
+  }
+  return undefined
+}
+
 /** Props of `LineLimitedText`. */
 export interface LineLimitedTextProps {
   /** The words, whole in the tooltip once they are cut. */
@@ -43,6 +52,9 @@ export function LineLimitedText({text, lines, className, label = false}: LineLim
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(box)
+    // An inline box's resizes aren't reported: the box it lays out in is watched too, so a narrower one cuts it.
+    const holder = lineBox(box)
+    if (holder) observer.observe(holder)
     return () => observer.disconnect()
   }, [text, most])
   const limit: Record<string, string> = cut && most !== null ? {'--pk-line-limit': String(most)} : {}

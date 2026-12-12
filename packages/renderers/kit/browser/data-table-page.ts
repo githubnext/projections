@@ -8,6 +8,7 @@ import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
 import type {TableRow} from '../src/table.js'
 import {DataTable, type DataTableColumn} from '../src/react/data-table.js'
+import {LineLimitedText} from '../src/react/line-limit.js'
 import {Fold} from '../src/react/fold.js'
 import {CardGrid, ContentView, EntityCard, Group, Stack} from '../src/react/layout-components.js'
 import {Tag} from '../src/react/type.js'
@@ -65,6 +66,8 @@ export interface TableMode {
 
 declare global {
   var showTable: (mode: TableMode) => void
+  /** `LineLimitedText` in a plain block (not a flex or grid item) of the width asked for, its words a paragraph. */
+  var showLineLimit: () => void
 }
 
 const columns: DataTableColumn<Package>[] = [
@@ -403,6 +406,25 @@ globalThis.showTable = mode => {
             h('p', {key: 'tags'}, h(Tag, {code: true, children: 'net/http'}), ' ', h(Tag, {children: 'Singleton'})),
           ],
         }),
+      ),
+    )
+  })
+}
+
+globalThis.showLineLimit = () => {
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk'},
+        h(
+          'p',
+          {id: 'limited', style: {width: '600px'}},
+          h(LineLimitedText, {
+            text: 'A paragraph of words long enough to wrap onto more than two lines once its box is narrowed',
+            lines: 2,
+          }),
+        ),
       ),
     )
   })

@@ -767,9 +767,10 @@ test("a long choice name is cut short in the header's room, whole on hover", asy
     const choice = header.locator('.pi-viewer-choice')
     await expect(choice).toHaveAttribute('title', new RegExp(`^Bookmark: ${title}`, 'u'))
     const [whole, compared] = await Promise.all([header.boundingBox(), header.locator('.pi-viewer-compared').boundingBox()])
+    if (!whole || !compared) throw new Error('The header and what it compares are laid out')
     // Within the 55% the header gives what is compared, the name cut with an ellipsis rather than spilling out.
-    expect(compared!.width).toBeLessThanOrEqual(whole!.width * 0.55 + 1)
-    expect(compared!.x + compared!.width).toBeLessThanOrEqual(whole!.x + whole!.width)
+    expect(compared.width).toBeLessThanOrEqual(whole.width * 0.55 + 1)
+    expect(compared.x + compared.width).toBeLessThanOrEqual(whole.x + whole.width)
     const cut = await choice.locator('.pi-viewer-text').evaluate(element => element.scrollWidth > element.clientWidth)
     expect(cut).toBe(true)
   } finally {

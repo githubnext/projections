@@ -464,3 +464,19 @@ test("one revision's reach view lists the first dozen entry points of each kind,
   await expect(routes).toHaveCount(41)
   await expect(frame.getByRole('button', {name: 'Hide 29 more routes'})).toHaveAttribute('aria-expanded', 'true')
 })
+
+test('in the diff, a reach that starts to write says both: it called, it writes', async ({page}) => {
+  const before = fixture('request-flows-reach-before')
+  const after = {
+    ...before,
+    entities: before.entities.map(entity =>
+      entity.id === 'boundary:mail:call' ? {...entity, data: {...entity.data, write: true}} : entity,
+    ),
+  }
+  const renderer = await openRenderer(page, {renderer: 'architecture', before, after, comparisonMode: 'diff', height: 650})
+  await expect.poll(async () => (await renderer.state()).controls.map(control => control.id)).toContain('view')
+  await renderer.setOptions({view: 'reach'})
+  const changed = renderer.frame.locator('table.pk-matrix-grid [data-change="modified"] [data-projections-changed-value]')
+  await expect(changed.first()).toContainText('calls')
+  await expect(changed.first()).toContainText('writes')
+})

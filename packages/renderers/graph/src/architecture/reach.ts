@@ -8,7 +8,7 @@ import {compareIds, type ChangeClassification, type ComparisonModel} from '@gith
 
 import {reachedOn, type Reach, type Side} from './reach-sources.js'
 
-export {boundaryKind, reachKind} from './reach-sources.js'
+export {boundaryKind, reachKind, type Side} from './reach-sources.js'
 
 /** One column: an outside system, by the name its boundaries give it (`data.system`) or `metadata.reaches` lists. */
 export interface ReachColumn {
@@ -19,13 +19,13 @@ export interface ReachColumn {
 
 /**
  * One cell: whether the entry point gained, lost or kept its reach of the system (modified when it newly writes to it, or
- * no longer does), whether it writes to it in each revision (unknown for `metadata.reaches`, which doesn't say), and the
- * relationship that says so, if one does.
+ * no longer does), and in each revision whether it writes to it (unknown for `metadata.reaches`, which doesn't say) and
+ * the relationship that says it reaches it (none for `metadata.reaches`).
  */
 export interface ReachCell {
   change: ChangeClassification
   writes: Partial<Record<Side, boolean>>
-  id?: string
+  ids: Partial<Record<Side, string>>
 }
 
 /** One row: an entry point, its label in each revision it is in, and its change in each system it reaches in either. */
@@ -92,8 +92,8 @@ export function reachTable(model: ComparisonModel): ReachTable | undefined {
         ...(then?.write === undefined ? {} : {before: then.write}),
         ...(current?.write === undefined ? {} : {after: current.write}),
       }
-      const relationship = current?.id ?? then?.id
-      cells.set(system, {change: cellChange(then, current), writes, ...(relationship === undefined ? {} : {id: relationship})})
+      const ids = {...(then?.id === undefined ? {} : {before: then.id}), ...(current?.id === undefined ? {} : {after: current.id})}
+      cells.set(system, {change: cellChange(then, current), writes, ids})
     }
     const change = headingChange(entry)
     const labels = {...(entry.before ? {before: entry.before.label} : {}), ...(entry.after ? {after: entry.after.label} : {})}

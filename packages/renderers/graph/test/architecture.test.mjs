@@ -476,7 +476,7 @@ test("a comparison's reach table lists each entry point's reach by kind, and wha
   // It newly writes to Payments, through the relationship that says so.
   const payments = tool.cells.get('Payments')
   assert.deepEqual([payments.change, payments.writes], ['added', {after: true}])
-  assert.equal(payments.id, 'reaches:tool:list_orders_2->boundary:payments:write')
+  assert.deepEqual(payments.ids, {after: 'reaches:tool:list_orders_2->boundary:payments:write'})
   assert.equal(rows(table, 'route').find(entry => entry.id === 'route:POST /api/exports').change, 'added')
   // A new explanation of the same reach (its volatile `via` and `path`) isn't a change.
   assert.ok(!rows(table, 'route').find(entry => entry.id === 'route:GET /api/items').changed)
@@ -516,8 +516,11 @@ test("each revision's reach is read from what it has, relationships or metadata,
   const listed = {...before, relationships: before.relationships.filter(row => row.kind !== 'reaches')}
   const after = fixture('request-flows-reach-before')
   const table = reachTable(comparisonModel(listed, after, await engine.compare(listed, after)))
-  // The routes reach the same systems either way, and metadata doesn't say what is written: no change.
+  // The routes reach the same systems either way, and metadata doesn't say what is written: no change. Before's
+  // cells name no relationship, After's theirs.
   assert.ok(rows(table, 'route').every(entry => !entry.changed))
+  const cells = rows(table, 'route').flatMap(entry => [...entry.cells.values()])
+  assert.ok(cells.every(cell => cell.ids.before === undefined && cell.ids.after !== undefined && cell.writes.before === undefined))
 })
 
 test('a route listed as reaching nothing is a row, its cells vacant', () => {

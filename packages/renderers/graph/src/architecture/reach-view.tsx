@@ -12,12 +12,13 @@ import {
   useKindNoun,
   type MatrixAxis,
   type MatrixCell,
+  ValueChange,
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
 import {countText} from '@githubnext/projections-renderer-kit'
 import {reachRowLimit} from '../constants.js'
 import {comparisonSide} from '@githubnext/projections-renderer-sdk/crossover'
-import {reachOnSide, reachTable, type ReachRow, type ReachTable} from './reach.js'
+import {reachOnSide, reachTable, type ReachCell, type ReachRow, type ReachTable, type Side} from './reach.js'
 
 /** Draws `table` (`reachTable` of the document), declaring `controls` (the presentation's, which switch back). */
 export function ReachView({
@@ -88,20 +89,41 @@ export function ReachView({
   )
 }
 
+/** Which revision a cell is drawn from: a pane's own; in the diff, After's, unless the reach left. */
+function drawnFrom(side: 'diff' | Side, cell: ReachCell): Side {
+  if (side !== 'diff') return side
+  return cell.change === 'removed' ? 'before' : 'after'
+}
+
+/** How a cell says it reaches its system, in the revision `writes` is from: it writes to it, or it calls it. */
+const reachWord = (writes: boolean) => (writes ? 'writes' : 'calls')
+
 /**
- * A cell: a mark where the entry point calls the system, the word where it writes to it, as the revision drawn says
- * (the diff, After's unless it left). `metadata.reaches` doesn't say, so its cells are marks.
+ * A cell: a mark where the entry point calls the system, the word where it writes to it, each as the revision drawn says
+ * (`drawnFrom`); in the diff, a reach that starts or stops writing says both. `metadata.reaches` doesn't say what is
+ * written, so its cells are marks, and names no relationship to select.
  */
-function cellOf(rows: readonly ReachRow[], key: string, column: string | undefined, side: 'diff' | 'before' | 'after'): MatrixCell | null {
+function cellOf(rows: readonly ReachRow[], key: string, column: string | undefined, side: 'diff' | Side): MatrixCell | null {
   const row = rows.find(entry => entry.id === key)
   const cell = column === undefined ? undefined : row?.cells.get(column)
   if (!row || !cell || column === undefined) return null
-  const writes = side === 'before' ? cell.writes.before : (cell.writes.after ?? cell.writes.before)
+  const from = drawnFrom(side, cell)
+  const writes = cell.writes[from]
+  const id = cell.ids[from]
+  const {before, after} = cell.writes
+  if (side === 'diff' && cell.change === 'modified' && before !== undefined && after !== undefined) {
+    return {
+      change: cell.change,
+      title: `${row.label} ${reachWord(before)} → ${reachWord(after)} ${column}`,
+      content: <ValueChange before={reachWord(before)} after={reachWord(after)} layout="inline" variant="text" />,
+      ...(id === undefined ? {} : {id}),
+    }
+  }
   return {
     change: cell.change,
     title: `${row.label} ${writes === true ? 'writes to' : 'reaches'} ${column}`,
-    ...(writes === true ? {content: <span className="pk-label">writes</span>} : {}),
-    ...(cell.id === undefined ? {} : {id: cell.id}),
+    ...(writes === true ? {content: <span className="pk-label">{reachWord(true)}</span>} : {}),
+    ...(id === undefined ? {} : {id}),
   }
 }
 

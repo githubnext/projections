@@ -32,7 +32,7 @@ const repository = environment.GITHUB_REPOSITORY ?? ''
 /** The target from the publish command's inputs, or from the Action's deprecated ones. */
 function target() {
   if (environment.INPUT_SNAPSHOTS_COMMIT === undefined) {
-    const options = {branch: environment.INPUT_BRANCH, path: environment.INPUT_PATH, message: environment.INPUT_MESSAGE}
+    const options = {branch: environment.INPUT_BRANCH, path: environment.INPUT_PATH, message: environment.INPUT_MESSAGE, of: index.of}
     return publishTarget(index.subject, event, options, repository)
   }
   const options = deprecatedPublishOptions(index.subject, {

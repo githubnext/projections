@@ -1,0 +1,52 @@
+name: Projections comment
+description: >-
+  Post the compare command's comparison as one sticky pull request comment, updated on each run and deleted when the
+  pull request changes no projection, with the images the publish command committed, else a link to the comparison
+  artifact. Skips a run the pull request has moved on from. The only command that needs pull-requests: write.
+author: GitHub Next
+branding:
+  icon: message-square
+  color: purple
+inputs:
+  comparison:
+    description: >-
+      Directory of the comparison: the compare command's directory output, in the same job. Empty downloads
+      artifact-name from this workflow run instead.
+    default: ''
+  artifact-name:
+    description: The comparison artifact to download when comparison is empty (the compare command's comparison-artifact-name)
+    default: projections-comparison
+  images:
+    description: The publish command's images output, for the comparison's images. Empty links the comparison artifact instead.
+    default: ''
+  artifact-url:
+    description: URL of the comparison artifact, for the comment to link (the compare command's artifact-url output)
+    default: ''
+  token:
+    description: Token that comments; it needs pull-requests write
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    # A run the compare command skipped uploaded no comparison: nothing is commented then. The directory starts empty,
+    # so an earlier download in the same job is never commented in its place.
+    - id: clear
+      if: inputs.comparison == ''
+      shell: bash
+      run: rm -rf "$RUNNER_TEMP/projections-comment"
+    - id: download
+      if: inputs.comparison == ''
+      continue-on-error: true
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ runner.temp }}/projections-comment
+    - id: comment
+      if: inputs.comparison != '' || steps.download.outcome == 'success'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        PROJECTIONS_COMPARISON: ${{ inputs.comparison || format('{0}/projections-comment', runner.temp) }}
+        PROJECTIONS_IMAGES: ${{ inputs.images }}
+        PROJECTIONS_ARTIFACT_URL: ${{ inputs.artifact-url }}
+      run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/pull-request/post.mjs"

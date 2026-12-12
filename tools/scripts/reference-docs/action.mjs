@@ -5,7 +5,7 @@ import {parse as parseYaml} from 'yaml'
 import {code, header, outDir, root, sentence, table, to} from './shared.mjs'
 
 /** The Action's commands besides the project command at the root, each in a directory of its own. */
-const commands = ['publish']
+const commands = ['publish', 'compare', 'comment']
 
 const example = (uses, inputs) =>
   `\`\`\`yaml

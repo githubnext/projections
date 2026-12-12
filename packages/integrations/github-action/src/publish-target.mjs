@@ -67,17 +67,27 @@ export function subjectProblem(subject, eventName, event) {
 }
 
 /**
+ * Where a pull request's images go on the dedicated branch, by what they show (the snapshots index's `of`): a run's
+ * snapshots of its merge commit, or the compare command's images of what the pull request changes.
+ */
+const pullRequestImages = {
+  run: number => ({directory: `pull/${number}`, message: `Projections snapshots for #${number}`}),
+  comparison: number => ({directory: `pull/${number}/compare`, message: `Projections comparison for #${number}`}),
+}
+
+/**
  * Where the publish command commits a run's snapshots, if anywhere (`{reason}` says why not), from their subject:
  *
  * - A push to the default branch: into `path`, on the default branch while it is still at the projected commit, or,
  *   with `branch`, on that dedicated branch.
- * - A pull request: under `pull/<number>/` on the dedicated `branch` (needed), so a comment can show them; not from a
+ * - A pull request: under `pull/<number>/` (the compare command's images under `pull/<number>/compare/`, `of`
+ *   `comparison`) on the dedicated `branch` (needed), so a comment can show them; not from a
  *   fork's `pull_request` run, whose token is read-only.
  *
  * A dedicated branch is created without history when missing, and is never the default branch or the pull request's
  * base or head. `names` are the inputs to name in errors.
  */
-export function publishTarget(subject, event, {branch, path, message}, repository, names = {branch: 'branch', path: 'path'}) {
+export function publishTarget(subject, event, {branch, path, message, of = 'run'}, repository, names = {branch: 'branch', path: 'path'}) {
   const defaultBranch = event?.repository?.default_branch
   const pull = event?.pull_request
   if (branch) {
@@ -98,7 +108,8 @@ export function publishTarget(subject, event, {branch, path, message}, repositor
     return {branch, directory, orphan: true, message: text}
   }
   if (!branch) return {reason: `a pull request's snapshots are committed only to a dedicated branch, and ${names.branch} is not set`}
-  return {branch, directory: `pull/${subject.number}`, orphan: true, message: `Projections snapshots for #${subject.number}`}
+  const {directory, message: text} = pullRequestImages[of](subject.number)
+  return {branch, directory, orphan: true, message: text}
 }
 
 /**
@@ -125,6 +136,7 @@ export function checkSnapshots(index, read, size) {
     throw new Error(`The snapshots can't be published: ${why}`)
   }
   if (index?.format !== 'projections.snapshots' || index.version !== 0) fail('the index is not a projections.snapshots index')
+  if (!Object.hasOwn(pullRequestImages, index.of ?? 'run')) fail(`the index shows ${index.of}, not a run or a comparison`)
   if (!['push', 'pull-request'].includes(index.subject?.kind) || !commitSha.test(index.subject.revision ?? '')) {
     fail('the index names no commit')
   }

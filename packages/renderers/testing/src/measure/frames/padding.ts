@@ -2,6 +2,7 @@
 import type {CoveredFrame} from '../../types.js'
 import {framePaddingFloor, framePaddingQuote, framePaddingSteps, overflowSlack} from '../../constants.js'
 import {describe, px, visible, visuallyHidden} from '../paint.js'
+import {paddingBox} from '../text-geometry.js'
 import {drawsSide, type Side} from './sides.js'
 
 /** The sides a line of text is measured from: its start and end. Above and below, a line box's leading is its room. */
@@ -27,20 +28,27 @@ function frameOf(element: Element): Element | undefined {
   return undefined
 }
 
+/** Overflow that cuts what it hides, as an ellipsis or a clip does; a scroll box only moves it out of view. */
+const cuts = (overflow: string) => overflow === 'hidden' || overflow === 'clip'
+
 /**
- * The part of a line that is drawn: cut to each box between its text and its frame that clips what overflows it (a word
- * set whole and cut with an ellipsis, `pk-unbreakable`, hides the rest of its line), or `undefined` when none of it is.
- * The frame's own clipping isn't applied: a line that runs under its edge (a row scrolled sideways) is told apart by
- * its gap.
+ * The part of a line that is drawn: cut to the padding box of each box between its text and its frame that cuts what
+ * overflows it (`hidden` or `clip`: a word set whole and cut with an ellipsis, `pk-unbreakable`, hides the rest of its
+ * line), on each axis it cuts, or `undefined` when none of it is. A scroll box doesn't cut, and nor is the frame's own
+ * clipping applied: a line that runs under the frame's edge (a row scrolled sideways) is told apart by its gap.
  */
 function drawnPart(line: DOMRect, element: Element, frame: Element): DOMRect | undefined {
-  let [left, right] = [line.left, line.right]
+  let [left, right, top, bottom] = [line.left, line.right, line.top, line.bottom]
   for (let node: Element | null = element; node && node !== frame; node = node.parentElement) {
-    if (getComputedStyle(node).overflowX === 'visible') continue
-    const box = node.getBoundingClientRect()
-    ;[left, right] = [Math.max(left, box.left), Math.min(right, box.right)]
+    const style = getComputedStyle(node)
+    const [across, down] = [cuts(style.overflowX), cuts(style.overflowY)]
+    if (!(across || down) || !(node instanceof HTMLElement) || style.display === 'inline' || style.display === 'contents') continue
+    const box = paddingBox(node, style)
+    if (across) [left, right] = [Math.max(left, box.left), Math.min(right, box.right)]
+    if (down) [top, bottom] = [Math.max(top, box.top), Math.min(bottom, box.bottom)]
+    if (right <= left || bottom <= top) return undefined
   }
-  return right > left ? new DOMRect(left, line.top, right - left, line.height) : undefined
+  return new DOMRect(left, top, right - left, bottom - top)
 }
 
 /** How far a line is from its frame's inside on one side, CSS px: negative where it runs under the edge (scrolled). */

@@ -31,6 +31,8 @@ declare global {
   var digestBox: () => {width: number; whole: number; shown: string; breaks: number}
   var showSignatureChange: (width: number) => void
   var showCutIdentifier: (width: number) => void
+  var showLongWordChange: (width: number) => void
+  var visiblePills: () => string[]
   var cutWords: () => string[]
   var unpadded: () => ReturnType<typeof unpaddedText>
   var showMeta: (width: number) => void
@@ -198,6 +200,61 @@ globalThis.showCutIdentifier = width => {
     )
   })
 }
+
+/**
+ * A change between two values that are one long word each, differing only at its end (a generated name, a key): the
+ * word is set whole and cut at its line's end, so drawn whole the two would read alike.
+ */
+globalThis.showLongWordChange = width => {
+  const word = 'q'.repeat(60)
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk', style: {width}},
+        h(ContentView, {
+          children: h(EntityCard, {
+            id: 'key',
+            label: 'key',
+            selected: false,
+            onSelect: () => undefined,
+            children: h(Facts, {
+              children: h(Fact, {
+                label: 'value',
+                font: 'code',
+                children: h(ValueChange, {font: 'code', before: `${word}1`, after: `${word}2`}),
+              }),
+            }),
+          }),
+        }),
+      ),
+    )
+  })
+}
+
+/** Each change pill's text as drawn: the characters no box inside the pill cuts off (`pk-unbreakable`). */
+globalThis.visiblePills = () =>
+  [...document.querySelectorAll('.pk-change-pill')].map(pill => {
+    const range = document.createRange()
+    let shown = ''
+    for (const node of textNodes(pill)) {
+      if (node.parentElement?.closest('.sr-only')) continue
+      for (let offset = 0; offset < node.data.length; offset++) {
+        range.setStart(node, offset)
+        range.setEnd(node, offset + 1)
+        const box = range.getBoundingClientRect()
+        const middle = box.left + box.width / 2
+        let drawn = box.width > 0
+        for (let clip = node.parentElement; drawn && clip && clip !== pill; clip = clip.parentElement) {
+          if (getComputedStyle(clip).overflowX === 'visible') continue
+          const edge = clip.getBoundingClientRect()
+          drawn = middle >= edge.left && middle <= edge.right
+        }
+        if (drawn) shown += node.data.charAt(offset)
+      }
+    }
+    return shown
+  })
 
 /** The words set whole and cut short (`pk-unbreakable`), as their text runs past their box. */
 globalThis.cutWords = () =>

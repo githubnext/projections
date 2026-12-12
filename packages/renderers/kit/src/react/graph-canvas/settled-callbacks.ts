@@ -20,7 +20,7 @@ type Probe<V> = (value: V, model: ComparisonModel, props: GraphCanvasProps) => u
 
 /** Each entity revision's answer. */
 const ofEntities: Probe<((entity: Entity) => unknown) | undefined> = (value, model) =>
-  value && model.entities.map(row => sides(row).map(value))
+  value && model.entities.map(row => sides(row).map(side => value(side)))
 
 /** Each item ID's answer, entities and relationships: `synthetic` is asked of cards and links alike. */
 const ofIds: Probe<((id: string) => unknown) | undefined> = (value, model) =>
@@ -37,12 +37,12 @@ const ofActions: Probe<GraphCanvasProps['syntheticAction']> = (value, model, pro
   value &&
   model.entities.map(row => {
     const asked = (props.synthetic?.(row.id) ?? false) || isMassFold(row.id) || (props.compact?.(row) ?? false)
-    return asked ? sides(row).map(value) : undefined
+    return asked ? sides(row).map(side => value(side)) : undefined
   })
 
 /** Each relationship revision's answer. */
 const ofRelationships: Probe<((relationship: Relationship) => unknown) | undefined> = (value, model) =>
-  value && model.relationships.map(row => sides(row).map(value))
+  value && model.relationships.map(row => sides(row).map(side => value(side)))
 
 /** Each entity row's status, as the canvas asks it. */
 const ofStatus: Probe<GraphCanvasProps['describeStatus']> = (value, model) => value && model.entities.map(row => value(statusNode(row)))

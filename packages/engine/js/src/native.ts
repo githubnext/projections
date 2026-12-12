@@ -110,9 +110,9 @@ export function createNativeEngine(options: NativeEngineOptions = {}): Projectio
       })
       child.stderr.on('data', (chunk: Buffer) => {
         errorBytes += chunk.length
-        if (errorBytes > nativeStderrBytes)
+        if (errorBytes > nativeStderrBytes) {
           stop(new EngineTransportError(`Native engine stderr exceeded ${nativeStderrBytes / bytesPerKibibyte} KiB`))
-        else errors.push(chunk)
+        } else errors.push(chunk)
       })
       child.on('close', (code, signal) => {
         clearTimeout(timer)

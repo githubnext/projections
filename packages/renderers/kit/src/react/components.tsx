@@ -20,6 +20,7 @@ import {surfaceMark} from '../surfaces.js'
 import {statusLabels, statusParts, type StatusPart} from '../emphasis.js'
 import {Icon, SvgIcon} from './icons.js'
 import {svgIcon, svgIconGap, svgPartGap, svgWordAdvance, type StatusChange} from '../svg-status.js'
+import {textAnchorShare} from '../constants.js'
 import {useDrawnPart} from './drawn-report.js'
 import {nothingDrawn} from '../drawn.js'
 import {isAnnounced, isDrawn} from '../policy/emphasis.js'
@@ -300,7 +301,7 @@ export function SvgChangeStatus({
   )
   const spans = words.map(text => svgIcon + svgIconGap + width(text))
   const total = line(words)
-  const start = anchor === 'end' ? x - total : anchor === 'middle' ? x - total / 2 : x
+  const start = x - total * textAnchorShare[anchor]
   // Each part's left edge, its icon then its word, one after another.
   const lefts: number[] = []
   let cursor = start

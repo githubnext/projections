@@ -48,13 +48,13 @@ leaves directories or files out. A model is a struct the code registers:
 - GORM's `AutoMigrate(&T{}, …)`.
 
 When any file it reads calls `RegisterModel`, that list is the application's
-models, and the code syncs the list as a whole (`x.Sync(tables...)`). A `Sync`,
-`Sync2` or `AutoMigrate` call that names a type directly is then a schema
-change, as a migration syncing its snapshot of a table at that step, and adds no
-table. Without a `RegisterModel` call, each of those calls registers its models.
-Code that has no such list but syncs migration snapshots too (a GORM application
-whose migrations call `AutoMigrate`, say) leaves its migrations out with
-`exclude`.
+xorm models, and the code syncs the list as a whole (`x.Sync(tables...)`). An
+xorm `Sync` or `Sync2` call that names a type directly is then a schema change,
+as a migration syncing its snapshot of a table at that step, and adds no table.
+Without a `RegisterModel` call, each of those calls registers its models. GORM's
+`AutoMigrate` always does, since no such list covers it. Code that syncs
+migration snapshots that these rules keep (a GORM application whose migrations
+call `AutoMigrate`, say) leaves its migrations out with `exclude`.
 
 Each argument is `new(T)`, `&T{}` or `T{}`, with `T` in the same package or in
 one the file imports (`new(repo_model.Repository)`); a literal's own fields

@@ -2,7 +2,7 @@
 //! declare in their struct tags, read from its source with no Go toolchain, no build and no database.
 //!
 //! Models are found where the code registers them (xorm's `RegisterModel`, `Sync` and `Sync2`, GORM's
-//! `AutoMigrate`; only `RegisterModel` when the code keeps that list), resolved through each file's imports. Tables
+//! `AutoMigrate`; only `RegisterModel` of xorm's when the code keeps that list), resolved through each file's imports. Tables
 //! are named by a `TableName()` method returning a literal, else by the ORM's naming (xorm's configured mapper, GORM's
 //! pluralized snake case). Foreign keys are the ones GORM associations declare, and `<table>_id` columns linked to the
 //! table they name, marked inferred.
@@ -55,7 +55,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 
 const LIMITATIONS: [&str; 5] = [
     "The data model the registered structs declare, not a live database: columns come from exported fields and their xorm or gorm tags, and a database type is known only where a tag names it.",
-    "Models are those passed to RegisterModel, Sync, Sync2 or AutoMigrate as new(T), &T{} or T{}, or only to RegisterModel when some file calls it (a direct Sync is then a schema change, such as a migration's); models registered from a slice, a variable or another module aren't found, and are listed in metadata.unresolved when the call names them.",
+    "Models are those passed to RegisterModel, Sync, Sync2 or AutoMigrate as new(T), &T{} or T{}, with only RegisterModel's for xorm when some file calls it (a direct Sync or Sync2 is then a schema change, such as a migration's); models registered from a slice, a variable or another module aren't found, and are listed in metadata.unresolved when the call names them.",
     "Tables are named by a TableName() method that returns a string literal, else by the ORM's naming: xorm's mapper as SetMapper configures it (SnakeMapper by default), GORM's pluralized snake case (singular with SingularTable). Table prefixes and custom naming strategies aren't applied.",
     "xorm declares no foreign keys, so a <table>_id column is linked to the table it names (or GORM's plural of it), marked inferred (data.inferred, confidence derived); one named otherwise (owner_id for a user) isn't linked. GORM associations' foreign keys are declared.",
     "Embedded structs (xorm extends, GORM's embedded fields and gorm.Model) are read as the table's own columns, and one from another module is listed in metadata.unresolved; any other struct field (an xorm embedded struct without extends, such as a JSON column, or a GORM field tagged with a type or serializer) is one column.",

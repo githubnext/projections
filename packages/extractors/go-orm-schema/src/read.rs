@@ -69,8 +69,8 @@ pub struct Struct {
     pub line: usize,
 }
 
-/// The registration call that keeps the application's list of models (a `db.RegisterModel` wrapper), as against the
-/// calls that create or alter tables (`Sync`, `Sync2`, `AutoMigrate`).
+/// The registration call that keeps the application's list of xorm models (a `db.RegisterModel` wrapper), as against
+/// the calls that create or alter tables (`Sync`, `Sync2`).
 const REGISTRY: &str = "RegisterModel";
 
 /// A model a call registers: its type, by its package qualifier when it names one (`repo_model.Repository`).
@@ -103,15 +103,16 @@ pub struct File {
     pub singular_tables: bool,
 }
 
-/// Which registrations declare models. Code that keeps a list of its models (`RegisterModel`) names them there, and
-/// syncs that list; a `Sync`, `Sync2` or `AutoMigrate` call naming a type directly is then a schema change (a
-/// migration syncing its snapshot of a table), not a model. Without such a list, every registration declares one.
+/// Which registrations declare models. Code that keeps a list of its xorm models (`RegisterModel`) names them there,
+/// and syncs that list; an xorm `Sync` or `Sync2` call naming a type directly is then a schema change (a migration
+/// syncing its snapshot of a table), not a model. Without such a list, every registration declares one; GORM's
+/// `AutoMigrate`, which no such list covers, always does.
 pub fn declares(files: &[File]) -> impl Fn(&Registration) -> bool + use<> {
     let listed = files
         .iter()
         .flat_map(|file| &file.registrations)
         .any(|registration| registration.registry);
-    move |registration| registration.registry || !listed
+    move |registration| registration.registry || registration.orm == Orm::Gorm || !listed
 }
 
 pub fn read(path: &str, source: &str) -> File {

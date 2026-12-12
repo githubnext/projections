@@ -49,16 +49,17 @@ does (before the application had any) is
 ## Model
 
 `src/model.rs` reads the registrations that declare models: every one, unless
-some file calls `RegisterModel`, whose list then is the models (a direct `Sync`,
-`Sync2` or `AutoMigrate` being a schema change, such as a migration's). It
-resolves each registered type (in the registering file's package, or the
-imported package: under the module, from its `go.mod`, whose path the import
-path starts with, else the directory the import path ends with) and reads its
-fields, embedded structs' (xorm `extends`, GORM anonymous and `embedded` fields,
-`gorm.Model`) as its own. Any other field is one column: an xorm embedded struct
-without `extends` (a `JSON` column, say) as xorm's tag parser reads it, and a
-GORM field whose tag sets `type` or a serializer, which GORM never reads as an
-association. `src/build.rs` writes the extraction:
+some file calls `RegisterModel`, whose list then is the xorm models (a direct
+`Sync` or `Sync2` being a schema change, such as a migration's; GORM's
+`AutoMigrate` still declares its models). It resolves each registered type (in
+the registering file's package, or the imported package: under the module, from
+its `go.mod`, whose path the import path starts with, else the directory the
+import path ends with) and reads its fields, embedded structs' (xorm `extends`,
+GORM anonymous and `embedded` fields, `gorm.Model`) as its own. Any other field
+is one column: an xorm embedded struct without `extends` (a `JSON` column, say)
+as xorm's tag parser reads it, and a GORM field whose tag sets `type` or a
+serializer, which GORM never reads as an association. `src/build.rs` writes the
+extraction:
 
 <!-- prettier-ignore -->
 | Entity | `id` | `kind` | `data` |

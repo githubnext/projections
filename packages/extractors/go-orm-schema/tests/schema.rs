@@ -419,20 +419,28 @@ func AddRunnerGroups(x *xorm.Engine) error {
 "#;
 
 #[test]
-fn code_that_lists_its_models_reads_direct_syncs_as_schema_changes() {
+fn code_that_lists_its_xorm_models_reads_direct_syncs_as_schema_changes() {
     let root = scratch("forge/v2", "registry", &[]);
     let migrations = root.join("registry/models/migrations/v2");
     std::fs::create_dir_all(&migrations).unwrap();
     std::fs::write(migrations.join("v2.go"), FORGE_MIGRATION).unwrap();
+    // A GORM model beside them, which RegisterModel's list doesn't cover.
+    std::fs::write(
+        root.join("registry/models/audit.go"),
+        "package models\n\nimport \"gorm.io/gorm\"\n\ntype AuditEvent struct {\n\tID uint `gorm:\"primaryKey\"`\n}\n\nfunc migrate(db *gorm.DB) error { return db.AutoMigrate(&AuditEvent{}) }\n",
+    )
+    .unwrap();
     let extraction = extract(&root, json!({}));
     std::fs::remove_dir_all(&root).unwrap();
-    // RegisterModel lists the models; the migration's Sync of its snapshots adds no table.
+    // RegisterModel lists the xorm models; the migration's Sync of its snapshots adds no table, and AutoMigrate's
+    // still does.
     assert_eq!(
         labels(&extraction, "table"),
         [
             "action_runner",
             "action_runner_access",
             "action_runner_group",
+            "audit_events",
             "repository",
             "star",
             "user"

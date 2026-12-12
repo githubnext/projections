@@ -39,6 +39,7 @@ export function pairDetail(pair: InspectorPair): string {
     case 'working-tree':
       return 'Your uncommitted changes'
     case 'head':
+    case 'now':
       break
   }
   return 'One revision'

@@ -38,6 +38,7 @@
         "title",
         "choice",
         "compared",
+        "description",
         "before",
         "after",
         "scenario",
@@ -63,6 +64,9 @@
         "title": {"type": "string"},
         "choice": {"description": "How the revisions were chosen."},
         "compared": {"type": "string"},
+        "description": {
+          "description": "What is shown, described once for every surface: the choice, both sides, the definition applied (GET /api/view)."
+        },
         "before": {
           "anyOf": [
             {

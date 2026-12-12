@@ -16,7 +16,7 @@ use serde_json::Value;
 
 use super::{
     NamedView, Shared,
-    state::{Chooser, Shown, Sides, ViewState},
+    state::{Chooser, Shown, ViewState},
 };
 use crate::{document_renderer, service::Service};
 
@@ -47,18 +47,15 @@ impl Opened {
         } else {
             (None, revision(&self.document))
         };
-        let sides = Sides {
-            before: before.as_deref().map(revision_words),
-            after: revision_words(&after),
-        };
+        let description = crate::history::describe::describe_document(before.as_deref(), &after);
         Shown {
             title: definition["title"].as_str().unwrap_or(&projection).to_owned(),
             projection,
             choice: None,
-            compared: if comparison { "Saved comparison" } else { "Saved extraction" }.to_owned(),
+            compared: description["choice"]["name"].as_str().unwrap_or_default().to_owned(),
             before,
             after,
-            sides: Some(sides),
+            description,
             mode: input["mode"].as_str().map(str::to_owned),
             selection: input["entity"].as_str().map(str::to_owned),
             scenario: None,
@@ -85,15 +82,6 @@ fn revision(extraction: &Value) -> String {
     match revision["commit"].as_str() {
         Some(commit) if revision["kind"] != "working-tree" && commit.len() >= 8 && commit.is_ascii() => commit.to_owned(),
         _ => "working-tree".to_owned(),
-    }
-}
-
-/// A revision as the header names it: a short commit, or "Working tree".
-fn revision_words(revision: &str) -> String {
-    if revision == "working-tree" {
-        "Working tree".to_owned()
-    } else {
-        revision.chars().take(7).collect()
     }
 }
 

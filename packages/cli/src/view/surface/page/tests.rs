@@ -19,7 +19,7 @@ fn a_change_is_listed_with_its_context() {
         ],
     });
     let mut lines = Vec::new();
-    describe(&mut lines, &view, &json!({}));
+    describe(&mut lines, &view, &json!({}), "the working tree's");
     let text = lines.join("\n");
     assert!(
         text.contains(

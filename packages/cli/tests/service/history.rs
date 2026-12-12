@@ -65,6 +65,18 @@ async fn pairs_list_history_and_choose_a_default_with_changes() {
     assert_eq!(feature["default"]["before"], feature["mergeBase"]);
     assert_eq!(feature["default"]["after"], "working-tree");
     assert_eq!(feature["default"]["label"], "feature since master");
+    // The view the default opens on, described once for every surface, names both sides and counts the commits.
+    let described = view(&fixture, "projection=example&choices=true").await;
+    assert_eq!(described["choice"]["id"], "branch");
+    assert_eq!(described["text"], "Branch changes · master → your files · 1 commit");
+    assert_eq!(
+        (described["base"]["ref"].as_str(), described["commits"].as_u64()),
+        (Some("master"), Some(1))
+    );
+    assert_eq!(described["base"]["mergeBase"], feature["mergeBase"]);
+    let compact = view(&fixture, "choice=last-commit&verbosity=compact").await;
+    assert_eq!(compact["text"], "Last commit");
+    assert_eq!(fixture.get("/api/view?opening=sideways").await.status, 400);
     assert!(
         feature["branches"]
             .as_array()
@@ -131,6 +143,14 @@ async fn pairs_list_history_and_choose_a_default_with_changes() {
     // Offline review has no history.
     let offline = Fixture::new(false, true, false).await;
     assert_eq!(offline.get("/api/pairs").await.status, 403);
+    assert_eq!(offline.get("/api/view").await.status, 403);
+}
+
+/// `GET /api/view?{query}`, which must conform.
+async fn view(fixture: &Fixture, query: &str) -> Value {
+    let view = fixture.get(&format!("/api/view?{query}")).await.json();
+    conforms("view", &view);
+    view
 }
 
 /// `GET /api/pairs?projection=example`, which must conform.

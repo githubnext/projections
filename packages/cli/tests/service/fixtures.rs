@@ -152,6 +152,7 @@ async fn fixtures_mode_serves_scenarios_and_renderers_without_a_repository() {
         ("GET", "/api/definitions"),
         ("GET", "/api/revisions"),
         ("GET", "/api/comparator?projection=example"),
+        ("GET", "/api/view"),
         ("POST", "/api/jobs"),
         ("GET", "/api/jobs/0123"),
     ] {

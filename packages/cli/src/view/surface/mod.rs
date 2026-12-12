@@ -184,9 +184,9 @@ fn parse_defaults(value: &Value) -> Option<ViewDefaults> {
     })
 }
 
-/// The definition the viewer's projection has in the working tree.
-async fn definition(shared: &Shared, projection: &str) -> Value {
-    super::get(&shared.service, "/api/definitions?ref=working-tree")
+/// The definition the viewer's projection has at `revision`, the one the view applies.
+async fn definition(shared: &Shared, projection: &str, revision: &str) -> Value {
+    super::get(&shared.service, &format!("/api/definitions?ref={}", super::show::encode(revision)))
         .await
         .ok()
         .and_then(|list| {
@@ -206,7 +206,10 @@ pub(super) async fn defaults(shared: &Shared, view: &NamedView) -> Option<ViewDe
     let document = view.document();
     let definition = match &document {
         Some(opened) => crate::document_renderer::definition(&opened.document).clone(),
-        None => definition(shared, &projection).await,
+        None => {
+            let revision = state["description"]["definition"]["revision"].as_str().unwrap_or("working-tree");
+            definition(shared, &projection, revision).await
+        }
     };
     let page = &control["page"];
     let shown = page["summary"]["projection"]["id"] == projection.as_str();
@@ -326,6 +329,7 @@ async fn refresh(shared: &Shared, view: &NamedView) -> Outcome {
             return Outcome::failure(message);
         }
     } else {
+        super::show::redescribe(shared, view).await;
         view.state.send_modify(ViewState::refresh);
     }
     let pages = settled(shared, view, Duration::from_secs(120)).await;

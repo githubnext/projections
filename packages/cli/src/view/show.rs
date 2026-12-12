@@ -8,8 +8,14 @@ use super::{
 };
 use crate::service::Service;
 
-/// What a shown pair is: its suggestion, before and after, how it's compared, and named revisions' names.
-type Pair = (Option<String>, Option<String>, String, String, Option<state::Sides>);
+/// What a shown pair is: its choice, before and after, its name, and its description.
+struct Pair {
+    choice: Option<String>,
+    before: Option<String>,
+    after: String,
+    compared: String,
+    description: Value,
+}
 
 /// Resolves `open_projection`'s input against the repository and shows it in `view`, as `chooser` chose it.
 pub(super) async fn show(shared: &Shared, view: &NamedView, input: &Value, chooser: Chooser) -> Result<ViewState, String> {
@@ -44,7 +50,13 @@ pub(super) async fn show(shared: &Shared, view: &NamedView, input: &Value, choos
         .find(|item| item["id"] == projection.as_str())
         .ok_or_else(|| format!("The working tree defines no projection {projection} (list_projections lists them)"))?;
     let title = definition["title"].as_str().unwrap_or(&projection).to_owned();
-    let (choice, before, after, compared, sides) = pair(service, input, &current, &projection).await?;
+    let Pair {
+        choice,
+        before,
+        after,
+        compared,
+        description,
+    } = pair(service, input, &current, &projection).await?;
     if let Some(scenario) = input["scenario"].as_str() {
         check_scenario(service, &projection, scenario).await?;
     }
@@ -55,7 +67,7 @@ pub(super) async fn show(shared: &Shared, view: &NamedView, input: &Value, choos
         before,
         after,
         compared,
-        sides,
+        description,
         mode: input["mode"].as_str().map(str::to_owned),
         selection: input["entity"].as_str().map(str::to_owned),
         scenario: input["scenario"].as_str().map(str::to_owned),
@@ -96,60 +108,90 @@ fn projection(input: &Value, current: &ViewState, listed: &[&Value]) -> Result<S
     }
 }
 
-/// The pair to show: the input's revisions, its choice, the one shown, or the suggested one.
+/// The pair to show, described ([`crate::history::describe`]): the input's revisions, its choice, the one shown, or
+/// the one the repository suggests reviewing.
 async fn pair(service: &Service, input: &Value, current: &ViewState, projection: &str) -> Result<Pair, String> {
     let (before, after) = (input["before"].as_str(), input["after"].as_str());
+    let mut query = vec![("projection", projection.to_owned())];
     if before.is_some() || after.is_some() {
-        let after = after.unwrap_or("working-tree").to_owned();
-        let before = before.map(str::to_owned);
-        let sides = revision_sides(service, before.clone(), after.clone()).await?;
-        return Ok((None, before, after, state::revisions_words(&sides), Some(sides)));
+        query.extend(before.map(|before| ("before", before.to_owned())));
+        query.push(("after", after.unwrap_or("working-tree").to_owned()));
+    } else if let Some(choice) = input["choice"].as_str() {
+        if !state::CHOICES.contains(&choice) && !choice.starts_with("bookmark:") {
+            return Err(format!(
+                "Unknown choice {choice}: use {}, or bookmark:<id>",
+                state::CHOICES.join(", ")
+            ));
+        }
+        query.push(("choice", choice.to_owned()));
+    } else if current.projection.is_some() && current.after.is_some() {
+        query.extend(shown_query(current));
     }
-    let pairs = get(service, &format!("/api/pairs?projection={}", encode(projection))).await?;
-    Ok(match input["choice"].as_str() {
-        Some(choice) => {
-            let (before, after, words) = state::choice_pair(choice, &pairs).map_err(|error| format!("{error:#}"))?;
-            (Some(choice.to_owned()), before, after, words, None)
+    query.extend(current.definition_revision.clone().map(|revision| ("definitionRevision", revision)));
+    query.extend(input["scenario"].as_str().map(|scenario| ("scenario", scenario.to_owned())));
+    let query: Vec<String> = query.iter().map(|(key, value)| format!("{key}={}", encode(value))).collect();
+    let description = get(service, &format!("/api/view?{}", query.join("&"))).await?;
+    if let Some(requested) = description.get("requested") {
+        return Err(format!(
+            "{} doesn't apply here: {}",
+            requested["name"].as_str().unwrap_or_default(),
+            requested["reason"].as_str().unwrap_or_default()
+        ));
+    }
+    for side in [&description["before"], &description["after"]] {
+        if side["ref"].is_string() && side["ref"] != "working-tree" && side["commit"].is_null() {
+            return Err(format!("Unknown Git revision {}", side["ref"].as_str().unwrap_or_default()));
         }
-        None if current.projection.is_some() && current.after.is_some() => (
-            current.choice.clone(),
-            current.before.clone(),
-            current.after.clone().unwrap_or_default(),
-            current.compared.clone(),
-            current.sides.clone(),
-        ),
-        None => {
-            let (choice, before, after, words) = state::suggested(&pairs);
-            (choice, before, after, words, None)
-        }
+    }
+    let choice = description["choice"]["id"].as_str().filter(|id| *id != "custom").map(str::to_owned);
+    Ok(Pair {
+        choice,
+        before: description["pair"]["before"].as_str().map(str::to_owned),
+        after: description["pair"]["after"].as_str().unwrap_or("working-tree").to_owned(),
+        compared: description["choice"]["name"].as_str().unwrap_or_default().to_owned(),
+        description,
     })
 }
 
-/// Checks that the revisions resolve, and names them.
-async fn revision_sides(service: &Service, before: Option<String>, after: String) -> Result<state::Sides, String> {
-    let runner = service.runner();
-    tokio::task::spawn_blocking(move || {
-        let root = runner.repository_root().ok();
-        let subject = |reference: &str| {
-            let root = root.as_ref()?;
-            let commit = runner
-                .git_text(root, &["log", "-1", "--format=%h%x09%p%x09%s", "--end-of-options", reference, "--"])
-                .ok()?;
-            // A merge is named by what it merged, as a sweep names the change, never by another change's commit.
-            let change = crate::sweep::merge_title(&runner, root, reference);
-            Some(state::commit_name(&commit, change.as_deref()))
-        };
-        for reference in before.iter().chain(std::iter::once(&after)) {
-            if reference != "working-tree"
-                && let Some(root) = &root
-            {
-                runner.resolve(root, reference).map_err(|error| format!("{error:#}"))?;
-            }
+/// What a view shows, to describe again: its choice naming the same pair.
+fn shown_query(current: &ViewState) -> Vec<(&'static str, String)> {
+    let mut query: Vec<(&'static str, String)> = current.choice.clone().map(|choice| ("choice", choice)).into_iter().collect();
+    query.extend(current.before.clone().map(|before| ("before", before)));
+    query.extend(current.after.clone().map(|after| ("after", after)));
+    query.push(("hold", "true".to_owned()));
+    query
+}
+
+/// Describes what `view` shows again, as the repository stands now (a commit moves `HEAD`, edits change the counts and
+/// the definition's), keeping its pair; pages see the new description. Nothing for a saved document, or nothing shown.
+pub(super) async fn redescribe(shared: &Shared, view: &NamedView) {
+    let current = view.state.borrow().clone();
+    let Some(projection) = current
+        .projection
+        .clone()
+        .filter(|_| current.document.is_none() && current.after.is_some())
+    else {
+        return;
+    };
+    let mut query = vec![("projection", projection)];
+    query.extend(shown_query(&current));
+    query.extend(current.definition_revision.clone().map(|revision| ("definitionRevision", revision)));
+    query.extend(current.scenario.clone().map(|scenario| ("scenario", scenario)));
+    let query: Vec<String> = query.iter().map(|(key, value)| format!("{key}={}", encode(value))).collect();
+    let Ok(description) = get(&shared.service, &format!("/api/view?{}", query.join("&"))).await else {
+        return;
+    };
+    view.state.send_if_modified(|state| {
+        // Only the view it described: another show (of another projection, scenario or definition, perhaps with the
+        // same revisions) replaced it meanwhile.
+        if !state.shows_the_same(&current) || state.description == description {
+            return false;
         }
-        Ok::<_, String>(state::revision_sides(before.as_deref(), &after, subject))
-    })
-    .await
-    .map_err(|error| error.to_string())?
+        state.description = description;
+        state.generation += 1;
+        state.reported_by = None;
+        true
+    });
 }
 
 async fn check_scenario(service: &Service, projection: &str, scenario: &str) -> Result<(), String> {

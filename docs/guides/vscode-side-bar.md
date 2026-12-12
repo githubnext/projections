@@ -250,6 +250,7 @@ touches its projection is marked out of date:
 | `extractor:<id>` | Every result of the projection |
 | `comparator:<id>` | Its comparison only |
 | `renderer:<id>` | Nothing: the renderer reloads, which is a view, not a result |
+| `default-branch` (its tip moved) | Nothing: the side bar and tabs ask the CLI to name Branch changes again |
 | A gap in the generations, or changes the backend couldn't classify | Everything |
 
 Any result whose `provenance.execution.fidelity` is `stale` (meaning the tree

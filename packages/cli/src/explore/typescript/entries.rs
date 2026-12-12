@@ -33,6 +33,21 @@ impl Export {
     }
 }
 
+/// Whether Node resolves `subpath`, a match of pattern export `export`, through it among the manifest's subpath `keys`
+/// ([`manifest::subpath_keys`]), rather than through a key naming it, a more specific pattern, or a `null` excluding it.
+pub(super) fn owns(keys: &[(String, bool)], export: &Export, subpath: &str) -> bool {
+    manifest::patterns::subpath_key(keys.iter().map(|(key, _)| key.as_str()), subpath) == Some(export.subpath.as_str())
+}
+
+/// The keys the manifest excludes with `null` under pattern export `export` (`./types/internal/*` beside `./types/*`),
+/// labelled with its conditions: what `inputs.entrypoints` maps to `null` beside the pattern, as the manifest does.
+pub(super) fn exclusions(keys: &[(String, bool)], export: &Export) -> Vec<String> {
+    keys.iter()
+        .filter(|(key, excluded)| *excluded && manifest::patterns::subpath_key([export.subpath.as_str()], key).is_some())
+        .map(|(key, _)| label(key, &export.conditions))
+        .collect()
+}
+
 /// Subdirectories of build output that hold one flavor of it (`dist/types`, `dist/esm`).
 const FLAVORS: [&str; 5] = ["types", "esm", "cjs", "es", "mjs"];
 

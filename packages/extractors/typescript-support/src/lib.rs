@@ -228,7 +228,8 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
             Some(Value::Array(items)) => {
                 let mut kept = vec![];
                 for mut item in items.drain(..) {
-                    // A package's subpath map, among several packages' entry points: its own entries that are present.
+                    // A package's subpath map, among several packages' entry points: its own entries that are present,
+                    // and its `null`s, which exclude subpaths, while it still names a source.
                     if let Value::Object(entries) = &mut item {
                         let mut present = serde_json::Map::new();
                         for (key, value) in std::mem::take(entries) {
@@ -237,7 +238,7 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
                             }
                         }
                         *entries = present;
-                        if !entries.is_empty() {
+                        if entries.values().any(Value::is_string) {
                             kept.push(item);
                         }
                     } else if keep(cx, &item)? {
@@ -482,14 +483,18 @@ mod tests {
             root.path(),
             json!({"id": "api", "extractor": "typescript-public-api", "inputs": {
                 "tsconfigs": ["a/tsconfig.json", "c/tsconfig.json"],
-                "entrypoints": [{".": "a/src/index.ts", "./gone": "a/src/gone.ts"}, {".": "b/src/index.ts"}, {".": "c/src/index.ts"}],
+                "entrypoints": [
+                    {".": "a/src/index.ts", "./gone": "a/src/gone.ts", "./internal/*": null},
+                    {".": "b/src/index.ts"},
+                    {".": "c/src/index.ts", "./internal/*": null},
+                ],
             }}),
         );
         let request = present_inputs(&cx).unwrap().unwrap();
-        // A package the revision lacks entirely drops out, and so does an entry point it lacks.
+        // A package the revision lacks entirely drops out, its `null`s with it, and so does an entry point it lacks.
         assert_eq!(
             request["projection"]["definition"]["inputs"],
-            json!({"tsconfigs": ["a/tsconfig.json"], "entrypoints": [{".": "a/src/index.ts"}, {".": "b/src/index.ts"}]})
+            json!({"tsconfigs": ["a/tsconfig.json"], "entrypoints": [{".": "a/src/index.ts", "./internal/*": null}, {".": "b/src/index.ts"}]})
         );
     }
 }

@@ -2,11 +2,11 @@ import path from 'node:path'
 import type ts from 'typescript'
 import {containedPath, sourcePath, type ExtractorContext} from '../shared.js'
 import {compareIds} from '../values.js'
-import {entryMappings, inputs, native, slash, sourceExtension, strings, type Project} from './model.js'
+import {entryMaps, inputs, native, slash, sourceExtension, strings, type Project} from './model.js'
 import {SourceFiles} from './files.js'
 import {createHosts, readLibraries} from './hosts.js'
 import {apiPackages} from './packages.js'
-import {patternMatches} from './patterns.js'
+import {patternMatches, subpathKey} from './patterns.js'
 import {buildPrograms} from './programs.js'
 import {AddsNothingAlone, foundPackage, readAlone} from './alone.js'
 import type {Selection} from './selection.js'
@@ -70,22 +70,31 @@ function nearestConfigs(files: SourceFiles, entryFiles: string[]): Selection {
   return {configs, owners}
 }
 
-/** The tracked sources a pattern in `inputs.entrypoints` (`src/*.ts`) matches that its package exposes. */
-function patternFiles(tracked: readonly string[], pattern: string): string[] {
+/** The tracked sources a pattern in `inputs.entrypoints` (`src/*.ts`) matches that its package exposes, each with its `*`'s text. */
+function patternFiles(tracked: readonly string[], pattern: string): {star: string; file: string}[] {
   // As a path is: `./src/./*.ts` is `src/*.ts`, as the entries it gives are resolved.
   const normalized = slash(path.normalize(pattern))
   const sources = tracked.filter(file => sourceExtension.test(file) && !file.split('/').includes('node_modules'))
-  return patternMatches(normalized, sources).map(({file}) => file)
+  return patternMatches(normalized, sources)
 }
 
 /**
  * The files `inputs.entrypoints` names, as an array (of paths and subpath-to-path objects) or a subpath-to-path object,
- * with each pattern's matches.
+ * with each pattern's matches but those a `null` or another key owns (`subpathKey`), as the entries are read.
  */
 function selectedEntryFiles(options: ReturnType<typeof inputs>, tracked: readonly string[]): string[] {
   if (options.entrypoints === undefined) return []
-  const entryFiles = [...new Set(entryMappings(options.entrypoints).map(([, file]) => file))]
-  return entryFiles.flatMap(file => (file.includes('*') ? patternFiles(tracked, file) : [file]))
+  const files = entryMaps(options.entrypoints).flatMap(map => {
+    const keys = map.map(([subpath]) => subpath)
+    return map.flatMap(([subpath, file]) => {
+      if (file === null) return []
+      if (!file.includes('*')) return [file]
+      return patternFiles(tracked, file)
+        .filter(({star}) => subpathKey(keys, subpath.split('*').join(star)) === subpath)
+        .map(match => match.file)
+    })
+  })
+  return [...new Set(files)]
 }
 
 /** Tracked sources, manifests and tsconfig files: what the compiler starts from. */

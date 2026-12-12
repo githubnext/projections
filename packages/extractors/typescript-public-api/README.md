@@ -11,6 +11,12 @@ Discovery precedence:
    precedence over runtime conditions), or `types`/`typings` when `exports` is
    absent.
 
+A subpath a wildcard matches belongs to the key Node resolves it through (an
+exact key, else the pattern with the longest text before its `*`, then the
+longest), so `"./types/internal/*": null` beside `"./types/*"` excludes the
+internal modules. `inputs.entrypoints` takes `null` for a subpath with the same
+meaning.
+
 Format conditions (`import`, `require`, `module`, `module-sync`, `default`) and
 type conditions (`types`, `types@<range>`) never label an entry; their sources
 are combined under the subpath. Any other condition (`react-server`, `node`,

@@ -1,9 +1,9 @@
 import path from 'node:path'
 import {branches, labelled} from './conditions.js'
-import {code, entryMappings, inputs, native, slash, type Package, type Project} from './model.js'
+import {code, entryMaps, entryMappings, inputs, native, slash, type EntryMap, type Package, type Project} from './model.js'
 import {codeTargets, mappings} from './manifest.js'
 import {alternatives, isBuildOutput, layouts, patternSources, sourcesOf, type Layout} from './outputs.js'
-import {patternMatches} from './patterns.js'
+import {patternMatches, subpathKey} from './patterns.js'
 import {typesVersionTargets} from './versions.js'
 
 function owner(project: Project, file: string): Package {
@@ -65,10 +65,13 @@ function addWildcard(
 
 /**
  * A package's entries. Format conditions (`import`, `require`) reaching different sources are combined under the
- * subpath, and environment conditions divide it into entries as `labelled` says.
+ * subpath, and environment conditions divide it into entries as `labelled` says. A wildcard's match is its entry only
+ * where Node resolves it through that wildcard (`subpathKey`): a match that another key names itself, or that a more
+ * specific pattern owns, is that key's, and one a key excludes with `null` is no entry.
  */
 function addPackage(project: Project, resolve: Resolve, entries: Entry[], pkg: Package, layout: Layout[]): void {
   const exports = pkg.manifest.exports
+  const keys = mappings(pkg.manifest).map(([subpath]) => subpath)
   for (const [subpath, value] of mappings(pkg.manifest)) {
     if (value === null) continue
     const found = branches(value)
@@ -93,7 +96,10 @@ function addPackage(project: Project, resolve: Resolve, entries: Entry[], pkg: P
         }
         const relative = slash(path.join(pkg.directory, target))
         if (target.includes('*')) {
-          addWildcard(project, (concrete, file) => put(concrete, resolve(pkg, concrete, file)), pkg, subpath, target, relative, layout)
+          const add = (concrete: string, file: string): void => {
+            if (subpathKey(keys, concrete) === subpath) put(concrete, resolve(pkg, concrete, file))
+          }
+          addWildcard(project, add, pkg, subpath, target, relative, layout)
         } else put(subpath, resolve(pkg, subpath, relative, fallbacks))
       }
     }
@@ -130,6 +136,23 @@ function explicitPattern(project: Project, subpath: string, relative: string): E
   }))
 }
 
+/**
+ * The entries one package's `inputs.entrypoints` names. A pattern's match is its entry only where Node would resolve it
+ * through that pattern (`subpathKey`), as in `package.json` `exports`: one another key names, or that a more specific
+ * pattern or a `null` owns, is not.
+ */
+function explicitEntries(project: Project, resolve: Resolve, map: EntryMap): Entry[] {
+  const keys = map.map(([subpath]) => subpath)
+  return map.flatMap(([subpath, relative]): Entry[] => {
+    if (relative === null) return []
+    if (relative.includes('*')) {
+      return explicitPattern(project, subpath, relative).filter(entry => subpathKey(keys, entry.subpath) === subpath)
+    }
+    const pkg = owner(project, path.resolve(project.root, relative))
+    return [{pkg, subpath, file: resolve(pkg, subpath, relative), wildcard: false}]
+  })
+}
+
 export function apiEntries(project: Project): Entry[] {
   const explicit = inputs(project.context).entrypoints
   const entries: Entry[] = []
@@ -159,14 +182,9 @@ export function apiEntries(project: Project): Entry[] {
     return file
   }
   if (explicit !== undefined) {
-    for (const [subpath, relative] of entryMappings(explicit)) {
-      if (relative.includes('*')) {
-        entries.push(...explicitPattern(project, subpath, relative))
-        continue
-      }
-      const pkg = owner(project, path.resolve(project.root, relative))
-      entries.push({pkg, subpath, file: resolve(pkg, subpath, relative), wildcard: false})
-    }
+    // It names a source somewhere, or says it must.
+    entryMappings(explicit)
+    for (const map of entryMaps(explicit)) entries.push(...explicitEntries(project, resolve, map))
     return entries
   }
   for (const pkg of project.packages) addPackage(project, resolve, entries, pkg, layout)

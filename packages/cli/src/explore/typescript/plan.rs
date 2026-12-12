@@ -283,6 +283,8 @@ fn planned(
     only: Option<Tsconfig>,
 ) -> Option<Plan> {
     let name = package.manifest["name"].as_str().unwrap_or_default();
+    // Every subpath key the manifest declares, and whether `null` excludes it: which key a pattern's match is Node's.
+    let keys = manifest::subpath_keys(package.manifest);
     let (fixed, patterns): (Vec<&Export>, Vec<&Export>) = package
         .exports
         .iter()
@@ -361,10 +363,13 @@ fn planned(
             )));
         }
     }
-    // A pattern's match that is a fixed export's own source (`./index` beside `.`) is that export, spelled again.
+    // A pattern's match that is a fixed export's own source (`./index` beside `.`) is that export, spelled again, and one
+    // Node resolves through another key (a more specific pattern, or a `null` excluding it) isn't the pattern's.
     let fixed_files: BTreeSet<String> = found.iter().flat_map(|sources| sources.files.iter().cloned()).collect();
-    for expansion in &mut expanded {
-        expansion.subpaths.retain(|(_, file)| !fixed_files.contains(file));
+    for (export, expansion) in patterns.iter().zip(&mut expanded) {
+        expansion
+            .subpaths
+            .retain(|(subpath, file)| !fixed_files.contains(file) && entries::owns(&keys, export, subpath));
     }
     // A pattern that reaches most of the package's modules (`./*`) makes each of them an entry point, internal ones
     // too, in a program few machines hold: its matches are left out, under every condition it is reached through, and
@@ -488,9 +493,19 @@ fn planned(
             })
             .collect();
         let faithful = expanded_compact.len() == concrete.len() && concrete.iter().all(|pair| expanded_compact.contains(pair));
+        let written: Vec<&Export> = pairs
+            .iter()
+            .filter(|(_, expansion)| faithful && !expansion.subpaths.is_empty())
+            .map(|(export, _)| **export)
+            .collect();
         let mut entrypoints = Map::new();
         for (label, file) in labelled(fixed).into_iter().chain(if faithful { compact } else { concrete }) {
             entrypoints.entry(label).or_insert_with(|| json!(file));
+        }
+        // A written pattern would reach what the manifest excludes with `null` under it (`./types/internal/*` beside
+        // `./types/*`), so each such exclusion is written too, labelled as the pattern is.
+        for label in written.into_iter().flat_map(|export| entries::exclusions(&keys, export)) {
+            entrypoints.entry(label).or_insert(Value::Null);
         }
         inputs["entrypoints"] = Value::Object(entrypoints);
     }

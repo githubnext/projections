@@ -21,7 +21,7 @@ registerHooks({
 const {branches, labelled} = await import('../src/typescript/conditions.ts')
 const {codeTargets, mappings} = await import('../src/typescript/manifest.ts')
 const {alternatives} = await import('../src/typescript/outputs.ts')
-const {patternMatches} = await import('../src/typescript/patterns.ts')
+const {patternMatches, subpathKey} = await import('../src/typescript/patterns.ts')
 const {inRange, typesVersionTargets} = await import('../src/typescript/versions.ts')
 
 interface Corpus {
@@ -44,6 +44,7 @@ interface Corpus {
   typesVersions: {cases: {name: string; manifest: Record<string, unknown>; version: string; subpath: string; targets: string[]}[]}
   patterns: {cases: {name: string; subpath: string; pattern: string; files: string[]; exposed: [string, string][]}[]}
   alternatives: {cases: {name: string; target: string; alternatives: string[]}[]}
+  keys: {cases: {name: string; keys: string[]; subpaths: [string, string | null][]}[]}
 }
 
 /** The files of cases, one per rule, by the section of `Corpus` each fills. */
@@ -54,6 +55,7 @@ const FILES: Record<keyof Corpus, string> = {
   typesVersions: 'types-versions',
   patterns: 'patterns',
   alternatives: 'alternatives',
+  keys: 'keys',
 }
 
 /** Whether every section has its cases; the cases' shapes are `cases.schema.json`'s, which DollarLint checks. */
@@ -118,6 +120,14 @@ for (const {name, subpath, pattern, files, exposed: expected} of corpus.patterns
     const found = patternMatches(pattern, files).map(({star, file}) => [`${head}${star}${tail}`, file])
     assert.deepEqual(found, expected)
   })
+}
+
+for (const {name, keys, subpaths} of corpus.keys.cases) {
+  test(`keys: ${name}`, () =>
+    assert.deepEqual(
+      subpaths.map(([subpath]) => [subpath, subpathKey(keys, subpath) ?? null]),
+      subpaths,
+    ))
 }
 
 for (const {name, target, alternatives: expected} of corpus.alternatives.cases) {

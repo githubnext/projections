@@ -150,9 +150,10 @@ its tsconfig, and so does one that runs out of time.
   Subpaths exporting only data or styles (like `./package.json`) are skipped. A
   wildcard leaves out tests and tooling directories under its pattern, and
   reports each declaration once, however many of the modules it matches
-  re-export it. See [Export conditions](#export-conditions) for how conditions
-  become entries. A types entry that is a bundle of ambient module declarations,
-  one `.d.ts` of `declare module "pkg" { … }` and
+  re-export it. See [Excluded subpaths](#excluded-subpaths) for how `null`
+  leaves subpaths out. See [Export conditions](#export-conditions) for how
+  conditions become entries. A types entry that is a bundle of ambient module
+  declarations, one `.d.ts` of `declare module "pkg" { … }` and
   `declare module "pkg/sub" { … }` blocks as dts-buddy writes, gives each
   subpath the block declaring its own specifier: the package's name, followed by
   the subpath. Blocks for modules the package doesn't export are ignored. A
@@ -277,15 +278,57 @@ This package has two entries, `./query` from `src/query/index.ts` and
 components import is compared too. When explore names entry points, it names
 these labelled subpaths as well, and `inputs.entrypoints` accepts them as keys.
 
+### Excluded subpaths
+
+A package can exclude subpaths that a broader pattern would otherwise expose by
+mapping them to `null`, as Node does:
+
+```json
+{
+  "exports": {
+    ".": "./dist/index.js",
+    "./types/*": {"types": "./types/*"},
+    "./types/internal/*": null
+  }
+}
+```
+
+Each subpath a wildcard matches belongs to the key Node would resolve it
+through: a key naming that subpath exactly, or else the pattern whose text
+before the `*` is longest (and then the longest pattern), whatever order the
+keys are written in. So `./types/internal/state.js` is `./types/internal/*`'s,
+which excludes it, while `./types/payload.js` is `./types/*`'s. A subpath a more
+specific pattern or an exact key owns is read through that key, not the broader
+pattern.
+
+`inputs.entrypoints` takes `null` for a subpath with the same meaning, so a
+definition that mirrors a package's patterns can mirror its exclusions too:
+
+```json
+{
+  "entrypoints": {
+    ".": "src/index.ts",
+    "./types/*": "types/*",
+    "./types/internal/*": null
+  }
+}
+```
+
+A `null` names no source, so it adds no entry point, and `inputs.entrypoints`
+must still name at least one source path. Keys match as written, so to exclude a
+labelled subpath such as `./internal/* (node)`, map that label to `null`. When
+explore proposes a pattern entry point, it also writes the manifest's `null`
+keys under that pattern.
+
 ## Options
 
 <!-- generated: inputs -->
-
-| Input         | Meaning                                                                               |
-| ------------- | ------------------------------------------------------------------------------------- |
-| `entrypoints` | Source paths, an export subpath-to-source map, or several packages' maps in an array. |
-| `tsconfig`    | tsconfig.json path.                                                                   |
-| `tsconfigs`   | Several tsconfig.json paths, instead of tsconfig.                                     |
+<!-- prettier-ignore -->
+| Input | Meaning |
+|---|---|
+| `entrypoints` | Source paths, an export subpath-to-source map (null excludes a subpath, as in exports), or several packages' maps in an array. |
+| `tsconfig` | tsconfig.json path. |
+| `tsconfigs` | Several tsconfig.json paths, instead of tsconfig. |
 
 <!-- end generated: inputs -->
 

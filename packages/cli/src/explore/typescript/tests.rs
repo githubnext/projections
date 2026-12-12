@@ -398,6 +398,45 @@ fn proposals_name_entry_points_the_extractor_would_not_find_by_itself() {
 }
 
 #[test]
+fn a_pattern_proposal_keeps_what_the_manifest_excludes_with_null_out() {
+    let src = r#"{"include": ["src"]}"#;
+    let (root, files) = repository(&[
+        // A pattern written as one entry carries the exclusion under it; one listed leaves the excluded matches out.
+        (
+            "written/package.json",
+            r#"{"name": "written", "exports": {"./internal/*": null, "./*": "./src/*.js", "./other/*": null}}"#,
+        ),
+        ("written/tsconfig.json", src),
+        ("written/src/one.ts", "export const one = 1;"),
+        ("written/src/internal/hidden.ts", "export const hidden = 1;"),
+        (
+            "listed/package.json",
+            r#"{"name": "listed", "exports": {"./*": {"browser": "./src/browser/*.ts", "default": "./src/node/*.ts"}, "./internal/*": null, "./package.json": "./package.json"}}"#,
+        ),
+        ("listed/tsconfig.json", src),
+        ("listed/src/browser/two.ts", "export const two = 2;"),
+        ("listed/src/node/one.ts", "export const one = 1;"),
+        ("listed/src/node/internal/hidden.ts", "export const hidden = 1;"),
+    ]);
+    let found = proposals(root.path(), &files);
+    let entrypoints = |id: &str| {
+        found
+            .iter()
+            .find(|proposal| proposal["id"] == format!("typescript-public-api-{id}"))
+            .unwrap()["definition"]["inputs"]["entrypoints"]
+            .clone()
+    };
+    assert_eq!(
+        entrypoints("written"),
+        json!({"./*": "written/src/*.ts", "./internal/*": null, "./other/*": null})
+    );
+    assert_eq!(
+        entrypoints("listed"),
+        json!({"./one": "listed/src/node/one.ts", "./two": "listed/src/browser/two.ts"})
+    );
+}
+
+#[test]
 fn a_tsconfig_broader_than_the_entry_points_gets_them_named() {
     let (root, files) = repository(&[
         // Its tests, which explore doesn't list, may not compile with its options.

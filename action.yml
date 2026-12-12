@@ -28,7 +28,7 @@ inputs:
     description: >-
       Path of a Projections CLI an earlier step installed, to use instead of installing one, for example where the job
       can't reach github.com. The Action neither downloads nor verifies it, so verify it in that step (gh attestation
-      verify --repo githubnext/projections). Empty installs a verified release.
+      verify --bundle with the release's <asset>.sigstore.json). Empty installs a verified release.
     default: ''
   working-directory:
     description: The checkout to examine

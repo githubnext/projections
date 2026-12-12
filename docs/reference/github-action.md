@@ -22,7 +22,7 @@ Every input is optional.
 | `version` |  | CLI release to install: a release tag such as v0.1.0, a major version such as v0 (its newest stable release), or latest. Defaults to the action's own version tag (for @v0, v0's newest stable release), else latest. |
 | `cli-repository` | `githubnext/projections` | Repository whose releases publish the CLI. |
 | `build-from-source` | `false` | Build the CLI from the action's source instead of installing a release (needs Rust; for testing unreleased versions). |
-| `cli-path` |  | Path of a Projections CLI an earlier step installed, to use instead of installing one, for example where the job can't reach github.com. The Action neither downloads nor verifies it, so verify it in that step (gh attestation verify --repo githubnext/projections). Empty installs a verified release. |
+| `cli-path` |  | Path of a Projections CLI an earlier step installed, to use instead of installing one, for example where the job can't reach github.com. The Action neither downloads nor verifies it, so verify it in that step (gh attestation verify --bundle with the release's <asset>.sigstore.json). Empty installs a verified release. |
 | `working-directory` | `.` | The checkout to examine. |
 | `artifact-name` | `projections` | Actions artifact name. |
 | `retention-days` | `0` | Days to keep the artifact (0 uses the repository default). |

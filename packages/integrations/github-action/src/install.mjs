@@ -38,9 +38,10 @@ const requestTimeoutSeconds = 600
 const userAgent = 'githubnext-projections-action'
 
 // No token reaches any process the install starts (gh, curl, cargo or the CLI), whatever the workflow set.
-for (const name of tokenVariables) delete process.env[name]
+for (const name of tokenVariables) Reflect.deleteProperty(process.env, name)
 const temporary = process.env.RUNNER_TEMP
 if (!temporary) throw new Error('RUNNER_TEMP is not set; run this inside GitHub Actions')
+const directory = path.join(temporary, 'projections-cli')
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, {stdio: 'inherit', ...options})
@@ -63,6 +64,7 @@ async function needed(what, step) {
       `Couldn't ${what}: ${error.message}. The Action never installs an unverified CLI. ` +
         `Either let the job reach ${releaseHost} and Sigstore's trust roots, set build-from-source: true, ` +
         `or install and verify the CLI in an earlier step and pass its path as cli-path.`,
+      {cause: error},
     )
   }
 }
@@ -176,7 +178,6 @@ async function installRelease(repository, tag, asset, file) {
   })
 }
 
-const directory = path.join(temporary, 'projections-cli')
 const windows = process.env.RUNNER_OS === 'Windows'
 let installed = path.join(directory, 'bin', windows ? 'projections.exe' : 'projections')
 const given = (process.env.INPUT_CLI_PATH ?? '').trim()

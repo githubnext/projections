@@ -1006,20 +1006,20 @@ process.stdout.write(String(route ? (route.status ?? 200) : 404) + (route?.redir
   const sums = path.join(directory, 'sums')
   writeFileSync(sums, `${digest}  ${asset}\n`)
   const bundle = {mediaType: 'application/vnd.dev.sigstore.bundle.v0.3+json'}
-  const release = (repository, tag) => `https://github.com/${repository}/releases/download/${tag}`
-  const routes = (tag, repository = 'githubnext/projections') => ({
-    [`https://github.com/${repository}/releases/latest`]: {
+  const release = (source, tag) => `https://github.com/${source}/releases/download/${tag}`
+  const routes = (tag, source = 'githubnext/projections') => ({
+    [`https://github.com/${source}/releases/latest`]: {
       status: 302,
-      redirect: `https://github.com/${repository}/releases/tag/${tag}`,
+      redirect: `https://github.com/${source}/releases/tag/${tag}`,
       json: '',
     },
-    [`${release(repository, tag)}/${asset}`]: {file: cli},
-    [`${release(repository, tag)}/${asset}.sha256`]: {file: sums},
-    [`${release(repository, tag)}/${asset}.sigstore.json`]: {json: bundle},
+    [`${release(source, tag)}/${asset}`]: {file: cli},
+    [`${release(source, tag)}/${asset}.sha256`]: {file: sums},
+    [`${release(source, tag)}/${asset}.sigstore.json`]: {json: bundle},
   })
   // The three downloads of release `tag`, in order.
-  const downloads = (tag, repository = 'githubnext/projections') =>
-    ['', '.sha256', '.sigstore.json'].map(suffix => `${release(repository, tag)}/${asset}${suffix}`)
+  const downloads = (tag, source = 'githubnext/projections') =>
+    ['', '.sha256', '.sigstore.json'].map(suffix => `${release(source, tag)}/${asset}${suffix}`)
   // The Action's own checkout, at v0.8.0: what @v0 installs.
   const actionPath = path.join(directory, 'action')
   mkdirSync(path.join(actionPath, 'packages/integrations/github-action'), {recursive: true})
@@ -1096,8 +1096,8 @@ test('every host installs the same way: the release, its checksum and its bundle
   const fixture = installFixture()
   const {asset, cliDirectory, downloads, file} = fixture
   // Pinned to the approved job's workflow and the installed tag's release, beyond the repository's name.
-  const verify = (tag, repository = 'githubnext/projections') =>
-    `attestation verify ${file} --repo ${repository} --signer-workflow ${repository}/.github/workflows/release-approval.yml --source-ref refs/tags/${tag} --bundle ${path.join(cliDirectory, `${asset}.sigstore.json`)} --format json | token=[] host=[github.com]`
+  const verify = (tag, source = 'githubnext/projections') =>
+    `attestation verify ${file} --repo ${source} --signer-workflow ${source}/.github/workflows/release-approval.yml --source-ref refs/tags/${tag} --bundle ${path.join(cliDirectory, `${asset}.sigstore.json`)} --format json | token=[] host=[github.com]`
   for (const [host, extra] of Object.entries(hosts)) {
     const installed = fixture.install(extra)
     assert.equal(installed.status, 0, `${host}: ${installed.stderr}`)
@@ -1238,7 +1238,7 @@ test('every host installs the same way: the release, its checksum and its bundle
 test('no install path asks a GitHub API or passes a token to anything it runs', ghStandIn, () => {
   // The install's sources name no API host and run gh only to verify a bundle.
   const sources = ['install.mjs', 'release.mjs', 'tools.mjs'].map(name =>
-    readFileSync(fileURLToPath(new URL(`../src/${name}`, import.meta.url)), 'utf8').replace(/^\s*(?:\/\/|\*).*$/gmu, ''),
+    readFileSync(fileURLToPath(new URL(`../src/${name}`, import.meta.url)), 'utf8').replaceAll(/^\s*(?:\/\/|\*).*$/gmu, ''),
   )
   for (const source of sources) {
     assert.doesNotMatch(source, /api\.\$\{|api\.github|\/api\/v3|attestations\/sha256|\/releases\?/u)

@@ -128,8 +128,9 @@ export function attestationIdentityProblem(results, {repository, tag, repository
   for (const result of results) {
     const certificate = result?.verificationResult?.signature?.certificate ?? {}
     const id = String(certificate.sourceRepositoryIdentifier ?? '')
-    if (repositoryId !== undefined && id !== repositoryId)
+    if (repositoryId !== undefined && id !== repositoryId) {
       return `an attestation comes from repository ID ${id || '(none)'}, not ${repositoryId}`
+    }
     if (certificate.issuer !== actionsIssuer) {
       return `an attestation's certificate was issued by ${certificate.issuer ?? '(none)'}, not ${actionsIssuer}`
     }

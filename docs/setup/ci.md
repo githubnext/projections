@@ -241,35 +241,28 @@ redirects.
 ### Where the CLI comes from
 
 The release is public on github.com, so installing the CLI takes no token on any
-host: github.com, GitHub Enterprise Cloud with data residency (`*.ghe.com`) or
-GitHub Enterprise Server. The install step gets no token, and removes any it
-inherits from everything it runs. It downloads the binary, its `.sha256` and its
-attestation bundle (`<asset>.sigstore.json`) from the release on github.com,
-then verifies the bundle locally with `gh attestation verify --bundle`. Every
-certificate in it must name exactly the release's approval workflow
-(`release-approval.yml`) at the release's tag, and githubnext/projections's
-repository ID, which the Action pins. So an older release, another workflow in
-the repository, a renamed repository or one that took the name can't pass.
+host (github.com, GitHub Enterprise Cloud with data residency or GitHub
+Enterprise Server) and asks no GitHub API. The Action downloads the binary, its
+`.sha256` and its attestation bundle (`<asset>.sigstore.json`) from the release
+and verifies the bundle locally with `gh attestation verify --bundle`: every
+certificate must name exactly the release's approval workflow at its tag, and
+githubnext/projections's repository ID. So an older release, another workflow, a
+renamed repository or one that took the name can't pass. `@v0` installs the
+Action's own version, read from its checkout; `latest` comes from the release
+page's redirect. Besides github.com, it reaches only Sigstore's trust roots
+(`tuf-repo-cdn.sigstore.dev` and `tuf-repo.github.com`).
 
-It makes no GitHub API request. `@v0` installs the Action's own version, read
-from its checkout, and `latest` comes from the release page's redirect. The only
-other hosts are Sigstore's trust roots, on static CDNs
-(`tuf-repo-cdn.sigstore.dev` and `tuf-repo.github.com`). An explicit
-`version: v0` on an Action pinned to a branch or commit, or `@v0` with another
-`cli-repository`, can't be resolved that way, so it fails: set a release tag or
-`latest` instead. Another `cli-repository` is verified against its own name,
-approval workflow and tag; its repository ID can't be known without the API.
-
-Releases up to v0.6.0 have no bundle, so the Action can't install them. Neither
-does it skip verification: if it can't be done (for example, because the job
-can't reach those hosts), the step fails. In that case, set
-`build-from-source: true`, or install and verify the CLI in an earlier step, for
-example from your organization's mirror of the release, and pass its path as
-`cli-path`:
+An explicit `version: v0` on an Action pinned to a branch or commit, or `@v0`
+with another `cli-repository`, can't be resolved that way: set a release tag or
+`latest`. Releases up to v0.6.0 have no bundle, so the Action can't install
+them. Verification is never skipped: if it can't be done (for example, because
+the job can't reach those hosts), the step fails. Then set
+`build-from-source: true`, or verify the CLI in an earlier step, for example
+from your organization's mirror of the release, and pass it as `cli-path`, which
+the Action neither downloads nor verifies:
 
 ```yaml
 - run: |
-    # The asset, its .sha256 and its .sigstore.json, from your mirror.
     cd "$RUNNER_TEMP" && sha256sum --check gh-projections-linux-amd64.sha256
     GH_CONFIG_DIR="$(mktemp -d)" gh attestation verify gh-projections-linux-amd64 \
       --bundle gh-projections-linux-amd64.sigstore.json --repo githubnext/projections \
@@ -280,14 +273,6 @@ example from your organization's mirror of the release, and pass its path as
   with:
     cli-path: ${{ runner.temp }}/gh-projections-linux-amd64
 ```
-
-The Action doesn't download or verify a `cli-path` CLI, so that step must verify
-it.
-
-The Action runs the `gh` and `curl` it finds on `PATH`, never ones in the
-checkout, from the runner's temporary directory, and gives `gh` an empty
-configuration directory of its own and only the environment it needs, so no `gh`
-configuration on the runner can add a credential or redirect its requests.
 
 ### Not produced
 

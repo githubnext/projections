@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn, spawnSync} from 'node:child_process'
-import {chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
+import {chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, truncateSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -37,6 +37,7 @@ import {deprecationWarnings} from '../src/deprecated.mjs'
 import {
   deprecatedPublishNames,
   deprecatedPublishOptions,
+  maxImageBytes,
   publishTarget,
   repositoryDirectory,
   subjectProblem,
@@ -1278,6 +1279,10 @@ test("publish refuses snapshots that aren't the PNGs their index lists, and says
     renamed.snapshots[0].path = '../outside.png'
     writeFileSync(index, JSON.stringify(renamed))
     assert.match((await publish(api, directory, event, {})).stderr, /is not files's light snapshot/u)
+    // An image over the limit is refused before it is read.
+    const large = snapshotDirectory({kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')}, [['files.light.png', 'light']])
+    truncateSync(path.join(large, 'files.light.png'), maxImageBytes + 1)
+    assert.match((await publish(api, large, event, {})).stderr, /files\.light\.png is over \d+ bytes/u)
     assert.equal(api.requests.length, 0)
     // Snapshots of another commit than the run's event names are refused, whatever they claim.
     const other = snapshotDirectory({kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')}, [['files.light.png', 'light']])

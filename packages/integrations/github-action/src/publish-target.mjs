@@ -4,6 +4,10 @@ import {commitSha, maxSnapshots, sha256, snapshotName, snapshotThemes} from './l
 
 /** The bytes every PNG starts with. */
 const pngSignature = Buffer.from('\x89PNG\r\n\x1a\n', 'latin1')
+/** The most bytes of one image publish commits: a snapshot is a few hundred KiB, a large drawing a few MiB. */
+export const maxImageBytes = 10 * 1024 * 1024
+/** The most bytes of all the images publish commits at once: every image at its largest would be too many. */
+export const maxImagesBytes = 100 * 1024 * 1024
 
 /** A directory in the repository for committed snapshots, such as `.github/projections/snapshots`. */
 export function repositoryDirectory(text, input = 'path') {
@@ -112,10 +116,11 @@ export const deprecatedPublishNames = {branch: 'snapshots-branch', path: 'snapsh
 
 /**
  * Checks a snapshots index before its images are committed, throwing on anything unexpected: each image is
- * `<id>.<theme>.png` for a valid projection ID and theme, is a PNG and has the SHA-256 the index lists. `read` reads
- * one of its files.
+ * `<id>.<theme>.png` for a valid projection ID and theme, is a PNG and has the SHA-256 the index lists, and its size
+ * (and theirs together) is within bounds. `size` says how big one of its files is, before `read` reads it, so an
+ * artifact can't make publish read more than it commits.
  */
-export function checkSnapshots(index, read) {
+export function checkSnapshots(index, read, size) {
   const fail = why => {
     throw new Error(`The snapshots can't be published: ${why}`)
   }
@@ -127,11 +132,15 @@ export function checkSnapshots(index, read) {
     fail('the index names no pull request')
   }
   if (!Array.isArray(index.snapshots) || index.snapshots.length > maxSnapshots * snapshotThemes.length) fail('the index lists no snapshots')
+  let total = 0
   return index.snapshots.map(snapshot => {
     if (!projectionId.test(snapshot?.id ?? '') || !snapshotThemes.includes(snapshot.theme)) fail(`${snapshot?.path} is not a snapshot`)
     if (snapshot.path !== snapshotName(snapshot.id, snapshot.theme)) {
       fail(`${snapshot.path} is not ${snapshot.id}'s ${snapshot.theme} snapshot`)
     }
+    total += size(snapshot.path)
+    if (size(snapshot.path) > maxImageBytes) fail(`${snapshot.path} is over ${maxImageBytes} bytes`)
+    if (total > maxImagesBytes) fail(`the snapshots are over ${maxImagesBytes} bytes together`)
     const bytes = read(snapshot.path)
     if (!bytes.subarray(0, pngSignature.length).equals(pngSignature) || sha256(bytes) !== snapshot.sha256) {
       fail(`${snapshot.path} isn't the PNG the index lists`)

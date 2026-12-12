@@ -6,7 +6,7 @@
 //
 // The Projections Action runs it too, for its deprecated snapshots-commit and snapshots-branch inputs, until they are
 // removed: INPUT_SNAPSHOTS_COMMIT is set only there.
-import {appendFileSync, existsSync, readFileSync} from 'node:fs'
+import {appendFileSync, existsSync, readFileSync, statSync} from 'node:fs'
 import path from 'node:path'
 import {gitBlobSha, snapshotIndex} from './lib.mjs'
 import {checkSnapshots, deprecatedPublishNames, deprecatedPublishOptions, publishTarget, subjectProblem} from './publish-target.mjs'
@@ -45,7 +45,11 @@ function target() {
 }
 
 // Checked before anything is committed: they may come from an artifact another job uploaded.
-const snapshots = checkSnapshots(index, name => readFileSync(path.join(directory, name)))
+const snapshots = checkSnapshots(
+  index,
+  name => readFileSync(path.join(directory, name)),
+  name => statSync(path.join(directory, name)).size,
+)
 const problem = subjectProblem(index.subject, eventName, event)
 if (problem) throw new Error(`These snapshots can't be published from this run: ${problem}`)
 const destination = target()

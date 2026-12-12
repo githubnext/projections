@@ -85,7 +85,10 @@ export function declaredKindNoun(kind: string, kinds?: RendererProjection['kinds
   if (defined !== undefined) return {singular: defined.singular, plural: defined.plural}
   const rendererEntry = () => {
     if (typeof nouns === 'function') return nouns(kind, 'entities')
-    return nouns !== undefined && Object.hasOwn(nouns, kind) ? nouns[kind] : undefined
+    if (nouns === undefined) return undefined
+    // An entity kind's key names its collection (`entities:index`) where a relationship kind shares its name.
+    const key = [`entities:${kind}`, kind].find(name => Object.hasOwn(nouns, name))
+    return key === undefined ? undefined : nouns[key]
   }
   const entry = rendererEntry()
   const entryWords = () => {

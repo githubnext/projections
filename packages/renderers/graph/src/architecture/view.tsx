@@ -8,15 +8,20 @@ import {drawnKinds, withRelationships} from '../facts.js'
 import {architectureBoundaryKinds, architectureView, isSynthetic} from './collapse.js'
 import {aspireSubtitle, conditionFields} from './conditions.js'
 import {replacement} from './replacement.js'
+import {builtInKindNoun} from '../nouns.js'
 
 /**
  * Containment is drawn as boundaries, so it is no figure of the summary bar, which counts the components by kind; nor
- * are modules, packages and AppHosts that are only boundaries round them (see `boundaryNouns`).
+ * are modules, packages and AppHosts that are only boundaries round them (see `boundaryNouns`). The components are
+ * counted in the built-in extractors' words for their kinds (`builtInKindNouns`), else the host's, in the host's order.
  */
-export const architectureNouns = (model: RendererProps['model']): SummaryNouns => ({
-  contains: false,
-  ...boundaryNouns(model, architectureBoundaryKinds),
-})
+export const architectureNouns = (model: RendererProps['model']): SummaryNouns => {
+  const boundaries = boundaryNouns(model, architectureBoundaryKinds)
+  return (kind, collection) => {
+    if (collection === 'relationships') return kind === 'contains' ? false : undefined
+    return Object.hasOwn(boundaries, kind) ? false : builtInKindNoun(kind)
+  }
+}
 
 /**
  * The subject of each boundary kind the presentation draws (`architectureBoundaryKinds`): a module, a package, and an

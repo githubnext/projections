@@ -197,8 +197,8 @@ test('folded parts stand as one unchanged part of their entity, and opening a fo
   // No noun is declared for `column`: the kind as written, never a plural the kit derives.
   assert.equal(fold.after.label, 'column (2) unchanged')
   assert.equal(fold.after.kind, 'column')
-  const columns = kind => (kind === 'column' ? {singular: 'column', plural: 'columns'} : undefined)
-  const declared = scopedModel(schemaModel, shown, 'fold', new Set(), new Map(), columns).model
+  const columnNoun = kind => (kind === 'column' ? {singular: 'column', plural: 'columns'} : undefined)
+  const declared = scopedModel(schemaModel, shown, 'fold', new Set(), new Map(), columnNoun).model
   assert.equal(declared.entities.find(row => row.id === 'pk-fold:orders').after.label, '2 unchanged columns')
   assert.deepEqual([...folds.get('pk-fold:orders')].toSorted(), ['orders.id', 'orders.total'])
   assert.ok(folded.after.relationships.some(item => item.from === 'orders' && item.to === 'pk-fold:orders'))

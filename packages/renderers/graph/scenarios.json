@@ -75,7 +75,8 @@
     {
       "id": "mass-removal",
       "title": "Reporting retired, 16 reports with it",
-      "description": "The reporting service leaves with the 16 reports it ran: a dozen or more siblings removed together fold into one card, 16 reports removed, which opens in place. An analytics service arrives.",
+      "description": "The reporting service leaves with the 16 reports it ran: a dozen or more siblings removed together fold into one card, 16 reports removed (in the noun the scenario declares for `report`), which opens in place. An analytics service arrives.",
+      "presentation": {"kinds": {"report": {"noun": {"singular": "report", "plural": "reports"}}}},
       "renderer": "graph",
       "before": "fixtures/mass-removal-before.json",
       "after": "fixtures/mass-removal-after.json"
@@ -2447,6 +2448,13 @@
       "id": "mcp-tools",
       "title": "MCP tools, toolsets and OAuth scopes",
       "description": "A toolset arrives with 11 tools, every one requiring the repo scope, among eight unchanged toolsets of the GitHub MCP Server: each toolset's tools that share their scopes wrap into a block, whose routes run as one.",
+      "presentation": {
+        "kinds": {
+          "tool": {"noun": {"singular": "tool", "plural": "tools"}},
+          "toolset": {"noun": {"singular": "toolset", "plural": "toolsets"}},
+          "scope": {"noun": {"singular": "OAuth scope", "plural": "OAuth scopes"}}
+        }
+      },
       "renderer": "graph",
       "before": "fixtures/mcp-tools-before.json",
       "after": "fixtures/mcp-tools-after.json"

@@ -251,12 +251,7 @@ test('two folds of one status and kind in different neighbourhoods have IDs of t
   const cases = [
     ['each parent gains a dozen', family({a: 0, b: 0}), family({a: 12, b: 12}), ['item (12) added', 'item (12) added']],
     ['both parents arrive with a dozen', family({}), family({a: 12, b: 12}), ['item (12) added', 'item (12) added']],
-    [
-      'one gains a dozen and another arrives with a dozen',
-      family({a: 0}),
-      family({a: 12, b: 12}),
-      ['item (12) added', 'item (12) added'],
-    ],
+    ['one gains a dozen and another arrives with a dozen', family({a: 0}), family({a: 12, b: 12}), ['item (12) added', 'item (12) added']],
     ['each parent loses a dozen', family({a: 12, b: 12}), family({a: 0, b: 0}), ['item (12) removed', 'item (12) removed']],
     ['one gains a dozen and another arrives with 11', family({a: 0}), family({a: 12, b: 11}), ['item (12) added']],
   ]

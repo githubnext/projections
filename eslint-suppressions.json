@@ -3975,7 +3975,7 @@
   },
   "packages/renderers/kit/src/scope-parts.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
+      "count": 7
     }
   },
   "packages/renderers/kit/src/scope.ts": {

@@ -1423,6 +1423,16 @@ cutText(text: string, room: number): string
 
 `text` cut to at most `room` characters: whole when it fits, else its start and an ellipsis.
 
+### `declaredKindNoun`
+
+```ts
+declaredKindNoun(kind: string, kinds?: RendererProjection["kinds"], nouns?: SummaryNouns): SummaryNoun | undefined
+```
+
+A kind's declared words: the definition's noun (`presentation.kinds.<kind>.noun`), else the renderer's
+(`SummaryNouns`); `undefined` when neither declares one. What the kit draws counts a kind in them, never in words
+it derives (`kindCountText`).
+
 ### `defaultBorderWidths`
 
 ```ts
@@ -2930,6 +2940,16 @@ kindColorToken(color: "amber" | "blue" | "citron" | "cyan" | "danger" | "emerald
 
 The theme token a definition's kind color paints with (`presentation.kinds.<kind>.color`).
 
+### `kindCountText`
+
+```ts
+kindCountText(count: number, kind: string, noun: SummaryNoun | undefined, locale?: string): string
+```
+
+`count` items of `kind`, as a card that counts them says it: in the kind's declared words (`noun`, see
+`declaredKindNoun`), `3 packages`; else the kind exactly as written with the count after it, `service (3)`. The kit
+never derives a plural.
+
 ### `kindLineLength`
 
 ```ts
@@ -2967,8 +2987,8 @@ The note after a kind line (the renderer's, then `Inferred`), or nothing.
 kindNoun(kind: string, kinds?: RendererProjection["kinds"], nouns?: SummaryNouns): SummaryNoun
 ```
 
-A kind's words, as the summary bar words its count: the definition's noun (`presentation.kinds.<kind>.noun`), else
-the renderer's (`SummaryNouns`), else the host's (`humanizeKind`).
+A kind's words, as the summary bar words its count: the declared ones (`declaredKindNoun`), else the host's
+(`humanizeKind`).
 
 ### `kindText`
 
@@ -3351,10 +3371,12 @@ A model with its mass changes folded (`foldMassChanges`), and what each fold sta
 ### `massFoldLabel`
 
 ```ts
-massFoldLabel(count: number, status: MassStatus, noun: SummaryNoun, open?: boolean, locale?: string): string
+massFoldLabel(count: number, status: MassStatus, kind: string, noun: SummaryNoun | undefined, open?: boolean, locale?: string): string
 ```
 
-A fold's card label: `48 tables removed`; open, `Hide 48 removed tables`.
+A fold's card label, counting its `kind` in its declared words (`noun`): `48 tables removed`; open,
+`Hide 48 removed tables`. A kind without them is counted as written (`kindCountText`): `table (48) removed`; open,
+`Hide removed table (48)`.
 
 ### `massFoldMinimum`
 
@@ -3380,7 +3402,7 @@ How `foldMassChanges` folds.
 | `byNeighbours` | `byNeighbours?: boolean` | Whether items outside any container fold together only when they share their neighbours (the default), so a dependency graph's scattered removals stay apart. False where the top-level items share one namespace, as a database schema's tables do: they fold by status and kind alone. |
 | `locale` | `locale?: string` | BCP 47 locale for the count (`en-US` by default). |
 | `minimum` | `minimum?: number` | The fewest siblings that fold (`massFoldMinimum` by default). |
-| `noun` | `noun?: (kind: string) => SummaryNoun \| undefined` | A kind's words (the definition's noun); `humanizeKind` by default. |
+| `noun` | `noun?: (kind: string) => SummaryNoun \| undefined` | A kind's declared words (the definition's noun, else the renderer's); with none, its card counts it as written. |
 | `open` | `open?: ReadonlySet<string>` | Folds the person opened, by card ID: their items are drawn, and the card stays as the way to fold them again. |
 
 ### `massFoldPrefix`
@@ -4343,7 +4365,7 @@ backward travel enters first. Use a `DirectionLatch` to choose `direction`.
 ### `scopedModel`
 
 ```ts
-scopedModel<X extends Extraction>(model: ComparisonModel<X>, shown: ReadonlySet<string>, parts?: ScopedParts, open?: ReadonlySet<string>, groups?: ReadonlyMap<string, NeighbourGroup>): ScopedModel<X>
+scopedModel<X extends Extraction>(model: ComparisonModel<X>, shown: ReadonlySet<string>, parts?: ScopedParts, open?: ReadonlySet<string>, groups?: ReadonlyMap<string, NeighbourGroup>, noun?: (kind: string) => SummaryNoun | undefined): ScopedModel<X>
 ```
 
 A model of only what a scope shows, for a canvas to lay out: the shown entities and their `parts` (left out, whole or
@@ -4353,7 +4375,8 @@ scope leaves out. Steps keep their kept rows, and a step left with none is dropp
 A fold is an unchanged entity of its parts' most common kind, labeled with their counts and contained by its entity
 in each revision that has it. A fold in `open` shows its parts and stays, labeled `Hide …` with `data.open`, as the
 way to fold them again. Each neighbour group (`groups`, `connectingContext`) is a card of its own, linked to its
-anchor, and opens the same way (`groupRows`).
+anchor, and opens the same way (`groupRows`). Folds and groups count their items in each kind's declared words
+(`noun`), else as written (`foldLabel`).
 
 ### `ScopedModel`
 
@@ -6253,7 +6276,7 @@ use `Facts` and `Fact`; for values in words (a description), `valueFont="text"`,
 ### `Fold`
 
 ```ts
-Fold({ count, noun, open, onToggle, as: Element, columns, className, id, presents }: { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; noun: string; onToggle: () => void; open?: boolean | undefined; presents?: Array<string> | undefined }): Element
+Fold({ count, noun, kind, open, onToggle, as: Element, columns, className, id, presents }: { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; onToggle: () => void; open?: boolean | undefined; presents?: Array<string> | undefined } & { kind: string; noun?: undefined } | { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; onToggle: () => void; open?: boolean | undefined; presents?: Array<string> | undefined } & { kind?: undefined; noun: string }): Element
 ```
 
 A fold: "12 unchanged declarations", a button that opens the run in place; `open`, "Hide 12 unchanged declarations"
@@ -6262,6 +6285,16 @@ a `tr` puts the button in one cell spanning `columns`). Given an `id`, the fold 
 closed it presents the items it folds (`presents`, in `data-entity-aliases`), so the host's selection, hover and
 filter of one find it. It is a kit band (`surfaceMark`), so the renderer checks see it as one of the kit's primitives,
 however it spans its list or grid.
+
+### `FoldWords`
+
+```ts
+type FoldWords = { kind: string; noun?: undefined } | { kind?: undefined; noun: string }
+```
+
+How a fold names what it folds: the bare plural noun for them (`noun`), for example `declarations`, or, with none
+declared for them, their `kind` exactly as written, which it counts as `declaration (12) unchanged` (`kindCountText`).
+The fold adds "unchanged" itself: a `noun` of `unchanged declarations` would read "12 unchanged unchanged declarations".
 
 ### `GeneratedMark`
 
@@ -6545,13 +6578,14 @@ Outside a kit renderer it draws them as compact chips.
 ### `KindNouns`
 
 ```ts
-KindNouns(props: ProviderProps<(kind: string) => SummaryNoun>): ReactNode
+KindNouns(props: ProviderProps<(kind: string) => SummaryNoun | undefined>): ReactNode
 ```
 
-A kind's words in this frame (`kindNoun`): the definition's noun, else the renderer's, else the host's. Outside a kit
-renderer, the host's words. The cards that count items by kind, such as a fold of items removed together
-(`useMassFolds`), word their kind with it. A renderer that draws items under kinds of its own, other than the kinds
-the summary bar counts, provides its words for them around what it draws, from the frame's (`useKindNoun`).
+A kind's declared words in this frame (`declaredKindNoun`): the definition's noun, else the renderer's; `undefined`
+when neither declares one, and outside a kit renderer. The cards that count items by kind, such as a fold of items
+removed together (`useMassFolds`), count them in it, or with none, as `kindCountText` does: the kind as written and
+the count. A renderer that draws items under kinds of its own, other than the kinds the summary bar counts, provides
+its words for them around what it draws, from the frame's (`useKindNoun`).
 
 ### `KitRenderer`
 
@@ -7269,10 +7303,10 @@ The held pane this frame shows (`HeldPane`), or undefined.
 ### `useKindNoun`
 
 ```ts
-useKindNoun(): (kind: string) => SummaryNoun
+useKindNoun(): (kind: string) => SummaryNoun | undefined
 ```
 
-A kind's words in this frame, as the summary bar words it (see `KindNouns`).
+A kind's declared words in this frame, or `undefined` (see `KindNouns`).
 
 ### `useLegend`
 

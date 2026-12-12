@@ -33,6 +33,8 @@ mountRenderer(DatabaseRenderer, {
     'check-constraint': {singular: 'check constraint', plural: 'check constraints'},
     'many-to-many': {singular: 'many-to-many relationship', plural: 'many-to-many relationships'},
     enum: {singular: 'enum', plural: 'enums'},
+    view: {singular: 'view', plural: 'views'},
+    extension: {singular: 'extension', plural: 'extensions'},
     references: false,
     'relationships:index': false,
     'relationships:constraint': false,

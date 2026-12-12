@@ -1965,6 +1965,59 @@ fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
     assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
 }
 
+/// Adopting projections from two sweeps, a later one of only some of them over the same window: the note says the
+/// others' bookmarks come from their samples of that window, not from the few changes the later sweep swept.
+#[test]
+fn adopt_across_two_sweeps_says_where_each_projections_bookmarks_come_from() {
+    let repo = swept_repository();
+    let root = repo.path();
+    fs::write(
+        root.join("package.json"),
+        r#"{"name":"shop","version":"1.0.0","dependencies":{"left-pad":"1.0.0"}}"#,
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Add a manifest"]);
+    merge(root, "odd", 9, "Add is-odd", || {
+        fs::write(
+            root.join("package.json"),
+            r#"{"name":"shop","version":"1.0.0","dependencies":{"left-pad":"1.0.0","is-odd":"3.0.1"}}"#,
+        )
+        .unwrap();
+    });
+    succeed(cli(root, &["explore", "--sweep", "--json", "--since", "1d"]));
+    succeed(cli(
+        root,
+        &[
+            "explore",
+            "--sweep",
+            "--json",
+            "--since",
+            "1d",
+            "--last",
+            "1",
+            "-p",
+            "prisma-schema",
+        ],
+    ));
+    let adopted: Value = serde_json::from_str(&succeed(cli(
+        root,
+        &["adopt", "prisma-schema", "workspace-dependencies", "--dry-run", "--json"],
+    )))
+    .unwrap();
+    let notes = adopted["notes"].to_string();
+    assert!(!notes.contains("the latest sweep swept"), "{notes}");
+    assert!(
+        notes.contains("changes since 20")
+            && notes.contains(
+                "(--since 1d, as the latest sweep of prisma-schema resolved it): prisma-schema on the changes that sweep sampled for it, the other projections on their own samples of the same range; use --last or --since to choose others"
+            ),
+        "{notes}"
+    );
+    let bookmarked = adopted["bookmarked"].to_string();
+    assert!(bookmarked.contains("workspace-dependencies-pr-9"), "{adopted}");
+}
+
 #[test]
 fn adopt_reuses_the_latest_sweeps_results_while_they_match() {
     let repo = swept_repository();

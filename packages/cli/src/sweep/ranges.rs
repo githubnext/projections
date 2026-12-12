@@ -15,6 +15,34 @@ impl Range {
     fn covers(&self, project: &str, id: &str) -> bool {
         self.project == project && (self.samples.is_empty() || self.samples.contains_key(id))
     }
+
+    /// The projections of `ids` this range's sweep sampled, when it sampled only some of them.
+    pub(super) fn partly<'a>(&self, project: &str, ids: &'a [String]) -> Option<Vec<&'a str>> {
+        let covered: Vec<&str> = ids.iter().map(String::as_str).filter(|id| self.covers(project, id)).collect();
+        (covered.len() < ids.len()).then_some(covered)
+    }
+
+    /// What adopt says about its bookmarks' changes when this range is that of a later sweep of only some of the
+    /// projections (`covered`): the very changes it sampled for those, and the other projections' samples of the same
+    /// range, `count` changes in all.
+    pub(super) fn spanning(&self, count: usize, covered: &[&str], window: Option<&super::Window>) -> String {
+        let changes = if count == 1 { "change" } else { "changes" };
+        let them = if covered.len() == 1 { "it" } else { "them" };
+        let covered = covered.join(", ");
+        let span = window.map_or_else(
+            || format!("of the last {0} (--last {0}, as the latest sweep of {covered} swept)", self.last),
+            |window| {
+                format!(
+                    "since {} (--since {}, as the latest sweep of {covered} resolved it)",
+                    crate::runtime::utc(window.start),
+                    window.given
+                )
+            },
+        );
+        format!(
+            "Bookmarks are from {count} {changes} {span}: {covered} on the changes that sweep sampled for {them}, the other projections on their own samples of the same range"
+        )
+    }
 }
 
 impl Ranges {

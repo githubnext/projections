@@ -89,8 +89,10 @@ fn modules(root: &Path) -> Vec<Entry> {
             }
             let name = entry.file_name().to_string_lossy().into_owned();
             // What Go was writing when it was killed (`<version>.zip<random>.tmp`), removed only when it fetches that
-            // version again, and what the Go extractors were copying in from the user's module cache.
-            if name.ends_with(".projections-copy") || (name.ends_with(".tmp") && directory.ends_with("@v")) {
+            // version again, what the Go extractors were copying in from the user's module cache, and the checksum
+            // database's records and tiles (`sumdb/`), each fetched again when Go needs it.
+            let checksums = path.starts_with(downloads.join("sumdb"));
+            if checksums || name.ends_with(".projections-copy") || (name.ends_with(".tmp") && directory.ends_with("@v")) {
                 found.push(Entry {
                     bytes: tree_size(&path),
                     used: fs::symlink_metadata(&path).map_or(SystemTime::UNIX_EPOCH, |metadata| modified(&metadata)),

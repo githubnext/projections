@@ -152,16 +152,19 @@ fn trimming_the_module_cache_removes_whole_least_recently_used_versions_read_onl
         .unwrap()
         .set_modified(downloaded)
         .unwrap();
-    // What the Go extractors were copying from the user's cache when they were stopped.
-    let staged = cache.join("cache/download/sumdb/sum.golang.org/lookup/.record.1-0.projections-copy");
-    fs::create_dir_all(staged.parent().unwrap()).unwrap();
-    fs::write(&staged, vec![0u8; 100]).unwrap();
-    fs::File::options()
-        .write(true)
-        .open(&staged)
-        .unwrap()
-        .set_modified(downloaded)
-        .unwrap();
+    // What the Go extractors were copying from the user's cache when they were stopped, and an old checksum record.
+    let staged = cache.join("cache/download/example.test/heavy/@v/.v1.0.0.zip.1-0.projections-copy");
+    let record = cache.join("cache/download/sumdb/sum.golang.org/lookup/example.test/old@v1.0.0");
+    fs::create_dir_all(record.parent().unwrap()).unwrap();
+    for file in [&staged, &record] {
+        fs::write(file, vec![0u8; 100]).unwrap();
+        fs::File::options()
+            .write(true)
+            .open(file)
+            .unwrap()
+            .set_modified(downloaded)
+            .unwrap();
+    }
     // What a trim stopped halfway left out of Go's sight: removed first.
     let evicted = cache.join("cache/evicting/42-0");
     fs::create_dir_all(evicted.join("sub")).unwrap();
@@ -175,17 +178,16 @@ fn trimming_the_module_cache_removes_whole_least_recently_used_versions_read_onl
         .unwrap()
         .set_modified(SystemTime::now() - Duration::from_secs(3500))
         .unwrap();
-    // 3000 bytes of extracted versions and zips, 100 each of a download, an abandoned one, a staged copy and an
-    // eviction, 400 of a checkout: down to 1500 of
-    // 2000.
-    assert_eq!(size(&GO_MODULES, &cache), 3800);
+    // 3000 bytes of extracted versions and zips, 100 each of a download, an abandoned one, a staged copy, a checksum
+    // record and an eviction, 400 of a checkout: down to 1500 of 2000.
+    assert_eq!(size(&GO_MODULES, &cache), 3900);
     let trimmed = settled(&GO_MODULES, base.path(), 2000);
     assert_eq!(
         (trimmed.before, trimmed.after, trimmed.removed, trimmed.busy),
-        (3800, 1000, 7, false)
+        (3900, 1000, 8, false)
     );
     let downloads = cache.join("cache/download/example.test/heavy/@v");
-    for gone in [&oldest, &older, &checkout, &abandoned, &staged, &evicted] {
+    for gone in [&oldest, &older, &checkout, &abandoned, &staged, &record, &evicted] {
         assert!(!gone.exists(), "{}", gone.display());
     }
     // Nothing is left being evicted.

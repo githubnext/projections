@@ -167,6 +167,7 @@ runs:
         INPUT_SNAPSHOTS_PATH: ${{ inputs.snapshots-path }}
         INPUT_SNAPSHOTS_COMMIT_MESSAGE: ${{ inputs.snapshots-commit-message }}
         INPUT_SNAPSHOTS_BRANCH: ${{ inputs.snapshots-branch }}
+        INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
       run: node "$GITHUB_ACTION_PATH/packages/integrations/github-action/src/deprecations.mjs"
     - id: install
       shell: bash

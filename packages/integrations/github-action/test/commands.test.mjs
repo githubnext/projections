@@ -73,11 +73,11 @@ test("the project command's inputs that belong to another command are deprecated
       assert.ok(read(commands[entry.command]).inputs[entry.replacement], `${entry.command} has no ${entry.replacement} input`)
     }
   }
-  // The step that warns about them is told each one.
+  // The step that warns about them is told each one, and the artifact-name its replacement downloads.
   const warn = action.runs.steps.find(step => step.id === 'deprecations')
   assert.deepEqual(
     Object.keys(warn.env).toSorted(),
-    deprecatedInputs.map(entry => `INPUT_${entry.input.toUpperCase().replaceAll('-', '_')}`).toSorted(),
+    [...deprecatedInputs.map(entry => `INPUT_${entry.input.toUpperCase().replaceAll('-', '_')}`), 'INPUT_ARTIFACT_NAME'].toSorted(),
   )
   // No other command has deprecated inputs: they are new.
   for (const [command, file] of Object.entries(commands).filter(([name]) => name !== 'project')) {

@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url'
 import {gitBlobSha} from '../src/lib.mjs'
 
 /** An in-memory stand-in for the parts of GitHub's Git database API that publish.mjs uses. */
-export async function fakeGitHub({branches = {}, fail, repository = 'octo-org/delivery', onRequest} = {}) {
+export async function fakeGitHub({branches = {}, fail, repository = 'octo-org/delivery', pulls = {}, onRequest} = {}) {
   const blobs = new Map()
   const trees = new Map([['tree-0', new Map()]])
   const commits = new Map()
@@ -32,6 +32,9 @@ export async function fakeGitHub({branches = {}, fail, repository = 'octo-org/de
     }
     if (fail) return reply(fail)
     let match
+    if (request.method === 'GET' && (match = /^\/pulls\/(\d+)$/u.exec(route))) {
+      return pulls[match[1]] ? reply(200, pulls[match[1]]) : reply(404)
+    }
     if (request.method === 'GET' && (match = /^\/git\/ref\/heads\/(.+)$/u.exec(route))) {
       const sha = refs.get(decodeURIComponent(match[1]))
       return sha ? reply(200, {object: {sha}}) : reply(404)

@@ -157,6 +157,13 @@ const allowed = [
     reason: "The comment input: the run's own summary as a comment. The comment command replaces it.",
   },
   {
+    file: 'packages/integrations/github-action/src/publish.mjs',
+    line: 'pull.head?.sha !== event.workflow_run.head_sha',
+    rules: ['other-commit'],
+    commands: ['project'],
+    reason: "Checks the pull request publish commits a workflow run's snapshots for is that run's; nothing is read or extracted.",
+  },
+  {
     file: 'packages/integrations/github-action/src/publish-target.mjs',
     line: 'subject.head !==',
     rules: ['other-commit'],

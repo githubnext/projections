@@ -98,6 +98,17 @@ async function committed(file, commit) {
   }
 }
 
+// On a workflow_run, the pull request the snapshots name comes from an artifact: GitHub's own record of it must be at
+// the head the triggering run ran for, so another pull request's directory is never written.
+if (eventName === 'workflow_run') {
+  const pull = await request(`/pulls/${index.subject.number}`)
+  if (pull.head?.sha !== event.workflow_run.head_sha) {
+    throw new Error(
+      `These snapshots can't be published from this run: pull request #${index.subject.number} isn't the one its triggering run ran for`,
+    )
+  }
+}
+
 try {
   const files = snapshots.map(snapshot => ({...snapshot, path: `${destination.directory}/${snapshot.name}`}))
   let parent = await head(destination.branch)

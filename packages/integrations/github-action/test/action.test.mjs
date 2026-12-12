@@ -1146,10 +1146,12 @@ function subjectEvent(directory, event, match) {
   return {name: 'push', event: match && subject ? {...event, after: subject.revision, ref: subject.ref} : event}
 }
 
-function publish(api, directory, base, inputs, {match = true} = {}) {
+function publish(api, directory, base, inputs, {match = true, name: eventName} = {}) {
   const eventPath = path.join(directory, 'publish-event.json')
   const outputs = path.join(directory, 'publish-outputs.txt')
-  const {name, event} = subjectEvent(directory, base, match)
+  const subjectRun = subjectEvent(directory, base, match)
+  const name = eventName ?? subjectRun.name
+  const {event} = subjectRun
   writeFileSync(eventPath, JSON.stringify(event))
   writeFileSync(outputs, '')
   return new Promise((resolve, reject) => {
@@ -1335,6 +1337,30 @@ test('publish puts pull request snapshots on a dedicated branch, never from fork
   }
 })
 
+test("on a workflow_run, publish commits only the triggering run's pull request's snapshots", async () => {
+  const head = repeatedSha('b')
+  const api = await fakeGitHub({pulls: {7: {number: 7, head: {sha: head}}, 8: {number: 8, head: {sha: repeatedSha('c')}}}})
+  try {
+    const event = {repository: {default_branch: 'main'}, workflow_run: {head_sha: head, head_branch: 'feature'}}
+    const snapshots = number =>
+      snapshotDirectory({kind: 'pull-request', number, base: repeatedSha('a'), head, revision: repeatedSha('e')}, [
+        ['files.light.png', 'light'],
+      ])
+    const run = (directory, inputs) => publish(api, directory, event, inputs, {match: false, name: 'workflow_run'})
+    const own = await run(snapshots(7), {INPUT_BRANCH: 'projections-snapshots'})
+    assert.equal(own.status, 0, own.stderr)
+    assert.ok(api.trees.get(api.commits.get(api.refs.get('projections-snapshots')).tree).has('pull/7/files.light.png'))
+    // Snapshots claiming another pull request at the same head are refused before anything is written.
+    const before = api.refs.get('projections-snapshots')
+    const claimed = await run(snapshots(8), {INPUT_BRANCH: 'projections-snapshots'})
+    assert.notEqual(claimed.status, 0)
+    assert.match(claimed.stderr, /pull request #8 isn't the one its triggering run ran for/u)
+    assert.equal(api.refs.get('projections-snapshots'), before)
+  } finally {
+    api.close()
+  }
+})
+
 test("the Action's deprecated snapshots inputs keep their behaviour until they are removed, and name what replaces them", async () => {
   const revision = repeatedSha('d')
   const api = await fakeGitHub({branches: {main: revision}})
@@ -1378,6 +1404,22 @@ test("the Action's deprecated snapshots inputs keep their behaviour until they a
     {if: "github.event_name == 'push'", uses: 'githubnext/projections/publish@v0', with: {path: 'docs/100%'}},
     {if: "github.event_name == 'pull_request'", uses: 'githubnext/projections/publish@v0', with: {branch: 'projections-snapshots'}},
   ])
+  const clean = value => value.replaceAll('%0A', '\n').replaceAll('%25', '%')
+  const steps = values => parse(clean(deprecationWarnings(values)[0]).split('\n\n')[1] ?? '')?.publish?.steps
+  // Values YAML would read as numbers stay strings, and a renamed artifact's snapshots are the ones downloaded.
+  assert.deepEqual(steps({'snapshots-commit': 'true', 'snapshots-path': '1e3', 'artifact-name': 'architecture'}), [
+    {
+      if: "github.event_name == 'push'",
+      uses: 'githubnext/projections/publish@v0',
+      with: {'artifact-name': 'architecture-snapshots', path: '1e3'},
+    },
+  ])
+  // A path or message without snapshots-commit never committed anything, so the replacement commits nothing either.
+  assert.deepEqual(steps({'snapshots-path': 'docs', 'snapshots-branch': 'images'}), [
+    {if: "github.event_name == 'pull_request'", uses: 'githubnext/projections/publish@v0', with: {branch: 'images'}},
+  ])
+  const [inert] = deprecationWarnings({'snapshots-path': 'docs'})
+  assert.match(clean(inert), /snapshots-path is deprecated .* Without snapshots-commit, it does nothing: remove it\.$/u)
 })
 
 test("the Action's presence reading gives the engine's answer on the shared corpus", () => {

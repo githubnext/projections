@@ -38,6 +38,16 @@ export function heldZoom(value: number, fit: number, below = false): number {
   return below ? Math.min(zoom, value) : zoom
 }
 
+/**
+ * The zoom a step from `current` by `factor` (a zoom control's or the wheel's) lands on: within the zoom range
+ * (`clampZoom`), but never the other way from the step, so zooming out from a zoom held below the fit (`heldZoom`) keeps
+ * it rather than enlarging the drawing to the fit, and zooming in never shrinks it.
+ */
+export function stepZoom(current: number, factor: number, fit: number): number {
+  const next = clampZoom(current * factor, fit)
+  return factor < 1 ? Math.min(current, next) : Math.max(current, next)
+}
+
 /** `value` within 1 (fitted) and `maxZoom(fit)`, rounded to a millionth so stepping back lands exactly. */
 export function clampZoom(value: number, fit: number): number {
   return Math.round(Math.min(maxZoom(fit), Math.max(1, value)) * 1e6) / 1e6

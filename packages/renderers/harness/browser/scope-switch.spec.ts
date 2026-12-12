@@ -273,4 +273,9 @@ test('from All fitted to the view, switching to Changes keeps the card in view i
   for (const key of still) {
     expect(last?.[key]?.height, `${key} keeps its size`).toBeCloseTo(first?.[key]?.height ?? 0, 0)
   }
+  // Held below the Changes scope's fit, zooming out keeps the drawing's size rather than enlarging it to the fit.
+  const scale = async () => Number(await frame.locator('svg.graph').getAttribute('data-scale'))
+  const held = await scale()
+  await stage.action('zoom-out')
+  expect(await scale(), 'zooming out never enlarges the drawing').toBeLessThanOrEqual(held + 1e-6)
 })

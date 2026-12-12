@@ -9,6 +9,7 @@ import {
   heldZoom,
   maxZoom,
   openingZoom,
+  stepZoom,
   zoomLimits,
   type ScrollStart,
   type StageZoom,
@@ -197,8 +198,8 @@ export function useStageZoom(
     current.current = chosen ?? opening
   })
   useControlActions(onAction, {
-    'zoom-in': () => setChosen(clampZoom(current.current * zoomLimits.step, fitted.current)),
-    'zoom-out': () => setChosen(clampZoom(current.current / zoomLimits.step, fitted.current)),
+    'zoom-in': () => setChosen(stepZoom(current.current, zoomLimits.step, fitted.current)),
+    'zoom-out': () => setChosen(stepZoom(current.current, 1 / zoomLimits.step, fitted.current)),
     'zoom-fit': () => setChosen(1),
   })
   // A canvas gesture: Ctrl/⌘-wheel (and trackpad pinch, which browsers report the same way) zooms.
@@ -209,7 +210,7 @@ export function useStageZoom(
     const onWheel = (event: globalThis.WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return
       event.preventDefault()
-      setChosen(clampZoom(current.current * Math.exp(-event.deltaY / 400), fitted.current))
+      setChosen(stepZoom(current.current, Math.exp(-event.deltaY / 400), fitted.current))
     }
     element.addEventListener('wheel', onWheel, {passive: false})
     return () => element.removeEventListener('wheel', onWheel)

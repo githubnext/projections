@@ -227,11 +227,6 @@ export const viewChangeArrives = 0.45
 export const viewChangeOpening = {start: 0.1, end: 0.7} as const
 /** Where in a view change (0 to 1) a relationship between two cards both views draw, that only one view has, has faded. */
 export const viewChangeRewired = 0.6
-/**
- * The cards in view a scope change may keep in place (see `useCardsInView`): the best few, changed ones first, so one
- * the new scope also draws is among them.
- */
-export const cardsInViewKept = 8
 /** How long the view rests after a scroll or resize before the cards in it are read again, ms. */
 export const cardsInViewSettleMs = 120
 

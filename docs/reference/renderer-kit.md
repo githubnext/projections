@@ -4911,6 +4911,16 @@ How one scheduled step uses its window.
 | `rewire` | `rewire: Window` | Crossfade for relationships rewired between surviving entities. |
 | `step` | `step: ScheduledStep` | The scheduled step these windows divide. |
 
+### `stepZoom`
+
+```ts
+stepZoom(current: number, factor: number, fit: number): number
+```
+
+The zoom a step from `current` by `factor` (a zoom control's or the wheel's) lands on: within the zoom range
+(`clampZoom`), but never the other way from the step, so zooming out from a zoom held below the fit (`heldZoom`) keeps
+it rather than enlarging the drawing to the fit, and zooming in never shrinks it.
+
 ### `sTurn`
 
 ```ts

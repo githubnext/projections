@@ -1,6 +1,6 @@
 // The cards the person can see: what a new scope keeps in place (see `useViewChange`).
 import {useCallback, useEffect, type Dispatch, type RefObject, type SetStateAction} from 'react'
-import {cardsInViewKept, cardsInViewSettleMs, pixelTolerance} from '../../constants.js'
+import {cardsInViewSettleMs, pixelTolerance} from '../../constants.js'
 
 /** No cards in view: before the view is first read. */
 export const noCardsInView: readonly string[] = []
@@ -12,8 +12,8 @@ function cardId(element: Element): string | null {
 
 /**
  * The cards in `scroller`'s view, best first: changed cards (`data-change`) before unchanged ones, then those wholly in
- * view, then the nearest the view's centre; at most `cardsInViewKept`. Boundaries are left out: they hold cards, rather
- * than being one to keep in place.
+ * view, then the nearest the view's centre: every one, as which a new scope also draws isn't known here. Boundaries are
+ * left out: they hold cards, rather than being one to keep in place.
  */
 export function cardsInView(scroller: HTMLElement): string[] {
   const view = scroller.getBoundingClientRect()
@@ -30,7 +30,6 @@ export function cardsInView(scroller: HTMLElement): string[] {
   })
   return seen
     .toSorted((a, b) => Number(b.changed) - Number(a.changed) || Number(b.whole) - Number(a.whole) || a.distance - b.distance)
-    .slice(0, cardsInViewKept)
     .map(card => card.id)
 }
 

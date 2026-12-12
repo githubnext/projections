@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {followRoute, morphFrames, openingPresence} from '../dist/graph-canvas/view-change.js'
-import {heldZoom} from '../dist/zoom.js'
+import {heldZoom, stepZoom} from '../dist/zoom.js'
 import {foldsOf, keptCard} from '../dist/react/graph-canvas/moving-view.js'
 
 // A change of view (a group opened, the Changes scope and All): every frame between the two views, on one clock.
@@ -167,6 +167,23 @@ test('a scale held across a change of content stays below the new fit only when 
   assert.equal(heldZoom(0.67, 1), 1)
   assert.equal(heldZoom(0.67, 1, true), 0.67)
   assert.equal(heldZoom(1.5, 1, true), 1.5)
+  // Held below the fit, zooming out keeps the zoom rather than enlarging the drawing to the fit; zooming in enlarges it.
+  assert.equal(stepZoom(0.67, 1 / 1.5, 1), 0.67)
+  assert.ok(stepZoom(0.67, 1.5, 1) > 0.67)
+  assert.equal(stepZoom(2, 1 / 2, 1), 1)
+})
+
+test('a relationship into a block opening out of a fold stays on the block’s tray, not its card', () => {
+  // All draws the fold's members in a block, its tray at its own place: the relationship to `one` ends on the tray.
+  const block = {key: 'block', x: 400, y: -850, width: 240, height: 200, opacity: 1, members: ['one', 'two']}
+  const tray = {...card('tray', block.x, block.y), width: block.width, height: block.height}
+  const blocked = {...all, edges: [edge(changed, tray)].map(link => ({...link, toId: 'one', key: 'into-block'})), blocks: [block]}
+  for (const mix of mixes.slice(1, -1)) {
+    const link = morphFrames(changes, blocked, mix, folds).edges.find(each => each.key === 'into-block')
+    if (!link) continue
+    assert.ok(Math.abs(link.points.at(-1).x - (block.x - block.width / 2)) < 1e-6, `on the tray's face at ${mix}`)
+    assert.ok(Math.abs(link.points.at(-1).y - block.y) < 1e-6, `at the tray's middle at ${mix}`)
+  }
 })
 
 test('the cards folds stand for: neighbour groups’ members and what a drawn card presents', () => {

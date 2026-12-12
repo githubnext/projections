@@ -2,7 +2,7 @@
 // were to where the new layout puts them, while what only one view draws fades: out of or into the fold that stands
 // for it, where it has one, and with the cards it joins, for a relationship.
 import type {Point} from '../edge-arrows.js'
-import type {GraphFrame, TransitionEdge, TransitionNode} from '../graph-transition.js'
+import type {GraphFrame, TransitionBlock, TransitionEdge, TransitionNode} from '../graph-transition.js'
 import {interpolate, morphRoute, smoothJoins} from '../graph-transition/morph.js'
 import {smoothstep} from '../motion.js'
 import {isShown} from '../policy/emphasis.js'
@@ -127,10 +127,31 @@ export function morphFrames(from: GraphFrame, to: GraphFrame, mix: number, folds
   // from where it goes never covers a card the person is reading on its way.
   const nodes = [...moving.filter(node => !persists(node.id)), ...moving.filter(node => persists(node.id))]
   const drawn = new Map(nodes.map(node => [node.id, node]))
+  const blocksBefore = new Map(from.blocks.map(block => [block.key, block]))
+  const kept = new Set(to.blocks.map(block => block.key))
+  const placed = [
+    ...to.blocks.map(block => {
+      const old = blocksBefore.get(block.key)
+      if (!old) return {...block, opacity: block.opacity * arriving}
+      return {...block, ...between(old, block, mix), opacity: interpolate(old.opacity, block.opacity, mix)}
+    }),
+    ...from.blocks.filter(block => !kept.has(block.key)).map(block => ({...block, opacity: block.opacity * leaving})),
+  ]
+  const blocks = placed.filter(block => isShown(block.opacity))
+  // A relationship of a block's card ends on the block's tray (see `edgeEnd`): its route is carried with the tray.
+  const trays = (all: readonly TransitionBlock[]) => new Map(all.flatMap(block => block.members.map(id => [id, block] as const)))
+  const trayNow = new Map(placed.map(block => [block.key, block])),
+    trayBefore = trays(from.blocks),
+    trayAfter = trays(to.blocks)
   // How present a card is now, of how present it is in the view a relationship's route was laid out in.
   const presence = (now: TransitionNode, laid: TransitionNode) => (laid.opacity > 0 ? Math.min(1, now.opacity / laid.opacity) : 1)
   // A relationship only one view draws (`laid`, the cards there), carried with its cards and faded with them.
-  const follow = (edge: TransitionEdge, laid: ReadonlyMap<string, TransitionNode>, rewired: number): TransitionEdge | undefined => {
+  const follow = (
+    edge: TransitionEdge,
+    laid: ReadonlyMap<string, TransitionNode>,
+    laidTrays: ReadonlyMap<string, TransitionBlock>,
+    rewired: number,
+  ): TransitionEdge | undefined => {
     const source = drawn.get(edge.fromId),
       target = drawn.get(edge.toId),
       wasSource = laid.get(edge.fromId),
@@ -138,9 +159,16 @@ export function morphFrames(from: GraphFrame, to: GraphFrame, mix: number, folds
     if (!source || !target || !wasSource || !wasTarget) return undefined
     const present =
       persists(edge.fromId) && persists(edge.toId) ? rewired : Math.min(presence(source, wasSource), presence(target, wasTarget))
+    // An end on a tray where the route was laid is carried with the tray now, else with its card.
+    const end = (id: string, card: Box, wasCard: Box) => {
+      const tray = laidTrays.get(id)
+      return tray ? {was: tray, now: trayNow.get(tray.key) ?? tray} : {was: wasCard, now: card}
+    }
+    const start = end(edge.fromId, source, wasSource),
+      finish = end(edge.toId, target, wasTarget)
     return {
       ...edge,
-      points: followRoute(edge.points, {from: wasSource, to: wasTarget}, {from: source, to: target}),
+      points: followRoute(edge.points, {from: start.was, to: finish.was}, {from: start.now, to: finish.now}),
       opacity: edge.opacity * present,
     }
   }
@@ -151,19 +179,11 @@ export function morphFrames(from: GraphFrame, to: GraphFrame, mix: number, folds
       const was = edgesBefore.get(edge.key)
       return was !== undefined && was.points.length > 0 && edge.points.length > 0
         ? {...edge, points: morphRoute(was.points, edge.points, mix), opacity: interpolate(was.opacity, edge.opacity, mix)}
-        : follow(edge, after, within(mix, viewChangeRewired, 1))
+        : follow(edge, after, trayAfter, within(mix, viewChangeRewired, 1))
     }),
-    ...from.edges.filter(edge => !edgesAfter.has(edge.key)).map(edge => follow(edge, before, within(1 - mix, viewChangeRewired, 1))),
+    ...from.edges
+      .filter(edge => !edgesAfter.has(edge.key))
+      .map(edge => follow(edge, before, trayBefore, within(1 - mix, viewChangeRewired, 1))),
   ].filter((edge): edge is TransitionEdge => edge !== undefined && isShown(edge.opacity))
-  const was = new Map(from.blocks.map(block => [block.key, block]))
-  const kept = new Set(to.blocks.map(block => block.key))
-  const blocks = [
-    ...to.blocks.map(block => {
-      const old = was.get(block.key)
-      if (!old) return {...block, opacity: block.opacity * arriving}
-      return {...block, ...between(old, block, mix), opacity: interpolate(old.opacity, block.opacity, mix)}
-    }),
-    ...from.blocks.filter(block => !kept.has(block.key)).map(block => ({...block, opacity: block.opacity * leaving})),
-  ].filter(block => isShown(block.opacity))
   return {nodes, edges, junctions: [], blocks, width: to.width, height: to.height}
 }

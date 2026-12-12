@@ -77,6 +77,8 @@ const modes: TableMode[] = [
   {diff: true, progress: 1, emphasis: 1, rendered: 'code'},
   {diff: false, progress: 0.25, emphasis: 0.5, rendered: 'code'},
   {diff: false, progress: 1, emphasis: 0, rendered: 'text'},
+  // A summary drawn by `render` that one version lacks: nothing on one side, text on the other, still a label.
+  {diff: false, progress: 1, emphasis: 0, rendered: 'text', long: true},
   // Headings longer than their values, wrapping so the table fits its frame.
   {diff: true, progress: 1, emphasis: 1, wide: true, bare: true},
 ]
@@ -186,8 +188,12 @@ test('headings longer than their values wrap, so the table fits its frame and a 
   await target.addScriptTag({path: probeScript})
   // The hono trial's nine-column table: pinned, the Change column covered the last columns (diff-clipping); unpinned, it
   // was out of view (status-text).
-  for (const frozen of [true, false]) {
-    const mode: TableMode = {diff: true, progress: 1, emphasis: 1, wide: true, bare: true, frozen}
+  for (const [frozen, sortable] of [
+    [true, false],
+    [false, false],
+    [true, true],
+  ] satisfies [boolean, boolean][]) {
+    const mode: TableMode = {diff: true, progress: 1, emphasis: 1, wide: true, bare: true, frozen, sortable}
     await target.evaluate(shown => globalThis.showTable(shown), mode)
     await expect(target.locator('[data-entity-id="engine"]')).toBeVisible()
     await target.evaluate(() => document.fonts.ready)
@@ -207,6 +213,17 @@ test('headings longer than their values wrap, so the table fits its frame and a 
       ),
     )
     expect(tallest, JSON.stringify(mode)).toBeGreaterThan(1)
+    // A wrapped heading's lines start where its column's cells do, in a button that sorts too: each line at its text's
+    // start edge, not centred.
+    const ragged = await target.locator('.pk-table-head > .pk-table-heading[data-align="start"] .pk-table-text').evaluateAll(texts =>
+      texts.flatMap(text => {
+        const range = document.createRange()
+        range.selectNodeContents(text)
+        const start = text.getBoundingClientRect().left
+        return [...range.getClientRects()].filter(line => Math.abs(line.left - start) > 1).map(() => text.textContent)
+      }),
+    )
+    expect(ragged, JSON.stringify(mode)).toEqual([])
     expect(await probeOn(target, 'covered'), JSON.stringify(mode)).toEqual([])
     expect(await probeOn(target, 'clipping'), JSON.stringify(mode)).toEqual([])
     // No row's status is out of view (`outOfView`).
@@ -217,6 +234,29 @@ test('headings longer than their values wrap, so the table fits its frame and a 
       : []
     expect(hidden, JSON.stringify(mode)).toEqual([])
     expect(await probeOn(target, 'labels'), JSON.stringify(mode)).toEqual([])
+  }
+})
+
+test("a value drawn by `render` that one version lacks is still the cell's own text: wrapped, on whole line heights in its row", async ({
+  page: target,
+}) => {
+  await target.setContent(await tablePage())
+  // The Docs row's summary: nothing for Before's version, two lines for After's, unmarked (emphasis 0).
+  for (const progress of [1, 0.5]) {
+    const mode: TableMode = {diff: false, progress, emphasis: 0, rendered: 'text', long: true}
+    await target.evaluate(shown => globalThis.showTable(shown), mode)
+    await target.evaluate(() => document.fonts.ready)
+    const text = target.locator('[data-entity-id="docs"] > .pk-table-cell').nth(3).locator('.pk-table-text').first()
+    await expect(text).toContainText('Builds the reference pages')
+    const lines = await text.evaluate(element => {
+      const height = element.getBoundingClientRect().height
+      const line = Number.parseFloat(getComputedStyle(element).lineHeight)
+      return height / line
+    })
+    // A label is padded back to whole line heights, one for each line it wraps onto (two or more). Text trimmed to its
+    // capitals alone is shorter by a fraction of a line, its first and last lines without their room.
+    expect(lines, JSON.stringify(mode)).toBeGreaterThan(1.95)
+    expect(Math.abs(lines - Math.round(lines)), JSON.stringify(mode)).toBeLessThan(0.05)
   }
 })
 

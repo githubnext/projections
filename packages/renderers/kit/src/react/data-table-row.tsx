@@ -12,7 +12,7 @@ import {ChangeStatus} from './components.js'
 import type {DataTableColumn} from './data-table.js'
 import {codeCell, wrapping} from './data-table-font.js'
 import {absentAt, rowPresence} from './data-table-presence.js'
-import {CellChange, CellReserve, ValuePill, wrapMark} from './data-table-cell.js'
+import {CellChange, CellReserve, ValuePill, plainText, wrapMark} from './data-table-cell.js'
 
 const join = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
@@ -27,14 +27,6 @@ function formatted(value: TableValue, locale: string | undefined): string | unde
   if (typeof value === 'number') return value.toLocaleString(locale)
   if (typeof value === 'boolean') return value ? 'yes' : 'no'
   return value
-}
-
-/**
- * Whether a column's rendered content is plain text (a string or a number), which a cell sets as its own text is, as a
- * label; anything else a `render` returns (an element, a list) is content with lines of its own.
- */
-function plainText(content: ReactNode): boolean {
-  return typeof content === 'string' || typeof content === 'number'
 }
 
 export function Row<T>({
@@ -90,7 +82,7 @@ export function Row<T>({
         const identifier = code ? identifierAttributes : {}
         const read = (version: T) => (column.render ? column.render(version) : formatted(column.value?.(version), locale))
         // A cell's own text is a label, centred on its capitals with whole line heights (table.css): its value, or the
-        // plain text its column's `render` returns for every version (`plainText`). Rendered content (a `ValueList`, a
+        // plain text (or nothing) its column's `render` returns for every version (`plainText`). Rendered content (a `ValueList`, a
         // link) keeps its own lines, which a label would set with none.
         const textLabel =
           column.render === undefined || [row.before, row.after].every(version => version === undefined || plainText(read(version)))

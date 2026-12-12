@@ -55,6 +55,8 @@ export interface TableMode {
   wide?: boolean
   /** Whether the first column is frozen (`frozen`); on by default. */
   frozen?: boolean
+  /** Headings are buttons that sort (`onSortChange`). */
+  sortable?: boolean
 }
 
 declare global {
@@ -269,8 +271,10 @@ const wideColumns: DataTableColumn<Package>[] = [
 function columnsOf({long = false, listed = false, headed = false, wide = false, rendered}: TableMode): DataTableColumn<Package>[] {
   if (wide) return wideColumns
   if (rendered) {
-    const [first, ...rest] = columns
-    return first ? [{...first, font: rendered, render: item => item.name}, ...rest] : rest
+    // With the summary, it too is drawn by `render`, which returns nothing for a version without one.
+    const [first, ...rest] = long ? longColumns : columns
+    const drawn = rest.map(column => (column.id === 'summary' ? {...column, render: (item: Package) => item.summary} : column))
+    return first ? [{...first, font: rendered, render: item => item.name}, ...drawn] : drawn
   }
   if (listed) return listedColumns
   if (headed) return [{id: 'summary', label: 'Summary', value: item => item.summary, wrap: true}, ...columns]
@@ -295,9 +299,26 @@ const groupedRows: TableRow<Package>[] = [
 const groupedShown = new Set([...shown, 'linker'])
 const groupedScope = {changes: groupedShown, context: new Set<string>(), shown: groupedShown}
 
+// A summary that appears and wraps: nothing for Before's version, two lines for After's.
+const gainedRows: TableRow<Package>[] = [
+  ...longRows,
+  {
+    id: 'docs',
+    before: {name: 'Docs', version: '1.0.0', files: 3},
+    after: {
+      name: 'Docs',
+      version: '1.0.0',
+      files: 3,
+      summary: 'Builds the reference pages from every package it is given and links each symbol to its source line',
+    },
+    status: 'modified',
+  },
+]
+
 /** The rows a mode shows: in groups, with long summaries, with a run the Changes scope folds, or the plain ones. */
-function rowsOf({long = false, folded = false, grouped = false, headed = false}: TableMode): TableRow<Package>[] {
+function rowsOf({long = false, folded = false, grouped = false, headed = false, rendered}: TableMode): TableRow<Package>[] {
   if (grouped) return groupedRows
+  if (long && rendered) return gainedRows
   if (long || headed) return longRows
   return folded ? foldedRows : rows
 }
@@ -332,7 +353,7 @@ globalThis.showTable = mode => {
     })
     return
   }
-  const {extraction = false, bare = false, frozen = true} = mode
+  const {extraction = false, bare = false, frozen = true, sortable = false} = mode
   const table = h(DataTable<Package>, {
     label: 'Packages',
     columns: columnsOf(mode).map(column => (fit ? {...column, width: 'fit' as const} : column)),
@@ -346,6 +367,7 @@ globalThis.showTable = mode => {
     progress,
     emphasis: () => (extraction ? 0 : emphasis),
     frozen,
+    ...(sortable ? {onSortChange: () => undefined} : {}),
     selectedId: null,
     onSelect: () => undefined,
     ...(folded ? {scope: grouped ? groupedScope : scope} : {}),

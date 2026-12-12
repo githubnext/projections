@@ -418,6 +418,8 @@
 .pk .pk-table-sort {
   display: inline-flex;
   align-items: center;
+  /* A button centres its text: a wrapped heading's lines line up with its column, as its cell sets them. */
+  text-align: inherit;
   gap: var(--projections-space-1);
   margin: 0;
   padding: 0;

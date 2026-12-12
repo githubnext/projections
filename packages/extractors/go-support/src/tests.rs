@@ -19,10 +19,13 @@ fn sdk() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../sdk-go")
 }
 
-/// Every Go source below `directory`.
+/// Every Go source below `directory` that the module builds: Go ignores `testdata`, which holds modules of its own.
 fn go_sources(directory: &Path, found: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(directory).unwrap() {
         let path = entry.unwrap().path();
+        if path.is_dir() && path.file_name().is_some_and(|name| name == "testdata") {
+            continue;
+        }
         if path.is_dir() {
             go_sources(&path, found);
         } else if path.extension().is_some_and(|extension| extension == "go") {

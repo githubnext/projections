@@ -299,13 +299,18 @@ export function labelRunLines(runs: readonly LabelRun[], room: number, max = 1, 
       line.push(piece)
       continue
     }
-    // The last line, or a piece wider than a whole line: what is left is cut to fit.
-    if (lines.length === max - 1 || !line.length) {
-      lines.push(cutRuns([...line, ...all.slice(index)], room, textScale, 'end'))
-      return lines.map(normalizedRuns)
+    // A line with lines left after it is done; the piece starts the next, if it fits there on its own.
+    if (line.length && lines.length < max - 1) {
+      lines.push(line)
+      line = []
+      if (lineWidth([piece], textScale) <= room) {
+        line.push(piece)
+        continue
+      }
     }
-    lines.push(line)
-    line = [piece]
+    // The last line, or a piece wider than a whole line: what is left is cut to fit.
+    lines.push(cutRuns([...line, ...all.slice(index)], room, textScale, 'end'))
+    return lines.map(normalizedRuns)
   }
   lines.push(line)
   return lines.map(normalizedRuns)

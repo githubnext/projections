@@ -128,6 +128,31 @@ test('a cut reserves its ellipsis in the font of the run it lands in, and never 
   }
 })
 
+test('a piece wider than a line is cut on the line it starts, however many lines are left', () => {
+  const runs = [words('Run '), code('x'.repeat(100))]
+  for (const max of [2, 3]) {
+    const lines = labelRunLines(runs, 100, max)
+    assert.deepEqual(lines[0], [words('Run ')])
+    assert.deepEqual(lines[1], [code(`${'x'.repeat(12)}…`)])
+    for (const line of lines) assert.ok(labelRunsWidth(line) <= 100, `${text([line])} in 100`)
+  }
+})
+
+test('a cut keeps whole graphemes, at either end', () => {
+  const runs = [words('Deploy 🚀 target'), code(' /v1')]
+  // A lone surrogate is half a character: no cut may leave one.
+  const split = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u
+  assert.deepEqual(cutRuns(runs, 63), [words('Deploy …')])
+  for (const cut of ['end', 'start']) {
+    for (let room = cardTextMetrics.monoAdvance; room < labelRunsWidth(runs); room += 0.5) {
+      const kept = text([cutRuns(runs, room, 1, cut)])[0]
+      assert.doesNotMatch(kept, split, `${cut} cut in ${room}: ${JSON.stringify(kept)}`)
+    }
+  }
+  // A label that starts with a grapheme wider than its room keeps that grapheme whole.
+  assert.deepEqual(cutRuns([words('🚀 go'), code('/v1')], 1), [words('🚀…')])
+})
+
 test('a card is as wide as its mixed label needs, each run in its font', () => {
   const route = {id: 'r', kind: 'route', label: 'GET /users', labelParts: [words('GET '), code('/users')]}
   const row = {id: 'r', after: route, status: 'unchanged'}

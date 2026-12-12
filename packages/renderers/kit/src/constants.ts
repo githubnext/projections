@@ -97,7 +97,7 @@ export const cardTextMetrics = {
 } as const
 /**
  * How a label drawn in runs is cut short on one line (`cutRuns`): its ellipsis takes the place of this many characters
- * of the run the cut lands in, in that run's font, and the label keeps at least this many of its own characters.
+ * of the run the cut lands in, in that run's font, and the label keeps at least this many of its own graphemes.
  */
 export const labelCutMetrics = {
   ellipsisCharacters: 1,

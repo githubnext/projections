@@ -409,6 +409,107 @@ mod tests {
         Some((drawn_rows(&png), elapsed))
     }
 
+    /// TEMPORARY diagnostic (draft PR only, never merged): the sheet case on this machine, throttled and not, with
+    /// timings and the drawn share at capture, half a second on and three seconds on. Fails on purpose to print.
+    #[test]
+    fn diagnose_settled_capture_on_this_runner() {
+        let executable = match browser::find(None) {
+            Ok(executable) => executable,
+            Err(_) => return,
+        };
+        let mut report = String::new();
+        for round in 0..8 {
+            for throttled in [true, false] {
+                let pool = Pool::single_use();
+                let mut browser = pool
+                    .take(LaunchOptions {
+                        executable: &executable,
+                        transport: Transport::default(),
+                        width: SIDE,
+                        height: SIDE,
+                        scale: 1.0,
+                        sandbox: Sandbox::from_environment(),
+                        startup: Duration::from_secs(60),
+                        cancel: Arc::new(AtomicBool::new(false)),
+                    })
+                    .unwrap();
+                let deadline = Instant::now() + Duration::from_secs(60);
+                let page_session = browser.open_page(deadline).unwrap();
+                let session = page_session.session.clone();
+                browser
+                    .call(
+                        "Emulation.setDeviceMetricsOverride",
+                        json!({"width": SIDE, "height": SIDE, "deviceScaleFactor": 1, "mobile": false}),
+                        Some(&session),
+                        deadline,
+                    )
+                    .unwrap();
+                let start = Instant::now();
+                browser
+                    .call("Page.navigate", json!({"url": page(Kind::Sheet)}), Some(&session), deadline)
+                    .unwrap();
+                let painted = || json!({"expression": "window.painted === true", "returnByValue": true});
+                while browser.call("Runtime.evaluate", painted(), Some(&session), deadline).unwrap()["result"]["value"] != true {
+                    thread::sleep(Duration::from_millis(20));
+                }
+                let painted_at = start.elapsed();
+                let targets = frames(&mut browser, &session, deadline).unwrap();
+                let viewport: Vec<_> = targets
+                    .iter()
+                    .map(|target| on_viewport(&mut browser, &session, target, deadline))
+                    .collect();
+                if throttled {
+                    for target in &targets {
+                        let attached = browser
+                            .call(
+                                "Target.attachToTarget",
+                                json!({"targetId": target, "flatten": true}),
+                                None,
+                                deadline,
+                            )
+                            .unwrap();
+                        let frame = attached["sessionId"].as_str().unwrap().to_owned();
+                        browser
+                            .call(
+                                "Emulation.setCPUThrottlingRate",
+                                json!({"rate": THROTTLING}),
+                                Some(&frame),
+                                deadline,
+                            )
+                            .unwrap();
+                    }
+                }
+                let settling = Instant::now();
+                settle(&mut browser, &session, deadline).unwrap();
+                let settled_in = settling.elapsed();
+                let shot = |browser: &mut Browser| {
+                    let shot = browser
+                        .call(
+                            "Page.captureScreenshot",
+                            json!({"format": "png", "fromSurface": true}),
+                            Some(&session),
+                            deadline,
+                        )
+                        .unwrap();
+                    drawn_rows(&browser::base64_decode(shot["data"].as_str().unwrap()).unwrap())
+                };
+                let now = shot(&mut browser);
+                thread::sleep(Duration::from_millis(500));
+                let half = shot(&mut browser);
+                thread::sleep(Duration::from_millis(2500));
+                let three = shot(&mut browser);
+                report.push_str(&format!(
+                    "round {round} throttled {throttled}: painted {painted_at:?}, viewport {viewport:?}, settled in {settled_in:?}, drawn {:.0}% / {:.0}% / {:.0}%\n",
+                    now * 100.0,
+                    half * 100.0,
+                    three * 100.0
+                ));
+                let _ = pool.give(browser, page_session);
+            }
+        }
+        panic!("DIAGNOSTIC\n{report}");
+    }
+
     /// Once settled, a capture shows what a large out-of-process frame painted, though its renderer runs slowly: taken
     /// as the frame acknowledged painting, it showed the empty frame that Chrome kept showing while it rasterized.
     #[test]

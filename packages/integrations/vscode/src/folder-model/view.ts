@@ -36,3 +36,16 @@ export function latestView(at: {
 }): ViewDescription | undefined {
   return at.asked === at.remembered ? at.answered : at.held
 }
+
+/**
+ * Whether a pick's description came too late to apply: the person picked another choice since, or a refresh already
+ * described this one with newer refs (a new merge base), and that description stands.
+ */
+export function supersededPick(at: {
+  picked: Choice
+  remembered: Choice | undefined
+  viewed: ViewDescription | undefined
+  view: ViewDescription | undefined
+}): boolean {
+  return at.picked !== at.remembered || at.viewed !== at.view
+}

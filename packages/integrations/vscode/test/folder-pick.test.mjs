@@ -49,7 +49,15 @@ function answer(choice) {
 function folder(context) {
   const asked = []
   const runner = {
-    request: () => {
+    request: ({path}) => {
+      // What a refresh reads besides the view: nothing defined, nothing edited.
+      if (path.startsWith('/api/definitions?')) {
+        const ref = new URLSearchParams(path.split('?')[1]).get('ref')
+        const body = {definitions: [], policies: [], rules: [], invalid: [], ref, executionAuthorized: false}
+        return Promise.resolve({status: 200, body})
+      }
+      if (path === '/api/definition-edits') return Promise.resolve({status: 200, body: {edits: {}, prefix: ''}})
+      if (!path.startsWith('/api/view?')) return Promise.resolve({status: 404, body: {}})
       const reply = Promise.withResolvers()
       asked.push(reply)
       return reply.promise
@@ -121,4 +129,22 @@ test('a pick whose pair a refresh already moved the tabs to sends nothing more',
   await picked
   assert.deepEqual(model.pair, pushed.pair)
   assert.equal(updates(), 0)
+})
+
+test("a pick's late reply leaves the newer merge base a refresh applied meanwhile, and sends nothing more", async context => {
+  const {model, asked, updates} = folder(context)
+  const branch = {id: 'branch'}
+  const older = {...branch, pair: {before: base, after: 'working-tree'}}
+  const newer = {...branch, pair: {before: 'e'.repeat(40), after: 'working-tree'}}
+  const picked = model.choose(branch)
+  await settled()
+  const refreshed = model.refresh()
+  await settled()
+  asked[1].resolve(answer(newer))
+  await refreshed
+  assert.deepEqual(model.pair, newer.pair)
+  asked[0].resolve(answer(older))
+  await picked
+  assert.deepEqual(model.pair, newer.pair)
+  assert.equal(updates(), 1)
 })

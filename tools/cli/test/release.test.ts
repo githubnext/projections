@@ -151,6 +151,10 @@ test('a shipped manifest, dependency or lockfile that disagrees is a problem', (
     )
     writeFileSync(join(root, 'tools/cli/package.json'), json({name: '@x/tools', version: '0.1.0', dependencies: {'@x/sdk': '0.1.0'}}))
     writeFileSync(
+      join(root, 'package.json'),
+      json({name: 'root', version: '0.0.0', private: true, workspaces: ['packages/js/*', 'tools/cli'], devDependencies: {'@x/core': 42}}),
+    )
+    writeFileSync(
       join(root, 'Cargo.lock'),
       read(root, 'Cargo.lock').replace('name = "engine"\nversion = "0.1.0"', 'name = "engine"\nversion = "0.0.9"'),
     )
@@ -160,6 +164,7 @@ test('a shipped manifest, dependency or lockfile that disagrees is a problem', (
       'packages/js/sdk/package.json: @x/sdk is 0.1.1, not the release version 0.1.0',
       'tools/cli/package.json: @x/tools is outside packages/, so it is never released: it stays at 0.0.0',
       'tools/cli/package.json: @x/tools is outside packages/, so it is never released: set "private": true',
+      'package.json: root depends on @x/core 42; workspaces depend on each other at their exact version, 0.1.0',
       'packages/js/sdk/package.json: @x/sdk depends on @x/core ^0.1.0; workspaces depend on each other at their exact version, 0.1.0',
       'tools/cli/package.json: @x/tools depends on @x/sdk 0.1.0; workspaces depend on each other at their exact version, 0.1.1',
       'package-lock.json: package-lock.json records @x/sdk (packages/js/sdk) at another version or with other workspace dependencies: run npm install --package-lock-only',

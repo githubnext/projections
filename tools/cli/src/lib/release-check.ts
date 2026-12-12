@@ -118,7 +118,7 @@ export function versionProblems(root: string, tag?: string): VersionProblem[] {
         problems.push({
           file,
           line: lineOf(text, Math.max(0, text.indexOf(`"${name}"`))),
-          message: `${String(manifest.name)} depends on ${name} ${range}; workspaces depend on each other at their exact version, ${wanted}`,
+          message: `${String(manifest.name)} depends on ${name} ${isString(range) ? range : JSON.stringify(range)}; workspaces depend on each other at their exact version, ${wanted}`,
         })
       }
     }
@@ -141,11 +141,11 @@ export function versionProblems(root: string, tag?: string): VersionProblem[] {
 }
 
 /** A manifest's dependencies on other workspaces, `[name, range]`, every field. */
-function workspaceDependencies(manifest: Record<string, unknown>): [string, string][] {
+function workspaceDependencies(manifest: Record<string, unknown>): [string, unknown][] {
+  // A range that isn't a string is kept, to be reported as the mismatch it is.
   return dependencyFields.flatMap(field => {
     const dependencies = manifest[field]
-    if (!isRecord(dependencies)) return []
-    return Object.entries(dependencies).flatMap(([name, range]): [string, string][] => (isString(range) ? [[name, range]] : []))
+    return isRecord(dependencies) ? Object.entries(dependencies) : []
   })
 }
 

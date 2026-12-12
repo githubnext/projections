@@ -244,7 +244,7 @@ test('at a narrow width the figures that do not fit move into a popover', async 
 test('a change that adds what the projection describes says so before the figures, which count no changes', async ({page}) => {
   // The host draws the bar whether or not this Storybook bundles the workflow's renderer.
   await page.goto(story('default-ui-projection-view--summary-bar-added'))
-  await expect(bar(page)).toHaveAttribute('data-sentence', /^Added in this change · 3 jobs · /u, {timeout: 30_000})
+  await expect(bar(page)).toHaveAttribute('data-sentence', /^Added in this change · job \(3\) · /u, {timeout: 30_000})
   const lead = bar(page).locator('[data-summary-presence="added"]')
   await expect(lead).toHaveText('Added in this change')
   await expect(bar(page).locator('[data-summary-delta]')).toHaveCount(0)

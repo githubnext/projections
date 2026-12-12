@@ -326,6 +326,23 @@ test('text cut to its lines is cut again when the block it lays out in narrows, 
   await expect(text).not.toHaveAttribute('title')
 })
 
+test("region-insets measures a row's lines against its own, a marked row's too", async ({page: target}) => {
+  await target.setContent('<!doctype html><html><body></body></html>')
+  await target.addScriptTag({path: probeScript})
+  await target.evaluate(() => {
+    const row = (mark: string) =>
+      `<div role="row" ${mark} style="width:160px;background:#fff;border-top:1px solid #000;border-bottom:1px solid #000;line-height:16px;font:13px/16px sans-serif">words that wrap onto several lines with nothing between them and the lines</div>`
+    document.body.innerHTML = `${row('id="plain"')}${row('id="marked" data-change="modified"')}`
+  })
+  // Both rows, the plain one and the marked one, are reported, each closer to a line than the 2px it keeps.
+  const found: unknown = await probeOn(target, 'insets')
+  const gaps = (Array.isArray(found) ? found : []).map((entry: unknown) =>
+    typeof entry === 'object' && entry !== null && 'gap' in entry ? Number(entry.gap) : Number.NaN,
+  )
+  expect(gaps).toHaveLength(2)
+  for (const gap of gaps) expect(gap).toBeLessThan(2)
+})
+
 test("a value drawn by `render` that one version lacks is still the cell's own text: wrapped, on whole line heights in its row", async ({
   page: target,
 }) => {

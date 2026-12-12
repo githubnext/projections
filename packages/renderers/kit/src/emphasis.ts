@@ -1,5 +1,11 @@
 import type {ChangeStatus, Entity, Relationship} from '@githubnext/projections-schemas'
-import {type EntityChange, type ScheduledStep, diffEmphasis, emphasisRise} from '@githubnext/projections-renderer-sdk/presentation'
+import {
+  type EntityChange,
+  type ScheduledStep,
+  diffEmphasis,
+  emphasisRise,
+  variedBeyond,
+} from '@githubnext/projections-renderer-sdk/presentation'
 import {crossfaded, showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import {unitProgress} from './motion.js'
 import type {IconName} from '@githubnext/projections-renderer-sdk/protocol'
@@ -102,13 +108,15 @@ export function statusParts(change: Classifiable): StatusPart[] {
 
 /**
  * The status parts a status draws at `emphasis`, and whether it draws them: all of them while it does; while it doesn't,
- * with `reserve`, those of a status of more than one part, laid out unseen, so a status that wraps keeps its height as
- * it fades (a status of one part fits the line its holder keeps anyway); else none.
+ * with `reserve`, those of a status that may wrap (more than one part, or one beside the volatile marker), laid out
+ * unseen with the marker, so it keeps its height as it fades (a lone part fits the line its holder keeps anyway); else
+ * none.
  */
 export function shownStatusParts(change: Classifiable, emphasis: number, reserve: boolean): {parts: StatusPart[]; drawn: boolean} {
   const drawn = isDrawn(emphasis)
   const all = statusParts(change)
-  return {parts: drawn || (reserve && all.length > 1) ? all : [], drawn}
+  const wraps = all.length > 1 || variedBeyond(change)
+  return {parts: drawn || (reserve && wraps) ? all : [], drawn}
 }
 
 /** Whether a row carries a change worth emphasizing. */

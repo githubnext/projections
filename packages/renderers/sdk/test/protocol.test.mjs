@@ -331,6 +331,9 @@ test('a manifest declares nouns by kind or by collection and kind, each a noun o
   assert.deepEqual(parseRendererManifest(manifest).nouns, nouns)
   assert.deepEqual(parseDeclaredNouns(nouns), nouns)
   assert.equal(parseDeclaredNouns([]), undefined)
+  // Words are at most 64 characters counted as code points, as the manifest schema counts them.
+  assert.ok(parseDeclaredNouns({star: {singular: '🧭'.repeat(64), plural: '🧭'.repeat(64)}}))
+  assert.equal(parseDeclaredNouns({star: {singular: '🧭'.repeat(65), plural: 'stars'}}), undefined)
   // A kind named `__proto__` is an entry like any other, never the result's prototype.
   const proto = parseRendererManifest(
     JSON.parse('{"format": "projections.renderer", "version": 0, "name": "p", "title": "P", "handles": [], "nouns": {"__proto__": false}}'),

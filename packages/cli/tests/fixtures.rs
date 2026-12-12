@@ -407,6 +407,10 @@ fn renderer_manifests_keep_declared_nouns_and_reject_invalid_ones() {
         "nouns": {"job": {"singular": "job", "plural": "jobs"}, "entities:step": {"singular": "step", "plural": "steps", "summary": false},
             "relationships:contains": false}});
     assert_eq!(renderer_manifest(&manifest).unwrap(), manifest);
+    // Words are at most 64 characters counted as code points, as renderer/v0 counts them.
+    let mut stars = manifest.clone();
+    stars["nouns"] = json!({"star": {"singular": "🧭".repeat(64), "plural": "🧭".repeat(64)}});
+    assert!(renderer_manifest(&stars).is_ok());
     for nouns in [
         json!([]),
         json!({"job": true}),
@@ -415,6 +419,7 @@ fn renderer_manifests_keep_declared_nouns_and_reject_invalid_ones() {
         json!({"job": {"singular": "job", "plural": "jobs", "summary": true}}),
         json!({"job": {"singular": "job", "plural": "jobs", "article": "a"}}),
         json!({"": false}),
+        json!({"star": {"singular": "🧭".repeat(65), "plural": "stars"}}),
     ] {
         let mut invalid = manifest.clone();
         invalid["nouns"] = nouns.clone();

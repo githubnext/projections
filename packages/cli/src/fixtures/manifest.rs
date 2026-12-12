@@ -111,7 +111,7 @@ pub fn renderer_manifest(value: &Value) -> Result<Value> {
 const MAX_DECLARED_NOUNS: usize = 256;
 /// The longest kind a declared noun's key names, in characters.
 const MAX_NOUN_KIND: usize = 256;
-/// The longest declared noun, in UTF-16 code units, as the renderer SDK's parser counts it.
+/// The longest declared noun, in characters (code points), as renderer/v0's maxLength and the SDK's parser count it.
 const MAX_NOUN: usize = 64;
 
 /// A `nouns` key: a kind, optionally after the collection it names it in (`entities:index`), as the SDK's
@@ -129,7 +129,7 @@ fn declared_noun(entry: &Value) -> bool {
     let word = |value: &Value| {
         value
             .as_str()
-            .is_some_and(|word| !word.trim().is_empty() && word.encode_utf16().count() <= MAX_NOUN)
+            .is_some_and(|word| !word.trim().is_empty() && word.chars().count() <= MAX_NOUN)
     };
     entry == &Value::Bool(false)
         || entry.as_object().is_some_and(|object| {

@@ -1,7 +1,7 @@
 // A renderer's declared nouns (`DeclaredNouns`), as its manifest carries them.
 import {declaredNounKeyPattern, record, keys} from './validation.js'
-import {summaryNoun, type DeclaredNoun, type DeclaredNouns} from './summary/figure.js'
-import {protocolLimits} from '../constants.js'
+import type {DeclaredNoun, DeclaredNouns} from './summary/figure.js'
+import {protocolLimits, rendererLimits} from '../constants.js'
 
 /**
  * Validated declared nouns (see `DeclaredNouns`), or undefined: at most `protocolLimits.nouns` keys, each a kind or a
@@ -26,7 +26,16 @@ function declaredNoun(entry: unknown): DeclaredNoun | false | undefined {
   if (entry === false) return false
   if (!record(entry) || !keys(entry, ['singular', 'plural', 'summary'])) return undefined
   if (entry.summary !== undefined && entry.summary !== false) return undefined
-  const noun = summaryNoun({singular: entry.singular, plural: entry.plural})
-  if (!noun) return undefined
+  if (!nounWord(entry.singular) || !nounWord(entry.plural)) return undefined
+  const noun = {singular: entry.singular, plural: entry.plural}
   return entry.summary === false ? {...noun, summary: false} : noun
+}
+
+/**
+ * A declared noun's word: not blank, and at most `rendererLimits.summaryNoun` characters counted as code points, as the
+ * manifest schema's `maxLength` counts them.
+ */
+function nounWord(value: unknown): value is string {
+  // eslint-disable-next-line @typescript-eslint/no-misused-spread -- Spreading a string yields its code points, which this counts.
+  return typeof value === 'string' && value.trim().length > 0 && [...value].length <= rendererLimits.summaryNoun
 }

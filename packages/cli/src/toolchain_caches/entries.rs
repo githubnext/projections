@@ -5,6 +5,7 @@ use std::{
     collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
     time::SystemTime,
 };
 
@@ -137,7 +138,20 @@ fn modules(root: &Path) -> Vec<Entry> {
             });
         }
     }
+    // What a trim was removing when it was stopped ([`remove`]), removed first.
+    for entry in fs::read_dir(evicting(root)).into_iter().flatten().flatten() {
+        found.push(Entry {
+            bytes: tree_size(&entry.path()),
+            used: SystemTime::UNIX_EPOCH,
+            paths: vec![entry.path()],
+        });
+    }
     found
+}
+
+/// Where the module cache at `root` moves directories to remove them, out of Go's sight.
+fn evicting(root: &Path) -> PathBuf {
+    root.join("cache").join("evicting")
 }
 
 /// The size in bytes of the files at or below `path`, links never followed.
@@ -158,16 +172,19 @@ fn modified(metadata: &fs::Metadata) -> SystemTime {
     metadata.modified().unwrap_or(SystemTime::UNIX_EPOCH)
 }
 
-/// Removes `entry`'s files and directories in order. A module cache's read-only directories are made writable
-/// first, as `go clean -modcache` does; a build cache's never are.
-pub(super) fn remove(kind: &Kind, entry: &Entry) -> std::io::Result<()> {
+/// Removes `entry`'s files and directories, in order, from the `kind` cache at `root`. A module cache's directory is
+/// first moved out of where Go looks, whole ([`evict`]), so a trim stopped halfway never leaves Go a module version
+/// missing files it would take as complete; its read-only directories are then made writable, as
+/// `go clean -modcache` does. A build cache's never are.
+pub(super) fn remove(kind: &Kind, root: &Path, entry: &Entry) -> std::io::Result<()> {
     for path in &entry.paths {
         let Ok(metadata) = fs::symlink_metadata(path) else { continue };
         if !metadata.is_dir() {
             fs::remove_file(path)?;
         } else if kind.layout == Layout::Modules {
-            crate::runtime::remove_tree(path);
-            if fs::symlink_metadata(path).is_ok() {
+            let evicted = evict(root, path)?;
+            crate::runtime::remove_tree(&evicted);
+            if fs::symlink_metadata(&evicted).is_ok() {
                 return Err(std::io::Error::other("its directory could not be removed"));
             }
         } else {
@@ -175,4 +192,29 @@ pub(super) fn remove(kind: &Kind, entry: &Entry) -> std::io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// Moves the module cache directory `path` into the cache's [`evicting`] directory under a name of its own, in one
+/// rename, unless it is there already, and returns where it is. Its own permissions first let it move, which a
+/// read-only directory's don't on Linux.
+fn evict(root: &Path, path: &Path) -> std::io::Result<PathBuf> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let evicting = evicting(root);
+    if path.parent() == Some(evicting.as_path()) {
+        return Ok(path.to_path_buf());
+    }
+    fs::create_dir_all(&evicting)?;
+    let mut permissions = fs::symlink_metadata(path)?.permissions();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        permissions.set_mode(permissions.mode() | 0o700);
+    }
+    #[cfg(not(unix))]
+    #[allow(clippy::permissions_set_readonly_false)]
+    permissions.set_readonly(false);
+    fs::set_permissions(path, permissions)?;
+    let evicted = evicting.join(format!("{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+    fs::rename(path, &evicted)?;
+    Ok(evicted)
 }

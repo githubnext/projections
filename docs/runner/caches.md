@@ -131,13 +131,15 @@ every revision. A build cache entry is a file (Go marks the entries it uses); a
 module cache entry is a whole module version, its extracted directory with its
 download's `.zip` and `.ziphash` (its small `.mod` and `.info` stay), or a
 version control checkout Go fetched a module from directly. The Go extractors
-mark the module versions they load. Go makes module versions read-only, so a
-trim makes them writable first, as `go clean -modcache` does. Its use stays near
-its budget during a sweep, not just after it. Because a tool may read what it
-cached a moment ago, trimming waits for the extractions this process is running
-and holds new ones back until it's done, and it leaves a cache alone while
-another Projections process is extracting with it (`cache prune` reports it as
-busy).
+mark the module versions they load. A trim first moves a module version's
+directory whole into `cache/evicting/`, out of Go's sight, so one stopped
+halfway never leaves Go a version missing files (the next trim removes what is
+left there), and makes it writable, as `go clean -modcache` does: Go makes
+module versions read-only. Its use stays near its budget during a sweep, not
+just after it. Because a tool may read what it cached a moment ago, trimming
+waits for the extractions this process is running and holds new ones back until
+it's done, and it leaves a cache alone while another Projections process is
+extracting with it (`cache prune` reports it as busy).
 
 Set a budget in bytes with the budget variable or in your
 [user configuration](environments.md) (`config.json`); the variable wins:

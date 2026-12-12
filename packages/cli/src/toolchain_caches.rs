@@ -351,7 +351,7 @@ fn trim(kind: &Kind, base: &Path, budget: u64, wait: bool) -> Result<Trimmed> {
         if trimmed.after <= target {
             break;
         }
-        match remove(kind, &entry) {
+        match remove(kind, &path, &entry) {
             Ok(()) => {
                 trimmed.after -= entry.bytes;
                 trimmed.removed += 1;

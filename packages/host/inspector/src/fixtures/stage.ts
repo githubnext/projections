@@ -43,7 +43,14 @@ export class Stage {
   /** Diff mode: one static comparison, no progress. */
   private diff = false
   private highlightingMode: StageHighlighting = 'auto'
-  private environment: PresentedEnvironment = {colorMode: 'light', reducedMotion: false, locale: 'en-US', pane: null, selectable: true}
+  private environment: PresentedEnvironment = {
+    colorMode: 'light',
+    reducedMotion: false,
+    locale: 'en-US',
+    pane: null,
+    selectable: true,
+    tokens: {},
+  }
   private waiters: {progress: number; resolve: (state: StageState) => void; reject: (error: Error) => void}[] = []
   private readiness: {resolve: () => void; reject: (error: Error) => void} | undefined
   /** The open frame's bundle URL, and whether it was loaded with `reuse`. */

@@ -62,6 +62,11 @@ export interface StageLoad {
   /** Frame width in CSS pixels; the page width by default. */
   width?: number
   /**
+   * Theme tokens the host adds to its default theme, by name without `--projections-`: for example the
+   * `stage-inset-bottom` and `stage-cover` a host sends for what it overlays at the frame's foot.
+   */
+  tokens?: Record<string, string>
+  /**
    * Frame height in CSS pixels: the frame fills it, as a host that sizes its frames does (a tab, a pane). By default
    * the frame follows the height the renderer asks for, as a content-sized host does.
    */

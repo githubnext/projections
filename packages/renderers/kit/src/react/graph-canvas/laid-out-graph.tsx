@@ -1,5 +1,5 @@
 // The graph drawn for one laid-out transition.
-import {useMemo, useRef, useState, type CSSProperties} from 'react'
+import {useCallback, useMemo, useRef, useState, type CSSProperties} from 'react'
 import {entityLabels, keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererFocus} from '@githubnext/projections-renderer-sdk/protocol'
 import {emphasisInset} from '../../border.js'
@@ -10,7 +10,7 @@ import {useFraming, useGraphZoom} from './framing.js'
 import {focusArea, type FocusArea} from '../../graph-canvas/focus.js'
 import {boundariesHoldingChanges} from '../../graph-canvas/holds-changes.js'
 import {EntityCard} from './entity-card.js'
-import {GraphFooter} from './graph-footer.js'
+import {GraphFooter, type StripRoom} from './graph-footer.js'
 import {EdgeOrigins} from './edge-origins.js'
 import {Arrowheads, drawnLinks, GraphLink, linkRecedes, RaisedLink, raisedLinks} from './graph-link.js'
 import {GroupNode} from './group-node.js'
@@ -18,16 +18,49 @@ import {BlockTray} from './block-tray.js'
 import type {TransitionEdge} from '../../graph-transition.js'
 import {provisional, useViewChange, type Drawn} from './moving-view.js'
 import {useAnchoredScroll} from './anchored-scroll.js'
-import {useSelectable} from '../shell/frame.js'
+import {StageCover, StageInsetBottom, useSelectable, useStageCover, useStageInsetBottom} from '../shell/frame.js'
 import {useDrawnPart} from '../drawn-report.js'
 import {changedEnds, drawnSize} from '../../drawn.js'
+import {graphPadding} from '../../constants.js'
 /** The footer's selection strip: none where nothing is selectable, else reserved where a focus can fill it, else as needed. */
 function footerStrip(selectable: boolean, focusable: boolean): 'none' | 'reserved' | 'needed' {
   if (!selectable) return 'none'
   return focusable ? 'reserved' : 'needed'
 }
 
+/**
+ * The graph, with its footer strip floating over the stage's foot (see `GraphFooter`). To the drawing, the strip is
+ * one more thing overlaid at the frame's foot: its box is added to the host's cover (`stage-cover`), and the band the
+ * host keeps at the foot (`stage-inset-bottom`) reaches up to the strip's top edge and the drawing's own padding above
+ * it, so the fit, the opening view and a focus keep clear of it as of the host's overlays, and the last row scrolls
+ * clear of both.
+ */
 export function LaidOutGraph(props: LaidOutGraphProps) {
+  const [strip, setStrip] = useState<StripRoom>()
+  const onStrip = useCallback((next: StripRoom | undefined) => setStrip(last => (sameRoom(last, next) ? last : next)), [])
+  const cover = useStageCover()
+  const insetBottom = useStageInsetBottom()
+  const foot = strip ? Math.max(insetBottom ?? 0, strip.foot + graphPadding) : insetBottom
+  // Only a host that sends a cover gets the strip in it; one that sends only bands keeps clear of the strip by its band.
+  const covered = useMemo(() => (cover && strip ? [...cover, strip.rect] : cover), [cover, strip])
+  return (
+    <StageInsetBottom value={foot}>
+      <StageCover value={covered}>
+        <GraphDrawing {...props} onStrip={onStrip} />
+      </StageCover>
+    </StageInsetBottom>
+  )
+}
+
+/** Whether two measurements of the strip's room are the same. */
+function sameRoom(a: StripRoom | undefined, b: StripRoom | undefined): boolean {
+  if (!a || !b) return a === b
+  return (
+    a.foot === b.foot && a.rect.x === b.rect.x && a.rect.y === b.rect.y && a.rect.width === b.rect.width && a.rect.height === b.rect.height
+  )
+}
+
+function GraphDrawing(props: LaidOutGraphProps & {onStrip: (room: StripRoom | undefined) => void}) {
   const {progress, onSelect, comparing, transition, orientation, cap} = props
   // Where nothing can be selected, the footer strip is never drawn: every pane of the view keeps the same room.
   const selectable = useSelectable()
@@ -119,100 +152,103 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const holding = boundariesHoldingChanges(nodes, edges, props.emphasis)
   return (
     <div className="graph-container" data-diff={diff ? '' : undefined}>
-      <div
-        className="graph-scroll pk-dot-grid"
-        data-projections-scroll="graph"
-        role="region"
-        aria-label="Scrollable graph"
-        tabIndex={0}
-        ref={scroller}
-        data-zoom={zoom}
-        style={{'--pk-fit-top': `${top}px`, '--pk-fit-bottom': `${bottom}px`} as CSSProperties}
-      >
-        {!nodes.length ? (
-          <div className="empty-state" role="status">
-            <h3>{comparing ? 'No entities at this point' : 'No entities to show'}</h3>
-            <p>{comparing ? 'Move the timeline to see the other state.' : 'This extraction has no entities.'}</p>
-          </div>
-        ) : (
-          <svg
-            className="graph"
-            role="group"
-            aria-label={`Graph, ${nodes.length} entities`}
-            data-orientation={orientation}
-            viewBox={`${bounds.minX} ${bounds.minY} ${bounds.width} ${bounds.height}`}
-            data-scale={scale}
-            style={{
-              width: `${bounds.width * scale}px`,
-              height: `${bounds.height * scale}px`,
-              visibility: scale ? undefined : 'hidden',
-              // Flush with the host's stage inset, strokes past the outermost cards draw in the drawing's padding.
-              ...(overflow || flush ? {overflow: 'visible'} : {}),
-            }}
-          >
-            {nodes
-              .filter(node => node.group)
-              .map(node => (
-                <GroupNode key={node.id} node={node} drawing={draw} holdsChanges={holding.has(node.id)} />
+      <div className="graph-stage">
+        <div
+          className="graph-scroll pk-dot-grid"
+          data-projections-scroll="graph"
+          role="region"
+          aria-label="Scrollable graph"
+          tabIndex={0}
+          ref={scroller}
+          data-zoom={zoom}
+          style={{'--pk-fit-top': `${top}px`, '--pk-fit-bottom': `${bottom}px`} as CSSProperties}
+        >
+          {!nodes.length ? (
+            <div className="empty-state" role="status">
+              <h3>{comparing ? 'No entities at this point' : 'No entities to show'}</h3>
+              <p>{comparing ? 'Move the timeline to see the other state.' : 'This extraction has no entities.'}</p>
+            </div>
+          ) : (
+            <svg
+              className="graph"
+              role="group"
+              aria-label={`Graph, ${nodes.length} entities`}
+              data-orientation={orientation}
+              viewBox={`${bounds.minX} ${bounds.minY} ${bounds.width} ${bounds.height}`}
+              data-scale={scale}
+              style={{
+                width: `${bounds.width * scale}px`,
+                height: `${bounds.height * scale}px`,
+                visibility: scale ? undefined : 'hidden',
+                // Flush with the host's stage inset, strokes past the outermost cards draw in the drawing's padding.
+                ...(overflow || flush ? {overflow: 'visible'} : {}),
+              }}
+            >
+              {nodes
+                .filter(node => node.group)
+                .map(node => (
+                  <GroupNode key={node.id} node={node} drawing={draw} holdsChanges={holding.has(node.id)} />
+                ))}
+              {frame.blocks.map(block => (
+                <BlockTray key={block.key} block={block} nodes={nodeById} drawing={draw} />
               ))}
-            {frame.blocks.map(block => (
-              <BlockTray key={block.key} block={block} nodes={nodeById} drawing={draw} />
-            ))}
-            {links.map(link => {
-              const synthetic = draw.props.synthetic?.(link.edge.id) ?? false
-              return (
-                <GraphLink
-                  key={link.edge.key}
-                  link={link}
-                  drawing={draw}
-                  sharedOpen={sharedOpen}
-                  inspect={inspectEdge}
-                  hot={hot.has(link.edge.key)}
-                  {...(synthetic ? {onPointer: track(setPointed, link.edge.key), onFocusChange: track(setFocused, link.edge.key)} : {})}
-                />
-              )
-            })}
-            <g className="graph-links-raised" aria-hidden="true">
-              {raisedLinks(links, draw, hot).map(link => (
-                <RaisedLink key={link.edge.key} link={link} drawing={draw} hot={hot.has(link.edge.key)} />
+              {links.map(link => {
+                const synthetic = draw.props.synthetic?.(link.edge.id) ?? false
+                return (
+                  <GraphLink
+                    key={link.edge.key}
+                    link={link}
+                    drawing={draw}
+                    sharedOpen={sharedOpen}
+                    inspect={inspectEdge}
+                    hot={hot.has(link.edge.key)}
+                    {...(synthetic ? {onPointer: track(setPointed, link.edge.key), onFocusChange: track(setFocused, link.edge.key)} : {})}
+                  />
+                )
+              })}
+              <g className="graph-links-raised" aria-hidden="true">
+                {raisedLinks(links, draw, hot).map(link => (
+                  <RaisedLink key={link.edge.key} link={link} drawing={draw} hot={hot.has(link.edge.key)} />
+                ))}
+              </g>
+              {keyed(frame.junctions, point => `${point.x},${point.y}`).map(([key, point]) => (
+                <circle key={key} className="graph-junction" cx={point.x} cy={point.y} r="2.5" aria-hidden="true" />
               ))}
-            </g>
-            {keyed(frame.junctions, point => `${point.x},${point.y}`).map(([key, point]) => (
-              <circle key={key} className="graph-junction" cx={point.x} cy={point.y} r="2.5" aria-hidden="true" />
-            ))}
-            {nodes
-              .filter(node => !node.group)
-              .map(node => (
-                <EntityCard key={node.id} node={node} drawing={draw} />
-              ))}
-            <Arrowheads links={links} drawing={draw} junctions={frame.junctions} hot={hot} />
-            <EdgeOrigins
-              edges={links.map(link => ({
-                key: link.edge.key,
-                id: draw.props.synthetic?.(link.edge.id) ? undefined : link.edge.id,
-                start: link.arrow.start,
-                opacity: link.edge.opacity,
-                stroke: link.paint.stroke,
-                hot: hot.has(link.edge.key),
-                receded: linkRecedes(link, draw),
-              }))}
-            />
-          </svg>
-        )}
+              {nodes
+                .filter(node => !node.group)
+                .map(node => (
+                  <EntityCard key={node.id} node={node} drawing={draw} />
+                ))}
+              <Arrowheads links={links} drawing={draw} junctions={frame.junctions} hot={hot} />
+              <EdgeOrigins
+                edges={links.map(link => ({
+                  key: link.edge.key,
+                  id: draw.props.synthetic?.(link.edge.id) ? undefined : link.edge.id,
+                  start: link.arrow.start,
+                  opacity: link.edge.opacity,
+                  stroke: link.paint.stroke,
+                  hot: hot.has(link.edge.key),
+                  receded: linkRecedes(link, draw),
+                }))}
+              />
+            </svg>
+          )}
+        </div>
+        <GraphFooter
+          caption={caption}
+          strip={footerStrip(selectable, 'focus' in props)}
+          shared={selectable ? shared : []}
+          nodeById={nodeById}
+          sharedOpen={sharedOpen}
+          setSharedOpen={setSharedOpen}
+          onSelect={onSelect}
+          onRoom={props.onStrip}
+        />
       </div>
       {/* Under the drawing, which starts at the frame's top as every renderer's content does. */}
       <Notice shown={cap.include.size} total={cap.total} noun="entities">
         {leftOut(cap)}
       </Notice>
-      <GraphFooter
-        caption={caption}
-        strip={footerStrip(selectable, 'focus' in props)}
-        shared={selectable ? shared : []}
-        nodeById={nodeById}
-        sharedOpen={sharedOpen}
-        setSharedOpen={setSharedOpen}
-        onSelect={onSelect}
-      />
     </div>
   )
 }

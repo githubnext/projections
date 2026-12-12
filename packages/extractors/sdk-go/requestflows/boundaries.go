@@ -65,7 +65,7 @@ func caller(path []string) string { return path[len(path)-1] }
 // it) is, and for Cross, which boundary it crosses. A convention declares its own systems and what writes here.
 type Classify func(caller, callee *types.Func) (Verdict, Boundary)
 
-// BoundaryReach draws, for each entry point that reaches a boundary (and the entry point itself), a `reaches` relationship to each kind of boundary it reaches through any
+// BoundaryReach draws, for each entry point, a `reaches` relationship to each kind of boundary it reaches through any
 // chain of calls: the boundaries classify names, and the sinks the core recognizes (their system, a write when the
 // call writes). Each relationship's data names the path that reaches it first (breadth first, callees by name):
 // `via`, the function that crosses, and `path`, the functions from the entry point's step to it. Both are declared
@@ -131,12 +131,6 @@ func BoundaryReach(classify Classify) Pass {
 				}
 			}
 			sort.Slice(order, func(i, j int) bool { return order[i].ID() < order[j].ID() })
-			if len(order) > 0 {
-				// Drawn here too, so a composition without the Reach pass (boundary reach alone) is complete.
-				if err := flow.drawEntry(entry); err != nil {
-					return err
-				}
-			}
 			for _, b := range order {
 				node := Node[Boundary]{ID: b.ID(), Kind: "boundary", Label: b.Label(), Data: b}
 				if err := draw(flow.Graph, node); err != nil {

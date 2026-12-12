@@ -45,6 +45,13 @@ func Run(analysis *Analysis, root string, options Options, passes Passes) (extra
 			return extractor.Extraction{}, err
 		}
 	}
+	// Every entry point is an item, whatever the passes drew: a composition without the reach pass (boundary reach
+	// alone) still relates its entry points.
+	for _, entry := range flow.entries {
+		if err := flow.drawEntry(entry); err != nil {
+			return extractor.Extraction{}, err
+		}
+	}
 	return flow.extraction(), nil
 }
 

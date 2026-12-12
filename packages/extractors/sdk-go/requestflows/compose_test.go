@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
 	"github.com/githubnext/projections/packages/extractors/sdk-go/requestflows"
 )
 
@@ -136,5 +137,35 @@ func TestAnEntryPointIsAddedOncePerID(t *testing.T) {
 	}}})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Boundary reach alone, without the reach pass that draws the functions, is a small extraction of entry points and
+// the kinds of boundary each reaches, every relationship between items it draws.
+func TestBoundaryReachAloneIsWellFormed(t *testing.T) {
+	dir := filepath.Join("testdata", "tools")
+	analysis, err := requestflows.Analyze(dir, []string{"./..."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	passes := requestflows.Passes{
+		requestflows.Routes(),
+		requestflows.Dispatch("tool", requestflows.ByField("tools.Call", "Name")),
+		requestflows.BoundaryReach(nil),
+	}
+	extraction, err := requestflows.Run(analysis, dir, requestflows.Options{}, passes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := extractor.Normalize(extraction); err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, entity := range extraction.Entities {
+		ids = append(ids, entity.ID)
+	}
+	want := []string{"boundary:sql-database:call", "boundary:sql-database:write", "route:GET /health", "tool:publish", "tool:search"}
+	if strings.Join(ids, ",") != strings.Join(want, ",") {
+		t.Errorf("entities %v", ids)
 	}
 }

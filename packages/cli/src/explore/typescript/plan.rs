@@ -16,7 +16,9 @@ use projections_extractor_catalog::candidacy::typescript_public_api::{
 };
 
 mod adopted;
+mod expansion;
 pub(super) use adopted::adopted;
+use expansion::{Expansion, MODULE_SYNTAX, expansion, module};
 
 /// What a package's proposal reads (`inputs`), what it still needs, how many sources its tsconfig includes, its entry
 /// points' sources, and, when it needs nothing, each subpath's sources (`subpaths`), which name it among several
@@ -62,14 +64,6 @@ struct Sources {
     alone: bool,
     /// A target of several (an `import` and a `require` condition) that has no source.
     missing: Option<String>,
-}
-
-/// A pattern export's subpaths: those the extractor finds by itself, from the pattern alone in the tsconfig's program,
-/// or else those its sources' patterns match, which `inputs.entrypoints` must name; and the pattern that matched them.
-struct Expansion {
-    subpaths: Vec<(String, String)>,
-    alone: bool,
-    pattern: String,
 }
 
 /// A target's source, with whether the extractor finds it by itself: a committed file the tsconfig includes that the
@@ -160,88 +154,6 @@ fn sources(config: &Tsconfig, covered: &[&String], listed: &BTreeSet<&str>, pack
     }
 }
 
-/// A pattern export's subpaths in the tsconfig's program, through the pattern itself, else through its same-stem source
-/// patterns or those the tsconfig builds it from, among committed files.
-fn expansion(project: &Path, config: &Tsconfig, covered: &[&String], listed: &BTreeSet<&str>, export: &Export) -> Expansion {
-    // A file that isn't a module (an ambient `global.d.ts`) exports nothing, so it is no subpath: a pattern that
-    // matches only such files matches nothing, and the next is tried, as the extractor tries them.
-    let modules = |subpaths: Vec<(String, String)>| -> Vec<(String, String)> {
-        subpaths.into_iter().filter(|(_, file)| module(project, file)).collect()
-    };
-    expanded(config, covered, listed, export, &modules)
-}
-
-/// A line that imports or exports something.
-static MODULE_SYNTAX: std::sync::LazyLock<Option<regex::Regex>> =
-    std::sync::LazyLock::new(|| regex::Regex::new(r"(?m)^\s*(?:import|export)\b").ok());
-
-/// A CommonJS module's syntax, which the compiler reads as making a script a module: an assignment to `module.exports`
-/// or `exports.<name>`, `Object.defineProperty(exports, …)`, or a `require("…")` call.
-static COMMONJS_SYNTAX: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
-    regex::Regex::new(
-        r#"(?m)(?:^|[^.\w$])(?:(?:module\.)?exports(?:\.[A-Za-z_$][\w$]*|\[[^\]]+\])?\s*=[^=]|Object\.defineProperty\(\s*(?:module\.)?exports\b|require\(\s*['"])"#,
-    )
-    .ok()
-});
-
-/// Whether a source is a module, as the extractor reads one: it imports or exports something, or, as a script, uses
-/// CommonJS.
-fn module(project: &Path, file: &str) -> bool {
-    std::fs::read_to_string(project.join(file)).map_or(true, |text| {
-        let matches = |syntax: &Option<regex::Regex>| syntax.as_ref().is_none_or(|pattern| pattern.is_match(&text));
-        matches(&MODULE_SYNTAX) || (script(file) && matches(&COMMONJS_SYNTAX))
-    })
-}
-
-/// Whether a file is JavaScript, which may be a CommonJS module.
-fn script(file: &str) -> bool {
-    [".js", ".jsx", ".cjs", ".mjs"].iter().any(|extension| file.ends_with(extension))
-}
-
-/// Keeps the subpaths, each with its file, whose file is a module.
-type ModuleFilter<'a> = dyn Fn(Vec<(String, String)>) -> Vec<(String, String)> + 'a;
-
-fn expanded(config: &Tsconfig, covered: &[&String], listed: &BTreeSet<&str>, export: &Export, modules: &ModuleFilter) -> Expansion {
-    for target in &export.targets {
-        let subpaths = modules(entries::expand(&export.subpath, target, covered.iter().map(|file| file.as_str())));
-        if !subpaths.is_empty() {
-            return Expansion {
-                subpaths,
-                alone: true,
-                pattern: target.clone(),
-            };
-        }
-    }
-    export
-        .targets
-        .iter()
-        .flat_map(|target| {
-            tsconfig::with_source_extensions(target)
-                .into_iter()
-                .chain(config.sources_of(target, covered))
-        })
-        .map(|pattern| (modules(entries::expand(&export.subpath, &pattern, listed.iter().copied())), pattern))
-        .chain(export.targets.iter().map(|target| {
-            // Committed declarations the target reaches itself (`./types/*` to `types/one.d.ts`) though the tsconfig's
-            // `include` doesn't name them: the compiler reads them when the program imports them.
-            let declarations = listed.iter().copied().filter(|file| entries::declaration(file));
-            (modules(entries::expand(&export.subpath, target, declarations)), target.clone())
-        }))
-        .find(|(subpaths, _)| !subpaths.is_empty())
-        .map_or_else(
-            || Expansion {
-                subpaths: Vec::new(),
-                alone: false,
-                pattern: String::new(),
-            },
-            |(subpaths, pattern)| Expansion {
-                subpaths,
-                alone: false,
-                pattern,
-            },
-        )
-}
-
 /// Whether a tsconfig's program holds more than its entry points need: tests, a tooling directory, or sources outside
 /// the directory the entry points share.
 fn broader(config: &Tsconfig, covered: &[&String], found: &[Sources], expanded: &[Expansion]) -> bool {
@@ -300,7 +212,7 @@ fn planned(
             .collect();
         let expanded: Vec<Expansion> = patterns
             .iter()
-            .map(|export| expansion(project, &config, &covered, listed, export))
+            .map(|export| expansion(project, &config, &covered, listed, export, &keys))
             .collect();
         let reached = found
             .iter()
@@ -356,20 +268,17 @@ fn planned(
     let fix = "set inputs.entrypoints to its source files";
     let mut unmatched = Vec::new();
     for (export, expansion) in patterns.iter().zip(&expanded) {
-        if expansion.subpaths.is_empty() {
+        if !expansion.matched {
             unmatched.push(need(format!(
                 "its pattern export {} matches no committed source: {fix}",
                 export.label()
             )));
         }
     }
-    // A pattern's match that is a fixed export's own source (`./index` beside `.`) is that export, spelled again, and one
-    // Node resolves through another key (a more specific pattern, or a `null` excluding it) isn't the pattern's.
+    // A pattern's match that is a fixed export's own source (`./index` beside `.`) is that export, spelled again.
     let fixed_files: BTreeSet<String> = found.iter().flat_map(|sources| sources.files.iter().cloned()).collect();
-    for (export, expansion) in patterns.iter().zip(&mut expanded) {
-        expansion
-            .subpaths
-            .retain(|(subpath, file)| !fixed_files.contains(file) && entries::owns(&keys, export, subpath));
+    for expansion in &mut expanded {
+        expansion.subpaths.retain(|(_, file)| !fixed_files.contains(file));
     }
     // A pattern that reaches most of the package's modules (`./*`) makes each of them an entry point, internal ones
     // too, in a program few machines hold: its matches are left out, under every condition it is reached through, and
@@ -502,9 +411,10 @@ fn planned(
         for (label, file) in labelled(fixed).into_iter().chain(if faithful { compact } else { concrete }) {
             entrypoints.entry(label).or_insert_with(|| json!(file));
         }
-        // A written pattern would reach what a key the map doesn't name takes from it (a `null`, a data export), so
-        // each such key is written as a `null` too, labelled as the pattern is.
-        for label in entries::exclusions(&keys, &written, subpaths.iter().map(|(subpath, _)| subpath.as_str())) {
+        // A written pattern would reach what a key the map doesn't name under its label takes from it (a `null`, a data
+        // export), so each such key is written as a `null` too, labelled as the pattern is.
+        let proposed: BTreeSet<String> = entrypoints.keys().cloned().collect();
+        for label in entries::exclusions(&keys, &written, &proposed) {
             entrypoints.entry(label).or_insert(Value::Null);
         }
         inputs["entrypoints"] = Value::Object(entrypoints);

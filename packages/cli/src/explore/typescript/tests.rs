@@ -420,6 +420,48 @@ fn a_written_pattern_keeps_out_data_exports_and_null_patterns_overlapping_it() {
 }
 
 #[test]
+fn a_labelled_pattern_keeps_out_what_an_unlabelled_export_takes() {
+    let (root, files) = repository(&[
+        // Under `browser`, `./private` is the exact export's (whose sources don't differ by condition), not the pattern's.
+        (
+            "p/package.json",
+            r#"{"name": "p", "exports": {"./*": {"browser": "./src/browser/*.js", "default": "./src/node/*.js"}, "./private": "./src/private.js"}}"#,
+        ),
+        ("p/tsconfig.json", r#"{"include": ["src"]}"#),
+        ("p/src/private.ts", "export const private_ = 1;"),
+        ("p/src/browser/one.ts", "export const one = 1;"),
+        ("p/src/browser/private.ts", "export const hidden = 1;"),
+        ("p/src/node/one.ts", "export const one = 2;"),
+    ]);
+    let found = proposals(root.path(), &files);
+    assert_eq!(
+        found[0]["definition"]["inputs"]["entrypoints"],
+        json!({"./*": "p/src/node/*.ts", "./* (browser)": "p/src/browser/*.ts", "./private": "p/src/private.ts", "./private (browser)": null})
+    );
+}
+
+#[test]
+fn a_pattern_whose_matches_are_all_excluded_needs_nothing_and_reads_none() {
+    let (root, files) = repository(&[
+        // Every match of `./internal/*` is excluded, and the one that imports an unbuilt package isn't read for it.
+        (
+            "packages/p/package.json",
+            r#"{"name": "@acme/p", "exports": {".": "./src/index.js", "./internal/*": "./src/internal/*.js", "./internal/private/*": null}, "dependencies": {"@acme/core": "1"}}"#,
+        ),
+        ("packages/p/tsconfig.json", r#"{"include": ["src"]}"#),
+        ("packages/p/src/index.ts", "export const index = 1;"),
+        ("packages/p/src/internal/private/secret.ts", "export {core} from '@acme/core';"),
+        (
+            "packages/core/package.json",
+            r#"{"name": "@acme/core", "types": "./dist/index.d.ts"}"#,
+        ),
+    ]);
+    let found = proposals(root.path(), &files);
+    let p = found.iter().find(|proposal| proposal["id"] == "typescript-public-api-p").unwrap();
+    assert_eq!(p["needs"], json!([]), "{p}");
+}
+
+#[test]
 fn a_pattern_proposal_keeps_what_the_manifest_excludes_with_null_out() {
     let src = r#"{"include": ["src"]}"#;
     let (root, files) = repository(&[

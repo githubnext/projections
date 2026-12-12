@@ -33,9 +33,12 @@ impl Export {
     }
 }
 
+/// A manifest's subpath keys, each with whether `null` excludes it ([`manifest::subpath_keys`]).
+pub(super) type Keys = [(String, bool)];
+
 /// Whether Node resolves `subpath`, a match of pattern export `export`, through it among the manifest's subpath `keys`
 /// ([`manifest::subpath_keys`]), rather than through a key naming it, a more specific pattern, or a `null` excluding it.
-pub(super) fn owns(keys: &[(String, bool)], export: &Export, subpath: &str) -> bool {
+pub(super) fn owns(keys: &Keys, export: &Export, subpath: &str) -> bool {
     manifest::patterns::subpath_key(keys.iter().map(|(key, _)| key.as_str()), subpath) == Some(export.subpath.as_str())
 }
 
@@ -62,18 +65,19 @@ fn masks(pattern: &str, key: &str) -> bool {
     manifest::patterns::subpath_key([pattern, key], &format!("{head}_{tail}")) == Some(key)
 }
 
-/// Of the manifest's `keys`, those a proposal doesn't name itself (a `null`, a data or styles export, a pattern that
-/// matched nothing) that take subpaths a `written` pattern export matches (`./types/internal/*` beside
-/// `./types/*.js`), each labelled with that export's conditions: what `inputs.entrypoints` maps to `null` beside the
-/// pattern, so the extractor doesn't expand it over them. `named` are the subpaths it names beside the patterns.
-pub(super) fn exclusions<'a>(keys: &[(String, bool)], written: &[&'a Export], named: impl Iterator<Item = &'a str>) -> Vec<String> {
-    let named: Vec<&str> = named.chain(written.iter().map(|export| export.subpath.as_str())).collect();
+/// Of the manifest's `keys`, those that take subpaths a `written` pattern export matches (`./types/internal/*` beside
+/// `./types/*.js`, a data export `./types/private.js`), each labelled with that export's conditions, that the proposal
+/// doesn't name under that label among its `proposed` keys (a `null`, a data or styles export, a pattern that matched
+/// nothing, or an export reached under other conditions): what `inputs.entrypoints` maps to `null` beside the pattern,
+/// so the extractor doesn't expand it over them.
+pub(super) fn exclusions(keys: &Keys, written: &[&Export], proposed: &BTreeSet<String>) -> Vec<String> {
     written
         .iter()
         .flat_map(|export| {
             keys.iter()
-                .filter(|(key, _)| !named.contains(&key.as_str()) && masks(&export.subpath, key))
+                .filter(|(key, _)| masks(&export.subpath, key))
                 .map(|(key, _)| label(key, &export.conditions))
+                .filter(|label| !proposed.contains(label))
         })
         .collect()
 }

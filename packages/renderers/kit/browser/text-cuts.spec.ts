@@ -196,8 +196,13 @@ test("a word cut short in a card's field keeps the card's padding: only what is 
 
 test('a change inside one long word shows where the two values differ, though the word is cut at its line', async ({page: target}) => {
   await target.setContent(await textCutPage())
-  for (const width of [1280, 390]) {
-    await target.evaluate(shown => globalThis.showLongWordChange(shown), width)
+  for (const [width, list] of [
+    [1280, false],
+    [390, false],
+    [1280, true],
+    [390, true],
+  ] as const) {
+    await target.evaluate(([shown, members]) => globalThis.showLongWordChange(shown, members), [width, list] as const)
     const [was = '', now = ''] = await target.evaluate(() => globalThis.visiblePills())
     // The two sides read differently as drawn: each shows its own last character.
     expect(was, `${width}px`).not.toEqual(now)
@@ -210,7 +215,7 @@ test('a change inside one long word shows where the two values differ, though th
   }
 })
 
-/** Frames of the `frame-edges` measure's edge cases, added to the page, and what it reports of them. */
+/** Frames of the `frame-edges` measure's edge cases (each its own class, as the measure reports a frame and side once). */
 async function unpaddedIn(target: Page, markup: string) {
   await target.setContent(await textCutPage())
   return target.evaluate(html => {
@@ -253,4 +258,49 @@ test("frame-edges leaves a row scrolled under its frame's edge to the scroll box
     `<div style="width:200px;border:1px solid black;padding-block:8px"><div style="overflow-x:auto"><div style="width:600px;padding-inline:12px;white-space:nowrap">a row of cells wider than its frame, scrolled sideways</div></div></div>`,
   )
   expect(reported).toEqual([])
+})
+
+// After @zachshallbetter's review of #960: only a scroll edge flush with the frame's lets a line run under it.
+test('frame-edges exempts a line only past a scroll edge flush with its frame, not one set in from it', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  const measured = await target.evaluate(() => {
+    const line = (name: string) => `${name} contains enough words to reach well past the edge of this scroll box`
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<div class="flush-frame" style="width:160px;border:1px solid black"><div class="flush-scroll" style="overflow-x:auto;white-space:nowrap">${line('scrolled')}</div></div>
+       <div class="inset-frame" style="width:160px;border:1px solid black"><div class="inset-scroll" style="margin-inline:1px;overflow-x:auto;white-space:nowrap">${line('inset')}</div></div>
+       <div class="start-frame" style="width:160px;border:1px solid black"><div style="overflow-x:auto;white-space:nowrap">${line('unscrolled')}</div></div>
+       <div class="truncated-frame" style="width:160px;border:1px solid black"><div style="overflow:hidden;padding-left:8px;white-space:nowrap">${line('truncated')}</div></div>`,
+    )
+    const scrollers = [...document.querySelectorAll<HTMLElement>('.flush-scroll, .inset-scroll')]
+    for (const box of scrollers) box.scrollLeft = 30
+    return {
+      offsets: scrollers.map(box => box.scrollLeft),
+      edges: globalThis.unpadded().map(({text, side}) => [(text ?? '').split(' ')[0] ?? '', side]),
+    }
+  })
+  expect(measured.offsets).toEqual([30, 30])
+  // Scrolled flush: under the frame's edge on both sides. Set in by 1px: unpadded. Unscrolled: its start is at the edge.
+  expect(measured.edges).toEqual([
+    ['inset', 'left'],
+    ['inset', 'right'],
+    ['unscrolled', 'left'],
+    ['truncated', 'right'],
+  ])
+})
+
+test('frame-edges reads text a clip margin lets a box draw past its sides', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  test.skip(!(await target.evaluate(() => CSS.supports('overflow-clip-margin', '8px'))), 'overflow-clip-margin unsupported')
+  const reported = await unpaddedIn(
+    target,
+    `<div class="margin-right" style="width:160px;border:1px solid black"><div style="margin-inline:8px;overflow:clip;overflow-clip-margin:8px;white-space:nowrap">a long line reaches the right frame edge</div></div>
+     <div class="margin-left" style="width:160px;border:1px solid black"><div style="margin-inline:8px;overflow:clip;overflow-clip-margin:8px"><span style="position:relative;left:-24px">left frame edge</span></div></div>
+     <div class="zero-margin" style="width:160px;border:1px solid black"><div style="margin-inline:8px;overflow:clip;white-space:nowrap">this long line stops short of the right frame edge</div></div>
+     <div class="hidden-margin" style="width:160px;border:1px solid black"><div style="margin-inline:8px;overflow:hidden;overflow-clip-margin:8px;white-space:nowrap">this long hidden line stops short of the right frame edge</div></div>`,
+  )
+  expect(reported.map(({text, side}) => [text, side])).toEqual([
+    ['a long line reaches the right frame edge', 'right'],
+    ['left frame edge', 'left'],
+  ])
 })

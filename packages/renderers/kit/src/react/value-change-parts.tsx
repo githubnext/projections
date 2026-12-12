@@ -98,11 +98,22 @@ function byCut(texts: Iterable<string>, cuts: ReadonlyMap<string, Cut>): string[
  * Each member's text cut to `limit` as `cut` cuts it, except members whose cuts would read alike though they differ (a
  * long name changed only at its end): each of those is cut against the one it shares the longest start with
  * (`cutBoth`), so it shows where it differs from it, an excerpt where it starts past what they share; any that still
- * read alike are shown whole.
+ * read alike are shown whole. With no limit, each is whole unless a narrow line could hide where it differs from that
+ * one (`wholeChange`).
  */
 function memberCuts(texts: readonly string[], limit: number | false): Map<string, Cut> {
   const cuts = new Map(texts.map(text => [text, cut(text, limit)]))
-  if (limit === false) return cuts
+  if (limit === false) {
+    // Shown whole, except a member that differs from the one it shares the longest start with inside a word set whole,
+    // which a narrow line would cut before the difference: an excerpt from just before it (`wholeChange`).
+    for (const text of texts) {
+      const others = texts.filter(other => other !== text)
+      if (!others.length) continue
+      const nearest = others.reduce((best, other) => (sharedStart(text, other) > sharedStart(text, best) ? other : best))
+      cuts.set(text, wholeChange(nearest, text)[1])
+    }
+    return cuts
+  }
   for (const group of byCut(new Set(texts), cuts)) {
     if (group.length < 2) continue
     for (const text of group) {

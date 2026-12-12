@@ -202,12 +202,12 @@ Build the bundle before the tests. The checks:
   inside it) whose painted contents reach a corner draws its edge over them: as
   the kit's frame (`pk-frame`, or a `Group`, which draws its border again above
   its contents), or as an outline its contents sit under. Where a fill's curve
-  meets the edge's, whichever is painted last dilutes the other's antialiased
-  pixels, so an edge painted first is thinner around the curve than along its
-  sides. Its sides hold too: in a rounded frame its rows draw (a data table's),
-  every row across it draws the edge where the others do, and no bordered box
-  inside a frame runs its border against the frame's. Checked in the primary
-  view, in light and dark.
+  meets the edge's, the one painted last dilutes the other's antialiasing. Its
+  sides hold too: in a rounded frame its rows draw (a data table's), every row
+  draws the edge where the others do, no bordered box inside it runs its border
+  against the frame's, and its text keeps off its sides as drawn (a word cut
+  short, to its cut; a line past a scroll edge flush with the frame's, exempt).
+  Checked in the primary view, in light and dark.
 - `region-insets`: A change region (marked `data-change`, filled and edged all
   round, as the kit's `pk-region`) whose text runs to several lines keeps room
   from its edge: at least 2 px above and below its lines, and 4 px before them.

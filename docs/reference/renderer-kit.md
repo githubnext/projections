@@ -7506,7 +7506,7 @@ only the other pill. `font="code"` marks the values as code (a type, a
 version, a path, an expression), in the monospace font; the UI font is the
 default, for values in words. `variant="text"` draws the same change as
 text, with no pills: the old value struck through in the removed hue, an
-arrow, then the new one in the added hue (always on one line); use it in
+arrow, then the new one in the added hue (on one line where it fits, wrapping between its words where it doesn't); use it in
 key-value lists and running text, where pills would be loud. A held pane shows only its side's value, in its
 change's hue (modified when both sides have one), struck through nowhere. A text value wraps only between its words
 (`BreakableText`).

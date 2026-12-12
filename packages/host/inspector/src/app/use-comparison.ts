@@ -119,7 +119,7 @@ export function useComparison({
       const source = chosen?.startsWith('custom:') ? chosen.slice('custom:'.length) : document.projection.id
       if (definitionPolicy(lists[ref], source).rendererRequiresTrust && !(authorized && trusted)) {
         return {
-          withheld: `The custom renderer ${document.projection.renderer.bundle} is repository code that differs from the default branch's, so it runs only with trust, like an extractor that runs repository code. ${
+          withheld: `The custom renderer ${document.projection.renderer.bundle} is repository code, so it runs only with trust, like an extractor that runs repository code. ${
             authorized ? '' : "Trust the workspace (the runner's --trust) to run it."
           }`,
         }

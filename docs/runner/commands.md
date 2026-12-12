@@ -507,12 +507,12 @@ the shared Engine and renders it through the host stage—legend included—unde
 the Inspector's normal policies: built-in renderers come from the executable and
 run inside `sandbox="allow-scripts"` frames with a strict content security
 policy (no network). Custom renderers are served from their definition revision
-under the same [trust rule](../contracts.md#trust) as the Inspector: a renderer
-that differs from the default branch's requires `--trust` (also accepted with
-`--from` and `--before-extraction`, where it authorizes only the renderer);
-without `--trust`, the CLI falls back to the built-in renderer for that schema
-and notes it on stderr. Custom comparator comparisons are displayed as computed
-once both extractions pass verification.
+under the same [trust rule](../contracts.md#trust) as the Inspector: a custom
+renderer is repository code and requires `--trust` (also accepted with `--from`
+and `--before-extraction`, where it authorizes only the renderer); without
+`--trust`, the CLI falls back to the built-in renderer for that schema and notes
+it on stderr. Custom comparator comparisons are displayed as computed once both
+extractions pass verification.
 
 **Same input, same image.** The snapshot page signals readiness only after every
 pane has acknowledged painting the requested progress (via the renderer's

@@ -1237,15 +1237,10 @@ fn renderer_trust_and_comparison_notices() {
     tampered["notices"] = json!("note");
     assert!(artifact::validate_comparison(&tampered).is_err());
 
-    // Custom renderers need trust unless they match the default branch's at the revision's merge base with it.
+    // A custom renderer is repository code, so it needs trust on every revision, the default branch's included.
     git(repo, &["checkout", "--quiet", "-b", "side", &a]);
     renderer(repo, "<!doctype html><p>side</p>");
     let side = commit(repo);
-    fs::write(repo.join("side.txt"), "unrelated").unwrap();
-    let same = {
-        renderer(repo, "<!doctype html><p>base</p>");
-        commit(repo)
-    };
     git(repo, &["checkout", "--quiet", &b]);
     let policies = |revision: &str| -> Vec<(String, bool, bool)> {
         let (ok, stdout, stderr) = run(repo, path.path(), &["list", "--revision", revision, "--json"]);
@@ -1263,16 +1258,12 @@ fn renderer_trust_and_comparison_notices() {
             })
             .collect()
     };
-    // Without a default branch, even the checkout's own renderer needs trust.
-    assert_eq!(policies(&a), vec![("ui".into(), false, true)]);
     git(repo, &["update-ref", "refs/remotes/origin/main", &a]);
     git(repo, &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
-    assert_eq!(policies(&a), vec![("ui".into(), false, false)]);
-    // HEAD (b) changed the renderer since the default branch, so its working tree and commit need trust.
+    assert_eq!(policies(&a), vec![("ui".into(), false, true)]);
     assert_eq!(policies("working-tree")[1], ("ui".into(), false, true));
     assert_eq!(policies(&b)[1], ("ui".into(), false, true));
     assert_eq!(policies(&side), vec![("ui".into(), false, true)]);
-    assert_eq!(policies(&same), vec![("ui".into(), false, false)]);
     let (ok, text, _) = run(repo, path.path(), &["list", "--revision", &side]);
     assert!(ok && text.contains("requires --trust"), "{text}");
 

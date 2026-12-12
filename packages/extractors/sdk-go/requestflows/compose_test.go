@@ -169,3 +169,58 @@ func TestBoundaryReachAloneIsWellFormed(t *testing.T) {
 		t.Errorf("entities %v", ids)
 	}
 }
+
+// BoundaryReach's output is API that views read: boundary entities and reaches relationships, with these IDs, kinds
+// and data. Changing any of it breaks them.
+func TestBoundaryReachKeepsItsShape(t *testing.T) {
+	dir := filepath.Join("testdata", "tools")
+	analysis, err := requestflows.Analyze(dir, []string{"./..."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	passes := requestflows.Passes{requestflows.Dispatch("tool", requestflows.ByField("tools.Call", "Name")), requestflows.BoundaryReach(nil)}
+	extraction, err := requestflows.Run(analysis, dir, requestflows.Options{}, passes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	boundary := func(id string) extractor.Entity {
+		for _, entity := range extraction.Entities {
+			if entity.ID == id {
+				return entity
+			}
+		}
+		t.Fatalf("no %s", id)
+		return extractor.Entity{}
+	}
+	write := boundary("boundary:sql-database:write")
+	if write.Kind != "boundary" || write.Label != "SQL database write" || write.Data["system"] != "SQL database" || write.Data["write"] != true {
+		t.Errorf("write boundary %+v", write)
+	}
+	if call := boundary("boundary:sql-database:call"); call.Data["write"] != false || call.Label != "SQL database call" {
+		t.Errorf("call boundary %+v", call)
+	}
+	found := false
+	for _, relationship := range extraction.Relationships {
+		if relationship.ID != "reaches:tool:publish->boundary:sql-database:write" {
+			continue
+		}
+		found = true
+		_, hasVia := relationship.Data["via"].(string)
+		_, hasPath := relationship.Data["path"].([]any)
+		if relationship.Kind != "reaches" || relationship.From != "tool:publish" || !hasVia || !hasPath {
+			t.Errorf("reaches %+v", relationship)
+		}
+	}
+	if !found {
+		t.Error("tool:publish reaches no SQL database write")
+	}
+	volatile := map[string]bool{}
+	for _, v := range extraction.Volatile {
+		if v.Collection == "relationships" && len(v.Kinds) == 1 && v.Kinds[0] == "reaches" {
+			volatile[v.Path] = true
+		}
+	}
+	if !volatile["/data/via"] || !volatile["/data/path"] {
+		t.Errorf("volatile %+v", extraction.Volatile)
+	}
+}

@@ -96,6 +96,18 @@ Conventions most teams have are a pass each:
   reaches are changes; a comparison then shows "tool `connectors` reaches
   `GitHub write`" as an added relationship.
 
+  Its output is stable API that views read:
+
+  | Item         | ID                                   | Kind       | Data                                      |
+  | ------------ | ------------------------------------ | ---------- | ----------------------------------------- |
+  | Boundary     | `boundary:<system slug>:call\|write` | `boundary` | `system` (as declared), `write` (boolean) |
+  | Relationship | `reaches:<entry>->boundary:…`        | `reaches`  | `via` and `path`, both volatile           |
+
+  A `reaches` goes from any entry point, whatever its namespace, to a boundary;
+  a read is a `call`. Read whether it writes from `data.write`. The built-in
+  alone (`Default`) draws none: its `metadata.reaches` lists, for each route,
+  the systems it reaches.
+
 ## Writing a pass
 
 A pass reads the analysis and draws with typed data:

@@ -111,21 +111,41 @@ that runs `requestflows.Main` with the default composition and your passes. It
 writes the built-in's items unchanged, under the same IDs, plus its own items in
 a namespace of their own.
 
+The usual shape adds entry points before `reach`, which draws them, and boundary
+reach after it, so a comparison shows each entry point that newly reaches a kind
+of boundary (`tool:publish` reaches `Storage write`):
+
 ```go
 package main
 
-import "github.com/githubnext/projections/packages/extractors/sdk-go/requestflows"
+import (
+	"go/types"
+	"strings"
+
+	"github.com/githubnext/projections/packages/extractors/sdk-go/requestflows"
+)
 
 const tools requestflows.Namespace = "tool"
 
+// classify names the service's own systems: a call into its storage package crosses into Storage, and writes when
+// its name says so.
+func classify(_, callee *types.Func) (requestflows.Verdict, requestflows.Boundary) {
+	if strings.HasSuffix(callee.Pkg().Path(), "/internal/storage") {
+		return requestflows.Cross, requestflows.Boundary{System: "Storage", Write: strings.HasPrefix(callee.Name(), "Put")}
+	}
+	return requestflows.Follow, requestflows.Boundary{}
+}
+
 func main() {
 	requestflows.Main(func(options requestflows.Options) requestflows.Passes {
-		return requestflows.Default(options).Before(requestflows.PassReach,
-			// Each constant a case of `call.Name` tests is a tool that runs what the case calls.
-			requestflows.Dispatch(tools, requestflows.ByField("internal/tools.Call", "Name")),
-			// Each goroutine the module starts is a background entry point.
-			requestflows.Background("background"),
-		)
+		return requestflows.Default(options).
+			Before(requestflows.PassReach,
+				// Each constant a case of `call.Name` tests is a tool that runs what the case calls.
+				requestflows.Dispatch(tools, requestflows.ByField("internal/tools.Call", "Name")),
+				// Each goroutine the module starts is a background entry point.
+				requestflows.Background("background"),
+			).
+			After(requestflows.PassReach, requestflows.BoundaryReach(classify))
 	})
 }
 ```

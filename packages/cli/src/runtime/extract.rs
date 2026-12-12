@@ -69,11 +69,11 @@ impl Runner {
         // (installed dependencies, generated code) its identity can't see.
         // An observed extraction is never reused silently.
         let observed = determinism(definition) == projections_extractor_sdk::Determinism::Observed;
-        // Nor are build outputs, which the examined tree doesn't hold.
-        let built = !super::build_outputs::declared(definition).is_empty();
+        // Nor is one reading files the examined tree doesn't hold: build outputs, or a program run from a relative path.
+        let outside = super::executables::reads_outside_the_tree(definition, |path| examined.is_regular(path));
         // Nor is a run that skips its prepare steps, for want of --trust.
         let skips = self.skips_preparation(program, definition, files_only)?;
-        let key = (self.cache.is_some() && !observed && !built && !skips && (files_only || examined.is_commit()))
+        let key = (self.cache.is_some() && !observed && !outside && !skips && (files_only || examined.is_commit()))
             .then(|| self.cache_key(examined, program, definition, &definition_digest, files_only))
             .transpose()?;
         // A commit's official extraction is the run its CI published: it comes

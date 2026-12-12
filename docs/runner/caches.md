@@ -49,16 +49,26 @@ reused when every part of its key matches:
 - the access mode and container isolation setting
 - for an `environmental` extraction, the hashed environment fingerprint (the
   Projections build's version, `PATH`, and the granted variables' values)
+- each program a built-in extractor runs from an absolute path its inputs name
+  (`goHelperPath`, `terraformPath`, a command's program), by the file a launch
+  starts (on Windows, `helper.exe` for `helper`): its size, modification time,
+  file ID and change time (device, inode and status-change time on Unix; volume,
+  file ID and change time on Windows). Replacing a prebuilt helper at the same
+  path is a miss. A program found on `PATH` isn't identified this way; the
+  [toolchain commands](environments.md) identify it
 
 A `pure` extraction is keyed by the tree alone, besides the build, extractor and
 definition. An entry that records another Projections version or extractor
 identity version is never served, whatever its key. Several cases are never
-cached: `observed` extractions, `stale` extractions, and toolchain extractions
-of the working tree (since they can depend on ignored files like installed
-dependencies or generated code that the Git tree doesn't capture). Whenever a
-cached extraction is reused, it is revalidated (schema, digest, and definition
-digest) and retains the provenance of the run that originally produced it,
-including its timestamp.
+cached: `observed` extractions, `stale` extractions, toolchain extractions of
+the working tree (since they can depend on ignored files like installed
+dependencies or generated code that the Git tree doesn't capture), and
+extractions running a program from a relative path the examined tree doesn't
+hold as a regular file (an ignored helper, or a tracked symlink to one), since
+which file that is depends on where the extraction runs: your checkout, a fresh
+copy, or a persistent workspace. Whenever a cached extraction is reused, it is
+revalidated (schema, digest, and definition digest) and retains the provenance
+of the run that originally produced it, including its timestamp.
 
 To compute the working tree's identity without touching your index or refs, the
 CLI seeds a temporary index from your real one and writes the tree that

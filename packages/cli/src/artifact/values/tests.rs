@@ -85,26 +85,36 @@ fn a_definition_may_name_its_schema_for_editors() {
 }
 
 #[test]
-fn a_built_in_gives_its_default_noun_unless_the_definition_declares_one() {
-    let definition = |extractor: &str, presentation: Value| {
+fn a_new_extraction_records_its_built_ins_default_noun_unless_the_definition_declares_one() {
+    let recorded = |extractor: &str, presentation: Value| {
         let mut definition = json!({"id": "x", "extractor": extractor, "renderer": "graph"});
         if !presentation.is_null() {
             definition["presentation"] = presentation;
         }
-        validate_definition(&definition).unwrap()["presentation"].clone()
+        let definition = validate_definition(&definition).unwrap();
+        // Validating keeps what the definition declares: a saved document's definition reads as it was recorded.
+        assert_eq!(validate_definition(&definition).unwrap(), definition);
+        crate::artifact::recorded_definition(&definition)["presentation"].clone()
     };
     let flow = json!({"singular": "request flow", "plural": "request flows"});
-    assert_eq!(definition("go-request-flows", Value::Null), json!({"noun": flow}));
+    assert_eq!(recorded("go-request-flows", Value::Null), json!({"noun": flow}));
     // Its other presentation settings stay beside the default.
     assert_eq!(
-        definition("go-request-flows", json!({"mode": "diff"})),
+        recorded("go-request-flows", json!({"mode": "diff"})),
         json!({"mode": "diff", "noun": flow})
     );
     // The definition's own noun replaces the default.
     let endpoint = json!({"singular": "endpoint", "plural": "endpoints"});
-    assert_eq!(definition("go-request-flows", json!({"noun": endpoint})), json!({"noun": endpoint}));
+    assert_eq!(recorded("go-request-flows", json!({"noun": endpoint})), json!({"noun": endpoint}));
     // A built-in without a default, and a command, have none.
-    assert_eq!(definition("repository-map", Value::Null), Value::Null);
-    let command = json!({"id": "x", "extractor": {"command": ["node", "x.mjs"]}, "renderer": "graph"});
-    assert!(validate_definition(&command).unwrap().get("presentation").is_none());
+    assert_eq!(recorded("repository-map", Value::Null), Value::Null);
+    let command = validate_definition(&json!({"id": "x", "extractor": {"command": ["node", "x.mjs"]}, "renderer": "graph"})).unwrap();
+    assert!(crate::artifact::recorded_definition(&command).get("presentation").is_none());
+    // Validating a definition never adds the default.
+    assert!(
+        validate_definition(&json!({"id": "x", "extractor": "go-request-flows", "renderer": "graph"}))
+            .unwrap()
+            .get("presentation")
+            .is_none()
+    );
 }

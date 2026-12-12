@@ -26,8 +26,11 @@ export interface StageLoad {
   /** Definition renderer name, matched against the served bundles exactly as hosts do. */
   renderer: string
   subject: StageSubject
-  /** The projection `init` names; `kinds` is the definition's kind presentation (`presentation.kinds`). */
-  projection?: {id: string; title: string; kinds?: NonNullable<RendererProjection['kinds']>}
+  /**
+   * The projection `init` names; `kinds` is the definition's kind presentation (`presentation.kinds`), and `noun` what
+   * it tracks (`presentation.noun`).
+   */
+  projection?: {id: string; title: string} & Pick<RendererProjection, 'kinds' | 'noun'>
   /**
    * The comparison mode to announce in `init`. `'diff'` presents one static
    * comparison: the stage sends no `progress`, and `seek` only waits for a

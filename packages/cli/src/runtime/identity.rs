@@ -371,7 +371,7 @@ impl Runner {
     pub(super) fn restamp(document: &mut Value, examined: &Revision, definition: &Value) {
         let id = definition["id"].as_str().unwrap_or_default();
         document["provenance"]["revision"] = examined.repository.clone();
-        document["provenance"]["definition"] = definition.clone();
+        document["provenance"]["definition"] = artifact::recorded_definition(definition);
         document["projection"] = json!({"id": id,
             "title": definition["title"].as_str().unwrap_or(id), "renderer": definition["renderer"]});
     }

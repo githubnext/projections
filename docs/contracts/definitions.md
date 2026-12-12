@@ -301,9 +301,10 @@ still override in the UI:
   change changing nothing. The defaults are request flows (`go-request-flows`),
   workflows (`github-actions-jobs`), schemas (the database extractors),
   dependencies (the dependency extractors), APIs (the public API extractors and
-  `openapi-spec`) and routes (`rails-routes`, `phoenix-routes`). The runner
-  records the default in the normalized definition, so saved extractions carry
-  it.
+  `openapi-spec`) and routes (`rails-routes`, `phoenix-routes`). Each new
+  extraction records the default in its definition (`provenance.definition`), so
+  every surface reads the same words; one saved before keeps the definition it
+  recorded.
 - `kinds` customizes how viewers present extraction kinds, keyed by kind (at
   most 64 entries). Each entry can specify a `color`—used by renderers that
   color items by kind, such as `file-packing` for a weighted hierarchy—using

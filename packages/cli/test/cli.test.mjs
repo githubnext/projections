@@ -48,7 +48,11 @@ test('real CLI collects both sample languages, compares history, exports immutab
       .changes.length,
     0,
   )
-  assert.match((await cli(root, ['compare', '--before-extraction', output, '--after-extraction', output])).stdout, /No changes\./u)
+  // A comparison without changes names what the projection tracks: its title, as it declares no noun.
+  assert.match(
+    (await cli(root, ['compare', '--before-extraction', output, '--after-extraction', output])).stdout,
+    /^No changes tracked by “[^”]+”\. Both revisions present the same items\.$/mu,
+  )
   const bytes = await readFile(output)
   const saved = JSON.parse(bytes)
   assert.equal(saved.provenance.revision.commit, after)
@@ -270,7 +274,7 @@ test('batch CLI preserves successful items, explicit unknown IDs and saved worki
       ['missing', 'error'],
     ],
   )
-  assert.match((await cli(root, ['bookmark', 'run', '--trust'])).stdout, /== working ==[\s\S]*No changes\./u)
+  assert.match((await cli(root, ['bookmark', 'run', '--trust'])).stdout, /== working ==[\s\S]*No changes tracked by “[^”]+”\./u)
   assert.equal(JSON.parse((await cli(root, ['compare', `${before}..${before}`, '--all', '--trust', '--json'])).stdout).results.length, 2)
 })
 

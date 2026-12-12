@@ -1,4 +1,4 @@
-import {generatedForm, rowDetails} from '@githubnext/projections-host'
+import {generatedForm, isScopeChange, rowDetails} from '@githubnext/projections-host'
 import type {InspectorHandle} from '../control.js'
 
 /** What the page presents, for the agent (`PageView` in the VS Code current view model). */
@@ -23,8 +23,8 @@ export function pageView(handle: InspectorHandle) {
             ...(figure.description ? {description: figure.description} : {}),
           })),
           ...(view.comparing ? {mode: view.mode, modes: [...view.availableModes]} : {}),
-          // A comparison without changes says what it tracks, as the page does (`noChangesWords`).
-          ...(view.comparing && view.scopeCounts.changes === 0 ? {noChanges: view.noChanges.sentence} : {}),
+          // A comparison without any change, of any kind, says what it tracks, as the page does (`noChangesWords`).
+          ...(view.comparing && !view.rows.some(isScopeChange) ? {noChanges: view.noChanges.sentence} : {}),
           showAs: view.renderer ? 'renderer' : 'table',
           changesOnly: view.changesOnly,
           ...(view.variation ? {variation: view.variation} : {}),

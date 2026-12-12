@@ -25,8 +25,12 @@ export function parseKinds(value: unknown): Record<string, RendererKind> | undef
 export function parseNoun(value: unknown): {singular: string; plural: string} | undefined {
   if (!record(value)) return undefined
   const {singular, plural} = value
-  return label(singular, rendererLimits.summaryNoun) && label(plural, rendererLimits.summaryNoun) ? {singular, plural} : undefined
+  return nounWords(singular) && nounWords(plural) ? {singular, plural} : undefined
 }
+
+/** One of a noun's words as the definition schema and the CLI accept it: text that isn't blank, at most `summaryNoun` characters (code points, not UTF-16 units). */
+const nounWords = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0 && [...value].length <= rendererLimits.summaryNoun
 
 /** A valid `RendererFocus`, or undefined when the init has none. */
 export function focus(value: unknown): boolean {

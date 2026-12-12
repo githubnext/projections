@@ -236,7 +236,15 @@ test('parseHostMessage validates structure and envelope', () => {
     ...init.projection,
     noun,
   })
-  for (const malformed of [{singular: 'workflow'}, {singular: ' ', plural: 'workflows'}, 'workflow']) {
+  // Its limit is in characters, as the definition schema's: 64 astral characters are 128 UTF-16 units.
+  const astral = {singular: '𝒲'.repeat(64), plural: '𝒲'.repeat(64)}
+  assert.deepEqual(parseHostMessage(envelope({...init, projection: {...init.projection, noun: astral}}), channel).projection.noun, astral)
+  for (const malformed of [
+    {singular: 'workflow'},
+    {singular: ' ', plural: 'workflows'},
+    'workflow',
+    {singular: 'w'.repeat(65), plural: 'w'},
+  ]) {
     assert.deepEqual(
       parseHostMessage(envelope({...init, projection: {...init.projection, noun: malformed}}), channel).projection,
       init.projection,

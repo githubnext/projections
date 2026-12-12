@@ -82,16 +82,20 @@ pub(crate) fn presentation_defaults(value: &Value) -> Result<Value> {
     Ok(result)
 }
 
-/// The built-in extractor's default `presentation.noun` (`extractors::noun`), for a definition that names one and
-/// declares no noun of its own: what a comparison without changes says it tracks. Presentation stays out of the
-/// definition digest, so the default never changes it.
-pub(crate) fn default_noun(definition: &mut Value) {
+/// The definition a new extraction records in its provenance: `definition`, with its built-in extractor's default
+/// `presentation.noun` (`extractors::noun`) when it names one and declares no noun of its own, so every surface reads
+/// the same declared words from the document. A saved document keeps the definition it recorded: one from before the
+/// defaults reads the same in the CLI and the viewer. Presentation stays out of the definition digest, so the default
+/// never changes it.
+pub fn recorded_definition(definition: &Value) -> Value {
+    let mut recorded = definition.clone();
     let Some((singular, plural)) = definition["extractor"].as_str().and_then(crate::extractors::noun) else {
-        return;
+        return recorded;
     };
-    if definition["presentation"].get("noun").is_none() {
-        definition["presentation"]["noun"] = json!({"singular": singular, "plural": plural});
+    if recorded["presentation"].get("noun").is_none() {
+        recorded["presentation"]["noun"] = json!({"singular": singular, "plural": plural});
     }
+    recorded
 }
 
 /// `presentation.versionAttributes`: the data attributes that hold only versions, which `explore --sweep` reads to set

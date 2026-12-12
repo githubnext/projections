@@ -6,7 +6,7 @@ use serde_json::{Map, Value, json};
 use super::tokens;
 use super::{
     FieldError, default_comparator_options, fields, identifier, object, parse,
-    presentation::{default_noun, presentation_defaults},
+    presentation::presentation_defaults,
     project_glob_fields, text,
     values::{repository_path, reproducibility, safe_positive_integer, strings},
 };
@@ -132,7 +132,6 @@ pub fn validate_definition(value: &Value) -> Result<Value> {
     if let Some(presentation) = value.get("presentation") {
         result["presentation"] = presentation_defaults(presentation)?;
     }
-    default_noun(&mut result);
     Ok(result)
 }
 

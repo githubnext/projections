@@ -404,9 +404,10 @@ fn a_change_that_adds_or_removes_the_subject_or_lacks_it_is_not_judged() {
         .collect();
     let tally = super::signal::tally("ci", &cells, None);
     assert_eq!((tally.changed, tally.judged, tally.removed, tally.signal), (0, 5, 1, Signal::Quiet));
-    // Failed on a change and absent on the rest: partly failed, not failed on every change it was swept on.
+    // Failed to compare a change and absent on the rest: partly failed, not failed on every change it was swept on.
+    // (Failing to extract it there instead, it would be blocked: it ran only on nothing.)
     let cells = [
-        json!({"projection": "ci", "status": "failed"}),
+        json!({"projection": "ci", "status": "failed", "extracted": 2}),
         json!({"projection": "ci", "status": "unchanged", "presence": "absent"}),
     ];
     let tally = super::signal::tally("ci", &cells, None);

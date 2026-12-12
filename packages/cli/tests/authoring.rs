@@ -2594,27 +2594,28 @@ fn a_sweep_where_every_extraction_failed_says_so_and_fails() {
 }
 
 /// A projection whose subject a change adds, and whose extractor fails once it is there, ran only on nothing at the
-/// change's parent: that doesn't show it can run here, so every extraction failed and it is blocked, as one that
-/// failed at both revisions is, never ready with the failed signal.
+/// change's parent and on an older change without it: that doesn't show it can run here, so every extraction failed
+/// and it is blocked, as one that failed at both revisions is, never ready with the failed signal.
 #[test]
 #[cfg(unix)]
 fn a_projection_that_fails_wherever_its_subject_exists_is_blocked() {
     let script = r#"root=$(/usr/bin/sed -n 's/.*"root":"\([^"]*\)".*/\1/p')
 if test -f "$root/adapter.ts"; then echo "Cannot find module 'core'" >&2; exit 2; fi
 printf '%s' '{"protocolVersion":0,"schema":"graph/v0","presence":"absent","missingInputs":["adapter.ts"],"entities":[],"relationships":[]}'"#;
-    let repo = scripted_repository(&[("adapter", script)], 0, None);
+    let repo = scripted_repository(&[("adapter", script)], 1, None);
     let root = repo.path();
     fs::write(root.join("adapter.ts"), "export const adapter = 1;\n").unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Add the adapter (#1)"]);
     let output = cli(root, &["explore", "--sweep", "--json", "--trust", "-p", "adapter"]);
     let swept: Value = serde_json::from_slice(&output.stdout).unwrap();
-    let cell = &swept["cells"][0];
-    assert_eq!(
-        (cell["status"].as_str(), cell["extracted"].as_u64()),
-        (Some("failed"), Some(0)),
-        "{cell}"
-    );
+    let cells = swept["cells"].as_array().unwrap();
+    let failed = cells
+        .iter()
+        .find(|cell| cell["status"] == "failed")
+        .unwrap_or_else(|| panic!("{swept}"));
+    assert_eq!(failed["extracted"].as_u64(), Some(0), "{failed}");
+    assert!(cells.iter().any(|cell| cell["presence"] == "absent"), "{swept}");
     let row = &swept["projections"][0];
     assert_eq!(
         (row["status"].as_str(), row["error"].as_str(), row.get("signal")),

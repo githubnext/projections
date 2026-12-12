@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
+import ts from 'typescript'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 
@@ -141,7 +142,17 @@ function findings(file, text) {
 
 /** The relative modules a script loads: static, re-exported, side-effect and dynamic imports alike. */
 function relativeImports(text) {
-  return [...text.matchAll(/(?:\bfrom|\bimport)\s*(?:\(\s*)?['"](\.{1,2}\/[^'"]+)['"]/gu)].map(match => match[1])
+  const source = ts.createSourceFile('action.mjs', text, ts.ScriptTarget.Latest)
+  const imports = []
+  function visit(node) {
+    let specifier
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) specifier = node.moduleSpecifier
+    else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) specifier = node.arguments[0]
+    if (specifier && ts.isStringLiteralLike(specifier) && /^\.{1,2}\//u.test(specifier.text)) imports.push(specifier.text)
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return imports
 }
 
 /** action.yml and the scripts its steps run, with every module they import, relative to the repository root. */
@@ -181,6 +192,21 @@ test('the guard finds the Action and the scripts it runs', () => {
       ].join('\n'),
     ),
     ['./a.mjs', '../b.mjs', './c.mjs', './d.mjs', './e.mjs'],
+  )
+})
+
+test('import discovery ignores examples in comments and strings without losing real imports', () => {
+  assert.deepEqual(
+    relativeImports(
+      [
+        "// Example: import './example-only.mjs'",
+        "/* Example: export {a} from './comment-only.mjs' */",
+        'const example = "import \'./string-only.mjs\'"',
+        "import /* loader note */ './real.mjs'",
+        'await import (`./literal.mjs`)',
+      ].join('\n'),
+    ),
+    ['./real.mjs', './literal.mjs'],
   )
 })
 

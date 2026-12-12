@@ -136,13 +136,14 @@ documents, so they can run anywhere.
 ### Comparators are data, interpreted in a sandbox
 
 A comparator is a pure function: two extractions in, one comparison out. A
-custom comparator is a **comparator file** (`<name>.comparator.yaml`) — YAML
-identity passes, classifications, step operations, and metadata written in CEL,
-layered over the default comparator. Comparator files are data rather than
-arbitrary code: the rules interpreter (`rules.wasm`, a zero-import WebAssembly
-module) runs them with no filesystem, network, clock, or randomness under a
-fixed cost budget. The Rust CLI and servers execute it in an embedded Wasm
-interpreter (wasmi), while browsers run it in a worker — neither needs Node.
+custom comparator is a **comparator file** (`comparator.yaml` or
+`<name>.comparator.yaml`) — YAML identity passes, classifications, step
+operations, and metadata written in CEL, layered over the default comparator.
+Comparator files are data rather than arbitrary code: the rules interpreter
+(`rules.wasm`, a zero-import WebAssembly module) runs them with no filesystem,
+network, clock, or randomness under a fixed cost budget. The Rust CLI and
+servers execute it in an embedded Wasm interpreter (wasmi), while browsers run
+it in a worker — neither needs Node.
 
 **Comparator files only.** Declarative comparator files are the only supported
 custom comparator format. Once they landed, we removed JavaScript and Wasm
@@ -261,12 +262,12 @@ We enforce stricter rules than Azure DevOps:
   exfiltrate data, but it could still be buggy or misleading. Built-in table and
   text views remain available alongside every custom renderer (keeping every
   projection accessible), and the host always labels which renderer is active.
-- **Renderer provenance is policy.** Renderers already in the repo just work; a
-  renderer introduced only on a PR's head requires explicit trust, just like
-  head extractors — a sandbox blocks fetch calls, but not top-level navigation
-  that could leak data in a URL. Without trust, the host falls back to the
-  built-in renderer or table/text views with a notice. Installed packages and
-  org allow-lists remain open.
+- **Renderer provenance is policy.** A custom renderer is repository code, so it
+  requires explicit trust on every revision, just like a custom extractor — a
+  sandbox blocks fetch calls, but not top-level navigation that could leak data
+  in a URL. Without trust, the host falls back to the built-in renderer or
+  table/text views with a notice. Installed packages and org allow-lists remain
+  open.
 
 This design has three practical consequences:
 

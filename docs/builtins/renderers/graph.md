@@ -40,6 +40,7 @@ Built-in extractors that use it by default:
 | Built-in extractor                                                          | Its default `renderer` |
 | --------------------------------------------------------------------------- | ---------------------- |
 | [`workspace-dependencies`](../extractors/workspace-dependencies.md)         | `dependencies`         |
+| [`go-request-flows`](../extractors/go-request-flows.md)                     | `architecture`         |
 | [`cargo-dependencies`](../extractors/cargo-dependencies.md)                 | `dependencies`         |
 | [`swift-package-dependencies`](../extractors/swift-package-dependencies.md) | `dependencies`         |
 | [`xcode-modules`](../extractors/xcode-modules.md)                           | `dependencies`         |
@@ -64,8 +65,10 @@ Each entity renders as a card with its kind in a small header line (`component`
 reads as Component) and its label in monospace underneath. Each relationship
 renders as a directed arrow from source to target. Cards are arranged in layers
 (top to bottom or left to right) so most arrows flow in one direction, and every
-card shares a uniform width sized to its longest text. Text that still overflows
-truncates with an ellipsis, with the full value available in a tooltip.
+card shares a uniform width sized to its longest text, up to the widest card. A
+label longer than that wraps between its words onto up to three lines and the
+card grows to hold them; only a label longer still is cut, keeping its end, with
+the full value in a tooltip.
 
 By default, the graph opens fitted to the viewport unless doing so would push
 the smallest text below 8 px. When that happens, it opens at 8 px on the top row
@@ -131,7 +134,9 @@ project or external service, a window for an executable, a container, a cylinder
 for a database, database server, cache or storage, a radio tower for a broker,
 queue, topic or subscription, and a gear for a parameter or connection string (a
 key for a secret parameter). A card's data can name another through the **Icon**
-control.
+control. A resource an `#if` branch adds says when it applies under its name
+(`when !UsePostgreSQL && UseSqlServer`), unless the **Subtitle** control names
+another field.
 
 Single revisions with up to 60 components render fully expanded; larger graphs
 open at the 8 px text floor on the top row so you can scroll without clicking
@@ -451,8 +456,9 @@ inside the `invoicing` module along with its new dependencies.
 - Layout is automatic—you can't pin cards or assign custom layers, and grouping
   is limited to containment-only `module`s in `architecture` and the boundary
   kinds in `infrastructure`.
-- Outside Diff mode, long labels truncate with an ellipsis; check the tooltip or
-  the host's details panel for the full text.
+- Outside Diff mode, a label longer than three lines on the widest card is cut
+  in its middle, keeping its end; check the tooltip or the host's details panel
+  for the full text.
 - In Diff mode, only `infrastructure` lists attribute-level changes on modified
   cards; other presentations mark the card modified with its label or version
   change, while the host's details panel shows individual fields.
@@ -520,10 +526,11 @@ instead.
 **In VS Code**, select **+ New Projection…** in the Projections view, choose
 **Write a custom extractor, renderer or comparator** › **Custom renderer**, and
 pick the built-in extractor it draws. VS Code scaffolds the definition
-(`.github/projections/<id>.json`) and a TypeScript, Vite, and React renderer
-package built on the renderer kit (`.github/projections/<id>/renderer`), then
-opens both the definition and the projection tab. You can also choose **Ask an
-agent to write it** and describe what you want shown.
+(`.github/projections/<id>/projection.json`) and a TypeScript, Vite, and React
+renderer package built on the renderer kit
+(`.github/projections/<id>/renderer`), then opens both the definition and the
+projection tab. You can also choose **Ask an agent to write it** and describe
+what you want shown.
 
 **With the CLI**:
 

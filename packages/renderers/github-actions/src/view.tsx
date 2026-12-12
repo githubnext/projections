@@ -27,7 +27,8 @@ import {direction} from './direction.js'
 import {useGraph} from './graph.js'
 import {useChooser, useLayouts} from './layouts.js'
 import {comparisonSide} from '@githubnext/projections-renderer-sdk/crossover'
-import {centredAcross} from './constants.js'
+import {centredAcross, openingMargin} from './constants.js'
+import {hiddenNeeds} from './scope.js'
 
 /** What the projection describes, for a revision without it (`AbsentDomain`). */
 export const subjectNoun = 'workflow'
@@ -49,7 +50,9 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   const strength = (row: EntityChange<Entity> | EntityChange<Relationship>) =>
     !comparing || !isChanged(row) ? 0 : props.emphasis(row, row.id)
   const joined = useMemo(() => changedLinkEnds(graph.links, comparing), [graph, comparing])
-  const frame: Frame = {props, side, comparing, strength, joined}
+  const scope = props.scope
+  const hidden = useMemo(() => hiddenNeeds(scope, new Set(model.entities.map(row => row.id)), side), [scope, model, side])
+  const frame: Frame = {props, side, comparing, strength, joined, hiddenNeeds: hidden}
   const canvas = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const sizes = useCardSizes(canvas, graph)
@@ -97,14 +100,14 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
     const changed = focused.filter(box => named?.has(box.id))
     const align = orientation === 'horizontal' ? 'top-left' : 'centre'
     return focused.length
-      ? focusStart({cards: focused, changed}, area, drawnPadding, 12, align, orientation)
-      : contentStart(boxes, area, drawnPadding, 12, align)
+      ? focusStart({cards: focused, changed}, area, drawnPadding, openingMargin, align, orientation)
+      : contentStart(boxes, area, drawnPadding, openingMargin, align)
   }, [ready, drawnPadding, model, focus, side, orientation])
   const {zoom, scale} = useStageZoom(scroller, props.onAction, fit.scale, {floor, start})
   if (drawnScale !== scale) setDrawnScale(scale)
   if (!graph.nodes.length) {
     // A side without the workflow file says the change adds or removes it: it isn't a workflow without jobs.
-    const shown = comparing ? (side === 'diff' ? undefined : side) : undefined
+    const shown = comparing && side !== 'diff' ? side : undefined
     if (side !== 'diff' && sideAbsent(props.presence, shown)) {
       return <AbsentDomain presence={props.presence} side={shown} noun={subjectNoun} />
     }

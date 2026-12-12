@@ -74,6 +74,23 @@ pub(super) fn rebuild_on_save(shared: &Arc<Shared>) {
     });
 }
 
+/// Describes each shown view again when the working tree or `HEAD` changes, so its header and `current_view` name the
+/// revisions and counts as they are now.
+pub(super) fn redescribe_on_change(shared: &Arc<Shared>) {
+    let Some(mut changes) = shared.service.changes() else {
+        return;
+    };
+    let weak = Arc::downgrade(shared);
+    tokio::spawn(async move {
+        while changes.next().await.is_some() {
+            let Some(shared) = weak.upgrade() else { return };
+            for view in shared.views.all() {
+                super::show::redescribe(&shared, &view).await;
+            }
+        }
+    });
+}
+
 /// Stops the server after `idle` with no page and no control call.
 pub(super) fn stop_when_idle(shared: &Arc<Shared>, idle: Duration) {
     let weak = Arc::downgrade(shared);

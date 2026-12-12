@@ -55,10 +55,10 @@ the details.
   while you edit any of that projection's own files (its title remains
   "Definition" since the tab already names the projection). It lists the
   definition file, **Extractor** (its ID or script name, with **Show Extraction
-  Output** inline), **Comparator** (default or file name, with its
-  `.comparator.test.yaml` nested underneath and **Configure…** inline),
-  **Renderer** (revealing a custom bundle or opening docs, with its source entry
-  and `scenarios.json` underneath so you can open the renderer workbench), and
+  Output** inline), **Comparator** (default or file name, with its comparator
+  tests file nested underneath and **Configure…** inline), **Renderer**
+  (revealing a custom bundle or opening docs, with its source entry and
+  `scenarios.json` underneath so you can open the renderer workbench), and
   **Environment** (`environment.json`, if present). Selecting a row never kicks
   you out of VS Code: built-in docs open right in Markdown preview
   ([Built-in documentation](#built-in-documentation)) while keeping this view on
@@ -250,6 +250,7 @@ touches its projection is marked out of date:
 | `extractor:<id>` | Every result of the projection |
 | `comparator:<id>` | Its comparison only |
 | `renderer:<id>` | Nothing: the renderer reloads, which is a view, not a result |
+| `default-branch` (its tip moved) | Nothing: the side bar and tabs ask the CLI to name Branch changes again |
 | A gap in the generations, or changes the backend couldn't classify | Everything |
 
 Any result whose `provenance.execution.fidelity` is `stale` (meaning the tree
@@ -416,11 +417,14 @@ backend picks it up and the tab reloads the renderer.
 ## The choice
 
 Every tab in a repository shares one active choice rather than managing
-independent revision pairs. Each choice resolves to Before → After (or a single
-revision for Current state) via `GET /api/pairs` and git while preserving its
-own identity, so the **Viewing** view and the status bar show the friendly
-choice name rather than raw refs. Both the Viewing view and the status bar's
-quick pick are built from the same item model.
+independent revision pairs. The CLI resolves and names every choice
+(`GET /api/view`, opening on your own work: Branch changes when ahead, else
+Uncommitted changes with edits, else Current state), as it does for the viewer
+and the agent, so every surface names a view the same way; the extension runs no
+`git` or `gh` of its own. Each choice keeps its own identity, so the **Viewing**
+view and the status bar show the friendly choice name rather than raw refs. Both
+the Viewing view and the status bar's quick pick are built from the same item
+model.
 
 <!-- prettier-ignore -->
 | Choice | Compares | Its row in Viewing (and quick pick) | Its detail (row tooltip) |

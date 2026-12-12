@@ -17,6 +17,7 @@ mod document;
 mod entries;
 mod environment;
 mod evidence_files;
+mod executables;
 mod extract;
 mod extractor_output;
 mod files_access;
@@ -59,6 +60,8 @@ pub use partial::{CloneShape, Partial};
 pub use process::{ProcessFailure, which, which_in};
 pub use reasons::{Circumstance, error_line, located_line, process_reason, reported_failure, with_circumstances};
 pub use revision::read_regular;
+/// Removes a directory tree, read-only directories (Go's module cache) included.
+pub(crate) use temporary::remove as remove_tree;
 pub use verify::{RulesSource, UnreadableRules, Verify, canonical_inputs, record, rules_paths, test as test_rules, verify};
 
 use std::{

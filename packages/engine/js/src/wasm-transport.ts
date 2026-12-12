@@ -14,17 +14,20 @@ interface EngineExports extends WebAssembly.Exports {
   engine_call: (pointer: number, length: number) => bigint
 }
 
+/** Whether an instance exports the engine ABI: its memory and the three functions. */
+function isEngineExports(exports: WebAssembly.Exports): exports is EngineExports {
+  return (
+    exports.memory instanceof WebAssembly.Memory &&
+    typeof exports.engine_alloc === 'function' &&
+    typeof exports.engine_free === 'function' &&
+    typeof exports.engine_call === 'function'
+  )
+}
+
 function exportsOf(instance: WebAssembly.Instance): EngineExports {
   const exports = instance.exports
-  if (
-    !(exports.memory instanceof WebAssembly.Memory) ||
-    typeof exports.engine_alloc !== 'function' ||
-    typeof exports.engine_free !== 'function' ||
-    typeof exports.engine_call !== 'function'
-  ) {
-    throw new EngineTransportError('Wasm module does not implement the engine ABI')
-  }
-  return exports as EngineExports
+  if (!isEngineExports(exports)) throw new EngineTransportError('Wasm module does not implement the engine ABI')
+  return exports
 }
 
 export async function createWasmTransport(options: WasmEngineOptions): Promise<(input: Uint8Array) => Uint8Array> {

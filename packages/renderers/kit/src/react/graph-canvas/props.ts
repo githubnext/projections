@@ -22,7 +22,9 @@ export const graphCanvasControls = zoomControls
 
 /**
  * Props of `GraphCanvas`: the renderer's own props, passed through, and how the graph lays out and labels its cards.
- * Everything but the renderer props is optional; the defaults draw every entity as a card of its kind.
+ * Everything but the renderer props is optional; the defaults draw every entity as a card of its kind. The callbacks
+ * may be new functions on every render, written inline: the canvas compares what they return for the model's items,
+ * and lays out again only when that changes.
  */
 export interface GraphCanvasProps extends RendererProps {
   /** The layers' direction: `vertical` (the default) runs top to bottom, `horizontal` left to right. */
@@ -43,13 +45,15 @@ export interface GraphCanvasProps extends RendererProps {
    */
   detail?: ((entity: Entity) => string | undefined) | undefined
   /**
-   * Most lines a card's label takes (default 1). A label longer than the widest card holds on one line wraps after its
-   * dots, slashes and other separators onto up to this many lines (see `cardLabelLines`), the last ending in an
-   * ellipsis if that isn't enough, instead of being cut on one; the card grows a line (`cardTextMetrics.labelLine`) for
-   * each line beyond the first either revision needs, and the graph's shared card width holds only its labels' widest
-   * wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows
-   * them whole. A file card's path stays on one line; a diff card's label wraps whole, however many lines it takes, but
-   * its width likewise holds only the widest line of the block it wraps onto in this many lines.
+   * Most lines a card's label takes (`titleLines`, 3, by default), by the wrap-before-truncating rule. A label longer
+   * than the widest card holds on one line wraps between its words, after its dots, slashes and other separators, onto
+   * up to this many lines (see `cardLabelLines`), and only a label that needs more is cut, keeping its end
+   * (`cutKeepingEnd`); the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either
+   * revision needs, and the layout places it at that height. The graph's shared card width holds only its labels'
+   * widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and
+   * shows them whole. A file card's path stays on one line; a diff card's label wraps whole, however many lines it
+   * takes, but its width likewise holds only the widest line of the block it wraps onto in this many lines. Pass 1
+   * only where a card has no room to grow.
    */
   labelLines?: number | undefined
   /**
@@ -60,6 +64,13 @@ export interface GraphCanvasProps extends RendererProps {
   aliases?: ((id: string) => readonly string[] | undefined) | undefined
   /** Cards whose label is human language rather than an identifier (for example a summary card), drawn in sans. */
   prose?: ((entity: Entity) => boolean) | undefined
+  /**
+   * Cards drawn compact (see `compactCard`): one quiet line, the card's icon, its label in the text font and its
+   * expander, without a kind line or a status footer. For a card that stands for items with no change of their own,
+   * such as a group of unchanged neighbours (`ScopeView.groups`), which can have no status to show. Asked of the row a
+   * card is drawn from, so a card fading out of a view that no longer has it is drawn as it was in the view it leaves.
+   */
+  compact?: ((row: EntityChange<Entity>) => boolean) | undefined
   /**
    * Presentation-only cards and links that stand for no extracted entity or
    * relationship, such as a summary of collapsed items: drawn and activated
@@ -123,14 +134,13 @@ export interface GraphCanvasProps extends RendererProps {
    * Short facts drawn as badges in rows under a card's text, such as a data field's values: the card grows a row for
    * each row of badges either revision needs. They crossfade with the card's own step when they change; in the diff,
    * badges a modified card gained or lost are marked added or removed. A badge is code, in monospace (`network`), or
-   * `{text, prose: true}` for human words, in sans (`property tests`). Pass a stable function: a new one lays out again.
+   * `{text, prose: true}` for human words, in sans (`property tests`).
    */
   badges?: ((entity: Entity) => readonly CardBadge[] | undefined) | undefined
   /**
    * A few words under a card's label, such as what the entity is for: human text in sans, wrapped to the card on at
    * most `subtitleMetrics.lines` lines and ending in an ellipsis when longer (the tooltip has it whole). The card grows
-   * a line for each line either revision needs; a changed one crossfades with the card's own step. Pass a stable
-   * function: a new one lays out again.
+   * a line for each line either revision needs; a changed one crossfades with the card's own step.
    */
   subtitle?: ((entity: Entity) => string | undefined) | undefined
   /**
@@ -139,7 +149,7 @@ export interface GraphCanvasProps extends RendererProps {
    * draws the host's icon for it, or a Lucide name such as `terminal`), drawn 14 units square in the muted text color,
    * always beside the kind line's word. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line
    * keeps room for the icon wherever either revision has one. A changed icon crossfades with the card's own step;
-   * the diff shows the After revision's. Pass a stable function: a new one lays out again.
+   * the diff shows the After revision's.
    */
   icon?: ((entity: Entity) => string | undefined) | undefined
   /** A card's accent: a band in its paint along the card's leading edge, its meaning in the card's accessible name. */

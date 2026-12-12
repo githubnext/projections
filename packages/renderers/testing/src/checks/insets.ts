@@ -1,4 +1,4 @@
-// The check that text of several lines in a change region keeps room from its edge (probe call `insets`).
+// The check that text of several lines in a change region, or a row or band, keeps room from its edges (probe call `insets`).
 import type {FlushText} from '../types.js'
 import {limit, primaryMode, type Checks} from './support.js'
 
@@ -12,7 +12,7 @@ export const insetChecks: Pick<Checks, 'region-insets'> = {
       await driver.measure('settle')
       for (const {element, side, gap} of await driver.measure<FlushText[]>('insets')) {
         const at = width === undefined ? where : `${where} at ${width}px`
-        const line = `${at}, ${element}'s lines of text are drawn ${gap}px from its ${side} edge: pad a region that holds several lines (the kit's \`RelationshipItem\` does)`
+        const line = `${at}, ${element}'s lines of text are drawn ${gap}px from its ${side} edge: pad a region or row that holds several lines, or set its text as a label (the kit's \`pk-label\` and \`RelationshipItem\` do)`
         const key = `${side} ${element.replaceAll(/\[data-entity-id="[^"]*"\]/gu, '')}`
         const seen = found.get(key)
         if (seen) seen.count += 1

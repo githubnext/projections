@@ -19,6 +19,7 @@ import {
   subjectIconPlacements,
   changedValues,
   labelLines,
+  textCuts,
   hiddenLines,
   clickBackground,
   clickEntity,
@@ -54,6 +55,7 @@ import {
   revealTarget,
   scrollToEnd,
   revealed,
+  headerCounts,
   stageSurface,
   styleSystem,
   visibleEntities,
@@ -93,6 +95,7 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   revealTarget: () => revealTarget(),
   scrollToEnd: () => scrollToEnd(),
   revealed: args => revealed(String(args)),
+  headerCounts: () => headerCounts(),
   viewport: () => ({width: innerWidth, height: innerHeight}),
   accents: () => nestedAccents(),
   dashes: () => unremovedDashes(),
@@ -111,6 +114,7 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   subjectIcons: () => subjectIconPlacements(),
   changedValues: args => changedValues(Array.isArray(args) ? args.filter((id): id is string => typeof id === 'string') : []),
   labelLines: () => labelLines(),
+  textCuts: () => textCuts(),
 }
 
 declare global {

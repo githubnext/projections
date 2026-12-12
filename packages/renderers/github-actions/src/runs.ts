@@ -1,12 +1,15 @@
 // What a matrix's runs share and what tells them apart: the pieces its grid is built from.
+import {compareIds} from '@githubnext/projections-renderer-kit'
 import {asText, type JobData, type Mark, type MatrixData, type Run} from './model.js'
 
 /**
  * A value a run reads, as text, which is its identity in the grid: a run without the key reads `—`, and a string that
  * starts like an object is quoted, so it never reads as one.
  */
-export const valueText = (value: unknown) =>
-  value === undefined ? '—' : typeof value === 'string' && value.startsWith('{') ? JSON.stringify(value) : asText(value)
+export function valueText(value: unknown): string {
+  if (value === undefined) return '—'
+  return typeof value === 'string' && value.startsWith('{') ? JSON.stringify(value) : asText(value)
+}
 
 /** The matrix key a job's whole `runs-on` is (`${{ matrix.os }}`), if any. */
 export function runnerKey(job: JobData | undefined): string | undefined {
@@ -62,7 +65,7 @@ export function constants(runs: readonly Run[]): {key: string; text: string}[] {
     .map(key => ({key, text: valueText(first.values[key])}))
 }
 
-const byKey = ([a]: [string, unknown], [b]: [string, unknown]) => (a < b ? -1 : a > b ? 1 : 0)
+const byKey = ([a]: [string, unknown], [b]: [string, unknown]) => compareIds(a, b)
 
 /** What a run is beyond its place in the grid: its name, runner and other values. */
 export const signature = (run: Run, axes: readonly string[]) =>
@@ -74,12 +77,18 @@ export const signature = (run: Run, axes: readonly string[]) =>
       .toSorted(byKey),
   ])
 
+/** Whether a run in both revisions reads differently in them (`signature`); one in only one revision hasn't changed. */
+export const runChanged = (was: Run | undefined, is: Run | undefined, axes: readonly string[]): boolean =>
+  was !== undefined && is !== undefined && signature(was, axes) !== signature(is, axes)
+
 /** A run outside the grid, by every value it has. */
 export const allValues = (run: Run) => JSON.stringify(Object.entries(run.values).toSorted(byKey))
 
 /** A grid's change from the values that place it: removed if one left, added if one arrived. */
-export const combine = (marks: readonly Mark[]): Mark =>
-  marks.includes('removed') ? 'removed' : marks.includes('added') ? 'added' : 'unchanged'
+export function combine(marks: readonly Mark[]): Mark {
+  if (marks.includes('removed')) return 'removed'
+  return marks.includes('added') ? 'added' : 'unchanged'
+}
 
 /** Runs by key, a key that repeats taking `#2`, `#3`… */
 export function index(runs: readonly Run[], keyOf: (run: Run) => string): Map<string, Run> {

@@ -1,4 +1,7 @@
 import {layoutEpsilon} from './constants.js'
+import {cutToken, outsideHashes} from './hash.js'
+
+export {isOpaqueHash} from './hash.js'
 
 /**
  * Balanced wrapping for rows of items (pills, chips, tags): as few lines as
@@ -163,8 +166,8 @@ function insideNumber(text: string, index: number): boolean {
  * before a closing `)` or `]`, and never after the `.` inside a number or version such as `3.11`, `insideNumber`); before a capital that starts a word inside a camelCase or PascalCase identifier
  * (`order|Service`, `HTTP|Server`, `Base64|Encoder`, but `IClock` and a code such as `4C8P` whole), and before a
  * `(`, `[` or `<` that opens an argument list, index or generic after a name (`categorize|(transactions)`,
- * `List|<Order>`, `items|[0]`). Nowhere else: a line never breaks inside a word, and a bracket stays with what it
- * holds. The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
+ * `List|<Order>`, `items|[0]`). Nowhere else: a line never breaks inside a word or an opaque hash (`hashRuns`, so
+ * `aAbB…` is one hash, not a camelCase name), and a bracket stays with what it holds. The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
  */
 export function textBreaks(text: string): number[] {
   const breaks: number[] = []
@@ -184,7 +187,8 @@ export function textBreaks(text: string): number[] {
     const camel = startsCamelWord(text, index)
     if (afterSeparator || afterSpace || camel || opens) breaks.push(index)
   }
-  return breaks
+  // An opaque hash breaks nowhere inside (the hash rule).
+  return breaks.filter(outsideHashes(text))
 }
 
 /** `text` split at its break opportunities (`textBreaks`): joined, the segments are `text`. Empty text is no segments. */
@@ -215,16 +219,14 @@ export function wrapText(text: string, limit: number): string[] {
   let start = 0
   // The next break to look at: each line resumes where the last stopped, so every break is visited about once.
   let next = 0
-  while (text.slice(start).trimEnd().length > room) {
-    // The last break whose line, less the spaces it ends in, fits.
-    let cut = -1
-    for (let at = breaks[next]; at !== undefined; at = breaks[next]) {
-      if (at > start && text.slice(start, at).trimEnd().length > room) break
-      if (at > start) cut = at
-      next++
-    }
+  // Where the text ends less the spaces it ends in: what is left of it from `start`, without slicing it each line.
+  const end = text.trimEnd().length
+  while (end - start > room) {
+    const line = lineEnd(text, breaks, start, room, next)
+    const cut = line.cut
+    next = line.next
     if (cut < 0) {
-      lines.push(`${text.slice(start, start + Math.max(1, room - 1))}…`)
+      lines.push(cutToken(text, breaks, start, room))
       return lines
     }
     lines.push(text.slice(start, cut))
@@ -232,6 +234,38 @@ export function wrapText(text: string, limit: number): string[] {
   }
   lines.push(text.slice(start))
   return lines
+}
+
+/**
+ * Where a line from `start` ends: the last break whose line, less the spaces it ends in, fits `room`, and the last
+ * between tokens where one does (the token rule, `betweenTokens`); -1 where none fits. `next` is the first break not yet
+ * looked at, returned past the one chosen, so each line resumes where the last stopped.
+ */
+function lineEnd(text: string, breaks: readonly number[], start: number, room: number, from: number): {cut: number; next: number} {
+  let cut = -1,
+    token = -1,
+    afterToken = from,
+    next = from
+  for (let at = breaks[next]; at !== undefined; at = breaks[next]) {
+    if (at > start && text.slice(start, at).trimEnd().length > room) break
+    if (at > start) cut = at
+    if (at > start && betweenTokens(text, at)) {
+      token = at
+      afterToken = next + 1
+    }
+    next++
+  }
+  return token > 0 ? {cut: token, next: afterToken} : {cut, next}
+}
+
+/**
+ * The token rule: whether a break at `index` falls between tokens (after a space or line break), not inside one (after
+ * a separator, before a camelCase capital or an opening bracket). A line breaks between tokens where one fits, so
+ * `function: WithInfoValidatorFunction` moves its type to the next line whole; it breaks inside a token only where the
+ * token alone is longer than the rest of the line can hold, as `BreakableText` breaks HTML text (`pk-token`).
+ */
+export function betweenTokens(text: string, index: number): boolean {
+  return whitespace.test(text.charAt(index - 1))
 }
 
 /** Whether `wrapText` cut `text` short to make `lines`: joining them no longer gives the text back. */

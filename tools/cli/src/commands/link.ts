@@ -7,6 +7,7 @@ import {canonical, defaultBinDir, firstOnPath, fromInvocation, onPathList} from 
 import {currentHost, findNode, isCheckout, launcherText, linkFileName, readLauncher, type Host} from '../lib/link.ts'
 import type {Finding} from './doctor.ts'
 import {UsageError} from './work/change-set.ts'
+import {launcherMode} from '../constants.ts'
 
 export interface LinkOptions {
   binDir?: string | undefined
@@ -62,7 +63,7 @@ export function linkReport(root: string, options: LinkOptions, host: Host = curr
   if (!options.dryRun && !unchanged) {
     mkdirSync(binDir, {recursive: true})
     writeFileSync(path, text)
-    if (host.platform !== 'win32') chmodSync(path, 0o755)
+    if (host.platform !== 'win32') chmodSync(path, launcherMode)
   }
   const onPath = pathWarnings(binDir, path, host)
   warnings.push(...onPath.warnings)

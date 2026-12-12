@@ -126,8 +126,8 @@ export function openProjectionTool(
     }
     const {chosen, pair} = requested(input, model)
     const pin = input.pin === true
-    if (chosen && !pin) model.choose(chosen)
-    else if (pair && !pin) model.setPair(pair)
+    if (chosen && !pin) await model.choose(chosen)
+    else if (pair && !pin) await model.setPair(pair)
     await openProjection(folder.uri, id, {preview: false})
     const tab = await openedTab(id, folder)
     if (pair && pin) await tab.pinTo({...(chosen ?? model.identify(pair)), pair})

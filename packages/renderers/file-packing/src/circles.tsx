@@ -3,7 +3,7 @@ import {classifyChange, isDrawn, otherToken, statusParts} from '@githubnext/proj
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Circle} from './transition.js'
 import {useSelectControl} from '@githubnext/projections-renderer-kit/react'
-import {flagLimit, ringClearance} from './constants.js'
+import {flagLimit, ringClearance, flagDotMetrics, removedGhostFade, statusPartGap} from './constants.js'
 
 /** A change's status as one centred line (`+ Added`), for a circle's reserved status band. */
 function StatusLine({row, emphasis, y}: {row: Circle['row']; emphasis: number; y: number}) {
@@ -19,7 +19,12 @@ function StatusLine({row, emphasis, y}: {row: Circle['row']; emphasis: number; y
       aria-hidden="true"
     >
       {parts.map((part, index) => (
-        <tspan key={part.status} className={`pk-status-part ${part.status}`} data-change-status={part.status} dx={index ? 8 : 0}>
+        <tspan
+          key={part.status}
+          className={`pk-status-part ${part.status}`}
+          data-change-status={part.status}
+          dx={index ? statusPartGap : 0}
+        >
           {`${part.glyph} ${part.label}`}
         </tspan>
       ))}
@@ -61,14 +66,15 @@ export interface DrawnFlag {
  * accessible name lists every flag); none on tiny circles.
  */
 export function flagDots(r: number, count: number): {x: number; y: number; r: number}[] {
-  if (!count || r < 6) return []
-  const dot = Math.max(1.5, Math.min(5, r * 0.16))
-  const step = dot * 2.5
+  const {leastRadius, least, most, share, spacing, reach: reachShare, lift} = flagDotMetrics
+  if (!count || r < leastRadius) return []
+  const dot = Math.max(least, Math.min(most, r * share))
+  const step = dot * spacing
   const reach = r - ringClearance - dot
   let shown = Math.min(count, flagLimit)
-  while (shown > 1 && ((shown - 1) / 2) * step > reach * 0.85) shown--
+  while (shown > 1 && ((shown - 1) / 2) * step > reach * reachShare) shown--
   const half = ((shown - 1) / 2) * step
-  const y = Math.min(r - dot * 1.9, Math.sqrt(reach * reach - half * half))
+  const y = Math.min(r - dot * lift, Math.sqrt(reach * reach - half * half))
   return Array.from({length: shown}, (_, index) => ({x: (index - (shown - 1) / 2) * step, y, r: dot}))
 }
 
@@ -169,7 +175,7 @@ export const Circles = memo(
                   ? undefined
                   : {
                       fill: paint ?? `var(--projections-${otherToken})`,
-                      fillOpacity: removedGhost ? 1 - 0.6 * Math.min(1, emphasis) : undefined,
+                      fillOpacity: removedGhost ? 1 - removedGhostFade * Math.min(1, emphasis) : undefined,
                     }
               }
             />

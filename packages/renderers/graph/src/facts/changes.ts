@@ -3,6 +3,7 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {fieldLine, fieldLines, formatValue, leafChanges, type FieldLine} from '@githubnext/projections-renderer-kit'
 import {compactNumbers} from './numbers.js'
+import {compactFrom} from '../constants.js'
 
 const isRecord = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -27,14 +28,20 @@ export function fieldWords(field: string): string {
  * objects are too bulky for a card: the first two are named (`capability modules changed`), any more counted in one
  * line after them (`2 more fields changed`), and the host's details show them. A list of strings, numbers or booleans
  * shows the members it gained and lost; another list that changed in one or two places shows each place by its path
- * (`payload[5].type: string → number`).
+ * (`payload[5].type: string → number`). The fields in `leading` come first, so the card's line limit never hides them.
  */
-export function cardChanges(row: EntityChange<Entity>, shown: readonly string[] = [], locale?: string): FieldLine[] {
-  const lines = fieldLines(row, {exclude: shown})
+export function cardChanges(
+  row: EntityChange<Entity>,
+  shown: readonly string[] = [],
+  locale?: string,
+  leading: readonly string[] = [],
+): FieldLine[] {
+  const all = fieldLines(row, {exclude: shown})
+  const lines = [...all.filter(line => leading.includes(line.key)), ...all.filter(line => !leading.includes(line.key))]
   const bulky = (line: FieldLine) => [row.before, row.after].some(side => isRecord(side?.data?.[line.key]))
   // A number of a thousand or more reads compactly, as precisely as it takes to tell its two values apart.
   const large = (text: string | undefined): text is string =>
-    text !== undefined && /^-?\d+(?:\.\d+)?$/u.test(text) && Math.abs(Number(text)) >= 1000
+    text !== undefined && /^-?\d+(?:\.\d+)?$/u.test(text) && Math.abs(Number(text)) >= compactFrom
   const numbers = (line: FieldLine) => {
     const compact = compactNumbers([line.before, line.after].filter(large).map(Number), locale)
     const number = (text: string | undefined) => (large(text) ? compact(Number(text)) : text)

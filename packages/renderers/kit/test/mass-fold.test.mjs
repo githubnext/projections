@@ -10,7 +10,8 @@ import {
   foldMassChanges,
   foldMassSteps,
   graphCardsWidth,
-  kindNoun,
+  declaredKindNoun,
+  massFoldLabel,
   massFoldMinimum,
   scheduleSteps,
   totalDrawn,
@@ -68,7 +69,8 @@ test('a dozen or more sibling items removed together fold into one card in their
   assert.equal(card.status, 'removed')
   assert.equal(card.after, undefined)
   assert.equal(card.before.kind, 'table')
-  assert.equal(card.before.label, '14 tables removed')
+  // No noun is declared for `table`: the kind as written, never a plural the kit derives.
+  assert.equal(card.before.label, 'table (14) removed')
   // The tables and their columns are gone from the model; the schemas and `users` stay.
   assert.deepEqual(folded.entities.map(row => row.id).toSorted(), ['app', 'legacy', 'users', fold].toSorted())
   assert.equal(hidden.get('legacy.t03.id'), fold)
@@ -117,7 +119,7 @@ test('an open fold draws its items, and its card stays as the way to fold them a
   const {model: folded, folds, folded: hidden} = foldMassChanges(model, {open: new Set([fold])})
   assert.equal(folds.get(fold).open, true)
   assert.equal(hidden.size, 0)
-  assert.equal(folded.entities.find(row => row.id === fold).before.label, 'Hide 14 removed tables')
+  assert.equal(folded.entities.find(row => row.id === fold).before.label, 'Hide removed table (14)')
   assert.ok(folded.entities.some(row => row.id === 'legacy.t03'))
   assert.ok(folded.relationships.some(row => row.id === 'legacy.t03->users'))
 })
@@ -133,16 +135,21 @@ test("fewer than a dozen don't fold, nor does a single revision; additions fold 
   const added = folded.entities.find(row => row.id === 'pk-mass:added:table:legacy')
   assert.equal(folds.size, 1)
   assert.equal(added.status, 'added')
-  assert.equal(added.after.label, '14 tables added')
+  assert.equal(added.after.label, 'table (14) added')
 })
 
-test("a fold counts in the definition's noun, else the renderer's, else the host's", () => {
-  const {model: folded} = foldMassChanges(model, {
-    noun: kind => kindNoun(kind, {table: {noun: {singular: 'relation', plural: 'relations'}}}),
-  })
+test("a fold counts in the definition's noun, else the renderer's, else the kind as written", () => {
+  const relations = kind => declaredKindNoun(kind, {table: {noun: {singular: 'relation', plural: 'relations'}}})
+  const {model: folded} = foldMassChanges(model, {noun: relations})
   assert.equal(folded.entities.find(row => row.id === fold).before.label, '14 relations removed')
-  assert.deepEqual(kindNoun('table', undefined, {table: {singular: 'model', plural: 'models'}}), {singular: 'model', plural: 'models'})
-  assert.deepEqual(kindNoun('table'), {singular: 'table', plural: 'tables'})
+  const opened = foldMassChanges(model, {noun: relations, open: new Set([fold])}).model
+  assert.equal(opened.entities.find(row => row.id === fold).before.label, 'Hide 14 removed relations')
+  assert.deepEqual(declaredKindNoun('table', undefined, {table: {singular: 'model', plural: 'models'}}), {
+    singular: 'model',
+    plural: 'models',
+  })
+  assert.equal(declaredKindNoun('table'), undefined)
+  assert.equal(massFoldLabel(1, 'added', 'table', undefined), 'table (1) added')
 })
 
 // A graph: 14 removed packages, each depended on by a different app, and 14 removed reports one service ran.
@@ -172,7 +179,7 @@ test("items with no container fold only when they share their neighbours, so sca
   // Items of one namespace, such as a schema's tables, fold whatever they reach.
   assert.deepEqual(
     [...foldMassChanges(removedAll(scattered, graph(apps, [])), {byNeighbours: false}).folds.values()].map(each => each.label),
-    ['14 packages removed'],
+    ['package (14) removed'],
   )
   // The same packages, all used by one app, fold.
   const shared = graph(
@@ -182,7 +189,7 @@ test("items with no container fold only when they share their neighbours, so sca
   const {folds} = foldMassChanges(removedAll(shared, graph(apps, [])))
   assert.deepEqual(
     [...folds.values()].map(each => each.label),
-    ['14 packages removed'],
+    ['package (14) removed'],
   )
 })
 
@@ -242,11 +249,16 @@ const changed = (from, to) => {
 
 test('two folds of one status and kind in different neighbourhoods have IDs of their own', () => {
   const cases = [
-    ['each parent gains a dozen', family({a: 0, b: 0}), family({a: 12, b: 12}), ['12 items added', '12 items added']],
-    ['both parents arrive with a dozen', family({}), family({a: 12, b: 12}), ['12 items added', '12 items added']],
-    ['one gains a dozen and another arrives with a dozen', family({a: 0}), family({a: 12, b: 12}), ['12 items added', '12 items added']],
-    ['each parent loses a dozen', family({a: 12, b: 12}), family({a: 0, b: 0}), ['12 items removed', '12 items removed']],
-    ['one gains a dozen and another arrives with 11', family({a: 0}), family({a: 12, b: 11}), ['12 items added']],
+    ['each parent gains a dozen', family({a: 0, b: 0}), family({a: 12, b: 12}), ['item (12) added', 'item (12) added']],
+    ['both parents arrive with a dozen', family({}), family({a: 12, b: 12}), ['item (12) added', 'item (12) added']],
+    [
+      'one gains a dozen and another arrives with a dozen',
+      family({a: 0}),
+      family({a: 12, b: 12}),
+      ['item (12) added', 'item (12) added'],
+    ],
+    ['each parent loses a dozen', family({a: 12, b: 12}), family({a: 0, b: 0}), ['item (12) removed', 'item (12) removed']],
+    ['one gains a dozen and another arrives with 11', family({a: 0}), family({a: 12, b: 11}), ['item (12) added']],
   ]
   for (const [name, from, to, labels] of cases) {
     const {model: folded, folds} = foldMassChanges(changed(from, to))

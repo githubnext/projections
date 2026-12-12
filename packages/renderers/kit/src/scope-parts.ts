@@ -1,6 +1,8 @@
 // The parts a scoped model keeps of each shown entity: what contains what, and the folds that stand for the parts the
 // scope leaves out.
-import {humanizeKind, isContainment} from '@githubnext/projections-renderer-sdk/presentation'
+import {isContainment} from '@githubnext/projections-renderer-sdk/presentation'
+import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
+import {kindCountText} from './counts.js'
 import type {Entity, Extraction} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from './model.js'
 
@@ -52,24 +54,43 @@ export type DrawnKind = (entity: Entity) => string
 /** An entity's kind as extracted, for a renderer that draws every kind as it is (`DrawnKind`). */
 export const extractedKind: DrawnKind = entity => entity.kind
 
+/** A kind's declared words (`declaredKindNoun`, `KindNouns`), or `undefined` where none are declared. */
+export type KindNounOf = (kind: string) => SummaryNoun | undefined
+
+/** No kind's words declared: every kind counted as written (`kindCountText`). */
+export const undeclaredNouns: KindNounOf = () => undefined
+
 /**
  * A fold's label: `7 unchanged columns` for parts of one kind, else `Unchanged: 6 columns, 1 primary key and 2 indexes`,
- * the most numerous kind first, each part counted under the kind the renderer draws it as (`kindOf`).
+ * the most numerous kind first, each part counted under the kind the renderer draws it as (`kindOf`) in its declared
+ * words (`noun`). A kind without them is counted as written (`kindCountText`): `service (3) unchanged`, or in a list,
+ * `Unchanged: 6 columns and index (2)`. `open`, the label of a fold that shows its parts: `Hide 7 unchanged columns`,
+ * `Hide unchanged service (3)`, `Hide 6 columns and index (2)`.
  */
-export function foldLabel(rows: readonly {before?: Entity; after?: Entity}[], kindOf: DrawnKind = extractedKind): string {
+export function foldLabel(
+  rows: readonly {before?: Entity; after?: Entity}[],
+  kindOf: DrawnKind = extractedKind,
+  noun: KindNounOf = undeclaredNouns,
+  open = false,
+): string {
   const counts = new Map<string, number>()
   for (const row of rows) {
     const kind = kindOf((row.after ?? row.before)!)
     counts.set(kind, (counts.get(kind) ?? 0) + 1)
   }
-  const words = [...counts]
-    .toSorted((a, b) => b[1] - a[1])
-    .map(([kind, count]) => {
-      const noun = humanizeKind(kind)
-      return `${count.toLocaleString('en-US')} ${count === 1 ? noun.singular : noun.plural}`
-    })
-  if (words.length === 1) return words[0]!.replace(/^(\S+) /u, '$1 unchanged ')
-  return `Unchanged: ${words.slice(0, -1).join(', ')} and ${words.at(-1)!}`
+  const sorted = [...counts].toSorted((a, b) => b[1] - a[1])
+  const hide = open ? 'Hide ' : ''
+  const [only, ...others] = sorted
+  if (only && !others.length) {
+    const [kind, count] = only
+    const words = noun(kind)
+    if (words) return `${hide}${count.toLocaleString('en-US')} unchanged ${count === 1 ? words.singular : words.plural}`
+    const counted = kindCountText(count, kind, undefined, 'en-US')
+    return open ? `Hide unchanged ${counted}` : `${counted} unchanged`
+  }
+  const texts = sorted.map(([kind, count]) => kindCountText(count, kind, noun(kind), 'en-US'))
+  const list = `${texts.slice(0, -1).join(', ')} and ${texts.at(-1)!}`
+  return open ? `Hide ${list}` : `Unchanged: ${list}`
 }
 
 /** A scoped model's folds: each fold's parts, and the rows and `contains` links that add the folds to the model. */
@@ -89,6 +110,7 @@ export function foldParts<X extends Extraction>(
   entities: Set<string>,
   contained: Map<string, Set<string>>,
   open: ReadonlySet<string>,
+  noun: KindNounOf = undeclaredNouns,
 ): FoldedParts<X> {
   const folds = new Map<string, string[]>()
   const foldRows: ComparisonModel<X>['entities'] = []
@@ -103,12 +125,11 @@ export function foldParts<X extends Extraction>(
     const kind = [...kinds].toSorted((a, b) => b[1] - a[1])[0]![0]
     const id = `${foldPrefix}${row.id}`
     folds.set(id, hidden)
-    const label = foldLabel(hiddenRows)
     const opened = open.has(id)
     const entity = {
       id,
       kind,
-      label: opened ? `Hide ${label.replace(/^Unchanged: /u, '')}` : label,
+      label: foldLabel(hiddenRows, extractedKind, noun, opened),
       data: opened ? {open: true} : {},
     } as X['entities'][number]
     foldRows.push({

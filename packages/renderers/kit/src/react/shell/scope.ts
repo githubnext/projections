@@ -7,6 +7,7 @@ import type {ComparisonModel} from '../../model.js'
 import {changesScope, isFold, scopedModel, type ChangesScope, type ScopeView} from '../../scope.js'
 import {drawnBeyondScope, subsetContext} from '../../scope-context.js'
 import type {NeighbourGroup} from '../../scope-neighbourhood.js'
+import {undeclaredNouns, type KindNounOf} from '../../scope-parts.js'
 import type {DocumentModel} from './document.js'
 import type {MountOptions} from './props.js'
 
@@ -24,6 +25,7 @@ export function useScopeView(
   document: DocumentModel | undefined,
   options: MountOptions['scope'],
   renderer = '',
+  noun: KindNounOf = undeclaredNouns,
 ): {scope: ScopeView | undefined; document: DocumentModel | undefined} {
   const subset = options?.layout === 'subset' ? options : undefined
   const subsetLayout = subset !== undefined
@@ -49,10 +51,10 @@ export function useScopeView(
     const items = [...openedIds].filter(id => !isFold(id))
     const shown = items.length ? new Set([...hostScope.shown, ...items]) : hostScope.shown
     const folds = new Set([...openedIds].filter(isFold))
-    const narrowed = parts ? scopedModel(resolved, shown, parts, folds, hostScope.groups) : undefined
+    const narrowed = parts ? scopedModel(resolved, shown, parts, folds, hostScope.groups, noun) : undefined
     const open = [...folds].flatMap(id => narrowed?.folds.get(id) ?? [])
     return {shown: open.length ? new Set([...shown, ...open]) : shown, narrowed}
-  }, [hostScope, resolved, openedIds, parts])
+  }, [hostScope, resolved, openedIds, parts, noun])
   const change = useCallback(
     (ids: Iterable<string>, add: boolean) =>
       setOpened(previous => {

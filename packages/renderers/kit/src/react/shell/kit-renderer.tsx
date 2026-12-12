@@ -9,7 +9,7 @@ import {LegendContext} from '../legend-context.js'
 import {DrawnContext, useDrawnReport} from '../drawn-report.js'
 import {KindNouns, TouchedRows} from '../kind-nouns.js'
 import {isChanged} from '../../emphasis.js'
-import {kindNoun} from '../../summary.js'
+import {declaredKindNoun} from '../../summary.js'
 import {useDocumentModel, useTimeline} from './document.js'
 import {
   ContentAspect,
@@ -123,9 +123,10 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     controls,
   })
   const pane = renderer.environment ? renderer.environment.pane : init?.pane
-  // A kind's words for the renderer's own text (a fold's `48 tables removed`), as the summary bar words its count.
+  // A kind's declared words for the renderer's own text (a fold's `48 tables removed`), as the summary bar words its
+  // count; none where neither the definition nor the renderer declares them (`kindCountText`).
   const definitionKinds = init?.projection.kinds
-  const nouns = useCallback((kind: string) => kindNoun(kind, definitionKinds, documentNouns), [definitionKinds, documentNouns])
+  const nouns = useCallback((kind: string) => declaredKindNoun(kind, definitionKinds, documentNouns), [definitionKinds, documentNouns])
   // The entity rows each changed relationship starts or ends at, so a card grid keeps their cards out of its bands.
   const touched = useMemo(() => {
     const rows = new Set<string>()
@@ -164,7 +165,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   const stageCover = useStageCoverOf(tokens?.['stage-cover'])
   const automatic = (options.steps ?? 'schedule') === 'schedule'
   const filter = useHostFilter(renderer.filter)
-  const {scope, document} = useScopeView(resolved, filter, model, options.scope, init?.projection.renderer)
+  const {scope, document} = useScopeView(resolved, filter, model, options.scope, init?.projection.renderer, nouns)
   const reportKept = useScopeContextReport(client, resolved, options.scope, init?.projection.renderer)
   const {comparing, diff, position, schedule, highlighting, emphasis, sign} = useTimeline(
     init,

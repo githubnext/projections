@@ -1033,14 +1033,25 @@ test('a summary card counting no change is compact and says so in words; a chang
   assert.equal(isCompactSummary({id: 'package:react', status: 'unchanged'}), false, 'only summary cards are compact')
 })
 
+/** The frame's declared words, as the dependency renderer declares them for a document (`dependencyNouns`). */
+const declared = model => kind => {
+  const noun = dependencyNouns(model)[kind]
+  return typeof noun === 'object' ? noun : undefined
+}
+
 test('an npm neighbour group counts its members as the graph names them, packages, not external packages', () => {
   for (const count of [1, 3]) {
     const members = Array.from({length: count}, (_, index) => ({
       after: {kind: 'external-package', id: `package:p${index}`, label: `p${index}`},
     }))
-    // The graph names each member by the kind it draws it as (`displayKind`), with the kit's `foldLabel`.
-    assert.equal(foldLabel(members, displayKind), `${count} unchanged ${count === 1 ? 'package' : 'packages'}`)
-    assert.equal(foldLabel(members), `${count} unchanged external ${count === 1 ? 'package' : 'packages'}`, 'by default, as extracted')
+    // The graph names each member by the kind it draws it as (`displayKind`), in its words (`drawnNouns`), with the
+    // kit's `foldLabel`.
+    const model = {entities: members}
+    const nouns = drawnNouns(model, declared(model))
+    assert.equal(foldLabel(members, displayKind, nouns), `${count} unchanged ${count === 1 ? 'package' : 'packages'}`)
+    // With no words declared, the kind as written: never a plural derived from it.
+    assert.equal(foldLabel(members, displayKind), `package (${count}) unchanged`)
+    assert.equal(foldLabel(members), `external-package (${count}) unchanged`, 'by default, as extracted')
   }
 })
 
@@ -1052,7 +1063,11 @@ test('a workspace member whose own version changes groups its unchanged dependen
   const scope = changesScope(all, {query: '', changesOnly: true, ids: null})
   const {ids: context, groups} = subsetContext(all, scope, dependencyContext, 'dependencies', 'omit', true)
   // The kit labels the group with the kinds as extracted; the graph relabels it with its own (`namedGroups`).
-  const scoped = namedGroups(scopedModel(all, new Set([...scope.shown, ...context]), 'omit', new Set(), groups).model, {all, groups})
+  const scoped = namedGroups(
+    scopedModel(all, new Set([...scope.shown, ...context]), 'omit', new Set(), groups).model,
+    {all, groups},
+    drawnNouns(all, declared(all)),
+  )
   const view = dependencyView(scoped, scheduleSteps(scoped), new Set(), 'primary', all)
   const cards = view.model.entities.filter(row => isNeighbourGroup(row.id)).map(row => [row.after.kind, row.after.label])
   // express and zod are packages; @shop/web, a workspace member, is a workspace.
@@ -1088,7 +1103,7 @@ test('the graph counts the kinds it draws in their own words, never in those of 
   const frameOf =
     (model, definition = {}) =>
     kind =>
-      definition[kind] ?? (typeof dependencyNouns(model)[kind] === 'object' ? dependencyNouns(model)[kind] : {singular: kind, plural: kind})
+      definition[kind] ?? (typeof dependencyNouns(model)[kind] === 'object' ? dependencyNouns(model)[kind] : undefined)
   // workspace-dependencies: one member, a `package` the summary bar calls a workspace, and installed `external-package`s.
   const npm = rows([
     {id: 'workspace-root', kind: 'package', label: 'app', data: {workspaceMember: true}},
@@ -1109,6 +1124,6 @@ test('the graph counts the kinds it draws in their own words, never in those of 
   const cargoNouns = drawnNouns(cargo, frameOf(cargo, {package: {singular: 'crate', plural: 'crates'}}))
   assert.deepEqual(cargoNouns('workspace'), {singular: 'workspace', plural: 'workspaces'})
   assert.deepEqual(cargoNouns('package'), {singular: 'package', plural: 'packages'})
-  // A kind drawn as extracted keeps the frame's words.
-  assert.deepEqual(cargoNouns('project'), {singular: 'project', plural: 'project'})
+  // A kind drawn as extracted keeps the frame's words: none, where nothing declares them.
+  assert.equal(cargoNouns('project'), undefined)
 })

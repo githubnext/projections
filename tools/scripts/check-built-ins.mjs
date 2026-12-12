@@ -17,7 +17,7 @@ import {existsSync, readFileSync, readdirSync, statSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {parse} from 'yaml'
-import {decompositionProblems, design, firstPartyScope, registryFile} from './check-built-ins/decomposition.mjs'
+import {decompositionProblems, design, firstPartyScope, npmSdk, registryFile} from './check-built-ins/decomposition.mjs'
 import {scriptImports} from './check-built-ins/sources.mjs'
 
 export * from './check-built-ins/decomposition.mjs'
@@ -154,7 +154,12 @@ if (import.meta.main) {
   const context = {
     sdkExports: sdk.exports ?? {},
     // The workspace entries the SDK bundles and publishes under its own name (renderer SDK, kit, testing, schemas).
-    sdkBundled: sdkSpecifiers(sdkSources),
+    sdkBundled: new Set([
+      ...sdkSpecifiers(sdkSources),
+      ...Object.keys(sdk.exports ?? {})
+        .filter(entry => entry !== './package.json' && !/\.[a-z0-9]+$/u.test(entry))
+        .map(entry => (entry === '.' ? npmSdk : `${npmSdk}/${entry.slice(2)}`)),
+    ]),
   }
   const registry = parse(repo.read(registryFile) ?? '') ?? {}
   const revision = baseRevision(git, process.argv, process.env)

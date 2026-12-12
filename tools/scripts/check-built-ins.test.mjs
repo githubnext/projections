@@ -294,3 +294,42 @@ test('an entry may import only the SDK entries the SDK publishes, and a Go confo
     ),
   )
 })
+
+test('review regressions, round two: references after a colon, literals in Rust, SDK exports and the own entry', () => {
+  // A case and a map key are references; only a struct literal's key names a field.
+  assert.equal(goRefers('func f(x int) { switch x {\n\tcase Limit:\n\t} }', 'Limit'), true)
+  assert.equal(goRefers('var m = map[int]int{Limit: 1}', 'Limit'), true)
+  assert.equal(goRefers('var o = flows.Options{Name: "x", Limit: 1}', 'Limit'), false)
+  assert.equal(goRefers('var o = []flows.Options{{Limit: 1}}', 'Limit'), false)
+  // A `//` in a string and a `{` in a char are neither a comment nor a brace.
+  const code = rustCode(
+    '#[cfg(test)]\nconst URL: &str = "https://example.test";\nmod detail;\n#[cfg(test)]\nfn t() { let _ = \'{\'; }\nfn after() {}\n',
+  )
+  assert.deepEqual(rustModules(code), ['detail'])
+  assert.match(code, /fn after/u)
+  // An export of the SDK is public API; the built-in's own entry must be declared.
+  const files = {
+    'packages/renderers/graph/src/main.tsx': "import {mount} from '@githubnext/projections-sdk/kit'\nmount()\n",
+    'packages/renderers/graph/test/extend.test.mjs':
+      "import {architecture} from '@githubnext/projections-sdk/kit'\narchitecture.with([])\n",
+    'packages/renderers/graph/README.md': '# Graph\n\n## Extending\n',
+  }
+  const declaration = {
+    library: '@githubnext/projections-sdk/kit',
+    entry: 'packages/renderers/graph/src/main.tsx',
+    composition: 'architecture.with',
+    conformance: 'packages/renderers/graph/test/extend.test.mjs',
+  }
+  const published = {...context, sdkBundled: new Set([...context.sdkBundled, '@githubnext/projections-sdk/kit'])}
+  const checked = entry =>
+    check({
+      builtIns: ['renderers/graph'],
+      registry: {decomposed: {'renderers/graph': {...declaration, entry}}},
+      repo: repository(files),
+      context: published,
+    })
+  assert.deepEqual(checked('packages/renderers/graph/src/main.tsx'), [])
+  assert.deepEqual(checked('packages/renderers/graph/test/extend.test.mjs').slice(0, 1), [
+    'renderers/graph: its entry must include packages/renderers/graph/src/main.ts or packages/renderers/graph/src/main.tsx, the code the catalog or the Inspector runs',
+  ])
+})

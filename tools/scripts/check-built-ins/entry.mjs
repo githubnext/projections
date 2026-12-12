@@ -84,8 +84,15 @@ function scriptEntryProblems(file, source, declaration, sdkBundled) {
 }
 
 /** (b): problems with the built-in's entry, its own code. */
-export function entryProblems(repo, declaration, context) {
+export function entryProblems(repo, declaration, context, name) {
   const problems = []
+  // The built-in's own entry point is always one: the catalog crate's lib.rs, or the renderer's main module.
+  const own = name?.startsWith('extractors/')
+    ? [`packages/${name}/src/lib.rs`]
+    : [`packages/${name}/src/main.ts`, `packages/${name}/src/main.tsx`]
+  if (name && !own.some(file => declaration.entry.includes(file))) {
+    problems.push(`its entry must include ${own.join(' or ')}, the code the catalog or the Inspector runs`)
+  }
   const goLibraries = declaration.library
     .filter(library => libraryKind(repo, library) === 'go')
     .map(library => goImportPath(repo, library))

@@ -60,7 +60,7 @@ export function decompositionProblems(repo, name, declaration, context) {
   }
   return [
     ...normalized.library.flatMap(library => libraryProblems(repo, library, context.sdkExports)),
-    ...entryProblems(repo, normalized, context),
+    ...entryProblems(repo, normalized, context, name),
     ...conformanceProblems(repo, normalized),
     ...readmeProblems(repo, name),
   ].map(problem => `${name}: ${problem}`)

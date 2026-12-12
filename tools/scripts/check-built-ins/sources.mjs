@@ -70,12 +70,65 @@ export function goDeclarations(source) {
   return names
 }
 
+/** The index of the `{` that opens the composite literal `at` is directly inside, or -1. */
+function enclosingBrace(code, at) {
+  let depth = 0
+  for (let index = at - 1; index >= 0; index--) {
+    const character = code[index]
+    if (character === '}' || character === ')' || character === ']') depth++
+    else if (character === '(' || character === '[') {
+      if (depth === 0) return -1
+      depth--
+    } else if (character === '{') {
+      if (depth === 0) return index
+      depth--
+    }
+  }
+  return -1
+}
+
+/** The element type of a slice, array or map type (`[]T`, `[2]T`, `map[K]T`): what follows its closing `]`. */
+function elementType(type) {
+  let depth = 0
+  for (let index = 0; index < type.length; index++) {
+    if (type[index] === '[') depth++
+    else if (type[index] === ']' && --depth === 0) return type.slice(index + 1)
+  }
+  return ''
+}
+
+/** The type of the composite literal opened by the `{` at `brace`, its elided type resolved from the enclosing one. */
+function literalType(code, brace) {
+  const before = code.slice(0, brace).trimEnd()
+  const [type = ''] = /[\w.[\]*]+$/u.exec(before) ?? []
+  if (type) return type
+  if (!before.endsWith('{') && !before.endsWith(',')) return ''
+  const outer = enclosingBrace(code, before.length)
+  return outer < 0 ? '' : elementType(literalType(code, outer)).replace(/^\*/u, '')
+}
+
 /**
- * Whether a Go file's code refers to `name` other than as a selector (`x.name`) or a composite literal's field key
- * (`Options{name: 1}`).
+ * Whether `at` in Go `code` is a struct literal's field key: the name follows `{` or `,` directly inside a composite
+ * literal whose type (its elided type resolved) isn't a map, slice or array (`Options{Limit: 1}`), where a key names
+ * the type's field. A map's key, a `case` and a label are references.
  */
+function fieldKey(code, at) {
+  const before = code.slice(0, at).trimEnd()
+  if (!before.endsWith('{') && !before.endsWith(',')) return false
+  const brace = enclosingBrace(code, at)
+  if (brace < 0) return false
+  const type = literalType(code, brace)
+  return type !== '' && !type.startsWith('map[') && !type.startsWith('[')
+}
+
+/** Whether a Go file's code refers to `name` other than as a selector (`x.name`) or a struct literal's field key. */
 export function goRefers(source, name) {
-  return new RegExp(`(?<![.\\w])${name}(?!\\w|\\s*:(?!=))`, 'u').test(goCode(source))
+  const code = goCode(source)
+  for (const match of code.matchAll(new RegExp(`(?<![.\\w])${name}(?!\\w)`, 'gu'))) {
+    const colon = /^\s*:(?!=)/u.test(code.slice(match.index + name.length))
+    if (!colon || !fieldKey(code, match.index)) return true
+  }
+  return false
 }
 
 /** Whether a Go import path is in the standard library: its first element has no dot. */
@@ -167,7 +220,11 @@ function rustItemEnd(source, start) {
 
 /** A Rust file's code without its test-only items (each `#[cfg(test)]` item: a `use`, a module, a function) or comments. */
 export function rustCode(source) {
-  let code = source.replaceAll(/\/\/[^\n]*|\/\*[\s\S]*?\*\//gu, ' ')
+  // Literals first, left to right with comments, so a `//` in a string or a `{` in a char is neither.
+  let code = source.replaceAll(
+    /\/\/[^\n]*|\/\*[\s\S]*?\*\/|r(#*)"[\s\S]*?"\1|b?"(?:\\[\s\S]|[^"\\])*"|b?'(?:\\(?:x[0-9a-fA-F]{2}|u\{[0-9a-fA-F]+\}|.)|[^'\\\n])'/gu,
+    token => (token.startsWith('/') ? ' ' : '""'),
+  )
   for (let at = code.search(/#\[cfg\(test\)\]/u); at >= 0; at = code.search(/#\[cfg\(test\)\]/u)) {
     let item = at + '#[cfg(test)]'.length
     // Further attributes belong to the same item.

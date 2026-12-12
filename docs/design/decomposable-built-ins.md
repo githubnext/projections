@@ -330,3 +330,48 @@ core instead of each inventing one.
 7. **Small and development-only built-ins.** `code-statistics`,
    `repository-map`, `command-output`, `renderer-scenarios` and `gallery` come
    last because they have little to extend.
+
+### Next API gap: branch conditions and slice arguments
+
+The `go-request-flows` pilot expressed a large Go service's tools, events,
+commands, background loops and systems in passes of a few lines each. One
+convention it couldn't express is hand-written path dispatch: routes that a
+handler serves by testing path segments rather than by registering them.
+
+```go
+func (h *Handler) api(w http.ResponseWriter, r *http.Request) {
+	path := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/"), "/")
+	switch {
+	case len(path) == 2 && path[0] == "projects":
+		h.project(w, r, path[1])
+	case len(path) >= 3 && path[0] == "projects" && path[2] == "items":
+		h.items(w, r, path[1], path[2:])
+	}
+}
+
+func (h *Handler) items(w http.ResponseWriter, r *http.Request, project string, path []string) {
+	if len(path) == 2 && path[1] == "archive" {
+		h.archive(w, r, project) // POST /api/projects/{}/items/archive
+	}
+}
+```
+
+Each branch is a route: `/api/projects/{}` and `/api/projects/{}/items/…`, and
+`items` refines the second with the segments it tests in the slice it was given.
+Expressing this needs two facts the core doesn't have yet:
+
+- **Branch conditions.** For each `if` and `case`, the conjunction of what its
+  condition tests (`len(path) == 2`, `path[0] == "projects"`, a call to a
+  predicate such as `remoteAttemptTool(call.ToolName)`) and what the branch
+  calls. A subject must be able to be an index expression (`path[0]`, whose
+  `Expression` gains an index step), and a test can be a comparison of `len(x)`.
+- **Slice-argument flow.** For each call, which caller expression each argument
+  is (`path[2:]` is the caller's `path` from index 2), so a pass can carry the
+  segments a dispatcher matched into the one it hands the rest of the path to.
+
+With those, the convention is a pass that walks from the handler, joins the
+segments each branch matches to its inherited prefix, and adds a route entry
+point running what the branch calls. A predicate-guarded branch, a case that
+runs only when a predicate lists the tool, uses the same branch facts. That's
+the remaining difference between the pilot's convention pass and the service's
+own extractor for its tools.

@@ -24,6 +24,10 @@ import {tokenize} from '../node_modules/.cache/test/tokenize.js'
 import {fieldIsCode} from '../node_modules/.cache/test/signature-view.js'
 import {ApiView} from '../node_modules/.cache/test/view.js'
 import {declarationSections, rowSection} from '../node_modules/.cache/test/sections.js'
+import {nameFit} from '../node_modules/.cache/test/name-fit.js'
+import {DeclarationName} from '../node_modules/.cache/test/name-view.js'
+import {packageName, packageNames} from '../node_modules/.cache/test/names.js'
+import {sharedRoutePrefix, withoutRoutePrefix} from '../node_modules/.cache/test/routes.js'
 import {Attributes} from '../node_modules/.cache/test/attributes-view.js'
 import {plain} from '../../kit/test/markup.mjs'
 
@@ -354,12 +358,12 @@ test('the diff renders every change with its status footer and signature diff, a
   assert.equal(statusOf(rows.added), 'Added')
   assert.match(
     rows.added,
-    /class="api-signature pk-label added" data-change-hue="added" data-projections-changed-value="" data-projections-identifier=""><span class="api-line-mark pk-label" aria-hidden="true">\+<\/span><span class="pk-breakable">added<span class="pk-wbr"><\/span>\(\): <span class="pk-wbr"><\/span>void<\/span>/u,
+    /class="api-signature pk-label added" data-change-hue="added" data-projections-changed-value="" data-projections-identifier=""><span class="api-line-mark pk-label" aria-hidden="true">\+<\/span><span class="pk-breakable"><span class="pk-token">added<span class="pk-wbr"><\/span>\(\):<\/span> <span class="pk-wbr"><\/span>void<\/span>/u,
   )
   assert.equal(statusOf(rows.legacy), 'Removed')
   assert.match(
     rows.legacy,
-    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-changed-value="" data-projections-identifier=""><span class="api-line-mark pk-label" aria-hidden="true">−<\/span><span class="pk-breakable">legacy<span class="pk-wbr"><\/span>\(\): <span class="pk-wbr"><\/span>void<\/span>/u,
+    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-changed-value="" data-projections-identifier=""><span class="api-line-mark pk-label" aria-hidden="true">−<\/span><span class="pk-breakable"><span class="pk-token">legacy<span class="pk-wbr"><\/span>\(\):<\/span> <span class="pk-wbr"><\/span>void<\/span>/u,
   )
   assert.equal(statusOf(rows.greet), 'Modified')
   assert.match(
@@ -368,16 +372,17 @@ test('the diff renders every change with its status footer and signature diff, a
   )
   assert.match(rows.greet, /Signature changed from “greet\(\): string” to “greet\(name: string\): string”/u)
   // A rewritten signature splits into a removed line above an added one.
-  assert.match(
-    rows.parse,
-    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-changed-value="" data-projections-identifier="">.*>parse<span class="pk-wbr"><\/span>\(text: <span class="pk-wbr"><\/span>string\): <span class="pk-wbr"><\/span>Node<\/span><\/pre><pre class="api-signature pk-label added" data-change-hue="added" data-projections-changed-value="" data-projections-identifier="">.*>tokenize<span class="pk-wbr"><\/span>\(input: <span class="pk-wbr"><\/span>Buffer\): <span class="pk-wbr"><\/span>Token<span class="pk-wbr"><\/span>\[\]<\/span><\/pre>/u,
+  const lines = [...rows.parse.matchAll(/<pre class="api-signature pk-label (removed|added)"[^>]*>(.*?)<\/pre>/gu)]
+  assert.deepEqual(
+    lines.map(([, hue, line]) => `${hue} ${plain(line)}`),
+    ['removed −parse(text: string): Node', 'added +tokenize(input: Buffer): Token[]'],
   )
   assert.ok(!rows.stable.includes('pk-status') && !rows.stable.includes('<del') && !rows.stable.includes('<ins'))
   // The unchanged row still reserves its footer, so every row has the same rhythm.
   assert.ok(rows.stable.endsWith(footer))
   assert.match(
     rows.stable,
-    /<pre class="api-signature pk-label" data-projections-identifier=""><span class="pk-breakable">stable<span class="pk-wbr"><\/span>\(\): <span class="pk-wbr"><\/span>void<\/span><\/pre>/u,
+    /<pre class="api-signature pk-label" data-projections-identifier=""><span class="pk-breakable"><span class="pk-token">stable<span class="pk-wbr"><\/span>\(\):<\/span> <span class="pk-wbr"><\/span>void<\/span><\/pre>/u,
   )
 })
 
@@ -465,7 +470,11 @@ test('a long list is compact: a nested declaration is named by its qualified nam
   // Past them, rows are compact, and a nested name is its qualified name alone.
   const long = render(props(await comparison(schema(30), schema(31)), {diff: true}))
   assert.match(long, /<div class="api-declarations" data-status-column="" data-density="compact">/u)
-  assert.match(rowsOf(long)['Pet field3'], /title="Pet\.field3"[^>]*>Pet\.field3<\/button><\/span><\/div>/u)
+  // Unmeasured (drawn without layout), a compact name wraps, so what tells it apart is never hidden.
+  assert.match(rowsOf(long)['Pet field3'], /class="entity-link api-compact-name"[^>]*title="Pet\.field3"[^>]*><span class="pk-breakable">/u)
+  assert.doesNotMatch(long, /data-projections-cut/u)
+  // What it shows is its accessible name; its whole name, its title, describes it.
+  assert.doesNotMatch(rowsOf(long)['Pet field3'], /aria-label/u)
   assert.doesNotMatch(long, /class="semantic-id"/u)
   // An extraction's list is compact alike.
   assert.match(render(props(extractionModel(schema(31)), {comparing: false, highlighting: 0})), /data-density="compact"/u)
@@ -473,8 +482,8 @@ test('a long list is compact: a nested declaration is named by its qualified nam
   const renamed = schema(31)
   renamed.entities[0] = {...renamed.entities[0], label: 'Animal'}
   const panes = await comparison(schema(31), renamed)
-  assert.match(rowsOf(render(props(panes, {progress: 0})))['Pet field3'], />Pet\.field3<\/button>/u)
-  assert.match(rowsOf(render(props(panes, {progress: 1})))['Pet field3'], />Animal\.field3<\/button>/u)
+  assert.match(rowsOf(render(props(panes, {progress: 0})))['Pet field3'], /title="Pet\.field3"/u)
+  assert.match(rowsOf(render(props(panes, {progress: 1})))['Pet field3'], /title="Animal\.field3"/u)
 })
 
 test('a label that spells its container path is not prefixed with it again', () => {
@@ -516,6 +525,289 @@ test('qualified names fall back to the decoded ID where two declarations would s
   )
   assert.deepEqual([...names.values()], ['ts-api:(root):.:use', 'ts-api:(root):./vanilla:use'])
   assert.equal(readableId('a%3Ab%3A%253Ac'), 'a:b::c')
+})
+
+test('a name a part spells that another declaration already has is told apart too', () => {
+  const method = (id, label, ...types) => ({
+    ...declaration(id, `${label}()`),
+    label,
+    data: {
+      signature: `${label}()`,
+      contract: {signatures: [{parameters: types.map((text, index) => ({name: `p${index}`, type: {text}})), returns: {text: 'void'}}]},
+    },
+  })
+  // Two `use`s told apart by their parameters, one becoming `use(String)`, beside a declaration named `use(String)`.
+  const names = qualifiedNames(
+    api([
+      method('use(A)', 'use', 'System.String'),
+      method('use(B)', 'use', 'System.Int32'),
+      {...declaration('literal', 'use'), label: 'use(String)'},
+    ]),
+  )
+  const spelled = ['use(A)', 'use(B)', 'literal'].map(id => names.get(id))
+  assert.equal(new Set(spelled).size, 3, spelled.join(' / '))
+  assert.equal(names.get('use(B)'), 'use(Int32)')
+  assert.equal(names.get('use(A)'), 'use(System.String)')
+  assert.equal(names.get('literal'), 'use(String)')
+})
+
+test('declarations sharing a name are told apart by what differs: package, then parameters, then ID', () => {
+  const contains = (from, to) => ({id: `${from}>${to}`, kind: 'contains', from, to})
+  const method = (id, label, ...types) => ({
+    ...declaration(id, `${label}()`),
+    label,
+    data: {
+      signature: `${label}()`,
+      contract: {signatures: [{parameters: types.map((text, index) => ({name: `p${index}`, type: {text}})), returns: {text: 'void'}}]},
+    },
+  })
+  const names = qualifiedNames({
+    ...api([
+      {...declaration('Ext', 'class Ext'), label: 'Aspire.Hosting.Redis.RedisBuilderExtensions'},
+      method(
+        'M:Port(A)',
+        'WithHostPort',
+        'Aspire.Hosting.ApplicationModel.IResourceBuilder<Aspire.Hosting.Redis.RedisResource>',
+        'System.Int32?',
+      ),
+      method(
+        'M:Port(B)',
+        'WithHostPort',
+        'Aspire.Hosting.ApplicationModel.IResourceBuilder<Aspire.Hosting.Redis.RedisCommanderResource>',
+        'System.Int32?',
+      ),
+      // The same short types: only their full names tell them apart.
+      method('M:Wait(A)', 'Wait', 'One.Handle'),
+      method('M:Wait(B)', 'Wait', 'Two.Handle'),
+      // Literal types keep their dots, template literals too.
+      method('M:Tag', 'Tag', '"a.b" | System.String'),
+      method('M:On(A)', 'On', `\`api.\${string}\``),
+      method('M:On(B)', 'On', `\`event.\${number}\``),
+      {
+        ...declaration('ts-api:@sveltejs/adapter-bun:.:AdapterOptions', 'interface AdapterOptions'),
+        label: 'AdapterOptions',
+        data: {signature: 'interface AdapterOptions', package: '@sveltejs/adapter-bun'},
+      },
+      {
+        ...declaration('ts-api:@sveltejs/adapter-node:.:AdapterOptions', 'interface AdapterOptions'),
+        label: 'AdapterOptions',
+        data: {signature: 'interface AdapterOptions', package: '@sveltejs/adapter-node'},
+      },
+      {...declaration('bun:envPrefix', 'envPrefix?: string'), label: 'envPrefix'},
+      {...declaration('node:envPrefix', 'envPrefix?: string'), label: 'envPrefix'},
+    ]),
+    relationships: ['M:Port(A)', 'M:Port(B)', 'M:Wait(A)', 'M:Wait(B)', 'M:Tag', 'M:On(A)', 'M:On(B)']
+      .map(id => contains('Ext', id))
+      .concat([
+        contains('ts-api:@sveltejs/adapter-bun:.:AdapterOptions', 'bun:envPrefix'),
+        contains('ts-api:@sveltejs/adapter-node:.:AdapterOptions', 'node:envPrefix'),
+      ]),
+  })
+  assert.equal(
+    names.get('M:Port(B)'),
+    'Aspire.Hosting.Redis.RedisBuilderExtensions.WithHostPort(IResourceBuilder<RedisCommanderResource>, Int32?)',
+  )
+  assert.equal(names.get('M:Port(A)'), 'Aspire.Hosting.Redis.RedisBuilderExtensions.WithHostPort(IResourceBuilder<RedisResource>, Int32?)')
+  assert.equal(names.get('M:Wait(A)'), 'Aspire.Hosting.Redis.RedisBuilderExtensions.Wait(One.Handle)')
+  assert.equal(names.get('M:On(A)'), `Aspire.Hosting.Redis.RedisBuilderExtensions.On(\`api.\${string}\`)`)
+  // A name no other declaration has gets nothing more.
+  assert.equal(names.get('M:Tag'), 'Aspire.Hosting.Redis.RedisBuilderExtensions.Tag')
+  // The package, from the declaration or its nearest container that records one, comes first.
+  assert.equal(names.get('bun:envPrefix'), '@sveltejs/adapter-bun · AdapterOptions.envPrefix')
+  assert.equal(names.get('ts-api:@sveltejs/adapter-node:.:AdapterOptions'), '@sveltejs/adapter-node · AdapterOptions')
+})
+
+test('declarations sharing a name in either revision are told apart in both', () => {
+  const overload = (id, label, type) => ({
+    ...declaration(id, `${label}()`),
+    label,
+    data: {signature: `${label}()`, contract: {signatures: [{parameters: [{name: 'p', type: {text: type}}], returns: {text: 'void'}}]}},
+  })
+  // Renamed in After, `a` no longer shares its name there, but still does in Before.
+  const renamed = comparisonNames({
+    before: api([overload('a', 'use', 'One.Handle'), overload('b', 'use', 'Two.Token')]),
+    after: api([overload('a', 'renamed', 'One.Handle'), overload('b', 'use', 'Two.Token')]),
+  })
+  assert.deepEqual([renamed.before.get('a'), renamed.before.get('b')], ['use(Handle)', 'use(Token)'])
+  assert.equal(renamed.after.get('a'), 'renamed(Handle)')
+  // Short types that tell them apart in After but not in Before: both revisions get full types.
+  const retyped = comparisonNames({
+    before: api([overload('a', 'use', 'One.Handle'), overload('b', 'use', 'Two.Handle')]),
+    after: api([overload('a', 'use', 'One.Handle'), overload('b', 'use', 'Two.Token')]),
+  })
+  assert.deepEqual([retyped.before.get('a'), retyped.before.get('b')], ['use(One.Handle)', 'use(Two.Handle)'])
+  assert.deepEqual([retyped.after.get('a'), retyped.after.get('b')], ['use(One.Handle)', 'use(Two.Token)'])
+  // A declaration whose ID changed is one declaration (its comparison row), told apart as one in both revisions.
+  const a = overload('a', 'use', 'One.Handle')
+  const moved = {...overload('a2', 'use', 'One.Handle')}
+  const pairedModel = {
+    before: api([a, overload('b', 'use', 'Two.Token')]),
+    after: api([moved]),
+    entities: [
+      {id: 'a2', before: a, after: moved, status: 'unchanged'},
+      {id: 'b', before: overload('b', 'use', 'Two.Token'), after: undefined, status: 'removed'},
+    ],
+  }
+  const paired = comparisonNames(pairedModel)
+  assert.equal(paired.before.get('a'), 'use(Handle)')
+  assert.equal(paired.after.get('a2'), 'use(Handle)')
+  // A part that tells some of them apart is kept, though they are still one group, and the next one finishes it.
+  const pkg = (id, pkgName, type) => ({...overload(id, 'use', type), data: {...overload(id, 'use', type).data, package: pkgName}})
+  const mixed = comparisonNames({
+    before: api([pkg('a', 'p', 'Handle'), pkg('b', 'p', 'Token'), pkg('c', 'q', 'Handle')]),
+    after: api([pkg('a', 'p', 'Handle'), pkg('b', 'q', 'Handle'), pkg('c', 'p', 'Token')]),
+  })
+  assert.deepEqual(
+    ['a', 'b', 'c'].map(id => mixed.before.get(id)),
+    ['p · use(Handle)', 'p · use(Token)', 'q · use(Handle)'],
+  )
+})
+
+test('a compact name is cut only where wrapping would make a one-line row taller', () => {
+  const line = 20
+  const row = (signatureTop, signatureHeight) => ({name: {top: 100, line}, signature: {top: signatureTop, height: signatureHeight, line}})
+  // Beside a one-line signature: cut.
+  assert.equal(nameFit(row(100, 20)), 'cut')
+  assert.equal(nameFit(row(102, 26)), 'cut')
+  // Beside a signature of several lines, the row has room: wrap.
+  assert.equal(nameFit(row(100, 80)), 'wrap')
+  // A signature stacked under the name (a narrow frame): the row is already more than a line, so wrap.
+  assert.equal(nameFit(row(124, 20)), 'wrap')
+  // A compact name is the same markup wrapped or cut (the cut is a mark the list sets on it after measuring); a label is
+  // cut at its end, and isn't a density cut.
+  const name = qualified => renderToStaticMarkup(createElement(DeclarationName, {label: 'field3', qualified, select: {}, onClick: noop}))
+  assert.match(name('Pet.field3'), /class="entity-link api-compact-name"[^>]*title="Pet\.field3"[^>]*><span class="pk-breakable">/u)
+  assert.match(name(undefined), /class="entity-link pk-truncate"[^>]*title="field3"[^>]*>field3</u)
+  assert.doesNotMatch(name(undefined), /data-projections-cut/u)
+  // A route that leaves out its section's prefix shows less than its whole name: what it shows is its text, and so its
+  // accessible name, which the cut (drawn by CSS at its start) leaves alone; the whole name is its title.
+  const route = renderToStaticMarkup(
+    createElement(DeclarationName, {
+      label: 'GET (/locale/:locale)/notifications',
+      qualified: 'GET (/locale/:locale)/notifications',
+      shown: 'GET /notifications',
+      select: {},
+      onClick: noop,
+    }),
+  )
+  assert.equal(plain(route), 'GET /notifications')
+  // Every title is the whole name, the button's and a long segment's alike, so hovering any part of it says it.
+  assert.deepEqual(
+    [...new Set([...route.matchAll(/title="([^"]*)"/gu)].map(([, title]) => title))],
+    ['GET (/locale/:locale)/notifications'],
+  )
+  assert.match(route, /class="pk-unbreakable"/u)
+  assert.doesNotMatch(route, /aria-label/u)
+})
+
+test('a compact name is named from its package down, and cut at its start so its end stays', () => {
+  const contains = (from, to) => ({id: `${from}>${to}`, kind: 'contains', from, to})
+  const pkg = path => ({
+    ...declaration(path, `package ${path}`, 'package'),
+    label: path,
+    data: {signature: `package ${path}`, contract: {declaration: 'package'}},
+  })
+  const extraction = {
+    ...api([
+      pkg('github.com/traefik/traefik/v3/pkg/config/dynamic'),
+      {...declaration('RequestMirror', 'type RequestMirror struct'), label: 'RequestMirror'},
+      {...declaration('DeepCopyInto', 'func (in *RequestMirror) DeepCopyInto(out *RequestMirror)'), label: 'DeepCopyInto'},
+      {...declaration('Job', 'interface Job'), label: 'Job'},
+      {...declaration('Job.run', 'run(): void'), label: 'run'},
+    ]),
+    relationships: [
+      contains('github.com/traefik/traefik/v3/pkg/config/dynamic', 'RequestMirror'),
+      contains('RequestMirror', 'DeepCopyInto'),
+      contains('Job', 'Job.run'),
+    ],
+  }
+  const full = comparisonNames({before: extraction, after: extraction})
+  const relative = comparisonNames({before: extraction, after: extraction}, true)
+  assert.equal(full.after.get('DeepCopyInto'), 'github.com/traefik/traefik/v3/pkg/config/dynamic.RequestMirror.DeepCopyInto')
+  assert.equal(relative.after.get('DeepCopyInto'), 'dynamic.RequestMirror.DeepCopyInto')
+  // The package row itself, and declarations in no package, are named as before.
+  assert.equal(relative.after.get('github.com/traefik/traefik/v3/pkg/config/dynamic'), 'github.com/traefik/traefik/v3/pkg/config/dynamic')
+  assert.equal(relative.after.get('Job.run'), 'Job.run')
+  // A label already spelling its package's path is named from the package's own name too.
+  const qualified = {
+    ...api([
+      pkg('example.com/project/dynamic'),
+      {...declaration('Mirror', 'type RequestMirror struct'), label: 'example.com/project/dynamic.RequestMirror'},
+      {...declaration('Mirror.DeepCopy', 'func DeepCopy()'), label: 'DeepCopy'},
+    ]),
+    relationships: [contains('example.com/project/dynamic', 'Mirror'), contains('Mirror', 'Mirror.DeepCopy')],
+  }
+  const spelled = comparisonNames({before: qualified, after: qualified}, true)
+  assert.equal(spelled.after.get('Mirror'), 'dynamic.RequestMirror')
+  assert.equal(spelled.after.get('Mirror.DeepCopy'), 'dynamic.RequestMirror.DeepCopy')
+  assert.equal(packageName('github.com/traefik/traefik/v3'), 'traefik')
+  assert.equal(packageName('throttle'), 'throttle')
+  // Packages of the same own name are written by as much of their paths as tells them apart, so their declarations'
+  // names don't read the same.
+  const twins = {
+    ...api([
+      pkg('example.com/client/dynamic'),
+      pkg('example.com/server/dynamic'),
+      {...declaration('client.New', 'func New()'), label: 'New'},
+      {...declaration('server.New', 'func New()'), label: 'New'},
+    ]),
+    relationships: [contains('example.com/client/dynamic', 'client.New'), contains('example.com/server/dynamic', 'server.New')],
+  }
+  const apart = comparisonNames({before: twins, after: twins}, true)
+  assert.equal(apart.after.get('client.New'), 'client/dynamic.New')
+  assert.equal(apart.after.get('server.New'), 'server/dynamic.New')
+  assert.deepEqual(
+    packageNames(['github.com/a/x/v2', 'github.com/b/x/v3', 'github.com/c/y']),
+    new Map([
+      ['github.com/a/x/v2', 'a/x'],
+      ['github.com/b/x/v3', 'b/x'],
+      ['github.com/c/y', 'y'],
+    ]),
+  )
+})
+
+test('a path prefix every route shares is shown once, on whole segments', () => {
+  const route = label => ({...declaration(label, label, 'route'), label})
+  const forem = [route('GET (/locale/:locale)/articles'), route('POST (/locale/:locale)/articles'), route('GET (/locale/:locale)')]
+  assert.equal(sharedRoutePrefix(forem), '(/locale/:locale)')
+  assert.equal(withoutRoutePrefix('GET (/locale/:locale)/articles', '(/locale/:locale)'), 'GET /articles')
+  assert.equal(withoutRoutePrefix('GET (/locale/:locale)', '(/locale/:locale)'), 'GET /')
+  // Never part of a segment, and never when a route isn't a verb and a path, or one route doesn't share it.
+  assert.equal(sharedRoutePrefix([route('GET /users'), route('GET /user_sessions')]), undefined)
+  assert.equal(sharedRoutePrefix([route('GET /admin/a'), {...route('x'), label: 'scope admin'}]), undefined)
+  assert.equal(sharedRoutePrefix([route('GET /admin/a'), route('GET /b')]), undefined)
+  assert.equal(withoutRoutePrefix('GET /b', '/admin'), 'GET /b')
+  // Never inside an optional group, and a route is the prefix alone only when it is one optional group.
+  assert.equal(sharedRoutePrefix([route('GET (/locale/:locale)/articles'), route('GET (/locale/:region)/comments')]), undefined)
+  assert.equal(
+    sharedRoutePrefix([route('GET (/locale/:locale)/admin(/:version)'), route('GET (/locale/:locale)/admin(/:version)/users')]),
+    '(/locale/:locale)',
+  )
+  // A required prefix that is a route's whole path is that route, not a prefix: `GET /pets` would read `GET /`.
+  assert.equal(sharedRoutePrefix([route('GET /pets'), route('GET /pets/{petId}')]), undefined)
+  assert.equal(sharedRoutePrefix([route('GET /pets/{petId}'), route('GET /pets/{petId}/photo')]), '/pets')
+})
+
+test("a route prefix is the shown revision's, so an unchanged route reads the same whatever the other removes", async () => {
+  const route = label => ({...declaration(label, label, 'route'), label})
+  const kept = Array.from({length: 32}, (_, index) => route(`GET /api/resource${index}`))
+  // `/resource0`, removed, would read as `/api/resource0` does without the prefix.
+  const withLegacy = api([...kept, route('GET /legacy'), route('GET /resource0')])
+  const withoutLegacy = api(kept)
+  const diff = rowsOf(render(props(await comparison(withLegacy, withoutLegacy), {diff: true})))
+  const same = rowsOf(render(props(await comparison(withoutLegacy, withoutLegacy), {diff: true})))
+  // After shares `/api`: an unchanged route leaves it out, as an unchanged comparison draws it.
+  assert.match(plain(diff['GET /api/resource0']), /^GET \/resource0/u)
+  assert.equal(diff['GET /api/resource0'], same['GET /api/resource0'])
+  // A removed route outside it keeps its whole path and says so, so it doesn't read as one under it.
+  assert.match(plain(diff['GET /legacy']), /^GET \/legacy \(not under \/api\)/u)
+  assert.match(plain(diff['GET /resource0']), /^GET \/resource0 \(not under \/api\)/u)
+  assert.match(plain(diff['GET /api/resource0']), /^GET \/resource0(?! \(not)/u)
+  // The Before pane's routes share nothing, so each keeps its whole path.
+  assert.match(
+    plain(rowsOf(render(props(await comparison(withLegacy, withoutLegacy), {progress: 0})))['GET /api/resource0']),
+    /^GET \/api\/resource0/u,
+  )
 })
 
 test('an unchanged row in the diff is drawn exactly as an unchanged comparison draws it', async () => {
@@ -730,9 +1022,9 @@ test('declarations are drawn in sections by the kind of their outermost containe
   const sections = markup =>
     [
       ...markup.matchAll(
-        /<section class="pk-group[^"]*api-section"[^>]*>.*?data-icon="([a-z]+)".*?<span class="pk-group-label[^"]*"[^>]*>([^<]+)<\/span><span class="pk-group-meta pk-label">([^<]+)<\/span>/gu,
+        /<section class="pk-group[^"]*api-section"[^>]*>.*?data-icon="([a-z]+)".*?<span class="pk-group-label[^"]*"[^>]*><span class="pk-breakable">(.*?)<\/span><\/span><span class="pk-group-meta pk-label"[^>]*>([^<]+)<\/span>/gu,
       ),
-    ].map(([, icon, title, meta]) => `${icon} ${title} ${meta}`)
+    ].map(([, icon, title, meta]) => `${icon} ${plain(title)} ${meta}`)
   const markup = render(props(model, {diff: true}))
   // Routes first, then the other declarations (an OpenAPI document's components), then its security schemes.
   assert.deepEqual(sections(markup), ['route Routes 4', 'symbol Components 3', 'credential Security schemes 1'])
@@ -758,7 +1050,7 @@ test('declarations are drawn in sections by the kind of their outermost containe
 test("a section's header counts the declarations it lists: both revisions' in the diff, its own in a pane", async () => {
   // The default comparison removes `legacy` and adds `added`: four declarations a side, five in the diff.
   const model = await comparison()
-  const count = markup => /<span class="pk-group-meta pk-label">([^<]+)<\/span>/u.exec(markup)?.[1]
+  const count = markup => /<span class="pk-group-meta pk-label"[^>]*>([^<]+)<\/span>/u.exec(markup)?.[1]
   const rows = markup => Object.keys(rowsOf(markup)).length
   const diff = render(props(model, {diff: true}))
   assert.equal(count(diff), '5')
@@ -768,6 +1060,16 @@ test("a section's header counts the declarations it lists: both revisions' in th
     assert.equal(count(pane), '4')
     assert.equal(rows(pane), 4)
   }
+})
+
+test("past the limit a section's header reads how many it lists of how many it holds, and names them for the check", () => {
+  const markup = render(props(extractionModel(fixture('large-surface')), {comparing: false, highlighting: 0}))
+  assert.match(markup, /data-projections-count="500" data-projections-count-total="600"/u)
+  assert.match(markup, /<span class="pk-group-meta pk-label" data-projections-count-label="">500 of 600<\/span>/u)
+  const source = JSON.parse(/data-projections-count-source="([^"]*)"/u.exec(markup)?.[1].replaceAll('&quot;', '"') ?? '[]')
+  assert.equal(new Set(source).size, 600)
+  // A section drawn whole names nothing it is cut from.
+  assert.doesNotMatch(render(props(extractionModel(after), {comparing: false, highlighting: 0})), /data-projections-count-total/u)
 })
 
 test('a section is titled by everything it holds, not only what Breaking only leaves of it', async () => {
@@ -790,14 +1092,14 @@ test('a section is titled by everything it holds, not only what Breaking only le
   const model = await comparison(settable, readOnly)
   const markup = render({...props(model, {diff: true}), controls: {breakingOnly: true}, init: {mode: 'comparison', comparison: {metadata}}})
   assert.deepEqual(Object.keys(rowsOf(markup)), ['property:Card.Number'])
-  assert.match(markup, /<span class="pk-group-label[^"]*"[^>]*>Declarations<\/span>/u)
+  assert.match(markup, /<span class="pk-group-label[^"]*" title="Declarations">/u)
   assert.doesNotMatch(markup, />Components</u)
 })
 
 test("a pane's section is titled by its own revision's declarations", async () => {
   const pet = declaration('schema:Pet', 'object', 'schema')
   const model = await comparison(api([pet]), api([pet, declaration('class:Pets', 'class Pets', 'class')]))
-  const title = markup => /<span class="pk-group-label[^"]*"[^>]*>([^<]+)<\/span>/u.exec(markup)?.[1]
+  const title = markup => /<span class="pk-group-label[^"]*" title="([^"]+)">/u.exec(markup)?.[1]
   assert.equal(title(render(props(model, {progress: 0}))), 'Components')
   assert.equal(title(render(props(model, {progress: 1}))), 'Declarations')
   assert.equal(title(render(props(model, {diff: true}))), 'Declarations')
@@ -953,7 +1255,7 @@ test('attributes follow the signature; a changed one marks its change in place, 
   assert.doesNotMatch(signature, /<(ins|del|mark)/u)
   assert.match(
     row,
-    /<span class="api-attribute-name">security<\/span> <code class="api-attribute-value">.*<ins data-change-hue="added"><span class="pk-breakable">, <span class="pk-wbr"><\/span>items:<span class="pk-wbr"><\/span>write<\/span><\/ins>/u,
+    /<span class="api-attribute-name">security<\/span> <code class="api-attribute-value">.*<ins data-change-hue="added"><span class="pk-breakable">, <span class="pk-wbr"><\/span><span class="pk-token">items:<span class="pk-wbr"><\/span>write<\/span><\/span><\/ins>/u,
   )
   assert.match(row, /<ins class="api-attribute-change" data-change-hue="added">.*x-lifecycle/u)
   assert.match(row, /<del class="api-attribute-change" data-change-hue="removed">.*x-acme-permission/u)

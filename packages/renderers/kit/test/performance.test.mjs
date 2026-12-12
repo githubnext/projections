@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {comparisonModel, createGraphTransition, layerGap, layoutGraph, scheduleSteps} from '../dist/index.js'
+import {comparisonModel, connectingContext, createGraphTransition, layerGap, layoutGraph, scheduleSteps} from '../dist/index.js'
 import {layoutRuns} from '../dist/engine/node.js'
 import {crossingWork} from '../dist/routes/crossing-work.js'
 import {routingWork} from '../dist/layout/routing-work.js'
@@ -162,14 +162,20 @@ test('a first try that must grow to the widest gap stops routing, and the layout
   assert.deepEqual({routed: routingWork.routed - quiet.routed, stopped: routingWork.stopped - quiet.stopped}, {routed: 1, stopped: 0})
 })
 
-/** The layout `layoutGraph` gave before tries stopped early: every try routed to the end, the last one kept. */
+/**
+ * The layout `layoutGraph` gave before tries stopped early: every try routed to the end, the last one kept. A graph of
+ * more than 80 cards stops growing once a growth leaves its crowding as it was.
+ */
 async function routedToTheEnd(nodes, edges) {
   const widest = layerGap + layerGapGrowth
   let gap = layerGap
   let laid = await layOut(nodes, edges, {}, gap)
+  let last
   for (let attempt = 0; attempt < layerGapAttempts && laid.crowding > 0.5 && gap < widest; attempt++) {
+    if (last !== undefined && Math.abs(laid.crowding - last) <= 0.5) break
+    if (nodes.length > 80) last = laid.crowding
     gap = Math.min(widest, gap + Math.ceil(laid.crowding / 2) * 2)
-    laid = await layOut(nodes, edges, {}, gap, {...laid.plan, alignment: laid.alignment})
+    laid = await layOut(nodes, edges, {}, gap, laid.plan)
   }
   return laid.layout
 }
@@ -181,8 +187,8 @@ async function routedToTheEnd(nodes, edges) {
  */
 test('a try that is redone stops routing once its crowding is final, and the layout is the same', async () => {
   for (const [name, stops] of [
-    // Its two wide layers wrap into rows, whose routes take two tries to grow the gap they need.
-    ['mcp-tools-after', 2],
+    // Its two wide layers wrap into rows, whose routes take three tries to grow the gap they need.
+    ['mcp-tools-after', 3],
     ['terraform-before', 1],
     ['module-graph-hub-heavy', 1],
   ]) {
@@ -198,6 +204,33 @@ test('a try that is redone stops routing once its crowding is final, and the lay
     assert.equal(routingWork.routed - before.routed, 1, `${name}: tries routed to the end`)
     assert.deepEqual(layout, await routedToTheEnd(nodes, relationships), name)
   }
+})
+
+/**
+ * A large graph whose crowding a grown gap doesn't relieve (a trunk with nowhere to move off) keeps that gap: each further
+ * try would untangle its hubs again for the same crowding. A small graph grows on, since a second growth may relieve it.
+ */
+test('a large graph keeps the first grown gap that relieves none of its crowding; a small one grows on', async () => {
+  const layOutRenamed = async (name, prefix) => {
+    const graph = JSON.parse(await readFile(new URL(`graph/fixtures/${name}.json`, renderers), 'utf8'))
+    const renamed = id => `${prefix}:${id}`
+    const ids = new Set(graph.entities.map(node => node.id))
+    const entities = graph.entities.map(node => ({...node, id: renamed(node.id)}))
+    const relationships = graph.relationships
+      .filter(row => ids.has(row.from) && ids.has(row.to))
+      .map(row => ({...row, id: renamed(row.id), from: renamed(row.from), to: renamed(row.to)}))
+    const before = {...routingWork}
+    const layout = await layoutGraph(await sizedNodes(entities), relationships, {})
+    return {layout, cards: entities.length, routed: routingWork.routed - before.routed, stopped: routingWork.stopped - before.stopped}
+  }
+  // 195 cards, crowded by a track at the first gap and at every wider one.
+  const large = await layOutRenamed('npm-bundler-cleanup', 'unrelieved')
+  assert.ok(large.cards > 80, `${large.cards} cards`)
+  assert.equal(large.layout.layerGap, layerGap + 10)
+  assert.deepEqual({routed: large.routed, stopped: large.stopped}, {routed: 1, stopped: 1})
+  // 13 cards, crowded by a track at the first two gaps and not at the third.
+  const small = await layOutRenamed('nuget-before', 'relieved')
+  assert.equal(small.layout.layerGap, layerGap + 20)
 })
 
 /**
@@ -223,4 +256,125 @@ test('a graph of a few hundred cards lays out within its budget', async () => {
   const compared = crossingWork.compared - before.compared
   assert.equal(layout.routes.size, large.relationships.length)
   assert.ok(compared <= 14_000_000, `${compared} segment pairs compared`)
+})
+
+/**
+ * Infrastructure as Terraform declares it: example modules, each calling one module (a hub) that a hundred locals feed
+ * and eighty outputs read, every output also reading a local of its own, and a root module whose wrapper call reads
+ * 250 variables. Polishing every route around those hubs walked over a billion samples; past the polish budget
+ * (`routePolishSamples`) the rest take their plain courses, and every route is still drawn.
+ */
+function terraformShaped() {
+  const entities = [],
+    relationships = []
+  const add = (id, kind, boundary) => {
+    entities.push(entity(id, kind))
+    if (boundary) relationships.push(relationship(`${boundary}/${id}`, boundary, id, 'contains'))
+  }
+  const reads = (from, to) => relationships.push(relationship(`${from}->${to}`, from, to, 'references'))
+  add('module:.', 'module')
+  add('module.wrapper', 'module', 'module:.')
+  for (let index = 0; index < 250; index++) {
+    add(`var.wrapped-${index}`, 'variable', 'module:.')
+    reads('module.wrapper', `var.wrapped-${index}`)
+  }
+  for (let example = 0; example < 6; example++) {
+    const boundary = `module:examples/${example}`
+    const hub = `examples/${example}:module.vpc`
+    add(boundary, 'module')
+    add(hub, 'module', boundary)
+    for (let index = 0; index < 100; index++) {
+      add(`examples/${example}:local.${index}`, 'local', boundary)
+      reads(hub, `examples/${example}:local.${index}`)
+    }
+    for (let index = 0; index < 80; index++) {
+      const output = `examples/${example}:output.${index}`
+      add(output, 'output', boundary)
+      reads(output, hub)
+      reads(output, `examples/${example}:local.${index}`)
+    }
+  }
+  return {entities, relationships}
+}
+
+test('a graph whose hubs hundreds of routes share lays out within its polish budget', async () => {
+  const {entities, relationships} = terraformShaped()
+  const before = {...crossingWork}
+  const layout = await layoutGraph(await sizedNodes(entities), relationships, {compound: ['module']})
+  const compared = crossingWork.compared - before.compared
+  const drawn = relationships.filter(row => row.kind !== 'contains')
+  assert.equal(layout.routes.size, drawn.length)
+  assert.ok([...layout.routes.values()].every(route => route.every(point => Number.isFinite(point.x) && Number.isFinite(point.y))))
+  // Polished in full, about 200 million.
+  assert.ok(compared <= 100_000_000, `${compared} segment pairs compared`)
+})
+
+/**
+ * The connection rule (`connectingContext`) indexes every card's lines and which unconnected cards reach each neighbour
+ * once per scope: linear in the relationships, so a large fan-out stays cheap. Eight times the relationships may take
+ * about eight times as long; the bound is four times that, well below the sixty-four times of copying a growing list
+ * or set for each addition.
+ */
+const linearGrowth = 32
+const scaleFactor = 8
+
+/** The best of three timings of `work`, ms: the least a run takes, not a pause the machine made. */
+function fastest(work) {
+  let best = Number.POSITIVE_INFINITY
+  for (let run = 0; run < 3; run++) {
+    const start = performance.now()
+    work()
+    best = Math.min(best, performance.now() - start)
+  }
+  return best
+}
+
+/** A comparison of `entities` and `relationships` in which `modified` changed and nothing else did. */
+function modifiedModel(entities, relationships, modified) {
+  const document = version =>
+    extraction(
+      'graph/v0',
+      entities.map(id => entity(id, 'module', modified.includes(id) ? {data: {version}} : {})),
+      relationships.map(([id, from, to]) => relationship(id, from, to)),
+    )
+  const changes = modified.map(id => ({id, collection: 'entities', before: [id], after: [id], status: 'modified', correspondence: 'exact'}))
+  return comparisonModel(document(1), document(2), {protocolVersion: 0, changes, steps: [{changes: modified}]})
+}
+
+/** How much longer `connectingContext` takes on a model `scaleFactor` times larger (`build(n)`: its model and scope). */
+function growth(build, size) {
+  const [small, large] = [build(size), build(size * scaleFactor)]
+  const time = ({model, shown}) => fastest(() => connectingContext(model, shown, 'omit', true))
+  time(small)
+  return time(large) / Math.max(time(small), 0.01)
+}
+
+test("the connection rule indexes a card's many lines in linear time", () => {
+  // One changed hub and its unchanged dependencies: the hub's lines grow to one per dependency.
+  const hub = size => {
+    const leaves = Array.from({length: size}, (_, index) => `leaf-${index}`)
+    const model = modifiedModel(
+      ['hub', ...leaves],
+      leaves.map(leaf => [`hub>${leaf}`, 'hub', leaf]),
+      ['hub'],
+    )
+    return {model, shown: new Set(['hub'])}
+  }
+  const ratio = growth(hub, 4000)
+  assert.ok(ratio < linearGrowth, `${scaleFactor} times the lines took ${ratio.toFixed(1)} times as long`)
+})
+
+test('the connection rule finds the cards that share one neighbour in linear time', () => {
+  // Many changed cards, each connected only through one unchanged neighbour they all share.
+  const shared = size => {
+    const cards = Array.from({length: size}, (_, index) => `card-${index}`)
+    const model = modifiedModel(
+      [...cards, 'shared'],
+      cards.map(card => [`${card}>shared`, card, 'shared']),
+      cards,
+    )
+    return {model, shown: new Set(cards)}
+  }
+  const ratio = growth(shared, 2000)
+  assert.ok(ratio < linearGrowth, `${scaleFactor} times the cards took ${ratio.toFixed(1)} times as long`)
 })

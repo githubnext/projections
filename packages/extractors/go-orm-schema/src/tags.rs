@@ -30,6 +30,16 @@ pub struct Spec {
     pub foreign_key: Option<String>,
     pub references: Option<String>,
     pub many_to_many: Option<String>,
+    /// GORM's `serializer:name` (or `json`): the field's value is stored encoded in its one column.
+    pub serializer: Option<String>,
+}
+
+impl Spec {
+    /// Whether the tag gives the column its own data type (GORM's `type:` or a serializer): GORM then stores the
+    /// field in that column, never reading it as an association.
+    pub fn typed(&self) -> bool {
+        self.sql_type.is_some() || self.serializer.is_some()
+    }
 }
 
 /// The value of `key` in a struct tag, as Go's `reflect.StructTag.Get` reads it: its quoted text, unquoted.
@@ -179,6 +189,8 @@ fn gorm(tag: &str) -> Spec {
             "foreignkey" => spec.foreign_key = value,
             "references" => spec.references = value,
             "many2many" => spec.many_to_many = value,
+            "serializer" => spec.serializer = value,
+            "json" => spec.serializer = Some(value.unwrap_or_else(|| "json".to_owned())),
             _ => {}
         }
     }
@@ -225,6 +237,11 @@ mod tests {
             (association.foreign_key.as_deref(), association.references.as_deref()),
             (Some("OwnerID"), Some("ID"))
         );
+        // A type or a serializer stores the field in one column.
+        assert!(super::spec(Some("gorm:\"serializer:json\""), Orm::Gorm).typed());
+        assert!(super::spec(Some("gorm:\"json\""), Orm::Gorm).typed());
+        assert!(super::spec(Some("gorm:\"type:jsonb\""), Orm::Gorm).typed());
+        assert!(!association.typed());
         assert_eq!(orm_of("gorm:\"primaryKey\""), Some(Orm::Gorm));
         assert_eq!(orm_of("json:\"x\""), None);
         // A quoted value's escapes are decoded, as Go's StructTag.Get does.

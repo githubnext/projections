@@ -811,6 +811,97 @@ fn run(root: &Path, path: &Path, args: &[&str]) -> (bool, String, String) {
     )
 }
 
+/// A comparison without changes names what its projection tracks, so it never reads as the change changing nothing:
+/// the noun its definition declares (`presentation.noun`), else its built-in extractor's default noun, else its title,
+/// also for saved extractions.
+#[test]
+#[cfg_attr(windows, ignore = "Runs a /bin/sh extractor")]
+fn a_comparison_without_changes_names_what_the_projection_tracks() {
+    let root = fixture();
+    let path = no_node_path();
+    let repo = root.path();
+    fs::write(
+        repo.join("package.json"),
+        r#"{"name":"root","private":true,"workspaces":["packages/*"]}"#,
+    )
+    .unwrap();
+    fs::create_dir_all(repo.join("packages/a")).unwrap();
+    fs::write(repo.join("packages/a/package.json"), r#"{"name":"a","version":"1.0.0"}"#).unwrap();
+    fs::write(repo.join("state.json"), serde_json::to_vec(&state("first")).unwrap()).unwrap();
+    let script = "root=$(/usr/bin/sed -n 's/.*\"root\":\"\\([^\"]*\\)\".*/\\1/p')\n/bin/cat \"$root/state.json\"\n";
+    fs::write(repo.join("extract.sh"), script).unwrap();
+    fs::create_dir_all(repo.join(".projections")).unwrap();
+    let definition = |id: &str, title: &str, extractor: Value, noun: Option<Value>| {
+        let mut definition = json!({"id": id, "title": title, "extractor": extractor, "renderer": "graph"});
+        if let Some(noun) = noun {
+            definition["presentation"] = json!({"noun": noun});
+        }
+        fs::write(
+            repo.join(format!(".projections/{id}.json")),
+            serde_json::to_vec(&definition).unwrap(),
+        )
+        .unwrap();
+    };
+    let packages = json!("workspace-dependencies");
+    definition(
+        "named",
+        "Package map",
+        packages.clone(),
+        Some(json!({"singular": "package", "plural": "packages"})),
+    );
+    definition("defaulted", "Package graph", packages, None);
+    definition(
+        "titled",
+        "Services",
+        json!({"command": ["/bin/sh", "extract.sh"], "sources": ["extract.sh"]}),
+        None,
+    );
+    let a = commit(repo);
+    fs::write(repo.join("README.md"), "Only the README changes.\n").unwrap();
+    let b = commit(repo);
+    let range = format!("{a}..{b}");
+    let compared = |id: &str| {
+        let (ok, text, stderr) = run(repo, path.path(), &["compare", &range, "-p", id, "--trust"]);
+        assert!(ok, "{stderr}");
+        text
+    };
+    let said = |words: &str| format!("\n{words}. Both revisions present the same items.\n");
+
+    // The definition's own noun replaces its built-in's default.
+    let text = compared("named");
+    assert!(text.contains(&said("No package changes")), "{text}");
+    let text = compared("defaulted");
+    assert!(text.contains(&said("No dependency changes")), "{text}");
+    let text = compared("titled");
+    assert!(text.contains(&said("No changes tracked by “Services”")), "{text}");
+
+    // Saved extractions carry the definition they were extracted with, noun and all.
+    for (revision, file) in [(&a, "a.json"), (&b, "b.json")] {
+        let (ok, _, stderr) = run(repo, path.path(), &["show", revision, "-p", "named", "--output", file]);
+        assert!(ok, "{stderr}");
+    }
+    let (ok, text, stderr) = run(
+        repo,
+        path.path(),
+        &["compare", "--before-extraction", "a.json", "--after-extraction", "b.json"],
+    );
+    assert!(ok, "{stderr}");
+    assert!(text.contains(&said("No package changes")), "{text}");
+
+    // A noun needs both its words.
+    definition(
+        "partial",
+        "Partial",
+        json!("workspace-dependencies"),
+        Some(json!({"singular": "package"})),
+    );
+    let (ok, stdout, stderr) = run(repo, path.path(), &["list"]);
+    assert!(
+        !ok && format!("{stdout}{stderr}").contains("presentation.noun.plural must be text of 1 to 64 characters"),
+        "{stdout}{stderr}"
+    );
+}
+
 #[test]
 #[cfg_attr(windows, ignore = "Runs a /bin/sh extractor")]
 fn v2_show_compare_definition_source_and_comparators() {
@@ -980,7 +1071,11 @@ fn v2_show_compare_definition_source_and_comparators() {
             "tools/order.comparator.yaml",
         ],
     );
-    assert!(ok && text.contains("No changes."), "{stderr}");
+    assert!(ok, "{stderr}");
+    assert!(
+        text.contains("No changes tracked by “Services”. Both revisions present the same items."),
+        "{text}"
+    );
 
     // An extraction of b with a's definition pairs with a's own extraction.
     let (ok, _, stderr) = run(
@@ -1125,9 +1220,29 @@ fn v2_show_compare_definition_source_and_comparators() {
         text.contains("Comparing raw-a.json (extractor output) with edited.json (extractor output)."),
         "{text}"
     );
+    // Given by an absolute path, extractor output is named in the document by its file's name alone.
+    let absolute = repo.join("raw-a.json");
+    let (ok, json, stderr) = run(
+        repo,
+        path.path(),
+        &[
+            "compare",
+            "--before-extraction",
+            absolute.to_str().unwrap(),
+            "--after-extraction",
+            "edited.json",
+            "-p",
+            "svc",
+            "--json",
+        ],
+    );
+    assert!(ok, "{stderr}");
+    assert!(!json.contains(repo.to_str().unwrap()), "{json}");
+    assert!(json.contains("Supplied as extractor output in raw-a.json;"), "{json}");
 
     // Saved from the working tree, clean and then with an uncommitted change: each named by its file and the commit
-    // the working tree was on, in the text and the JSON notice.
+    // the working tree was on, in the text as given and in the JSON document by its name alone, since a saved document
+    // holds no path of the machine that made it.
     let saved = tempfile::tempdir().unwrap();
     let (clean, dirty) = (saved.path().join("clean.json"), saved.path().join("dirty.json"));
     let head = commit(repo);
@@ -1172,10 +1287,15 @@ fn v2_show_compare_definition_source_and_comparators() {
     assert_eq!(
         serde_json::from_str::<Value>(&json).unwrap()["notices"][0],
         json!(format!(
-            "Compared saved extractions: before is {}.",
-            sides.replacen(" with ", ", after is ", 1)
+            "Compared saved extractions: before is clean.json (extracted from the working tree at {}), after is dirty.json (extracted from uncommitted changes on {}).",
+            &head[..12],
+            &head[..12]
         ))
     );
+    // Neither the files' directory nor the repository is anywhere in the document.
+    let directory = saved.path().to_str().unwrap();
+    assert!(!json.contains(directory), "{json}");
+    assert!(!json.contains(repo.to_str().unwrap()), "{json}");
 }
 
 fn renderer(repo: &Path, html: &str) {
@@ -1237,15 +1357,10 @@ fn renderer_trust_and_comparison_notices() {
     tampered["notices"] = json!("note");
     assert!(artifact::validate_comparison(&tampered).is_err());
 
-    // Custom renderers need trust unless they match the default branch's at the revision's merge base with it.
+    // A custom renderer is repository code, so it needs trust on every revision, the default branch's included.
     git(repo, &["checkout", "--quiet", "-b", "side", &a]);
     renderer(repo, "<!doctype html><p>side</p>");
     let side = commit(repo);
-    fs::write(repo.join("side.txt"), "unrelated").unwrap();
-    let same = {
-        renderer(repo, "<!doctype html><p>base</p>");
-        commit(repo)
-    };
     git(repo, &["checkout", "--quiet", &b]);
     let policies = |revision: &str| -> Vec<(String, bool, bool)> {
         let (ok, stdout, stderr) = run(repo, path.path(), &["list", "--revision", revision, "--json"]);
@@ -1263,16 +1378,12 @@ fn renderer_trust_and_comparison_notices() {
             })
             .collect()
     };
-    // Without a default branch, even the checkout's own renderer needs trust.
-    assert_eq!(policies(&a), vec![("ui".into(), false, true)]);
     git(repo, &["update-ref", "refs/remotes/origin/main", &a]);
     git(repo, &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
-    assert_eq!(policies(&a), vec![("ui".into(), false, false)]);
-    // HEAD (b) changed the renderer since the default branch, so its working tree and commit need trust.
+    assert_eq!(policies(&a), vec![("ui".into(), false, true)]);
     assert_eq!(policies("working-tree")[1], ("ui".into(), false, true));
     assert_eq!(policies(&b)[1], ("ui".into(), false, true));
     assert_eq!(policies(&side), vec![("ui".into(), false, true)]);
-    assert_eq!(policies(&same), vec![("ui".into(), false, false)]);
     let (ok, text, _) = run(repo, path.path(), &["list", "--revision", &side]);
     assert!(ok && text.contains("requires --trust"), "{text}");
 
@@ -1730,4 +1841,206 @@ fn paths_colliding_on_a_case_insensitive_file_system_are_skipped_and_named() {
     git(renamed.path(), &["mv", "Notes.md", "NOTES.md"]);
     let (_, stdout, stderr) = run(renamed.path(), path.path(), &["doctor", "--json"]);
     assert!(!stdout.contains("same name"), "{stdout}{stderr}");
+}
+
+/// A repository whose OpenRewrite run's exported tables are committed beside its recipe (`rewrite.yml`), as an
+/// outside user's was: each revision's recipe, its Java sources and the `TypeUses` rows that run exported.
+struct Rewrite<'a>(&'a Path);
+
+impl Rewrite<'_> {
+    const RECIPE: &'static str = "type: specs.openrewrite.org/v1beta/recipe\nname: com.example.FindTypes\nrecipeList:\n  - org.openrewrite.java.search.FindTypes:\n      fullyQualifiedTypeName: ";
+
+    fn revision(&self, pattern: &str, sources: &[(&str, &str)]) -> String {
+        let repo = self.0;
+        fs::create_dir_all(repo.join(".projections")).unwrap();
+        fs::write(
+            repo.join(".projections/types.json"),
+            serde_json::to_vec(
+                &json!({"id":"types","extractor":"openrewrite-data-tables","renderer":"architecture",
+                "inputs":{"tables":"tables"}}),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        fs::write(repo.join("rewrite.yml"), format!("{}{pattern}\n", Self::RECIPE)).unwrap();
+        fs::create_dir_all(repo.join("tables")).unwrap();
+        let mut rows = String::from("# @name org.openrewrite.java.table.TypeUses\nsourceFile,code,concreteType\n");
+        for (file, used) in sources {
+            fs::create_dir_all(repo.join("src")).unwrap();
+            fs::write(
+                repo.join(format!("src/{file}")),
+                format!("class {} {{}}\n", file.trim_end_matches(".java")),
+            )
+            .unwrap();
+            rows.push_str(&format!("src/{file},{used},{used}\n"));
+        }
+        fs::write(repo.join("tables/org.openrewrite.java.table.TypeUses.csv"), rows).unwrap();
+        commit(repo)
+    }
+}
+
+#[test]
+fn a_comparison_leads_with_a_changed_recipe_and_not_with_changed_code() {
+    let root = fixture();
+    let path = no_node_path();
+    let repo = root.path();
+    let rewrite = Rewrite(repo);
+    let narrow = rewrite.revision("com.example.billing..*", &[("Billing.java", "com.example.billing.Invoice")]);
+    // Only the recipe changed: the run it configures exported more, though no source did.
+    let wide = rewrite.revision(
+        "com.example..*",
+        &[
+            ("Billing.java", "com.example.billing.Invoice"),
+            ("Billing.java", "com.example.shipping.Parcel"),
+        ],
+    );
+    // Only the code changed.
+    let coded = rewrite.revision(
+        "com.example..*",
+        &[
+            ("Billing.java", "com.example.billing.Invoice"),
+            ("Billing.java", "com.example.shipping.Parcel"),
+            ("Ledger.java", "com.example.billing.Invoice"),
+        ],
+    );
+    // Both.
+    let both = rewrite.revision(
+        "com.example.billing..*",
+        &[
+            ("Billing.java", "com.example.billing.Invoice"),
+            ("Audit.java", "com.example.billing.Invoice"),
+        ],
+    );
+    let compare = |before: &str, after: &str| {
+        let (ok, stdout, stderr) = run(
+            repo,
+            path.path(),
+            &["compare", &format!("{before}..{after}"), "-p", "types", "--json"],
+        );
+        assert!(ok, "{stderr}");
+        serde_json::from_str::<Value>(&stdout).unwrap()
+    };
+    let lead = |document: &Value| document["notices"][0].as_str().unwrap_or_default().to_owned();
+
+    let recipe = compare(&narrow, &wide);
+    let record = &recipe["after"]["provenance"];
+    assert_eq!(record["configuration"]["declared"], json!(["rewrite.yml"]));
+    assert_eq!(record["configuration"]["files"][0]["path"], "rewrite.yml");
+    assert_eq!(
+        record["extractor"]["release"],
+        recipe["before"]["provenance"]["extractor"]["release"]
+    );
+    assert_eq!(recipe["attribution"]["status"], "differs");
+    assert_eq!(
+        recipe["attribution"]["differences"],
+        json!([{"part": "configuration", "changed": ["rewrite.yml"], "added": [], "removed": []}])
+    );
+    assert!(
+        recipe["comparison"]["changes"]
+            .as_array()
+            .is_some_and(|changes| !changes.is_empty())
+    );
+    assert!(
+        lead(&recipe).starts_with("The extractor's configuration changed (`rewrite.yml`):")
+            && lead(&recipe).ends_with("rather than from the code."),
+        "{}",
+        recipe["notices"]
+    );
+    // The text output leads with it too.
+    let (ok, stdout, stderr) = run(repo, path.path(), &["compare", &format!("{narrow}..{wide}"), "-p", "types"]);
+    assert!(ok, "{stderr}");
+    let first_note = stdout.lines().find(|line| line.starts_with("Note: ")).unwrap();
+    assert!(first_note.starts_with("Note: The extractor's configuration changed"), "{stdout}");
+
+    let code = compare(&wide, &coded);
+    assert_eq!(code["attribution"], json!({"status": "same", "differences": [], "unrecorded": []}));
+    assert!(code["comparison"]["changes"].as_array().is_some_and(|changes| !changes.is_empty()));
+    assert!(!lead(&code).contains("configuration changed"), "{}", code["notices"]);
+
+    let mixed = compare(&coded, &both);
+    assert_eq!(mixed["attribution"]["status"], "differs");
+    assert!(
+        lead(&mixed).starts_with("The extractor's configuration changed (`rewrite.yml`):"),
+        "{}",
+        mixed["notices"]
+    );
+
+    // An extraction saved before Projections recorded what produced it is unknown, never a difference.
+    let saved = tempfile::tempdir().unwrap();
+    let show = |revision: &str, file: &str| {
+        let (ok, stdout, stderr) = run(repo, path.path(), &["show", revision, "-p", "types", "--json"]);
+        assert!(ok, "{stderr}");
+        let mut document: Value = serde_json::from_str(&stdout).unwrap();
+        if file == "old.json" {
+            let provenance = document["provenance"].as_object_mut().unwrap();
+            provenance.remove("configuration");
+            provenance["extractor"].as_object_mut().unwrap().remove("release");
+        }
+        let file = saved.path().join(file);
+        fs::write(&file, serde_json::to_vec(&document).unwrap()).unwrap();
+        file
+    };
+    let (old, new) = (show(&narrow, "old.json"), show(&wide, "new.json"));
+    let (ok, stdout, stderr) = run(
+        repo,
+        path.path(),
+        &[
+            "compare",
+            "--before-extraction",
+            old.to_str().unwrap(),
+            "--after-extraction",
+            new.to_str().unwrap(),
+            "--json",
+        ],
+    );
+    assert!(ok, "{stderr}");
+    let legacy: Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(
+        legacy["attribution"],
+        json!({"status": "unknown", "differences": [], "unrecorded": ["before"]})
+    );
+    let notices = legacy["notices"].as_array().unwrap();
+    assert!(
+        notices
+            .iter()
+            .all(|notice| !notice.as_str().unwrap().contains("configuration changed"))
+    );
+    assert!(
+        notices
+            .last()
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .starts_with("The before extraction was saved before")
+    );
+}
+
+#[test]
+fn a_sparse_checkout_records_the_configuration_it_left_out_as_the_commit_does() {
+    let root = fixture();
+    let path = no_node_path();
+    let repo = root.path();
+    fs::create_dir_all(repo.join(".projections")).unwrap();
+    fs::create_dir_all(repo.join("config")).unwrap();
+    fs::write(
+        repo.join(".projections/files.json"),
+        serde_json::to_vec(&json!({"id":"files","extractor":"repository-map","renderer":"file-packing",
+            "configuration":["config/*.yml"]}))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::write(repo.join("config/rewrite.yml"), "type: specs.openrewrite.org/v1beta/recipe\n").unwrap();
+    let head = commit(repo);
+    git(repo, &["sparse-checkout", "set", "--no-cone", "/*", "!/config/"]);
+    assert!(!repo.join("config/rewrite.yml").exists());
+    let (ok, stdout, stderr) = run(repo, path.path(), &["compare", &head, "-p", "files", "--json"]);
+    assert!(ok, "{stderr}");
+    let comparison: Value = serde_json::from_str(&stdout).unwrap();
+    for side in ["before", "after"] {
+        assert_eq!(
+            comparison[side]["provenance"]["configuration"]["files"][0]["path"], "config/rewrite.yml",
+            "{side}"
+        );
+    }
+    assert_eq!(comparison["attribution"]["status"], "same", "{}", comparison["attribution"]);
 }

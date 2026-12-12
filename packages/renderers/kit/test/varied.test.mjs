@@ -37,9 +37,11 @@ test('the marker is absent without a value beyond tolerance, and at zero emphasi
     const svg = html(createElement('svg', null, createElement(SvgChangeStatus, {change, emphasis: 1, x: 0, y: 20})))
     assert.equal(markers(svg), 0)
   }
-  for (const component of [ChangeFooter, ChangeStatus]) {
-    assert.equal(markers(html(createElement(component, {change: beyond, emphasis: 0}))), 0)
-  }
+  // At zero emphasis a footer draws nothing; a status keeps its words and marker laid out unseen, keeping its height.
+  assert.equal(markers(html(createElement(ChangeFooter, {change: beyond, emphasis: 0}))), 0)
+  const quiet = html(createElement(ChangeStatus, {change: beyond, emphasis: 0}))
+  assert.equal(markers(quiet), 1)
+  assert.match(quiet, /<span class="pk-status-text" style="visibility:hidden" aria-hidden="true">/u)
   assert.equal(html(createElement(VariedMarker, {emphasis: 0})), '')
   assert.equal(html(createElement(VariedMarker, {change: withinModified})), '')
 })

@@ -49,16 +49,26 @@ reused when every part of its key matches:
 - the access mode and container isolation setting
 - for an `environmental` extraction, the hashed environment fingerprint (the
   Projections build's version, `PATH`, and the granted variables' values)
+- each program a built-in extractor runs from an absolute path its inputs name
+  (`goHelperPath`, `terraformPath`, a command's program), by the file a launch
+  starts (on Windows, `helper.exe` for `helper`): its size, modification time,
+  file ID and change time (device, inode and status-change time on Unix; volume,
+  file ID and change time on Windows). Replacing a prebuilt helper at the same
+  path is a miss. A program found on `PATH` isn't identified this way; the
+  [toolchain commands](environments.md) identify it
 
 A `pure` extraction is keyed by the tree alone, besides the build, extractor and
 definition. An entry that records another Projections version or extractor
 identity version is never served, whatever its key. Several cases are never
-cached: `observed` extractions, `stale` extractions, and toolchain extractions
-of the working tree (since they can depend on ignored files like installed
-dependencies or generated code that the Git tree doesn't capture). Whenever a
-cached extraction is reused, it is revalidated (schema, digest, and definition
-digest) and retains the provenance of the run that originally produced it,
-including its timestamp.
+cached: `observed` extractions, `stale` extractions, toolchain extractions of
+the working tree (since they can depend on ignored files like installed
+dependencies or generated code that the Git tree doesn't capture), and
+extractions running a program from a relative path the examined tree doesn't
+hold as a regular file (an ignored helper, or a tracked symlink to one), since
+which file that is depends on where the extraction runs: your checkout, a fresh
+copy, or a persistent workspace. Whenever a cached extraction is reused, it is
+revalidated (schema, digest, and definition digest) and retains the provenance
+of the run that originally produced it, including its timestamp.
 
 To compute the working tree's identity without touching your index or refs, the
 CLI seeds a temporary index from your real one and writes the tree that
@@ -72,42 +82,80 @@ Pass `--no-cache` to bypass it; deleting it manually is always safe.
 
 ## Toolchain caches
 
-A toolchain an extractor runs keeps what it builds in a cache, and a sweep
-builds a slightly different set of dependencies for every revision. So the
-toolchains extractors run build into caches Projections keeps under
-`toolchains/` in the same per-user cache directory, never into your own:
+A toolchain an extractor runs keeps what it builds and downloads in caches, and
+a sweep builds a slightly different set of dependencies for every revision, and
+downloads the versions each older revision required. So the toolchains
+extractors run use caches Projections keeps under `toolchains/` in the same
+per-user cache directory, never your own:
 
-| Cache          | Directory             | Variable  | Default budget | Budget variable              |
-| -------------- | --------------------- | --------- | -------------- | ---------------------------- |
-| Go build cache | `toolchains/go-build` | `GOCACHE` | 2 GiB          | `PROJECTIONS_GO_CACHE_BYTES` |
+| Cache           | Directory               | Variable     | Default budget | Budget variable                | Configuration key |
+| --------------- | ----------------------- | ------------ | -------------- | ------------------------------ | ----------------- |
+| Go build cache  | `toolchains/go-build`   | `GOCACHE`    | 2 GiB          | `PROJECTIONS_GO_CACHE_BYTES`   | `go`              |
+| Go module cache | `toolchains/go-modules` | `GOMODCACHE` | 4 GiB          | `PROJECTIONS_GO_MODULES_BYTES` | `goModules`       |
 
-Every extractor the runner starts on this machine gets the cache in its
-variable, replacing any value the definition grants, so `go-public-api`, a Go
-starter and any other extractor that runs `go` build there rather than in
-`~/.cache/go-build`. When the per-user cache can't hold it, an extraction gets a
-private one in its temporary directory instead, removed when it ends.
-Containerized runs keep the container's own. The cache is shared by every
-extraction and every sweep, so a repeat sweep stays warm.
+Every extractor the runner starts on this machine gets the caches in their
+variables, so `go-public-api`, a Go starter and any other extractor that runs
+`go` build and download there rather than in `~/.cache/go-build` and
+`~/go/pkg/mod`. The runner lists the variables it set in
+`PROJECTIONS_TOOLCHAIN_CACHES` (`GOCACHE,GOMODCACHE`). The caches are shared by
+every extraction and every sweep, and by every revision a sweep extracts, so a
+repeat sweep stays warm.
+
+The build cache replaces any `GOCACHE` the definition grants, and when the
+per-user cache can't hold it, an extraction gets a private one in its temporary
+directory instead, removed when it ends. A `GOMODCACHE` you set and the
+definition grants is yours: Go uses it as it is, and Projections never trims it.
+Without one, and when the per-user cache can't hold the module cache, Go uses
+your own module cache as before. Containerized runs keep the container's own.
+
+Before each run, the Go extractors give Projections' module cache what yours
+(where `go env GOMODCACHE` puts it) already holds of the module versions the
+module's `go.sum` (and, in a workspace, `go.work.sum` and each member's
+`go.sum`) names: each version's `.info` and `.mod`, its `.zip` and `.ziphash`
+when `go.sum` names the whole module, and the checksum database records Go
+cached, where they are missing. Files Go only ever replaces whole (`.zip`,
+`.mod`, `.info`) are hard-linked, or copied across file systems; those it
+rewrites in place (`.ziphash`, checksum records) are copied, so it never writes
+to yours. Go reads them from its module cache before asking anyone, so a module
+you already downloaded and verified is never fetched or checked again, even
+offline, and your cache is only read. A prebuilt Go helper (`goHelperPath`) gets
+the same. When Go may switch toolchains (`GOTOOLCHAIN` other than `local`), the
+toolchain `go.mod` asks for (its `toolchain` directive, else its `go` version)
+is given too, if your cache holds it as Go downloaded it
+(`golang.org/toolchain`). Nothing that decides which versions exist or how other
+modules are fetched changes: `GOPROXY`, `GOPRIVATE`, `GONOPROXY`, `GONOSUMDB`,
+`GOSUMDB`, `GOFLAGS` and your `.netrc` or `GOAUTH` are left alone, and a
+module's version list still comes from its proxy.
 
 Between the revisions of a sweep, and when you run `projections cache prune`, a
-cache over its budget is trimmed: its least recently used files (Go marks the
-entries it uses) are removed until it holds three quarters of the budget, so it
-isn't trimmed again after every revision. Its use stays near its budget during a
-sweep, not just after it. Because a tool may read what it cached a moment ago,
-trimming waits for the extractions this process is running and holds new ones
-back until it's done, and it leaves a cache alone while another Projections
-process is extracting with it (`cache prune` reports it as busy).
+cache over its budget is trimmed: its least recently used entries are removed
+until it holds three quarters of the budget, so it isn't trimmed again after
+every revision. A build cache entry is a file (Go marks the entries it uses); a
+module cache entry is a whole module version, its extracted directory with its
+download's `.zip` and `.ziphash` (its small `.mod` and `.info` stay), or a
+version control checkout Go fetched a module from directly, or a checksum
+database record or tile Go cached (it fetches one again when it needs it). The
+Go extractors mark the module versions they load. A trim first moves a module
+version's directory whole into `cache/evicting/`, out of Go's sight, so one
+stopped halfway never leaves Go a version missing files (the next trim removes
+what is left there), and makes it writable, as `go clean -modcache` does: Go
+makes module versions read-only. Its use stays near its budget during a sweep,
+not just after it. Because a tool may read what it cached a moment ago, trimming
+waits for the extractions this process is running and holds new ones back until
+it's done, and it leaves a cache alone while another Projections process is
+extracting with it (`cache prune` reports it as busy).
 
 Set a budget in bytes with the budget variable or in your
 [user configuration](environments.md) (`config.json`); the variable wins:
 
 ```json
-{"toolchainCaches": {"go": {"budgetBytes": 4294967296}}}
+{"toolchainCaches": {"go": {"budgetBytes": 4294967296}, "goModules": {"budgetBytes": 8589934592}}}
 ```
 
 `projections doctor` shows each cache's size, budget and directory, and warns
 when one is over its budget. Deleting a toolchain cache is always safe: the
-toolchain rebuilds what it needs.
+toolchain rebuilds or downloads again what it needs (a module cache's
+directories are read-only: `chmod -R u+w` it first).
 
 ## Generation store
 
@@ -175,11 +223,14 @@ reason is one of: a run for that commit is still queued or in progress; the run
 finished without publishing the artifact; its artifact recorded the projection
 as not produced or failed (with its diagnostic); it projected it with another
 definition; no run of the Projections workflow ran for that commit, because its
-triggers (a `paths` filter, say) skipped it; or no run of the Projections
-workflow has published an artifact for that commit. If the side can't be
-extracted locally either, for example because its build outputs exist only in
-CI, the error leads with that reason. Older artifacts whose pull request runs
-stored comparisons still work: both sides of each comparison document are
+triggers (a `paths` filter, say) skipped it; a run of a workflow file that uses
+the Action at that commit ran, but isn't counted as the Projections workflow
+(its file isn't on the default branch, doesn't use the Action there, or
+`ciWorkflows` doesn't name it), named with how to count it; or no run of the
+Projections workflow has published an artifact for that commit. If the side
+can't be extracted locally either, for example because its build outputs exist
+only in CI, the error leads with that reason. Older artifacts whose pull request
+runs stored comparisons still work: both sides of each comparison document are
 reused.
 
 Only authenticated extractions are marked `official: true`. With `--ci`, the CLI

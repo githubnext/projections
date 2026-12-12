@@ -13,6 +13,7 @@ import {selector, type Selector} from './memo.js'
 import type {Highlighting, ProjectionOptions} from './types.js'
 
 type Kinds = NonNullable<ProjectionOptions['presentation']>['kinds']
+type Noun = NonNullable<ProjectionOptions['presentation']>['noun']
 
 export interface RendererPayloadsInput {
   options: ProjectionOptions
@@ -44,6 +45,7 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
     // A focus is part of the document a renderer is sent, so a new one is a new init; compared by value, as kinds are.
     const focusOf = byValue<RendererFocus | undefined>()
     const kindsOf = byValue<Kinds>()
+    const nounOf = byValue<Noun>()
     const progressOf = memo((progress: number, comparing: boolean, highlighting: Highlighting, direction: 1 | -1): ProgressPayload => ({
       progress,
       highlighting: !comparing || highlighting === 'off' ? 0 : highlighting === 'on' ? 1 : diffEmphasis(progress),
@@ -75,10 +77,11 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
         name: string | undefined,
         diff: boolean,
         kinds: Kinds,
+        noun: Noun,
         focus: RendererFocus | undefined,
       ): InitPayload => {
         const base = {
-          projection: {id, title, renderer: declared ?? name ?? '', ...(kinds ? {kinds} : {})},
+          projection: {id, title, renderer: declared ?? name ?? '', ...(kinds ? {kinds} : {}), ...(noun ? {noun} : {})},
           ...(focus ? {focus} : {}),
           ...environment,
           locale: locale(),
@@ -129,6 +132,7 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
           renderer?.name,
           mode === 'diff',
           kindsOf(options.presentation?.kinds),
+          nounOf(options.presentation?.noun),
           focusOf(options.focus),
         ),
       )

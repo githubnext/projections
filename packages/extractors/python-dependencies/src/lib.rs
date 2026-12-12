@@ -288,14 +288,7 @@ fn requirement_files(definition: &Value, files: &[String], base: &str) -> Result
 /// The root is a project when it is named, declares dependencies, or has no members.
 fn projects(cx: &Context, files: &[String], base: &str, manifest: Option<&Manifest>) -> Result<Vec<Project>> {
     let Some(manifest) = manifest else {
-        return Ok(vec![Project {
-            name: None,
-            label: None,
-            directory: String::new(),
-            manifest: None,
-            version: None,
-            declarations: vec![],
-        }]);
+        return Ok(vec![Project::default()]);
     };
     let mut projects = vec![project(manifest, "")?];
     if let Some((members, exclude)) = manifest.workspace() {
@@ -330,6 +323,9 @@ fn project(manifest: &Manifest, directory: &str) -> Result<Project> {
         directory: directory.to_owned(),
         manifest: Some(manifest.path.clone()),
         version: manifest.version().map(str::to_owned),
+        requires_python: manifest.requires_python()?,
+        build_backend: manifest.build_backend()?,
+        build_requires: manifest.build_requires()?,
         declarations: manifest.declarations()?,
     })
 }
@@ -347,17 +343,7 @@ fn apply(projects: &mut Vec<Project>, lockfile: &Lockfile) {
         return;
     }
     if projects.first().is_none_or(|p| !p.directory.is_empty()) {
-        projects.insert(
-            0,
-            Project {
-                name: None,
-                label: None,
-                directory: String::new(),
-                manifest: None,
-                version: None,
-                declarations: vec![],
-            },
-        );
+        projects.insert(0, Project::default());
     }
     let root: &mut Vec<Declaration> = &mut projects[0].declarations;
     // A uv lockfile records what a virtual root's manifest declares; requirements files add to it.

@@ -324,7 +324,7 @@ export const SweepCellSchema = define(
       extracted: Type.Optional(
         annotated(Type.Integer({minimum: 0, maximum: 2}), {
           description:
-            'For a failed cell, how many of its two revisions extracted: 2 when only comparing them failed. A projection whose every extraction failed (none of its cells extracted either revision) is `blocked`.',
+            'For a failed cell, how many of its two revisions extracted: 2 when only comparing them failed. A revision that lacks what the projection describes (before a change added it) is not counted, since running on nothing does not show the extractor can run here. A projection whose every extraction failed (none of its cells extracted either revision) is `blocked`.',
         }),
       ),
       reason: Type.Optional(

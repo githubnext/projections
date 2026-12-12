@@ -5,7 +5,7 @@ import {annotationAnchorAttribute, annotationAnchors, annotationAttribute, toggl
 import {badgeStyle} from './badge-style.js'
 import {clipRect} from './geometry.js'
 import {annotationName, itemName} from './names.js'
-import {badgeCountLimit, badgeGap} from '../constants.js'
+import {badgeCountLimit, badgeGap, badgeOverhang, scopeIdLength, scopeIdRadix} from '../constants.js'
 import type {BadgeAnchor} from './entities.js'
 
 interface Badge {
@@ -59,8 +59,10 @@ export function badgePositions(spots: readonly BadgeSpot[]): {left: number; top:
     const key = `${corner} ${rect.x} ${rect.y} ${rect.width} ${rect.height}`
     const shift = taken.get(key) ?? 0
     taken.set(key, shift + size.width + badgeGap)
-    const x = corner.endsWith('left') ? rect.x - size.width * 0.3 + shift : rect.x + rect.width - size.width * 0.7 - shift
-    const y = corner.startsWith('top') ? rect.y - size.height * 0.3 : rect.y + rect.height - size.height * 0.7
+    const x = corner.endsWith('left')
+      ? rect.x - size.width * badgeOverhang + shift
+      : rect.x + rect.width - size.width * (1 - badgeOverhang) - shift
+    const y = corner.startsWith('top') ? rect.y - size.height * badgeOverhang : rect.y + rect.height - size.height * (1 - badgeOverhang)
     return {spot, key, x, y}
   })
   // Each strip of badges at one corner, from its leftmost badge's left side to its rightmost's right side.
@@ -87,8 +89,10 @@ function cornerOf(element: Element | undefined): AnnotationAnchor {
 }
 
 /** The text a badge shows: its count, capped at `99+`, or nothing (a dot). */
-const countText = (mark: AnnotationMark) =>
-  mark.count !== undefined && mark.count !== 0 ? (mark.count > badgeCountLimit ? `${badgeCountLimit}+` : String(mark.count)) : ''
+function countText(mark: AnnotationMark): string {
+  if (mark.count === undefined || mark.count === 0) return ''
+  return mark.count > badgeCountLimit ? `${badgeCountLimit}+` : String(mark.count)
+}
 
 /** Shows `badge` when its item is visible at a rectangle in `annotated`; returns that rectangle. */
 function showBadge(badge: Badge, rect: AnchorRect | undefined): rect is AnchorRect {
@@ -104,7 +108,9 @@ const badgeId = (target: EventTarget | null) =>
 export function createBadgeOverlay(options: BadgeOverlayOptions): BadgeOverlay {
   const {view, document, marks} = options
   const badges = new Map<string, Badge>()
-  const scope = `projections-annotations-${Math.random().toString(36).slice(2, 10)}`
+  const scope = `projections-annotations-${Math.random()
+    .toString(scopeIdRadix)
+    .slice(2, 2 + scopeIdLength)}`
   let overlay: HTMLDivElement | null = null
   let stylesheet: HTMLStyleElement | null = null
 

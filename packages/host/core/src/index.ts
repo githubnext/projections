@@ -98,6 +98,7 @@ export {
   viewControls,
   viewLabel,
   viewNotices,
+  viewAttributionLead,
 } from './view-model.js'
 export type {
   FeatureName,
@@ -166,6 +167,7 @@ export type {PaneState, RendererPaneProps} from './pane.js'
 export {describeChange, rowItems, rowStatusCounts, rowTitles, statusLabel, subjectRows, subjectVariation} from './model.js'
 export type {Row, Variation, ViewSubject} from './model.js'
 export {comparisonLead} from './review.js'
+export {attributionNotices, isAttributionNotice, reversedAttribution, subjectAttribution, type AttributionNotices} from './attribution.js'
 export {RendererFrame} from './frame.js'
 export {fetchedRendererDocuments, rendererBlobDocument, rendererDocumentHtml, setRendererDocuments} from './frame/documents.js'
 export type {RendererDocumentOpener} from './frame/documents.js'
@@ -271,8 +273,17 @@ export {
   variedWords,
   viewScopes,
   presenceLabel,
+  isScopeChange,
+  noChangesWords,
 } from '@githubnext/projections-renderer-sdk/presentation'
-export type {SubjectPresence, SummaryCount, SummaryDelta, ViewScope} from '@githubnext/projections-renderer-sdk/presentation'
+export type {
+  NoChangesSubject,
+  NoChangesWords,
+  SubjectPresence,
+  SummaryCount,
+  SummaryDelta,
+  ViewScope,
+} from '@githubnext/projections-renderer-sdk/presentation'
 export {useFullscreen} from './fullscreen.js'
 export type {FullscreenState} from './fullscreen.js'
 export {paneMinWidth, usePaneRoom, usePinnedPane} from './projections-pane.js'

@@ -1,81 +1,69 @@
-// What a choice shows: the pair it resolves to from what the repository says, the automatic choice before anyone picks,
-// why a choice doesn't apply here, and the choice a pair is. Like the rest of `choices/`, nothing here imports VS Code.
+// What a choice shows: the pair it resolves to, why a choice doesn't apply here, and the choice a pair is. The CLI
+// decides all of it (`GET /api/view`: the choice the folder opens on, and every choice it offers with whether it
+// applies); this only looks its answer up. Like the rest of `choices/`, nothing here imports VS Code.
 
+import type {ViewChoiceListing} from '@githubnext/projections-schemas/runner'
 import {type RevisionPair, samePair} from '../projections/pairs.ts'
 import {pairOf, type Choice, type RepositoryFacts} from './model.ts'
 
-/** The repository's latest release tag, from its suggestions. */
-export const tag = (facts: RepositoryFacts) => facts.suggestions.find(item => item.source === 'tag')
+/** A pair as the CLI gives it, without its empty before. */
+export const revisions = (pair: {before?: string | null; after: string}): RevisionPair => ({
+  ...(pair.before ? {before: pair.before} : {}),
+  after: pair.after,
+})
 
-/** Whether `HEAD` is ahead of the default branch: on another branch whose merge base isn't `HEAD`. */
-export function isAhead(facts: RepositoryFacts): boolean {
-  return Boolean(facts.mergeBase && facts.head && facts.mergeBase !== facts.head)
+/** The choice as the CLI listed it, when it lists it (the standard choices and bookmarks). */
+export function listing(choice: Choice, facts: RepositoryFacts): ViewChoiceListing | undefined {
+  return facts.view?.choices?.find(item => item.id === choice.id)
 }
 
-/**
- * The choice a repository opens on before anyone picks: Branch changes when it's ahead, else Uncommitted changes with
- * edits, else Current state. Never one the quick pick hides: Branch changes needs commits ahead, so it is never
- * Uncommitted changes' equivalent.
- */
-export function automaticChoice(facts: RepositoryFacts): Choice {
-  if (isAhead(facts)) return {id: 'branch'}
-  if (facts.dirty && facts.head) return {id: 'uncommitted'}
-  return {id: 'now'}
+/** Whether `choice` is the one the CLI described for the folder (a pull request or two revisions also by their pair). */
+export function isDescribed(choice: Choice, facts: RepositoryFacts): boolean {
+  const view = facts.view
+  if (view?.choice.id !== choice.id) return false
+  return choice.pair ? samePair(choice.pair, revisions(view.pair)) : true
 }
 
 /** The pair a choice shows now, or none when it doesn't apply here (Branch changes on the default branch, say). */
 export function resolveChoice(choice: Choice, facts: RepositoryFacts): RevisionPair | undefined {
   const id = choice.id
-  if (id === 'now') return {after: 'working-tree'}
-  if (id === 'uncommitted') return facts.head ? {before: 'HEAD', after: 'working-tree'} : undefined
-  if (id === 'branch') return facts.mergeBase ? {before: facts.mergeBase, after: 'working-tree'} : undefined
-  if (id === 'last-commit') return facts.suggestions.some(item => item.source === 'parent') ? {before: 'HEAD~1', after: 'HEAD'} : undefined
-  if (id === 'release') {
-    const found = tag(facts)
-    return found ? {...(found.before ? {before: found.before} : {}), after: found.after} : undefined
-  }
-  if (id.startsWith('bookmark:')) {
-    const found = facts.bookmarks.find(item => item.id === id.slice('bookmark:'.length))
-    return found ? {...(found.before ? {before: found.before} : {}), after: found.after} : undefined
-  }
-  if (id.startsWith('pair:')) return choice.pair ?? pairOf(id)
   if (id === 'custom' || id.startsWith('pr:')) return choice.pair
-  return undefined
+  if (id.startsWith('pair:')) return choice.pair ?? pairOf(id)
+  if (isDescribed(choice, facts) && facts.view) return revisions(facts.view.pair)
+  const listed = listing(choice, facts)
+  return listed?.pair ? revisions(listed.pair) : undefined
 }
 
-/** Why a choice doesn't apply here, for the picker. */
+/** Why a choice doesn't apply here, as the CLI says, for the picker. */
 export function unavailableReason(choice: Choice, facts: RepositoryFacts): string | undefined {
   if (resolveChoice(choice, facts)) return undefined
-  if (choice.id === 'uncommitted' || choice.id === 'last-commit') return facts.head ? 'no earlier commit' : 'no commits yet'
-  if (choice.id === 'branch') {
-    return facts.branch && facts.branch === facts.defaultBranch
-      ? `you're on ${facts.branch}`
-      : facts.defaultBranch
-        ? `no merge base with ${facts.defaultBranch}`
-        : 'no default branch'
-  }
-  if (choice.id === 'release') return 'no earlier tag'
-  return 'not here'
+  return listing(choice, facts)?.reason ?? 'not here'
 }
 
 /**
- * What a remembered choice shows now: it, resolved again (refs move: the merge base, `HEAD`), or, when it no longer
- * applies, the automatic choice. `automatic` says the person hasn't picked (or their pick doesn't apply here).
+ * What the remembered choice shows now, as the CLI resolved it (refs move: the merge base, `HEAD`), or, when it no
+ * longer applies, the choice the folder opens on. `automatic` says the person hasn't picked (or their pick doesn't apply).
  */
 export function effectiveChoice(
   remembered: Choice | undefined,
   facts: RepositoryFacts,
 ): {choice: Choice; pair: RevisionPair; automatic: boolean} {
-  const pair = remembered ? resolveChoice(remembered, facts) : undefined
-  if (remembered && pair) return {choice: remembered, pair, automatic: false}
-  const automatic = automaticChoice(facts)
-  return {choice: automatic, pair: resolveChoice(automatic, facts) ?? {after: 'working-tree'}, automatic: true}
+  const view = facts.view
+  if (!view) return {choice: remembered ?? {id: 'now'}, pair: {after: 'working-tree'}, automatic: !remembered}
+  const pair = revisions(view.pair)
+  if (remembered && !view.choice.automatic && view.choice.id === remembered.id) return {choice: remembered, pair, automatic: false}
+  const id = view.choice.id
+  const choice: Choice = {
+    id,
+    ...(id.startsWith('pair:') ? {pair} : {}),
+    ...(view.choice.pairTitle ? {title: view.choice.pairTitle} : {}),
+  }
+  return {choice, pair, automatic: true}
 }
 
-/** The choice a pair is, when one names it (from Swap or an agent tool), else two revisions (`custom`). */
+/** The choice a pair is, when the CLI resolves one to it, else two revisions (`custom`). */
 export function identifyPair(pair: RevisionPair, facts: RepositoryFacts): Choice {
-  for (const id of ['now', 'uncommitted', 'branch', 'last-commit', 'release']) if (samePair(resolveChoice({id}, facts), pair)) return {id}
-  const bookmark = facts.bookmarks.find(item => !!item.id && samePair(item, pair))
-  if (bookmark) return {id: `bookmark:${bookmark.id}`}
+  const listed = facts.view?.choices?.find(item => item.available && item.pair && samePair(revisions(item.pair), pair))
+  if (listed) return {id: listed.id}
   return {id: 'custom', pair: {...(pair.before ? {before: pair.before} : {}), after: pair.after}}
 }

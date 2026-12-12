@@ -83,3 +83,38 @@ fn a_definition_may_name_its_schema_for_editors() {
     // Accepted, and left out of the normalized definition, so the digest is the same with or without it.
     assert_eq!(validate_definition(&named).unwrap(), validate_definition(&bare).unwrap());
 }
+
+#[test]
+fn a_new_extraction_records_its_built_ins_default_noun_unless_the_definition_declares_one() {
+    let recorded = |extractor: &str, presentation: Value| {
+        let mut definition = json!({"id": "x", "extractor": extractor, "renderer": "graph"});
+        if !presentation.is_null() {
+            definition["presentation"] = presentation;
+        }
+        let definition = validate_definition(&definition).unwrap();
+        // Validating keeps what the definition declares: a saved document's definition reads as it was recorded.
+        assert_eq!(validate_definition(&definition).unwrap(), definition);
+        crate::artifact::recorded_definition(&definition)["presentation"].clone()
+    };
+    let flow = json!({"singular": "request flow", "plural": "request flows"});
+    assert_eq!(recorded("go-request-flows", Value::Null), json!({"noun": flow}));
+    // Its other presentation settings stay beside the default.
+    assert_eq!(
+        recorded("go-request-flows", json!({"mode": "diff"})),
+        json!({"mode": "diff", "noun": flow})
+    );
+    // The definition's own noun replaces the default.
+    let endpoint = json!({"singular": "endpoint", "plural": "endpoints"});
+    assert_eq!(recorded("go-request-flows", json!({"noun": endpoint})), json!({"noun": endpoint}));
+    // A built-in without a default, and a command, have none.
+    assert_eq!(recorded("repository-map", Value::Null), Value::Null);
+    let command = validate_definition(&json!({"id": "x", "extractor": {"command": ["node", "x.mjs"]}, "renderer": "graph"})).unwrap();
+    assert!(crate::artifact::recorded_definition(&command).get("presentation").is_none());
+    // Validating a definition never adds the default.
+    assert!(
+        validate_definition(&json!({"id": "x", "extractor": "go-request-flows", "renderer": "graph"}))
+            .unwrap()
+            .get("presentation")
+            .is_none()
+    );
+}

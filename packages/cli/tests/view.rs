@@ -11,7 +11,15 @@ use projections_cli::{
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+#[path = "../src/test_support.rs"]
+mod test_support;
+
 fn git(root: &Path, arguments: &[&str]) {
+    git_output(root, arguments);
+}
+
+/// Runs Git in `root` and returns what it printed, trimmed.
+fn git_output(root: &Path, arguments: &[&str]) -> String {
     let output = Command::new("git")
         .args(["--no-pager", "-c", "core.hooksPath=/dev/null"])
         .args(["-c", "user.name=Viewer Fixture", "-c", "user.email=fixture@example.invalid"])
@@ -22,6 +30,7 @@ fn git(root: &Path, arguments: &[&str]) {
         .output()
         .unwrap();
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    String::from_utf8_lossy(&output.stdout).trim().to_owned()
 }
 
 fn assets(root: &Path) {
@@ -48,6 +57,11 @@ impl Fixture {
 
     /// A fixture whose repository `prepare` adds to, with a service that may run repository code.
     async fn with(trust: bool, prepare: impl FnOnce(&Path)) -> Self {
+        Self::starting(trust, None, prepare).await
+    }
+
+    /// [`Fixture::with`], its viewer applying the definition from `definition_revision` (`view --definition-revision`).
+    async fn starting(trust: bool, definition_revision: Option<&str>, prepare: impl FnOnce(&Path)) -> Self {
         let root = std::env::current_dir()
             .unwrap()
             .join("target")
@@ -95,7 +109,7 @@ impl Fixture {
             ViewerOptions {
                 port: 0,
                 idle: None,
-                definition_revision: None,
+                definition_revision: definition_revision.map(str::to_owned),
                 token: None,
             },
         )
@@ -191,6 +205,74 @@ async fn the_bare_port_says_how_to_get_the_link_without_giving_it() {
 }
 
 #[tokio::test]
+async fn current_view_names_the_definition_the_viewer_applies_and_modes_in_host_order() {
+    let fixture = Fixture::starting(false, Some("HEAD"), |_| {}).await;
+    // A local edit the viewer deliberately doesn't apply.
+    fs::write(
+        fixture.repo.join(".github/projections/packages.json"),
+        r#"{"id": "packages", "title": "Edited map", "extractor": "workspace-dependencies", "renderer": "dependencies"}"#,
+    )
+    .unwrap();
+    let shown = fixture
+        .request("POST", "control/show", Some(&json!({"choice": "last-commit"})))
+        .await
+        .json()
+        .unwrap();
+    let generation = shown["state"]["generation"].clone();
+    let report = json!({"page": "p1", "generation": generation, "view": {"mode": "diff", "modes": ["animated", "swipe", "diff"], "showAs": "renderer"},
+        "summary": {"projection": {"id": "packages"}, "status": "ok"}});
+    assert_eq!(fixture.request("POST", "view/report", Some(&report)).await.status, 200);
+    let read = fixture
+        .request("POST", "control/tool/current_view", Some(&json!({})))
+        .await
+        .json()
+        .unwrap();
+    let text = read["content"][0]["text"].as_str().unwrap();
+    assert!(
+        text.contains("\nDefinition applied: HEAD's: the definition's uncommitted edits are not applied.\n"),
+        "{text}"
+    );
+    assert!(!text.contains("with any uncommitted edits"), "{text}");
+    assert!(text.contains("\nMode: Diff (of Diff, Animated, Swipe).\n"), "{text}");
+    assert!(
+        text.contains("\nShowing: Last commit (previous commit → last commit). Before "),
+        "{text}"
+    );
+    let description = &read["structuredContent"]["description"];
+    assert_eq!(description["definition"]["source"], "revision");
+    assert_eq!(description["definition"]["edits"], "edited");
+    fixture.close().await;
+}
+
+#[tokio::test]
+async fn the_description_follows_the_repository_as_it_moves() {
+    let fixture = Fixture::new().await;
+    fixture
+        .request("POST", "control/show", Some(&json!({"choice": "last-commit"})))
+        .await;
+    let read = || async {
+        fixture
+            .request("POST", "control/tool/current_view", Some(&json!({})))
+            .await
+            .json()
+            .unwrap()["structuredContent"]["description"]
+            .clone()
+    };
+    let before = read().await;
+    // A commit moves HEAD: the pair still names HEAD~1 → HEAD, and the description names its new commits.
+    fs::write(fixture.repo.join("packages/a/package.json"), r#"{"name": "a", "version": "3.0.0"}"#).unwrap();
+    git(&fixture.repo, &["commit", "--quiet", "-am", "Bump a again"]);
+    let head = git_output(&fixture.repo, &["rev-parse", "HEAD"]);
+    let after = read().await;
+    assert_ne!(before["after"]["commit"], after["after"]["commit"]);
+    assert_eq!(after["after"]["commit"], head.as_str());
+    assert_eq!(after["after"]["subject"], "Bump a again");
+    let state = fixture.request("GET", "control/state", None).await.json().unwrap();
+    assert_eq!(state["state"]["description"], after, "pages see it too");
+    fixture.close().await;
+}
+
+#[tokio::test]
 async fn current_view_says_what_it_saw_when_no_page_counts() {
     let fixture = Fixture::new().await;
     let url = fixture.viewer.url().to_owned();
@@ -281,13 +363,19 @@ async fn show_resolves_choices_and_pages_follow_and_report() {
     assert_eq!(state["mode"], "side-by-side");
     let generation = state["generation"].as_u64().unwrap();
 
-    // Named revisions are said by their subjects.
+    assert_eq!(state["description"]["choice"]["id"], "last-commit");
+    assert_eq!(state["description"]["text"], "Last commit · previous commit → last commit");
+
+    // Named revisions are described by the runner, each side named with its subject.
     let named = fixture
         .request("POST", "control/show", Some(&json!({"before": "HEAD~1", "after": "working-tree"})))
         .await
         .json()
         .unwrap();
-    assert_eq!(named["state"]["compared"], "“Add the package map” → your files");
+    assert_eq!(named["state"]["compared"], "Two revisions");
+    let description = &named["state"]["description"];
+    assert_eq!(description["before"]["subject"], "Add the package map");
+    assert_eq!(description["after"]["name"], "Working tree");
     assert_eq!(named["state"]["mode"], "side-by-side", "the same projection keeps its mode");
 
     // A page long-polls for the next generation; a report from a page that has caught up applies the selection.
@@ -324,7 +412,7 @@ async fn show_resolves_choices_and_pages_follow_and_report() {
 
     for (input, error) in [
         (json!({"projection": "nope"}), "no projection nope"),
-        (json!({"choice": "branch"}), "Branch changes don't apply"),
+        (json!({"choice": "branch"}), "Branch changes doesn't apply here"),
         (json!({"scenario": "nope"}), "no scenario nope"),
         (json!({"before": "no-such-ref"}), "no-such-ref"),
     ] {
@@ -832,4 +920,104 @@ fn canvas_install_writes_the_copilot_extension_once() {
     assert!(install(&["--force"]).status.success());
     assert_eq!(fs::read_to_string(&file).unwrap(), source);
     let _ = fs::remove_dir_all(&root);
+}
+
+/// `GET /api/definitions` decides each custom renderer's trust from its definition alone, so the Git processes it
+/// runs don't grow with the custom renderers it lists (#928). It used to compare each bundle with the one at the merge
+/// base with the default branch, dozens of Git processes per definition.
+#[test]
+#[cfg(unix)]
+fn listing_definitions_runs_no_git_per_custom_renderer() {
+    use std::io::{BufRead, BufReader, Write};
+    let real = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+        .map(|directory| directory.join("git"))
+        .find(|file| file.is_file())
+        .unwrap()
+        .canonicalize()
+        .unwrap();
+    let git_processes = |renderers: usize| -> usize {
+        let root = std::env::current_dir()
+            .unwrap()
+            .join("target")
+            .join(format!("definitions-git-test-{}", Uuid::new_v4()));
+        let repo = root.join("repo");
+        assets(&root.join("assets"));
+        fs::create_dir_all(repo.join(".projections")).unwrap();
+        for index in 0..renderers {
+            let bundle = repo.join(format!("ui{index}"));
+            fs::create_dir_all(&bundle).unwrap();
+            fs::write(
+                bundle.join("renderer.json"),
+                r#"{"format":"projections.renderer","version":0,"name":"cards","title":"Cards","handles":[]}"#,
+            )
+            .unwrap();
+            fs::write(bundle.join("index.html"), format!("<!doctype html><p>{index}</p>")).unwrap();
+            fs::write(
+                repo.join(format!(".projections/custom{index}.json")),
+                json!({"id": format!("custom{index}"), "extractor": "repository-map", "renderer": {"bundle": format!("ui{index}")}})
+                    .to_string(),
+            )
+            .unwrap();
+        }
+        git(&repo, &["init", "--quiet", "--initial-branch=main"]);
+        git(&repo, &["add", "."]);
+        git(&repo, &["commit", "--quiet", "-m", "Start"]);
+        // The default branch holds these very bundles, which the comparison used to look for.
+        git(&repo, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+        git(&repo, &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
+        let tools = root.join("tools");
+        let log = root.join("git.log");
+        fs::create_dir_all(&tools).unwrap();
+        test_support::write_executable(
+            &tools.join("git"),
+            &format!("#!/bin/sh\necho >> '{}'\nexec '{}' \"$@\"\n", log.display(), real.display()),
+        );
+        let path = std::env::join_paths(std::iter::once(tools).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
+        let mut child = Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(["serve", "--stdio", "-C"])
+            .arg(&repo)
+            .env("PATH", path)
+            .env("PROJECTIONS_CACHE_DIR", root.join("cache"))
+            .env("PROJECTIONS_INSPECTOR_ASSETS", root.join("assets"))
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut input = child.stdin.take().unwrap();
+        let mut output = BufReader::new(child.stdout.take().unwrap());
+        let mut call = |id: u64, method: &str, params: Value| -> Value {
+            writeln!(input, "{}", json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})).unwrap();
+            input.flush().unwrap();
+            loop {
+                let mut line = String::new();
+                assert!(output.read_line(&mut line).unwrap() > 0, "the backend exited");
+                let message: Value = serde_json::from_str(&line).unwrap();
+                if message["id"] == id {
+                    return message["result"].clone();
+                }
+            }
+        };
+        let logged = || fs::read_to_string(&log).map_or(0, |text| text.lines().count());
+        call(1, "initialize", json!({}));
+        // Startup may still be running Git of its own: the fewest of a few reads is the request's own.
+        let fewest = (2..5)
+            .map(|id| {
+                let before = logged();
+                let response = call(id, "request", json!({"method": "GET", "path": "/api/definitions?ref=working-tree"}));
+                assert_eq!(response["status"], 200, "{response}");
+                let policies = response["body"]["policies"].as_array().unwrap();
+                assert_eq!(policies.len(), renderers, "{response}");
+                assert!(policies.iter().all(|policy| policy["rendererRequiresTrust"] == true), "{response}");
+                logged() - before
+            })
+            .min()
+            .unwrap();
+        drop(input);
+        child.wait().unwrap();
+        let _ = fs::remove_dir_all(&root);
+        fewest
+    };
+    let (one, six) = (git_processes(1), git_processes(6));
+    assert!(six <= one + 2, "{one} Git processes listing one custom renderer, {six} listing six");
 }

@@ -11,6 +11,8 @@ import type {FilterPayload} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Extraction} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from './model.js'
 import {foldParts, foldPrefix, partsOf, sides, type Side} from './scope-parts.js'
+import {groupRows, openedMembers} from './scope-groups.js'
+import type {NeighbourGroup} from './scope-neighbourhood.js'
 
 export {foldPrefix} from './scope-parts.js'
 
@@ -57,6 +59,11 @@ export function showsNoChanges(model: ComparisonModel | undefined, filter: Filte
 export interface ScopeView extends ChangesScope {
   /** The model of every item: what a canvas's `model` (`MountOptions.scope` `subset`) narrows. */
   all: ComparisonModel
+  /**
+   * Neighbours a subset canvas draws as one card each (`connectingContext`, `MountOptions.scope` `groups`), by the group
+   * card's ID: its members for its aliases, and the way `expand` opens it.
+   */
+  groups: ReadonlyMap<string, NeighbourGroup>
   /**
    * Shows these items too, or opens these folds (`isFold`), until the host's scope changes. A canvas lays them out with
    * the rest; an open fold stays, as the way to fold its parts again.
@@ -106,6 +113,37 @@ export function foldList<T>(
 }
 
 /**
+ * How many items a folded list lists: one for each item it shows, and each closed fold's items, which the fold stands
+ * for. An open fold's items follow it as items, so they count there. Count a header from the entries its rows are drawn
+ * from (`Group`'s `count`), never from a list of its own, so the two can't disagree.
+ */
+export function listedCount(entries: readonly Folded<unknown>[]): number {
+  let count = 0
+  for (const entry of entries) {
+    if (entry.type === 'item') count += 1
+    else if (!entry.open) count += entry.items.length
+  }
+  return count
+}
+
+/**
+ * The items a folded list draws that `shown` leaves out: a lone one between two shown items, which `foldList` keeps as a
+ * row because its fold would take as much room. An opened fold's run isn't counted: it is still folded, the person
+ * opened it. Report them (`useScopeKept`), so the host doesn't count a row it sees as hidden.
+ */
+export function keptBeyondScope<T>(entries: readonly Folded<T>[], idOf: (item: T) => string, shown: ReadonlySet<string>): string[] {
+  const kept: string[] = []
+  let opened = 0
+  for (const entry of entries) {
+    if (entry.type === 'fold') {
+      if (entry.open) opened = entry.items.length
+    } else if (opened > 0) opened -= 1
+    else if (!shown.has(idOf(entry.item))) kept.push(idOf(entry.item))
+  }
+  return kept
+}
+
+/**
  * How `scopedModel` treats the parts of a shown entity (the items it contains): left out; kept whole, for a card that
  * draws its parts as one; or folded, each entity's left-out parts standing as one more part, a fold (`foldPrefix`).
  */
@@ -129,15 +167,19 @@ export interface ScopedModel<X extends Extraction = Extraction> {
  * scope leaves out. Steps keep their kept rows, and a step left with none is dropped. Every other item takes no room.
  * A fold is an unchanged entity of its parts' most common kind, labeled with their counts and contained by its entity
  * in each revision that has it. A fold in `open` shows its parts and stays, labeled `Hide …` with `data.open`, as the
- * way to fold them again.
+ * way to fold them again. Each neighbour group (`groups`, `connectingContext`) is a card of its own, linked to its
+ * anchor, and opens the same way (`groupRows`).
  */
 export function scopedModel<X extends Extraction>(
   model: ComparisonModel<X>,
   shown: ReadonlySet<string>,
   parts: ScopedParts = 'omit',
   open: ReadonlySet<string> = new Set(),
+  groups: ReadonlyMap<string, NeighbourGroup> = new Map(),
 ): ScopedModel<X> {
-  const entities = new Set(model.entities.filter(row => shown.has(row.id)).map(row => row.id))
+  // An open neighbour group's members are drawn, in their containers, like what the scope shows (`openedMembers`).
+  const opened = openedMembers(model, groups, open)
+  const entities = new Set(model.entities.filter(row => shown.has(row.id) || opened.has(row.id)).map(row => row.id))
   const contained = parts === 'omit' ? undefined : partsOf(model)
   if (parts === 'whole' && contained) {
     const stack = [...entities]
@@ -158,6 +200,9 @@ export function scopedModel<X extends Extraction>(
   } = parts === 'fold' && contained
     ? foldParts(model, entities, contained, open)
     : {folds: new Map<string, string[]>(), rows: [], links: []}
+  // Neighbour groups (`connectingContext`): one card each, linked to its anchor; an open one shows its members.
+  const grouped = groupRows(model, entities, groups, open)
+  for (const [id, members] of grouped.folds) folds.set(id, members)
   const endsShown = (row: ComparisonModel<X>['relationships'][number]) =>
     sides.every(side => {
       const item = row[side]
@@ -166,8 +211,8 @@ export function scopedModel<X extends Extraction>(
   const relationships = model.relationships.filter(row => endsShown(row) && (shown.has(row.id) || !isScopeChange(row)))
   const keptRelationships = new Set(relationships.map(row => row.id))
   const entityRows = model.entities.filter(row => entities.has(row.id))
-  const allEntities = [...entityRows, ...foldRows]
-  const allRelationships = [...relationships, ...foldLinks]
+  const allEntities = [...entityRows, ...foldRows, ...grouped.rows]
+  const allRelationships = [...relationships, ...foldLinks, ...grouped.links]
   const extraction = (side: Side): X => {
     const items = <T extends {id: string}>(rows: readonly Partial<Record<Side, T>>[]) => rows.flatMap(row => (row[side] ? [row[side]] : []))
     return {...model[side], entities: items(allEntities), relationships: items(allRelationships)}
@@ -183,7 +228,7 @@ export function scopedModel<X extends Extraction>(
   const rowMap = (side: Side) =>
     new Map([
       ...[...model.entityRow[side]].filter(([, row]) => entities.has(row)),
-      ...foldRows.filter(row => row[side]).map(row => [row.id, row.id] as const),
+      ...[...foldRows, ...grouped.rows].filter(row => row[side]).map(row => [row.id, row.id] as const),
     ])
   return {
     model: {

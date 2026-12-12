@@ -31,13 +31,22 @@ type Collect = fn(&Context) -> Result<Value>;
 const IDENTITY_VERSIONS: &[(&str, &str)] = &[
     // 0.3.4 (#440): every non-local package is `cargo:<name>:<source>@<line>`.
     ("cargo-dependencies", "2"),
-    // 0.4.1 (#784): a dependency is its requested token and occurrence (`dependsOn:constructor:class:Repository#2`),
-    // not its parameter position. Version 2: a package's class token is `class:<name>@<package>`; only kept
-    // application classes fall back to their file.
-    ("nestjs-di", "3"),
+    // 0.4.1 (#863): a token Nest makes up on every boot is named by what doesn't change: a `mixin()` class by its
+    // declared name (`class:QueueOptionsHolder`), a random part of a string token by its module
+    // (`CONFIGURABLE_MODULE_OPTIONS[QueueModule]`). Version 3 (#784): a dependency is its requested token and
+    // occurrence (`dependsOn:constructor:class:Repository#2`), not its parameter position. Version 2: a package's
+    // class token is `class:<name>@<package>`; only kept application classes fall back to their file.
+    ("nestjs-di", "4"),
     // 0.4.1 (#784): a dependency is its requested type and occurrence (`dependsOn:constructor:com.example.Repository#2`),
     // not its parameter position.
     ("spring-di", "2"),
+    // 0.4.1 (#909): a factory that is an anonymous function is named by the member that declares it and its
+    // occurrence there (`…:registration:factory:App:App.Setup::AddCore:lambda#2`), not by the closure and method names
+    // its compiler numbers by their place, which shifted whenever the registering library was recompiled. Version 2
+    // (#728): a registration is `<service>:registration:<binding>[#n]`, its position its link's `ordinal`.
+    ("dotnet-di", "3"),
+    // A resource from an undecided `#if` branch is `<name> [<its branch's own test>]`, whatever its siblings.
+    ("aspire-app-model", "2"),
 ];
 
 /// A built-in extractor's identity version (see [`IDENTITY_VERSIONS`]).
@@ -51,7 +60,7 @@ pub fn identity_version(id: &str) -> &'static str {
 /// How long an extractor that only reads files may run by default.
 pub const STATIC_TIMEOUT_MS: u64 = 30_000;
 
-/// How long `go-public-api` may run by default: about 1.5× the slowest cold run seen, a large root module type-checked
+/// How long `go-public-api` (and `go-request-flows`, which loads a module the same way) may run by default: about 1.5× the slowest cold run seen, a large root module type-checked
 /// with an empty Go build cache on a 2-vCPU runner (traefik 414 s, consul 399 s, dagger 326 s; 14 to 78 s warm). A
 /// first run is cold on a fresh CI runner, clone or sweep, so the default is sized for one.
 pub const GO_PUBLIC_API_TIMEOUT_MS: u64 = 600_000;
@@ -103,6 +112,7 @@ registry!(
     projections_extractor_typescript_public_api => 180_000,
     projections_extractor_rust_public_api => 300_000,
     projections_extractor_go_public_api => GO_PUBLIC_API_TIMEOUT_MS,
+    projections_extractor_go_request_flows => GO_PUBLIC_API_TIMEOUT_MS,
     projections_extractor_swift_public_api => 300_000,
     projections_extractor_python_public_api => STATIC_TIMEOUT_MS,
     projections_extractor_cargo_dependencies => 180_000,
@@ -123,6 +133,7 @@ registry!(
     projections_extractor_tetragon_policies => 180_000,
     projections_extractor_dotnet_public_api => 300_000,
     projections_extractor_dotnet_di => 300_000,
+    projections_extractor_effect_di => 180_000,
     projections_extractor_nestjs_di => 180_000,
     projections_extractor_spring_di => projections_extractor_spring_di::DEFAULT_TIMEOUT_MS,
     projections_extractor_openrewrite_data_tables => STATIC_TIMEOUT_MS,
@@ -180,6 +191,49 @@ pub const VERSION_ATTRIBUTES: &[(&str, &[&str])] = &[
     ("typescript-public-api", &["value"]),
 ];
 
+/// What a built-in extractor's projection tracks, `(singular, plural)`, where the noun is plain: the default
+/// `presentation.noun` of a definition that names the extractor and declares none, so a comparison without changes
+/// says "No request flow changes" rather than naming the projection's title. A definition's own noun replaces it.
+/// Extractors not listed have no default noun, and their definitions name their title.
+pub const NOUNS: &[(&str, (&str, &str))] = &[
+    ("go-request-flows", ("request flow", "request flows")),
+    ("github-actions-jobs", ("workflow", "workflows")),
+    // The database renderer's schemas, which its pane called "No schema changes".
+    ("django-migrations", ("schema", "schemas")),
+    ("django-schema", ("schema", "schemas")),
+    ("ecto-schema", ("schema", "schemas")),
+    ("efcore-schema", ("schema", "schemas")),
+    ("go-orm-schema", ("schema", "schemas")),
+    ("jpa-schema", ("schema", "schemas")),
+    ("prisma-schema", ("schema", "schemas")),
+    ("rails-schema", ("schema", "schemas")),
+    // Dependency graphs.
+    ("bundler-dependencies", ("dependency", "dependencies")),
+    ("cargo-dependencies", ("dependency", "dependencies")),
+    ("composer-dependencies", ("dependency", "dependencies")),
+    ("go-dependencies", ("dependency", "dependencies")),
+    ("mix-dependencies", ("dependency", "dependencies")),
+    ("nuget-dependencies", ("dependency", "dependencies")),
+    ("python-dependencies", ("dependency", "dependencies")),
+    ("swift-package-dependencies", ("dependency", "dependencies")),
+    ("workspace-dependencies", ("dependency", "dependencies")),
+    // Public APIs and the HTTP APIs a specification or router declares.
+    ("dotnet-public-api", ("API", "APIs")),
+    ("go-public-api", ("API", "APIs")),
+    ("python-public-api", ("API", "APIs")),
+    ("rust-public-api", ("API", "APIs")),
+    ("swift-public-api", ("API", "APIs")),
+    ("typescript-public-api", ("API", "APIs")),
+    ("openapi-spec", ("API", "APIs")),
+    ("phoenix-routes", ("route", "routes")),
+    ("rails-routes", ("route", "routes")),
+];
+
+/// The default noun of the built-in extractor `id`, `(singular, plural)` ([`NOUNS`]), or `None` when it has none.
+pub fn noun(id: &str) -> Option<(&'static str, &'static str)> {
+    NOUNS.iter().find(|(extractor, _)| *extractor == id).map(|(_, noun)| *noun)
+}
+
 fn template(descriptor: &Descriptor) -> Value {
     let mut template = json!({"id":descriptor.id,"title":descriptor.title,"extractor":descriptor.id,"renderer":descriptor.renderer});
     if let Some(inputs) = &descriptor.template_inputs {
@@ -205,12 +259,13 @@ pub fn catalog() -> Value {
             let descriptor = (extractor.descriptor)();
             let template = template(&descriptor);
             let relevance = hints(extractor, &template["inputs"]);
+            let configuration = configuration_of(extractor.id, &template["inputs"]);
             json!({
                 "id":descriptor.id,"title":descriptor.title,"description":descriptor.description,
                 "schema":descriptor.schema,"renderer":descriptor.renderer,"trust":descriptor.trust.as_str(),
                 "access":descriptor.access.as_str(),"determinism":descriptor.determinism.as_str(),
                 "inputs":descriptor.inputs,"template":template,"detects":descriptor.detects,
-                "relevance":relevance,"timeoutMs":extractor.timeout_ms
+                "relevance":relevance,"configuration":configuration,"timeoutMs":extractor.timeout_ms
             })
         })
         .collect();
@@ -232,6 +287,24 @@ pub fn relevance(definition: &Value) -> Vec<String> {
         .as_str()
         .and_then(find)
         .map_or_else(Vec::new, |extractor| hints(extractor, &definition["inputs"]))
+}
+
+/// The configuration globs of the built-in extractor a definition names, for its inputs: globs, relative to its project,
+/// naming repository files that shape what it produces without being what it describes, such as an OpenRewrite recipe.
+/// Each extraction records their digests (with the definition's own `configuration`), so a comparison can say when they
+/// differ. Empty for a custom extractor and for built-ins that read no such file.
+pub fn configuration(definition: &Value) -> Vec<String> {
+    definition["extractor"]
+        .as_str()
+        .map_or_else(Vec::new, |id| configuration_of(id, &definition["inputs"]))
+}
+
+/// The built-in extractor `id`'s own configuration globs for `inputs`, from its crate.
+fn configuration_of(id: &str, inputs: &Value) -> Vec<String> {
+    match id {
+        projections_extractor_openrewrite_data_tables::ID => projections_extractor_openrewrite_data_tables::configuration(inputs),
+        _ => Vec::new(),
+    }
 }
 
 /// `extractor`'s relevance hints for `inputs`, each once, in order.
@@ -266,7 +339,7 @@ pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
 /// packages (its own TypeScript compiler and the types it resolves), so a
 /// revision whose JavaScript lockfile differs needs its own install.
 pub fn reads_node_packages(id: &str) -> bool {
-    matches!(id, "typescript-public-api" | "nestjs-di")
+    matches!(id, "typescript-public-api" | "nestjs-di" | "effect-di")
 }
 
 /// A package ecosystem, as the lockfiles pinning the packages a project installs name it.
@@ -301,6 +374,8 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("dotnet-public-api", Packages::Of(&[Ecosystem::DotNet])),
     ("efcore-schema", Packages::Of(&[Ecosystem::DotNet])),
     ("go-public-api", Packages::Of(&[Ecosystem::Go])),
+    ("go-request-flows", Packages::Of(&[Ecosystem::Go])),
+    ("effect-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nestjs-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nuget-dependencies", Packages::Of(&[Ecosystem::DotNet])),
     ("rust-public-api", Packages::Of(&[Ecosystem::Rust])),
@@ -381,6 +456,7 @@ pub fn programs(definition: &Value) -> Vec<projections_extractor_sdk::Program> {
         Some(projections_extractor_cargo_dependencies::ID) => projections_extractor_cargo_dependencies::programs,
         Some(projections_extractor_rust_public_api::ID) => projections_extractor_rust_public_api::programs,
         Some(projections_extractor_go_public_api::ID) => projections_extractor_go_public_api::programs,
+        Some(projections_extractor_go_request_flows::ID) => projections_extractor_go_request_flows::programs,
         Some(projections_extractor_swift_package_dependencies::ID) => projections_extractor_swift_package_dependencies::programs,
         Some(projections_extractor_swift_public_api::ID) => projections_extractor_swift_public_api::programs,
         Some(projections_extractor_python_public_api::ID) => projections_extractor_python_public_api::programs,
@@ -388,6 +464,7 @@ pub fn programs(definition: &Value) -> Vec<projections_extractor_sdk::Program> {
         Some(projections_extractor_scip_file_references::ID) => projections_extractor_scip_file_references::programs,
         Some(projections_extractor_tetragon_policies::ID) => projections_extractor_tetragon_policies::programs,
         Some(projections_extractor_typescript_public_api::ID) => projections_extractor_typescript_public_api::programs,
+        Some(projections_extractor_effect_di::ID) => projections_extractor_effect_di::programs,
         Some(projections_extractor_nestjs_di::ID) => projections_extractor_nestjs_di::programs,
         Some(projections_extractor_spring_di::ID) => projections_extractor_spring_di::programs,
         Some(projections_extractor_command_output::ID) => projections_extractor_command_output::programs,
@@ -413,6 +490,16 @@ pub fn per_file_input(id: &str) -> Option<&'static str> {
         "openapi-spec" => Some("document"),
         _ => None,
     }
+}
+
+/// Why the lockfile `definition` reads can't be read because of its version (a newer `bun.lock` than
+/// `workspace-dependencies` reads, say), as extracting would fail with it; `read` reads a file relative to the project.
+/// `projections doctor` and `explore` say it before the extractor runs. `None` for other extractors.
+pub fn unsupported_lockfile(definition: &Value, read: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    if definition["extractor"] != projections_extractor_workspace_dependencies::ID {
+        return None;
+    }
+    projections_extractor_workspace_dependencies::unsupported_lockfile(definition, read)
 }
 
 /// Whether a Terraform file configures a root module a plan runs in (a backend,
@@ -446,6 +533,12 @@ pub fn jpa_discovers(path: &str) -> bool {
 /// proposes that extractor only where a file does.
 pub fn registers_go_orm_models(source: &str) -> bool {
     projections_extractor_go_orm_schema::registers_models(source)
+}
+
+/// Whether Go source serves HTTP (it imports a router library or registers a net/http handler), read as
+/// `go-request-flows` reads it: explore proposes that extractor only for a module with such a source.
+pub fn serves_go_http(source: &str) -> bool {
+    projections_extractor_go_request_flows::serves_http(source)
 }
 
 /// Whether C# source declares an Aspire AppHost (it calls `DistributedApplication.CreateBuilder`), read as
@@ -533,8 +626,10 @@ mod tests {
             assert!(version.parse::<u32>().is_ok_and(|number| number > 1), "{id}: {version}");
         }
         assert_eq!(identity_version("cargo-dependencies"), "2");
-        assert_eq!(identity_version("nestjs-di"), "3");
+        assert_eq!(identity_version("nestjs-di"), "4");
         assert_eq!(identity_version("spring-di"), "2");
+        assert_eq!(identity_version("dotnet-di"), "3");
+        assert_eq!(identity_version("aspire-app-model"), "2");
         assert_eq!(identity_version("workspace-dependencies"), "1");
     }
 

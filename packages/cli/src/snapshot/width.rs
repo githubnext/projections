@@ -317,14 +317,14 @@ pub(super) fn measure_at(
 }
 
 /// What a hugging card's content needs, when its frame cut it off (see `needed`).
-struct Needed {
+pub(super) struct Needed {
     /// The page width that shows the content whole, as its renderer opened on it.
-    whole: f64,
+    pub whole: f64,
     /// The page width that draws it at its own size.
-    full: f64,
+    pub full: f64,
     /// Whether it fills even the largest page (`raster::largest_page`), which cuts it off unless its renderer is asked
     /// to fit it (`fitted`).
-    fills: bool,
+    pub fills: bool,
 }
 
 /// Whether two drawn boxes of the content, `[width, height]`, measured `pixel` CSS px apart, are the same: within a pixel
@@ -490,19 +490,7 @@ fn widen(
     let height_before = options.height;
     let needed = needed(browser, session, options, cache, deadline);
     options.height = height_before;
-    // Content a renderer scrolls sideways in its frame (a data table wider than its card) is cut off as surely as
-    // content running into the frame's edge: the image needs that much more width for each pane across the page.
-    let needed = needed?.or_else(|| {
-        sideways.as_ref().map(|sideways| {
-            let whole = sideways.whole(given);
-            Needed {
-                whole,
-                full: whole,
-                fills: false,
-            }
-        })
-    });
-    let Some(Needed { whole, full, fills }) = needed else {
+    let Some(Needed { whole, full, fills }) = scrolled::needed(sideways.as_ref(), given, needed?) else {
         return Ok((false, None));
     };
     let projection = &options.projection;

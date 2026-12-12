@@ -9,7 +9,10 @@ use std::time::Instant;
 use anyhow::Result;
 use serde_json::{Value, json};
 
-use super::{Browser, paint, width};
+use super::{
+    Browser, paint,
+    width::{self, Needed},
+};
 
 /// How much wider than it shows a scrolling box must be, CSS px, to count: more than a scrollbar's rounding.
 const OVERFLOW: f64 = 1.0;
@@ -23,18 +26,34 @@ pub(super) struct Scrolled {
 }
 
 /// In a renderer's document: each box that scrolls sideways (not the document itself, whose overflow runs into the
-/// frame's edge, where `width::measure` sees it), as `[hidden width, [headings past its edge]]`.
+/// frame's edge, where `width::measure` sees it, nor a graph's navigation viewport, whose scroll range keeps the nodes
+/// out of focus and whose framing `width::needed` reads), as `[hidden width, [headings out of sight]]`. A heading is out
+/// of sight past either edge of the box's scrollport (its client box, in the viewport's coordinates, which a heading's
+/// rectangle already is: it moves as the box scrolls, the edges don't), or beneath a frozen (sticky) heading of its
+/// row, which a table pins over the columns that scroll under it. Frozen headings themselves stay in sight.
 fn script() -> String {
     format!(
         "JSON.stringify([...document.querySelectorAll('body *')] \
            .filter(box => box.clientWidth > 0 && box.scrollWidth - box.clientWidth > {OVERFLOW} \
-             && ['auto', 'scroll'].includes(getComputedStyle(box).overflowX)) \
+             && ['auto', 'scroll'].includes(getComputedStyle(box).overflowX) \
+             && box.dataset.projectionsScroll !== 'graph') \
            .map(box => {{ \
-             const edge = box.getBoundingClientRect().left + box.clientWidth - box.scrollLeft; \
+             const bounds = box.getBoundingClientRect(); \
+             const scale = box.offsetWidth > 0 ? bounds.width / box.offsetWidth : 1; \
+             const left = bounds.left + box.clientLeft * scale; \
+             const right = left + box.clientWidth * scale; \
+             const tolerance = {OVERFLOW} * scale; \
              const headings = [...box.querySelectorAll('[role=\"columnheader\"], thead th')] \
-               .filter(heading => heading.getBoundingClientRect().right > edge + {OVERFLOW}) \
-               .map(heading => heading.textContent.trim()).filter(Boolean); \
-             return [box.scrollWidth - box.clientWidth, headings]; \
+               .map(heading => ({{heading, edges: heading.getBoundingClientRect(), \
+                 frozen: getComputedStyle(heading).position === 'sticky'}})); \
+             const frozen = headings.filter(heading => heading.frozen); \
+             const covers = (cover, edges) => cover.top < edges.bottom && edges.top < cover.bottom \
+               && Math.min(cover.right, edges.right) - Math.max(cover.left, edges.left) > tolerance; \
+             const hidden = headings \
+               .filter(({{edges, frozen: pinned}}) => !pinned && (edges.left < left - tolerance \
+                 || edges.right > right + tolerance || frozen.some(cover => covers(cover.edges, edges)))) \
+               .map(({{heading}}) => heading.textContent.trim()).filter(Boolean); \
+             return [box.scrollWidth - box.clientWidth, hidden]; \
            }}))"
     )
 }
@@ -95,6 +114,22 @@ impl Sideways {
     }
 }
 
+/// What the content needs once what it scrolls sideways counts too. Content a renderer scrolls in its frame (a data
+/// table wider than its card) is cut off as surely as content running into the frame's edge: the image needs that much
+/// more than the `given` width for each pane across the page. Each measurement is a lower bound, so the content needs
+/// the larger, whole and at its own size; whether it fills the largest page is as the frame's edge measured it.
+pub(super) fn needed(sideways: Option<&Sideways>, given: u32, measured: Option<Needed>) -> Option<Needed> {
+    let Some(scrolled) = sideways.map(|sideways| sideways.whole(given)) else {
+        return measured;
+    };
+    let (whole, full, fills) = measured.map_or((0.0, 0.0, false), |needed| (needed.whole, needed.full, needed.fills));
+    Some(Needed {
+        whole: whole.max(scrolled),
+        full: full.max(scrolled),
+        fills,
+    })
+}
+
 /// What the page whose session is `session` scrolls sideways, read before measuring opens it again, or `None`.
 pub(super) fn sideways(browser: &mut Browser, session: &str, deadline: Instant) -> Result<Option<Sideways>> {
     let Some(scrolled) = scrolled(browser, session, deadline)? else {
@@ -131,7 +166,150 @@ fn describe(scrolled: &Scrolled) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::{Arc, atomic::AtomicBool};
+    use std::time::Duration;
+
     use super::*;
+    use crate::browser::{self, LaunchOptions, Pool, Sandbox, Transport};
+
+    /// What `script` reads from `html`, its `#box` scrolled to each of `offsets`; `None` when no browser is installed
+    /// (outside CI).
+    fn probe(html: &str, offsets: &[u32]) -> Option<Vec<Scrolled>> {
+        let executable = match browser::find(None) {
+            Ok(executable) => executable,
+            Err(error) => {
+                assert!(std::env::var_os("CI").is_none(), "{error}");
+                eprintln!("skipping: {error}");
+                return None;
+            }
+        };
+        let pool = Pool::single_use();
+        let timeout = Duration::from_secs(60);
+        let mut browser = pool
+            .take(LaunchOptions {
+                executable: &executable,
+                transport: Transport::default(),
+                width: 800,
+                height: 600,
+                scale: 1.0,
+                sandbox: Sandbox::from_environment(),
+                startup: timeout,
+                cancel: Arc::new(AtomicBool::new(false)),
+            })
+            .unwrap();
+        let deadline = Instant::now() + timeout;
+        let page = browser.open_page(deadline).unwrap();
+        let session = page.session.clone();
+        let mut evaluate = |expression: String| {
+            browser
+                .call(
+                    "Runtime.evaluate",
+                    json!({"expression": expression, "returnByValue": true}),
+                    Some(&session),
+                    deadline,
+                )
+                .unwrap()
+        };
+        evaluate(format!("document.body.innerHTML = {}", json!(html)));
+        let read = offsets
+            .iter()
+            .map(|offset| {
+                let read = evaluate(format!("document.getElementById('box').scrollLeft = {offset}; {}", script()));
+                let mut found = Scrolled::default();
+                add(&mut found, &read["result"]["value"]);
+                found
+            })
+            .collect();
+        let _ = pool.give(browser, page);
+        Some(read)
+    }
+
+    fn scrolled(hidden: f64, columns: &[&str]) -> Scrolled {
+        Scrolled {
+            hidden,
+            columns: columns.iter().map(|&column| column.to_owned()).collect(),
+        }
+    }
+
+    /// A heading is out of sight past either edge of the scrollport, wherever the box is scrolled to, bordered and
+    /// scaled as it is (after Zach Shallbetter's case).
+    #[test]
+    fn the_probe_names_columns_past_either_edge_of_the_scrolled_box() {
+        let html = r#"<div id="box" style="width:200px;overflow-x:auto;border:5px solid;transform:scale(.75);transform-origin:left">
+          <div style="display:flex;width:400px">
+            <div role="columnheader" style="width:100px">A</div>
+            <div role="columnheader" style="width:100px">B</div>
+            <div role="columnheader" style="width:100px">C</div>
+            <div role="columnheader" style="width:100px">D</div>
+          </div>
+        </div>"#;
+        let Some(read) = probe(html, &[0, 100, 200]) else {
+            return;
+        };
+        assert_eq!(
+            read,
+            [
+                scrolled(200.0, &["C", "D"]),
+                scrolled(200.0, &["A", "D"]),
+                scrolled(200.0, &["A", "B"])
+            ]
+        );
+    }
+
+    /// A column scrolled beneath a frozen heading of its row is out of sight though its heading is inside the box, and
+    /// the frozen heading never is: at the start the pinned Change column covers Lines, at the end the pinned Name
+    /// column covers Files.
+    #[test]
+    fn the_probe_names_columns_beneath_frozen_headings() {
+        let html = r#"<div id="box" style="width:300px;overflow-x:auto">
+          <div style="display:flex;width:340px">
+            <div role="columnheader" style="flex:none;width:100px;position:sticky;left:0;background:white">Name</div>
+            <div role="columnheader" style="flex:none;width:70px">Files</div>
+            <div role="columnheader" style="flex:none;width:70px">Lines</div>
+            <div role="columnheader" style="flex:none;width:100px;position:sticky;right:0;background:white">Change</div>
+          </div>
+        </div>"#;
+        let Some(read) = probe(html, &[0, 40]) else {
+            return;
+        };
+        assert_eq!(read, [scrolled(40.0, &["Lines"]), scrolled(40.0, &["Files"])]);
+    }
+
+    /// A graph's navigation viewport scrolls to nodes out of focus, not content an image cuts off: it isn't counted.
+    #[test]
+    fn the_probe_passes_over_a_graph_viewport() {
+        let html = r#"<div id="box" data-projections-scroll="graph" style="width:200px;overflow:auto">
+          <div style="width:800px;height:10px"></div>
+        </div>"#;
+        let Some(read) = probe(html, &[0]) else {
+            return;
+        };
+        assert_eq!(read, [Scrolled::default()]);
+    }
+
+    /// The scrolled width and the frame's edge each say the least the content needs: it needs the larger.
+    #[test]
+    fn the_content_needs_the_larger_of_the_scrolled_and_measured_widths() {
+        let sideways = Sideways {
+            scrolled: scrolled(600.0, &[]),
+            across: 2.0,
+        };
+        let measured = || Needed {
+            whole: 1500.0,
+            full: 2000.0,
+            fills: true,
+        };
+        let both = needed(Some(&sideways), 390, Some(measured())).unwrap();
+        assert_eq!((both.whole, both.full, both.fills), (1590.0, 2000.0, true));
+        let scrolled_only = needed(Some(&sideways), 390, None).unwrap();
+        assert_eq!(
+            (scrolled_only.whole, scrolled_only.full, scrolled_only.fills),
+            (1590.0, 1590.0, false)
+        );
+        let measured_only = needed(None, 390, Some(measured())).unwrap();
+        assert_eq!((measured_only.whole, measured_only.full), (1500.0, 2000.0));
+        assert!(needed(None, 390, None).is_none());
+    }
 
     /// Each frame's boxes add their widest overflow and every hidden heading once, in order; what a frame couldn't
     /// say adds nothing.

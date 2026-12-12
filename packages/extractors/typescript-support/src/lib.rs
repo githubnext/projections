@@ -223,14 +223,17 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
     {
         inputs.as_object_mut().map(|inputs| inputs.remove("tsconfig"));
     }
+    let empty = |value: &Value| value.as_array().is_some_and(Vec::is_empty) || value.as_object().is_some_and(serde_json::Map::is_empty);
     for name in ["tsconfigs", "entrypoints"] {
+        // Entry points written empty name nothing to leave out, and are kept for the helper to reject.
+        let written_empty = name == "entrypoints" && inputs.get(name).is_some_and(empty);
         match inputs.get_mut(name) {
             Some(Value::Array(items)) => {
                 let mut kept = vec![];
                 for mut item in items.drain(..) {
                     // A package's subpath map, among several packages' entry points: its own entries that are present,
-                    // and its `null`s, which exclude subpaths, while it still names a source. One that named none is
-                    // kept for the helper to reject.
+                    // and its `null`s, which exclude subpaths, while it still names a source. One that named none, or
+                    // still holds a value that is neither, is kept for the helper to reject.
                     if let Value::Object(entries) = &mut item {
                         let named = names_source(entries);
                         let mut present = serde_json::Map::new();
@@ -240,7 +243,7 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
                             }
                         }
                         *entries = present;
-                        if !named || names_source(entries) {
+                        if !named || holds_entry(entries) {
                             kept.push(item);
                         }
                     } else if keep(cx, &item)? {
@@ -257,17 +260,15 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
                         kept.insert(key, value);
                     }
                 }
-                // Its `null`s alone, once the sources it named are gone, are no entry points.
-                if !named || names_source(&kept) {
+                // Its `null`s alone, once the sources it named are gone, are no entry points; any other value is kept
+                // for the helper to reject.
+                if !named || holds_entry(&kept) {
                     *entries = kept;
                 }
             }
             _ => {}
         }
-        if inputs
-            .get(name)
-            .is_some_and(|value| value.as_array().is_some_and(Vec::is_empty) || value.as_object().is_some_and(serde_json::Map::is_empty))
-        {
+        if !written_empty && inputs.get(name).is_some_and(empty) {
             inputs.as_object_mut().map(|inputs| inputs.remove(name));
         }
     }
@@ -277,6 +278,12 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
 /// Whether a subpath map of `inputs.entrypoints` names a source path, rather than only `null`s that exclude subpaths.
 fn names_source(entries: &serde_json::Map<String, Value>) -> bool {
     entries.values().any(Value::is_string)
+}
+
+/// Whether a subpath map of `inputs.entrypoints` holds anything but `null`s: a source path, or a value the helper
+/// rejects.
+fn holds_entry(entries: &serde_json::Map<String, Value>) -> bool {
+    entries.values().any(|value| !value.is_null())
 }
 
 /// Whether an entry point pattern (`src/*.ts`) matches one of the revision's files, recording it as an anchor of the
@@ -527,6 +534,21 @@ mod tests {
         assert_eq!(
             inputs(json!({"./internal/*": null})),
             json!({"tsconfig": "a/tsconfig.json", "entrypoints": {"./internal/*": null}})
+        );
+        // Entry points written empty, or holding a value that is neither a path nor `null`, stay for the helper to reject.
+        for entrypoints in [json!({}), json!([])] {
+            assert_eq!(
+                inputs(entrypoints.clone()),
+                json!({"tsconfig": "a/tsconfig.json", "entrypoints": entrypoints})
+            );
+        }
+        assert_eq!(
+            inputs(json!({".": "a/src/gone.ts", "./broken": false})),
+            json!({"tsconfig": "a/tsconfig.json", "entrypoints": {"./broken": false}})
+        );
+        assert_eq!(
+            inputs(json!([{".": "a/src/gone.ts", "./broken": false}])),
+            json!({"tsconfig": "a/tsconfig.json", "entrypoints": [{"./broken": false}]})
         );
     }
 }

@@ -53,5 +53,5 @@ export const quotedNameLength = 40
 
 /** Fraction digits a compact number tries, least first, before it is written out in full. */
 export const compactFractionDigits = [1, 2, 3] as const
-/** Fraction digits a number written out in full keeps at most: every one a double can hold. */
+/** The maximum number of fractional digits shown by the non-compact fallback. */
 export const fullFractionDigits = 20

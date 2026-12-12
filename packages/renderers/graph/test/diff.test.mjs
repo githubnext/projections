@@ -249,7 +249,7 @@ test('the bicep plan facts', async () => {
   assert.deepEqual(words(planFacts(await compare(fixture('azure-before'), fixture('azure-after')))), ['3 to add', '2 to change'])
 })
 
-test('the dependency graph names its kinds for the summary bar: workspaces, packages, then dependencies', async () => {
+test('the dependency graph names its kinds for the summary bar: workspaces, packages and dependencies, in count order', async () => {
   const before = fixture('npm-workspace-v1'),
     after = fixture('npm-workspace-v2')
   const model = await compare(before, after)
@@ -260,12 +260,16 @@ test('the dependency graph names its kinds for the summary bar: workspaces, pack
   assert.deepEqual(nouns['devDependencies'], {singular: 'dev dependency', plural: 'dev dependencies'})
   assert.equal(nouns['resolved'], false)
   const items = summaryItems({mode: 'comparison', before, after, comparison: await engine.compare(before, after)}, nouns)
+  const workspaces = items.find(item => item.kind === 'package')
+  assert.deepEqual(workspaces?.noun.plural, 'workspaces')
+  assert.equal(workspaces.count, after.entities.filter(entity => entity.kind === 'package').length)
+  assert.equal(items.find(item => item.kind === 'external-package')?.noun.plural, 'packages')
+  // Entities, then relationships, each by count: the nouns don't order them.
+  const entities = items.filter(item => item.collection === 'entities').map(item => item.count)
   assert.deepEqual(
-    items.map(item => item.noun.plural),
-    ['workspaces', 'packages', 'dependencies'].filter(plural => items.some(item => item.noun.plural === plural)),
+    entities,
+    entities.toSorted((a, b) => b - a),
   )
-  assert.equal(items[0].kind, 'package')
-  assert.equal(items[0].count, after.entities.filter(entity => entity.kind === 'package').length)
 })
 
 test("the Composer monorepo's summary bar counts projects, packages and dependencies, and its root's PHP is a line", async () => {

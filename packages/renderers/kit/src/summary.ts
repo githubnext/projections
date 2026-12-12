@@ -67,6 +67,22 @@ function withoutIds({ids: _ids, ...fact}: SummaryFactItem): SummaryFactItem {
   return fact
 }
 
+/** One kind's entry in `nouns`: its collection's key (`entities:index`) first, then the bare kind. */
+function nounEntry(nouns: SummaryNouns, kind: string, collection: 'entities' | 'relationships') {
+  if (typeof nouns === 'function') return nouns(kind, collection)
+  const key = [`${collection}:${kind}`, kind].find(name => Object.hasOwn(nouns, name))
+  return key === undefined ? undefined : nouns[key]
+}
+
+/**
+ * `refined` over `base`: each kind's entry in `refined` where it has one, else in `base`. A renderer's static
+ * `declaredNouns` is the base its document's words (`nounsOf`) refine.
+ */
+export function refinedNouns(base: SummaryNouns | undefined, refined: SummaryNouns | undefined): SummaryNouns | undefined {
+  if (!base || !refined) return refined ?? base
+  return (kind, collection) => nounEntry(refined, kind, collection) ?? nounEntry(base, kind, collection)
+}
+
 /**
  * A kind's words, as the summary bar words its count: the declared ones (`declaredKindNoun`), else the host's
  * (`humanizeKind`).
@@ -83,14 +99,8 @@ export function kindNoun(kind: string, kinds?: RendererProjection['kinds'], noun
 export function declaredKindNoun(kind: string, kinds?: RendererProjection['kinds'], nouns?: SummaryNouns): SummaryNoun | undefined {
   const defined = kinds !== undefined && Object.hasOwn(kinds, kind) ? kinds[kind]?.noun : undefined
   if (defined !== undefined) return {singular: defined.singular, plural: defined.plural}
-  const rendererEntry = () => {
-    if (typeof nouns === 'function') return nouns(kind, 'entities')
-    if (nouns === undefined) return undefined
-    // An entity kind's key names its collection (`entities:index`) where a relationship kind shares its name.
-    const key = [`entities:${kind}`, kind].find(name => Object.hasOwn(nouns, name))
-    return key === undefined ? undefined : nouns[key]
-  }
-  const entry = rendererEntry()
+  // An entity kind's key names its collection (`entities:index`) where a relationship kind shares its name.
+  const entry = nouns === undefined ? undefined : nounEntry(nouns, kind, 'entities')
   const entryWords = () => {
     if (typeof entry !== 'object') return undefined
     return 'distinct' in entry ? entry.noun : entry

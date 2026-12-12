@@ -9,7 +9,7 @@ import {LegendContext} from '../legend-context.js'
 import {DrawnContext, useDrawnReport} from '../drawn-report.js'
 import {KindNouns, TouchedRows} from '../kind-nouns.js'
 import {isChanged} from '../../emphasis.js'
-import {declaredKindNoun} from '../../summary.js'
+import {declaredKindNoun, refinedNouns} from '../../summary.js'
 import {useDocumentModel, useTimeline} from './document.js'
 import {
   ContentAspect,
@@ -115,7 +115,8 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   const documentNouns = useMemo((): SummaryNouns | undefined => {
     // Only from the document `init` names: a reused frame's new `init` arrives a render before its model.
     if (!options.nounsOf || !init || !resolved || model?.init !== init) return options.nouns
-    return options.nounsOf({init, model: resolved, controls, rendererName: init.projection.renderer})
+    // The document's words refine the renderer's static ones (`refinedNouns`).
+    return refinedNouns(options.nouns, options.nounsOf({init, model: resolved, controls, rendererName: init.projection.renderer}))
   }, [options, init, resolved, model, controls])
   const summaryOptions = useMemo(() => ({facts: options.facts, nouns: documentNouns}), [options.facts, documentNouns])
   const declareNouns = useSummaryReport(client, init, summaryOptions, onError, {

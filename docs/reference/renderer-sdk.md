@@ -1695,8 +1695,8 @@ summaryItems(subject: SummarySubject, nouns?: SummaryNouns): Array<SummaryItem>
 
 A subject's summary, as a renderer posts it: a count figure (`type: 'count'`) per kind and collection (`summaryCounts`), worded with `nouns` where it gives
 a noun and the host's words (`humanizeKind`) otherwise, leaving out the kinds it maps to `false` and counting by key
-the kinds it maps to a `SummaryKindCount` as a fact in the kind's place (`keyedFact`). The kinds an
-object of nouns lists come first, in its order. At most `rendererLimits.summaryItems` figures.
+the kinds it maps to a `SummaryKindCount` as a fact in the kind's place (`keyedFact`). It leaves out the kinds
+whose noun says `summary: false` too. In count order, at most `rendererLimits.summaryItems` figures.
 
 ### `SummaryKindCount`
 
@@ -1716,13 +1716,14 @@ kind counted by key is sent as a fact (`keyedFact`) in the kind's place, filteri
 ### `SummaryNouns`
 
 ```ts
-type SummaryNouns = ((kind: string, collection: "entities" | "relationships") => SummaryKindCount | SummaryNoun | false | undefined) | Readonly<Record<string, SummaryKindCount | SummaryNoun | false>>
+type SummaryNouns = ((kind: string, collection: "entities" | "relationships") => DeclaredNoun | SummaryKindCount | false | undefined) | Readonly<Record<string, DeclaredNoun | SummaryKindCount | false>>
 ```
 
-A renderer's words for kinds: a noun per kind, `false` to hide a kind's count (leave it out of the summary), or a
-`SummaryKindCount` to count a kind's items by a key, so items that share one count once. A key may name one
-collection's kind (`relationships:index`), which wins over the bare kind. As an object, the kinds it lists come
-first, in its order; as a function (given the kind and its collection), `undefined` keeps the host's words.
+A renderer's words for kinds: a noun per kind (`DeclaredNoun`, whose `summary: false` names a kind the summary leaves
+out), `false` to hide a kind's count (leave it out of the summary), or a `SummaryKindCount` to count a kind's items
+by a key, so items that share one count once. A key may name one collection's kind (`relationships:index`), which
+wins over the bare kind. As a function (given the kind and its collection), `undefined` keeps the host's words.
+Either way, the summary shows kinds in count order (`summaryCounts`), whatever order the nouns name them in.
 
 ### `summarySentence`
 
@@ -2148,6 +2149,25 @@ controlValues(controls: Array<RendererControl>, options?: RendererOptions): Reco
 ```
 
 Each control's value from `options`, or its default when absent or invalid.
+
+### `DeclaredNoun`
+
+```ts
+type DeclaredNoun = SummaryNoun & { summary?: false }
+```
+
+A kind's declared noun: its words, and `summary: false` for a kind a renderer draws and names (a fold of them reads
+`14 triggers removed`) but never counts in the summary bar.
+
+### `DeclaredNouns`
+
+```ts
+type DeclaredNouns = Readonly<Record<string, DeclaredNoun | false>>
+```
+
+A renderer's static words for every kind it draws, by `kind` or `collection:kind` (`entities:index`): a
+`DeclaredNoun`, or `false` for a kind it never draws (a relationship or structure kind). Plain literals, so the
+built-ins projection reads them as source; a renderer's `nounsOf` only refines them for one document.
 
 ### `defaultComparisonMode`
 

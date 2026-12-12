@@ -245,8 +245,8 @@ export interface MountOptions {
    */
   nouns?: SummaryNouns
   /**
-   * The renderer's words for the summary bar computed from the document (`SummaryNounsOf`), in place of `nouns` once
-   * the document is read. The shell computes them from the whole model whether the renderer's picture or `NoChanges` is
+   * The renderer's words for the summary bar computed from the document (`SummaryNounsOf`), refining `nouns` once the
+   * document is read: each kind takes its words here where these give any, else from `nouns` (`refinedNouns`). The shell computes them from the whole model whether the renderer's picture or `NoChanges` is
    * drawn, so the summary's words don't depend on either; `declareNouns` still replaces them from the picture.
    */
   nounsOf?: SummaryNounsOf

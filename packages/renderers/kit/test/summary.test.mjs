@@ -48,12 +48,13 @@ test('a kit renderer summarizes every kind with the counts the host checks, in t
   assert.deepEqual(valid(summary), {type: 'summary', ...summary})
 })
 
-test('the renderer nouns word its kinds and order them; a comparison adds its changes per kind', () => {
+test('the renderer nouns word its kinds, in count order; a comparison adds its changes per kind', () => {
   const summary = rendererSummary(
     {...base, mode: 'comparison', before, after, comparison},
     {calls: {singular: 'call site', plural: 'call sites'}, cache: false},
   )
   assert.deepEqual(summary.items, [
+    {type: 'count', collection: 'entities', kind: 'service', count: 1, removed: 1, noun: {singular: 'service', plural: 'services'}},
     {
       type: 'count',
       collection: 'relationships',
@@ -63,7 +64,6 @@ test('the renderer nouns word its kinds and order them; a comparison adds its ch
       added: 1,
       noun: {singular: 'call site', plural: 'call sites'},
     },
-    {type: 'count', collection: 'entities', kind: 'service', count: 1, removed: 1, noun: {singular: 'service', plural: 'services'}},
   ])
   assert.ok(valid(summary))
 })

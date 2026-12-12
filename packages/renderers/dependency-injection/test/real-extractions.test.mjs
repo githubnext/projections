@@ -109,7 +109,7 @@ test('the summary states the lifetimes and implementations each comparison chang
     dependencyInjectionNouns,
     dependencyInjectionFacts({init, model, controls: {}, rendererName: 'dependency-injection'}),
   )
-  assert.equal(summarySentence(summary.items, 'en-US'), '8 services · 10 registrations +2 · 10 implementations +2 · 10 dependencies +2')
+  assert.equal(summarySentence(summary.items, 'en-US'), '10 implementations +2 · 10 registrations +2 · 8 services · 10 dependencies +2')
   assert.deepEqual(await facts('large-shop'), {'implementation-changed': 1, 'lifetime-changed': 3})
 })
 

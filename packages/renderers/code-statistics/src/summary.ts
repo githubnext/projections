@@ -15,9 +15,10 @@ import {
   type CodeStatisticsScope,
 } from '@githubnext/projections-renderer-sdk/presentation'
 import type {Entity} from '@githubnext/projections-schemas'
+import {declaredNouns} from './declared-nouns.js'
 
 /** The summary bar's words: every row is a language. */
-export const codeStatisticsNouns: SummaryNouns = {language: {singular: 'language', plural: 'languages'}}
+export const codeStatisticsNouns: SummaryNouns = declaredNouns
 
 /** Each measure's noun, as the rows count it. */
 const measureNouns: Record<CodeStatisticsMeasure, SummaryNoun> = {

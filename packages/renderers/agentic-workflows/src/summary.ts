@@ -1,16 +1,12 @@
 import type {SummaryFactContext, SummaryFactItem, SummaryNouns} from '@githubnext/projections-renderer-kit'
 import {defineControls} from '@githubnext/projections-renderer-sdk/protocol'
 import {findingsOf} from './model.js'
+import {declaredNouns} from './declared-nouns.js'
 
 const noun = (singular: string, plural: string = singular) => ({singular, plural})
 
 /** The summary bar's words: workflows and groups, and the workflows one dispatches; membership is structure. */
-export const agenticWorkflowsNouns: SummaryNouns = {
-  workflow: noun('workflow', 'workflows'),
-  group: noun('group', 'groups'),
-  'relationships:dispatches': noun('dispatch', 'dispatches'),
-  contains: false,
-}
+export const agenticWorkflowsNouns: SummaryNouns = declaredNouns
 
 /** The comparator's warnings the summary counts, most severe first, with their icons and words (`1 gate removed`). */
 export const warningLabels = [

@@ -46,19 +46,18 @@ export function extractionPresence(extraction: PresenceSide): ExtractionPresence
   return {presence: 'unknown', inferred: false}
 }
 
+/** What a change did to its subject, by its presence before and after (`before/after`); any pair with an unknown side is unknown. */
+const presenceTransitions = new Map<string, PresenceTransition>([
+  ['absent/present', 'added'],
+  ['present/absent', 'removed'],
+  ['absent/absent', 'absent'],
+  ['present/present', 'present'],
+])
+
 /** What the change between `before` and `after` did to their subject, from each side's `extractionPresence`. */
 export function presenceChange(before: PresenceSide, after: PresenceSide): PresenceChange {
   const [first, second] = [extractionPresence(before), extractionPresence(after)]
   const pair = `${first.presence}/${second.presence}`
-  const change: PresenceTransition =
-    pair === 'absent/present'
-      ? 'added'
-      : pair === 'present/absent'
-        ? 'removed'
-        : pair === 'absent/absent'
-          ? 'absent'
-          : pair === 'present/present'
-            ? 'present'
-            : 'unknown'
+  const change = presenceTransitions.get(pair) ?? 'unknown'
   return {before: first.presence, after: second.presence, change, inferred: first.inferred || second.inferred}
 }

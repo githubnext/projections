@@ -58,7 +58,13 @@ function listed(items: unknown, field: 'entities' | 'relationships'): Record<str
   }
   // The Engine's order: UTF-16 code units, JavaScript's own string order.
   const id = (item: Record<string, unknown>) => item.id as string
-  return list.toSorted((left, right) => (id(left) < id(right) ? -1 : id(left) > id(right) ? 1 : 0))
+  return list.toSorted((left, right) => byCodeUnits(id(left), id(right)))
+}
+
+/** Orders two strings by their UTF-16 code units: below, above or equal. */
+function byCodeUnits(left: string, right: string): number {
+  if (left < right) return -1
+  return left > right ? 1 : 0
 }
 
 /**

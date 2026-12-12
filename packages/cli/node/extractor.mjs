@@ -220,7 +220,12 @@ function listed$1(items, field) {
       if (typeof item[name] !== 'string') throw new RangeError(`The ${singular[field]} ${quoted(item.id)} needs ${name}, a string`)
   }
   const id = item => item.id
-  return list.toSorted((left, right) => (id(left) < id(right) ? -1 : id(left) > id(right) ? 1 : 0))
+  return list.toSorted((left, right) => byCodeUnits(id(left), id(right)))
+}
+/** Orders two strings by their UTF-16 code units: below, above or equal. */
+function byCodeUnits(left, right) {
+  if (left < right) return -1
+  return left > right ? 1 : 0
 }
 /**
  * The extraction `result()` writes, without writing it: `protocolVersion` and `schema` (default `graph/v0`) filled
@@ -1597,6 +1602,10 @@ function listed(directory) {
       }
     })
 }
+/** A revision's files when the runner gave no listing: a copy's walked, or Git's list of a checkout's. */
+function unlistedFiles(mode, root) {
+  return mode === 'materialized' ? walk(root) : listed(root)
+}
 /** The revision's own files the runner listed in `file` (`repository.files.file`): a JSON array of paths. */
 function listedBefore(file) {
   const names = JSON.parse(readFileSync(file, 'utf8'))
@@ -1673,7 +1682,7 @@ var Request = class {
     const root = this.repositoryRoot
     const listing = this.repository.files?.file
     const names = [
-      ...(listing ? listedBefore(listing) : this.repository.mode === 'materialized' ? walk(root) : listed(root)),
+      ...(listing ? listedBefore(listing) : unlistedFiles(this.repository.mode, root)),
       ...(this.repository.buildOutputs ?? []),
     ]
     const scope = this.repository.scope

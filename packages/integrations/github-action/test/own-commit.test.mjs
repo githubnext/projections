@@ -123,15 +123,43 @@ const allowed = [
   },
 ]
 
-/** Lines of code: whole-line comments are skipped, so prose about the invariant can name what it forbids. */
+/**
+ * A script's text with its comments blanked out, line breaks kept, so prose about the invariant can name what it
+ * forbids while code beside a comment is still read. The parser finds the comments, so none hides in a string.
+ */
+function withoutComments(text) {
+  const source = ts.createSourceFile('action.mjs', text, ts.ScriptTarget.Latest)
+  const ranges = new Map()
+  function visit(node) {
+    for (const range of [
+      ...(ts.getLeadingCommentRanges(text, node.getFullStart()) ?? []),
+      ...(ts.getTrailingCommentRanges(text, node.getEnd()) ?? []),
+    ]) {
+      ranges.set(range.pos, range.end)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  for (const range of ts.getLeadingCommentRanges(text, source.endOfFileToken.getFullStart()) ?? []) ranges.set(range.pos, range.end)
+  let blanked = text
+  for (const [pos, end] of ranges) {
+    blanked = blanked.slice(0, pos) + blanked.slice(pos, end).replaceAll(/[^\r\n]/gu, ' ') + blanked.slice(end)
+  }
+  return blanked
+}
+
+/** Lines of code, without comments, so prose about the invariant can name what it forbids. */
 function codeLines(file, text) {
-  const lines = text.split(/\r?\n/u).map((content, index) => ({file, number: index + 1, content}))
   if (file.endsWith('.yml') || file.endsWith('.yaml')) {
+    const lines = text.split(/\r?\n/u).map((content, index) => ({file, number: index + 1, content}))
     // Only the steps: the inputs' and outputs' descriptions above them are prose for people.
     const start = lines.findIndex(line => /^runs:/u.test(line.content))
     return lines.slice(start).filter(line => !/^\s*#/u.test(line.content))
   }
-  return lines.filter(line => !/^\s*(?:\/\/|\/\*|\*)/u.test(line.content))
+  return withoutComments(text)
+    .split(/\r?\n/u)
+    .map((content, index) => ({file, number: index + 1, content}))
+    .filter(line => line.content.trim())
 }
 
 /** Every rule a file's code lines match. */
@@ -231,6 +259,12 @@ test('the guard catches what would extract, fetch or compare another commit, and
   assert.deepEqual(caught('action.yml', 'runs:\n    - uses: actions/download-artifact@v5'), ['other-runs'])
   assert.deepEqual(caught('a.mjs', "['show', '--all', subject.revision, '--json', '--in-place', ...extra]"), [])
   assert.deepEqual(caught('a.mjs', '// Comparing is for consumers: projections compare --ci HEAD^..HEAD'), [])
+  // A comment never hides the code beside it, and code is still found in a line that ends in a comment.
+  assert.deepEqual(caught('a.mjs', "/* fetch revision */ spawnSync('git', ['fetch', 'origin', base])"), ['git'])
+  assert.deepEqual(caught('a.mjs', "spawnSync('git', ['fetch']) // the base"), ['git'])
+  assert.deepEqual(caught('a.mjs', "/*\n * spawnSync('git', ['fetch'])\n */\nconst run = 1"), [])
+  // What looks like a comment inside a string is code.
+  assert.deepEqual(caught('a.mjs', "execSync('echo /* x */ git fetch origin')"), ['git'])
 })
 
 test('the Action projects only the commit its job checked out: it never checks out, fetches, extracts or compares another', () => {

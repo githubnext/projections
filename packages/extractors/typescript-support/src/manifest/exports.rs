@@ -136,6 +136,20 @@ pub(super) fn declared(manifest: Manifest) -> Vec<Subpath> {
         .collect()
 }
 
+/// Every subpath key the manifest whose `exports` (else `types` or `typings`) is in `manifest` declares, as [`exports`]
+/// reads them, with whether it maps to `null`: a key [`super::patterns::subpath_key`] resolves a subpath through, which
+/// a `null` excludes. [`exports`] leaves those keys out.
+pub fn subpath_keys(manifest: &Value) -> Vec<(String, bool)> {
+    Manifest::deserialize(manifest)
+        .map(|manifest| {
+            mappings(manifest)
+                .into_iter()
+                .map(|(subpath, value)| (subpath, matches!(value, Ordered::Null)))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// A manifest's public subpaths and what each maps to: `exports`, an object of subpaths when any key is one and
 /// otherwise the root's, or without it `types` (else `typings`) for the root.
 fn mappings(manifest: Manifest) -> Vec<(String, Ordered)> {

@@ -44,26 +44,43 @@ export function strings(value: unknown, label: string): string[] {
   return value as string[]
 }
 
+/** One package's `inputs.entrypoints`: each subpath with its source path, or `null`, which excludes the subpaths it owns. */
+export type EntryMap = [string, string | null][]
+
 /**
- * `inputs.entrypoints` as `[subpath, file]` pairs: an array's paths under `"."` and its subpath-to-path objects (one
- * per package, so several packages can each name `"."`) as they are, or one subpath-to-path object.
+ * `inputs.entrypoints` as one `EntryMap` per package: an array's paths each under `"."` and its subpath-to-path objects
+ * (so several packages can each name `"."`) as they are, or one subpath-to-path object. A subpath may map to `null`
+ * instead of a path, as in `package.json` `exports`: no entry point, and the subpaths a pattern beside it would reach
+ * that Node would resolve through it (`subpathKey`) are left out.
  */
-export function entryMappings(explicit: unknown): [string, string][] {
+export function entryMaps(explicit: unknown): EntryMap[] {
   const label = 'inputs.entrypoints'
-  const file = (value: unknown): string => {
-    if (typeof value !== 'string' || !value.trim()) throw new Error(`${code(label)} values must be repository-relative filenames`)
+  const file = (value: unknown): string | null => {
+    if (value === null) return null
+    if (typeof value !== 'string' || !value.trim()) {
+      throw new Error(`${code(label)} values must be repository-relative filenames, or \`null\` to exclude a subpath`)
+    }
     return value
   }
-  const mapping = (value: unknown): [string, string][] => {
+  const mapping = (value: unknown): EntryMap => {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
       throw new Error(`${code(label)} must be an array of paths and subpath-to-path objects, or one subpath-to-path object`)
     }
     return Object.entries(value).map(([subpath, target]) => [subpath, file(target)])
   }
-  const mappings = Array.isArray(explicit)
-    ? explicit.flatMap((item: unknown) => (typeof item === 'string' ? [['.', file(item)] as [string, string]] : mapping(item)))
-    : mapping(explicit)
-  if (!mappings.length) throw new Error(`${code(label)} must not be empty`)
+  return Array.isArray(explicit)
+    ? explicit.map((item: unknown) => {
+        if (typeof item !== 'string') return mapping(item)
+        if (!item.trim()) throw new Error(`${code(label)} values must be repository-relative filenames`)
+        return [['.', item]]
+      })
+    : [mapping(explicit)]
+}
+
+/** `inputs.entrypoints` as the `[subpath, file]` pairs that name a source, of every package (`entryMaps`). */
+export function entryMappings(explicit: unknown): [string, string][] {
+  const mappings = entryMaps(explicit).flatMap(map => map.filter((pair): pair is [string, string] => pair[1] !== null))
+  if (!mappings.length) throw new Error(`${code('inputs.entrypoints')} must name at least one source path`)
   return mappings
 }
 

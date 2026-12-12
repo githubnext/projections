@@ -10,7 +10,9 @@
 //!   environment conditions reaches, in the order TypeScript resolves them.
 //! - [`labels`]: which of a subpath's condition branches are entries of their own, and their labels.
 //! - [`types_versions`]: what `typesVersions` maps a subpath to for a compiler version.
-//! - [`patterns`]: the files a pattern export (`./*` to `./src/*.ts`) exposes.
+//! - [`patterns`]: the files a pattern export (`./*` to `./src/*.ts`) exposes, and the key Node resolves a subpath
+//!   through ([`patterns::subpath_key`]), so a more specific key, or a `null` that excludes it, owns it
+//!   ([`subpath_keys`]).
 //! - [`alternatives`]: the files an export target may name, in the order the extractor tries them.
 //!
 //! The names and tables these read (conditions, extensions, tooling directories, the target rewrites) are written once,
@@ -24,7 +26,7 @@ mod rules;
 pub mod types_versions;
 
 pub use alternatives::alternatives;
-pub use exports::{Branch, Ordered, Subpath, code_target, exports, label, labels};
+pub use exports::{Branch, Ordered, Subpath, code_target, exports, label, labels, subpath_keys};
 pub use rules::{Rules, rules};
 
 #[cfg(test)]

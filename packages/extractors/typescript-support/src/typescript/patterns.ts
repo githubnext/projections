@@ -23,6 +23,31 @@ export function patternMatch(pattern: string, file: string): string | undefined 
   return pieces.join(star) === file ? star : undefined
 }
 
+/** Whether pattern key `key` is more specific than `other`, as Node orders them: longer before the `*`, then longer. */
+const moreSpecific = (key: string, other: string): boolean => {
+  const [base, otherBase] = [key.indexOf('*'), other.indexOf('*')]
+  return base === otherBase ? key.length > other.length : base > otherBase
+}
+
+/**
+ * The key of `keys` (subpaths such as `./types/*`, or `inputs.entrypoints` keys) that Node resolves the concrete
+ * `subpath` through, if any: the subpath itself when it is a key, else the pattern key with exactly one `*` matching it
+ * whose text before the `*` is longest, then the longest such key. Only that key's target counts, so a more specific
+ * `"./types/internal/*": null` excludes what `"./types/*"` would otherwise reach.
+ */
+export function subpathKey(keys: readonly string[], subpath: string): string | undefined {
+  if (!subpath.includes('*') && keys.includes(subpath)) return subpath
+  let best: string | undefined
+  for (const key of keys) {
+    const star = key.indexOf('*')
+    if (star === -1 || key.lastIndexOf('*') !== star) continue
+    const [head, tail] = [key.slice(0, star), key.slice(star + 1)]
+    if (subpath.length < key.length || !subpath.startsWith(head) || !subpath.endsWith(tail)) continue
+    if (best === undefined || moreSpecific(key, best)) best = key
+  }
+  return best
+}
+
 /**
  * Whether a file a pattern matched is one the package exposes: not a test, nor in a tests or tooling directory below
  * the directory the pattern's fixed start names.

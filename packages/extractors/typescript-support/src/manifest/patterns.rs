@@ -95,3 +95,38 @@ pub fn expand<'a>(subpath: &str, pattern: &str, files: impl IntoIterator<Item = 
         .map(|(star, file)| (subpath.replacen('*', &star, 1), file.to_owned()))
         .collect()
 }
+
+/// The key of `keys` (subpaths such as `./types/*`, or `inputs.entrypoints` keys) that Node resolves the concrete
+/// `subpath` through, if any (`subpathKey`): the subpath itself when it is a key, else the pattern key with exactly one
+/// `*` matching it whose text before the `*` is longest, then the longest such key. Only that key's target counts, so a
+/// more specific `"./types/internal/*": null` excludes what `"./types/*"` would otherwise reach.
+pub fn subpath_key<'a>(keys: impl IntoIterator<Item = &'a str>, subpath: &str) -> Option<&'a str> {
+    let mut best: Option<&'a str> = None;
+    for key in keys {
+        if key == subpath && !subpath.contains('*') {
+            return Some(key);
+        }
+        let Some(star) = key.find('*').filter(|star| key.rfind('*') == Some(*star)) else {
+            continue;
+        };
+        let (head, tail) = (&key[..star], &key[star + 1..]);
+        if subpath.len() < key.len() || !subpath.starts_with(head) || !subpath.ends_with(tail) {
+            continue;
+        }
+        if best.is_none_or(|other| more_specific(key, other)) {
+            best = Some(key);
+        }
+    }
+    best
+}
+
+/// Whether pattern key `key` is more specific than pattern key `other`, as Node orders them: longer before the `*`,
+/// then longer.
+fn more_specific(key: &str, other: &str) -> bool {
+    let (base, other_base) = (key.find('*'), other.find('*'));
+    if base == other_base {
+        key.len() > other.len()
+    } else {
+        base > other_base
+    }
+}

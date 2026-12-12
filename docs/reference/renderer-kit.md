@@ -5937,7 +5937,7 @@ it has an expander, and activated by a click, Enter or Space. Its size is `compa
 ### `CompactCardFace`
 
 ```ts
-CompactCardFace({ label, icon, expanded, textScale, max }: CompactCardFaceProps): Element
+CompactCardFace(props: CompactCardFaceProps): Element
 ```
 
 A compact card's surface and its one line, centred on the origin and sized by `compactCard`: the icon at its left

@@ -119,3 +119,18 @@ test('the JavaScript SHA-256 for contexts without Web Crypto matches it at every
     assert.equal(Buffer.from(sha256Bytes(bytes)).toString('hex'), createHash('sha256').update(bytes).digest('hex'), `${length} bytes`)
   }
 })
+
+test('a result of another kind than the operation returns is a transport error, not passed on', async () => {
+  const {engine} = await import('../dist/engine.js')
+  const {decodeResponse} = await import('../dist/decoding.js')
+  const reply = result => async () => decodeResponse(new TextEncoder().encode(JSON.stringify({ok: true, result})))
+  const loadComparator = () => Promise.reject(new Error('not loaded'))
+  const mismatched = engine(reply({canonical: '{}', digest: 'abc'}), loadComparator)
+  await assert.rejects(
+    mismatched.normalize({}),
+    error => error instanceof EngineTransportError && /another kind for normalize/u.test(error.message),
+  )
+  const matched = engine(reply({canonical: '{}', digest: 'abc'}), loadComparator)
+  assert.deepEqual(await matched.canonicalize({}), {canonical: '{}', digest: 'abc'})
+  assert.throws(() => decodeResponse(new TextEncoder().encode('{"ok":false,"diagnostics":[]}')), EngineTransportError)
+})

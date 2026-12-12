@@ -2,6 +2,10 @@ import {createWasmTransport} from './wasm-transport.js'
 import {createComparatorTransport} from './comparator-transport.js'
 import type {DefaultComparator} from './transport.js'
 
+/** Module bytes: an `ArrayBuffer`, or a view of one (not of a `SharedArrayBuffer`, which a module can't be compiled from). */
+const isBufferSource = (value: unknown): value is BufferSource =>
+  value instanceof ArrayBuffer || (ArrayBuffer.isView(value) && value.buffer instanceof ArrayBuffer)
+
 let invoke: ((input: Uint8Array) => Uint8Array) | undefined
 let comparator: DefaultComparator | undefined
 let initializing = false
@@ -34,8 +38,8 @@ const receive = async (event: MessageEvent<unknown>) => {
       }
       if ('module' in message.comparator) {
         const module = message.comparator.module
-        if (!(module instanceof ArrayBuffer) && !ArrayBuffer.isView(module)) throw new TypeError('Invalid comparator module bytes')
-        comparator = await createComparatorTransport({module: module as BufferSource})
+        if (!isBufferSource(module)) throw new TypeError('Invalid comparator module bytes')
+        comparator = await createComparatorTransport({module})
       } else if ('url' in message.comparator) {
         if (typeof message.comparator.url !== 'string') throw new TypeError('Invalid comparator module URL')
         comparator = await createComparatorTransport({url: message.comparator.url})

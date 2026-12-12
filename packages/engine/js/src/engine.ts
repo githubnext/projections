@@ -19,7 +19,29 @@ import type {
 } from '@githubnext/projections-schemas'
 import {decodeComparatorOutput} from './decoding.js'
 import {encodeComparatorInput} from './encoding.js'
-import {EngineError, type DefaultComparator} from './transport.js'
+import {EngineError, EngineTransportError, type DefaultComparator} from './transport.js'
+
+// What each operation returns. The Rust engine validates what it returns; these check that a result is the operation's
+// kind, by the fields that tell the kinds apart, so a mismatched transport or engine fails here rather than downstream.
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+const has = (value: Record<string, unknown>, key: string, type: 'string' | 'number' | 'boolean' | 'object') => typeof value[key] === type
+const isArrayAt = (value: Record<string, unknown>, key: string) => Array.isArray(value[key])
+/** Every result is JSON: the transport parsed it from JSON. */
+const isJson = (value: unknown): value is Json => value === null || ['string', 'number', 'boolean', 'object'].includes(typeof value)
+const isExtraction = (value: unknown): value is Extraction =>
+  isObject(value) && has(value, 'schema', 'string') && isArrayAt(value, 'entities') && isArrayAt(value, 'relationships')
+const isCanonical = (value: unknown): value is CanonicalExtraction =>
+  isObject(value) && has(value, 'canonical', 'string') && has(value, 'digest', 'string')
+const isComparison = (value: unknown): value is Comparison => isObject(value) && isArrayAt(value, 'changes') && isArrayAt(value, 'steps')
+const isVariation = (value: unknown): value is Variation =>
+  isObject(value) && has(value, 'equal', 'boolean') && isArrayAt(value, 'within') && isArrayAt(value, 'beyond')
+const isReview = (value: unknown): value is ComparisonReview =>
+  isObject(value) && (value.status === 'changed' || value.status === 'unchanged') && has(value, 'reviewable', 'number')
+const isPresenceChange = (value: unknown): value is PresenceChange =>
+  isObject(value) && has(value, 'before', 'string') && has(value, 'change', 'string') && has(value, 'inferred', 'boolean')
+const isAttribution = (value: unknown): value is ComparisonAttribution =>
+  isObject(value) && has(value, 'status', 'string') && isArrayAt(value, 'differences')
+const isPairing = (value: unknown): value is DefinitionPairing => isObject(value) && has(value, 'pairing', 'string')
 
 /** Only what pairing reads, so a pair of large extractions isn't sent to the engine whole; a missing field stays missing. */
 function pairingSide(document: PairingSide): unknown {
@@ -78,36 +100,31 @@ export function engine(
 ): ProjectionEngine {
   let loading: Promise<DefaultComparator> | undefined
   const comparator = () => (loading ??= load())
-  async function result<T>(request: EngineRequest): Promise<T> {
+  async function result<T>(request: EngineRequest, is: (value: unknown) => value is T): Promise<T> {
     const response = await invoke(request)
     if (!response.ok) throw new EngineError(response.diagnostics)
-    return response.result as T
+    if (!is(response.result)) throw new EngineTransportError(`Engine returned a result of another kind for ${request.operation}`)
+    return response.result
   }
   const validateComparison = (before: unknown, after: unknown, comparison: unknown) =>
-    result<Comparison>({version: 0, operation: 'validate-comparison', before, after, comparison})
+    result({version: 0, operation: 'validate-comparison', before, after, comparison}, isComparison)
   return {
-    parseJson: json => result<Json>({version: 0, operation: 'parse-json', json}),
-    normalize: extraction => result<Extraction>({version: 0, operation: 'normalize', extraction}),
-    decode: json => result<Extraction>({version: 0, operation: 'decode', json}),
-    canonicalize: extraction => result<CanonicalExtraction>({version: 0, operation: 'canonicalize', extraction}),
+    parseJson: json => result({version: 0, operation: 'parse-json', json}, isJson),
+    normalize: extraction => result({version: 0, operation: 'normalize', extraction}, isExtraction),
+    decode: json => result({version: 0, operation: 'decode', json}, isExtraction),
+    canonicalize: extraction => result({version: 0, operation: 'canonicalize', extraction}, isCanonical),
     validateComparison,
-    vary: (before, after) => result<Variation>({version: 0, operation: 'vary', before, after}),
+    vary: (before, after) => result({version: 0, operation: 'vary', before, after}, isVariation),
     review: comparison => {
       // Only the changes, so a large comparison isn't sent whole; missing changes stay missing for the engine to report.
       const changes = (comparison as Partial<Comparison> | undefined)?.changes
-      return result<ComparisonReview>({version: 0, operation: 'review', comparison: changes === undefined ? {} : {changes}})
+      return result({version: 0, operation: 'review', comparison: changes === undefined ? {} : {changes}}, isReview)
     },
     presence: (before, after) =>
-      result<PresenceChange>({version: 0, operation: 'presence', before: presenceSide(before), after: presenceSide(after)}),
+      result({version: 0, operation: 'presence', before: presenceSide(before), after: presenceSide(after)}, isPresenceChange),
     attribute: (before, after) =>
-      result<ComparisonAttribution>({
-        version: 0,
-        operation: 'attribute',
-        before: attributionSide(before),
-        after: attributionSide(after),
-      }),
-    pair: (before, after) =>
-      result<DefinitionPairing>({version: 0, operation: 'pair', before: pairingSide(before), after: pairingSide(after)}),
+      result({version: 0, operation: 'attribute', before: attributionSide(before), after: attributionSide(after)}, isAttribution),
+    pair: (before, after) => result({version: 0, operation: 'pair', before: pairingSide(before), after: pairingSide(after)}, isPairing),
     async compare(before, after, options: DefaultComparatorOptions = {}) {
       const input = encodeComparatorInput(before, after, options)
       const output = decodeComparatorOutput(await (await comparator()).call(input))

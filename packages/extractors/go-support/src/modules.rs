@@ -131,10 +131,34 @@ fn named(sums: &[PathBuf]) -> BTreeMap<(String, String), bool> {
                 Some(version) => (version, false),
                 None => (version, true),
             };
+            // Each names files in both module caches: only what Go itself accepts, nothing that could lead out of them.
+            if !module_path(module) || !module_version(version) {
+                continue;
+            }
             *named.entry((module.to_owned(), version.to_owned())).or_default() |= whole;
         }
     }
     named
+}
+
+/// Whether `module` is a module path as Go accepts one: `/`-separated elements of
+/// ASCII letters, digits and `-._~`, none empty or beginning or ending with a dot,
+/// so it never names `.`, `..` or a directory outside a module cache.
+fn module_path(module: &str) -> bool {
+    module.split('/').all(|element| {
+        !element.is_empty()
+            && !element.starts_with('.')
+            && !element.ends_with('.')
+            && element.chars().all(|character| character.is_ascii_alphanumeric() || "-._~".contains(character))
+    })
+}
+
+/// Whether `version` is a module version as Go writes one in `go.sum`: `v`, then
+/// ASCII letters, digits and `-.+`, with no `..`.
+fn module_version(version: &str) -> bool {
+    version.starts_with('v')
+        && !version.contains("..")
+        && version.chars().all(|character| character.is_ascii_alphanumeric() || "-.+".contains(character))
 }
 
 /// A module path element or version as Go's module cache spells it: each capital

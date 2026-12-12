@@ -308,7 +308,9 @@ fn the_runners_module_cache_is_given_what_the_users_holds_of_the_versions_go_sum
     ];
     granted.extend(settings);
     let names: Vec<&str> = ["HOME"].into_iter().chain(settings.map(|(name, _)| name)).collect();
-    let go_sum = "example.test/Dep v1.0.0 h1:x=\nexample.test/Dep v1.0.0/go.mod h1:y=\nexample.test/Dep v0.9.0/go.mod h1:z=\n";
+    // Lines naming anything outside a module cache are not followed there.
+    let go_sum = "example.test/Dep v1.0.0 h1:x=\nexample.test/Dep v1.0.0/go.mod h1:y=\nexample.test/Dep v0.9.0/go.mod h1:z=\n\
+                  ../../../mod/cache/download/example.test/!dep v1.0.0 h1:x=\nexample.test/Dep ../../v1.0.0 h1:x=\n";
     let linked = runner.join("cache").join("download").join("example.test").join("!dep").join("@v");
     let check = |runs: &[Run]| {
         // The user's module cache is asked for without the runner's in the way.
@@ -334,6 +336,7 @@ fn the_runners_module_cache_is_given_what_the_users_holds_of_the_versions_go_sum
             assert_eq!(fs::read_to_string(linked.join(file)).unwrap(), file);
         }
         assert!(!linked.join("v0.9.0.zip").exists() && !linked.join("list").exists());
+        assert_eq!(fs::read_dir(home.join("toolchains")).unwrap().count(), 1, "nothing beside the runner's cache");
         let copied = runner.join("cache").join("download").join("sumdb").join(&record);
         assert_eq!(fs::read_to_string(&copied).unwrap(), "checksums");
         // Go rewrites a checksum record or a `.ziphash` in place when it fetches it again: the runner's are copies,

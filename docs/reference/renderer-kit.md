@@ -4488,6 +4488,16 @@ shortestStretch: 0.5
 Shortest stretch a route draws, in drawing units: a shorter stub, run or span (the slivers floating-point joins
 leave) has no direction to read, so it is absorbed into its neighbour.
 
+### `shownStatusParts`
+
+```ts
+shownStatusParts(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }, emphasis: number, reserve: boolean): { drawn: boolean; parts: Array<StatusPart> }
+```
+
+The status parts a status draws at `emphasis`, and whether it draws them: all of them while it does; while it doesn't,
+with `reserve`, those of a status of more than one part, laid out unseen, so a status that wraps keeps its height as
+it fades (a status of one part fits the line its holder keeps anyway); else none.
+
 ### `showsNoChanges`
 
 ```ts
@@ -6555,7 +6565,7 @@ Connects a kit renderer component to its host through the renderer frame protoco
 ### `LineLimitedText`
 
 ```ts
-LineLimitedText({ text, lines, className, label }: LineLimitedTextProps): Element
+LineLimitedText({ text, lines, className, label, children }: LineLimitedTextProps): Element
 ```
 
 Words whole however many lines they take up to `lines` (a label with `label`, centred on its capitals); past them, cut to that many lines ending in an ellipsis (`pk-line-limit`, text.css), its whole text its tooltip.
@@ -6572,6 +6582,7 @@ Props of `LineLimitedText`.
 
 | Member | Signature | Description |
 |---|---|---|
+| `children` | `children?: ReactNode` | What draws the words, when not `text` as it is: data text that breaks only where the kit's line-break rule breaks it (`BreakableText`), say. It draws `text`, which stays the tooltip and what is measured. |
 | `className` | `className?: string` | Classes for the text, whole or cut. |
 | `label` | `label?: boolean` | Whether the words are a label while whole (the kit's `pk-label`, centred on their capitals with whole line heights); cut, their lines are whole pixels tall instead (`pk-line-limit`), as tall as the label's. |
 | `lines` | `lines: null \| number` | The most lines they wrap onto before they end in an ellipsis; `null` for no limit. At least 1. |
@@ -6646,7 +6657,7 @@ its value or any of its cells is, and a column when its value is.
 ### `MatrixGrid`
 
 ```ts
-MatrixGrid({ label, rows, columns, cell, caption, vacant, present, across, emphasis, onSelect, selectedId }: { across?: boolean; caption?: ReactNode; cell: (row: string, column: string | undefined) => MatrixCell | null; columns?: MatrixAxis; emphasis?: number; label: string; onSelect?: ((id: string) => void) | undefined; present?: string; rows: MatrixAxis; selectedId?: null | string | undefined; vacant?: string }): Element
+MatrixGrid({ label, rows, columns, cell, caption, vacant, present, across, emphasis, onSelect, selectedId, headingLines }: { across?: boolean; caption?: ReactNode; cell: (row: string, column: string | undefined) => MatrixCell | null; columns?: MatrixAxis; emphasis?: number; headingLines?: null | number; label: string; onSelect?: ((id: string) => void) | undefined; present?: string; rows: MatrixAxis; selectedId?: null | string | undefined; vacant?: string }): Element
 ```
 
 A grid over two axes, as a table: the axes' names in its corner (`os × compiler`), each axis's values once along its
@@ -6657,7 +6668,7 @@ through when it leaves, fading with `emphasis` (or the item's around it); a held
 (`paneShows`), struck through nowhere. A cell that draws an item of its own carries its `id`, and with `onSelect`
 is a unit the host selects (`selectedId`). Leave out `columns` for a single list of cells along `rows`: down the
 side, or with `across`, in one row under the values. `caption` names the grid when several stand together (one per
-further dimension).
+further dimension). Headings across the top wrap onto at most `headingLines` lines.
 
 ### `MatrixValue`
 
@@ -6670,6 +6681,7 @@ One value along a `MatrixGrid` axis.
 | Member | Signature | Description |
 |---|---|---|
 | `change` | `change?: ChangeClassification \| undefined` | The value's own change: it arrives or leaves along with its row or column. |
+| `headingLines` | `headingLines?: null \| number` | A column's heading's most lines, over the grid's (`MatrixGrid`'s `headingLines`); `null` for no limit. Read of the values headings run across, as `DataTableColumn.headingLines` is of a table's columns. |
 | `key` | `key: string` | Stable key: unique along its axis. |
 | `label` | `label?: ReactNode` | What the heading says; the key when left out. |
 

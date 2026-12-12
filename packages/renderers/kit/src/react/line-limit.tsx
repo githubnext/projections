@@ -1,5 +1,5 @@
 // Text cut to a number of lines: whole up to its limit, then ending in an ellipsis, its whole text its tooltip.
-import {useLayoutEffect, useRef, useState} from 'react'
+import {useLayoutEffect, useRef, useState, type ReactNode} from 'react'
 
 /** How many lines an element's words are drawn on. */
 function lineCount(element: Element): number {
@@ -21,6 +21,11 @@ export interface LineLimitedTextProps {
    * heights); cut, their lines are whole pixels tall instead (`pk-line-limit`), as tall as the label's.
    */
   label?: boolean
+  /**
+   * What draws the words, when not `text` as it is: data text that breaks only where the kit's line-break rule breaks
+   * it (`BreakableText`), say. It draws `text`, which stays the tooltip and what is measured.
+   */
+  children?: ReactNode
 }
 
 /**
@@ -28,7 +33,7 @@ export interface LineLimitedTextProps {
  * The words stay whole in the document either way, so its accessible name is always all of them. With `null`, always
  * whole. Measured as it lays out and again whenever its box resizes, so it is cut only while it doesn't fit.
  */
-export function LineLimitedText({text, lines, className, label = false}: LineLimitedTextProps) {
+export function LineLimitedText({text, lines, className, label = false, children}: LineLimitedTextProps) {
   const element = useRef<HTMLSpanElement>(null)
   const [cut, setCut] = useState(false)
   const most = lines === null ? null : Math.max(1, Math.floor(lines))
@@ -49,7 +54,7 @@ export function LineLimitedText({text, lines, className, label = false}: LineLim
   const classes = [className, cut ? 'pk-line-limit' : label && 'pk-label'].filter(Boolean).join(' ')
   return (
     <span ref={element} className={classes || undefined} style={limit} {...(cut ? {title: text} : {})}>
-      {text}
+      {children ?? text}
     </span>
   )
 }

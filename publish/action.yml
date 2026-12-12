@@ -1,0 +1,67 @@
+name: Projections publish
+description: >-
+  Commit the snapshots a Projections run rendered to the repository through the GitHub API: on a push to the default
+  branch, into a directory there, for example to embed them in a README; on a pull request, to a dedicated branch.
+  Unchanged images make no commit. Run it in a job of its own, the only one that needs contents: write.
+author: GitHub Next
+branding:
+  icon: upload
+  color: purple
+inputs:
+  snapshots:
+    description: >-
+      Directory of the snapshots to commit: the Projections Action's snapshots-directory output, in the same job. Empty
+      downloads artifact-name from this workflow run instead.
+    default: ''
+  artifact-name:
+    description: The snapshots artifact to download when snapshots is empty (the Action uploads <its artifact-name>-snapshots)
+    default: projections-snapshots
+  branch:
+    description: >-
+      A dedicated branch to commit to (created without history when missing; never the default branch or a pull
+      request's base or head). Empty commits a push's snapshots to the default branch, while it is still at the
+      projected commit. A pull request's snapshots go under pull/<number>/ on this branch and need it; a pull request
+      run from a fork gets a read-only token and commits nothing.
+    default: ''
+  path:
+    description: Repository directory, on the branch committed to, for a push's snapshots (<id>.light.png and <id>.dark.png)
+    default: .github/projections/snapshots
+  message:
+    description: Commit message for a push's snapshots
+    default: Update Projections snapshots
+  token:
+    description: Token that commits them; it needs contents write
+    default: ${{ github.token }}
+outputs:
+  commit:
+    description: The commit holding the published snapshots, when they were committed or already there
+    value: ${{ steps.publish.outputs.commit }}
+  images:
+    description: JSON object of each image's file name to its URL, pinned to that commit
+    value: ${{ steps.publish.outputs.images }}
+runs:
+  using: composite
+  steps:
+    # A run that rendered no snapshot uploaded no artifact: nothing is committed then. The directory starts empty, so
+    # an earlier download in the same job is never committed in its place.
+    - id: clear
+      if: inputs.snapshots == ''
+      shell: bash
+      run: rm -rf "$RUNNER_TEMP/projections-publish"
+    - id: download
+      if: inputs.snapshots == ''
+      continue-on-error: true
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ runner.temp }}/projections-publish
+    - id: publish
+      if: inputs.snapshots != '' || steps.download.outcome == 'success'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        PROJECTIONS_SNAPSHOTS: ${{ inputs.snapshots || format('{0}/projections-publish', runner.temp) }}
+        INPUT_BRANCH: ${{ inputs.branch }}
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_MESSAGE: ${{ inputs.message }}
+      run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/publish.mjs"

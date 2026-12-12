@@ -1,7 +1,7 @@
 name: Projections
 description: >-
-  Project the commit the job checked out in CI, report each projection in the job summary and upload them as an
-  artifact, for viewers and projections compare --ci to compare
+  Project the commit the job checked out in CI, and only that commit, report each projection in the job summary and
+  upload them as an artifact, for viewers, projections compare --ci and the compare command to compare
 author: GitHub Next
 branding:
   icon: layers
@@ -78,20 +78,24 @@ inputs:
     default: 'false'
   snapshots-commit:
     description: >-
-      On pushes to the default branch, commit the snapshots to snapshots-path, for example to embed them in a README.
-      Skipped when they are unchanged or the branch moved on. Needs contents: write.
+      Deprecated: commit snapshots with githubnext/projections/publish@v0 in a job of its own instead. Until it is
+      removed, on pushes to the default branch, commits the snapshots to snapshots-path. Needs contents: write.
+    deprecationMessage: >-
+      Use githubnext/projections/publish@v0 in a job of its own with contents: write (docs/setup/ci.md#publishing-snapshots).
     default: 'false'
   snapshots-path:
-    description: Repository directory for committed snapshots (<id>.light.png and <id>.dark.png)
+    description: Deprecated, with snapshots-commit; publish's path replaces it. Repository directory for committed snapshots.
+    deprecationMessage: Use the path input of githubnext/projections/publish@v0 (docs/setup/ci.md#publishing-snapshots).
     default: .github/projections/snapshots
   snapshots-commit-message:
-    description: Commit message for snapshots-commit
+    description: Deprecated, with snapshots-commit; publish's message replaces it. Commit message for snapshots-commit.
+    deprecationMessage: Use the message input of githubnext/projections/publish@v0 (docs/setup/ci.md#publishing-snapshots).
     default: Update Projections snapshots
   snapshots-branch:
     description: >-
-      On pull requests from this repository, commit the snapshots to this dedicated branch (created without history
-      when missing) under pull/<number>/, so the comment can show them. Needs contents: write. Empty, or a pull request
-      from a fork, links the snapshots artifact instead.
+      Deprecated: publish's branch replaces it. Until it is removed, on pull requests from this repository, commits the
+      snapshots to this dedicated branch under pull/<number>/. Needs contents: write.
+    deprecationMessage: Use the branch input of githubnext/projections/publish@v0 (docs/setup/ci.md#publishing-snapshots).
     default: ''
   fail-on-error:
     description: >-
@@ -150,11 +154,21 @@ outputs:
     description: ID of the uploaded snapshots artifact
     value: ${{ steps.upload-snapshots.outputs.artifact-id }}
   snapshots-commit:
-    description: The commit holding the published snapshots, when they were committed
+    description: Deprecated, with the snapshots-commit and snapshots-branch inputs; publish's commit output replaces it.
     value: ${{ steps.publish-snapshots.outputs.commit }}
 runs:
   using: composite
   steps:
+    # Names the command that replaces each deprecated input a workflow sets; reads only its own environment.
+    - id: deprecations
+      shell: bash
+      env:
+        INPUT_SNAPSHOTS_COMMIT: ${{ inputs.snapshots-commit }}
+        INPUT_SNAPSHOTS_PATH: ${{ inputs.snapshots-path }}
+        INPUT_SNAPSHOTS_COMMIT_MESSAGE: ${{ inputs.snapshots-commit-message }}
+        INPUT_SNAPSHOTS_BRANCH: ${{ inputs.snapshots-branch }}
+        INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
+      run: node "$GITHUB_ACTION_PATH/packages/integrations/github-action/src/deprecations.mjs"
     - id: install
       shell: bash
       env:
@@ -225,6 +239,7 @@ runs:
         if-no-files-found: error
         include-hidden-files: false
         overwrite: true
+    # Deprecated (snapshots-commit and snapshots-branch): githubnext/projections/publish@v0 replaces it.
     - id: publish-snapshots
       if: steps.snapshots.outputs.count != '' && steps.snapshots.outputs.count != '0' && (inputs.snapshots-commit == 'true' || inputs.snapshots-branch != '')
       shell: bash

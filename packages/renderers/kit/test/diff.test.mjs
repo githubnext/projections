@@ -271,7 +271,12 @@ test('a value change is the old value struck through in a removed pill, then the
     /<ins class="pk-change-pill" data-change="added"><span class="sr-only">, now <\/span><span class="pk-label"><span class="pk-breakable">monitor<\/span><\/span><\/ins>/u,
   )
   const inline = html(createElement(ValueChange, {before: 'a', after: 'b', layout: 'inline'}))
-  assert.match(inline, /<span class="pk-value-arrow pk-label" aria-hidden="true">→<\/span>/u)
+  // A replacement: the new value held with the kit's arrow (`ChangeArrow`), across until the page is measured.
+  assert.match(
+    inline,
+    /<span class="pk-replacement-now"><span class="pk-change-arrow pk-value-arrow" data-layout="auto" aria-hidden="true"><span class="pk-change-arrow-stem"><\/span><svg class="pk-change-arrow-glyph"/u,
+  )
+  assert.doesNotMatch(inline, /data-pk-wrapped/u)
   assert.equal(plain(html(createElement(ValueChange, {after: 'only'}))), 'now only')
 })
 

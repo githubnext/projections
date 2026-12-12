@@ -46,8 +46,101 @@
   align-items: baseline;
   gap: var(--projections-space-1);
 }
+
+/* An arrow between a change's values in the muted color, the kit's (`ChangeArrow`) or a renderer's own. */
 .pk-value-arrow {
   color: var(--muted);
+}
+/*
+ * A change's arrow (`ChangeArrow`): the kit's glyph (`changeArrowGlyph`, 12 by 9, a one-pixel stroke), stretched to the
+ * value it points at and its shaft centred on that value's box, rounded to a whole pixel so its one-pixel line is
+ * drawn whole. Pointing down (↳), its stem is a box of its own: a left and a bottom edge with a rounded corner, from the
+ * top of the value beside it to the shaft's row, which the glyph's shaft continues past the corner.
+ * `--pk-change-arrow-indent` is where a replacement stands the stem under the value above: where a pill's bottom edge
+ * turns straight, its radius (`radius-sm`); text has none. `--pk-change-arrow-corner` is the stem's corner: half the
+ * pill's radius, so it turns as the pills' corners do, smaller.
+ */
+.pk {
+  --pk-change-arrow-indent: var(--projections-radius-sm);
+  --pk-change-arrow-corner: calc(var(--projections-radius-sm) / 2);
+  /* The glyph's top in the arrow's box: half the glyph above the box's middle, on a whole pixel. */
+  --pk-change-arrow-glyph-top: round(nearest, calc(50% - 4.5px), 1px);
+}
+.pk .pk-change-arrow {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  align-self: stretch;
+  width: var(--projections-space-3);
+  min-height: 9px;
+  color: var(--muted);
+}
+.pk .pk-change-arrow-glyph {
+  position: absolute;
+  top: var(--pk-change-arrow-glyph-top);
+  left: 0;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--projections-border-width);
+  stroke-linecap: butt;
+  stroke-linejoin: round;
+}
+.pk .pk-change-arrow-stem {
+  display: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: calc(var(--pk-change-arrow-corner) + var(--projections-border-width));
+  /* To the shaft's row: the glyph's top, and its centre's half-pixel and the stroke's other half below it. */
+  height: calc(var(--pk-change-arrow-glyph-top) + 5px);
+  border-bottom: var(--projections-border-width) solid currentColor;
+  border-left: var(--projections-border-width) solid currentColor;
+  border-bottom-left-radius: var(--pk-change-arrow-corner);
+}
+.pk
+  :is(.pk-change-arrow[data-layout='down'], .pk-replacement[data-pk-wrapped] > .pk-replacement-now > .pk-change-arrow[data-layout='auto'])
+  > .pk-change-arrow-stem {
+  display: block;
+}
+/* Past the stem's corner, the glyph's shaft carries on into the same arrowhead. */
+.pk
+  :is(.pk-change-arrow[data-layout='down'], .pk-replacement[data-pk-wrapped] > .pk-replacement-now > .pk-change-arrow[data-layout='auto'])
+  > .pk-change-arrow-glyph {
+  clip-path: inset(0 0 0 var(--pk-change-arrow-corner));
+}
+/*
+ * A replacement (`Replacement`; `ValueChange` with both values on a line): the old value, then the arrow and the new
+ * value held together (`pk-replacement-now`), so the arrow never ends a line with nothing after it. Where the new value
+ * doesn't fit beside the old one (measured on the page, `data-pk-wrapped`), it takes a line of its own, the arrow's
+ * stem standing at `--pk-change-arrow-indent`. One gap, `space-1`, between the values and the arrow and between the
+ * lines, so the room after the arrowhead and above its stem is the same.
+ */
+.pk .pk-replacement-now {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: baseline;
+  gap: var(--projections-space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+.pk .pk-value-change.pk-pixel-centred > .pk-replacement-now {
+  align-items: center;
+}
+.pk .pk-replacement[data-pk-wrapped] > .pk-replacement-now {
+  margin-inline-start: var(--pk-change-arrow-indent);
+  max-width: calc(100% - var(--pk-change-arrow-indent));
+}
+/* A replacement in text: its marks a line of words, with no pill's corner to stand the arrow's stem under. */
+.pk .pk-replacement[data-replacement='text'] {
+  --pk-change-arrow-indent: 0px;
+  display: inline-flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--projections-space-1);
+  max-width: 100%;
 }
 /* A list's change as the members it gained and lost (`ValueChange` of two lists): each on the line, in its hue. */
 .pk .pk-value-change[data-members] {

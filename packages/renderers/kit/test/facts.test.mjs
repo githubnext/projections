@@ -147,7 +147,7 @@ test('a value list is text: changed items marked inline with their sign, none bo
     /<ins class="pk-value-mark" data-change="added" data-projections-changed-value=""><span class="sr-only">Added: <\/span><span class="pk-value-sign" aria-hidden="true">\+<\/span><span class="pk-code-value" data-projections-identifier=""><span class="pk-breakable">setup-<span class="pk-wbr"><\/span><span class="pk-unbreakable" title="setup-node@v5"><span class="pk-unbreakable-text">node@v5<\/span><span class="pk-value-separator" aria-hidden="true" data-projections-context="">,<\/span><\/span><\/span><\/span><\/ins>/u,
   )
   assert.match(markup, /<del class="pk-value-mark" data-change="removed">/u)
-  assert.equal(plain(markup), 'checkout@v5,Added: +setup-node@v5,Removed: −cache@v3,Modified: was upload@v3→, now upload@v4')
+  assert.equal(plain(markup), 'checkout@v5,Added: +setup-node@v5,Removed: −cache@v3,Modified: was upload@v3, now upload@v4')
 })
 
 test('a value list follows the emphasis around it unless given its own, and can be chips', () => {
@@ -215,13 +215,16 @@ test('a selectable value is a part of its unit', () => {
 
 test('a value change as text has no pills', () => {
   const markup = html(createElement(ValueChange, {before: '8.x', after: '10.x', variant: 'text', code: true}))
-  assert.match(html(createElement(ValueChange, {before: 'a', after: 'b', variant: 'text', className: 'x'})), /class="pk-value-change x"/u)
+  assert.match(
+    html(createElement(ValueChange, {before: 'a', after: 'b', variant: 'text', className: 'x'})),
+    /class="pk-replacement pk-value-change x"/u,
+  )
   assert.match(
     markup,
-    /^<span class="pk-value-change" data-variant="text" data-projections-changed-value=""><del class="pk-value-mark" data-change="removed">/u,
+    /^<span class="pk-replacement pk-value-change" data-replacement="text" data-variant="text" data-projections-changed-value=""><del class="pk-value-mark" data-change="removed">/u,
   )
   assert.doesNotMatch(markup, /pk-change-pill/u)
-  assert.equal(plain(markup), 'was 8.x→, now 10.x')
+  assert.equal(plain(markup), 'was 8.x, now 10.x')
 })
 
 test('one value marks its own change, or is the value alone', () => {

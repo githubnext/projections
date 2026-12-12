@@ -90,7 +90,7 @@ test("a list's change shows the members it gained and lost by name, not the two 
   const given = html(createElement(ValueChange, {before: '[…]', after: '[…]', members: {added: ['b'], removed: []}}))
   assert.equal(plain(given), 'added b')
   // A list whose members only moved shows whole.
-  assert.equal(plain(html(createElement(ValueChange, {before: ['a', 'b'], after: ['b', 'a'], variant: 'text'}))), 'was a, b→, now b, a')
+  assert.equal(plain(html(createElement(ValueChange, {before: ['a', 'b'], after: ['b', 'a'], variant: 'text'}))), 'was a, b, now b, a')
 })
 
 test('a member a list gains or loses is marked as what changed; a changed member without its old value is not', () => {
@@ -175,7 +175,7 @@ test('two values differing inside one long word are excerpted where they differ'
 })
 
 test('lists that read alike show as JSON, and a relationship data field named like its kind is its own line', () => {
-  assert.equal(plain(html(createElement(ValueChange, {before: [1], after: ['1'], variant: 'text'}))), 'was [1]→, now [&quot;1&quot;]')
+  assert.equal(plain(html(createElement(ValueChange, {before: [1], after: ['1'], variant: 'text'}))), 'was [1], now [&quot;1&quot;]')
   const relationship = data => ({id: 'r', kind: 'calls', from: 'a', to: 'b', data})
   const row = {id: 'r', status: 'modified', before: relationship({kind: 'sync'}), after: relationship({kind: 'async'})}
   assert.deepEqual(relationshipLines(row), [{key: 'data.kind', before: 'sync', after: 'async'}])
@@ -221,7 +221,7 @@ test("a card named by a change in code keeps its name's lines whole, so its pill
   // The change is inside the name label, which the stylesheet's exemption from trimming matches.
   assert.match(
     card,
-    /<span class="pk-entity-card-label pk-type-title pk-label pk-diff-text" data-projections-identifier=""><span class="pk-value-change"/u,
+    /<span class="pk-entity-card-label pk-type-title pk-label pk-diff-text" data-projections-identifier=""><span class="pk-replacement pk-value-change"/u,
   )
   // Trimmed to its capitals, a label holding a change would end at its first pill's first baseline (status.css).
   const css = readFileSync(new URL('../styles/status.css', import.meta.url), 'utf8')

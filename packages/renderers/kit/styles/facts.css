@@ -208,11 +208,8 @@
   font-weight: var(--projections-font-weight-semibold);
   color: color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis, 1) * 100%), var(--muted));
 }
-.pk .pk-value-change[data-variant='text'] {
+.pk .pk-value-change[data-variant='text']:not(.pk-replacement) {
   display: inline;
-}
-.pk .pk-value-change[data-variant='text'] > .pk-value-arrow {
-  margin-inline: var(--projections-space-1);
 }
 
 /* A selectable value: a part of the unit around it (`pk-part`), plain text that underlines on hover. */

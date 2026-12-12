@@ -7,6 +7,7 @@ import {encode} from './encoding.js'
 import {engine} from './engine.js'
 import {EngineTransportError, limits} from './transport.js'
 import {createComparatorTransport} from './comparator-transport.js'
+import {bytesPerKibibyte, defaultTimeoutMs, maxTimeoutMs, nativeStderrBytes} from './constants.js'
 
 export {EngineError, EngineTransportError, limits} from './transport.js'
 
@@ -44,10 +45,10 @@ export interface NativeEngineOptions {
  * ```
  */
 export function createNativeEngine(options: NativeEngineOptions = {}): ProjectionEngine {
-  const timeoutMs = options.timeoutMs ?? 30_000
+  const timeoutMs = options.timeoutMs ?? defaultTimeoutMs
   const maxResponseBytes = options.maxResponseBytes ?? limits.responseBytes
-  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 300_000) {
-    throw new RangeError('timeoutMs must be between 1 and 300000')
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > maxTimeoutMs) {
+    throw new RangeError(`timeoutMs must be between 1 and ${maxTimeoutMs}`)
   }
   if (!Number.isSafeInteger(maxResponseBytes) || maxResponseBytes < 1 || maxResponseBytes > limits.responseBytes) {
     throw new RangeError(`maxResponseBytes must be between 1 and ${limits.responseBytes}`)
@@ -109,7 +110,8 @@ export function createNativeEngine(options: NativeEngineOptions = {}): Projectio
       })
       child.stderr.on('data', (chunk: Buffer) => {
         errorBytes += chunk.length
-        if (errorBytes > 64 * 1024) stop(new EngineTransportError('Native engine stderr exceeded 64 KiB'))
+        if (errorBytes > nativeStderrBytes)
+          stop(new EngineTransportError(`Native engine stderr exceeded ${nativeStderrBytes / bytesPerKibibyte} KiB`))
         else errors.push(chunk)
       })
       child.on('close', (code, signal) => {

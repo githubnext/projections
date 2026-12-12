@@ -405,9 +405,12 @@ test('end to end: compare joins a pull request run with its base run and draws w
     id: 200,
     event: 'pull_request',
     head_sha: head,
+    head_branch: 'change',
     head_repository: fork,
     repository: {full_name: repository},
     workflow_id: 7,
+    // The pull request GitHub associates with the run, which publish binds the snapshots to.
+    pull_requests: [{number: 4}],
   }
   writeFileSync(eventPath, JSON.stringify({workflow_run: workflowRun, repository: {default_branch: 'main'}}))
   const github = {

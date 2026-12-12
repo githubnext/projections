@@ -108,9 +108,9 @@ trait's arguments name: `impl From<Router> for Nested` is `Nested`'s alone. One
 for a reference, a `Box` or a `Pin` of the type, or for a foreign type, is
 listed under the crate type it names, with the implementing type in its ID
 (`rust:throttle::Limiter: From<Limiter> for String`). Blanket implementations
-and `#[doc(hidden)]` items are excluded. Each item also stores contract metadata
-(`#[non_exhaustive]`, private fields, defaults, `repr`, function qualifiers)
-used by the `api-compatibility` rules.
+(for `T`, `&T`, `Box<T>` or `Pin<T>`) and `#[doc(hidden)]` items are excluded.
+Each item also stores contract metadata (`#[non_exhaustive]`, private fields,
+defaults, `repr`, function qualifiers) used by the `api-compatibility` rules.
 
 A re-export of another crate is documented in one of two ways. Glob re-exports
 (`pub use inner::*` or `pub use inner::module::*`), such as a facade crate over

@@ -9,14 +9,6 @@ use super::types::{path, ty};
 use anyhow::Result;
 use serde_json::{Value, json};
 
-/// A generic type parameter, or a reference to one: the type a blanket implementation is for.
-fn generic(ty: &Value) -> bool {
-    match ty.get("borrowed_ref") {
-        Some(reference) => generic(&reference["type"]),
-        None => ty.get("generic").is_some(),
-    }
-}
-
 /// Auto traits whose implementations are part of a type's API.
 const AUTO_TRAITS: [&str; 5] = ["Send", "Sync", "Unpin", "UnwindSafe", "RefUnwindSafe"];
 
@@ -60,7 +52,7 @@ impl Builder<'_> {
     /// `impl From<Router> for Nested` would be `Router`'s too. A blanket
     /// implementation (`impl<T> Trait<Router> for T`) has none.
     fn home(&self, block: &Value) -> Option<String> {
-        if generic(&block["for"]) {
+        if self.blanket(&block["for"]) {
             return None;
         }
         self.crate_type(&block["for"], true).or_else(|| {
@@ -73,26 +65,41 @@ impl Builder<'_> {
         })
     }
 
+    /// Whether `ty` is a generic type parameter, through references and the
+    /// standard library's fundamental types: what a blanket implementation is
+    /// for (`T`, `&T`, `Box<T>`, `Pin<&T>`).
+    fn blanket(&self, ty: &Value) -> bool {
+        if let Some(reference) = ty.get("borrowed_ref") {
+            return self.blanket(&reference["type"]);
+        }
+        ty.get("generic").is_some() || self.fundamental(ty).is_some_and(|wrapped| self.blanket(wrapped))
+    }
+
     /// The crate type `ty` is, through references and, if `fundamental`, the
     /// standard library's fundamental types, as rustdoc finds it.
     fn crate_type(&self, ty: &Value, fundamental: bool) -> Option<String> {
         if let Some(reference) = ty.get("borrowed_ref") {
             return self.crate_type(&reference["type"], fundamental);
         }
-        let resolved = ty.get("resolved_path")?;
-        let id = key(&resolved["id"]).ok()?;
+        let id = key(&ty.get("resolved_path")?["id"]).ok()?;
         if let Some(item) = self.item(&id).filter(|item| item["crate_id"] == 0) {
             return matches!(inner(item), Some(("struct" | "enum" | "union", _))).then_some(id);
         }
-        let defined = self.paths().and_then(|paths| paths.get(&id)).map(|known| &known["path"]);
-        if !fundamental || !defined.is_some_and(|defined| FUNDAMENTAL_TYPES.iter().any(|path| defined == &json!(path))) {
+        let wrapped = self.fundamental(ty).filter(|_| fundamental)?;
+        self.crate_type(wrapped, fundamental)
+    }
+
+    /// The type a standard `Box` or `Pin` wraps, when `ty` is one.
+    fn fundamental<'v>(&self, ty: &'v Value) -> Option<&'v Value> {
+        let resolved = ty.get("resolved_path")?;
+        let defined = &self.paths()?.get(&key(&resolved["id"]).ok()?)?["path"];
+        if !FUNDAMENTAL_TYPES.iter().any(|path| defined == &json!(path)) {
             return None;
         }
-        let wrapped = resolved["args"]["angle_bracketed"]["args"]
+        resolved["args"]["angle_bracketed"]["args"]
             .as_array()?
             .iter()
-            .find_map(|argument| argument.get("type"))?;
-        self.crate_type(wrapped, fundamental)
+            .find_map(|argument| argument.get("type"))
     }
 
     fn inherent(&mut self, parent: &str, block: &Value) -> Result<()> {
@@ -213,7 +220,7 @@ mod tests {
             0,
             vec![
                 module(0, "routes", true, &[1, 2]),
-                structure(1, "Router", &[4, 45, 48, 52, 59, 61, 62]),
+                structure(1, "Router", &[4, 45, 48, 52, 59, 61, 62, 63, 64]),
                 structure(2, "Nested", &[45, 61, 62]),
                 implementation(4, path("Send", 5, Value::Null), router.clone(), true),
                 // `impl<S> From<Router<S>> for Nested<S>`: `Nested`'s, not `Router`'s.
@@ -243,6 +250,21 @@ mod tests {
                     json!({"resolved_path": path("Box", 71, argument(&router))}),
                     false,
                 ),
+                // Blanket implementations through the standard wrappers: `impl<T, S> Mount<Router<S>> for Box<T>`
+                // and `for Pin<&T>`.
+                implementation(
+                    63,
+                    path("Mount", 50, argument(&router)),
+                    json!({"resolved_path": path("Box", 70, argument(&json!({"generic": "T"})))}),
+                    false,
+                ),
+                implementation(
+                    64,
+                    path("Mount", 50, argument(&router)),
+                    json!({"resolved_path": path("Pin", 72, argument(&json!({"borrowed_ref":
+                        {"lifetime": "'a", "is_mutable": false, "type": {"generic": "T"}}})))}),
+                    false,
+                ),
             ],
             json!({
                 "0": {"crate_id": 0, "path": ["routes"], "kind": "module"},
@@ -254,7 +276,8 @@ mod tests {
                 "53": {"crate_id": 2, "path": ["alloc", "string", "String"], "kind": "struct"},
                 "58": {"crate_id": 1, "path": ["core", "iter", "traits", "collect", "IntoIterator"], "kind": "trait"},
                 "70": {"crate_id": 2, "path": ["alloc", "boxed", "Box"], "kind": "struct"},
-                "71": {"crate_id": 3, "path": ["widgets", "Box"], "kind": "struct"}
+                "71": {"crate_id": 3, "path": ["widgets", "Box"], "kind": "struct"},
+                "72": {"crate_id": 1, "path": ["core", "pin", "Pin"], "kind": "struct"}
             }),
             json!({"1": {"name": "core"}, "2": {"name": "alloc"}, "3": {"name": "widgets"}}),
         );

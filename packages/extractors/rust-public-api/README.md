@@ -93,10 +93,10 @@ implements it (`impl From<Router> for Nested` is only
 `rust:routes::Nested: From<Router>`). One for `&T`, `Box<T>` or `Pin<T>` of a
 crate type, or for a foreign type, is listed under the crate type it names, and
 its ID names the implementing type:
-`rust:throttle::Limiter: From<Limiter> for String`. Blanket implementations,
-compiler-internal marker traits and `#[doc(hidden)]` items are excluded.
-`tests/fixtures/impl-targets` is a crate with each of these, which the native
-test
+`rust:throttle::Limiter: From<Limiter> for String`. Blanket implementations (for
+`T`, `&T`, `Box<T>` or `Pin<T>`), compiler-internal marker traits and
+`#[doc(hidden)]` items are excluded. `tests/fixtures/impl-targets` is a crate
+with each of these, which the native test
 `native_rust_public_api_lists_an_implementation_under_the_type_that_implements_it`
 extracts. The extraction declares `metadata.ecosystem: "rust"`.
 

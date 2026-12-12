@@ -24,15 +24,17 @@ export function conformanceProblems(repo, declaration) {
     const kind = libraryKind(repo, library)
     // An external test package, as an extension is: one inside the library could use what it doesn't export.
     if (kind === 'go') return goPackage(source)?.endsWith('_test') && goImports(source).includes(goImportPath(repo, library) ?? '')
+    // An integration test (a crate's tests/), compiled apart from the library, as an extension is.
     if (kind === 'rust') {
       const name = /^name\s*=\s*"([^"]+)"/mu.exec(repo.read(`${library}/Cargo.toml`) ?? '')?.[1] ?? ''
-      return source.includes(name.replaceAll('-', '_'))
+      const external = /(?:^|\/)tests\/[^/]+\.rs$/u.test(file) && !file.startsWith(`${library}/src/`)
+      return external && new RegExp(`\\b${name.replaceAll('-', '_')}::`, 'u').test(source)
     }
     return scriptImports(source).includes(library)
   })
   if (!usesLibrary) {
     problems.push(
-      `${file} doesn't use the built-in's library as an extension would: import it, from an external test package (package <name>_test) for Go`,
+      `${file} doesn't use the built-in's library as an extension would: import it, from an external test package (package <name>_test) for Go or an integration test in tests/ for Rust`,
     )
   }
   return problems

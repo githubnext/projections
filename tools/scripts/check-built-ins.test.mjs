@@ -348,3 +348,31 @@ test('review regressions, round three: commented Cargo headers', () => {
   ].join('\n')
   assert.deepEqual(rustPathDependencies('packages/extractors/x', manifest), ['packages/extractors/private'])
 })
+
+test('review regressions, round four: a Rust conformance test is an integration test', () => {
+  const files = {
+    'packages/extractors/core/Cargo.toml': '[package]\nname = "projections-core"\n',
+    'packages/extractors/core/src/lib.rs':
+      '//! Core.\npub fn default() {}\n#[test]\nfn t() { use crate as projections_core; projections_core::default(); }\n',
+    'packages/extractors/core/tests/extend.rs': '#[test]\nfn extends() { projections_core::default(); }\n',
+    'packages/extractors/flows/Cargo.toml':
+      '[package]\nname = "projections-extractor-flows"\n\n[dependencies]\nprojections-core = { path = "../core" }\n',
+    'packages/extractors/flows/src/lib.rs': '//! Flows.\npub fn collect() { projections_core::default() }\n',
+    'packages/extractors/flows/README.md': '# Flows\n\n## Extending\n',
+  }
+  const declaration = conformance => ({
+    library: 'packages/extractors/core',
+    entry: 'packages/extractors/flows/src/lib.rs',
+    composition: 'default()',
+    conformance,
+  })
+  const checked = conformance =>
+    check({
+      builtIns: ['extractors/flows'],
+      registry: {decomposed: {'extractors/flows': declaration(conformance)}},
+      repo: repository(files),
+      context,
+    })
+  assert.deepEqual(checked('packages/extractors/core/tests/extend.rs'), [])
+  assert.ok(checked('packages/extractors/core/src/lib.rs').some(problem => problem.includes('an integration test in tests/ for Rust')))
+})

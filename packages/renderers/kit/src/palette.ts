@@ -8,7 +8,24 @@ import {
 } from '@githubnext/projections-renderer-sdk/protocol'
 import {kindHues, type KindColor} from '@githubnext/projections-schemas'
 import {compareIds} from '@githubnext/projections-renderer-sdk/order'
-import {paletteSlots, paletteClearance, paletteAlike, paletteDistinctClearance, roundingEpsilon} from './constants.js'
+import {
+  calmSlots,
+  channelMax,
+  fnvOffset,
+  fnvPrime,
+  hexChannels,
+  hexRadix,
+  legendLimit,
+  oklabCone,
+  oklabFromCone,
+  paletteAlike,
+  paletteClearance,
+  paletteDistinctClearance,
+  paletteSlots,
+  preferredSlots,
+  roundingEpsilon,
+  srgbTransfer,
+} from './constants.js'
 
 type KindTone = Exclude<KindColor, KindHue>
 type KindHue = (typeof kindHues)[number]
@@ -79,53 +96,29 @@ export function plainCategory(key: string, label = key): Category {
 /** The neutral color of categories past the palette. */
 export const otherToken = 'color-border-emphasis' satisfies ThemeTokenName
 
-/**
- * Preferred palette slots for common non-language categories, so JSON, YAML
- * or Markdown is usually the same color from one repository to the next.
- * Others prefer a slot from a hash of their key.
- */
-const preferredSlots: Record<string, number> = {
-  JSON: 2,
-  'JSON with Comments': 2,
-  JSON5: 2,
-  YAML: 3,
-  Markdown: 7,
-  MDX: 7,
-  TOML: 9,
-  XML: 6,
-  SVG: 14,
-  Text: 16,
-  'Ignore List': 12,
-  '.png': 12,
-  '.jpg': 12,
-  '.jpeg': 12,
-  '.gif': 12,
-  '.webp': 12,
-  '.ico': 12,
-  '.lock': 15,
-  '.wasm': 5,
-  none: 13,
-}
-
 function hashSlot(key: string): number {
-  let hash = 0x811c9dc5
-  for (let index = 0; index < key.length; index++) hash = Math.imul(hash ^ key.charCodeAt(index), 0x01000193) >>> 0
+  let hash = fnvOffset
+  for (let index = 0; index < key.length; index++) hash = Math.imul(hash ^ key.charCodeAt(index), fnvPrime) >>> 0
   return (hash % paletteSlots) + 1
 }
 
-const toLinear = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+const {threshold, slope, offset, scale, gamma} = srgbTransfer
+const toLinear = (value: number) => (value <= threshold ? value / slope : ((value + offset) / scale) ** gamma)
 
 /** `#rrggbb` to OKLab, for keeping palette slots apart from language colors. */
 function oklab(hex: string): [number, number, number] {
-  const [r, g, b] = [1, 3, 5].map(index => toLinear(Number.parseInt(hex.slice(index, index + 2), 16) / 255)) as [number, number, number]
-  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
-  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
-  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
-  return [
-    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  const [r, g, b] = hexChannels.map(index => toLinear(Number.parseInt(hex.slice(index, index + 2), hexRadix) / channelMax)) as [
+    number,
+    number,
+    number,
   ]
+  const cone = ([x, y, z]: readonly [number, number, number]) => Math.cbrt(x * r + y * g + z * b)
+  const [lRow, mRow, sRow] = oklabCone
+  const l = cone(lRow),
+    m = cone(mRow),
+    s = cone(sRow)
+  const [L, A, B] = oklabFromCone
+  return [L[0] * l + L[1] * m + L[2] * s, A[0] * l + A[1] * m + A[2] * s, B[0] * l + B[1] * m + B[2] * s]
 }
 const hex = /^#[0-9a-f]{6}$/iu
 function distance(a: string, b: string): number {
@@ -207,7 +200,7 @@ export function categoryPalette(
       .map(({category}) => (category.language ? languageColor(category.language, mode) : undefined))
       .filter((color): color is string => color !== undefined),
   }))
-  const slotOf = (token: ThemeTokenName) => (/^chart-\d+$/u.test(token) ? Number(token.slice(6)) : 0)
+  const slotOf = (token: ThemeTokenName) => (/^chart-\d+$/u.test(token) ? Number(token.slice('chart-'.length)) : 0)
   // Pinned colors are reserved first, so assigned ones keep clear of them.
   const taken = new Set<number>([...pinned.values()].map(slotOf).filter(Boolean))
   const used = (mode: (typeof modes)[number]) => [
@@ -296,7 +289,7 @@ function farthestSlot(
         },
         {slot: 0, score: -1},
       )
-  const calm = best([1, 2, 3, 4, 5, 6, 7, 8])
+  const calm = best(calmSlots)
   if (calm.slot && calm.score >= paletteDistinctClearance) return calm.slot
   const any = best(Array.from({length: paletteSlots}, (_, index) => index + 1))
   return any.slot
@@ -307,7 +300,7 @@ function farthestSlot(
  * then the rest (categories sharing the neutral color, or past `limit`) as one
  * "N other types" item.
  */
-export function paletteLegend(palette: Palette, title: string, limit = 14, shape: LegendItem['shape'] = 'circle'): RendererLegend {
+export function paletteLegend(palette: Palette, title: string, limit = legendLimit, shape: LegendItem['shape'] = 'circle'): RendererLegend {
   if (!palette.ranked.length) return {items: []}
   const named = palette.ranked.filter(entry => entry.pinned === true || !('token' in entry.swatch && entry.swatch.token === otherToken))
   const shown = named.slice(0, limit)

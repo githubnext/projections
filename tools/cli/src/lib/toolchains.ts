@@ -55,15 +55,12 @@ export function toolchains(root: string, options: {optional?: boolean} = {}): To
       const targets = probe(root, ['rustup', 'target', 'list', '--installed', '--toolchain', rust.channel])?.split('\n') ?? []
       targetsMissing = rust.targets.filter(target => !targets.includes(target))
     }
+    // What rustup has: rustc's version without rustup, the pinned channel (and any targets it lacks), or rustc's.
+    const rustupHas = has ? `${rust.channel}${targetsMissing.length ? ` (missing ${targetsMissing.join(', ')})` : ''}` : rustc
     found.push({
       name: 'rust',
       required: `${rust.channel}${rust.targets.length ? ` + ${rust.targets.join(', ')}` : ''}`,
-      installed:
-        installed === undefined
-          ? (rustc ?? undefined)
-          : has
-            ? `${rust.channel}${targetsMissing.length ? ` (missing ${targetsMissing.join(', ')})` : ''}`
-            : rustc,
+      installed: installed === undefined ? (rustc ?? undefined) : rustupHas,
       status: has && !targetsMissing.length ? 'ok' : 'fail',
       source: 'rust-toolchain.toml',
       optional: false,

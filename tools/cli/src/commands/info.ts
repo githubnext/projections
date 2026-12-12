@@ -128,6 +128,20 @@ function testsFor(root: string, path: string, unit: Unit | undefined): string[] 
   return [...found, ...suites].slice(0, relatedTestsListed)
 }
 
+/** Who generates a file and how to regenerate it: its registered generator, else an unregistered one its header names. */
+function generatedBy(generator: ReturnType<typeof generatorFor>, marked: boolean) {
+  if (generator) {
+    return {
+      by: generator.name,
+      regenerate: generator.generate.map(command => command.argv.join(' ')).join(' && '),
+      note: "Don't edit by hand.",
+    }
+  }
+  return marked
+    ? {by: 'unregistered generator (header says generated)', regenerate: 'see the file header', note: "Don't edit by hand."}
+    : (false as const)
+}
+
 export function explainReport(root: string, target: string) {
   const path = relativeTo(root, target).replace(/^\.\//u, '').replace(/\/$/u, '')
   const units = loadUnits(root)
@@ -165,15 +179,7 @@ export function explainReport(root: string, target: string) {
           description: 'Not inside a workspace or crate: repository configuration, scripts or docs',
         },
     tests: testsFor(root, path, unit),
-    generated: generator
-      ? {
-          by: generator.name,
-          regenerate: generator.generate.map(command => command.argv.join(' ')).join(' && '),
-          note: "Don't edit by hand.",
-        }
-      : marked
-        ? {by: 'unregistered generator (header says generated)', regenerate: 'see the file header', note: "Don't edit by hand."}
-        : (false as const),
+    generated: generatedBy(generator, marked),
     checks,
     run: tests,
   }

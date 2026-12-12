@@ -68,6 +68,21 @@ function fixesLength(notes: string): number {
 }
 
 /**
+ * How to shorten notes `over` characters too long, with a Fixes section `fixes` long: moving that section to a link is
+ * enough when it is longer than the notes are over (or, before the fragments are assembled, trimming them); otherwise
+ * other sections need trimming too.
+ */
+function shorteningAdvice(fixes: number, over: number, fragments: boolean): string {
+  const shown = fixes.toLocaleString('en-US')
+  if (fixes - fixesLinkLength >= over) {
+    return fragments
+      ? `its Fixes section is ${shown} characters, so trimming the fixes fragments in changelog.d/ (or, after the bump, moving the section to a link to CHANGELOG.md) is enough`
+      : `moving its Fixes section (${shown} characters) to a link to CHANGELOG.md is enough`
+  }
+  return fixes ? `its Fixes section is only ${shown} characters, so trim other sections too` : 'trim its sections'
+}
+
+/**
  * A problem when `notes` would make `release`'s GitHub release body longer than GitHub allows, at `line` of CHANGELOG.md,
  * or in changelog.d/ when the fragments there are still to be assembled into them.
  */
@@ -77,14 +92,7 @@ export function notesLengthProblems(notes: string, release: string, at: {line?: 
   if (over <= 0) return []
   const format = (number: number) => number.toLocaleString('en-US')
   const fixes = fixesLength(notes)
-  const advice =
-    fixes - fixesLinkLength >= over
-      ? at.fragments
-        ? `its Fixes section is ${format(fixes)} characters, so trimming the fixes fragments in changelog.d/ (or, after the bump, moving the section to a link to CHANGELOG.md) is enough`
-        : `moving its Fixes section (${format(fixes)} characters) to a link to CHANGELOG.md is enough`
-      : fixes
-        ? `its Fixes section is only ${format(fixes)} characters, so trim other sections too`
-        : 'trim its sections'
+  const advice = shorteningAdvice(fixes, over, at.fragments === true)
   return [
     {
       file: at.fragments ? fragmentDirectory : changelogFile,

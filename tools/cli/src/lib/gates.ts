@@ -322,12 +322,10 @@ export const gates: Gate[] = [
     fast: true,
     description: 'Unfiltered TypeScript in every workspace (npm run typecheck); with --fast, only the changed workspaces',
     after: ['build'],
-    plan: context =>
-      context.fast
-        ? fastTypecheck(context)
-        : context.affected
-          ? workspaceCommands(context, 'typecheck')
-          : {commands: [npm('run', 'typecheck')]},
+    plan: context => {
+      if (context.fast) return fastTypecheck(context)
+      return context.affected ? workspaceCommands(context, 'typecheck') : {commands: [npm('run', 'typecheck')]}
+    },
   },
   {
     name: 'lint',

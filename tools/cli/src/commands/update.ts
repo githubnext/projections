@@ -118,21 +118,19 @@ export function shadcnSummary(result: Exclude<ScriptResult, {error: unknown}>, o
     }
   }
   const changed = result.components.some(component => component.status !== 'unchanged')
-  const next =
-    result.mode === 'check'
-      ? changed
-        ? [again(options, '--dry-run'), again(options)]
-        : []
-      : result.mode === 'dry-run'
-        ? changed
-          ? [again(options)]
-          : []
-        : [
-            ...(problems.length ? [`Resolve the conflicts in ${problems.map(problem => problem.file).join(', ')}`] : []),
-            'git diff --stat',
-            `${TOOLS} test host`,
-            `${TOOLS} check --affected`,
-          ]
+  // What to do next: a check that found changes previews and applies them, a preview applies them, and an update
+  // resolves its conflicts, then reviews and tests what it changed.
+  const updateNext = (): string[] => {
+    if (result.mode === 'check') return changed ? [again(options, '--dry-run'), again(options)] : []
+    if (result.mode === 'dry-run') return changed ? [again(options)] : []
+    return [
+      ...(problems.length ? [`Resolve the conflicts in ${problems.map(problem => problem.file).join(', ')}`] : []),
+      'git diff --stat',
+      `${TOOLS} test host`,
+      `${TOOLS} check --affected`,
+    ]
+  }
+  const next = updateNext()
   return {
     status: result.status,
     mode: result.mode,

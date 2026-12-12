@@ -39,6 +39,12 @@ function chain(plan: CiPlan, unit: string): string[] {
   return path
 }
 
+/** What a change to the files a fact names is, by the fact. */
+const changedFacts: Record<'coverage' | 'mutants', string> = {
+  coverage: 'changes a file a coverage gate watches',
+  mutants: 'changes a file a cargo-mutants configuration examines',
+}
+
 export function planContext(plan: CiPlan, rules: CiRules, facts: RepoFacts): Context {
   return {
     rules,
@@ -68,11 +74,7 @@ export function trace(when: When, context: Context, plan: CiPlan): Trace {
     }
   }
   if ('changes' in when) {
-    const what = Array.isArray(when.changes)
-      ? `changes ${few(when.changes, changedPathsShown)}`
-      : when.changes.facts === 'coverage'
-        ? 'changes a file a coverage gate watches'
-        : 'changes a file a cargo-mutants configuration examines'
+    const what = Array.isArray(when.changes) ? `changes ${few(when.changes, changedPathsShown)}` : changedFacts[when.changes.facts]
     const hits = context.paths.filter(path => changes(when.changes, context, path))
     return leaf(hits.length ? `${what}: ${few(hits)}` : what)
   }

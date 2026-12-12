@@ -89,7 +89,8 @@ function decode(text: string): string {
 function kind(root: string, path: string): 'file' | 'directory' | undefined {
   try {
     const stat = statSync(join(root, path))
-    return stat.isDirectory() ? 'directory' : stat.isFile() ? 'file' : undefined
+    if (stat.isDirectory()) return 'directory'
+    return stat.isFile() ? 'file' : undefined
   } catch {
     return undefined
   }
@@ -111,6 +112,12 @@ function pagesIn(root: string): Pages {
   }
 }
 
+/** The page whose anchors a link to `path` names: a file's own, a directory's README when it has one. */
+function anchoredPage(root: string, path: string, found: 'file' | 'directory'): string | undefined {
+  if (found !== 'directory') return path
+  return kind(root, `${path}/README.md`) ? `${path}/README.md` : undefined
+}
+
 /**
  * Resolves `target` (a path, optionally with `#anchor`) against the repository-relative directory `from`. Returns
  * the problem, if any: a path outside the repository, a missing file, or an anchor its Markdown page lacks.
@@ -125,7 +132,7 @@ function resolveTarget(root: string, pages: Pages, from: string, target: string,
   const found = kind(root, path)
   if (!found) return `${target}: ${path} does not exist`
   if (!anchor || /^L\d+(?:-L\d+)?$/u.test(anchor)) return undefined
-  const page = found === 'directory' ? (kind(root, `${path}/README.md`) ? `${path}/README.md` : undefined) : path
+  const page = anchoredPage(root, path, found)
   if (!page?.endsWith('.md')) return undefined
   if (!pages.anchors(page).has(anchor)) return `${target}: ${page} has no heading or anchor #${anchor}`
   return undefined

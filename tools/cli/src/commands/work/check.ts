@@ -34,13 +34,14 @@ export async function checkReport(root: string, options: CheckOptions, progress?
     fast,
     base: set.base?.commit,
   }
-  const selected = gates.filter(gate =>
-    fast
-      ? gate.fast && (!only.length || only.includes(gate.name))
-      : only.length
-        ? only.includes(gate.name)
-        : !gate.optional || (gate.name === 'clippy' && options.clippy),
-  )
+  // The gates a check runs: the fast ones (of those named) with --fast, else those named, else every gate that isn't
+  // optional, and clippy when asked for.
+  const runs = (gate: (typeof gates)[number]) => {
+    if (fast) return gate.fast && (!only.length || only.includes(gate.name))
+    if (only.length) return only.includes(gate.name)
+    return !gate.optional || (gate.name === 'clippy' && options.clippy)
+  }
+  const selected = gates.filter(runs)
   const results: GateResult[] = []
   for (const gate of selected) {
     const blocked = (gate.after ?? []).find(name => results.some(result => result.gate === name && result.status === 'fail'))
@@ -56,21 +57,28 @@ export async function checkReport(root: string, options: CheckOptions, progress?
     results.push(result)
   }
   const failed = results.filter(result => result.status === 'fail')
-  const next = failed.length
-    ? failed.flatMap(result => {
+  // How a failed gate is checked again: as this check ran, fast or scoped to what changed (a fast check is scoped), or whole.
+  const scopeFlag = fast ? ' --fast' : ' --affected'
+  const againScope = scoped ? scopeFlag : ''
+  // What to do next: fix and recheck each failed gate; else the narrowest tests and the whole check of what the change
+  // touches after a fast check, the affected tests after a scoped one, or every test.
+  const checkNext = (): string[] => {
+    if (failed.length) {
+      return failed.flatMap(result => {
         const first = result.problems?.find(problem => problem.file)
         return [
           ...(result.fix ? [result.fix] : []),
           ...(first?.file ? [`${TOOLS} explain ${first.file}`] : []),
-          `${TOOLS} check --only ${result.gate}${fast ? ' --fast' : scoped ? ' --affected' : ''}`,
+          `${TOOLS} check --only ${result.gate}${againScope}`,
         ]
       })
-    : fast
-      ? // The narrowest tests next, then the whole check of what the change touches.
-        [...set.affected.changed.slice(0, suggestedTestCommands).map(path => `${TOOLS} test ${path}`), `${TOOLS} check --affected`]
-      : scoped
-        ? [`${TOOLS} test --affected${set.affected.kinds.includes('rust') ? ' --rust' : ''}`]
-        : [`${TOOLS} test`]
+    }
+    if (fast) {
+      return [...set.affected.changed.slice(0, suggestedTestCommands).map(path => `${TOOLS} test ${path}`), `${TOOLS} check --affected`]
+    }
+    return scoped ? [`${TOOLS} test --affected${set.affected.kinds.includes('rust') ? ' --rust' : ''}`] : [`${TOOLS} test`]
+  }
+  const next = checkNext()
   return {
     status: failed.length ? ('fail' as const) : ('pass' as const),
     scope: scoped

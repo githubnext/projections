@@ -153,6 +153,13 @@ export function ciPlan(facts: RepoFacts, rules: CiRules, change: Change): CiPlan
   const docsOnly = !all && !queue.length && files.every(file => file.class === 'docs')
   const state = evaluate(rules, facts, files, docsOnly)
   const decide = (when: When) => all || holds(when, state)
+  // Why a job runs: everything does in a full run; else the reasons its predicate gives, or (a predicate on files or
+  // units gives none of its own) the job's description of what it checks.
+  const jobReasons = (when: When, description: string): string[] => {
+    if (all) return [FULL]
+    const given = reasons(when, state)
+    return given.length ? given : [description]
+  }
   const jobs: CiPlan['jobs'] = {}
   const why: CiPlan['why'] = {}
   const matrices: CiPlan['matrices'] = {}
@@ -160,8 +167,7 @@ export function ciPlan(facts: RepoFacts, rules: CiRules, change: Change): CiPlan
     const runs = queued(name) && (!job.events || job.events.includes(event))
     if ('when' in job) {
       jobs[name] = runs && decide(job.when)
-      // A predicate on files or units gives no reason of its own: the job's description says what it checks.
-      if (jobs[name]) why[name] = all ? [FULL] : reasons(job.when, state).length ? reasons(job.when, state) : [job.description]
+      if (jobs[name]) why[name] = jobReasons(job.when, job.description)
     } else {
       const entries = runs ? job.matrix.filter(item => decide(item.when)) : []
       jobs[name] = entries.map(item => item.name)
@@ -215,13 +221,13 @@ export function executions(plan: CiPlan, rules: CiRules): Execution[] {
     ...(item.grepInvert ? {grepInvert: item.grepInvert} : {}),
   })
   return [
-    ...Object.entries(plan.jobs).flatMap(([job, value]): Execution[] =>
-      Array.isArray(value)
-        ? (plan.matrices[job] ?? []).map(({name, ...values}) => ({check: `${job} (${name})`, job, with: values}))
-        : !value
-          ? []
-          : shardsOf(rules, job).map(shard => (shard === undefined ? {check: job, job} : {check: `${job} (${shard})`, job, shard})),
-    ),
+    ...Object.entries(plan.jobs).flatMap(([job, value]): Execution[] => {
+      if (Array.isArray(value)) {
+        return (plan.matrices[job] ?? []).map(({name, ...values}) => ({check: `${job} (${name})`, job, with: values}))
+      }
+      if (!value) return []
+      return shardsOf(rules, job).map(shard => (shard === undefined ? {check: job, job} : {check: `${job} (${shard})`, job, shard}))
+    }),
     ...plan.browser.map(item => browser('browser', item)),
     ...plan.browserMacos.map(item => browser('browser-macos', item)),
   ]

@@ -35,6 +35,15 @@ export function changelogReport(root: string, options: {version?: string | undef
     const count = key === 'intro' ? entries.length : entries.filter(line => line.startsWith('- ')).length
     if (count) counts[key] = count
   }
+  // What to do next: shorten notes too long for a release, else fix the fragments, else nothing.
+  const changelogNext = (): string[] => {
+    if (release?.problems.length !== undefined && release.problems.length > 0) {
+      return [
+        `# Shorten the notes in ${release.problems[0]?.file ?? 'CHANGELOG.md'} as the problem says, then check again: npm run tools -- changelog ${options.version}`,
+      ]
+    }
+    return problems.length ? ['Fix each fragment as its problem says; changelog.d/README.md has the format'] : []
+  }
   return {
     status: problems.length ? 'fail' : 'pass',
     fragments: fragments.length,
@@ -42,14 +51,7 @@ export function changelogReport(root: string, options: {version?: string | undef
     problems,
     notes: fragments.length ? renderSection(fragments, options.version) : '',
     ...(release ? {length: release.length} : {}),
-    next:
-      release?.problems.length !== undefined && release.problems.length > 0
-        ? [
-            `# Shorten the notes in ${release.problems[0]?.file ?? 'CHANGELOG.md'} as the problem says, then check again: npm run tools -- changelog ${options.version}`,
-          ]
-        : problems.length
-          ? ['Fix each fragment as its problem says; changelog.d/README.md has the format']
-          : [],
+    next: changelogNext(),
   }
 }
 

@@ -24,6 +24,13 @@ export function availableMemory(): {available: number; total: number} {
   return {available: freemem(), total}
 }
 
+/** Where Playwright keeps its browsers by default on this platform. */
+function playwrightCache(): string {
+  if (process.platform === 'darwin') return join(homedir(), 'Library/Caches/ms-playwright')
+  if (process.platform === 'win32') return join(process.env.LOCALAPPDATA ?? homedir(), 'ms-playwright')
+  return join(process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache'), 'ms-playwright')
+}
+
 /** The Playwright browser revisions node_modules/playwright-core pins, and which are installed. */
 export function playwrightBrowsers(root: string): {name: string; revision: string; installed: boolean}[] | undefined {
   const manifest = readJson(
@@ -32,13 +39,7 @@ export function playwrightBrowsers(root: string): {name: string; revision: strin
     shape({browsers: arrayOf(shape({name: isString, revision: isString, installByDefault: optional(isBoolean)}))}),
   )
   if (!manifest) return undefined
-  const cache =
-    process.env.PLAYWRIGHT_BROWSERS_PATH ??
-    (process.platform === 'darwin'
-      ? join(homedir(), 'Library/Caches/ms-playwright')
-      : process.platform === 'win32'
-        ? join(process.env.LOCALAPPDATA ?? homedir(), 'ms-playwright')
-        : join(process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache'), 'ms-playwright'))
+  const cache = process.env.PLAYWRIGHT_BROWSERS_PATH ?? playwrightCache()
   const installed = existsSync(cache) ? readdirSync(cache) : []
   return manifest.browsers
     .filter(browser => ['chromium', 'webkit'].includes(browser.name))

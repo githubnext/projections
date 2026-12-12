@@ -118,8 +118,12 @@ export function buildDraft(
     error: clean(input.error) ?? '',
     environment: environmentText(environment),
   }
-  const section = (heading: string, text: string, fence?: string) =>
-    `### ${heading}\n\n${text ? (fence !== undefined ? `\`\`\`${fence}\n${text}\n\`\`\`` : text) : '_No response_'}`
+  // A form section: its text, fenced when it is code, or GitHub's placeholder for an empty answer.
+  const sectionText = (text: string, fence?: string) => {
+    if (!text) return '_No response_'
+    return fence !== undefined ? `\`\`\`${fence}\n${text}\n\`\`\`` : text
+  }
+  const section = (heading: string, text: string, fence?: string) => `### ${heading}\n\n${sectionText(text, fence)}`
   const body = [
     section('What were you trying to do?', fields.summary),
     section('Details', fields.details),

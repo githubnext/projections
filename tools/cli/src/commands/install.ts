@@ -156,6 +156,12 @@ function writeManifest(path: string, text: string, manifest: unknown) {
   writeFileSync(path, `${JSON.stringify(manifest, null, indent)}${text.endsWith('\n') ? '\n' : ''}`)
 }
 
+/** An install's outcome: failed, only planned on a dry run, or done. */
+function outcome(failed: boolean, dryRun: boolean): 'fail' | 'planned' | 'ok' {
+  if (failed) return 'fail'
+  return dryRun ? 'planned' : 'ok'
+}
+
 export async function installReport(root: string, options: InstallOptions, progress?: (line: string) => void, echo = false) {
   const selected = selectParts(options.only)
   const project = options.project === undefined ? undefined : fromInvocation(options.project)
@@ -457,7 +463,7 @@ export async function installReport(root: string, options: InstallOptions, progr
     next.push(`To update: git pull && npm ci && ${TOOLS} install${options.only ? ` --only ${split(options.only).join(',')}` : ''}`)
   }
   return {
-    status: failed ? ('fail' as const) : options.dryRun ? ('planned' as const) : ('ok' as const),
+    status: outcome(failed, options.dryRun),
     build: {commit, dirty},
     steps,
     installed,

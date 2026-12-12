@@ -194,14 +194,16 @@ export async function buildReport(root: string, options: BuildOptions, progress?
   }
   const notes = targets.length ? [] : ['No workspace changed.']
   const first = steps.find(step => step.status === 'failed')?.problems?.find(problem => problem.file)?.file
+  // What to do next: explain and rebuild after a failure, build for real after a dry run, else test what was built.
+  const buildNext = (): string[] => {
+    if (failed) return [...(first ? [`${TOOLS} explain ${first}`] : []), `${TOOLS} build ${options.target ?? '--affected'}`]
+    if (options.dryRun) return [`${TOOLS} build ${options.target ?? '--affected'}`]
+    return [...targets.slice(0, suggestedTestCommands).map(unit => `${TOOLS} test ${unit.path}`), `${TOOLS} check --affected`]
+  }
   return {
     status: failed ? ('fail' as const) : ('pass' as const),
     steps,
     notes,
-    next: failed
-      ? [...(first ? [`${TOOLS} explain ${first}`] : []), `${TOOLS} build ${options.target ?? '--affected'}`]
-      : options.dryRun
-        ? [`${TOOLS} build ${options.target ?? '--affected'}`]
-        : [...targets.slice(0, suggestedTestCommands).map(unit => `${TOOLS} test ${unit.path}`), `${TOOLS} check --affected`],
+    next: buildNext(),
   }
 }

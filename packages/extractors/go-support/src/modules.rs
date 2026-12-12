@@ -21,14 +21,14 @@ pub(crate) fn runner_cache(cx: &Context, variable: &str) -> bool {
 /// Gives the runner's module cache what the user's own (where `go env GOMODCACHE`
 /// puts it for their Go configuration) holds of the module versions the `sums`
 /// files name (`go.sum`, `go.work.sum`): each version's `.info` and `.mod`, and
-/// for one named whole its `.zip` and `.ziphash`, linked where they are missing
-/// ([`link_or_copy`]), with the checksum database records Go cached
-/// ([`link_checksums`]). Go reads these from its module cache before asking a
+/// for one named whole its `.zip` and `.ziphash`, where they are missing
+/// ([`publish`]), with the checksum database records Go cached
+/// ([`copy_checksums`]). Go reads these from its module cache before asking a
 /// proxy, so a module the user already downloaded and verified is never fetched
 /// or asked about again. Nothing that decides which versions exist or how others
 /// are fetched changes: `GOPROXY`, `GOPRIVATE`, `GONOPROXY`, `GONOSUMDB`,
 /// `GOSUMDB`, `GOFLAGS` and `.netrc` or `GOAUTH` are left alone, and a version list
-/// still comes from the proxy. Best effort: a file not linked is only fetched.
+/// still comes from the proxy. Best effort: a file not given is only fetched.
 pub(crate) fn seed(cx: &Context, cwd: &Path, executable: &str, env: &BTreeMap<String, String>, sums: &[PathBuf]) -> Result<()> {
     let Some(runner) = cx.environment(&[]).get("GOMODCACHE").cloned() else {
         return Ok(());
@@ -55,11 +55,13 @@ pub(crate) fn seed(cx: &Context, cwd: &Path, executable: &str, env: &BTreeMap<St
             let file = directory.join(format!("{version}.{extension}"));
             let (source, target) = (from.join(&file), to.join(&file));
             if source.is_file() && fs::symlink_metadata(&target).is_err() && fs::create_dir_all(to.join(&directory)).is_ok() {
-                let _ = link_or_copy(&source, &target);
+                // Go replaces a version's `.zip`, `.mod` and `.info` whole, by renaming, so the user's can be shared;
+                // it rewrites a `.ziphash` in place, so that is copied.
+                let _ = publish(&source, &target, *extension != "ziphash");
             }
         }
     }
-    link_checksums(&from.join("sumdb"), &to.join("sumdb"));
+    copy_checksums(&from.join("sumdb"), &to.join("sumdb"));
     Ok(())
 }
 
@@ -151,28 +153,35 @@ fn escaped(text: &str) -> String {
     spelled
 }
 
-/// Links each file below `from`, the checksum database records Go cached in the
+/// Copies each file below `from`, the checksum database records Go cached in the
 /// user's module cache (lookups and tiles, which it reads before asking the
-/// database and never rewrites), to the same place below `to` where it is
-/// missing, or copies it where it can't be linked. Best effort: a record not
-/// linked is only asked for again.
-fn link_checksums(from: &Path, to: &Path) {
+/// database), to the same place below `to` where it is missing. They are copied,
+/// never linked: Go rewrites a record in place when it fetches one again, which
+/// would write to the user's. Best effort: a record not copied is only asked for
+/// again.
+fn copy_checksums(from: &Path, to: &Path) {
     for entry in fs::read_dir(from).into_iter().flatten().flatten() {
         let (source, target) = (entry.path(), to.join(entry.file_name()));
         let Ok(metadata) = fs::symlink_metadata(&source) else { continue };
         if metadata.is_dir() {
-            link_checksums(&source, &target);
+            copy_checksums(&source, &target);
         } else if metadata.is_file() && fs::symlink_metadata(&target).is_err() && fs::create_dir_all(to).is_ok() {
-            let _ = link_or_copy(&source, &target);
+            let _ = publish(&source, &target, false);
         }
     }
 }
 
-/// Links `target` to `source`, or where it can't be linked publishes a copy of it there, never writing to a `target`
-/// that exists: another cell may have just linked it, so writing to it would write to the user's own record. A copy
-/// is made privately beside `target` first ([`staging`]), then linked into place whole.
-pub(crate) fn link_or_copy(source: &Path, target: &Path) -> std::io::Result<()> {
-    match fs::hard_link(source, target) {
+/// Puts `source` at `target`: when `share`, a link to it (no extra disk), else, or
+/// where it can't be linked, a private copy, made beside `target` first
+/// ([`staging`]) and linked into place whole. Never writes to a `target` that
+/// exists: another cell may have just put it there, and it may be the user's.
+pub(crate) fn publish(source: &Path, target: &Path, share: bool) -> std::io::Result<()> {
+    let linked = if share {
+        fs::hard_link(source, target)
+    } else {
+        Err(std::io::Error::from(std::io::ErrorKind::Unsupported))
+    };
+    match linked {
         Err(error) if error.kind() != std::io::ErrorKind::AlreadyExists => {
             let (staged, mut file) = staging(target)?;
             let published = std::io::copy(&mut fs::File::open(source)?, &mut file)

@@ -113,14 +113,16 @@ Before each run, the Go extractors give Projections' module cache what yours
 module's `go.sum` (and, in a workspace, `go.work.sum` and each member's
 `go.sum`) names: each version's `.info` and `.mod`, its `.zip` and `.ziphash`
 when `go.sum` names the whole module, and the checksum database records Go
-cached, hard-linked (or copied, across file systems) where they are missing. Go
-reads them from its module cache before asking anyone, so a module you already
-downloaded and verified is never fetched or checked again, even offline, and
-your cache is only read. A prebuilt Go helper (`goHelperPath`) gets the same.
-Nothing that decides which versions exist or how other modules are fetched
-changes: `GOPROXY`, `GOPRIVATE`, `GONOPROXY`, `GONOSUMDB`, `GOSUMDB`, `GOFLAGS`
-and your `.netrc` or `GOAUTH` are left alone, and a module's version list still
-comes from its proxy.
+cached, where they are missing. Files Go only ever replaces whole (`.zip`,
+`.mod`, `.info`) are hard-linked, or copied across file systems; those it
+rewrites in place (`.ziphash`, checksum records) are copied, so it never writes
+to yours. Go reads them from its module cache before asking anyone, so a module
+you already downloaded and verified is never fetched or checked again, even
+offline, and your cache is only read. A prebuilt Go helper (`goHelperPath`) gets
+the same. Nothing that decides which versions exist or how other modules are
+fetched changes: `GOPROXY`, `GOPRIVATE`, `GONOPROXY`, `GONOSUMDB`, `GOSUMDB`,
+`GOFLAGS` and your `.netrc` or `GOAUTH` are left alone, and a module's version
+list still comes from its proxy.
 
 Between the revisions of a sweep, and when you run `projections cache prune`, a
 cache over its budget is trimmed: its least recently used entries are removed

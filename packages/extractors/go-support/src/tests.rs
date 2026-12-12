@@ -334,8 +334,19 @@ fn the_runners_module_cache_is_given_what_the_users_holds_of_the_versions_go_sum
             assert_eq!(fs::read_to_string(linked.join(file)).unwrap(), file);
         }
         assert!(!linked.join("v0.9.0.zip").exists() && !linked.join("list").exists());
-        let record = runner.join("cache").join("download").join("sumdb").join(&record);
-        assert_eq!(fs::read_to_string(record).unwrap(), "checksums");
+        let copied = runner.join("cache").join("download").join("sumdb").join(&record);
+        assert_eq!(fs::read_to_string(&copied).unwrap(), "checksums");
+        // Go rewrites a checksum record or a `.ziphash` in place when it fetches it again: the runner's are copies,
+        // so the user's are never written.
+        for (written, users) in [
+            (copied, downloads.join("sumdb").join(&record)),
+            (linked.join("v1.0.0.ziphash"), versions.join("v1.0.0.ziphash")),
+        ] {
+            let before = fs::read_to_string(&users).unwrap();
+            fs::write(&written, "rewritten").unwrap();
+            assert_eq!(fs::read_to_string(&users).unwrap(), before);
+            fs::remove_file(&written).unwrap();
+        }
     };
     let root = scratch();
     fs::write(root.join("go.sum"), go_sum).unwrap();
@@ -410,13 +421,13 @@ fn a_checksum_record_another_cell_linked_is_never_written_to() {
     let (source, target) = (root.join("record"), root.join("linked"));
     fs::write(&source, "checksums").unwrap();
     fs::hard_link(&source, &target).unwrap();
-    super::modules::link_or_copy(&source, &target).unwrap();
+    super::modules::publish(&source, &target, true).unwrap();
     assert_eq!(fs::read_to_string(&source).unwrap(), "checksums");
     // A record already there, linked or copied, is left as it is, and nothing is left beside it.
     let copied = root.join("elsewhere").join("record");
     fs::create_dir_all(copied.parent().unwrap()).unwrap();
     fs::write(&copied, "already here").unwrap();
-    super::modules::link_or_copy(&source, &copied).unwrap();
+    super::modules::publish(&source, &copied, false).unwrap();
     assert_eq!(fs::read_to_string(&copied).unwrap(), "already here");
     assert_eq!(fs::read_dir(copied.parent().unwrap()).unwrap().count(), 1);
     // A copy that can't be linked is staged in a file of its own, whichever call in this process makes it.

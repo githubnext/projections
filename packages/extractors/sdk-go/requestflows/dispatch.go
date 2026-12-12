@@ -36,7 +36,8 @@ func (m matching) matcher(*Analysis) (func(Test) bool, error) { return m, nil }
 func Matching(rule func(Test) bool) Subject { return matching(rule) }
 
 // Dispatch adds an entry point in ns for each constant the tests subject picks compare against, keyed and labeled by
-// the constant's value: a tool, an event, a command. Each runs what the cases testing it call.
+// the constant's value: a tool, an event, a command. Each runs what the cases testing it call. An empty constant names
+// none.
 func Dispatch(ns Namespace, subject Subject) Pass {
 	return Pass{Name: "dispatch " + string(ns), Run: func(flow *Flow) error {
 		match, err := subject.matcher(flow.Analysis)
@@ -48,6 +49,10 @@ func Dispatch(ns Namespace, subject Subject) Pass {
 				continue
 			}
 			for _, value := range test.Values {
+				// An empty constant (`case "":`) names no entry point.
+				if value.Text == "" {
+					continue
+				}
 				entry, err := flow.AddEntry(ns, value.Text, value.Text, nil)
 				if err != nil {
 					return err

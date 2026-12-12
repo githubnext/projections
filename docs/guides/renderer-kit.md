@@ -360,11 +360,11 @@ Building a solid diff mode takes seven steps:
    footer, or `sr-only` text). Style removed relationships as dashed in the
    removed hue and added ones in the added hue (`edgePaint`).
 5. **Show every changed field verbatim, never only `Modified`.**
-   - `ValueChange({before, after, layout})` shows a changed attribute: the old
-     value struck through, then the new one, as `stacked` or `inline` pills or
-     as text. Long strings are cut at a word from where they differ, whole in
-     the tooltip; two lists show the members gained and lost (`SvgValueChange`
-     in SVG; `changes-shown` fails an item only marked modified).
+   - `ValueChange({before, after, layout})` shows a changed attribute, old
+     struck through, then new: pills or text, whole (`limit` cuts a dense row),
+     two lists as members gained and lost (`SvgValueChange` in SVG), on a line
+     `old → new` or `↳ new` under the old
+     ([change arrows](renderer-kit-components.md#change-arrows)).
    - `ChangePills({items, label, onSelect?, selectedId?})` renders changed list
      items as `+` / `−` / `~` chips (`Chip`), worded, beside plain unchanged
      ones. Pills with an `entityId` are selectable parts.

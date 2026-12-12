@@ -503,3 +503,26 @@ When you occasionally need an inline style that these components do not cover,
 use `token` (re-exported from the SDK) for compile-time-checked CSS values:
 `token.space(2)`, `token.color('fg-muted')`, `token.fontSize('sm')`,
 `token.radius('sm')`, and `token.chart(index)`.
+
+## Change arrows
+
+On a line, a change is a replacement (`Replacement`, which `ValueChange` and
+`ValueText` use): `old → new` where both values fit, else the new value on a
+line of its own under the old, after the arrow turned down (`↳`). The kit
+measures which on the page; it never guesses from the text.
+
+- `ChangeArrow({layout})` is the arrow: `across` (→), `down` (↳) or `auto`
+  (whichever its `Replacement` measures). Place it in a flex row beside the
+  value it points at: it centres its shaft on that value's box, on a whole
+  pixel, and pointing down rises to the box's top through a rounded corner. Both
+  layouts end in the same arrowhead, the kit's own glyph.
+- `Replacement({was, now, text})` lays out your own marks with it: the arrow
+  held with `now`, so it never ends a line with nothing after it, and `now` set
+  in under `was` where it wraps, the arrow's stem where `was`'s bottom edge
+  turns straight (its radius; text's start with `text`). The room after the
+  arrowhead and above the stem is the row's one gap, `space-1`.
+- `--pk-change-arrow-indent` (default `radius-sm`) sets where the stem stands
+  under the value above, and `--pk-change-arrow-corner` (default half of
+  `radius-sm`) how it turns.
+- In SVG, draw the same glyph with `changeArrowPaths(x, y)`; `changeArrowGlyph`
+  gives its box and stroke.

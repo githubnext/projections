@@ -135,7 +135,7 @@ export function foldIdenticalChanges<X extends Extraction>(
     if (entityRows.length + relationshipRows.length !== group.changes.length) continue
     const collection = relationshipRows.length ? 'relationships' : 'entities'
     if (entityRows.length && relationshipRows.length) continue
-    const plan = collection === 'entities' ? entityPlan(entityRows, tree) : relationshipPlan(model, relationshipRows, tree)
+    const plan = collection === 'entities' ? entityPlan(model, entityRows, tree) : relationshipPlan(model, relationshipRows, tree)
     if (!plan || plan.items.some(id => folding.hidden.has(id))) continue
     const id = group.id.startsWith(identicalGroupPrefix) ? group.id : `${identicalGroupPrefix}${group.id}`
     const opened = open.has(id)
@@ -185,6 +185,7 @@ export function foldIdenticalChanges<X extends Extraction>(
     folding.holders.set(id, {parent: plan.parent, link})
   }
   if (!folding.folds.size) return none
-  const kept = foldRelationships(model, folding, identicalGroupPrefix)
+  // A group's link keeps what its relationships share in each revision, the change they share among it.
+  const kept = foldRelationships(model, folding, identicalGroupPrefix, true)
   return foldedModel(model, folding, kept)
 }

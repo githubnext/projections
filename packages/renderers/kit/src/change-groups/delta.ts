@@ -45,3 +45,14 @@ export function delta(row: EntityChange<Entity> | EntityChange<Relationship>): s
   const keys = [...new Set([...was.keys(), ...now.keys()])].toSorted(byCodeUnits)
   return canonical(keys.filter(key => was.get(key) !== now.get(key)).map(key => [key, was.get(key) ?? '', now.get(key) ?? '']))
 }
+
+/**
+ * The fields a change changed, by name (`label`, `data.ms`): for an item both revisions have, those that differ; for
+ * one only one revision has, everything it holds.
+ */
+export function changedKeys(row: EntityChange<Entity> | EntityChange<Relationship>): string[] {
+  const was = row.before && fieldsOf(row.before)
+  const now = row.after && fieldsOf(row.after)
+  if (!was || !now) return [...(was ?? now ?? new Map<string, string>()).keys()]
+  return [...new Set([...was.keys(), ...now.keys()])].filter(key => was.get(key) !== now.get(key))
+}

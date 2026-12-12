@@ -1,9 +1,11 @@
 // Which groups of identical changes can be drawn as one card (`foldIdenticalChanges`), and what each card stands for.
-import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {isContainment, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Entity, Relationship} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from '../model.js'
 import type {Containment} from '../mass-fold/groups.js'
 import {sides} from '../scope-parts.js'
+import {changedKeys} from './delta.js'
+import {cardFields} from './model.js'
 
 /** The one value every item has, or undefined when they differ or there are none. */
 function only<T>(values: readonly T[]): T | undefined {
@@ -25,12 +27,24 @@ export function stableParent(tree: Containment, row: Pick<EntityChange<Entity>, 
 }
 
 /** A group of entity changes, planned: undefined when its members aren't alike enough to draw as one card. */
-export function entityPlan(rows: readonly EntityChange<Entity>[], tree: Containment) {
+export function entityPlan(model: ComparisonModel, rows: readonly EntityChange<Entity>[], tree: Containment) {
   const status = only(rows.map(row => row.status))
   const kind = only(rows.map(row => (row.after ?? row.before)?.kind))
   const parent = only(rows.map(row => stableParent(tree, row)))
   if (status === undefined || status === 'unchanged' || kind === undefined || parent === undefined) return undefined
   if (rows.some(row => holds(tree, row.id))) return undefined
+  // The card holds the shared change in its own data: a change it couldn't hold so (to a label, or to a field the card
+  // says something else in) is drawn on the members' own cards.
+  const modified = status === 'modified'
+  if (rows.some(row => changedKeys(row).some(key => (modified && !key.startsWith('data.')) || cardFields.has(key)))) return undefined
+  // A relationship of a member that changed is a change of its own, which the card would take into its own links.
+  const members = new Set(rows.map(row => row.id))
+  const touches = (row: EntityChange<Relationship>) =>
+    sides.some(side => {
+      const item = row[side]
+      return item !== undefined && [item.from, item.to].some(end => members.has(model.entityRow[side].get(end) ?? ''))
+    })
+  if (model.relationships.some(row => row.status !== 'unchanged' && touches(row))) return undefined
   return {status, kind, memberKind: kind, parent, items: rows.map(row => row.id)}
 }
 
@@ -58,6 +72,7 @@ export function relationshipPlan(model: ComparisonModel, rows: readonly EntityCh
   const entities = new Map(model.entities.map(row => [row.id, row]))
   const members = new Set(rows.map(row => row.id))
   const drawnFor = new Set<string>()
+  const contains = {before: isContainment(model.before), after: isContainment(model.after)}
   for (const row of model.relationships) {
     if (members.has(row.id)) continue
     for (const side of sides) {
@@ -66,7 +81,7 @@ export function relationshipPlan(model: ComparisonModel, rows: readonly EntityCh
       const from = model.entityRow[side].get(item.from)
       const to = model.entityRow[side].get(item.to)
       // A container holding the item is where the card goes, not something else it is drawn for.
-      if (from !== undefined && to !== undefined && tree.parentOf[side].get(to) === from) continue
+      if (contains[side](item) && from !== undefined && to !== undefined && tree.parentOf[side].get(to) === from) continue
       if (from !== undefined) drawnFor.add(from)
       if (to !== undefined) drawnFor.add(to)
     }

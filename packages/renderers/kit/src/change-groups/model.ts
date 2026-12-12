@@ -26,3 +26,6 @@ export interface IdenticalGroupOptions {
   /** The fewest identical changes that group (`identicalGroupMinimum` by default; never fewer than two). */
   minimum?: number
 }
+
+/** The `data` fields a group's card says its own things in (its count, whether it is open): no member's change to them folds. */
+export const cardFields: ReadonlySet<string> = new Set(['data.count', 'data.open'])

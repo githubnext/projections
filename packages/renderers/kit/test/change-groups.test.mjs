@@ -183,3 +183,60 @@ test('a group whose other ends are drawn for anything else stays as it is', asyn
   assert.equal(groups.length, 1)
   assert.equal(foldIdenticalChanges(model, groups).folds.size, 0)
 })
+
+test('a group is drawn on its members own cards where a card would lose part of its change', async () => {
+  // Four jobs renamed alike: a card's label is its count, so the shared change stays on the members' cards.
+  const four = jobs.slice(0, 4)
+  const labeled = label => four.map(id => ({...item(id, 'job'), label}))
+  const relabeled = await modelOf(graph(labeled('Job')), graph(labeled('CI job')))
+  const groups = identicalChangeGroups(relabeled)
+  assert.equal(groups.length, 1)
+  assert.equal(foldIdenticalChanges(relabeled, groups).folds.size, 0)
+  // Four jobs gain the same timeout, and a `needs` between two of them is added: that change is the members' own.
+  const timed = data => four.map(id => item(id, 'job', data))
+  const linked = await modelOf(graph(timed()), graph(timed({'timeout-minutes': 15}), [needs('build', 'lint')]))
+  assert.equal(foldIdenticalChanges(linked, identicalChangeGroups(linked)).folds.size, 0)
+})
+
+test('a group of calls that change alike keeps their shared change on its link, in each revision', async () => {
+  const five = routes.slice(0, 5)
+  const before = graph(
+    [...routeItems.slice(0, 5), ...middleware],
+    five.map(route => call(route, 'timeout', {ms: 500})),
+  )
+  const after = graph(
+    [...routeItems.slice(0, 5), ...middleware],
+    five.map(route => call(route, 'timeout', {ms: 1000})),
+  )
+  const model = await modelOf(before, after)
+  const folded = foldIdenticalChanges(model, identicalChangeGroups(model))
+  const [fold] = folded.folds.values()
+  const link = folded.model.relationships.find(row => row.after?.from === fold.id)
+  assert.equal(link.status, 'modified')
+  assert.deepEqual([link.before.data, link.after.data], [{ms: 500}, {ms: 1000}])
+})
+
+test('changes alike to relationships of different kinds group apart', async () => {
+  const tables = ['a', 'b', 'c', 'd'].map(id => item(id, 'service'))
+  const reaches = (ms, kind) => tables.map(table => ({id: `${table.id}:${kind}`, kind, from: table.id, to: 'db', data: {ms}}))
+  const model = await modelOf(
+    graph([...tables, item('db', 'store')], [...reaches(500, 'reads'), ...reaches(500, 'writes')]),
+    graph([...tables, item('db', 'store')], [...reaches(1000, 'reads'), ...reaches(1000, 'writes')]),
+  )
+  assert.deepEqual(members(identicalChangeGroups(model)), [
+    ['a:reads', 'b:reads', 'c:reads', 'd:reads'],
+    ['a:writes', 'b:writes', 'c:writes', 'd:writes'],
+  ])
+})
+
+test('a container drawn joined to one of the other ends by more than containment keeps the group apart', async () => {
+  const five = routes.slice(0, 5)
+  const holds = five.map(route => ({id: `app>${route}`, kind: 'contains', from: 'app', to: route}))
+  const entities = [item('app', 'service'), ...routeItems.slice(0, 5), ...middleware]
+  // `app` also calls the first route: that route is drawn for something besides the group.
+  const own = {id: 'app->route-01', kind: 'calls', from: 'app', to: 'route-01'}
+  const model = await modelOf(graph(entities, [...holds, own]), graph(entities, [...holds, own, ...five.map(route => call(route, 'auth'))]))
+  const groups = identicalChangeGroups(model)
+  assert.equal(groups.length, 1)
+  assert.equal(foldIdenticalChanges(model, groups).folds.size, 0)
+})

@@ -72,7 +72,8 @@ export function identicalChangeGroups(model: ComparisonModel, options: Identical
     if (!groupable(row)) continue
     const ends = endsOf(model, row)
     if (!ends) continue
-    const shared = ['relationship', row.status, delta(row)]
+    // Its kind too: a change to its data says nothing of its kind, and a `reads` and a `writes` are different changes.
+    const shared = ['relationship', row.status, (row.after ?? row.before)?.kind ?? '', delta(row)]
     add([...shared, 'to', ends.to, kindOf.get(ends.from) ?? ''].join('\n'), row.id)
     add([...shared, 'from', ends.from, kindOf.get(ends.to) ?? ''].join('\n'), row.id)
   }

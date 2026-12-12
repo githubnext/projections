@@ -83,7 +83,7 @@ function Heading({value, code, lines}: {value: MatrixValue; code: boolean; lines
   const shown = paneChange(value.change ?? 'unchanged', pane)
   const changed = said(shown)
   const status = said(shown) && <span className="sr-only">{statusLabels[shown]}: </span>
-  const {label = value.key} = value
+  const label = value.label ?? value.key
   return (
     <span className={changed ? 'pk-matrix-value pk-region' : 'pk-matrix-value'} {...change(shown)} {...memberMark(shown, pane)}>
       {lines !== undefined && typeof label === 'string' ? (

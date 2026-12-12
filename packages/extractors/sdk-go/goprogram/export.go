@@ -25,13 +25,13 @@ func importExport(from types.Importer, path string) (pkg *types.Package, err err
 	return pkg, err
 }
 
-// exportDataError explains a failure to read path's export data, and how to fix one from a newer Go than the helper's.
+// exportDataError explains a failure to read path's export data, and how to fix one from a newer Go than the program's.
 func exportDataError(path, problem string) error {
 	if !strings.Contains(problem, "export data version") && !strings.Contains(problem, "unsupported version") {
 		return fmt.Errorf("importing %s: %s", path, problem)
 	}
-	return fmt.Errorf("importing %s: %s.\nThe helper was built with %s, older than the Go that built the module's packages: "+
-		"rebuild the helper inputs.goHelperPath names with the project's Go (in packages/extractors/sdk-go, "+
+	return fmt.Errorf("importing %s: %s.\nThis Go SDK program was built with %s, older than the Go that built the module's packages: "+
+		"rebuild the program inputs.goHelperPath names with the project's Go (in packages/extractors/sdk-go, "+
 		"go build -o <destination> ./cmd/<extractor>, or ./internal/helper for go-public-api), "+
-		"or remove goHelperPath to run the shipped helper with the project's Go", path, problem, runtime.Version())
+		"or remove goHelperPath to run the shipped program with the project's Go", path, problem, runtime.Version())
 }

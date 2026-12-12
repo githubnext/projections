@@ -115,3 +115,14 @@ test('a graph canvas given new but equivalent callbacks on every render settles 
   }, settleFrames)
   expect(renders).toBe(0)
 })
+
+test('a graph canvas lays out again when a callback returns something else', async ({page: target}) => {
+  await target.setContent(await callbacksPage())
+  const renderer = target.frameLocator('#renderer')
+  await expect(renderer.locator('[data-entity-id="tool"]')).toContainText('1.0.0')
+  const frame = target.frames().find(found => found !== target.mainFrame())
+  if (!frame) throw new Error('The host page has no renderer frame')
+  await frame.evaluate(() => dispatchEvent(new CustomEvent('pk-test-suffix', {detail: '-beta'})))
+  // The diff card's text follows the callback's new answer, though the model is the same.
+  await expect(renderer.locator('[data-entity-id="tool"]')).toContainText('1.0.0-beta')
+})

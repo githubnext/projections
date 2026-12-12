@@ -72,10 +72,16 @@ interface Laid {
  * again.
  */
 export function GraphCanvas(props: GraphCanvasProps) {
-  return <Canvas {...useSettledCallbacks(useMassFolds(useNeighbourGroups(props)))} />
+  const latest = useMassFolds(useNeighbourGroups(props))
+  return <Canvas props={useSettledCallbacks(latest)} latest={latest} />
 }
 
-function Canvas(props: GraphCanvasProps) {
+/**
+ * Lays out and sizes the cards from `props`, whose callbacks are settled (`useSettledCallbacks`), and draws them with
+ * `latest`, the callbacks as the renderer last passed them: what a callback returns for something the settling doesn't
+ * ask about, such as a boundary's status, is drawn as it is now.
+ */
+function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasProps}) {
   const {model, schedule, comparing, visibleIds} = props
   // Under the Changes scope the model is a view of the whole one, which a renderer's own `source` (its input model) is
   // in All: Changes and All are views of one document, so the drawing stays while the other is laid out, and moves to it.
@@ -120,7 +126,25 @@ function Canvas(props: GraphCanvasProps) {
     .filter(row => props.compact?.(row) ?? false)
     .map(row => row.id)
     .join('\n')
-  const textInputs = [diff, model, fields, textScale, badges, icon, comparing, orientation, labelLines, compactIds]
+  // The settled text callbacks too: each is a new function only when it returns something else (`useSettledCallbacks`).
+  const textInputs = [
+    diff,
+    model,
+    fields,
+    textScale,
+    badges,
+    icon,
+    comparing,
+    orientation,
+    labelLines,
+    compactIds,
+    props.kindLine,
+    props.detail,
+    props.prose,
+    props.describeStatus,
+    props.synthetic,
+    props.syntheticAction,
+  ]
   const [text, setText] = useState({inputs: textInputs, props})
   if (!sameItems(text.inputs, textInputs)) setText({inputs: textInputs, props})
   const badgeWidth = useMemo(() => badgeCardWidth(model.entities, badges, textScale), [model, badges, textScale])
@@ -253,7 +277,7 @@ function Canvas(props: GraphCanvasProps) {
       ? {
           key: last?.document === document ? last.key : (last?.key ?? 0) + 1,
           document,
-          props,
+          props: latest,
           transition,
           orientation,
           cap,

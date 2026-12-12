@@ -101,9 +101,12 @@ test("a comparison's own groups win over the kit's rule, kept to the members the
 test('a group of jobs folds into one card that counts them, keeps their shared change, and opens in place', async () => {
   const model = await modelOf(ciBefore, ciAfter)
   const groups = identicalChangeGroups(model)
-  const folded = foldIdenticalChanges(model, groups)
+  const nouns = {job: {singular: 'job', plural: 'jobs'}}
+  const folded = foldIdenticalChanges(model, groups, {noun: kind => nouns[kind]})
   const [fold] = folded.folds.values()
   assert.equal(fold.label, '5 jobs modified')
+  // Without declared words, the kind as written and the count: the kit never derives a plural.
+  assert.equal([...foldIdenticalChanges(model, groups).folds.values()][0].label, 'job (5) modified')
   assert.equal(fold.status, 'modified')
   assert.deepEqual(fold.items.toSorted(), jobs.toSorted())
   // The card holds, in each revision, the field its members changed, and nothing that differs between them.
@@ -121,8 +124,9 @@ test('a group of jobs folds into one card that counts them, keeps their shared c
   )
   assert.equal(folded.stands.get(fold.id).length, 5)
   // Open, every job and dependency line is drawn again, and the card stays as the way to fold them.
-  const open = foldIdenticalChanges(model, groups, {open: new Set([fold.id])})
+  const open = foldIdenticalChanges(model, groups, {open: new Set([fold.id]), noun: kind => nouns[kind]})
   assert.equal(open.folds.get(fold.id).label, 'Hide 5 modified jobs')
+  assert.equal(foldIdenticalChanges(model, groups, {open: new Set([fold.id])}).folds.get(fold.id).label, 'Hide modified job (5)')
   assert.ok(jobs.every(job => open.model.entities.some(row => row.id === job)))
   assert.deepEqual(
     open.model.relationships
@@ -135,10 +139,12 @@ test('a group of jobs folds into one card that counts them, keeps their shared c
 
 test('a group of calls folds the routes they come from into one neutral card, with one added link to the middleware', async () => {
   const model = await modelOf(routesBefore, routesAfter)
-  const folded = foldIdenticalChanges(model, identicalChangeGroups(model))
+  const groups = identicalChangeGroups(model)
+  const folded = foldIdenticalChanges(model, groups, {noun: kind => (kind === 'route' ? {singular: 'route', plural: 'routes'} : undefined)})
   const [fold] = folded.folds.values()
   assert.equal(fold.collection, 'relationships')
   assert.equal(fold.label, '40 routes')
+  assert.equal([...foldIdenticalChanges(model, groups).folds.values()][0].label, 'route (40)')
   const card = folded.model.entities.find(row => row.id === fold.id)
   assert.equal(card.status, 'unchanged')
   const links = folded.model.relationships.filter(row => row.after?.from === fold.id)

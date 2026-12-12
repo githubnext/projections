@@ -2810,7 +2810,7 @@ One group of identical changes as it is drawn: a card standing for its members.
 | `id` | `id: string` | The card's row ID: the group's own. |
 | `items` | `items: Array<string>` | The entity rows the card stands for: the members, or for a group of relationships their varying ends. |
 | `kind` | `kind: string` | The kind of the items the card stands for, which the card takes. |
-| `label` | `label: string` | The card's label: `5 jobs modified`, `40 routes`; open, `Hide 5 modified jobs`, `Hide 40 routes`. |
+| `label` | `label: string` | The card's label (`identicalGroupLabel`): `5 jobs modified`, `40 routes`; open, `Hide 5 modified jobs`. |
 | `memberKind` | `memberKind: string` | The members' own kind: the relationships' for a group of relationships, else the card's. |
 | `open` | `open: boolean` | Whether it is open: what it stands for drawn on its own, and the card the way to fold it again. |
 | `presents` | `presents: Array<string>` | Every row the card presents while closed, for its `data-entity-aliases`: its items, members and their links. |
@@ -2842,16 +2842,19 @@ How `foldIdenticalChanges` draws groups.
 | Member | Signature | Description |
 |---|---|---|
 | `locale` | `locale?: string` | BCP 47 locale for the count (`en-US` by default). |
-| `noun` | `noun?: (kind: string) => SummaryNoun \| undefined` | A kind's words (the definition's noun); `humanizeKind` by default. |
+| `noun` | `noun?: (kind: string) => SummaryNoun \| undefined` | A kind's declared words (`declaredKindNoun`); none by default, which counts the kind as written (`kindCountText`). |
 | `open` | `open?: ReadonlySet<string>` | Groups the person opened, by card ID: what they stand for is drawn, and the card stays as the way to fold them. |
 
 ### `identicalGroupLabel`
 
 ```ts
-identicalGroupLabel(fold: Pick<IdenticalFold, "collection" | "status"> & { count: number }, noun: SummaryNoun, open?: boolean, locale?: string): string
+identicalGroupLabel(fold: Pick<IdenticalFold, "collection" | "kind" | "status"> & { count: number }, noun: SummaryNoun | undefined, open?: boolean, locale?: string): string
 ```
 
-A group's card label: `5 jobs modified`; open, `Hide 5 modified jobs`. A group of relationships counts its ends.
+A group's card label, its count in the kind's declared words (`noun`, see `declaredKindNoun`) or, with none, the kind
+as written and the count (`kindCountText`), never a derived plural. A group of entities says its change after the
+count: `5 jobs modified`, `job (5) modified`; open, `Hide 5 modified jobs`, `Hide modified job (5)`. A group of
+relationships counts the items at their varying ends: `40 routes`, `route (40)`; open, `Hide 40 routes`.
 
 ### `identicalGroupMinimum`
 

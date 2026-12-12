@@ -18,7 +18,7 @@
 use std::{
     collections::BTreeMap,
     fs,
-    path::Path,
+    path::{Component, Path},
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -70,21 +70,30 @@ pub(super) fn reads_outside_the_tree(definition: &Value, tracked: impl Fn(&str) 
 /// Whether `definition` runs a program from a relative path the examined tree doesn't hold as a regular file, as
 /// `tracked` (given a repository path) says: one ignored or untracked, a tracked symlink (the tree holds its link
 /// text, not its target), or one outside the repository. Where it runs from depends on where the extraction is placed.
+/// A path climbing a directory (`..`) counts as unheld too: through a tracked link to a directory, it may name a file
+/// outside the tree however its text resolves.
 fn runs_unheld(definition: &Value, tracked: impl Fn(&str) -> bool) -> bool {
     paths(definition).iter().filter(|path| !Path::new(path).is_absolute()).any(|path| {
-        // A launch in a copy of the tree starts the file it holds: on Windows, `helper.exe` first.
-        let held = |path: &str| projections_extractor_sdk::project_path(crate::project::prefix(), path).is_ok_and(|path| tracked(&path));
-        !held(&launched(path, held))
+        let climbs = Path::new(path).components().any(|component| component == Component::ParentDir);
+        // A launch prefers `helper.exe` on Windows, which the tree must hold: an ignored one would shadow a tracked
+        // `helper`.
+        climbs || !projections_extractor_sdk::project_path(crate::project::prefix(), &preferred(path)).is_ok_and(|path| tracked(&path))
     })
 }
 
-/// The file a process launch of `path` starts: on Windows, one not ending in `.exe` with `.exe` added when `exists`
-/// says that file is there, as a launch tries it first. Elsewhere `path` itself.
-fn launched(path: &str, exists: impl Fn(&str) -> bool) -> String {
+/// The file a process launch of `path` tries first: on Windows, one not ending in `.exe` with `.exe` added. Elsewhere
+/// `path` itself.
+fn preferred(path: &str) -> String {
     let suffix = std::env::consts::EXE_SUFFIX;
-    let suffixed = format!("{path}{suffix}");
     let bare = !suffix.is_empty() && !path.to_ascii_lowercase().ends_with(suffix);
-    if bare && exists(&suffixed) { suffixed } else { path.to_owned() }
+    if bare { format!("{path}{suffix}") } else { path.to_owned() }
+}
+
+/// The file a process launch of `path` starts: the one it tries first ([`preferred`]) when `exists` says that file is
+/// there, else `path` itself.
+fn launched(path: &str, exists: impl Fn(&str) -> bool) -> String {
+    let preferred = preferred(path);
+    if exists(&preferred) { preferred } else { path.to_owned() }
 }
 
 /// The identity of the file at `path`, following links: its size, modification time and, where the platform has them,
@@ -193,10 +202,16 @@ mod tests {
         // Ignored or untracked, or a tracked symlink, which `tracked` doesn't count.
         assert!(runs_unheld(&go("./bin/helper"), |_| false));
         assert!(!runs_unheld(&go("./bin/helper"), |path| path == launched));
-        // Outside the repository, no tree holds it.
+        // Outside the repository no tree holds it, and a path climbing a directory may leave the tree through a link.
         assert!(runs_unheld(&go("../helper"), |_| true));
+        assert!(runs_unheld(&go("./link/../bin/helper"), |_| true));
+        // On Windows a launch prefers `helper.exe`, so a tracked `helper` alone doesn't hold it.
+        #[cfg(windows)]
+        assert!(runs_unheld(&go("./bin/helper"), |path| path == "bin/helper"));
         // An absolute one, a name on PATH and a definition that runs nothing don't.
-        assert!(!runs_unheld(&go("/opt/go-helper"), |_| false));
+        let outside = tempfile::tempdir().unwrap();
+        let absolute = outside.path().join("go-helper").to_string_lossy().into_owned();
+        assert!(!runs_unheld(&go(&absolute), |_| false));
         assert!(!runs_unheld(
             &json!({"extractor": "go-public-api", "inputs": {"goPath": "go"}}),
             |_| false

@@ -135,7 +135,7 @@ export class ViewingView implements vscode.TreeDataProvider<Node>, vscode.Dispos
     const {model} = node
     if (node.kind === 'recent') {
       const pair = {before: node.change.before, after: node.change.after}
-      model.choose({id: pairChoiceId(pair), pair, title: node.change.title})
+      void model.choose({id: pairChoiceId(pair), pair, title: node.change.title})
       return
     }
     if (node.kind !== 'choice') return
@@ -144,7 +144,7 @@ export class ViewingView implements vscode.TreeDataProvider<Node>, vscode.Dispos
       void vscode.window.showInformationMessage(`Projections: ${model.describe(node.choice, undefined).name} isn't available: ${reason}`)
       return
     }
-    model.choose(node.choice)
+    void model.choose(node.choice)
   }
 
   /** Find Recent Changes: the last commits, each checked with every projection, then thumbnails of those that change one. */

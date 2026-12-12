@@ -181,6 +181,7 @@ fn a_held_branch_pair_is_named_and_counted_from_its_own_before_after_checking_ou
     assert_ne!(before, "main");
     assert_eq!(view["choice"]["detail"], format!("{before} → your files · 1 commit"));
     assert_eq!(view["choice"]["fact"], "1 commit");
+    assert_eq!(view["choice"]["size"], "1 commit");
 }
 
 #[test]
@@ -213,6 +214,12 @@ fn branch_changes_name_both_sides_and_count_the_commits() {
         assert_eq!(view["commits"], 1);
         assert_eq!(view["backwards"], false);
     }
+    // Detached at the branch's commit, where Branch changes doesn't apply: HEAD's merge base with main is still known.
+    git(root, &["checkout", "--quiet", "--detach"]);
+    let detached = described(root, &Request::default());
+    assert!(detached["base"]["mergeBase"].is_null());
+    assert_eq!(detached["base"]["headMergeBase"], git(root, &["merge-base", "main", "HEAD"]));
+    git(root, &["checkout", "--quiet", "feature"]);
     let compact = described(
         root,
         &Request {
@@ -243,6 +250,46 @@ fn branch_changes_name_both_sides_and_count_the_commits() {
         (backwards["choice"]["id"].as_str(), backwards["backwards"].as_bool()),
         (Some("custom"), Some(true))
     );
+}
+
+#[test]
+fn a_detached_feature_commit_is_compared_from_the_common_ancestor_after_main_moves() {
+    let directory = repository();
+    let root = directory.path();
+    write(root, "base.txt", "base\n");
+    commit(root, "Start");
+    let start = git(root, &["rev-parse", "HEAD"]);
+    git(root, &["checkout", "--quiet", "--detach"]);
+    write(root, "feature.txt", "feature\n");
+    commit(root, "Add feature");
+    let feature = git(root, &["rev-parse", "HEAD"]);
+    git(root, &["checkout", "--quiet", "main"]);
+    write(root, "main.txt", "main\n");
+    commit(root, "Advance main");
+    let tip = git(root, &["rev-parse", "HEAD"]);
+    git(root, &["checkout", "--quiet", "--detach", &feature]);
+    for (opening, opens_on) in [(Opening::Review, "last-commit"), (Opening::LocalEdits, "now")] {
+        let view = described(
+            root,
+            &Request {
+                opening,
+                choices: true,
+                ..Request::default()
+            },
+        );
+        // The common ancestor, never main's tip, which would show main's own file as removed.
+        assert_eq!(view["base"]["headMergeBase"], start.as_str());
+        assert_eq!(view["base"]["commit"], tip.as_str());
+        assert!(view["base"]["mergeBase"].is_null(), "Branch changes is for a branch");
+        assert_eq!(view["choice"]["id"], opens_on, "{opening:?} opens as it did");
+        let branch = view["choices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["id"] == "branch")
+            .unwrap();
+        assert_eq!(branch["reason"], "HEAD is detached");
+    }
 }
 
 #[test]
@@ -364,4 +411,51 @@ fn modes_are_listed_in_the_order_hosts_offer_them() {
         .map(|mode| mode["id"].as_str().unwrap())
         .collect();
     assert_eq!(modes, ["diff", "side-by-side", "animated", "swipe"]);
+}
+
+#[test]
+fn a_pairs_direction_comes_from_history_even_when_commit_dates_are_out_of_order() {
+    let directory = repository();
+    let root = directory.path();
+    let dated = |message: &str, date: &str| {
+        write(root, "file.txt", message);
+        git(root, &["add", "--all"]);
+        let runner = Runner::new(root.into(), false);
+        runner
+            .git_with(
+                root,
+                &[
+                    "-c",
+                    "user.name=T",
+                    "-c",
+                    "user.email=t@e",
+                    "-c",
+                    "commit.gpgsign=false",
+                    "commit",
+                    "--quiet",
+                    "-m",
+                    message,
+                ],
+                None,
+                1024,
+                &[("GIT_AUTHOR_DATE", date), ("GIT_COMMITTER_DATE", date)],
+            )
+            .unwrap();
+        git(root, &["rev-parse", "HEAD"])
+    };
+    // The later commit is dated before the earlier one, as a rebase or an imported history can leave them.
+    let first = dated("First", "2026-11-05T12:00:00Z");
+    let second = dated("Second", "2026-11-01T12:00:00Z");
+    let runner = Runner::new(root.into(), false);
+    let backwards = |before: &str, after: &str| crate::history::direction(&runner, root, before, after);
+    assert!(!backwards(&first, &second), "history says forward, though the dates say otherwise");
+    assert!(backwards(&second, &first));
+    assert!(!backwards(&first, &first));
+    assert!(backwards("working-tree", &first), "the working tree is the newest");
+    assert!(!backwards(&first, "working-tree"));
+    // Diverged commits: by date.
+    git(root, &["checkout", "--quiet", "-b", "side", &first]);
+    let side = dated("Side", "2026-11-10T12:00:00Z");
+    assert!(backwards(&side, &second), "{side} is newer than {second}");
+    assert!(!backwards(&second, &side));
 }

@@ -39,32 +39,36 @@ function run(args, cwd, timeout = 300_000) {
 }
 
 /**
- * The tools' schemas and descriptions, from the CLI's own catalog (`projections mcp`'s `tools/list`), so the actions
- * take exactly what the tools take. Without the CLI the actions still exist, and say how to install it.
+ * What the CLI says of a directory, from `projections mcp` started there: the tools' schemas and descriptions (its
+ * `tools/list`), so the actions take exactly what the tools take, and the repository it answers for (its
+ * `initialize`'s `_meta.repository`). The canvas asks the CLI, never Git. Without the CLI the actions still exist, and
+ * say how to install it.
  */
-function catalog(cwd) {
+function describe(cwd) {
   return new Promise(resolve => {
     let child
     try {
       child = spawn(cli, ['mcp'], {cwd, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true})
     } catch {
-      resolve([])
+      resolve({tools: []})
       return
     }
     let finished = false
+    let answered
     const timer = setTimeout(() => done([]), 15_000)
     function done(tools) {
       if (finished) return
       finished = true
       clearTimeout(timer)
       child.stdin.end()
-      resolve(tools)
+      resolve({tools, ...(answered ? {repository: answered} : {})})
     }
     child.on('error', () => done([]))
     child.stdin.on('error', noop)
     createInterface({input: child.stdout}).on('line', line => {
       try {
         const message = JSON.parse(line)
+        if (message.id === 1 && typeof message.result?._meta?.repository === 'string') answered = message.result._meta.repository
         if (message.id === 2) done(message.result?.tools ?? [])
       } catch {
         // Not a protocol line.
@@ -80,12 +84,17 @@ function catalog(cwd) {
   })
 }
 
-/** The repository a directory is in: its Git root. */
+/** The repository a directory is in, as the CLI finds it; the directory itself outside one. */
+const repositories = new Map()
 function repository(directory) {
   const cwd = directory || process.cwd()
-  return new Promise(resolve => {
-    execFile('git', ['rev-parse', '--show-toplevel'], {cwd}, (error, stdout) => resolve(error ? cwd : stdout.trim() || cwd))
-  })
+  if (!repositories.has(cwd)) {
+    repositories.set(
+      cwd,
+      describe(cwd).then(({repository: found}) => found ?? cwd),
+    )
+  }
+  return repositories.get(cwd)
 }
 
 /**
@@ -234,8 +243,9 @@ async function withViewer(ctx) {
   return viewer ? {...input, viewer} : input
 }
 
-const root = await repository(process.cwd())
-const tools = await catalog(root)
+const started = await describe(process.cwd())
+const root = started.repository ?? process.cwd()
+const {tools} = started
 const tool = name => tools.find(item => item.name === name)
 /**
  * A tool's input schema with the canvas's own `project` input. Without the catalog (no CLI, or a session outside any

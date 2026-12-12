@@ -290,6 +290,7 @@ export const ViewDescriptionSchema = Type.Object({
     title: Type.String({description: 'The text and the pair, for a tooltip.'}),
     meaning: Type.String(),
     fact: Type.String(),
+    size: Nullable(Type.String({description: 'What it adds up to: `3 commits + 1 uncommitted` (Branch changes), `2 files uncommitted`.'})),
     pairTitle: Nullable(Type.String({description: "A pull request's or found pair's title, which the repository can't name again."})),
     automatic: Type.Boolean({description: "The host's opening choice: none was asked for, or the one asked for doesn't apply here."}),
   }),
@@ -306,6 +307,10 @@ export const ViewDescriptionSchema = Type.Object({
     ref: Nullable(Type.String({description: 'The default branch, by the one policy every surface uses.'})),
     commit: Nullable(Type.String()),
     mergeBase: Nullable(Type.String({description: "`HEAD`'s merge base with the default branch, on another branch."})),
+    headMergeBase: Nullable(
+      Type.String({description: "`HEAD`'s merge base with the default branch wherever `HEAD` is: on it, on another branch or detached."}),
+    ),
+    ahead: Nullable(Count),
   }),
   head: Type.Object({commit: Nullable(Type.String()), branch: Nullable(Type.String()), dirty: Type.Boolean()}),
   uncommitted: Type.Object({changed: Count, untracked: Count}),
@@ -328,6 +333,50 @@ export const ViewDescriptionSchema = Type.Object({
   text: Type.String({description: 'The one-line label, as verbose as asked (`verbosity`).'}),
   choices: Type.Optional(Type.Array(ViewChoiceListingSchema)),
 })
+
+/** `GET /api/files`: the trees of two sides and the repository-relative files that differ between them. */
+export const FilesResponseSchema = Type.Object({
+  from: Type.String({description: "`from`'s Git tree: the working tree's is the tree `git add -A` would commit."}),
+  to: Type.String(),
+  files: Type.Array(Type.String()),
+  prefix: Type.String({description: "The project's directory in the repository (`packages/app`), or empty at its root."}),
+})
+
+/** `GET /api/scoped-tree`: a scope's identity in a tree, as local execution records `scopedTree`. */
+export const ScopedTreeResponseSchema = Type.Object({scopedTree: Type.String()})
+
+/** `GET /api/definition-edits`: each projection's uncommitted edits, by ID; projections without any are absent. */
+export const DefinitionEditsResponseSchema = Type.Object({
+  edits: Dictionary(
+    Type.Object({
+      state: Type.Enum(['edited', 'new'], {description: "`new`: `HEAD` doesn't have the definition."}),
+      key: Nullable(Type.String({description: "An edited projection's edits: it changes whenever they do."})),
+    }),
+  ),
+  prefix: Type.String(),
+})
+
+/** An open pull request, as `GET /api/pulls` lists it. */
+export const PullRequestSchema = Type.Object({
+  number: Count,
+  title: Type.String(),
+  headRefName: Type.String(),
+  baseRefName: Type.String(),
+  headRefOid: Type.String(),
+  isDraft: Type.Boolean(),
+  author: Nullable(Type.String()),
+})
+
+/** `GET /api/pulls`: the open pull requests, from the GitHub CLI, or why they can't be listed. */
+export const PullsResponseSchema = Type.Object({
+  available: Type.Boolean(),
+  reason: Type.Optional(Type.String()),
+  pulls: Type.Array(PullRequestSchema),
+  branch: Type.Union([Count, Type.Null()], {description: 'The open pull request whose head is the current branch.'}),
+})
+
+/** `POST /api/pulls/pair`: the pair a pull request compares here, its head fetched when it wasn't. */
+export const PullPairResponseSchema = Type.Object({before: Type.String(), after: Type.String()})
 
 /** What using a listed definition requires, by its `id`, and what its custom renderer offers. */
 export const DefinitionPolicySchema = Type.Object({
@@ -448,6 +497,11 @@ export const runnerResponses = {
   sweep: {request: 'GET /api/sweep', schema: SweepResponseSchema},
   pairs: {request: 'GET /api/pairs', schema: PairsResponseSchema},
   view: {request: 'GET /api/view', schema: ViewDescriptionSchema},
+  files: {request: 'GET /api/files', schema: FilesResponseSchema},
+  scopedTree: {request: 'GET /api/scoped-tree', schema: ScopedTreeResponseSchema},
+  definitionEdits: {request: 'GET /api/definition-edits', schema: DefinitionEditsResponseSchema},
+  pulls: {request: 'GET /api/pulls', schema: PullsResponseSchema},
+  pullPair: {request: 'POST /api/pulls/pair', schema: PullPairResponseSchema},
   definitions: {request: 'GET /api/definitions', schema: DefinitionsResponseSchema},
   definitionSave: {request: 'POST /api/definition', schema: DefinitionSaveResponseSchema},
   changes: {request: 'GET /api/changes', schema: ChangesResponseSchema},
@@ -485,6 +539,8 @@ export type Pairs = Static<typeof PairsResponseSchema>
 export type ViewDescription = Static<typeof ViewDescriptionSchema>
 /** One side of a described view. */
 export type ViewSide = Static<typeof ViewSideSchema>
+/** An open pull request (`GET /api/pulls`). */
+export type PullRequest = Static<typeof PullRequestSchema>
 /** A choice as a list offers it (`GET /api/view?choices`). */
 export type ViewChoiceListing = Static<typeof ViewChoiceListingSchema>
 /** What using a listed definition requires (`GET /api/definitions`' `policies`). */

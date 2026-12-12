@@ -1,140 +1,145 @@
-// Unit tests of what a projection tab looks at (`choices/`): the automatic choice, a choice → its pair, its name and
-// detail, and a pair → the choice it is; loaded from source with Node's type stripping.
+// Unit tests of what a projection tab looks at (`choices/`): a choice → its pair, its name and detail, and a pair →
+// the choice it is, all looked up in the CLI's description (`GET /api/view`); loaded from source with Node's type
+// stripping. What the CLI decides is tested with it (`packages/cli/src/history/describe`).
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {isChoice, pairChoiceId, pairOf, sameChoice} from '../src/choices/model.ts'
-import {automaticChoice, effectiveChoice, identifyPair, isAhead, resolveChoice, unavailableReason} from '../src/choices/resolve.ts'
-import {branchDetail, choiceDetail, choiceIcon, choiceName, choiceText} from '../src/choices/names.ts'
+import {effectiveChoice, identifyPair, resolveChoice, unavailableReason} from '../src/choices/resolve.ts'
+import {choiceFact, choiceIcon, choiceName, choiceSize, choiceText} from '../src/choices/names.ts'
 import {visibleChoices} from '../src/choices/listing.ts'
-import {parsePullRequests} from '../src/pulls.ts'
 import {statusText} from '../src/projections/rows.ts'
+import {latestView} from '../src/folder-model/view.ts'
 
 const head = 'a'.repeat(40)
 const base = 'b'.repeat(40)
-/** A feature branch three commits ahead of main, with two uncommitted files, a v1.0 tag and a bookmark. */
+/** A listed choice, as `GET /api/view?choices=true` lists it. */
+const listed = (id, name, pair, extra = {}) => ({
+  id,
+  name,
+  detail: '',
+  icon: 'git-compare',
+  meaning: `${name}.`,
+  fact: '',
+  available: Boolean(pair),
+  reason: pair ? null : 'not here',
+  pair: pair ? {before: pair.before ?? null, after: pair.after} : null,
+  selected: false,
+  ...extra,
+})
+/**
+ * A feature branch three commits ahead of main, with two uncommitted files, a v1.0 tag and a bookmark, as the CLI
+ * describes it (`GET /api/view`): the extension resolves and names choices only from this.
+ */
 const feature = {
   head,
   branch: 'feature/auth',
   defaultBranch: 'main',
   mergeBase: base,
   dirty: true,
-  changes: 2,
-  ahead: 3,
-  suggestions: [
-    {before: base, after: 'working-tree', label: 'feature/auth since main', source: 'merge-base'},
-    {before: 'v1.0', after: 'HEAD', label: 'v1.0 → HEAD', source: 'tag'},
-    {before: 'HEAD~1', after: 'HEAD', label: 'HEAD~1 → HEAD', source: 'parent'},
-    {before: 'HEAD', after: 'working-tree', label: 'Your uncommitted changes', source: 'working-tree'},
-  ],
-  bookmarks: [{id: 'auth-landed', before: 'v1.0', after: base, label: 'Auth landed', source: 'bookmark'}],
+  suggestions: [],
+  bookmarks: [],
+  view: {
+    choice: {
+      id: 'branch',
+      name: 'Branch changes',
+      detail: 'main → your files · 3 commits + 2 uncommitted',
+      text: 'Branch changes · main → your files · 3 commits + 2 uncommitted',
+      icon: 'git-branch',
+      title: 'Branch changes',
+      meaning: 'What your branch changes.',
+      fact: '3 commits',
+      size: '3 commits + 2 uncommitted',
+      pairTitle: null,
+      automatic: true,
+    },
+    pair: {before: base, after: 'working-tree'},
+    choices: [
+      listed('now', 'Current state', {after: 'working-tree'}, {icon: 'eye', detail: 'your files as they are now'}),
+      listed('uncommitted', 'Uncommitted changes', {before: 'HEAD', after: 'working-tree'}, {fact: '2 files'}),
+      listed('branch', 'Branch changes', {before: base, after: 'working-tree'}, {fact: '3 commits'}),
+      listed('last-commit', 'Last commit', {before: 'HEAD~1', after: 'HEAD'}),
+      listed('release', 'Since v1.0', {before: 'v1.0', after: 'HEAD'}),
+      listed('bookmark:auth-landed', 'Bookmark: Auth landed', {before: 'v1.0', after: base}),
+    ],
+  },
 }
-/** On main, nothing ahead. */
-const main = {head, branch: 'main', defaultBranch: 'main', dirty: false, suggestions: [], bookmarks: []}
+/** On main, where Branch changes and Release don't apply. */
+const main = {
+  ...feature,
+  branch: 'main',
+  mergeBase: undefined,
+  view: {
+    ...feature.view,
+    choice: {...feature.view.choice, id: 'now', name: 'Current state', detail: 'your files as they are now', automatic: true},
+    pair: {before: null, after: 'working-tree'},
+    choices: [
+      listed('now', 'Current state', {after: 'working-tree'}),
+      listed('branch', 'Branch changes', undefined, {reason: "you're on main"}),
+      listed('release', 'Release', undefined, {reason: 'no earlier tag'}),
+    ],
+  },
+}
 
-test('the automatic choice: My branch when ahead, else Uncommitted with edits, else Now', () => {
-  assert.equal(isAhead(feature), true)
-  assert.deepEqual(automaticChoice(feature), {id: 'branch'})
-  // On a branch whose merge base is HEAD (nothing committed yet), with edits.
-  assert.deepEqual(automaticChoice({...feature, mergeBase: head, ahead: 0}), {id: 'uncommitted'})
-  assert.deepEqual(automaticChoice({...main, dirty: true, changes: 1}), {id: 'uncommitted'})
-  assert.deepEqual(automaticChoice(main), {id: 'now'})
-  // No commits yet: the working tree alone, even with files.
-  assert.deepEqual(automaticChoice({dirty: true, suggestions: [], bookmarks: []}), {id: 'now'})
-})
-
-test('a choice resolves to its pair', () => {
+test('a choice resolves to the pair the CLI resolved it to, or says why not', () => {
   assert.deepEqual(resolveChoice({id: 'now'}, feature), {after: 'working-tree'})
-  assert.deepEqual(resolveChoice({id: 'uncommitted'}, feature), {before: 'HEAD', after: 'working-tree'})
   assert.deepEqual(resolveChoice({id: 'branch'}, feature), {before: base, after: 'working-tree'})
-  assert.deepEqual(resolveChoice({id: 'last-commit'}, feature), {before: 'HEAD~1', after: 'HEAD'})
   assert.deepEqual(resolveChoice({id: 'release'}, feature), {before: 'v1.0', after: 'HEAD'})
   assert.deepEqual(resolveChoice({id: 'bookmark:auth-landed'}, feature), {before: 'v1.0', after: base})
   const pr = {id: 'pr:12', pair: {before: base, after: head}, title: '#12 Fix login'}
   assert.deepEqual(resolveChoice(pr, feature), pr.pair)
   assert.deepEqual(resolveChoice({id: 'custom', pair: {before: 'main', after: 'HEAD'}}, feature), {before: 'main', after: 'HEAD'})
-  // Choices that don't apply here.
   assert.equal(resolveChoice({id: 'branch'}, main), undefined)
   assert.equal(unavailableReason({id: 'branch'}, main), "you're on main")
-  assert.equal(resolveChoice({id: 'release'}, main), undefined)
   assert.equal(unavailableReason({id: 'release'}, main), 'no earlier tag')
   assert.equal(resolveChoice({id: 'bookmark:gone'}, feature), undefined)
-  assert.equal(unavailableReason({id: 'uncommitted'}, {dirty: true, suggestions: [], bookmarks: []}), 'no commits yet')
   assert.equal(unavailableReason({id: 'uncommitted'}, feature), undefined)
 })
 
-test('a remembered choice resolves again as refs move, else the automatic one stands in', () => {
+test('the folder shows the choice the CLI resolved: the remembered one, else its opening choice', () => {
   assert.deepEqual(effectiveChoice(undefined, feature), {
     choice: {id: 'branch'},
     pair: {before: base, after: 'working-tree'},
     automatic: true,
   })
-  assert.deepEqual(effectiveChoice({id: 'uncommitted'}, feature), {
-    choice: {id: 'uncommitted'},
-    pair: {before: 'HEAD', after: 'working-tree'},
+  const remembered = {...feature, view: {...feature.view, choice: {...feature.view.choice, automatic: false}}}
+  assert.deepEqual(effectiveChoice({id: 'branch'}, remembered), {
+    choice: {id: 'branch'},
+    pair: {before: base, after: 'working-tree'},
     automatic: false,
   })
-  // The merge base moved (a rebase): My branch follows it.
-  const moved = 'c'.repeat(40)
-  assert.deepEqual(effectiveChoice({id: 'branch'}, {...feature, mergeBase: moved}).pair, {before: moved, after: 'working-tree'})
-  // Back on main, My branch doesn't apply: the automatic choice, until the branch is checked out again.
+  // Back on main, Branch changes doesn't apply: the CLI fell back to the opening choice.
   assert.deepEqual(effectiveChoice({id: 'branch'}, main), {choice: {id: 'now'}, pair: {after: 'working-tree'}, automatic: true})
 })
 
-test('a pair is the choice that resolves to it, else a custom pair', () => {
+test('a pair is the listed choice that resolves to it, else a custom pair', () => {
   assert.deepEqual(identifyPair({after: 'working-tree'}, feature), {id: 'now'})
   assert.deepEqual(identifyPair({before: 'HEAD', after: 'working-tree'}, feature), {id: 'uncommitted'})
-  assert.deepEqual(identifyPair({before: base, after: 'working-tree'}, feature), {id: 'branch'})
-  assert.deepEqual(identifyPair({before: 'HEAD~1', after: 'HEAD'}, feature), {id: 'last-commit'})
-  assert.deepEqual(identifyPair({before: 'v1.0', after: 'HEAD'}, feature), {id: 'release'})
   assert.deepEqual(identifyPair({before: 'v1.0', after: base}, feature), {id: 'bookmark:auth-landed'})
   assert.deepEqual(identifyPair({before: 'main', after: 'HEAD'}, feature), {id: 'custom', pair: {before: 'main', after: 'HEAD'}})
   assert.equal(sameChoice({id: 'custom', pair: {before: 'a', after: 'b'}}, {id: 'custom', pair: {before: 'a', after: 'b'}}), true)
   assert.equal(sameChoice({id: 'custom', pair: {before: 'a', after: 'b'}}, {id: 'custom', pair: {before: 'b', after: 'a'}}), false)
-  assert.equal(sameChoice({id: 'branch'}, {id: 'uncommitted'}), false)
 })
 
-test('a choice is named for people, not by its refs', () => {
-  // Each says its span with real ref names, then its size.
+test('a choice is named as the CLI names it, never by the extension', () => {
   assert.equal(choiceText({id: 'branch'}, feature), 'Branch changes · main → your files · 3 commits + 2 uncommitted')
-  assert.equal(branchDetail({...feature, dirty: false}), '3 commits')
-  assert.equal(branchDetail({...feature, ahead: 1, dirty: false}), '1 commit')
-  assert.equal(branchDetail({...feature, ahead: 0}), '2 uncommitted')
-  assert.equal(choiceText({id: 'uncommitted'}, feature), 'Uncommitted changes · last commit → your files · 2 files')
-  assert.equal(choiceText({id: 'uncommitted'}, {...feature, changes: 1}), 'Uncommitted changes · last commit → your files · 1 file')
-  assert.equal(choiceText({id: 'now'}, main), 'Current state · your files as they are now')
-  assert.equal(choiceText({id: 'last-commit'}, feature), 'Last commit · previous commit → last commit')
+  assert.equal(choiceSize(feature), '3 commits + 2 uncommitted')
   assert.equal(choiceName({id: 'release'}, feature), 'Since v1.0')
-  assert.equal(choiceDetail({id: 'release'}, feature), 'v1.0 → HEAD')
-  assert.equal(choiceName({id: 'last-commit'}, feature), 'Last commit')
-  assert.equal(choiceName({id: 'bookmark:auth-landed'}, feature), 'Bookmark: Auth landed')
-  // A recent commit chosen in the Viewing view: named by its revisions (or its commit subject), resolved from its identity.
+  assert.equal(choiceIcon({id: 'now'}, feature), 'eye')
+  assert.equal(choiceFact({id: 'uncommitted'}, feature), '2 files')
+  // A pinned tab's choice, from the description the CLI gave for it.
+  const pinned = {
+    ...feature.view,
+    choice: {...feature.view.choice, id: 'pr:12', name: 'PR #12', detail: '#12 Fix login · main → fix-login'},
+  }
+  assert.equal(choiceText({id: 'pr:12', pair: {before: base, after: head}}, feature, pinned), 'PR #12 · #12 Fix login · main → fix-login')
+  // Before the CLI has named it: its title, else two revisions, and no detail.
   const a = 'a1b2c3d4'.padEnd(40, '0')
-  const b = 'e4f5a6b7'.padEnd(40, '0')
-  const pair = {id: pairChoiceId({before: a, after: b})}
-  assert.equal(pair.id, `pair:${a}..${b}`)
-  assert.equal(choiceName(pair, feature), 'a1b2c3d4 → e4f5a6b7')
-  assert.deepEqual(resolveChoice(pair, feature), {before: a, after: b})
+  const pair = {id: pairChoiceId({before: a, after: base})}
+  assert.equal(pair.id, `pair:${a}..${base}`)
+  assert.deepEqual(resolveChoice(pair, feature), {before: a, after: base})
   assert.equal(choiceName({...pair, title: 'Add auth package'}, feature), 'Add auth package')
-  assert.equal(choiceIcon(pair), 'git-commit')
+  assert.equal(choiceText({id: 'custom', pair: {before: 'x', after: 'y'}}, feature), 'Two revisions')
   assert.ok(isChoice(pair))
-  assert.equal(
-    choiceText({id: 'pr:12', pair: {before: base, after: head}, title: '#12 Fix login'}, feature),
-    'PR #12 · #12 Fix login · bbbbbbbb → aaaaaaaa',
-  )
-  // Two revisions (`custom`) by their sides' names, once git named them, else by short refs.
-  const custom = {id: 'custom', pair: {before: base, after: 'working-tree'}}
-  assert.equal(choiceText(custom, feature), 'Two revisions · bbbbbbbb → your files')
-  assert.equal(
-    choiceText(custom, feature, {
-      before: {ref: base, kind: 'branch', name: 'main'},
-      after: {ref: 'working-tree', kind: 'working-tree', name: 'Working tree'},
-    }),
-    'Two revisions · main → Working tree',
-  )
-  assert.deepEqual(
-    ['now', 'uncommitted', 'branch', 'pr:1', 'last-commit', 'release', 'bookmark:x', 'custom'].map(id => choiceIcon({id})),
-    ['eye', 'edit', 'git-branch', 'git-pull-request', 'git-commit', 'tag', 'bookmark', 'git-compare'],
-  )
 })
 
 test('remembered choices are checked before use', () => {
@@ -166,63 +171,46 @@ test('a row on Now says whether it was extracted, not how much changed', () => {
   )
 })
 
-test('pull requests from gh', () => {
-  const pulls = parsePullRequests(
-    JSON.stringify([
-      {
-        number: 12,
-        title: 'Fix login',
-        headRefName: 'feature/auth',
-        baseRefName: 'main',
-        headRefOid: head,
-        isDraft: false,
-        author: {login: 'mona'},
-      },
-      {number: 13, title: 'No head', baseRefName: 'main'},
-    ]),
-  )
-  assert.deepEqual(pulls, [
-    {number: 12, title: 'Fix login', headRefName: 'feature/auth', baseRefName: 'main', headRefOid: head, isDraft: false, author: 'mona'},
-  ])
-})
-
 test('the Viewing quick pick lists equivalent choices once, the selected one always', () => {
   const all = ['now', 'uncommitted', 'branch', 'last-commit', 'release']
+  const ids = (facts, selected) =>
+    visibleChoices(
+      all.map(id => ({id})),
+      facts,
+      selected,
+    ).map(choice => choice.id)
   // A branch ahead of main: Branch changes differs from Uncommitted changes, so both show.
-  assert.deepEqual(
-    visibleChoices(
-      all.map(id => ({id})),
-      feature,
-    ).map(choice => choice.id),
-    all,
-  )
+  assert.deepEqual(ids(feature), all)
   // On main, nothing ahead: Branch changes (no merge base) is Uncommitted changes, so it is left out.
-  const onMain = {...main, dirty: true, changes: 1, suggestions: [{before: 'HEAD~1', after: 'HEAD', source: 'parent', label: ''}]}
-  assert.deepEqual(
-    visibleChoices(
-      all.map(id => ({id})),
-      onMain,
-    ).map(choice => choice.id),
-    ['now', 'uncommitted', 'last-commit', 'release'],
-  )
-  // A branch with no commits ahead (its merge base is HEAD): the same.
-  const fresh = {...feature, mergeBase: head, ahead: 0}
-  assert.deepEqual(
-    visibleChoices(
-      all.map(id => ({id})),
-      fresh,
-    ).map(choice => choice.id),
-    ['now', 'uncommitted', 'last-commit', 'release'],
-  )
+  const choices = [
+    listed('now', 'Current state', {after: 'working-tree'}),
+    listed('uncommitted', 'Uncommitted changes', {before: 'HEAD', after: 'working-tree'}),
+    listed('branch', 'Branch changes', undefined, {reason: "you're on main"}),
+    listed('last-commit', 'Last commit', {before: 'HEAD~1', after: 'HEAD'}),
+    listed('release', 'Release', undefined),
+  ]
+  const onMain = {...main, view: {...main.view, choices}}
+  assert.deepEqual(ids(onMain), ['now', 'uncommitted', 'last-commit', 'release'])
+  // A branch with no commits ahead (its merge base is HEAD): the CLI resolves Branch changes to HEAD's commit, the same.
+  const fresh = {
+    ...onMain,
+    view: {
+      ...onMain.view,
+      choices: choices.map(item =>
+        item.id === 'branch' ? listed('branch', 'Branch changes', {before: head, after: 'working-tree'}) : item,
+      ),
+    },
+  }
+  assert.deepEqual(ids(fresh), ['now', 'uncommitted', 'last-commit', 'release'])
   // Selected, it stays, in place of its equivalent.
-  assert.deepEqual(
-    visibleChoices(
-      all.map(id => ({id})),
-      fresh,
-      {id: 'branch'},
-    ).map(choice => choice.id),
-    ['now', 'branch', 'last-commit', 'release'],
-  )
-  // The automatic choice is never a hidden one: Branch changes only when ahead.
-  assert.deepEqual(automaticChoice(fresh), {id: 'uncommitted'})
+  assert.deepEqual(ids(fresh, {id: 'branch'}), ['now', 'branch', 'last-commit', 'release'])
+})
+
+test("a refresh's answer for a choice the person has since replaced never undoes their pick", () => {
+  const old = {id: 'now'}
+  const picked = {id: 'branch'}
+  const answered = main.view
+  const held = feature.view
+  assert.equal(latestView({asked: old, remembered: picked, answered, held}), held)
+  assert.equal(latestView({asked: picked, remembered: picked, answered, held}), answered)
 })

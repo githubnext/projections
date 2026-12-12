@@ -4,7 +4,7 @@ import type {Choice} from '../../choices/model.js'
 import {unusualProvenance} from '../../configuration-model.js'
 import {provenanceBadge} from '../../environment-model.js'
 import type {FolderModel} from '../../folder-model.js'
-import {relativeAge, sideIcons, sideText, type SideLabel} from '../../labels.js'
+import {relativeAge, type SideLabel} from '../../labels.js'
 import {pairLabel, refLabel, type RevisionPair} from '../../projections/pairs.js'
 import {pairTag, type TabPairLabels, type TabSide} from '../../protocol.js'
 import {observation, type ResultStamp} from '../../staleness.js'
@@ -13,16 +13,7 @@ import type {TabStale} from './freshness.js'
 
 /** One side of the pair as the toolbar names it: described by the folder, else by its ref. */
 function tabSide(label: SideLabel | undefined, ref: string | undefined): TabSide | undefined {
-  if (label) {
-    const text = sideText(label)
-    return {
-      ref: ref ?? label.ref,
-      name: label.name,
-      detail: text.slice(label.name.length + 3),
-      icon: sideIcons[label.kind],
-      title: [text, ...(label.commit ? [label.commit] : [])].join('\n'),
-    }
-  }
+  if (label) return {ref: ref ?? label.ref, name: label.name, detail: label.detail, icon: label.icon, title: label.title}
   return ref ? {ref, name: refLabel(ref), detail: '', icon: 'git-commit', title: ref} : undefined
 }
 

@@ -110,6 +110,7 @@ pub fn unavailable(choice: &Choice, facts: &Facts) -> Option<String> {
         "uncommitted" | "last-commit" => "no commits yet".to_owned(),
         "branch" => match (&state.branch, &state.default_branch) {
             (Some(branch), Some(default)) if branch == default => format!("you're on {branch}"),
+            (None, Some(_)) if state.head.is_some() => "HEAD is detached".to_owned(),
             (_, Some(default)) => format!("no merge base with {default}"),
             _ => "no default branch".to_owned(),
         },

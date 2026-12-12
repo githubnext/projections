@@ -1,6 +1,5 @@
 import * as vscode from 'vscode'
-import {pairFact} from '../choices/tooltips.js'
-import type {RecentChange} from '../choices/recent.js'
+import {pairFact, type RecentChange} from '../choices/recent.js'
 import {addBookmark, removeBookmark} from '../develop-model.js'
 import type {FolderModel} from '../folder-model.js'
 import type {RevisionPair} from '../projections/pairs.js'
@@ -29,7 +28,7 @@ export async function bookmark(node: Node, host: ViewingHost, sidebar: Sidebar) 
   const {model} = node
   const {pair, title, changes} = bookmarked(node)
   if (!pair?.before) return
-  const [before, after] = await host.resolveCommits(model.folder.uri.fsPath, [pair.before, pair.after])
+  const [before, after] = await host.resolveCommits(model.folder, pair)
   const active = sidebar.active
   const projection =
     (active?.folder === model.folder && (!changes.length || changes.some(item => item.id === active.projection))

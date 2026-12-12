@@ -87,3 +87,8 @@ export function recentTooltip(change: RecentChange, thumbnail?: string): string 
     'Click to show it in every projection tab.',
   ].join('\n')
 }
+
+/** Two revisions as a short fact for a recent change's row: `a1b2c3d → e4f5a6b`, `main → working tree`. */
+export function pairFact(pair: {before?: string; after: string}): string {
+  return pair.before ? `${shortCommit(pair.before)} → ${shortCommit(pair.after)}` : shortCommit(pair.after)
+}

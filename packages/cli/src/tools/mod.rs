@@ -16,7 +16,10 @@ mod catalog;
 mod checks;
 mod onboarding;
 mod read;
+#[cfg(test)]
+mod replay;
 mod screenshot;
+mod surface;
 #[cfg(test)]
 mod tests;
 mod views;
@@ -24,8 +27,9 @@ mod views;
 pub use authoring::line_diff;
 pub use catalog::{catalog, validate};
 pub(crate) use read::part_text;
+pub(crate) use surface::capitalized;
 use views::projection_of;
-pub use views::{VIEW_DEFAULTED, ViewDefaults, with_view_defaults};
+pub use views::{Absent, VIEW_DEFAULTED, VIEWER_ABSENT, ViewDefaults, with_host_defaults, with_view_defaults};
 
 use std::time::Duration;
 

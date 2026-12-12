@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import {refreshPickLabel, statusItem, statusShown} from '../src/choices/status.ts'
 import {statusName, truncate} from '../src/choices/status-names.ts'
 import {runningIndicator} from '@githubnext/projections-host-vscode/running'
+import {featureView, listed} from './view-facts.mjs'
 
 const noop = () => undefined
 
@@ -19,12 +20,22 @@ const facts = {
   defaultBranch: 'main',
   mergeBase: base,
   dirty: true,
-  changes: 2,
-  ahead: 3,
   suggestions: [{before: 'v1.0', after: 'HEAD', label: 'v1.0 → HEAD', source: 'tag'}],
+  view: {
+    ...featureView,
+    choices: [
+      ...featureView.choices,
+      listed('bookmark:landed', 'Bookmark: Move the session store into the auth package', {before: 'v1.0', after: 'b'.repeat(40)}),
+    ],
+  },
   bookmarks: [{id: 'landed', before: 'v1.0', after: base, label: 'Move the session store into the auth package', source: 'bookmark'}],
 }
 const item = (choice, pair, extra = {}) => statusItem({defines: true, choice, facts, pair, ...extra})
+/** The folder on a pull request, as the CLI describes it. */
+const onPull = {
+  ...facts,
+  view: {...featureView, choice: {...featureView.choice, id: 'pr:123', name: 'PR #123'}, pair: {before: base, after: head}},
+}
 const label = (ref, kind, name, commit) => ({ref, kind, name, ...(commit ? {commit} : {})})
 
 test('each choice reads as its short name after the mark, with no hashes or counts', () => {
@@ -35,7 +46,7 @@ test('each choice reads as its short name after the mark, with no hashes or coun
   )
   assert.equal(item({id: 'branch'}, {before: base, after: 'working-tree'}, {files: 9}).text, '$(projections-mark) Branch changes')
   assert.equal(
-    item({id: 'pr:123', pair: {before: base, after: head}, title: '#123 Fix the login'}, {before: base, after: head}).text,
+    item({id: 'pr:123', pair: {before: base, after: head}, title: '#123 Fix the login'}, {before: base, after: head}, {facts: onPull}).text,
     '$(projections-mark) PR #123',
   )
   assert.equal(item({id: 'last-commit'}, {before: 'HEAD~1', after: 'HEAD'}).text, '$(projections-mark) Last commit')
@@ -79,7 +90,7 @@ test('the tooltip carries the exact revisions with their commits, the span and t
   assert.match(tooltip, /3 commits \+ 2 uncommitted · 9 files changed/u)
   assert.match(tooltip, /Click to choose what projections show\.$/u)
   assert.equal(accessibility, 'Projections: viewing Branch changes')
-  const pull = item({id: 'pr:123', title: '#123 Fix the login'}, {before: base, after: head})
+  const pull = item({id: 'pr:123', title: '#123 Fix the login'}, {before: base, after: head}, {facts: onPull})
   assert.match(pull.tooltip, /^\*\*PR \\#123\*\*\n\nFix the login\n\n\x60bbbbbbb\x60 → \x60aaaaaaa\x60/u)
   assert.match(item({id: 'now'}, {after: 'working-tree'}).tooltip, /your files, as they are now/u)
   assert.match(

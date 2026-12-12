@@ -33,23 +33,7 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
     let temporary = tempfile::Builder::new().prefix("projections-pr-").tempdir_in(&parent)?;
     let mut acquisition = Runner::new(parent.clone(), false);
     acquisition.cancel = cancel;
-    let mut environment = acquisition.environment(&[])?;
-    for name in [
-        "HOME",
-        "GH_CONFIG_DIR",
-        "GH_TOKEN",
-        "GITHUB_TOKEN",
-        "GH_ENTERPRISE_TOKEN",
-        "GITHUB_ENTERPRISE_TOKEN",
-        "HTTPS_PROXY",
-        "HTTP_PROXY",
-        "NO_PROXY",
-    ] {
-        if let Ok(value) = std::env::var(name) {
-            environment.insert(name.into(), value);
-        }
-    }
-    Runner::add_git_installation(&mut environment);
+    let mut environment = github_environment(&acquisition, &[])?;
     for (key, value) in [
         ("GIT_CONFIG_NOSYSTEM", "1"),
         ("GIT_CONFIG_GLOBAL", "/dev/null"),
@@ -200,7 +184,39 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
     result
 }
 
-fn invoke(runner: &Runner, argv: &[&str], root: &Path, environment: &BTreeMap<String, String>, input: Option<&str>) -> Result<String> {
+/// The variables the GitHub CLI and Git need to reach GitHub as the person: their home, `gh`'s configuration and
+/// tokens, and proxies.
+const GITHUB_VARIABLES: [&str; 9] = [
+    "HOME",
+    "GH_CONFIG_DIR",
+    "GH_TOKEN",
+    "GITHUB_TOKEN",
+    "GH_ENTERPRISE_TOKEN",
+    "GITHUB_ENTERPRISE_TOKEN",
+    "HTTPS_PROXY",
+    "HTTP_PROXY",
+    "NO_PROXY",
+];
+
+/// The runner's environment with [`GITHUB_VARIABLES`], `extra` variables passed through, and Git's installation.
+pub(crate) fn github_environment(runner: &Runner, extra: &[&str]) -> Result<BTreeMap<String, String>> {
+    let mut environment = runner.environment(&[])?;
+    for name in GITHUB_VARIABLES.iter().chain(extra) {
+        if let Ok(value) = std::env::var(name) {
+            environment.insert((*name).into(), value);
+        }
+    }
+    Runner::add_git_installation(&mut environment);
+    Ok(environment)
+}
+
+pub(crate) fn invoke(
+    runner: &Runner,
+    argv: &[&str],
+    root: &Path,
+    environment: &BTreeMap<String, String>,
+    input: Option<&str>,
+) -> Result<String> {
     let output = runner
         .run_argv(
             &argv.iter().map(|part| (*part).to_owned()).collect::<Vec<_>>(),

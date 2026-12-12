@@ -18,7 +18,7 @@ export function pairCommands(services: Services, viewingView: ViewingView): vsco
       if (!folder || typeof pair?.after !== 'string') return
       const model = sidebar.model(folder)
       await model.load()
-      model.setPair({...(pair.before ? {before: pair.before} : {}), after: pair.after})
+      await model.setPair({...(pair.before ? {before: pair.before} : {}), after: pair.after})
     }),
     // A choice by its identity (`now`, `uncommitted`, `branch`, `last-commit`, `release`, `bookmark:<id>`), or a choice
     // with its revisions (`custom`, `pr:<n>`, `pair:<before>..<after>`), for keybindings, other extensions and tests. A
@@ -33,7 +33,7 @@ export function pairCommands(services: Services, viewingView: ViewingView): vsco
       await model.load()
       const reason = unavailableReason(choice, model.facts())
       if (reason) throw new Error(`Projections: ${model.describe(choice, undefined).name} isn't available: ${reason}`)
-      model.choose(choice)
+      await model.choose(choice)
     }),
     vscode.commands.registerCommand('projections.swapPair', async (argument?: unknown) => {
       // From a projection tab's title bar, the tab swaps (its own pair when pinned).
@@ -45,7 +45,7 @@ export function pairCommands(services: Services, viewingView: ViewingView): vsco
       if (!folder) return
       const model = sidebar.model(folder)
       await model.load()
-      if (model.pair?.before) model.setPair(swapped(model.pair))
+      if (model.pair?.before) await model.setPair(swapped(model.pair))
     }),
     // The Viewing quick pick (the status bar item's click, and a projection tab's `…` menu): the Viewing view's rows,
     // from the same item model; picking one does what its click does, Show in Side Bar reveals the view.
@@ -89,7 +89,7 @@ export function pairCommands(services: Services, viewingView: ViewingView): vsco
       const before = await chooseRevision(services, folder, 'Before', 'The revision to compare from')
       if (!before) return
       const after = await chooseRevision(services, folder, 'After', `Compare ${refLabel(before)} with`)
-      if (after) model.setPair({before, after})
+      if (after) await model.setPair({before, after})
     }),
     vscode.commands.registerCommand('projections.compareAll', async (argument?: unknown) => {
       const folder = await folderFrom(argument)

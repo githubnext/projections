@@ -49,10 +49,13 @@ module.exports = async function recentChanges({folder, api, choiceName, short}) 
   assert.ok(api.viewing().rows.some(row => row.kind === 'group' && row.label === 'Bookmarks'))
   assert.ok(JSON.parse(await fs.readFile(bookmarksPath, 'utf8')).bookmarks.some(item => item.projectionId === 'packages'))
   await api.viewingActivate(bookmark.id)
+  // The commit before it reads the same in the status bar: the bookmark is shown once its tooltip names it, as the
+  // CLI describes it.
   await until('the status bar on the bookmark', async () =>
-    (await choiceName()) === short(bookmark.label.replace(/^Bookmark: /u, '')) ? true : undefined,
+    (await choiceName()) === short(bookmark.label.replace(/^Bookmark: /u, '')) && /^\*\*Bookmark: /u.test(api.statusBar().tooltip)
+      ? true
+      : undefined,
   )
-  assert.match(api.statusBar().tooltip, /^\*\*Bookmark: /u)
   await api.viewingActivate(bookmark.id, 'remove')
   await until('the bookmark removed', async () => (api.viewing().rows.some(row => row.id.startsWith('bookmark:')) ? undefined : true))
   await fs.rm(bookmarksPath, {force: true})

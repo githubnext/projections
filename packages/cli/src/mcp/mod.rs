@@ -27,6 +27,11 @@ const VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 /// What an MCP session answers from: the tools and what `initialize` says.
 trait ToolHost: Send + Sync + 'static {
     fn instructions(&self) -> String;
+    /// The repository the tools answer for, which `initialize` names (`_meta.repository`) so a host asks the CLI
+    /// rather than Git where it is.
+    fn repository(&self) -> Option<String> {
+        None
+    }
     fn tools(&self) -> Value;
     fn call(&self, name: String, arguments: Value) -> impl Future<Output = Result<Value, String>> + Send;
 }
@@ -38,6 +43,10 @@ struct Agent {
 }
 
 impl ToolHost for Agent {
+    fn repository(&self) -> Option<String> {
+        Some(self.service.repository().display().to_string())
+    }
+
     fn instructions(&self) -> String {
         format!(
             "Projections shows the systems in this repository ({}) without lines of code: services, schemas, dependencies, public APIs, workflows, and how a change reshapes them. \
@@ -75,12 +84,16 @@ fn initialize(host: &impl ToolHost, params: &Value) -> Value {
         .into_iter()
         .find(|version| *version == requested)
         .unwrap_or(PROTOCOL_VERSION);
-    json!({
+    let mut result = json!({
         "protocolVersion": version,
         "capabilities": {"tools": {"listChanged": false}},
         "serverInfo": {"name": "projections", "title": "Projections", "version": crate::VERSION},
         "instructions": host.instructions(),
-    })
+    });
+    if let Some(repository) = host.repository() {
+        result["_meta"] = json!({"repository": repository});
+    }
+    result
 }
 
 /// Answers frames until the input ends or `stop` resolves. Tool calls run

@@ -1,6 +1,7 @@
 //! What each choice is called: its name, detail, icon, meaning and short
 //! fact. Every surface names a choice from here.
 
+use super::branch::{branch_ahead, branch_before, branch_detail};
 use super::{
     Facts,
     choices::{Choice, Pair, bookmark, pair_of, suggestion},
@@ -12,7 +13,7 @@ use crate::history::WORKING_TREE;
 const FACT_COMMIT: usize = 7;
 
 /// A ref in a choice's detail when Git hasn't named its side.
-fn short_ref(reference: &str) -> String {
+pub(super) fn short_ref(reference: &str) -> String {
     if reference == WORKING_TREE {
         return "working tree".to_owned();
     }
@@ -67,10 +68,10 @@ fn pair_names(pair: &Pair, names: Names) -> String {
 }
 
 /// The files a working-tree side reads as, for people.
-const YOUR_FILES: &str = "your files";
+pub(super) const YOUR_FILES: &str = "your files";
 
 /// How many files are uncommitted.
-fn changes(facts: &Facts) -> u64 {
+pub(super) fn changes(facts: &Facts) -> u64 {
     facts.state.changed + facts.state.untracked
 }
 
@@ -112,30 +113,16 @@ fn single(choice: &Choice) -> bool {
     choice.pair.as_ref().is_some_and(|pair| pair.before.is_none())
 }
 
-/// How many commits `HEAD` is ahead of Branch changes' Before: the merge base's count, or a held pair's own.
-fn branch_ahead(facts: &Facts, pair: Option<&Pair>) -> Option<u64> {
-    match pair.and_then(|pair| pair.before.as_deref()) {
-        Some(before) if Some(before) != facts.state.merge_base.as_deref() => super::count(facts.runner, &facts.root, before, "HEAD"),
-        _ => facts.ahead,
-    }
-}
-
-/// What `HEAD` adds on a branch: `3 commits + 1 uncommitted`, `1 commit`, `2 uncommitted`, or `no changes`.
-fn branch_detail(facts: &Facts, ahead: Option<u64>) -> String {
-    let mut parts: Vec<String> = Vec::new();
-    if let Some(ahead) = ahead.filter(|ahead| *ahead > 0) {
-        parts.push(counted(i64::try_from(ahead).unwrap_or(i64::MAX), "commit"));
-    }
-    if facts.state.dirty {
-        parts.push(match changes(facts) {
-            0 => "uncommitted".to_owned(),
-            count => format!("{count} uncommitted"),
-        });
-    }
-    if parts.is_empty() {
-        "no changes".to_owned()
-    } else {
-        parts.join(" + ")
+/// What a choice adds up to, for a summary of it: what `HEAD` adds on a branch (Branch changes), or how many files are
+/// uncommitted (Uncommitted changes, when any are); none for the others.
+pub fn size(choice: &Choice, facts: &Facts, pair: Option<&Pair>) -> Option<String> {
+    match choice.id.as_str() {
+        "branch" => Some(branch_detail(facts, branch_ahead(facts, pair))),
+        "uncommitted" => match changes(facts) {
+            0 => None,
+            count => Some(format!("{} uncommitted", counted(i64::try_from(count).unwrap_or(i64::MAX), "file"))),
+        },
+        _ => None,
     }
 }
 
@@ -148,23 +135,6 @@ fn with_your_files(names: &str) -> String {
         Some(rest) => format!("{rest}→ {YOUR_FILES}"),
         None => names.to_owned(),
     }
-}
-
-/// Where Branch changes starts: the default branch while Before is still its tip, else the merge base by its short
-/// commit, so the detail doesn't read as a comparison with the default branch as it is today; a held pair's Before
-/// that is neither, as its side is named.
-fn branch_before(facts: &Facts, pair: Option<&Pair>, names: Names) -> String {
-    let default = facts.state.default_branch.as_deref().unwrap_or("the default branch");
-    let Some(before) = pair.and_then(|pair| pair.before.as_deref()) else {
-        return default.to_owned();
-    };
-    if facts.base_commit.as_deref().is_none_or(|tip| tip == before) {
-        return default.to_owned();
-    }
-    if Some(before) == facts.state.merge_base.as_deref() {
-        return format!("merge base with {default} ({})", short_ref(before));
-    }
-    names.and_then(|(named, _)| named).map_or_else(|| short_ref(before), str::to_owned)
 }
 
 /// What a choice adds to its name: its span with real ref names, then its size. `your files as they are now`,

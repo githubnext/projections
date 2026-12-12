@@ -21,8 +21,7 @@ import {ProjectionTab} from './panels/projection-tab.js'
 import {chooseFolder, folderFrom, pickPullRequest, QuickPicks} from './pickers.js'
 import {ProjectionSources} from './projection-sources.js'
 import {relativePath} from './protocol.js'
-import {branchPullRequest} from './pulls.js'
-import {resolveCommits} from './refs.js'
+import {pullRequests, resolveCommits} from './cli-facts.js'
 import {RendererBuilds} from './renderer-builds.js'
 import {registerRulesLanguage} from './rules-language.js'
 import type {Services} from './services.js'
@@ -149,15 +148,22 @@ export function activate(context: vscode.ExtensionContext) {
     services.rendererBuilds.onDidChange(() => tabsChanged.fire()),
     (viewingView = new ViewingView(sidebar, {
       request: (folder, request) => services.withBackend(folder, runner => runner.request(request)),
-      resolveCommits,
-      pullRequest: (folder, branch) => branchPullRequest(folder.uri.fsPath, branch),
+      resolveCommits: (folder, pair) => services.withBackend(folder, runner => resolveCommits(runner, pair)),
+      // The CLI lists the open pull requests (asking the GitHub CLI) and names the current branch's.
+      pullRequest: folder =>
+        services
+          .withBackend(folder, runner => pullRequests(runner))
+          .then(
+            listed => listed.branch ?? undefined,
+            () => undefined,
+          ),
     })),
     // Pull request… in the Viewing view: its sub-pick, then the repository's choice.
     vscode.commands.registerCommand('projections.choosePullRequest', async (argument?: unknown) => {
       const folder = await folderFrom(argument)
       if (!folder) return
       const choice = await pickPullRequest(sidebar, folder)
-      if (choice) sidebar.model(folder).choose(choice)
+      if (choice) await sidebar.model(folder).choose(choice)
     }),
     (definitionView = new DefinitionView(
       {

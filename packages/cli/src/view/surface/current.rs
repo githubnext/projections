@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use super::{definition, page, viewer_words};
 use crate::renderer_builds::{BuildState, Phase};
-use crate::tools::Outcome;
+use crate::tools::{Outcome, capitalized};
 use crate::view::{NamedView, Shared, control_state};
 
 /// Answers `current_view` for a viewer this process runs; with `why`, says why no page counts as open when none does.
@@ -182,14 +182,6 @@ fn others_line(control: &Value) -> Option<String> {
         })
         .collect();
     (!others.is_empty()).then(|| format!("Other viewers (current_view with viewer reads one): {}.", others.join("; ")))
-}
-
-fn capitalized(words: &str) -> String {
-    let mut characters = words.chars();
-    characters
-        .next()
-        .map(|first| first.to_uppercase().chain(characters).collect())
-        .unwrap_or_default()
 }
 
 /// Where the viewer shows what, and how many pages are open.

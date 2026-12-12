@@ -7,6 +7,7 @@
 //! between them on purpose is an input: the choice a host opens on
 //! ([`Opening`]) and how much its label says ([`Verbosity`]).
 
+mod branch;
 pub mod choices;
 pub mod names;
 pub mod sides;
@@ -265,6 +266,7 @@ pub fn describe_with(request: &Request, facts: &Facts) -> Value {
             "title": title,
             "meaning": names::meaning(&choice, facts),
             "fact": names::fact(&choice, facts, Some(&pair)),
+            "size": names::size(&choice, facts, Some(&pair)),
             "pairTitle": choice.title,
             "automatic": automatic,
         },
@@ -275,6 +277,14 @@ pub fn describe_with(request: &Request, facts: &Facts) -> Value {
             "ref": base,
             "commit": facts.base_commit,
             "mergeBase": facts.state.merge_base,
+            "headMergeBase": base.and_then(|base| {
+                facts
+                    .runner
+                    .git_text(&facts.root, &["merge-base", "--end-of-options", "HEAD", base])
+                    .ok()
+                    .map(|commit| commit.trim().to_owned())
+            }),
+            "ahead": facts.ahead,
         },
         "head": {"commit": facts.state.head, "branch": facts.state.branch, "dirty": facts.state.dirty},
         "uncommitted": {"changed": facts.state.changed, "untracked": facts.state.untracked},
@@ -333,12 +343,12 @@ pub fn describe_document(before: Option<&str>, after: &str) -> Value {
         "choice": {
             "id": "document", "name": name, "detail": detail, "text": text, "icon": "file",
             "title": text, "meaning": "A saved document: nothing is extracted or compared here.", "fact": "",
-            "pairTitle": null, "automatic": false,
+            "size": null, "pairTitle": null, "automatic": false,
         },
         "pair": {"before": before.as_ref().map(|side| side.reference.clone()), "after": after.reference},
         "before": before.as_ref().map(sides::Side::json),
         "after": after.json(),
-        "base": {"ref": null, "commit": null, "mergeBase": null},
+        "base": {"ref": null, "commit": null, "mergeBase": null, "headMergeBase": null, "ahead": null},
         "head": {"commit": null, "branch": null, "dirty": false},
         "uncommitted": {"changed": 0, "untracked": 0},
         "commits": null,

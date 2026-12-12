@@ -159,11 +159,12 @@ pub(super) fn defaults_json(defaults: &ViewDefaults) -> Value {
         "scenario": defaults.scenario,
         "parts": defaults.parts, "mode": defaults.mode, "progress": defaults.progress, "theme": defaults.theme,
         "width": defaults.width, "height": defaults.height, "definitionRevision": defaults.definition_revision,
-        "document": defaults.document, "documentBundle": defaults.document_bundle,
+        "document": defaults.document, "documentBundle": defaults.document_bundle, "surface": defaults.surface,
     })
 }
 
-fn parse_defaults(value: &Value) -> Option<ViewDefaults> {
+/// The defaults a host sends as `control/defaults` carries them (VS Code's `tools/defaults`).
+pub fn parse_defaults(value: &Value) -> Option<ViewDefaults> {
     Some(ViewDefaults {
         projection: value["projection"].as_str()?.to_owned(),
         title: value["title"].as_str().unwrap_or_default().to_owned(),
@@ -181,6 +182,7 @@ fn parse_defaults(value: &Value) -> Option<ViewDefaults> {
         definition_revision: value["definitionRevision"].as_str().map(str::to_owned),
         document: value["document"].as_str().map(str::to_owned),
         document_bundle: value["documentBundle"].as_str().map(str::to_owned),
+        surface: value["surface"].as_str().map(str::to_owned),
     })
 }
 
@@ -234,6 +236,7 @@ pub(super) async fn defaults(shared: &Shared, view: &NamedView) -> Option<ViewDe
             .as_ref()
             .and_then(|opened| opened.bundle.as_ref())
             .map(|bundle| bundle.display().to_string()),
+        surface: None,
         projection,
     })
 }

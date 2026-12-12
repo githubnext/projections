@@ -69,12 +69,18 @@ pub struct Struct {
     pub line: usize,
 }
 
+/// The registration call that keeps the application's list of xorm models (a `db.RegisterModel` wrapper), as against
+/// the calls that create or alter tables (`Sync`, `Sync2`).
+const REGISTRY: &str = "RegisterModel";
+
 /// A model a call registers: its type, by its package qualifier when it names one (`repo_model.Repository`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Registration {
     pub qualifier: Option<String>,
     pub name: String,
     pub orm: Orm,
+    /// Whether the call is `RegisterModel`, which lists the application's models, rather than one that syncs tables.
+    pub registry: bool,
     pub line: usize,
 }
 
@@ -90,11 +96,30 @@ pub struct File {
     /// `TableName()` methods returning a string literal, by receiver type: the table and the method's line.
     pub table_names: BTreeMap<String, (String, usize)>,
     pub registrations: Vec<Registration>,
+    /// The lines of `RegisterModel` calls whose arguments name no model as `new(T)`, `&T{}` or `T{}` (a slice or a
+    /// variable): the code still keeps its list of models.
+    pub unnamed_registries: Vec<usize>,
     /// The xorm name mappers it configures (`GonicMapper`, `SnakeMapper`, `SameMapper`), in order, with what each
     /// call names.
     pub mappers: Vec<(MapperTarget, String)>,
     /// Whether it configures GORM's naming with `SingularTable: true`.
     pub singular_tables: bool,
+}
+
+/// Which registrations declare models. Code that keeps a list of its xorm models (`RegisterModel`) names them there,
+/// and syncs that list; an xorm `Sync` or `Sync2` call naming a type directly is then a schema change (a migration
+/// syncing its snapshot of a table), not a model. Without such a list, every registration declares one; GORM's
+/// `AutoMigrate`, which no such list covers, always does.
+pub fn declares(files: &[File]) -> impl Fn(&Registration) -> bool + use<> {
+    let listed = files.iter().any(File::lists_models);
+    move |registration| registration.registry || registration.orm == Orm::Gorm || !listed
+}
+
+impl File {
+    /// Whether it calls `RegisterModel`, keeping a list of its models, whether or not the call names them.
+    pub fn lists_models(&self) -> bool {
+        !self.unnamed_registries.is_empty() || self.registrations.iter().any(|registration| registration.registry)
+    }
 }
 
 pub fn read(path: &str, source: &str) -> File {
@@ -111,15 +136,21 @@ pub fn read(path: &str, source: &str) -> File {
         match token.ident() {
             Some("import") => at = imports(&tokens, at + 1, &mut file.imports),
             Some("type") => at = types(&tokens, at + 1, &mut file.structs),
+            // An interface type's methods are declared, not called.
+            Some("interface") if tokens.get(at + 1).is_some_and(|next| next.is('{')) => at = closing(&tokens, at + 1),
             Some("func") => {
                 if let Some((receiver, table, line)) = table_name(&tokens, at + 1) {
                     file.table_names.insert(receiver, (table, line));
                 }
-                at += 1;
+                at = declared_name(&tokens, at + 1);
             }
             Some(name) if is_call(&tokens, at) => {
                 if let Some((_, orm)) = REGISTRATIONS.iter().find(|(call, _)| *call == name) {
-                    file.registrations.extend(registered(&tokens, at + 2, *orm));
+                    let models = registered(&tokens, at + 2, *orm, name == REGISTRY);
+                    if name == REGISTRY && models.is_empty() {
+                        file.unnamed_registries.push(token.line);
+                    }
+                    file.registrations.extend(models);
                 } else if let Some((_, target)) = MAPPER_CALLS.iter().find(|(call, _)| *call == name) {
                     file.mappers
                         .extend(mapper(&tokens, at + 2).into_iter().map(|mapper| (*target, mapper)));
@@ -134,6 +165,20 @@ pub fn read(path: &str, source: &str) -> File {
         }
     }
     file
+}
+
+/// The index after a function declaration's name, from the token after `func` at `at` (past a method's receiver), so
+/// the name declared (a `RegisterModel` wrapper's own) isn't read as a call; `at` itself for a function literal.
+fn declared_name(tokens: &[Token], at: usize) -> usize {
+    let name = if tokens.get(at).is_some_and(|token| token.is('(')) {
+        closing(tokens, at)
+    } else {
+        at
+    };
+    match tokens.get(name) {
+        Some(token) if token.ident().is_some() && is_call(tokens, name) => name + 1,
+        _ => at,
+    }
 }
 
 /// Whether the identifier at `at` is called: an opening parenthesis follows it.
@@ -221,7 +266,7 @@ fn table_name(tokens: &[Token], at: usize) -> Option<(String, String, usize)> {
 
 /// The models a registration call's arguments (from `at`, after its `(`) name: `new(T)`, `&T{…}` or `T{…}`, each
 /// optionally `pkg.T`. A composite literal's body is skipped, so the literals nested in it aren't models.
-fn registered(tokens: &[Token], at: usize, orm: Orm) -> Vec<Registration> {
+fn registered(tokens: &[Token], at: usize, orm: Orm, registry: bool) -> Vec<Registration> {
     let end = closing(tokens, at - 1).saturating_sub(1);
     let mut found = Vec::new();
     let mut index = at;
@@ -243,6 +288,7 @@ fn registered(tokens: &[Token], at: usize, orm: Orm) -> Vec<Registration> {
                     qualifier,
                     name,
                     orm,
+                    registry,
                     line: token.line,
                 });
                 index = if literal { closing(tokens, after) } else { after };
@@ -283,6 +329,19 @@ fn mapper(tokens: &[Token], at: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn declarations_of_register_model_are_not_calls() {
+        let file = read(
+            "main.go",
+            "package main\n\nvar registry interface {\n\tRegisterModel(beans ...any)\n}\n\nfunc RegisterModel(beans ...any) {}\n\nfunc (r *Registry) RegisterModel(beans ...any) {}\n\nfunc init() { x.Sync(new(User)) }\n",
+        );
+        assert!(!file.lists_models());
+        assert_eq!(file.registrations.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), ["User"]);
+        let called = read("main.go", "package main\n\nfunc init() { RegisterModel(models...) }\n");
+        assert!(called.lists_models());
+        assert_eq!(called.unnamed_registries, [3]);
+    }
 
     #[test]
     fn bare_literals_register_and_nested_ones_do_not() {

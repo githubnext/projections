@@ -119,12 +119,12 @@ function characterBox(range: Range, node: Text, offset: number): DOMRect | undef
 const replacementSide = '.pk-replacement > :not(.pk-replacement-now), .pk-replacement-now > :not(.pk-change-arrow)'
 const listItem = `.pk-value-item, .pk-chip, .pk-change-pill, ${replacementSide}`
 /**
- * List items read as one value each: a `ValueList` item, one side of a change holding no list items (a pill, or a side of
- * a `Replacement` in text), and a chip's label
+ * List items read as one value each: a `ValueList` item (one holding a `Replacement` is read side by side instead), one
+ * side of a change holding no list items (a pill, or a side of a `Replacement` in text), and a chip's label
  * that is data text (`BreakableText`). A chip's label that is structured (a stacked `ValueChange`) isn't, nor a side
  * of a change holding a list (`alpha`, `beta` stacked): what it holds is read instead, item by item.
  */
-const valueItem = `.pk-value-item, .pk-change-pill:not(:has(.pk-value-item, .pk-chip)), .pk-chip-label:has(> .pk-breakable), :is(${replacementSide}):not(.pk-change-pill, :has(.pk-value-item, .pk-chip))`
+const valueItem = `.pk-value-item:not(:has(.pk-replacement)), .pk-change-pill:not(:has(.pk-value-item, .pk-chip)), .pk-chip-label:has(> .pk-breakable), :is(${replacementSide}):not(.pk-change-pill, :has(.pk-value-item, .pk-chip))`
 /** HTML text whose lines break only between words: identifiers, and list items read as one value (`valueItem`). */
 const wrapped = `[${identifierAttribute}], ${valueItem}`
 

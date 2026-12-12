@@ -22,9 +22,9 @@ const paths = changeArrowPaths(0, centre)
  * in a flex row beside the value it points at (a pill, or a mark in text), as `Replacement` does: it stretches to that
  * value's box and centres its shaft on it, on a whole pixel. Pointing `down` (↳), its stem rises from that centre to
  * the top of the box, then turns across through a rounded corner (`--pk-change-arrow-corner`, half the pill's radius)
- * into the same shaft and head. Set the row's `--pk-change-arrow-indent` (the pill's radius, `radius-sm`, by default)
- * to where the stem should stand under the value above: a `Replacement` stands it where the old pill's bottom edge
- * turns straight. The arrow is decoration, hidden from assistive technology: say the change in the values' words
+ * into the same shaft and head, its box widened by `--pk-change-arrow-indent` (the pill's radius, `radius-sm`, by
+ * default) and the stem standing at that: start the row where the value above starts, and the stem stands where that
+ * value's bottom edge turns straight, as a `Replacement` stands it. The arrow is decoration, hidden from assistive technology: say the change in the values' words
  * ("was …, now …").
  */
 export function ChangeArrow({layout = 'auto', className}: {layout?: ChangeArrowLayout; className?: string}) {

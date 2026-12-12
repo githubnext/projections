@@ -99,6 +99,19 @@
   border-left: var(--projections-border-width) solid currentColor;
   border-bottom-left-radius: var(--pk-change-arrow-corner);
 }
+/*
+ * Pointing down, the arrow's box takes the indent too (`--pk-change-arrow-indent`), its stem and glyph standing at its
+ * end: so the value it points at is set in under the one above by the box's width, not by a margin of its own.
+ */
+.pk
+  :is(.pk-change-arrow[data-layout='down'], .pk-replacement[data-pk-wrapped] > .pk-replacement-now > .pk-change-arrow[data-layout='auto']) {
+  width: calc(var(--projections-space-3) + var(--pk-change-arrow-indent));
+}
+.pk
+  :is(.pk-change-arrow[data-layout='down'], .pk-replacement[data-pk-wrapped] > .pk-replacement-now > .pk-change-arrow[data-layout='auto'])
+  > :is(.pk-change-arrow-stem, .pk-change-arrow-glyph) {
+  left: var(--pk-change-arrow-indent);
+}
 .pk
   :is(.pk-change-arrow[data-layout='down'], .pk-replacement[data-pk-wrapped] > .pk-replacement-now > .pk-change-arrow[data-layout='auto'])
   > .pk-change-arrow-stem {
@@ -114,7 +127,7 @@
  * A replacement (`Replacement`; `ValueChange` with both values on a line): the old value, then the arrow and the new
  * value held together (`pk-replacement-now`), so the arrow never ends a line with nothing after it. Where the new value
  * doesn't fit beside the old one (measured on the page, `data-pk-wrapped`), it takes a line of its own, the arrow's
- * stem standing at `--pk-change-arrow-indent`. One gap, `space-1`, between the values and the arrow and between the
+ * stem standing at `--pk-change-arrow-indent` inside the arrow's box. One gap, `space-1`, between the values and the arrow and between the
  * lines, so the room after the arrowhead and above its stem is the same.
  */
 .pk .pk-replacement-now {
@@ -127,10 +140,6 @@
 }
 .pk .pk-value-change.pk-pixel-centred > .pk-replacement-now {
   align-items: center;
-}
-.pk .pk-replacement[data-pk-wrapped] > .pk-replacement-now {
-  margin-inline-start: var(--pk-change-arrow-indent);
-  max-width: calc(100% - var(--pk-change-arrow-indent));
 }
 /* A replacement in text: its marks a line of words, with no pill's corner to stand the arrow's stem under. */
 .pk .pk-replacement[data-replacement='text'] {

@@ -45,14 +45,18 @@ export function domainTypeChecks(db: T.DatabaseExtraction, metrics: T.MetricsExt
       const _columns: string[] | undefined = relationship.data.columns
     }
   }
-  const _value: number = metrics.entities[0]!.data.value
+  for (const entity of metrics.entities) {
+    const _value: number = entity.data.value
+  }
   for (const entity of api.entities) {
     if (T.isKind(entity, 'method')) {
       const _signature: string = entity.data.signature
     }
   }
   if (any.schema === 'metrics/v0') {
-    const _metric = any.entities[0]!.data.value satisfies number
+    for (const entity of any.entities) {
+      const _metric = entity.data.value satisfies number
+    }
   }
   const _general: T.Extraction = db
 }

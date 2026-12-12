@@ -22,7 +22,8 @@ const key = (home: Home) => `${home.document}/v${home.version ?? 0}#${home.name 
 export function define<T extends TSchema>(document: string, name: string | undefined, schema: T, version = 0): T {
   const home: Home = {document, ...(version ? {version} : {}), ...(name === undefined ? {} : {name})}
   if (registry.has(key(home))) throw new Error(`${key(home)} is defined twice`)
-  if (homeOf(schema)) throw new Error(`${key(home)} is already defined as ${key(homeOf(schema)!)}`)
+  const existing = homeOf(schema)
+  if (existing) throw new Error(`${key(home)} is already defined as ${key(existing)}`)
   registry.set(key(home), schema)
   Object.defineProperty(schema, marker, {value: home, enumerable: false})
   return schema
@@ -41,16 +42,21 @@ export function definitionAt(home: Home): TSchema | undefined {
 /** Every named definition in `document` at major `version` (default 0), in definition order. */
 export function definitionsOf(document: string, version = 0): [string, TSchema][] {
   return [...registry].flatMap(([, schema]) => {
-    const home = homeOf(schema)!
-    return home.document === document && (home.version ?? 0) === version && home.name !== undefined
+    // Every registered schema has a home: `define` registers it with one.
+    const home = homeOf(schema)
+    return home?.document === document && (home.version ?? 0) === version && home.name !== undefined
       ? [[home.name, schema] as [string, TSchema]]
       : []
   })
 }
 
+/** Whether `copy` has every own property of `of`, hidden ones included, so it is the same schema. */
+const copies = <T extends object>(copy: object, of: T): copy is T => Reflect.ownKeys(of).every(name => Object.hasOwn(copy, name))
+
 /** `schema` with `options` (such as a use-specific description), still emitted as a `$ref` to its home. */
 export function annotated<T extends TSchema>(schema: T, options: {description?: string}): T {
-  const copy = Object.defineProperties({}, Object.getOwnPropertyDescriptors(schema)) as T
+  const copy = Object.defineProperties({}, Object.getOwnPropertyDescriptors(schema))
+  if (!copies(copy, schema)) throw new Error('A copied schema lost a property')
   return Object.assign(copy, options)
 }
 

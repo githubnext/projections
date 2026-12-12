@@ -99,14 +99,20 @@ export const repositorySchemas: RepositorySchema[] = [
   },
 ]
 
+/** A JSON object, whose fields are still unchecked. */
+const isJsonObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 /** `schema` as an internal JSON Schema document. */
 export function repositorySchemaDocument({title, files, schema}: RepositorySchema): Record<string, unknown> {
   // eslint-disable-next-line unicorn/prefer-structured-clone -- the schema's JSON form, not a clone: drops TypeBox's non-JSON keys and undefined values
-  const {description, ...json} = JSON.parse(JSON.stringify(schema)) as {description?: string; [key: string]: unknown}
+  const parsed: unknown = JSON.parse(JSON.stringify(schema))
+  if (!isJsonObject(parsed)) throw new Error(`${title}'s schema is not a JSON object`)
+  const {description, ...json} = parsed
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
     title: `${title} (internal)`,
-    description: `${description ? `${description} ` : ''}Generated from packages/schemas/src/repository; internal and unversioned, never published. Validates ${files} (see .dollarlint.toml).`,
+    description: `${typeof description === 'string' && description ? `${description} ` : ''}Generated from packages/schemas/src/repository; internal and unversioned, never published. Validates ${files} (see .dollarlint.toml).`,
     ...json,
   }
 }

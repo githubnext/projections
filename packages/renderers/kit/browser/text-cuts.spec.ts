@@ -161,3 +161,35 @@ test("a group's meta stays beside its title where it fits whole, else wraps on i
     ).toEqual([])
   }
 })
+
+test('a value change wraps its values whole by default, never cut at a character count', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  for (const width of [1280, 390]) {
+    await target.evaluate(shown => globalThis.showSignatureChange(shown), width)
+    const pills = await target.locator('.pk-change-pill').evaluateAll(found => found.map(pill => pill.textContent))
+    // Both sides whole (each pill's text after its words for assistive technology), with no ellipsis.
+    expect(
+      pills.map(text => text.replace(/^(?:was |, now |now )/u, '')),
+      `${width}px`,
+    ).toEqual([
+      'function preloadCode(pathname: string): Promise<void>',
+      'function preloadCode(pathname: string, options?: {signal?: AbortSignal}): Promise<void>',
+    ])
+    expect(
+      (await target.evaluate(() => globalThis.cuts())).map(found => found.text),
+      `${width}px`,
+    ).toEqual([])
+  }
+})
+
+test("a word cut short in a card's field keeps the card's padding: only what is drawn of it is measured", async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  // Across widths, the hidden rest of the cut word ends at every distance from the card's edge, touching it at some.
+  for (let width = 1180; width <= 1300; width += 3) {
+    await target.evaluate(shown => globalThis.showCutIdentifier(shown), width)
+    // The quoted segment is longer than the value's column, so it is cut.
+    expect(await target.evaluate(() => globalThis.cutWords()), `${width}px`).toContain('"apiregistration.')
+    // The frame-edges check's measure reads the drawn text, inset from the card's edge, not the text its box hides.
+    expect(await target.evaluate(() => globalThis.unpadded()), `${width}px`).toEqual([])
+  }
+})

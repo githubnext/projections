@@ -13,6 +13,8 @@ import {Identifier} from '../src/react/components.js'
 import {Comparing} from '../src/react/shell/frame.js'
 import {BreakableText} from '../src/react/breakable.js'
 import {textNodes, wordBreaks} from '../../testing/src/measure/text-breaks.js'
+import {unpaddedText} from '../../testing/src/measure/frames/padding.js'
+import {Field, Fields} from '../src/react/fields.js'
 import '../react.css'
 
 declare global {
@@ -27,6 +29,10 @@ declare global {
   var showChange: (width: number) => void
   var changeBreaks: () => ReturnType<typeof wordBreaks>
   var digestBox: () => {width: number; whole: number; shown: string; breaks: number}
+  var showSignatureChange: (width: number) => void
+  var showCutIdentifier: (width: number) => void
+  var cutWords: () => string[]
+  var unpadded: () => ReturnType<typeof unpaddedText>
   var showMeta: (width: number) => void
   var metaBoxes: () => {
     text: string
@@ -124,6 +130,82 @@ globalThis.titleLines = () => {
   range.selectNodeContents(title)
   return new Set([...range.getClientRects()].filter(box => box.width > 0).map(box => Math.round(box.top))).size
 }
+
+/** A function's signature, longer than `valueChangeLimit`, whose return type changed: as an app-modules renderer shows one. */
+export const signatureChange = {
+  before: 'function preloadCode(pathname: string): Promise<void>',
+  after: 'function preloadCode(pathname: string, options?: {signal?: AbortSignal}): Promise<void>',
+}
+
+/** The signature's change as a fact of a full-width card, in code, with the kit's default limit (sveltekit trial). */
+globalThis.showSignatureChange = width => {
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk', style: {width}},
+        h(ContentView, {
+          children: h(EntityCard, {
+            id: 'preloadCode',
+            label: 'preloadCode',
+            titleFont: 'code',
+            selected: false,
+            onSelect: () => undefined,
+            children: h(Facts, {
+              children: h(Fact, {label: 'signature', font: 'code', children: h(ValueChange, {font: 'code', ...signatureChange})}),
+            }),
+          }),
+        }),
+      ),
+    )
+  })
+}
+
+/**
+ * Cards in a grid whose field's value is an identifier with a segment longer than the value's column
+ * (`apiregistration.`), as a Helm chart's API service names its version: the segment is set whole and cut short.
+ */
+globalThis.showCutIdentifier = width => {
+  const card = (id: string) =>
+    h(EntityCard, {
+      key: id,
+      id,
+      kind: 'Resource',
+      label: 'APIService',
+      titleFont: 'code',
+      subtitle: `${id}-apiservice.yaml`,
+      subtitleFont: 'code',
+      selected: false,
+      onSelect: () => undefined,
+      children: h(Fields, {
+        children: [
+          h(Field, {key: 'version', name: 'apiVersion', children: h(Identifier, null, 'apiregistration.k8s.io/v1')}),
+          h(Field, {
+            key: 'enabled',
+            name: 'enabled by',
+            children: h(Identifier, null, '.Capabilities.APIVersions.Has "apiregistration.k8s.io/v1"'),
+          }),
+        ],
+      }),
+    })
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk', style: {width}},
+        h(ContentView, {children: h(CardGrid, {children: ['custom-metrics', 'external-metrics'].map(card)})}),
+      ),
+    )
+  })
+}
+
+/** The words set whole and cut short (`pk-unbreakable`), as their text runs past their box. */
+globalThis.cutWords = () =>
+  [...document.querySelectorAll('.pk-unbreakable-text')].flatMap(word =>
+    word.scrollWidth > word.clientWidth + 0.5 ? [word.textContent] : [],
+  )
+
+globalThis.unpadded = () => unpaddedText()
 
 /**
  * Groups with meta in a comparison, each reserving its status cell: a short code title with a few words of meta, as a

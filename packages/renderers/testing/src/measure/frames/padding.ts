@@ -27,6 +27,22 @@ function frameOf(element: Element): Element | undefined {
   return undefined
 }
 
+/**
+ * The part of a line that is drawn: cut to each box between its text and its frame that clips what overflows it (a word
+ * set whole and cut with an ellipsis, `pk-unbreakable`, hides the rest of its line), or `undefined` when none of it is.
+ * The frame's own clipping isn't applied: a line that runs under its edge (a row scrolled sideways) is told apart by
+ * its gap.
+ */
+function drawnPart(line: DOMRect, element: Element, frame: Element): DOMRect | undefined {
+  let [left, right] = [line.left, line.right]
+  for (let node: Element | null = element; node && node !== frame; node = node.parentElement) {
+    if (getComputedStyle(node).overflowX === 'visible') continue
+    const box = node.getBoundingClientRect()
+    ;[left, right] = [Math.max(left, box.left), Math.min(right, box.right)]
+  }
+  return right > left ? new DOMRect(left, line.top, right - left, line.height) : undefined
+}
+
 /** How far a line is from its frame's inside on one side, CSS px: negative where it runs under the edge (scrolled). */
 function gapTo(line: DOMRect, frame: Element, side: Side, scale: number): number {
   const style = getComputedStyle(frame)
@@ -39,7 +55,8 @@ function gapTo(line: DOMRect, frame: Element, side: Side, scale: number): number
 /**
  * Text whose line comes within `framePaddingFloor` of a side of the box that frames it (`framing`): bare content in a
  * group (a matrix's row labels against its edge) or a card that sets nothing in from its edge. A line that runs under
- * the edge (a row scrolled sideways) isn't padding's to keep, and isn't counted. Text in SVG, in a form control, or
+ * the edge (a row scrolled sideways) isn't padding's to keep, and isn't counted; nor is the part of a line a box inside
+ * the frame hides (`drawnPart`). Text in SVG, in a form control, or
  * seen only by assistive technology isn't measured. Reported once per frame and side.
  */
 export function unpaddedText(root: Element = document.body): CoveredFrame[] {
@@ -55,8 +72,11 @@ export function unpaddedText(root: Element = document.body): CoveredFrame[] {
     const scale = frame.getBoundingClientRect().width / frame.offsetWidth
     const range = document.createRange()
     range.selectNodeContents(node)
-    for (const line of range.getClientRects()) {
-      if (!line.width || !line.height) continue
+    for (const whole of range.getClientRects()) {
+      if (!whole.width || !whole.height) continue
+      // Only what is drawn of it: text a box inside the frame cuts short is hidden past that box's end.
+      const line = drawnPart(whole, parent, frame)
+      if (!line) continue
       for (const side of lineSides) {
         const gap = gapTo(line, frame, side, scale)
         const key = `${describe(frame)} ${side}`

@@ -40,9 +40,11 @@ function paneValue(before: ReactNode, after: ReactNode, pane: Pane): {value: Rea
  * change's hue (modified when both sides have one), struck through nowhere. A text value wraps only between its words
  * (`BreakableText`).
  *
- * It is the kit's one way to show a changed attribute. A string longer than `limit` characters is cut at a word or
- * identifier boundary with an ellipsis (`cutAtBreak`), from the word where two long values first differ when what they
- * share would hide it (`cutChange`), whole in its tooltip and in the host's details. Two lists of
+ * It is the kit's one way to show a changed attribute. Its values show whole, wrapping between their words onto as many
+ * lines as they take, as an unchanged field's value does (the wrap-before-truncating rule). Given a `limit`, a string
+ * longer than `limit` characters is cut at a word or identifier boundary with an ellipsis (`cutAtBreak`), from the word
+ * where two long values first differ when what they share would hide it (`cutChange`), whole in its tooltip and in the
+ * host's details: for a dense row held to its line (`densityCut`), not for text with room to wrap. Two lists of
  * strings, numbers or booleans show the members the list gained and lost (`listMembers`), each by name, rather than
  * the two lists whole; a list whose members only moved shows whole. In diff mode it marks what it draws as a changed
  * value (`data-projections-changed-value`), which the `changes-shown` check looks for.
@@ -54,7 +56,7 @@ export function ValueChange({
   font,
   code = false,
   variant = 'pills',
-  limit = valueChangeLimit,
+  limit = false,
   members: given,
   className,
 }: {
@@ -69,7 +71,7 @@ export function ValueChange({
   code?: boolean
   /** `pills` (the default): each side in its own pill; `text`: plain text in the change hues. */
   variant?: 'pills' | 'text'
-  /** Most characters a string value shows (48 by default); `false` shows it whole. */
+  /** Most characters a string value shows, cut past them; `false` (the default) shows it whole, wrapped. */
   limit?: number | false
   /**
    * A list's change as the members it gained and lost, worked out already (a `FieldLine`'s `members`): drawn instead of

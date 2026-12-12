@@ -20,6 +20,7 @@ import {
   notable,
   planFile,
   producerTag,
+  sameDefinition,
   shown,
   skippedSummary,
   projectionPlan,
@@ -330,6 +331,11 @@ test('nothing changed deletes the comment; a base not projected yet says so; ske
   assert.equal(customComparator({provenance: {definition: {comparator: '.github/projections/flows.comparator.yaml'}}}), true)
   assert.equal(customComparator({provenance: {definition: {comparator: {file: 'rules.yaml'}}}}), true)
   assert.equal(customComparator({provenance: {definition: {comparator: {options: {}}}}}), false)
+  // Whether the pull request redefines a projection is what the extractions' definition digests say.
+  const digest = value => ({provenance: {definitionDigest: value}})
+  assert.equal(sameDefinition(digest('sha256:a'), digest('sha256:a')), true)
+  assert.equal(sameDefinition(digest('sha256:a'), digest('sha256:b')), false)
+  assert.equal(sameDefinition(digest(undefined), digest(undefined)), false)
   // Numbers the comment prints as they are must be numbers.
   assert.throws(
     () => checkIndex(comparison([{id: 'x', status: 'changed', counts: {added: '@everyone ![i](u)', removed: 0, modified: 0}}])),
@@ -481,6 +487,7 @@ function renderInputs(directory, head, printed) {
 const {writeFileSync} = require('node:fs')
 const args = process.argv.slice(2)
 process.stdout.write('x'.repeat(${printed}) + '\\n')
+process.stderr.write('projections: warning: unknown key x\\n::add-mask::false\\n')
 writeFileSync(args[args.indexOf('--png') + 1], Buffer.from('\\x89PNG\\r\\n\\x1a\\n', 'latin1'))
 `,
   )
@@ -527,6 +534,11 @@ test(
       RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
     })
     assert.equal(loud.status, 0, loud.stderr)
+    // What the CLI prints to stderr can echo an artifact: it is logged with workflow commands off.
+    const stop = loud.stdout.indexOf('::stop-commands::')
+    const token = loud.stdout.slice(stop).split('\n')[0].slice('::stop-commands::'.length)
+    const mask = loud.stdout.indexOf('::add-mask::false')
+    assert.ok(stop >= 0 && token && stop < mask && mask < loud.stdout.indexOf(`::${token}::`), loud.stdout.slice(0, 2000))
     const index = JSON.parse(readFileSync(path.join(loud.outputs.directory, comparisonIndex), 'utf8'))
     assert.deepEqual(
       index.projections[0].images.map(file => file.path),

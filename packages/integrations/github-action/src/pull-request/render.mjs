@@ -6,6 +6,7 @@
 // comparison.json for the comment command and snapshots.json, which lists the images for the publish command.
 import {spawn, spawnSync} from 'node:child_process'
 import {appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {randomUUID} from 'node:crypto'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {projectionId, sha256, snapshotIndex, snapshotNotes} from '../lib.mjs'
@@ -23,6 +24,7 @@ import {
   planFile,
   projectionPlan,
   redefined,
+  sameDefinition,
   themes,
 } from './lib.mjs'
 
@@ -72,16 +74,27 @@ function documentFile(side, entry) {
 }
 
 /**
- * A saved document's title (`{title}`), or why it couldn't be read (`{problem}`): the document isn't JSON, which the
- * CLI then reports in its turn.
- * @returns {{title?: unknown, problem?: string}}
+ * A saved document (`{document}`), or why it couldn't be read (`{problem}`): it isn't JSON, which the CLI then
+ * reports in its turn.
+ * @returns {{document?: any, problem?: string}}
  */
-function savedTitle(file) {
+function savedDocument(file) {
   try {
-    return {title: JSON.parse(readFileSync(file, 'utf8')).projection?.title}
+    return {document: JSON.parse(readFileSync(file, 'utf8'))}
   } catch (error) {
     return {problem: error instanceof Error ? error.message : String(error)}
   }
+}
+
+/**
+ * Writes text the CLI printed, which can echo an artifact's contents, to the log with workflow commands off, so no
+ * line of it is read as one.
+ */
+function printUntrusted(text) {
+  const token = randomUUID()
+  console.log(`::stop-commands::${token}`)
+  process.stdout.write(text.endsWith('\n') ? text : `${text}\n`)
+  console.log(`::${token}::`)
 }
 
 /** The CLI's own error line, without its prefix. */
@@ -125,7 +138,7 @@ async function draw(id, document) {
     const args = ['show', '--from', document, '--png', path.join(out, name), '--theme', theme]
     console.log(`projections ${args.join(' ')}`)
     const result = await runBounded(args, {cwd: work, env: {...environment, NO_COLOR: '1'}})
-    if (result.stderr) process.stderr.write(result.stderr)
+    if (result.stderr) printUntrusted(result.stderr)
     // The CLI prints the change list before it draws, so it is kept even when drawing fails.
     text ??= result.stdout.trim()
     if (result.status !== 0) {
@@ -164,14 +177,19 @@ for (const id of ids) {
   const projection = {id, status: decision.status, notable: Boolean(decision.notable)}
   const headDocument = head?.status === 'extracted' ? documentFile('head', head) : undefined
   const titled = headDocument ?? (base?.status === 'extracted' ? documentFile('base', base) : undefined)
-  const saved = titled ? savedTitle(titled) : {}
+  const saved = titled ? savedDocument(titled) : {}
   if (saved.problem) console.log(annotation('warning', `Projection ${id}`, `Its saved document isn't JSON: ${saved.problem}`))
-  const title = saved.title ?? (head ?? base)?.title
+  const title = saved.document?.projection?.title ?? (head ?? base)?.title
   if (typeof title === 'string' && title) projection.title = title.slice(0, 200)
   if (decision.status === 'failed') projection.message = String(head.diagnostics?.[0]?.message ?? '').slice(0, 500)
   let drawing = decision.draw === 'head' ? headDocument : undefined
-  const baseDocument = decision.status === 'compare' ? JSON.parse(readFileSync(documentFile('base', base), 'utf8')) : undefined
-  if (decision.status === 'compare' && customComparator(baseDocument)) {
+  const sides = decision.status === 'compare' ? [documentFile('base', base), headDocument].map(file => savedDocument(file).document) : []
+  // A custom comparator's projection isn't compared, unless the pull request redefines it: then it shows the head alone.
+  const custom = sides.some(customComparator)
+  if (custom && !sameDefinition(...sides)) {
+    Object.assign(projection, {status: 'redefined', notable: true})
+    drawing = headDocument
+  } else if (custom) {
     // Its rules come from the definition's revision, which the artifacts don't carry yet: never compared without them.
     Object.assign(projection, {
       status: 'custom-comparator',

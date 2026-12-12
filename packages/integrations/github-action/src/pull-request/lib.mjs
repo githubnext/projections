@@ -183,6 +183,12 @@ export function customComparator(document) {
   return typeof comparator === 'string' || typeof comparator?.file === 'string'
 }
 
+/** Whether two saved extractions come from one definition, as the digests they record say. */
+export function sameDefinition(a, b) {
+  const digest = document => document?.provenance?.definitionDigest
+  return typeof digest(a) === 'string' && digest(a) === digest(b)
+}
+
 /** The most characters of one note, or of the reason the base is missing, the comment shows. */
 export const maxNoteText = 1000
 /** The most notes about the whole comparison the comment shows. */

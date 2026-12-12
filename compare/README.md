@@ -9,7 +9,8 @@ reports, and skips a run the pull request has moved on from. It then compares
 each projection's saved extractions and draws what changed, light and dark, and
 uploads the comparison as an artifact for the [comment](../comment/README.md)
 and [publish](../publish/README.md) commands. It never extracts, checks out or
-fetches a commit, and needs only `actions: read`.
+fetches a commit, and needs only `actions: read` and `contents: read` (to read
+the merge commit's parents).
 
 Most repositories use it through the pull request workflow, which wires the
 three together: see

@@ -29,11 +29,11 @@ jobs:
 
 It runs three jobs, each with only the permissions it needs:
 
-1. **compare** (`actions: read`) finds the pull request run's artifact (its
-   merge commit) and the base branch's push run's artifact for the commit that
-   merge commit merges into, checks each manifest against the run, repository
-   and commits GitHub reports, and skips a run the pull request has moved on
-   from. It compares each projection's saved extractions with
+1. **compare** (`actions: read`, `contents: read`) finds the pull request run's
+   artifact (its merge commit) and the base branch's push run's artifact for the
+   commit that merge commit merges into, checks each manifest against the run,
+   repository and commits GitHub reports, and skips a run the pull request has
+   moved on from. It compares each projection's saved extractions with
    `projections compare --before-extraction … --after-extraction …`, using the
    newer of the two CLI releases that produced them, and draws each changed
    projection light and dark, in the browser's sandbox, with the built-in
@@ -56,8 +56,9 @@ checks out or extracts the pull request, pull requests from forks get the
 comment too.
 
 To arrange the jobs yourself, use the commands directly, for example
-`githubnext/projections/compare@v0` in a job with `actions: read`, then
-`githubnext/projections/comment@v0` in a job with `pull-requests: write`.
+`githubnext/projections/compare@v0` in a job with `actions: read` and
+`contents: read`, then `githubnext/projections/comment@v0` in a job with
+`pull-requests: write`.
 
 The commands' inputs and outputs are in the
 [GitHub Action reference](../reference/github-action.md#compare).

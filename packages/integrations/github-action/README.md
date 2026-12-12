@@ -75,15 +75,15 @@ guards.
   project command runs it too for its deprecated `snapshots-commit` and
   `snapshots-branch` inputs, with their old behaviour, until they are removed.
 - `src/pull-request/resolve.mjs` and `render.mjs`: The compare command.
-  `resolve.mjs` (the only step with the token, which needs `actions: read`)
-  reads the pull request's run (`run-id`), downloads its artifact and the base
-  branch push run's for the commit the merge commit merges into (`src/zip.mjs`
-  unzips each in memory, keeping names inside it and sizes bounded; the token
-  never follows the redirect to blob storage), checks each manifest against the
-  run, repository and commits GitHub reports, skips a run the pull request has
-  moved on from, and installs the newer of the two producing CLI releases
-  (ordered as semantic versioning orders them). `render.mjs` compares each
-  projection's saved extractions
+  `resolve.mjs` (the only step with the token, which needs `actions: read` and
+  `contents: read`) reads the pull request's run (`run-id`), downloads its
+  artifact and the base branch push run's for the commit the merge commit merges
+  into (`src/zip.mjs` unzips each in memory, keeping names inside it and sizes
+  bounded; the token never follows the redirect to blob storage), checks each
+  manifest against the run, repository and commits GitHub reports, skips a run
+  the pull request has moved on from, and installs the newer of the two
+  producing CLI releases (ordered as semantic versioning orders them).
+  `render.mjs` compares each projection's saved extractions
   (`compare --before-extraction --after-extraction`) and draws what changed,
   light and dark, with the built-in renderer for its schema, outside any
   repository; it writes `comparison.json` and a `snapshots.json`

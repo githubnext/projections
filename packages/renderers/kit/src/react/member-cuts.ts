@@ -1,13 +1,19 @@
 // How a list's change cuts its members' texts (`MemberChange`): to a limit, or whole where a line holds them.
 import {changeLead, valueChangeLimit} from '../constants.js'
 import {textSegments} from '../wrap.js'
-import {cut, cutBoth, sharedStart, wholeChange, type Cut} from './value-cuts.js'
+import {cut, cutBoth, excerptFrom, hidesAt, sharedStart, type Cut} from './value-cuts.js'
 
-/** Texts grouped by how they read once cut. */
-function byCut(texts: Iterable<string>, cuts: ReadonlyMap<string, Cut>): string[][] {
+/** How a cut reads: its shown text, or, as `drawn`, what a line shows of it first (`valueChangeLimit` characters). */
+function reading(side: Cut | undefined, drawn: boolean): unknown {
+  const shown = side?.shown
+  return drawn && typeof shown === 'string' ? shown.slice(0, valueChangeLimit) : shown
+}
+
+/** Texts grouped by how they read once cut: alike whole, or alike as a line starts to draw them (`drawn`). */
+function byCut(texts: Iterable<string>, cuts: ReadonlyMap<string, Cut>, drawn = false): string[][] {
   const groups = new Map<unknown, string[]>()
   for (const text of texts) {
-    const key = cuts.get(text)?.shown
+    const key = reading(cuts.get(text), drawn)
     groups.set(key, [...(groups.get(key) ?? []), text])
   }
   return [...groups.values()]
@@ -17,8 +23,8 @@ function byCut(texts: Iterable<string>, cuts: ReadonlyMap<string, Cut>): string[
  * Each member's text cut to `limit` as `cut` cuts it, except members whose cuts would read alike though they differ (a
  * long name changed only at its end): each of those is cut against the one it shares the longest start with
  * (`cutBoth`), so it shows where it differs from it, an excerpt where it starts past what they share; any that still
- * read alike are shown whole. With no limit, each is whole unless a narrow line could hide where it differs from that
- * one (`wholeChange`).
+ * read alike are shown whole. With no limit, each is whole unless a narrow line could hide where it differs from another
+ * (`wholeMembers`).
  */
 export function memberCuts(texts: readonly string[], limit: number | false): Map<string, Cut> {
   const cuts = new Map(texts.map(text => [text, cut(text, limit)]))
@@ -37,21 +43,20 @@ export function memberCuts(texts: readonly string[], limit: number | false): Map
 const holdsLongWord = (text: string) => textSegments(text).some(segment => segment.trim().length > valueChangeLimit)
 
 /**
- * Members shown whole (no `limit`), except one that differs, inside a word longer than `valueChangeLimit`, from the one it
- * shares the longest start with, a neighbour in sorted order: an excerpt from just before the difference
- * (`wholeChange`). Members whose excerpts read alike (`namea…1` and `nameb…1` both `…qqqq1`) keep the start that tells
- * them apart (`telling`); any still alike show whole. A list with no such word is shown whole as it is.
+ * Members shown whole (no `limit`), except one that changes, from any other member, inside a word longer than
+ * `valueChangeLimit` (`hidesAt`): an excerpt from just before the furthest such change (`excerptFrom`). Excerpts a line
+ * would start drawing alike (`namea…1` and `nameb…1` both `…qqqq1`) keep the start that tells them apart (`telling`);
+ * any still alike show whole. A list with no such word is shown whole as it is.
  */
 function wholeMembers(texts: readonly string[], cuts: Map<string, Cut>): Map<string, Cut> {
-  if (!texts.some(holdsLongWord)) return cuts
-  // Each text once: a repeated member's nearest is another text, never itself.
-  const sorted = [...new Set(texts)].toSorted()
-  sorted.forEach((text, index) => {
-    const [previous, next] = [sorted[index - 1], sorted[index + 1]]
-    const nearest = sharedStart(text, previous ?? '') >= sharedStart(text, next ?? '') ? previous : next
-    if (nearest !== undefined) cuts.set(text, wholeChange(nearest, text)[1])
-  })
-  for (const group of alike(cuts)) for (const text of group) cuts.set(text, telling(text, group, cuts.get(text)))
+  const distinct = [...new Set(texts)]
+  const long = distinct.filter(holdsLongWord)
+  // Each text with a long word against every other member: one may differ from it inside that word, another after it.
+  for (const text of long) {
+    const hidden = distinct.flatMap(other => (other === text ? [] : [sharedStart(text, other)])).filter(at => hidesAt(text, at))
+    if (hidden.length) cuts.set(text, excerptFrom(text, Math.max(...hidden)))
+  }
+  for (const group of alike(cuts, true)) for (const text of group) cuts.set(text, telling(text, group, cuts.get(text)))
   for (const group of alike(cuts)) for (const text of group) cuts.set(text, {shown: text})
   return cuts
 }
@@ -62,9 +67,9 @@ function nearestOf(text: string, group: readonly string[]): string | undefined {
   return others.length ? others.reduce((best, other) => (sharedStart(text, other) > sharedStart(text, best) ? other : best)) : undefined
 }
 
-/** Groups of two or more members whose cuts read alike. */
-function alike(cuts: ReadonlyMap<string, Cut>): string[][] {
-  return byCut(cuts.keys(), cuts).filter(group => group.length > 1)
+/** Groups of two or more members whose cuts read alike: whole, or as a line starts to draw them (`drawn`). */
+function alike(cuts: ReadonlyMap<string, Cut>, drawn = false): string[][] {
+  return byCut(cuts.keys(), cuts, drawn).filter(group => group.length > 1)
 }
 
 /**

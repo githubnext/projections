@@ -16,35 +16,44 @@ export function cut(value: ReactNode, limit: number | false): {shown: ReactNode;
 
 export type Cut = ReturnType<typeof cut>
 
-/** Where the segment (`textSegments`) of `text` that holds the character at `index` starts, and the segment, trimmed. */
-function segmentAt(text: string, index: number): {start: number; word: string} | undefined {
+/** Where the word (`textSegments`, trimmed) of `text` that holds the character at `index` starts, and the word. */
+function wordAt(text: string, index: number): {start: number; word: string} | undefined {
   let start = 0
   for (const segment of textSegments(text)) {
-    if (index < start + segment.length) return {start, word: segment.trim()}
+    if (index < start + segment.length) return {start: start + segment.length - segment.trimStart().length, word: segment.trim()}
     start += segment.length
   }
   return undefined
 }
 
 /**
- * A change's two values shown whole (`ValueChange` with no `limit`), unless they first differ, further in than
- * `changeLead` characters, inside a word longer than `valueChangeLimit` (the length a value was cut at by default):
- * `BreakableText` sets such a word whole and cuts it at its line's end, so a narrow line would cut both before the
- * difference, and they would read alike. Then each is an excerpt from `changeLead` characters before it, which shows it
- * at any width, the whole value in its tooltip; the wrap-before-cut check passes an excerpt by (`excerptMark`). A
- * shorter word shows whole, as it did under the old default.
+ * Whether `text` changes at `at` inside a word longer than `valueChangeLimit`, further in than `changeLead` characters:
+ * `BreakableText` sets such a word whole and cuts it at its line's end, so a narrow line would cut the text before the
+ * change. A change at a word's end (the space after it, an appended word) is not inside it.
+ */
+export function hidesAt(text: string, at: number): boolean {
+  const found = wordAt(text, at)
+  return (
+    found !== undefined && found.word.length > valueChangeLimit && at - found.start > changeLead && at < found.start + found.word.length
+  )
+}
+
+/** `text` from `changeLead` characters before `at`, where it changes (`hidesAt`): an excerpt, whole in its tooltip. */
+export function excerptFrom(text: string, at: number): Cut {
+  return {shown: `…${text.slice(at - changeLead)}`, whole: text, excerpt: true}
+}
+
+/**
+ * A change's two values shown whole (`ValueChange` with no `limit`), unless they first differ inside a word longer than
+ * `valueChangeLimit` (`hidesAt`), which a narrow line would cut before the difference, so the two would read alike. Then
+ * each is an excerpt from `changeLead` characters before it (`excerptFrom`), which shows it at any width; the
+ * wrap-before-cut check passes an excerpt by (`excerptMark`). A shorter word shows whole, as it did under the old default.
  */
 export function wholeChange(before: ReactNode, after: ReactNode): [Cut, Cut] {
   if (typeof before !== 'string' || typeof after !== 'string') return [{shown: before}, {shown: after}]
   const same = sharedStart(before, after)
-  const hides = [before, after].some(text => {
-    const found = segmentAt(text, same)
-    return found !== undefined && found.word.length > valueChangeLimit && same - found.start > changeLead
-  })
-  if (!hides) return [{shown: before}, {shown: after}]
-  const from = same - changeLead
-  const excerpt = (text: string): Cut => ({shown: `…${text.slice(from)}`, whole: text, excerpt: true})
-  return [excerpt(before), excerpt(after)]
+  if (!hidesAt(before, same) && !hidesAt(after, same)) return [{shown: before}, {shown: after}]
+  return [excerptFrom(before, same), excerptFrom(after, same)]
 }
 
 /**

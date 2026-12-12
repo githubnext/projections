@@ -276,6 +276,27 @@ test('two values differing at the end of one long word are excerpted where they 
     html(createElement(ValueChange, {font: 'code', members: {removed: [`${word}1`, `${word}1`], added: [`${word}2`]}})),
   )
   assert.match(repeated, /…q{4}1.*…q{4}1.*…q{4}2/u)
+  // A member that also differs in a later word from its nearest is still excerpted where its long word changes.
+  const later = plain(
+    html(createElement(ValueChange, {font: 'code', before: [`${word}1 one`, `${word}1 two`], after: [`${word}2 one`, `${word}2 two`]})),
+  )
+  for (const end of ['1 one', '1 two', '2 one', '2 two']) assert.match(later, new RegExp(`…q{4}${end}`, 'u'))
+  // A word appended after a long one is no change inside it: shown whole, as a scalar and as a member.
+  const extra = plain(html(createElement(ValueChange, {font: 'code', before: word, after: `${word} extra`})))
+  assert.ok(extra.includes(`${word} extra`) && !extra.includes('…'), extra)
+  const appendedMember = plain(html(createElement(ValueChange, {font: 'code', before: [word, 'a'], after: [`${word} extra`, 'a']})))
+  assert.ok(appendedMember.includes(`${word} extra`) && !appendedMember.includes('…'), appendedMember)
+  // Excerpts a line would start drawing alike keep the start that tells them apart.
+  const tail = 'r'.repeat(60)
+  const suffix = plain(
+    html(
+      createElement(ValueChange, {
+        font: 'code',
+        members: {removed: [`namea${word}1${tail}x`, `nameb${word}1${tail}y`], added: [`namea${word}2${tail}x`, `nameb${word}2${tail}y`]},
+      }),
+    ),
+  )
+  for (const start of ['namea', 'nameb']) for (const end of ['1', '2']) assert.match(suffix, new RegExp(`${start}…q{4}${end}`, 'u'))
   // A list with no word longer than the limit is shown whole, member by member.
   assert.match(plain(html(createElement(ValueChange, {before: ['alpha', 'beta'], after: ['alpha', 'gamma']}))), /beta.*gamma/u)
   // A word only appended to, or one no longer than the old default's cut, shows whole: a line holds it.

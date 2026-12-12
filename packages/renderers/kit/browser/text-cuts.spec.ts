@@ -231,6 +231,19 @@ test('members a long word changed in, whose ends read alike, keep the start that
   }
 })
 
+test('members a long word changed in read apart as drawn, however their other words and ends differ', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  for (const kind of ['later-words', 'shared-suffix'] as const) {
+    for (const width of [1280, 390]) {
+      await target.evaluate(([shown, given]) => globalThis.showLongWordChange(shown, given), [width, kind] as const)
+      const shown = await target.evaluate(() => globalThis.visiblePills())
+      expect(shown, `${kind}, ${width}px`).toHaveLength(4)
+      // Every pill reads apart from every other as drawn: none hides what tells it apart.
+      expect(new Set(shown).size, `${kind}, ${width}px: ${shown.join(' | ')}`).toBe(4)
+    }
+  }
+})
+
 /** Frames of the `frame-edges` measure's edge cases (each its own class, as the measure reports a frame and side once). */
 async function unpaddedIn(target: Page, markup: string) {
   await target.setContent(await textCutPage())

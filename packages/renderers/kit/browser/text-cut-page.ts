@@ -18,7 +18,7 @@ import {Field, Fields} from '../src/react/fields.js'
 import '../react.css'
 
 /** How the page's long-word change is given (`showLongWordChange`). */
-type LongWordKind = 'value' | 'list' | 'members' | 'shared-endings'
+type LongWordKind = 'value' | 'list' | 'members' | 'shared-endings' | 'later-words' | 'shared-suffix'
 
 declare global {
   var showCuts: (width: number) => void
@@ -218,6 +218,15 @@ globalThis.showLongWordChange = (width, kind = 'value') => {
     list: {before: [before], after: [after]},
     members: {members: {removed: [before], added: [after]}},
     'shared-endings': {members: {removed: [`namea${before}`, `nameb${before}`], added: [`namea${after}`, `nameb${after}`]}},
+    // Members that also differ in a later short word, whose nearest neighbour differs only there (Copilot review of #960).
+    'later-words': {before: [`${before} one`, `${before} two`], after: [`${after} one`, `${after} two`]},
+    // Members whose excerpts differ only past a second long word (Copilot review of #960).
+    'shared-suffix': {
+      members: {
+        removed: [`namea${before}${'r'.repeat(60)}x`, `nameb${before}${'r'.repeat(60)}y`],
+        added: [`namea${after}${'r'.repeat(60)}x`, `nameb${after}${'r'.repeat(60)}y`],
+      },
+    },
   }[kind]
   flushSync(() => {
     root.render(

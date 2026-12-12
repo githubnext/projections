@@ -69,8 +69,27 @@ fn link_checksums(from: &Path, to: &Path) {
         if metadata.is_dir() {
             link_checksums(&source, &target);
         } else if metadata.is_file() && fs::symlink_metadata(&target).is_err() && fs::create_dir_all(to).is_ok() {
-            let _ = fs::hard_link(&source, &target).or_else(|_| fs::copy(&source, &target).map(|_| ()));
+            let _ = link_or_copy(&source, &target);
         }
+    }
+}
+
+/// Links `target` to `source`, or where it can't be linked publishes a copy of it there, never writing to a `target`
+/// that exists: another cell may have just linked it, so writing to it would write to the user's own record. A copy
+/// is made privately beside `target` first, then linked into place whole.
+pub(crate) fn link_or_copy(source: &Path, target: &Path) -> std::io::Result<()> {
+    match fs::hard_link(source, target) {
+        Err(error) if error.kind() != std::io::ErrorKind::AlreadyExists => {
+            let name = target.file_name().unwrap_or_default().to_string_lossy();
+            let staged = target.with_file_name(format!(".{name}.{}.projections-copy", std::process::id()));
+            let published = fs::copy(source, &staged).and_then(|_| fs::hard_link(&staged, target));
+            let _ = fs::remove_file(&staged);
+            match published {
+                Err(error) if error.kind() != std::io::ErrorKind::AlreadyExists => Err(error),
+                _ => Ok(()),
+            }
+        }
+        _ => Ok(()),
     }
 }
 

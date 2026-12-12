@@ -372,6 +372,24 @@ fn a_module_cache_the_user_set_and_granted_is_used_as_it_is() {
 }
 
 #[test]
+fn a_checksum_record_another_cell_linked_is_never_written_to() {
+    let root = scratch();
+    let (source, target) = (root.join("record"), root.join("linked"));
+    fs::write(&source, "checksums").unwrap();
+    fs::hard_link(&source, &target).unwrap();
+    super::modules::link_or_copy(&source, &target).unwrap();
+    assert_eq!(fs::read_to_string(&source).unwrap(), "checksums");
+    // A record already there, linked or copied, is left as it is, and nothing is left beside it.
+    let copied = root.join("elsewhere").join("record");
+    fs::create_dir_all(copied.parent().unwrap()).unwrap();
+    fs::write(&copied, "already here").unwrap();
+    super::modules::link_or_copy(&source, &copied).unwrap();
+    assert_eq!(fs::read_to_string(&copied).unwrap(), "already here");
+    assert_eq!(fs::read_dir(copied.parent().unwrap()).unwrap().count(), 1);
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
 fn module_proxy_urls_escape_what_goproxy_and_urls_would_misread() {
     assert_eq!(
         file_url(Path::new("/home/dev/go/pkg/mod/cache/download")),

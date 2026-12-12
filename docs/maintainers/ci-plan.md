@@ -7,8 +7,8 @@ what a pull request of that change runs. A case of several files planned one at
 a time shows its first. [What CI runs](../../CONTRIBUTING.md#what-ci-runs)
 explains the rules, and `npm run tools -- ci explain <files>` explains any
 change. Every pull request also runs `changes`, `dollarlint`,
-`dependency-review` and `ci-ok`; `advisories` runs on `main`, nightly and
-manually.
+`release-fragments`, `dependency-review` and `ci-ok`; `advisories` runs on
+`main`, nightly and manually.
 
 ## The merge queue
 
@@ -31,7 +31,9 @@ about 10 minutes of wall time:
 - `merge-queue (browser)`: The CLI's browser suite in Chromium: the view server,
   viewer documents, the starter renderer and the Inspector.
 
-Beside them run `changes`, `dollarlint` (every data file against its schema) and
+Beside them run `changes`, `dollarlint` (every data file against its schema),
+`release-fragments` (a release leaves no changelog fragment behind, so one that
+merges while the release pull request is queued bounces it out of the queue) and
 `ci-ok`, which aggregates them as it does for a pull request. No macOS, Windows
 or WebKit job runs in the queue, and no other browser suite; neither do the
 self-projection, the native tool suites, the container proof, the GitHub Action

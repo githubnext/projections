@@ -6,7 +6,8 @@ use anyhow::Result;
 use projections_extractor_sdk::{Context, TOOLCHAIN_CACHES, slashed};
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Whether `variable` names a toolchain cache the runner keeps (Projections' own,
 /// trimmed to a budget) rather than one the user set and granted: the runner lists
@@ -76,13 +77,15 @@ fn link_checksums(from: &Path, to: &Path) {
 
 /// Links `target` to `source`, or where it can't be linked publishes a copy of it there, never writing to a `target`
 /// that exists: another cell may have just linked it, so writing to it would write to the user's own record. A copy
-/// is made privately beside `target` first, then linked into place whole.
+/// is made privately beside `target` first ([`staging`]), then linked into place whole.
 pub(crate) fn link_or_copy(source: &Path, target: &Path) -> std::io::Result<()> {
     match fs::hard_link(source, target) {
         Err(error) if error.kind() != std::io::ErrorKind::AlreadyExists => {
-            let name = target.file_name().unwrap_or_default().to_string_lossy();
-            let staged = target.with_file_name(format!(".{name}.{}.projections-copy", std::process::id()));
-            let published = fs::copy(source, &staged).and_then(|_| fs::hard_link(&staged, target));
+            let (staged, mut file) = staging(target)?;
+            let published = std::io::copy(&mut fs::File::open(source)?, &mut file)
+                .and_then(|_| file.sync_all())
+                .and_then(|()| fs::hard_link(&staged, target));
+            drop(file);
             let _ = fs::remove_file(&staged);
             match published {
                 Err(error) if error.kind() != std::io::ErrorKind::AlreadyExists => Err(error),
@@ -90,6 +93,21 @@ pub(crate) fn link_or_copy(source: &Path, target: &Path) -> std::io::Result<()> 
             }
         }
         _ => Ok(()),
+    }
+}
+
+/// A new file beside `target`, created exclusively and named for this call alone, so no other copy writes to it.
+pub(crate) fn staging(target: &Path) -> std::io::Result<(PathBuf, fs::File)> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let name = target.file_name().unwrap_or_default().to_string_lossy();
+    loop {
+        let call = NEXT.fetch_add(1, Ordering::Relaxed);
+        let staged = target.with_file_name(format!(".{name}.{}-{call}.projections-copy", std::process::id()));
+        match fs::OpenOptions::new().write(true).create_new(true).open(&staged) {
+            Ok(file) => return Ok((staged, file)),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error),
+        }
     }
 }
 

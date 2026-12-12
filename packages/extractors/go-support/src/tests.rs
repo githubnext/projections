@@ -386,6 +386,11 @@ fn a_checksum_record_another_cell_linked_is_never_written_to() {
     super::modules::link_or_copy(&source, &copied).unwrap();
     assert_eq!(fs::read_to_string(&copied).unwrap(), "already here");
     assert_eq!(fs::read_dir(copied.parent().unwrap()).unwrap().count(), 1);
+    // A copy that can't be linked is staged in a file of its own, whichever call in this process makes it.
+    let (first, _) = super::modules::staging(&copied).unwrap();
+    let (second, _) = super::modules::staging(&copied).unwrap();
+    assert_ne!(first, second);
+    assert!(first.is_file() && second.is_file());
     fs::remove_dir_all(&root).unwrap();
 }
 

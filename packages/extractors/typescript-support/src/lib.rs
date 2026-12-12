@@ -231,19 +231,9 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
             Some(Value::Array(items)) => {
                 let mut kept = vec![];
                 for mut item in items.drain(..) {
-                    // A package's subpath map, among several packages' entry points: its own entries that are present,
-                    // and its `null`s, which exclude subpaths, while it still names a source. One that named none, or
-                    // still holds a value that is neither, is kept for the helper to reject.
+                    // A package's subpath map, among several packages' entry points.
                     if let Value::Object(entries) = &mut item {
-                        let named = names_source(entries);
-                        let mut present = serde_json::Map::new();
-                        for (key, value) in std::mem::take(entries) {
-                            if keep(cx, &value)? {
-                                present.insert(key, value);
-                            }
-                        }
-                        *entries = present;
-                        if !named || holds_entry(entries) {
+                        if keep_map(entries, |value| keep(cx, value))? {
                             kept.push(item);
                         }
                     } else if keep(cx, &item)? {
@@ -253,18 +243,7 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
                 *items = kept;
             }
             Some(Value::Object(entries)) => {
-                let named = names_source(entries);
-                let mut kept = serde_json::Map::new();
-                for (key, value) in std::mem::take(entries) {
-                    if keep(cx, &value)? {
-                        kept.insert(key, value);
-                    }
-                }
-                // Its `null`s alone, once the sources it named are gone, are no entry points; any other value is kept
-                // for the helper to reject.
-                if !named || holds_entry(&kept) {
-                    *entries = kept;
-                }
+                keep_map(entries, |value| keep(cx, value))?;
             }
             _ => {}
         }
@@ -273,6 +252,25 @@ pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
         }
     }
     Ok((declared == 0 || present > 0).then_some(request))
+}
+
+/// Keeps the entries of a subpath map of `inputs.entrypoints` that `keep` finds present, with its `null`s, which exclude
+/// subpaths, while it still names a source: its `null`s alone, once the sources it named are gone, are no entry points.
+/// A map that named no source, or still holds a value that is neither, is kept for the helper to reject. Whether the
+/// map is kept.
+fn keep_map(entries: &mut serde_json::Map<String, Value>, mut keep: impl FnMut(&Value) -> Result<bool>) -> Result<bool> {
+    let named = names_source(entries);
+    let mut kept = serde_json::Map::new();
+    for (key, value) in std::mem::take(entries) {
+        if keep(&value)? {
+            kept.insert(key, value);
+        }
+    }
+    let whole = !named || holds_entry(&kept);
+    if whole {
+        *entries = kept;
+    }
+    Ok(whole)
 }
 
 /// Whether a subpath map of `inputs.entrypoints` names a source path, rather than only `null`s that exclude subpaths.

@@ -1,6 +1,7 @@
 // The kit's default rule for which changes are identical (`identicalChangeGroups`): structural, never by text.
 import type {Entity, Relationship} from '@githubnext/projections-schemas'
 import {byCodeUnits, delta} from './delta.js'
+import {stableParent} from './plans.js'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ComparisonModel} from '../model.js'
 import {containmentOf} from '../mass-fold/groups.js'
@@ -28,9 +29,11 @@ function endsOf(model: ComparisonModel, row: EntityChange<Relationship>): {from:
     const to = model.entityRow[side].get(item.to)
     return [from === undefined || to === undefined ? undefined : {from, to}]
   })
-  const [first] = found
-  if (!first || found.some(ends => ends?.from !== first.from || ends.to !== first.to)) return undefined
-  return first
+  // An end the model draws no row for leaves the relationship with no ends to group by.
+  const resolved = found.filter(ends => ends !== undefined)
+  const [first] = resolved
+  if (!first || resolved.length < found.length) return undefined
+  return resolved.every(ends => ends.from === first.from && ends.to === first.to) ? first : undefined
 }
 
 /**
@@ -60,7 +63,9 @@ export function identicalChangeGroups(model: ComparisonModel, options: Identical
   const add = (key: string, id: string) => buckets.set(key, [...(buckets.get(key) ?? []), id])
   for (const row of model.entities) {
     if (!groupable(row)) continue
-    const parent = tree.parentOf.after.get(row.id) ?? tree.parentOf.before.get(row.id) ?? ''
+    // An item that moved between containers is a change of its own, never one it shares.
+    const parent = stableParent(tree, row)
+    if (parent === undefined) continue
     add(['entity', row.status, kindOf.get(row.id) ?? '', parent, delta(row)].join('\n'), row.id)
   }
   for (const row of model.relationships) {

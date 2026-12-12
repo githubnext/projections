@@ -92,6 +92,19 @@ test('fewer identical changes than the minimum never group, and items in differe
   )
 })
 
+test('an item that moves to another container never groups with ones that stay', async () => {
+  const box = (id, contained) => contained.map(member => ({id: `${id}>${member}`, kind: 'contains', from: id, to: member}))
+  const jobsIn = data => jobs.map(id => item(id, 'job', data))
+  const before = graph([item('a', 'workflow'), item('b', 'workflow'), ...jobsIn()], box('a', jobs))
+  // `docs` moves from `a` to `b` as every job gains the same timeout.
+  const after = graph(
+    [item('a', 'workflow'), item('b', 'workflow'), ...jobsIn({'timeout-minutes': 15})],
+    [...box('a', jobs.slice(0, -1)), ...box('b', ['docs'])],
+  )
+  const groups = identicalChangeGroups(await modelOf(before, after))
+  assert.deepEqual(members(groups), [jobs.slice(0, -1).toSorted()])
+})
+
 test("a comparison's own groups win over the kit's rule, kept to the members the model draws", async () => {
   const model = await modelOf(routesBefore, routesAfter)
   const own = [{id: 'own', changes: ['route-41->timeout', 'route-42->timeout', 'gone'], summary: 'Timeouts set to 1 s'}]

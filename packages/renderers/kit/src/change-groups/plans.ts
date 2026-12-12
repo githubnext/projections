@@ -14,14 +14,21 @@ function only<T>(values: readonly T[]): T | undefined {
 /** Whether an entity row holds another row the model draws, in either revision: its parts would have to go with it. */
 const holds = (tree: Containment, id: string) => sides.some(side => (tree.childrenOf[side].get(id) ?? []).length > 0)
 
-/** The container an entity row sits in, the same in every revision that places it; `''` at the top level. */
-const parentOf = (tree: Containment, id: string) => tree.parentOf.after.get(id) ?? tree.parentOf.before.get(id) ?? ''
+/**
+ * The container an entity row sits in, the same in every revision that has it (`''` at the top level); undefined when
+ * it moved, as a card drawn for it could sit in only one of them.
+ */
+export function stableParent(tree: Containment, row: Pick<EntityChange<Entity>, 'id' | 'before' | 'after'>): string | undefined {
+  const parents = sides.filter(side => row[side] !== undefined).map(side => tree.parentOf[side].get(row.id) ?? '')
+  const [first = ''] = parents
+  return parents.every(parent => parent === first) ? first : undefined
+}
 
 /** A group of entity changes, planned: undefined when its members aren't alike enough to draw as one card. */
 export function entityPlan(rows: readonly EntityChange<Entity>[], tree: Containment) {
   const status = only(rows.map(row => row.status))
   const kind = only(rows.map(row => (row.after ?? row.before)?.kind))
-  const parent = only(rows.map(row => parentOf(tree, row.id)))
+  const parent = only(rows.map(row => stableParent(tree, row)))
   if (status === undefined || status === 'unchanged' || kind === undefined || parent === undefined) return undefined
   if (rows.some(row => holds(tree, row.id))) return undefined
   return {status, kind, memberKind: kind, parent, items: rows.map(row => row.id)}
@@ -69,7 +76,12 @@ export function relationshipPlan(model: ComparisonModel, rows: readonly EntityCh
     return row?.status === 'unchanged' && !row.renamed && !drawnFor.has(row.id) && !holds(tree, row.id) && items.indexOf(id) === index
   })
   const kind = only(items.map(id => (id === undefined ? undefined : (entities.get(id)?.after?.kind ?? entities.get(id)?.before?.kind))))
-  const parent = only(items.map(id => (id === undefined ? undefined : parentOf(tree, id))))
+  const parent = only(
+    items.map(id => {
+      const row = id === undefined ? undefined : entities.get(id)
+      return row && stableParent(tree, row)
+    }),
+  )
   if (!alike || kind === undefined || parent === undefined) return undefined
   return {status, kind, memberKind, parent, items: items.filter(id => id !== undefined)}
 }

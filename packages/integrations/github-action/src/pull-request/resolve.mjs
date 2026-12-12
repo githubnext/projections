@@ -12,7 +12,18 @@ import {fileURLToPath} from 'node:url'
 import {gitHub} from '../github.mjs'
 import {runPullRequest} from '../run-pull-request.mjs'
 import {unzip, writeFiles} from '../zip.mjs'
-import {artifactManifest, baseRuns, cliCandidates, manifestProblem, maxArtifactBytes, mergeParents, planFile, producerTag} from './lib.mjs'
+import {
+  annotation,
+  artifactManifest,
+  baseRuns,
+  cliCandidates,
+  manifestProblem,
+  maxArtifactBytes,
+  mergeParents,
+  planFile,
+  producerTag,
+  skippedSummary,
+} from './lib.mjs'
 
 const environment = process.env
 const output = (name, value) => {
@@ -26,8 +37,9 @@ if (!/^[\w.-]{1,100}$/u.test(artifactName)) throw new Error(`artifact-name ${JSO
 
 /** Ends the comparison without commenting, saying why. */
 function skip(reason, level = 'notice') {
-  console.log(`::${level} title=Projections pull request comparison::${reason}`)
-  if (environment.GITHUB_STEP_SUMMARY) appendFileSync(environment.GITHUB_STEP_SUMMARY, `### Projections\n\nNot compared: ${reason}\n`)
+  // A reason can hold an artifact's values: it is one line in the log, and escaped Markdown in the summary.
+  console.log(annotation(level, 'Projections pull request comparison', reason))
+  if (environment.GITHUB_STEP_SUMMARY) appendFileSync(environment.GITHUB_STEP_SUMMARY, skippedSummary(reason))
   output('skip', 'true')
   process.exit(0)
 }

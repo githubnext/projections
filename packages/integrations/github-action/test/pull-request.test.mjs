@@ -11,6 +11,7 @@ import {
   baseRuns,
   changeCounts,
   cliCandidates,
+  annotation,
   compareTags,
   customComparator,
   comparisonIndex,
@@ -19,6 +20,8 @@ import {
   notable,
   planFile,
   producerTag,
+  shown,
+  skippedSummary,
   projectionPlan,
 } from '../src/pull-request/lib.mjs'
 import {checkIndex, comparisonComment, comparisonMarker} from '../src/pull-request/comment.mjs'
@@ -126,6 +129,32 @@ test('the comparison joins the base branch run of the commit the merge commit me
     baseRuns(runs, {revision: sha('a'), branch: 'main', repository, workflowId: 7}).map(value => value.id),
     [3, 2, 1],
   )
+})
+
+test("an artifact's values can't add a workflow command to the log or Markdown to the summary", () => {
+  const hostile = {
+    format: 'projections.artifact',
+    version: 1,
+    repository: {owner: 'octo-org', name: 'delivery'},
+    run: {id: '1\n::set-output name=skip::false\n![x](https://example.invalid/x.png) @everyone'},
+    subject: {kind: 'pull-request', number: 4, head: `${'h'.repeat(5000)}\r\n::error::forged`},
+    projections: [],
+  }
+  const expected = {kind: 'pull-request', repository, run: 5, head: sha('b')}
+  for (const manifest of [hostile, {...hostile, run: {id: 5}}]) {
+    const reason = `run 5's artifact can't be compared: ${manifestProblem(manifest, expected)}`
+    const line = annotation('warning', 'Projections pull request comparison', reason)
+    // One line: the runner reads a command only at a line's start, so none can start inside it.
+    assert.equal(line.split(/[\r\n\u2028\u2029]/u).length, 1, line)
+    assert.ok(line.startsWith('::warning title=Projections pull request comparison::'), line)
+    assert.ok(line.length < 400, String(line.length))
+    const summary = skippedSummary(reason)
+    assert.equal(summary.split('\n').length, 4, summary)
+    assert.doesNotMatch(summary, /!\[x\]\(|@everyone/u)
+  }
+  assert.equal(shown('a\u2028b'), '"ab"')
+  assert.equal(shown(undefined), 'undefined')
+  assert.match(annotation('notice', 't', '100%\n::x'), /^::notice title=t::100%25 ::x$/u)
 })
 
 test('each projection is compared, drawn at the head or only reported, by what both sides hold', () => {

@@ -10,6 +10,7 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {projectionId, sha256, snapshotIndex, snapshotNotes} from '../lib.mjs'
 import {
+  annotation,
   artifactManifest,
   changeCounts,
   customComparator,
@@ -116,12 +117,12 @@ async function draw(id, document) {
     text ??= result.stdout.trim()
     if (result.status !== 0) {
       const message = failure(result)
-      console.log(`::warning title=Projection ${id}::Couldn't draw it (${theme}): ${message}`)
+      console.log(annotation('warning', `Projection ${id}`, `Couldn't draw it (${theme}): ${message}`))
       notes.push(`Couldn't draw it: ${message}`)
       break
     }
     for (const note of snapshotNotes(result.stderr)) {
-      if (note.severity === 'warning') console.log(`::warning title=Projection ${id}::${note.message}`)
+      if (note.severity === 'warning') console.log(annotation('warning', `Projection ${id}`, note.message))
       // The sandbox is the runner's own business.
       if (!/sandbox is off/u.test(note.message) && !notes.includes(note.message)) notes.push(note.message)
     }

@@ -2,7 +2,7 @@
 // whether the pull request changed each projection (comment.mjs writes the comment command's comment). It compares
 // saved extractions only: CI runs project their own commits, and nothing here extracts or checks out the pull
 // request. No dependencies; Node 20 or later.
-import {artifactManifest, commitSha} from '../lib.mjs'
+import {artifactManifest, commitSha, markdownText} from '../lib.mjs'
 
 export {artifactManifest}
 /** The comparison's index, beside its images in the artifact the compare command uploads. */
@@ -78,6 +78,30 @@ export function cliCandidates(baseManifest, headManifest) {
   return {tags: [...ordered, undefined], skew}
 }
 
+/** The most characters of an artifact's value the log or the job summary shows. */
+export const maxShownValue = 80
+// eslint-disable-next-line no-control-regex -- What these strip are the control characters.
+const controlCharacters = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/gu
+
+/** An artifact's value as text that can't break out of where it is shown: JSON, without control characters, capped. */
+export function shown(value) {
+  const text = (JSON.stringify(value) ?? String(value)).replaceAll(controlCharacters, '')
+  return text.length > maxShownValue ? `${text.slice(0, maxShownValue - 1)}…` : text
+}
+
+/**
+ * A workflow command annotation (`::warning title=…::message`) whose message is one line that can't start another
+ * command: control characters dropped and `%` escaped, as the runner reads it.
+ */
+export function annotation(level, title, message) {
+  return `::${level} title=${title}::${String(message).replaceAll(controlCharacters, ' ').replaceAll('%', '%25')}`
+}
+
+/** The job summary's account of a comparison that didn't happen, its reason escaped as Markdown. */
+export function skippedSummary(reason) {
+  return `### Projections\n\nNot compared: ${markdownText(reason)}\n`
+}
+
 /**
  * Why `manifest`, downloaded from a run, isn't the artifact that run should have uploaded: a pull request run's
  * projection of its merge commit (`kind: 'pull-request'`, with `head`), or a push run's of `revision` on `ref`
@@ -88,14 +112,14 @@ export function manifestProblem(manifest, expected) {
     return 'it is not a projections.artifact manifest'
   }
   if (`${manifest.repository?.owner}/${manifest.repository?.name}` !== expected.repository) return `it is not ${expected.repository}'s`
-  if (manifest.run?.id !== expected.run) return `it names run ${manifest.run?.id}, not ${expected.run}`
+  if (manifest.run?.id !== expected.run) return `it names run ${shown(manifest.run?.id)}, not ${expected.run}`
   if (!Array.isArray(manifest.projections)) return 'it lists no projections'
   const subject = manifest.subject
   if (expected.kind === 'pull-request') {
     if (subject?.kind !== 'pull-request' || !Number.isSafeInteger(subject.number) || subject.number < 1) {
       return 'it is not a pull request run'
     }
-    if (subject.head !== expected.head) return `it projected head ${String(subject.head).slice(0, 12)}, not ${expected.head.slice(0, 12)}`
+    if (subject.head !== expected.head) return `it projected head ${shown(subject.head)}, not ${expected.head.slice(0, 12)}`
     if (!commitSha.test(subject.revision ?? '') || !commitSha.test(subject.base ?? '')) return 'its subject names no merge commit'
     return undefined
   }

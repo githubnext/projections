@@ -3065,7 +3065,7 @@
   },
   "packages/renderers/graph/browser/architecture.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 18
+      "count": 16
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 3
@@ -3102,12 +3102,7 @@
   },
   "packages/renderers/graph/src/architecture/collapse.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
-    }
-  },
-  "packages/renderers/graph/src/architecture/view.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
+      "count": 7
     }
   },
   "packages/renderers/graph/src/dependencies/collapse.ts": {

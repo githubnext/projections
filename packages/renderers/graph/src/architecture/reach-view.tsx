@@ -1,0 +1,81 @@
+// The architecture's reach view: what each entry point reaches, as a grid per kind of entry point, rows the entry
+// points and columns the outside systems their flows reach. A comparison lists the entry points whose reach changed
+// and folds the rest.
+import {useEffect, useMemo, useState} from 'react'
+import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
+import {
+  ContentView,
+  Fold,
+  Group,
+  MatrixGrid,
+  Stack,
+  useKindNoun,
+  type MatrixAxis,
+  type RendererProps,
+} from '@githubnext/projections-renderer-kit/react'
+import {countText} from '@githubnext/projections-renderer-kit'
+import {reachTable, type ReachRow, type ReachTable} from './reach.js'
+
+/** Draws `table` (`reachTable` of the document), declaring `controls` (the presentation's, which switch back). */
+export function ReachView({props, table, controls}: {props: RendererProps; table: ReachTable; controls: readonly RendererControl[]}) {
+  const {comparing, locale, onSelect, selectedId, declareControls} = props
+  useEffect(() => declareControls(controls), [declareControls, controls])
+  const noun = useKindNoun()
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
+  const columns: MatrixAxis = useMemo(
+    () => ({name: 'reaches', values: table.columns.map(column => ({key: column.key, label: column.label, change: column.change}))}),
+    [table],
+  )
+  return (
+    <ContentView>
+      <Stack>
+        {table.groups.map(([kind, rows]) => {
+          const words = noun(kind)
+          // A comparison draws the entry points whose reach changed; the rest fold, unless the person opened them.
+          const shown = comparing && !open.has(kind) ? rows.filter(row => row.changed) : rows
+          const folded = rows.length - rows.filter(row => row.changed).length
+          return (
+            <Group key={kind} title={words.plural} meta={countText(rows.length, words.singular, words.plural, locale)}>
+              {shown.length > 0 && (
+                <MatrixGrid
+                  label={`What each of the ${words.plural} reaches`}
+                  rows={{
+                    name: words.singular,
+                    font: 'code',
+                    values: shown.map(row => ({key: row.id, label: row.label, change: row.change})),
+                  }}
+                  columns={columns}
+                  cell={(key, column) => cellOf(shown, key, column)}
+                  emphasis={1}
+                  onSelect={onSelect}
+                  selectedId={selectedId}
+                />
+              )}
+              {comparing && folded > 0 && (
+                <Fold count={folded} noun={words.plural} open={open.has(kind)} onToggle={() => setOpen(toggled(open, kind))} />
+              )}
+            </Group>
+          )
+        })}
+      </Stack>
+    </ContentView>
+  )
+}
+
+function cellOf(rows: readonly ReachRow[], key: string, column: string | undefined) {
+  const cell = column === undefined ? undefined : rows.find(row => row.id === key)?.cells.get(column)
+  if (!cell) return null
+  return {change: cell.change, ...(cell.id === undefined ? {} : {id: cell.id})}
+}
+
+function toggled(set: ReadonlySet<string>, key: string): ReadonlySet<string> {
+  const next = new Set(set)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  return next
+}
+
+/** The reach table of a document, or undefined when it says nothing of reach (see `reachTable`). */
+export function useReachTable(model: RendererProps['model']): ReachTable | undefined {
+  return useMemo(() => reachTable(model), [model])
+}

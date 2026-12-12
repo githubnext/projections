@@ -12,6 +12,20 @@ export const collapseAbove = 40
  * of 70 components and 180 relationships takes 0.8 s a layout in Node, several times that on a CI runner's browser).
  */
 export const oneRevisionCollapseAbove = 60
+/**
+ * In an architecture large enough to collapse, this many or more unchanged components of one kind outside every boundary
+ * (a request flow's tools, its background loops, its feature flags) fold into one card that counts them. Fewer stay
+ * drawn: a kind with a handful or a dozen components, such as the stores and services flows end at, is what the overview
+ * is for, while a kind with scores of them is a list the overview can only crowd.
+ */
+export const kindFoldMinimum = 20
+
+/**
+ * A kind the architecture's reach view lists (the `boundary` entities `reaches` ends at) folds with this many or more
+ * unchanged components, whatever `kindFoldMinimum` says: the overview draws how flows get there, and the reach view
+ * what each entry point reaches, so its unchanged summary would only cross the overview with a link from every entry.
+ */
+export const listedKindFoldMinimum = 2
 
 // dependencies/view.tsx
 

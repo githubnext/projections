@@ -238,7 +238,9 @@ test('node names are monospace identifiers that stay inside their cards; kinds s
 test('a wide fan-out wraps into a block whose relationships enter and leave its tray as one', async ({page}) => {
   const {before, after} = wideFanOut()
   for (const request of [{extraction: after}, {before, after, progress: 1}, {before, after, comparisonMode: 'diff' as const}]) {
-    const renderer = await openRenderer(page, {renderer: 'graph', ...request})
+    // A custom projection declares its words for its kinds, which the trays count in.
+    const projection = {id: 'tools', title: 'Tools', kinds: {tool: {noun: {singular: 'tool', plural: 'tools'}}}}
+    const renderer = await openRenderer(page, {renderer: 'graph', projection, ...request})
     // In screen pixels: whether a card is in a tray is the same at any zoom.
     const drawn = await renderer.frame.locator('svg.graph').evaluate(svg => {
       const box = (element: Element | null) => {
@@ -262,7 +264,7 @@ test('a wide fan-out wraps into a block whose relationships enter and leave its 
       return {blocks, cards, links}
     })
     // The arrivals and the six remaining issue tools: one block each.
-    expect(drawn.blocks.map(block => block.caption.replace(/ \+\d+$/u, '')).toSorted()).toEqual(['tool (6)', 'tool (8)'])
+    expect(drawn.blocks.map(block => block.caption.replace(/ \+\d+$/u, '')).toSorted()).toEqual(['6 tools', '8 tools'])
     const tray = drawn.blocks.find(block => block.caption.startsWith('8'))?.tray
     const arrivals = drawn.cards.filter(card => card.id.startsWith('tool:') && card.id.includes('automation'))
     expect(arrivals).toHaveLength(8)
@@ -291,7 +293,7 @@ test('16 reports removed together fold into one card that presents them to the h
     const renderer = await openStage(page, harnessInspector(), {scenario: 'graph/mass-removal', comparisonMode, progress: 0})
     const card = renderer.frame.locator(`.graph-node[data-entity-id="${fold}"]`)
     await expect(card).toHaveCount(1)
-    await expect(card).toHaveAttribute('aria-label', 'Show report (16) removed')
+    await expect(card).toHaveAttribute('aria-label', 'Show 16 reports removed')
     await expect(card).toHaveAttribute('aria-expanded', 'false')
     await expect(renderer.frame.locator('.graph-node[data-entity-id^="report:"]')).toHaveCount(0)
     const aliases: unknown = JSON.parse((await card.getAttribute('data-entity-aliases')) ?? '[]')

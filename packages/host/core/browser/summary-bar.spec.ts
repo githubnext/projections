@@ -22,9 +22,11 @@ async function open(page: Page, id: string) {
 
 test.use({viewport: {width: 1280, height: 800}})
 
-test('one revision: the bar floats at the stage foot and counts each kind in the renderer words, with no changes', async ({page}) => {
+test('one revision: the bar floats at the stage foot and counts each kind in the renderer words, in count order, with no changes', async ({
+  page,
+}) => {
   await open(page, 'summary-bar-extraction')
-  await expect(bar(page)).toHaveAttribute('data-sentence', /^3 workspaces · \d+ packages · \d+ dependencies/u)
+  await expect(bar(page)).toHaveAttribute('data-sentence', /^\d+ packages · 3 workspaces · \d+ dependencies/u)
   await expect(bar(page).locator('[data-summary-delta]')).toHaveCount(0)
   // The last row of the stage's foot, which floats 12px above the view's bottom inside its 1px edge.
   const foot = page.locator('.ph-stage-foot')
@@ -43,7 +45,7 @@ test('a comparison: totals with their changes in the change colors, then the upg
   await open(page, 'summary-bar')
   await expect(bar(page)).toHaveAttribute(
     'data-sentence',
-    /workspaces.* · \d+ packages \+\d+ \u2212\d+ ~\d+ · \d+ dependencies \+\d+ \u2212\d+/u,
+    /^\d+ packages \+\d+ \u2212\d+ ~\d+ · \d+ workspaces[^·]* · \d+ dependencies \+\d+ \u2212\d+/u,
   )
   const colors = await bar(page).evaluate(element => {
     const probe = (name: string) => {

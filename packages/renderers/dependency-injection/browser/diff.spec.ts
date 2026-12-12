@@ -39,9 +39,10 @@ test('dependency-injection: a diff card says what changed', async ({page}) => {
       ),
     )
     .toEqual([
-      'services +2 −1',
-      'registrations +2 −1',
+      // In count order: 11 implementations, 11 registrations, 10 services.
       'implementations +2 −1',
+      'registrations +2 −1',
+      'services +2 −1',
       'dependencies +3 −2',
       'runtime resolutions +1 −0',
       '1 lifetime changed',

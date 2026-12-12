@@ -1,14 +1,11 @@
 // Text of several lines set against the edge of the change region holding it (probe call `insets`).
 import type {FlushText} from '../types.js'
 import {fontMetrics} from './font-metrics.js'
-import {colorAlpha, describe, px, visible, visuallyHidden} from './paint.js'
+import {describe, px, visible} from './paint.js'
+import {acrossBand, bandsIn, paints, transparent} from './bands.js'
+import {ownText} from './own-text.js'
 import {regionInset, offsetSlop, rectSlop, insetSlop} from '../constants.js'
 export {regionInset} from '../constants.js'
-
-const transparent = (color: string) => colorAlpha(color) <= 0.01
-
-/** Whether a box paints a surface of its own: a background color or image. */
-const paints = (style: CSSStyleDeclaration) => !transparent(style.backgroundColor) || style.backgroundImage !== 'none'
 
 /** The color a shadow is drawn in: its color function or keyword, `currentColor` when it names none. */
 const shadowColor = (shadow: string) =>
@@ -66,38 +63,6 @@ function regionOf(element: Element): {top: number; bottom: number; left: number}
   return edgeWidths(style)
 }
 
-/**
- * Whether an element is a label: its text box trimmed to its capitals (`text-box`, the kit's `pk-label`) around words
- * alone, centred in its box by its own padding, which the label-centring check measures. A trimmed box holding blocks
- * (a stack of lines) centres none of them.
- */
-function label(element: Element): boolean {
-  const trim = getComputedStyle(element).getPropertyValue('text-box-trim')
-  return trim !== '' && trim !== 'none' && ![...element.children].some(child => !getComputedStyle(child).display.startsWith('inline'))
-}
-
-/**
- * The text a region draws on its own tint: in no region inside it, on no surface of its own there (a status band, a
- * pill) and in no label, shown, and not visually hidden.
- */
-function ownText(region: Element): Text[] {
-  const texts: Text[] = []
-  const walker = document.createTreeWalker(region, NodeFilter.SHOW_TEXT)
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const parent = node.parentElement
-    if (!(node instanceof Text) || !node.data.trim() || !parent) continue
-    let inner: Element | null = parent
-    while (inner && inner !== region && !inner.hasAttribute('data-change') && !paints(getComputedStyle(inner)) && !label(inner)) {
-      inner = inner.parentElement
-    }
-    if (inner !== region) continue
-    const style = getComputedStyle(parent)
-    if (style.visibility === 'hidden' || visuallyHidden(parent, style) || !visible(parent)) continue
-    texts.push(node)
-  }
-  return texts
-}
-
 /** A line box a text's words are drawn on, with the baseline they stand on. */
 interface LineBox {
   top: number
@@ -141,31 +106,39 @@ function lineBoxes(node: Text): LineBox[] {
 /**
  * Change regions (an element marked `data-change`, filled and edged all round, as the kit's `pk-region`) whose text
  * runs to several lines yet starts or ends within `regionInset` px of the region's edge, above, below or before it:
- * a row padded for one line holding a stack of lines, its first pressed against the tint's edge. Text on one line, a
- * row's label centred in its height, is not checked; nor is the end of a line, which an ellipsis may cut, nor an
- * inline-level region (a chip or pill wrapping in its line).
+ * a row padded for one line holding a stack of lines, its first pressed against the tint's edge. Rows and bands edged
+ * above and below (`bandOf`: a table's header and rows) are measured the same way at their top and bottom, so a heading
+ * wrapped onto three lines can't touch the header's lines. Text on one line, a row's label centred in its height, is
+ * not checked; nor is the end of a line, which an ellipsis may cut, nor an inline-level region (a chip or pill wrapping
+ * in its line).
  */
 export function flushText(root: Element = document.body): FlushText[] {
-  const regions = new Map<Element, {top: number; bottom: number; left: number}>()
+  const regions = new Map<Element, {top: number; bottom: number; left?: number; band?: true}>()
   for (const element of root.querySelectorAll('[data-change]')) {
     const edges = regionOf(element)
     if (edges && visible(element)) regions.set(element, edges)
   }
+  for (const [element, edges] of bandsIn(root)) if (!regions.has(element)) regions.set(element, {...edges, band: true})
   const found: FlushText[] = []
   for (const [region, edges] of regions) {
     const box = region.getBoundingClientRect()
-    // Lines inside its box: text drawn past it (a tab hanging off it, a label trimmed to its capitals) is another
-    // check's.
-    const lines = ownText(region)
+    // A region's lines inside its box: text drawn past it (a tab hanging off it, a label trimmed to its capitals) is
+    // another check's. A band's lines across its edge too: text over its line is what this measures.
+    const inside = (line: LineBox) =>
+      edges.band === true
+        ? acrossBand(line, box)
+        : line.top >= box.top - rectSlop && line.bottom <= box.bottom + rectSlop && line.left >= box.left - rectSlop
+    const lines = ownText(region, edges.band === true)
       .flatMap(lineBoxes)
-      .filter(line => line.top >= box.top - rectSlop && line.bottom <= box.bottom + rectSlop && line.left >= box.left - rectSlop)
+      .filter(inside)
     const scale = drawnScale(region)
     if (lineCount(lines, scale) < 2) continue
     // In the region's own CSS px, however a renderer scales its drawing to fit.
     const gaps = {
       top: (Math.min(...lines.map(line => line.top)) - box.top) / scale - edges.top,
       bottom: (box.bottom - Math.max(...lines.map(line => line.bottom))) / scale - edges.bottom,
-      left: (Math.min(...lines.map(line => line.left)) - box.left) / scale - edges.left,
+      left:
+        edges.left === undefined ? Number.POSITIVE_INFINITY : (Math.min(...lines.map(line => line.left)) - box.left) / scale - edges.left,
     }
     const short: FlushText[] = []
     if (gaps.top < regionInset.block - insetSlop) short.push({element: describe(region), side: 'top', gap: gaps.top})

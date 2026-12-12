@@ -145,6 +145,10 @@ test('a DataTable in a Group, and Tags, centre their labels on their capitals, s
     expect(await probe('insets'), JSON.stringify(mode)).toEqual([])
     expect(await probe('frames'), JSON.stringify(mode)).toEqual([])
     expect(await probe('pixels'), JSON.stringify(mode)).toEqual([])
+    // No status word is cut off: a row's status of several parts (Renamed, Modified) wraps in its Change column.
+    const words = await probe('statusText')
+    const cut = Array.isArray(words) ? words.filter(entry => typeof entry === 'object' && entry !== null && 'outOfView' in entry) : words
+    expect(cut, JSON.stringify(mode)).toEqual([])
     // Each row's status (centred on whole pixels, `pk-pixel-centred`) is a whole number of pixels from its cell's top, at most a pixel above
     // its centre: the gap below it is as large, and less than two pixels larger.
     const statuses = await target.locator('.pk-change-status.pk-pixel-centred').evaluateAll(each =>

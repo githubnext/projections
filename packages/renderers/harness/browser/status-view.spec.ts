@@ -5,7 +5,7 @@ import {harnessInspector} from '@githubnext/projections-renderer-harness/playwri
 
 /**
  * The probe behind `status-text` finds status words drawn out of view while their item is in view: a row whose status
- * cell a box scrolls past its edge, or clips. A status in view, or an item whose name is cut too (wholly out of view, or at the edge), is none of it.
+ * cell a box scrolls past its edge, or clips, or a status part its own cell clips beside one in view. A status in view, or an item whose name is cut too (wholly out of view, or at the edge), is none of it.
  */
 test('the status-text probe finds status words a box scrolls or clips out of view', async ({page}, info) => {
   test.skip(info.project.name !== 'chromium-desktop', 'One engine shows the probe works; the checks run in every one.')
@@ -27,6 +27,9 @@ test('the status-text probe finds status words a box scrolls or clips out of vie
       <div style="width:300px;overflow:hidden"><div data-entity-id="fixture-icon" style="display:flex;width:280px"><span style="flex:none;width:80px">name</span><span class="pk-change-status" data-change-status="added" style="display:inline-block;width:24px;overflow:hidden;white-space:nowrap"><i style="display:inline-block;width:16px;height:8px;background:currentColor"></i><span style="margin-left:40px">Added</span></span></div></div>
       <div style="width:300px;overflow:hidden"><div data-entity-id="fixture-segmented" style="display:flex;width:900px"><span style="flex:none;width:600px;white-space:nowrap"><span>name</span><span style="margin-left:500px">rest</span></span><span class="pk-change-status" data-change-status="added">Added</span></div></div>
       <div style="width:300px;overflow:hidden;transform:scale(0.5);transform-origin:0 0"><div data-entity-id="fixture-scaled" style="display:flex;width:600px"><span style="flex:none;width:400px">name</span><span class="pk-change-status" data-change-status="added">Added</span></div></div>
+      <div style="width:300px"><div data-entity-id="fixture-second-part" style="display:flex;width:280px"><span style="flex:none;width:80px">name</span><span class="pk-change-status" style="display:inline-flex;width:64px;overflow:hidden;white-space:nowrap"><span data-change-status="renamed" style="flex:none;width:60px">Renamed</span><span data-change-status="modified" style="flex:none;margin-left:8px">Modified</span></span></div></div>
+      <div style="width:300px"><div data-entity-id="fixture-cut-word" style="display:flex;width:280px"><span style="flex:none;width:80px">name</span><span class="pk-change-status" style="display:inline-flex;width:30px;overflow:hidden;white-space:nowrap"><span data-change-status="modified" style="flex:none">Modified</span></span></div></div>
+      <div style="width:300px"><div data-entity-id="fixture-ellipsis" style="display:flex;width:280px"><span style="flex:none;width:80px">name</span><span class="pk-change-status" title="Modified" style="display:inline-block;width:30px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span data-change-status="modified">Modified</span></span></div></div>
       <style>.fixture-generated::before { content: 'Added' }</style>
       <div style="width:300px"><div data-entity-id="fixture-generated" style="width:280px">generated name <span class="pk-change-status fixture-generated" data-change-status="added" aria-label="Added"></span></div></div>`
     body.prepend(fixture)
@@ -46,6 +49,11 @@ test('the status-text probe finds status words a box scrolls or clips out of vie
   expect(texts.get('fixture-segmented')?.outOfView ?? []).toEqual([])
   // In a box drawn at half its size, past its padding edge as drawn, the status is out of view.
   expect(texts.get('fixture-scaled')?.outOfView).toEqual(['Added'])
+  // A status's second part its own cell clips, its first in view: the first doesn't stand for the second.
+  expect(texts.get('fixture-second-part')?.outOfView).toEqual(['Modified'])
+  // A word cut part-way with nothing to say so is cut off; one cut short in an ellipsis isn't.
+  expect(texts.get('fixture-cut-word')?.outOfView).toEqual(['Modified'])
+  expect(texts.get('fixture-ellipsis')?.outOfView).toBeUndefined()
   // Words only generated (\`::before\`) can't be measured, so they are never called out of view.
   expect(texts.get('fixture-generated')?.outOfView ?? []).toEqual([])
 })

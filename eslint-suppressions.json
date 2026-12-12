@@ -4610,7 +4610,7 @@
   },
   "packages/renderers/testing/src/measure/region-insets.ts": {
     "constants/no-bare-numbers": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/renderers/testing/src/measure/rings.ts": {

@@ -80,7 +80,14 @@ export function Row<T>({
         // pill's label), so the capitals it centres are the ones drawn.
         const code = codeCell(column, item)
         const identifier = code ? identifierAttributes : {}
-        const read = (version: T) => (column.render ? column.render(version) : formatted(column.value?.(version), locale))
+        // Each version's content, rendered once for the cell: what it is, what it shows and what it reserves read it.
+        const rendered = new Map<T, ReactNode>()
+        const read = (version: T): ReactNode => {
+          if (!rendered.has(version)) {
+            rendered.set(version, column.render ? column.render(version) : formatted(column.value?.(version), locale))
+          }
+          return rendered.get(version)
+        }
         // A cell's own text is a label, centred on its capitals with whole line heights (table.css): its value, or the
         // plain text (or nothing) its column's `render` returns for every version (`plainText`). Rendered content (a `ValueList`, a
         // link) keeps its own lines, which a label would set with none.

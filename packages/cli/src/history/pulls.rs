@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use crate::{pull_request, runtime::Runner};
 
 /// How many open pull requests are listed.
-const LIMIT: &str = "50";
+const LIMIT: usize = 50;
 /// How long fetching a pull request's head may take, in milliseconds.
 const FETCH_TIMEOUT_MS: u64 = 120_000;
 /// The fields `gh pr list` reports.
@@ -72,7 +72,8 @@ pub fn pulls(runner: &Runner) -> Result<Value> {
         return Ok(json!({"available": false, "reason": reason, "pulls": [], "branch": null}));
     }
     let environment = environment(runner)?;
-    let argv = ["gh", "pr", "list", "--state", "open", "--limit", LIMIT, "--json", FIELDS];
+    let limit = LIMIT.to_string();
+    let argv = ["gh", "pr", "list", "--state", "open", "--limit", &limit, "--json", FIELDS];
     let listed = match pull_request::invoke(runner, &argv, &root, &environment, None) {
         Ok(listed) => listed,
         Err(error) => {
@@ -91,12 +92,29 @@ pub fn pulls(runner: &Runner) -> Result<Value> {
         .ok()
         .map(|branch| branch.trim().to_owned());
     let current = branch.and_then(|branch| {
-        pulls
-            .iter()
-            .find(|pull| pull["headRefName"] == branch.as_str())
-            .map(|pull| pull["number"].clone())
+        branch_pull(&pulls, &branch, || {
+            let argv = [
+                "gh", "pr", "list", "--state", "open", "--head", &branch, "--limit", "1", "--json", FIELDS,
+            ];
+            let found = pull_request::invoke(runner, &argv, &root, &environment, None).ok()?;
+            parse(&found).first()?["number"].as_u64()
+        })
     });
     Ok(json!({"available": true, "pulls": pulls, "branch": current}))
+}
+
+/// The open pull request whose head is `branch`: from the list, or, when the list is full (a repository with more open
+/// pull requests than it holds), from `lookup`, which asks for that branch's alone.
+fn branch_pull(pulls: &[Value], branch: &str, lookup: impl FnOnce() -> Option<u64>) -> Option<u64> {
+    let listed = pulls
+        .iter()
+        .find(|pull| pull["headRefName"] == branch)
+        .and_then(|pull| pull["number"].as_u64());
+    match listed {
+        Some(number) => Some(number),
+        None if pulls.len() >= LIMIT => lookup(),
+        None => None,
+    }
 }
 
 /// `POST /api/pulls/pair`: the pair a pull request compares, locally: the merge base of its base branch
@@ -158,5 +176,25 @@ mod tests {
         assert_eq!(pulls[0]["author"], "mona");
         assert_eq!(pulls[0]["isDraft"], true);
         assert!(parse("not json").is_empty());
+    }
+
+    #[test]
+    fn the_branchs_pull_request_is_asked_for_alone_when_the_list_is_full() {
+        let pull = |number: u64, branch: &str| json!({"number": number, "headRefName": branch});
+        let asked = std::cell::Cell::new(false);
+        let lookup = || {
+            asked.set(true);
+            Some(999)
+        };
+        // Listed: no need to ask.
+        assert_eq!(branch_pull(&[pull(7, "mine")], "mine", lookup), Some(7));
+        assert!(!asked.get());
+        // Not in a list with room for more: there is none.
+        assert_eq!(branch_pull(&[pull(7, "other")], "mine", lookup), None);
+        assert!(!asked.get());
+        // Not in a full list: it may be older than those listed, so the branch's own is asked for.
+        let full: Vec<Value> = (1..=LIMIT as u64).map(|number| pull(number, "other")).collect();
+        assert_eq!(branch_pull(&full, "mine", lookup), Some(999));
+        assert!(asked.get());
     }
 }

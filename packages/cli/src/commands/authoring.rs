@@ -172,14 +172,29 @@ pub struct Validate {
     pub quiet: bool,
 }
 
+/// `--command`'s argv: a JSON array of strings, its program first. A shell command line in its place is suggested back
+/// as one, split at its spaces, when it holds no quotes or escapes that splitting would get wrong.
+fn command_argv(text: &str) -> Result<Value> {
+    if let Ok(argv) = serde_json::from_str::<Vec<String>>(text)
+        && !argv.is_empty()
+    {
+        return Ok(json!(argv));
+    }
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let example = if !words.is_empty() && !text.trim_start().starts_with('[') && !text.contains(['"', '\'', '\\']) {
+        serde_json::to_string(&words)?
+    } else {
+        r#"["ruby","tools/flags.rb"]"#.to_owned()
+    };
+    bail!("--command takes the extractor's command as a JSON array of strings, its program first, for example --command '{example}'")
+}
+
 pub fn init(directory: &Path, args: Init) -> Result<()> {
     let root = Runner::at_checkout(directory.to_path_buf(), false).repository_root()?;
     let extractor = match (args.extractor, args.command, args.language) {
         (Some(id), _, _) if args.inputs.is_empty() => Some(scaffold::Extractor::Builtin(id)),
         (Some(id), _, _) => Some(scaffold::Extractor::BuiltinWith(id, inputs(&args.inputs)?)),
-        (None, Some(command), _) => Some(scaffold::Extractor::Command(
-            artifact::parse(&command).context("--command must be a JSON array of strings")?,
-        )),
+        (None, Some(command), _) => Some(scaffold::Extractor::Command(command_argv(&command)?)),
         (None, None, Some(language)) => Some(scaffold::Extractor::Starter(Some(match language {
             Language::Node => scaffold::Language::Node,
             Language::Python => scaffold::Language::Python,

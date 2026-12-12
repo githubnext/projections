@@ -1,6 +1,7 @@
 package requestflows_test
 
 import (
+	"fmt"
 	"go/types"
 	"path/filepath"
 	"strings"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
 	"github.com/githubnext/projections/packages/extractors/sdk-go/requestflows"
+	"github.com/githubnext/projections/packages/extractors/sdk-go/requestflows/flowstest"
 )
 
 // run runs passes over the tools fixture.
@@ -222,5 +224,83 @@ func TestBoundaryReachKeepsItsShape(t *testing.T) {
 	}
 	if !volatile["/data/via"] || !volatile["/data/path"] {
 		t.Errorf("volatile %+v", extraction.Volatile)
+	}
+}
+
+// Review regressions, over a module with the harder cases (testdata/edge): what a convention's entry points run, and
+// how the kit and inputs hold a composition to account.
+func TestEntryPointsRunWhatTheirCodeRuns(t *testing.T) {
+	compose := func(options requestflows.Options) requestflows.Passes {
+		return requestflows.Default(options).
+			Before(requestflows.PassReach,
+				requestflows.Dispatch("tool", requestflows.ByField("tools.Call", "Name")),
+				requestflows.Background("background"),
+				requestflows.Pass{Name: "evidence", Run: func(flow *requestflows.Flow) error {
+					entry, err := flow.AddEntry("job", "nightly", "nightly", nil)
+					entry.File, entry.Line = "server/server.go", 1
+					return err
+				}},
+			).
+			After(requestflows.PassReach, requestflows.BoundaryReach(nil))
+	}
+	c := flowstest.Compose(t, filepath.Join("testdata", "edge"), requestflows.Options{}, compose)
+	for _, id := range []string{
+		// An interface method a case calls runs each module type's implementation.
+		"calls:tool:archive-all->func:(example.com/edge/server.dbArchiver).Archive",
+		"reaches:tool:archive-all->boundary:sql-database:write",
+		// A generic function's instantiation runs its declaration.
+		"calls:tool:batch->func:example.com/edge/server.batch",
+		"reaches:tool:batch->boundary:sql-database:write",
+		// A function that reads and writes reaches both.
+		"reaches:tool:sync->boundary:sql-database:call",
+		"reaches:tool:sync->boundary:sql-database:write",
+		// A goroutine literal that does more runs as itself, its own client calls included.
+		"writes:background:go server.(*Server).Start->sink:database:sql-database",
+		"reaches:background:go server.(*Server).Start->boundary:sql-database:write",
+	} {
+		if !c.Has(id) {
+			t.Errorf("missing %s in %v", id, c.Added())
+		}
+	}
+	if job, _ := c.Entity("job:nightly"); len(job.Evidence) != 1 || job.Evidence[0].Source != "server/server.go" {
+		t.Errorf("job:nightly has evidence %v", job.Evidence)
+	}
+}
+
+// recorder is a testing.TB that keeps the errors it is given.
+type recorder struct {
+	testing.TB
+	errors []string
+}
+
+func (r *recorder) Helper()           {}
+func (r *recorder) Error(args ...any) { r.errors = append(r.errors, fmt.Sprint(args...)) }
+func (r *recorder) Errorf(format string, args ...any) {
+	r.errors = append(r.errors, fmt.Sprintf(format, args...))
+}
+
+func TestTheKitRefusesACompositionThatChangesTheBuiltInsItems(t *testing.T) {
+	relabel := func(options requestflows.Options) requestflows.Passes {
+		return requestflows.Default(options).After(requestflows.PassReach, requestflows.Pass{Name: "relabel", Run: func(flow *requestflows.Flow) error {
+			flow.Graph.Lookup("route:GET /health").Label = "health"
+			return nil
+		}})
+	}
+	r := &recorder{TB: t}
+	flowstest.Compose(r, filepath.Join("testdata", "edge"), requestflows.Options{}, relabel)
+	if len(r.errors) == 0 || !strings.Contains(strings.Join(r.errors, "\n"), "changed the built-in's route:GET /health") {
+		t.Errorf("the kit said %v", r.errors)
+	}
+}
+
+func TestEmptyPatternsAreAConfigurationError(t *testing.T) {
+	request, err := extractor.ReadRequest(strings.NewReader(`{"protocolVersion":0,"projection":{"id":"flows","definition":` +
+		`{"id":"flows","inputs":{"patterns":[]}}},"repository":{"mode":"in-place","root":"/repo",` +
+		`"revision":{"kind":"working-tree","ref":"WORKTREE","commit":"","dirty":true}},"capabilities":{"trusted":true,"network":false}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := requestflows.ReadOptions(request); err == nil || !strings.Contains(err.Error(), "inputs.patterns must contain Go package patterns") {
+		t.Errorf("empty patterns: %v", err)
 	}
 }

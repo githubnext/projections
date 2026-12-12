@@ -107,7 +107,15 @@ func BoundaryReach(classify Classify) Pass {
 				current := queue[0]
 				queue = queue[1:]
 				for _, key := range sortedKeys(current.facts.sinks) {
-					reach(Boundary{System: core.system(core.sinks[key]), Write: current.facts.access[key][accessWrites]}, current.path)
+					// Each access on its own: a function that reads and writes a sink reaches both. A client's other
+					// calls (Prepare, Close) count only when it neither reads nor writes.
+					access, system := current.facts.access[key], core.system(core.sinks[key])
+					if access[accessWrites] {
+						reach(Boundary{System: system, Write: true}, current.path)
+					}
+					if access[accessReads] || access[accessCalls] && !access[accessWrites] {
+						reach(Boundary{System: system}, current.path)
+					}
 				}
 				for _, callee := range core.called(current.facts) {
 					verdict, boundary := Follow, Boundary{}

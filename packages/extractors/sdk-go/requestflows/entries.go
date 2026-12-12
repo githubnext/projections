@@ -65,19 +65,25 @@ type Entry struct {
 	Reaches []string
 	// route is the route it is, for one the Routes pass adds.
 	route *route
+	// core resolves what a step runs, for one AddEntry adds.
+	core *flows
 }
 
 // Runs makes the entry point run fn as its handler.
 func (e *Entry) Runs(fn *types.Func) { e.RunsAs(RoleHandler, fn) }
 
-// RunsAs makes the entry point run fn in role, once.
+// RunsAs makes the entry point run fn in role, once: a generic function's declaration for an instantiation, and each
+// module type's method that implements a module interface method, as a call through the interface runs.
 func (e *Entry) RunsAs(role string, fn *types.Func) {
-	for _, step := range e.Steps {
-		if step.Role == role && step.Func == fn {
-			return
+	fns := []*types.Func{fn.Origin()}
+	if e.core != nil {
+		fns = e.core.concrete(fn.Origin())
+	}
+	for _, fn := range fns {
+		if !slices.ContainsFunc(e.Steps, func(step Step) bool { return step.Role == role && step.Func == fn }) {
+			e.Steps = append(e.Steps, Step{Role: role, Func: fn})
 		}
 	}
-	e.Steps = append(e.Steps, Step{Role: role, Func: fn})
 }
 
 // Entries are the entry points, in the order passes added them.
@@ -99,7 +105,7 @@ func (f *Flow) AddEntry(ns Namespace, key, label string, data any) (*Entry, erro
 	if found := f.byID[ns.ID(key)]; found != nil {
 		return found, nil
 	}
-	entry := &Entry{ID: ns.ID(key), Kind: string(ns), Label: label, Data: data}
+	entry := &Entry{ID: ns.ID(key), Kind: string(ns), Label: label, Data: data, core: f.f}
 	f.add(entry)
 	return entry, nil
 }

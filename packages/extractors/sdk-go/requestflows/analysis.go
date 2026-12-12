@@ -31,7 +31,13 @@ func Analyze(dir string, patterns []string, visitors ...goprogram.Visitor) (*Ana
 	visit := func(program *goprogram.Program, pkg *types.Package, files []*ast.File, info *types.Info) {
 		f.program = program
 		f.visit(pkg, files, info)
-		f.facts.visit(program, pkg, files, info)
+		f.facts.visit(program, pkg, files, info, func(lit *ast.FuncLit) *fnFacts {
+			facts := newFacts(nil, pkg, program.Fset.Position(lit.Pos()))
+			facts.node = lit
+			f.summarize(info, lit.Body, facts)
+			f.goroutines = append(f.goroutines, facts)
+			return facts
+		})
 	}
 	program, err := goprogram.Load(dir, patterns, goprogram.Visitors(append([]goprogram.Visitor{visit}, visitors...)...))
 	if err != nil {

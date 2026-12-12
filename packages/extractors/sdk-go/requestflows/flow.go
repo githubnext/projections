@@ -39,6 +39,9 @@ func (f *Flow) Evidence(file string, line int) []extractor.Evidence {
 	if file == "" {
 		return nil
 	}
+	if !filepath.IsAbs(file) {
+		file = filepath.Join(f.root, filepath.FromSlash(file))
+	}
 	relative, err := filepath.Rel(f.root, file)
 	if err != nil || strings.HasPrefix(relative, "..") {
 		return nil

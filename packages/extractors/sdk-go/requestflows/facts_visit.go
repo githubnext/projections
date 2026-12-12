@@ -19,13 +19,15 @@ type factVisitor struct {
 	fn      *types.Func
 	// recorded are the literals recorded already (see composite).
 	recorded map[*ast.CompositeLit]bool
+	// summarize summarizes a function literal as the core summarizes functions: what it calls and the sinks it uses.
+	summarize func(*ast.FuncLit) *fnFacts
 }
 
-func (f *Facts) visit(program *goprogram.Program, pkg *types.Package, files []*ast.File, info *types.Info) {
+func (f *Facts) visit(program *goprogram.Program, pkg *types.Package, files []*ast.File, info *types.Info, summarize func(*ast.FuncLit) *fnFacts) {
 	if testSupport(pkg) {
 		return
 	}
-	v := &factVisitor{facts: f, program: program, info: info}
+	v := &factVisitor{facts: f, program: program, info: info, summarize: summarize}
 	for _, file := range files {
 		for _, decl := range file.Decls {
 			switch decl := decl.(type) {
@@ -123,9 +125,10 @@ func (v *factVisitor) calls(body ast.Node) []*types.Func {
 	seen := map[*types.Func]bool{}
 	ast.Inspect(body, func(node ast.Node) bool {
 		if call, ok := node.(*ast.CallExpr); ok {
-			if fn := staticCallee(v.info, call); fn != nil && fn.Pkg() != nil && v.program.Matched[fn.Pkg().Path()] && !seen[fn] {
-				seen[fn] = true
-				out = append(out, fn)
+			// A generic function's instantiations are its declaration, as the core keys them.
+			if fn := staticCallee(v.info, call); fn != nil && fn.Pkg() != nil && v.program.Matched[fn.Pkg().Path()] && !seen[fn.Origin()] {
+				seen[fn.Origin()] = true
+				out = append(out, fn.Origin())
 			}
 		}
 		return true

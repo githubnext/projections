@@ -86,6 +86,10 @@ func Background(ns Namespace) Pass {
 			if err != nil {
 				return err
 			}
+			if goroutine.lit != nil {
+				entry.Steps = append(entry.Steps, Step{Role: RoleHandler, lit: goroutine.lit})
+				continue
+			}
 			for _, fn := range sortedFuncs(goroutine.Calls) {
 				entry.Runs(fn)
 			}

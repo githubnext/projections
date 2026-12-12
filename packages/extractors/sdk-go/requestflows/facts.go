@@ -104,6 +104,8 @@ type Goroutine struct {
 	// Calls are the module functions a literal calls, in source order (Target alone for a function value).
 	Calls    []*types.Func
 	Position token.Position
+	// lit is the literal's summary when it does more than call Target: Background runs it.
+	lit *fnFacts
 }
 
 // spawners are the library functions that run their function argument concurrently, by full name.

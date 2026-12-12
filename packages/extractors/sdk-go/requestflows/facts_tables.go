@@ -122,6 +122,9 @@ func (v *factVisitor) goroutine(fun ast.Expr, call *ast.CallExpr, at ast.Node) {
 		goroutine.Calls = v.calls(lit.Body)
 		if len(lit.Body.List) == 1 && len(goroutine.Calls) == 1 {
 			goroutine.Target = goroutine.Calls[0]
+		} else if v.summarize != nil {
+			// A literal that does more runs as itself: its calls and the clients it uses directly.
+			goroutine.lit = v.summarize(lit)
 		}
 	} else {
 		var target *types.Func
@@ -131,10 +134,10 @@ func (v *factVisitor) goroutine(fun ast.Expr, call *ast.CallExpr, at ast.Node) {
 			target = value.Func
 		}
 		if target != nil && target.Pkg() != nil && v.program.Matched[target.Pkg().Path()] {
-			goroutine.Target, goroutine.Calls = target, []*types.Func{target}
+			goroutine.Target, goroutine.Calls = target.Origin(), []*types.Func{target.Origin()}
 		}
 	}
-	if goroutine.Target != nil || len(goroutine.Calls) > 0 {
+	if goroutine.Target != nil || len(goroutine.Calls) > 0 || goroutine.lit != nil {
 		v.facts.Goroutines = append(v.facts.Goroutines, goroutine)
 	}
 }

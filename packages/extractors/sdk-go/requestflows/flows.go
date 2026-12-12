@@ -70,8 +70,9 @@ type flows struct {
 	mains       map[string]bool
 	registering map[string]bool
 	scope       map[string]bool
-	// facts are the convention facts (see facts.go).
-	facts Facts
+	// facts are the convention facts (see facts.go), and goroutines the summaries of the goroutine literals they hold.
+	facts      Facts
+	goroutines []*fnFacts
 }
 
 func newFlows() *flows {

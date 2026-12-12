@@ -57,6 +57,9 @@ func ReadOptions(request *extractor.Request) (Options, error) {
 	if options.Patterns == nil {
 		options.Patterns = []string{"./..."}
 	}
+	if len(options.Patterns) == 0 {
+		return Options{}, fmt.Errorf("inputs.patterns must contain Go package patterns, not command flags")
+	}
 	for _, pattern := range options.Patterns {
 		if strings.HasPrefix(pattern, "-") {
 			return Options{}, fmt.Errorf("inputs.patterns must contain Go package patterns, not command flags")

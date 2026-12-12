@@ -129,6 +129,9 @@ func (f *flows) resolveHeld() {
 	for _, literal := range literals {
 		f.mergeHeld(literal, merged)
 	}
+	for _, literal := range f.goroutines {
+		f.mergeHeld(literal, merged)
+	}
 	f.literals = literals
 }
 

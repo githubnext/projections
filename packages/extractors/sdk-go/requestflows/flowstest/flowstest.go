@@ -13,6 +13,7 @@ package flowstest
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
@@ -29,7 +30,10 @@ type Composition struct {
 
 // Compose runs the built-in (requestflows.Default) and compose over the Go module in dir (patterns from options,
 // default ./...), and fails t unless the composition:
-//   - keeps every item the built-in draws, so it builds on the built-in rather than changing what it finds;
+//   - keeps every item the built-in draws, unchanged, so it builds on the built-in rather than changing what it finds:
+//     each entity's label, evidence and data, and each relationship's ends and data. Only what new entry points
+//     legitimately change may differ: a function's kind (the role an entry point runs it in, handler for one) and the
+//     functions drawn inside it (data.folds), since a function an entry point now calls is drawn on its own;
 //   - draws the same extraction when run again, so it is deterministic;
 //   - draws a well-formed extraction: unique IDs, and relationships between items it draws (extractor.Normalize).
 //
@@ -70,6 +74,9 @@ func Compose(t testing.TB, dir string, options requestflows.Options, compose fun
 			t.Errorf("the composition lost %s, which the built-in draws: compose on top of requestflows.Default rather than changing it", id)
 		}
 	}
+	for _, problem := range changed(c.BuiltIn, c.Extraction) {
+		t.Error(problem)
+	}
 	if again := run(compose(options)); !equal(t, again, c.Extraction) {
 		t.Error("the composition drew a different extraction when run again: keep every pass deterministic (sort what you range over a map)")
 	}
@@ -85,6 +92,60 @@ func Compose(t testing.TB, dir string, options requestflows.Options, compose fun
 		}
 	}
 	return c
+}
+
+// changed says how the composition changed the items it shares with the built-in, beyond a function's role and folds.
+func changed(builtIn, composed extractor.Extraction) []string {
+	var problems []string
+	entities := map[string]extractor.Entity{}
+	for _, entity := range composed.Entities {
+		entities[entity.ID] = entity
+	}
+	for _, before := range builtIn.Entities {
+		after, ok := entities[before.ID]
+		if !ok {
+			continue
+		}
+		if after.Label != before.Label || !jsonEqual(after.Evidence, before.Evidence) || !jsonEqual(withoutFolds(after.Data), withoutFolds(before.Data)) {
+			problems = append(problems, "the composition changed the built-in's "+before.ID+": add items of your own rather than changing its")
+		}
+		function := strings.HasPrefix(before.ID, "func:")
+		if after.Kind != before.Kind && !function {
+			problems = append(problems, "the composition changed the kind of the built-in's "+before.ID)
+		}
+	}
+	relationships := map[string]extractor.Relationship{}
+	for _, relationship := range composed.Relationships {
+		relationships[relationship.ID] = relationship
+	}
+	for _, before := range builtIn.Relationships {
+		after, ok := relationships[before.ID]
+		if !ok {
+			continue
+		}
+		if after.Kind != before.Kind || after.From != before.From || after.To != before.To || !jsonEqual(after.Data, before.Data) {
+			problems = append(problems, "the composition changed the built-in's "+before.ID+": add relationships of your own rather than changing its")
+		}
+	}
+	return problems
+}
+
+// withoutFolds is data without the functions drawn inside the function (data.folds), which new entry points change.
+func withoutFolds(data map[string]any) map[string]any {
+	out := map[string]any{}
+	for key, value := range data {
+		if key != "folds" {
+			out[key] = value
+		}
+	}
+	return out
+}
+
+// jsonEqual reports whether a and b encode identically.
+func jsonEqual(a, b any) bool {
+	left, errLeft := json.Marshal(a)
+	right, errRight := json.Marshal(b)
+	return errLeft == nil && errRight == nil && string(left) == string(right)
 }
 
 // Has reports whether the composition draws an entity or relationship with id.

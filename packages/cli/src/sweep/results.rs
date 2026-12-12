@@ -343,9 +343,9 @@ pub fn notes(reuse: &[Reuse], results: Option<&Results>) -> Vec<String> {
             Why::NotSwept => format!("The latest `explore --sweep` didn't try {id}, so it was swept"),
             Why::Definition => format!("{id}'s definition changed since the latest `explore --sweep`, so it was swept again"),
             Why::Environment => format!(
-                "{id} depends on the environment it runs in (its toolchain, variables or dependencies), not only the repository's files, so it was swept again, extracting only what wasn't cached in this same environment"
+                "{id} depends on the environment it runs in (its toolchain, variables or dependencies), not only the repository's files, so it was swept, extracting only what wasn't cached in this same environment"
             ),
-            Why::Observed => format!("{id}'s extractions are observations, which are never reused, so it was swept again"),
+            Why::Observed => format!("{id}'s extractions are observations, which are never reused, so it was swept"),
             Why::Version => continue,
         });
     }

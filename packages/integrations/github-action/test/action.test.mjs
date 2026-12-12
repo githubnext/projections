@@ -276,6 +276,18 @@ test("every document has its role's own path, whatever the IDs, in either order,
       assert.equal(sha256(files.get(entry.verification.path)), entry.verification.sha256)
     }
   }
+  // Paths that differ only in case are one file where the artifact is downloaded to a case-insensitive volume (macOS,
+  // Windows), so they are refused in either order; distinct names in mixed case are not.
+  for (const ids of [
+    ['api', 'API'],
+    ['API', 'api'],
+  ]) {
+    assert.throws(
+      () => splitBatch(verifiedBatch(ids), splitOptions),
+      /differ only in case, so a case-insensitive file system would keep one/u,
+    )
+  }
+  assert.equal(splitBatch(verifiedBatch(['Api', 'apis']), splitOptions).files.size, 5)
   assert.equal(artifactPath('api', 'verification'), 'verifications/api.json')
   assert.equal(artifactPath('api.verification', 'extraction'), 'projections/api.verification.json')
 })

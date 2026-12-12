@@ -24,9 +24,17 @@ export function artifactPath(id, role) {
   return `${prefix}${id}${suffix}`
 }
 
-/** Adds `bytes` at `path` to an artifact's `files`, refusing a path another document already has. */
+/**
+ * Adds `bytes` at `path` to an artifact's `files`, refusing a path another document already has, or one that differs
+ * from another's only in case: downloaded to a case-insensitive file system (macOS's, Windows'), they are one file.
+ */
 export function place(files, path, bytes) {
   if (files.has(path)) throw new Error(`Two documents of this artifact would both be ${path}`)
+  const folded = path.toLowerCase()
+  const twin = [...files.keys()].find(other => other.toLowerCase() === folded)
+  if (twin) {
+    throw new Error(`${twin} and ${path} differ only in case, so a case-insensitive file system would keep one of them`)
+  }
   files.set(path, bytes)
 }
 

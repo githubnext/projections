@@ -42,6 +42,9 @@ struct Profiles {
 pub(super) struct Contract {
     /// The manifest's path at an artifact's root.
     pub(super) manifest: String,
+    /// What a projection ID may be, as an anchored regular expression.
+    #[serde(rename = "projectionId", deserialize_with = "pattern")]
+    projection_id: regex::Regex,
     /// The manifest versions a reader accepts.
     versions: Vec<u64>,
     /// Each version's layout: role to location.
@@ -49,7 +52,17 @@ pub(super) struct Contract {
     profiles: Profiles,
 }
 
+/// A regular expression the contract states as a string.
+fn pattern<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<regex::Regex, D::Error> {
+    regex::Regex::new(&String::deserialize(deserializer)?).map_err(serde::de::Error::custom)
+}
+
 impl Contract {
+    /// Whether `id` is a projection ID, which names no directory: only then may it name a document's path.
+    pub(super) fn identifier(&self, id: &str) -> bool {
+        self.projection_id.is_match(id)
+    }
+
     /// `version` when a reader accepts manifests of it.
     pub(super) fn readable(&self, version: &serde_json::Value) -> Option<u64> {
         version.as_u64().filter(|version| self.versions.contains(version))
@@ -80,6 +93,10 @@ mod tests {
     #[test]
     fn the_contract_places_every_role_where_its_version_says_and_imports_what_the_engine_reads() {
         assert_eq!(CONTRACT.manifest, "projections.artifact.json");
+        assert!(CONTRACT.identifier("api.verification") && CONTRACT.identifier(&"z".repeat(100)));
+        for id in ["../outside", "a/b", "", ".hidden", &"z".repeat(101)] {
+            assert!(!CONTRACT.identifier(id), "{id}");
+        }
         assert_eq!(CONTRACT.readable(&serde_json::json!(0)), Some(0));
         assert_eq!(CONTRACT.readable(&serde_json::json!(1)), Some(1));
         assert_eq!(CONTRACT.readable(&serde_json::json!(2)), None);

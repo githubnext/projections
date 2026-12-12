@@ -102,6 +102,7 @@ pub(super) fn extractions(directory: &Path, manifest: &Value, origin: &Origin) -
         let (Some(file), Some(sha256), Some(id)) = (entry["path"].as_str(), entry["sha256"].as_str(), entry["id"].as_str()) else {
             continue;
         };
+        ensure!(CONTRACT.identifier(id), "Invalid projection ID {id} in {}", manifest_path.display());
         ensure!(
             file == CONTRACT.path(id, "extraction", version),
             "Invalid document path {file} in {}",

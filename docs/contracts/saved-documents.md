@@ -136,8 +136,11 @@ Where each kind goes, and the limits below, are one contract
 ([`packages/schemas/src/artifact.ts`](../../packages/schemas/src/artifact.ts),
 also generated as
 [`fixtures/artifact-contract.json`](../../packages/schemas/fixtures/artifact-contract.json))
-that the Action writes by and the CLI reads by. A reader checks that each
-document's path is the one its manifest version's layout gives its projection.
+that the Action writes by and the CLI reads by. The Action refuses to write two
+documents at one path, or at paths that differ only in case, which a
+case-insensitive file system (macOS's, Windows') would keep as one file. A
+reader checks that each entry's ID is a projection ID and that its document's
+path is the one its manifest version's layout gives that ID.
 
 For a push event, `subject` is
 `{"kind": "push", "ref": "refs/heads/main", "revision": "<sha>"}`. A pull

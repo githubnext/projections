@@ -554,6 +554,20 @@ fn ci_artifacts_of_every_version_the_contract_reads_are_reused_and_others_are_re
     fs::write(&manifest_path, serde_json::to_vec(&manifest).unwrap()).unwrap();
     let error = format!("{:#}", show(misplaced.path()).unwrap_err());
     assert!(error.contains("Invalid document path verifications/probe.json"), "{error}");
+
+    // An ID that isn't one can't name a path, even the one its version's layout would make of it: nothing outside
+    // the artifact is read.
+    let outside = tempfile::tempdir().unwrap();
+    let escaping = outside.path().join("artifact");
+    artifact(&escaping, &[("probe", &extracted)]);
+    fs::write(outside.path().join("outside.json"), serde_json::to_vec(&extracted).unwrap()).unwrap();
+    let manifest_path = escaping.join("projections.artifact.json");
+    let mut manifest: Value = serde_json::from_slice(&fs::read(&manifest_path).unwrap()).unwrap();
+    manifest["projections"][0]["id"] = json!("../../outside");
+    manifest["projections"][0]["path"] = json!("projections/../../outside.json");
+    fs::write(&manifest_path, serde_json::to_vec(&manifest).unwrap()).unwrap();
+    let error = format!("{:#}", show(&escaping).unwrap_err());
+    assert!(error.contains("Invalid projection ID ../../outside"), "{error}");
 }
 
 /// A stand-in for gh answering `responses` (a shell `case` pattern over its

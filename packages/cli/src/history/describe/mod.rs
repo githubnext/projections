@@ -265,7 +265,7 @@ pub fn describe_with(request: &Request, facts: &Facts) -> Value {
             "title": title,
             "meaning": names::meaning(&choice, facts),
             "fact": names::fact(&choice, facts, Some(&pair)),
-            "size": names::size(&choice, facts),
+            "size": names::size(&choice, facts, Some(&pair)),
             "pairTitle": choice.title,
             "automatic": automatic,
         },

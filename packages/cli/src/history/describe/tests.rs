@@ -181,6 +181,7 @@ fn a_held_branch_pair_is_named_and_counted_from_its_own_before_after_checking_ou
     assert_ne!(before, "main");
     assert_eq!(view["choice"]["detail"], format!("{before} → your files · 1 commit"));
     assert_eq!(view["choice"]["fact"], "1 commit");
+    assert_eq!(view["choice"]["size"], "1 commit");
 }
 
 #[test]

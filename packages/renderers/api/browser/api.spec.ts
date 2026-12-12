@@ -627,6 +627,107 @@ test("a signature's long first token is never cut where its first line fits it",
 })
 
 /**
+ * A signature's first token of several segments (the kit's `pk-token`, such as `protocolVersion:`) starts its first line,
+ * set back by the indent, and has that line's room, as a long first token does: it never wraps inside where its first
+ * line holds it, at its own width or narrowed so it fits that line only with the indent, plain, in the diff and in a
+ * pane. Wrapped inside, its second line would hang below the signature's last line, which the label trims, and be drawn
+ * over the next row.
+ */
+test("a signature's first token of several segments never wraps where its first line holds it", async ({page}) => {
+  // The row changes in its other data, so its signature is drawn as it is, as an unchanged row's is.
+  const field = (deprecated: boolean) =>
+    extraction('api/v0', [
+      {id: 'extraction:protocolVersion', kind: 'field', label: 'protocolVersion', data: {signature: 'protocolVersion: 0', deprecated}},
+    ])
+  const [was, now] = [field(false), field(true)]
+  for (const [request, label] of [
+    [{before: was, after: now, comparisonMode: 'diff'}, 'diff'],
+    [{before: was, after: now, comparisonMode: 'side-by-side', progress: 1}, 'pane'],
+    [{extraction: was}, 'plain'],
+  ] as const) {
+    const renderer = await openRenderer(page, {renderer: 'api', ...request})
+    const signature = renderer.frame.locator('.api-signature').last()
+    for (const width of ['natural', 'first line only'] as const) {
+      const lines = await signature.evaluate((pre, narrowed) => {
+        const token = pre.querySelector<HTMLElement>('.pk-token')
+        if (!token) return -1
+        const style = getComputedStyle(pre)
+        if (narrowed) {
+          const indent = -Number.parseFloat(style.textIndent)
+          const chrome = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight)
+          token.style.width = 'max-content'
+          const whole = token.getBoundingClientRect().width
+          token.style.width = ''
+          // Room for the token on the first line (content and indent), less than it on a further line.
+          pre.style.maxWidth = `${chrome + whole - indent / 2}px`
+        }
+        return token.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(token).lineHeight)
+      }, width === 'first line only')
+      expect(lines, `${label}, ${width}: has a first token of several segments`).toBeGreaterThan(0)
+      expect(lines, `${label}, ${width}: its first token is on one line`).toBeLessThanOrEqual(1)
+    }
+  }
+})
+
+/**
+ * A token longer than its line (a .NET constructor's qualified name and its first parameter's type) breaks at its own
+ * break opportunities, inline with the text around it, never as a box of its own: what follows it (`name)`) shares its
+ * last line, the signature takes no more lines than its text needs, and every further line, a part's included, starts
+ * at the signature's hanging indent.
+ */
+test('a token longer than its line breaks inline with the text around it, and its further lines keep the hanging indent', async ({
+  page,
+}) => {
+  const [was, now] = [fixture('aspire-redis-before'), fixture('aspire-redis-after')]
+  const renderer = await openRenderer(page, {renderer: 'api', before: was, after: now, comparisonMode: 'diff', width: 1280})
+  const lines = (id: string) =>
+    renderer.frame.locator(`[data-entity-id="${id}"] .api-signature`).evaluate(pre => {
+      // Each line's text and where its first character starts, read off the screen.
+      const found = new Map<number, {text: string; left: number}>()
+      const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent ?? ''
+        for (let index = 0; index < text.length; index++) {
+          const character = text.charAt(index)
+          if (!character.trim() || character === '\u200b' || (pre.querySelector('.api-line-mark')?.contains(node) ?? false)) continue
+          const range = document.createRange()
+          range.setStart(node, index)
+          range.setEnd(node, index + 1)
+          const box = range.getBoundingClientRect()
+          if (!box.width) continue
+          const top = Math.round(box.top)
+          const line = found.get(top) ?? {text: '', left: box.left}
+          found.set(top, {text: `${line.text}${character}`, left: Math.min(line.left, box.left)})
+        }
+      }
+      const indent = -Number.parseFloat(getComputedStyle(pre).textIndent)
+      const start = pre.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(pre).paddingLeft)
+      return [...found.entries()]
+        .toSorted(([a], [b]) => a - b)
+        .map(([, line], index) => ({text: line.text.trim(), at: Math.round(line.left - start + (index === 0 ? indent : 0))}))
+    })
+  const ctor = 'api:Aspire.Hosting.Redis:M:Aspire.Hosting.ApplicationModel.RedisResource.#ctor'
+  const one = await lines(`${ctor}(System.String)`)
+  const two = await lines(`${ctor}(System.String,Aspire.Hosting.ApplicationModel.ParameterResource)`)
+  for (const [label, drawn] of [
+    ['one parameter', one],
+    ['two parameters', two],
+  ] as const) {
+    expect(
+      drawn.filter(line => Math.abs(line.at) > 1),
+      `${label}: every line starts at the signature's start or its hanging indent`,
+    ).toEqual([])
+  }
+  // Read without its spaces, which draw nothing.
+  expect(one.find(line => line.text.endsWith('name)'))?.text, 'what follows the long token shares its last line').toMatch(/Stringname\)$/u)
+  // No taller than its text needs: in a desktop's 1280px frame, as many lines as it drew before tokens were kept whole.
+  if ((page.viewportSize()?.width ?? 0) >= 1280) {
+    expect(one.length, 'one parameter').toBeLessThanOrEqual(2)
+    expect(two.length, 'two parameters').toBeLessThanOrEqual(3)
+  }
+})
+
+/**
  * A changed signature's runs read in source order, each insert in place: read off the screen line by line, left to
  * right, its text is the after signature (the diff, and the After pane), at a desktop's and a phone's width. A short last
  * part (`s, r` gaining `r`) leaves the first part less room than the hanging indent, which it still fills (the first
@@ -731,5 +832,42 @@ test("a union's added members are marked whole, and its members wrap between the
       return [...found]
     })
     expect(inside, `${width}px: breaks inside a word`).toEqual([])
+  }
+})
+
+test("an added or marked run's tokens are underlined like the rest of it, so the change never rests on color alone", async ({page}) => {
+  const operation = (signature: string, security: string) => ({
+    ...declaration('operation:get', signature, 'operation'),
+    data: {signature, attributes: [{name: 'security', value: security}]},
+  })
+  const [was, now] = [
+    extraction('api/v0', [operation('get(itemId) → 200: Item', 'oauth(items:read)')]),
+    extraction('api/v0', [operation('get(itemId, includeArchived: ArchiveFilterOptions) → 200: Item', 'oauth(items:read, items:write)')]),
+  ]
+  // The diff's added runs, and the After pane's marked ones, as a host holds that pane.
+  for (const comparisonMode of ['diff', 'side-by-side'] as const) {
+    const pane = comparisonMode === 'side-by-side' ? ({pane: 'after', highlighting: 1} as const) : {}
+    const renderer = await openRenderer(page, {renderer: 'api', before: was, after: now, comparisonMode, progress: 1, ...pane})
+    const words = renderer.frame.locator(':is(.api-attribute-value, .api-signature) :is(ins, mark) :is(.pk-token, .pk-unbreakable-text)')
+    // A word's underline is its own where it is a box of its own, or, where it is an inline box, that of the element
+    // between it and its run that draws one, which reaches it.
+    const drawn = await words.evaluateAll(nodes =>
+      nodes.map(node => {
+        const run = node.closest('ins, mark')
+        const decorated = (element: Element | null) => (element ? getComputedStyle(element).textDecorationLine : 'none')
+        let line = decorated(node)
+        if (getComputedStyle(node).display === 'inline') {
+          for (let element = node.parentElement; element && line === 'none'; element = element === run ? null : element.parentElement) {
+            line = decorated(element)
+          }
+        }
+        return `${node.textContent}:${line}`
+      }),
+    )
+    expect(drawn.length, comparisonMode).toBeGreaterThan(0)
+    expect(
+      drawn.filter(word => !word.endsWith(':underline')),
+      comparisonMode,
+    ).toEqual([])
   }
 })

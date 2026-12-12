@@ -201,6 +201,17 @@ doesn't promise a top-heavy result, so renderers place items with this.
 | `lines` | `lines: Array<Array<number>>` | Item indices on each line, in order. |
 | `widths` | `widths: Array<number>` | Each line's width: its items plus the gaps between them. |
 
+### `betweenTokens`
+
+```ts
+betweenTokens(text: string, index: number): boolean
+```
+
+The token rule: whether a break at `index` falls between tokens (after a space or line break), not inside one (after
+a separator, before a camelCase capital or an opening bracket). A line breaks between tokens where one fits, so
+`function: WithInfoValidatorFunction` moves its type to the next line whole; it breaks inside a token only where the
+token alone is longer than the rest of the line can hold, as `BreakableText` breaks HTML text (`pk-token`).
+
 ### `BlockedBoxEdge`
 
 ```ts
@@ -536,10 +547,11 @@ The room a card icon takes before the kind line's text: its box and the gap afte
 cardLabelLines(label: string, room: number, max?: number): Array<string>
 ```
 
-A card's label on lines of `room` characters: whole on one when it fits, else wrapped after its dots, slashes and
-other separators, or before a capital inside a camelCase name or an opening bracket (see `wrapText`), onto at most `max` lines, the last
-ending in an ellipsis when that isn't enough or a word is longer than a line. With `max` 1 (the default) a longer
-label is cut to one line.
+A card's label on lines of `room` characters, by the wrap-before-truncating rule: whole on one when it fits, else
+wrapped between its words, after its dots, slashes and other separators, or before a capital inside a camelCase name
+or an opening bracket (see `wrapText`), onto at most `max` lines (`titleLines` by default). Only a label that needs
+more, or a word longer than a line, is cut, keeping its end (`cutKeepingEnd`), where names that share a start tell
+themselves apart. With `max` 1 (a file's path) a longer label is cut on its one line the same way.
 
 ### `cardLabelWidth`
 
@@ -1301,6 +1313,22 @@ ellipsis: `create-issue max 1, only bug, documentation` and the same with `, pri
 `…documentation, priority`. Where that still hides the difference (a word longer than the room), each is an excerpt
 around it instead.
 
+### `cutKeepingEnd`
+
+```ts
+cutKeepingEnd(text: string, limit: number): string
+```
+
+The end-kept cut rule, the wrap-before-truncating rule's last resort for a name (a card's label past its
+`titleLines`): `text` in at most `limit` characters, the ellipsis included, whole when it fits, else its start, an
+ellipsis and its end. Names that share a start (a namespace, a verb) tell themselves apart at their ends:
+`Microsoft.Extensions.DependencyInjection.Abstractions` keeps `…Abstractions`, and `Refresh upcoming and missing
+episodes` keeps `…episodes`, where a cut at the end would leave two names reading the same. The end starts at a break
+opportunity (`textBreaks`) and takes at most `keptEndShare` of the room, and the start ends at one too
+(`orders.…Abstractions`, not `orders.Fulf…Abstractions`) unless no word of it fits; where no end that short starts at
+a break (one long word), the text is cut at its end inside the word, as `wrapText` cuts one. Show the whole text
+where the reader can find it: a tooltip, the details.
+
 ### `cutText`
 
 ```ts
@@ -1316,6 +1344,25 @@ defaultBorderWidths: BorderWidths
 ```
 
 The default theme's widths, used before the document's are read.
+
+### `densityCut`
+
+```ts
+densityCut(whole: string): { "data-projections-cut": "density"; title: string }
+```
+
+Marks text cut on one line on purpose, to keep a dense row one line tall (a compact list of many rows, beside a
+one-line signature), the one exception the wrap-before-truncating rule allows: spread it on the element whose text is
+cut, or the row around it. `whole` is the uncut text, its tooltip, which the `wrap-before-cut` check requires. Use it
+only where wrapping would grow a row that is otherwise one line; everywhere else, wrap.
+
+### `densityCutAttribute`
+
+```ts
+densityCutAttribute: "data-projections-cut"
+```
+
+The attribute a density cut carries (`densityCut`), which the `wrap-before-cut` check reads.
 
 ### `describeChange`
 
@@ -1395,7 +1442,7 @@ What `diffCardText` lays out: an entity row's two versions and the renderer's ca
 | `fields` | `fields?: Array<FieldLine> \| undefined` | Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit` of each item's. |
 | `icon` | `icon?: boolean \| undefined` | Whether the card shows an icon before its kind line (see `GraphCanvasProps.icon`), which its kind line makes room for. |
 | `kind` | `kind?: undefined \| { context?: boolean; identifier?: boolean; note?: string; text: string }` | The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. |
-| `labelLines` | `labelLines?: number \| undefined` | Most lines the label's width is measured on (see `GraphCanvasProps.labelLines`), by the card label width rule (`cardLabelWidth`): a label longer than the widest card holds on one line needs only the widest line of the block it wraps onto, so long dotted names don't widen the card to the widest. It still wraps whole, however many lines it takes. |
+| `labelLines` | `labelLines?: number \| undefined` | Most lines the label's width is measured on (see `GraphCanvasProps.labelLines`, `titleLines` by default), by the card label width rule (`cardLabelWidth`): a label longer than the widest card holds on one line needs only the widest line of the block it wraps onto, so long dotted names don't widen the card to the widest. It still wraps whole, however many lines it takes. |
 | `prose` | `prose?: boolean` | The label is human language, drawn in sans. |
 | `reserve` | `reserve?: number \| undefined` | Room kept free at the right of the kind line, for an expander (see `EntityCard`). |
 | `status` | `status?: Array<StatusPart> \| undefined` | The parts of the card's status footer (see `SvgChangeStatus`), which the card is wide enough to hold. |
@@ -1414,6 +1461,7 @@ One line of a diff card's text: an SVG `<text>` at (`x`, `y`) made of styled spa
 |---|---|---|
 | `anchor` | `anchor?: "end"` | `end` for a line aligned to the card's right (a detail beside the kind line); starts at `x` otherwise. |
 | `className` | `className: string` | The line's role, for its style: `node-kind`, `node-label`, `node-detail`, `node-field-key` or `node-field-value`. |
+| `excerpt` | `excerpt?: boolean` | The line shows an excerpt of a changed value: what both sides share at their start or end is left out, marked by an ellipsis, by design (the changed-value rule, `changedValueLines`). Drawn as `excerptAttribute`, which the `wrap-before-cut` check passes by. |
 | `identifier` | `identifier: boolean` | Drawn in the monospace font (an identifier or value). |
 | `of` | `of?: Array<string>` | The items whose change the line shows, when they aren't its card (see `FieldLine.of`). |
 | `spans` | `spans: Array<DiffCardSpan>` | The line's text in runs, each in its own tone. |
@@ -1424,7 +1472,7 @@ One line of a diff card's text: an SVG `<text>` at (`x`, `y`) made of styled spa
 ### `diffCardMetrics`
 
 ```ts
-diffCardMetrics: { bottom: 15; charWidth: 7.5; fieldGap: 2; fieldLineLimit: 3; fieldsGap: 6; fileTextLeft: 40; firstBaseline: 21; labelGap: 6; line: 14; proseCharWidth: 6.6; textInset: 16; textLeft: 16; valueLineLimit: 6 }
+diffCardMetrics: { bottom: 15; changedValueLines: 12; charWidth: 7.5; fieldGap: 2; fieldLineLimit: 3; fieldsGap: 6; fileTextLeft: 40; firstBaseline: 21; labelGap: 6; line: 14; proseCharWidth: 6.6; textInset: 16; textLeft: 16; valueLineLimit: 6 }
 ```
 
 Card geometry in card units: text runs from `textLeft` (`fileTextLeft` on a file card, after its icon) to
@@ -1882,6 +1930,15 @@ entityPresence(change: EntityChange<unknown>, progress: number): number
 ```
 
 Linear presence for renderers without staged timing: arrivals fade in, departures out.
+
+### `excerptAttribute`
+
+```ts
+excerptAttribute: "data-projections-excerpt"
+```
+
+The attribute an excerpt of a long change carries (a diff card's line, `DiffCardLine.excerpt`, or a `ValueChange` side
+that starts where the two differ), which `wrap-before-cut` passes by.
 
 ### `Extraction`
 
@@ -2408,7 +2465,7 @@ What decides a graph card's width, besides its entity: the renderer's card text 
 | `detail` | `detail?: ((entity: Entity) => string \| undefined) \| undefined` | A short code identifier right of the kind line, such as a version, cut to `cardTextMetrics.detailLength`. |
 | `icon` | `icon?: ((entity: Entity) => string \| undefined) \| undefined` | A card's icon before its kind line (`GraphCanvasProps.icon`), which the kind line makes room for. |
 | `kindLine` | `kindLine?: ((entity: Entity) => KindLineText \| undefined) \| undefined` | The renderer's kind line for an entity (`GraphCanvasProps.kindLine`); `entityKindLine` of its kind otherwise. |
-| `labelLines` | `labelLines?: number \| undefined` | Most lines a label wraps onto (`GraphCanvasProps.labelLines`): the card then needs only its widest line's width. |
+| `labelLines` | `labelLines?: number \| undefined` | Most lines a label wraps onto (`GraphCanvasProps.labelLines`, `titleLines` by default): the card then needs only its widest line's width. |
 | `prose` | `prose?: ((entity: Entity) => boolean) \| undefined` | Whether an entity's label is human language, measured in semibold sans; otherwise it is measured as code. |
 | `status` | `status?: ((row: EntityChange<Entity>) => Array<StatusPart> \| undefined) \| undefined` | In a comparison, the parts of a row's status footer (the domain's wording, else the comparison's own), which the card makes room for; leave it out for one revision, which has no status. |
 | `textScale` | `textScale?: number` | The theme's extra-small type size over the default 12: text, and the cards that hold it, scale with it. |
@@ -2691,6 +2748,17 @@ isMassFold(id: string): boolean
 ```
 
 Whether an item is a card or link `foldMassChanges` adds.
+
+### `isOpaqueHash`
+
+```ts
+isOpaqueHash(segment: string): boolean
+```
+
+The hash rule: whether a segment of text (`textSegments`) is an opaque hash (a SHA-256 digest, a Git commit), at
+least `hashMinLength` hexadecimal digits. A hash is one token: it never breaks inside, and takes a line of its own
+when it doesn't fit after what comes before it; only one too long even for a line of its own is cut, at a stable
+length (`hashShownLength` digits, its start, which identifies it), not wherever the line ends.
 
 ### `isRewrite`
 
@@ -4983,8 +5051,8 @@ whatever follows it; after one of `, . _ / - :` (after a run of them, so `::` an
 before a closing `)` or `]`, and never after the `.` inside a number or version such as `3.11`, `insideNumber`); before a capital that starts a word inside a camelCase or PascalCase identifier
 (`order|Service`, `HTTP|Server`, `Base64|Encoder`, but `IClock` and a code such as `4C8P` whole), and before a
 `(`, `[` or `<` that opens an argument list, index or generic after a name (`categorize|(transactions)`,
-`List|<Order>`, `items|[0]`). Nowhere else: a line never breaks inside a word, and a bracket stays with what it
-holds. The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
+`List|<Order>`, `items|[0]`). Nowhere else: a line never breaks inside a word or an opaque hash (`hashRuns`, so
+`aAbB…` is one hash, not a camelCase name), and a bracket stays with what it holds. The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
 
 ### `textPill`
 
@@ -5024,6 +5092,17 @@ How many step slots a schedule spans: one per step, plus its reading parts.
 Report it with the step ends (`client.steps(ends, slots)`) so the host's
 default pace gives every slot the same time, and reading never speeds up
 the motion around it.
+
+### `titleLines`
+
+```ts
+titleLines: 3
+```
+
+The wrap-before-truncating rule's line limit for a title (a graph card's label, a group's title): a title longer
+than its line wraps between words onto up to this many lines, its box growing to hold them, and is cut only past
+them (`cutKeepingEnd`). Three lines hold a sentence-long task name or a long dotted package ID
+(`Microsoft.Extensions.DependencyInjection.Abstractions`) whole on the widest card, which stays wider than tall.
 
 ### `token`
 
@@ -5512,17 +5591,19 @@ endpoints carry no change decoration and release the badge's footprint.
 ### `BreakableText`
 
 ```ts
-BreakableText({ text, next, suffix, title }: { next?: string | undefined; suffix?: ReactNode; text: string; title?: string }): Element | string
+BreakableText({ text, next, suffix, suffixLength, title }: { next?: string | undefined; suffix?: ReactNode; suffixLength?: number | undefined; text: string; title?: string | undefined }): Element | string
 ```
 
 Data text (an identifier, a path, a value) that wraps in HTML only where the kit's `wrapText` breaks it: a break
 opportunity (`pk-wbr`) after each space or `, . _ / - :` and before a capital inside a camelCase name or a bracket opening arguments, an index or a generic (`textSegments`), and nowhere inside a
 word. Its element (`pk-breakable`) turns off breaking anywhere else, and a long segment is set whole
-(`pk-unbreakable`): where a line is too narrow for it, it ends in an ellipsis and its title has the whole text. Text
+(`pk-unbreakable`): where a line is too narrow for it, it ends in an ellipsis and its title has the whole text (`title`,
+the value `text` was cut from where it is a cut, so it never hides that value's own tooltip behind the cut). Text
 that is one run of a longer value (a changed run of a signature) ends in a break opportunity when the value may
 break after it: pass the text that follows it in `next` (or the rest of the value from there), so the break follows
 the same rules across runs. A `suffix` (a list's separator) stays on its last line, inside its last segment, which is
-set whole and cut short where the line is too narrow for both. A line
+set whole and cut short where the line is too narrow for both; pass the characters it draws in `suffixLength`, which
+a hash set whole keeps room for beside it (`pk-hash`). A line
 break is its own break opportunity, with none drawn after it (`endsInLineBreak`), so it reads as a space where text
 collapses white space and still ends the line where text keeps it.
 A `title` names what the text stands for when it shows less (a name without the prefix its list shows once): a long
@@ -6099,7 +6180,7 @@ Everything but the renderer props is optional; the defaults draw every entity as
 | `icon` | `icon?: ((entity: Entity) => string \| undefined) \| undefined` | A small icon before a card's kind line, and before a boundary's heading, that says at a glance what the entity is: a name in `cardIconNames` (a subject of the SDK's icon vocabulary, such as `package`, `job` or `schema`, which draws the host's icon for it, or a Lucide name such as `terminal`), drawn 14 units square in the muted text color, always beside the kind line's word. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line keeps room for the icon wherever either revision has one. A changed icon crossfades with the card's own step; the diff shows the After revision's. Pass a stable function: a new one lays out again. |
 | `init` | `init: InitPayload` | The host's `init` message as received: the extraction, or both revisions and their comparison. |
 | `kindLine` | `kindLine?: ((entity: Entity) => KindLineText \| undefined) \| undefined` | A card's kind line (and a boundary's heading) instead of the entity's kind, for example a resource type. `identifier` draws it in the monospace font. `note` follows it in the text font (`aws_db_instance · Replace`). The kind is the more important label: where the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end. |
-| `labelLines` | `labelLines?: number \| undefined` | Most lines a card's label takes (default 1). A label longer than the widest card holds on one line wraps after its dots, slashes and other separators onto up to this many lines (see `cardLabelLines`), the last ending in an ellipsis if that isn't enough, instead of being cut on one; the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either revision needs, and the graph's shared card width holds only its labels' widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows them whole. A file card's path stays on one line; a diff card's label wraps whole, however many lines it takes, but its width likewise holds only the widest line of the block it wraps onto in this many lines. |
+| `labelLines` | `labelLines?: number \| undefined` | Most lines a card's label takes (`titleLines`, 3, by default), by the wrap-before-truncating rule. A label longer than the widest card holds on one line wraps between its words, after its dots, slashes and other separators, onto up to this many lines (see `cardLabelLines`), and only a label that needs more is cut, keeping its end (`cutKeepingEnd`); the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either revision needs, and the layout places it at that height. The graph's shared card width holds only its labels' widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows them whole. A file card's path stays on one line; a diff card's label wraps whole, however many lines it takes, but its width likewise holds only the widest line of the block it wraps onto in this many lines. Pass 1 only where a card has no room to grow. |
 | `locale` | `locale: string` | BCP 47 locale for formatting numbers and dates, for example `en-US`. |
 | `model` | `model: ComparisonModel` | `init` resolved for presentation (see `createModel`): rows keyed by identity, built once per document. |
 | `onAction` | `onAction: (listener: (id: string) => void) => () => void` | Subscribes to the host's `action` messages for declared action controls; returns an unsubscribe function. |

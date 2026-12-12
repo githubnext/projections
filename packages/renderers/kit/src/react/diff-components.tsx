@@ -3,7 +3,7 @@ import {changedValue, identifier as identifierAttributes} from '@githubnext/proj
 import {statusLabels, type ChangeClassification, type Pane} from '../emphasis.js'
 import {formatValue, listMembers, type ListMembers} from '../diff/lines.js'
 import {cutChange} from '../cut.js'
-import {cutBoth, MemberChange, scalarList, type Scalar} from './value-change-parts.js'
+import {cutBoth, excerptMark, MemberChange, scalarList, type Cut, type Scalar} from './value-change-parts.js'
 import {breakable} from './breakable.js'
 import {CodeValue} from './code-value.js'
 import {Chip} from './chip.js'
@@ -93,12 +93,13 @@ export function ValueChange({
   if (pane && variant === 'pills') {
     const shown = paneValue(was.shown, now.shown, pane)
     if (!shown) return null
+    const whole = pane === 'before' ? was.whole : now.whole
     return (
       <span className={`pk-value-change${className ? ` ${className}` : ''}`} data-layout={layout}>
-        <span className="pk-change-pill" data-change={shown.change} title={pane === 'before' ? was.whole : now.whole}>
+        <span className="pk-change-pill" data-change={shown.change} title={whole} {...excerptMark(pane === 'before' ? was : now)}>
           <span className="sr-only">{statusLabels[shown.change]}: </span>
           <span className="pk-label" {...label}>
-            {breakable(shown.value)}
+            {breakable(shown.value, {title: whole})}
           </span>
         </span>
       </span>
@@ -106,22 +107,29 @@ export function ValueChange({
   }
   if (variant === 'text') {
     // Each side as text: code whole (`CodeValue`) or words, with its whole value as its title where it is cut.
-    const text = (value: ReactNode, whole: string | undefined) => {
-      if (!has(value)) return undefined
-      if (isCode) return <CodeValue title={whole}>{breakable(value)}</CodeValue>
-      return <span title={whole}>{breakable(value)}</span>
+    const text = (side: Cut) => {
+      const {shown, whole, excerpt} = side
+      if (!has(shown)) return undefined
+      const mark = excerptMark(side)
+      if (isCode) {
+        const value = <CodeValue title={whole}>{breakable(shown, {title: whole})}</CodeValue>
+        return excerpt ? <span {...mark}>{value}</span> : value
+      }
+      return (
+        <span title={whole} {...mark}>
+          {breakable(shown, {title: whole})}
+        </span>
+      )
     }
-    return (
-      <ValueText before={text(was.shown, was.whole)} after={text(now.shown, now.whole)} {...(className !== undefined ? {className} : {})} />
-    )
+    return <ValueText before={text(was)} after={text(now)} {...(className !== undefined ? {className} : {})} />
   }
   return (
     <span className={`pk-value-change${className ? ` ${className}` : ''}`} data-layout={layout} {...changedValue}>
       {has(was.shown) && (
-        <del className="pk-change-pill" data-change="removed" title={was.whole}>
+        <del className="pk-change-pill" data-change="removed" title={was.whole} {...excerptMark(was)}>
           <span className="sr-only">was </span>
           <span className="pk-label" {...label}>
-            {breakable(was.shown)}
+            {breakable(was.shown, {title: was.whole})}
           </span>
         </del>
       )}
@@ -132,10 +140,10 @@ export function ValueChange({
         </span>
       )}
       {has(now.shown) && (
-        <ins className="pk-change-pill" data-change="added" title={now.whole}>
+        <ins className="pk-change-pill" data-change="added" title={now.whole} {...excerptMark(now)}>
           <span className="sr-only">{has(was.shown) ? ', now ' : 'now '}</span>
           <span className="pk-label" {...label}>
-            {breakable(now.shown)}
+            {breakable(now.shown, {title: now.whole})}
           </span>
         </ins>
       )}

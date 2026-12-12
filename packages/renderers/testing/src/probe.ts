@@ -19,6 +19,7 @@ import {
   subjectIconPlacements,
   changedValues,
   labelLines,
+  textCuts,
   hiddenLines,
   clickBackground,
   clickEntity,
@@ -113,6 +114,7 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   subjectIcons: () => subjectIconPlacements(),
   changedValues: args => changedValues(Array.isArray(args) ? args.filter((id): id is string => typeof id === 'string') : []),
   labelLines: () => labelLines(),
+  textCuts: () => textCuts(),
 }
 
 declare global {

@@ -413,6 +413,9 @@ test('long data wraps only between words, and a word longer than a line is cut',
   // Linear in the text's length: a long value of many short words wraps at once.
   const long = Array.from({length: 20000}, (_, index) => `w${index}`).join('.')
   assert.equal(wrapText(long, 40).join(''), long)
+  // And of many short words between spaces, where each line ends at a break between tokens.
+  const spaced = Array.from({length: 80000}, (_, index) => `w${index}`).join(' ')
+  assert.equal(wrapText(spaced, 40).join(''), spaced)
   for (const text of ['a_b.c/d-e,f:g h', 'module.database.aws_db_instance.main', 'IOrderService']) {
     const lines = wrapText(text, 10)
     assert.equal(lines.join(''), text, 'joining the lines gives the text back')
@@ -452,6 +455,27 @@ test('a field change shown as excerpts lists both whole values for the tooltip',
   const after = `${'prefix.'.repeat(20)}${'b'.repeat(80)}`
   const card = diffCardText({...row, kind: {text: 'Service'}, fields: [{key: 'k', before, after}]})
   assert.deepEqual(card.cut, [before, after])
+  // Its lines are marked as an excerpt, whose ellipsis the wrap-before-cut check passes by.
+  const values = card.lines.filter(line => line.className === 'node-field-value')
+  assert.ok(values.length > 0 && values.every(line => line.excerpt === true))
+})
+
+test('a long changed expression shows the part that differs whole, so a condition added at its end shows (terraform-aws-vpc #1306)', () => {
+  const row = {
+    before: {id: 'r', kind: 'aws_route', label: 'database_dns64_nat_gateway'},
+    after: {id: 'r', kind: 'aws_route', label: 'database_dns64_nat_gateway'},
+  }
+  const before = 'var.create_database_subnet_route_table && var.enable_ipv6 && var.private_subnet_ipv6_native'
+  const after =
+    'var.create_database_subnet_route_table && var.enable_ipv6 && (length(var.private_subnet_ipv6_prefixes) > 0 || var.private_subnet_ipv6_native)'
+  const card = diffCardText({...row, kind: {text: 'aws_route', identifier: true}, fields: [{key: 'count', before, after}]})
+  const shown = card.lines
+    .filter(line => line.className === 'node-field-value')
+    .flatMap(line => line.spans.filter(span => span.tone === 'now').map(span => span.text))
+    .join('')
+  // Whole or from where it differs (what both sides share at their start left out), never cut short of its end.
+  assert.ok(shown.includes('(length(var.private_subnet_ipv6_prefixes) > 0 || var.private_subnet_ipv6_native)'), shown)
+  assert.ok(!shown.endsWith('…'), shown)
 })
 
 test('text breaks after separators and before camelCase capitals, never inside a word', () => {
@@ -527,7 +551,7 @@ test('a diff card lays out its text whole and grows to hold it', () => {
   )
 })
 
-test("a diff card with labelLines is as wide as its long label's wrapped block, not the widest card", () => {
+test("a diff card is as wide as its long label's wrapped block, not the widest card", () => {
   const before = {
     id: 'p',
     kind: 'package',
@@ -547,19 +571,21 @@ test("a diff card with labelLines is as wide as its long label's wrapped block, 
     before: {...before, label},
     after: {...after, label},
   })
-  // Unlimited, the name's whole length asks for the widest card, its icon's room past `cardWidthRange.max` included.
-  const widest = diffCardText(input)
+  // Measured on one line, the name's whole length asks for the widest card, its icon's room past `cardWidthRange.max`
+  // included.
+  const widest = diffCardText({...input, labelLines: 1})
   assert.ok(widest.width > cardWidthRange.max, `${widest.width}`)
-  // On at most three lines it wraps onto the same two after its dots, and the card holds only those and the kind line
-  // with its version change, which is then the widest line.
-  const wrapped = diffCardText({...input, labelLines: 3})
+  // On at most three lines, `titleLines`, by default, it wraps onto the same two after its dots, and the card holds
+  // only those and the kind line with its version change, which is then the widest line.
+  const wrapped = diffCardText(input)
+  assert.deepEqual(diffCardText({...input, labelLines: 3}), wrapped)
   assert.deepEqual(labels(wrapped), ['Microsoft.Extensions.', 'Logging.Abstractions'])
   assert.deepEqual(labels(wrapped), labels(widest))
   assert.equal(wrapped.width, diffCardText({...input, ...named('Polly')}).width)
   assert.ok(wrapped.width <= widest.width - 24, `${wrapped.width}`)
   // A name with nowhere to break keeps the widest card.
   const word = named('x'.repeat(60))
-  assert.equal(diffCardText({...input, ...word, labelLines: 3}).width, diffCardText({...input, ...word}).width)
+  assert.equal(diffCardText({...input, ...word}).width, diffCardText({...input, ...word, labelLines: 1}).width)
   // Where a label breaks depends on the label alone, not on the width the graph's cards share, so an unchanged card
   // reads the same in any graph.
   const name = named('@rspack/plugin-react-refresh')
@@ -613,8 +639,9 @@ test('a field change too long for a card shows the part that differs', () => {
   assert.ok(!all.includes('too long'), all)
   assert.ok(all.includes('"echo 25"') && all.includes('→ …"run":"echo changed"'), all)
   assert.ok(all.includes('…'), 'what is left out is marked')
+  // A change takes up to 12 lines, its sides together (`changedValueLines`), before what differs is cut.
   const values = card.lines.filter(line => line.className === 'node-field-value')
-  assert.ok(values.length <= 6, `${values.length} lines`)
+  assert.ok(values.length <= 12, `${values.length} lines`)
   // A value replaced throughout keeps its start.
   const replaced = diffCardText({
     before: {id: 'h', kind: 'handler', label: 'h'},
@@ -629,7 +656,7 @@ test('a field change too long for a card shows the part that differs', () => {
     after: {id: 'h', kind: 'handler', label: 'h'},
     fields: [{key: 'path', before: 'aaaaaaaaa/'.repeat(90), after: 'bbbbbbbbb/'.repeat(90)}],
   })
-  assert.ok(separated.lines.filter(line => line.className === 'node-field-value').length <= 6)
+  assert.ok(separated.lines.filter(line => line.className === 'node-field-value').length <= 12)
 })
 
 test('a detail only one revision has reads as a change: struck where it went away, marked new where it appeared', () => {

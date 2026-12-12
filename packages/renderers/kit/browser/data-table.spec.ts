@@ -61,9 +61,25 @@ const modes: TableMode[] = [
   // Rows in groups, under the Changes scope: each group's heading once, and its own fold.
   {diff: true, progress: 1, emphasis: 1, folded: true, grouped: true},
   {diff: false, progress: 0.25, emphasis: 0.5, grouped: true},
+  // Columns whose content wraps within them (`wrap`), a changed value's pills wrapping there: plain text and a list.
+  {diff: true, progress: 1, emphasis: 1, listed: true},
+  {diff: false, progress: 1, emphasis: 1, listed: true},
+  // A first column whose content wraps within it: its plain text, one line or more, is centred on its capitals.
+  {diff: true, progress: 1, emphasis: 1, headed: true},
+  {diff: false, progress: 1, emphasis: 0, headed: true},
 ]
 
-test('a DataTable in a Group, and Tags, centre their labels on their capitals, and edges are drawn over corners', async ({
+/**
+ * Whether a mode draws a changed cell's pills in a row short enough to be centred (`centredRoom`): any that shows a
+ * change, but one of columns that wrap (`listed`), whose every changed row holds a list wrapped onto lines of its own,
+ * as tall as its lines, so none is centred (the probe's `pixels` still measures it).
+ */
+function centresPills(mode: TableMode): boolean {
+  if (mode.listed) return false
+  return mode.diff || mode.emphasis > 0
+}
+
+test('a DataTable in a Group, and Tags, centre their labels on their capitals, set them in from their regions, and edges are drawn over corners', async ({
   page: target,
 }) => {
   test.setTimeout(120_000)
@@ -92,6 +108,8 @@ test('a DataTable in a Group, and Tags, centre their labels on their capitals, a
         call,
       )
     expect(await probe('labels'), JSON.stringify(mode)).toEqual([])
+    // A changed value's pill in a column that wraps keeps room between its edge and its lines (region-insets).
+    expect(await probe('insets'), JSON.stringify(mode)).toEqual([])
     expect(await probe('frames'), JSON.stringify(mode)).toEqual([])
     expect(await probe('pixels'), JSON.stringify(mode)).toEqual([])
     // Each row's status (centred on whole pixels, `pk-pixel-centred`) is a whole number of pixels from its cell's top, at most a pixel above
@@ -120,7 +138,7 @@ test('a DataTable in a Group, and Tags, centre their labels on their capitals, a
         return [{row: row.getAttribute('data-entity-id'), above: pill.getBoundingClientRect().top - inner}]
       })
     }, centredRoom)
-    if (mode.diff || mode.emphasis > 0) expect(pills.length, JSON.stringify(mode)).toBeGreaterThan(0)
+    if (centresPills(mode)) expect(pills.length, JSON.stringify(mode)).toBeGreaterThan(0)
     for (const {row, above} of pills) {
       expect(Math.abs(above - Math.round(above)), `${row} ${above}px ${JSON.stringify(mode)}`).toBeLessThan(0.02)
     }
@@ -240,10 +258,16 @@ test('a column of value lists that wrap keeps the table to its frame, every colu
             )
             return [...items, ...(cell && box.right > cell.right + 0.5 ? [pill] : [])]
           }).length
-          // A plain value that wraps keeps its lines' own boxes, with none of a trimmed label's padding.
+          // A plain value that wraps is a label trimmed to its capitals (centred as any cell's text is), and its lines,
+          // with the room the label is given back, end inside its row.
           const padded = [
             ...frame.querySelectorAll('.pk-table-row:not(.pk-table-head) > .pk-table-cell[data-wrap] .pk-table-text.pk-label'),
-          ].filter(text => getComputedStyle(text).paddingTop !== '0px' || getComputedStyle(text).paddingBottom !== '0px').length
+          ].filter(text => {
+            const row = text.closest('.pk-table-row')
+            const trimmed = getComputedStyle(text).getPropertyValue('text-box-trim')
+            const below = row !== null && text.getBoundingClientRect().bottom > row.getBoundingClientRect().bottom + 0.5
+            return below || (CSS.supports('text-box: trim-both cap alphabetic') && (!trimmed || trimmed === 'none'))
+          }).length
           const crushed = [...frame.querySelectorAll('.pk-table-head > .pk-table-cell')].filter(
             cell => cell.scrollWidth > cell.clientWidth + 1,
           ).length

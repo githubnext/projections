@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 53)
+  assert.equal(allChecks.length, 54)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -1056,6 +1056,61 @@ test('text-breaks, kind-lines and label-lines read every view, counting like fin
   )
   assert.equal(labels.status, 'fail')
   assert.match(labels.details[0], /draws the name "handled by" 39px below the first line of its value "OrderCancelled DomainEventHandler"/u)
+})
+
+test("wrap-before-cut's break opportunities are the kit's, and a middle cut is read on both sides", async () => {
+  const {breakOpportunities, couldWrap, hashCut} = await import('../dist/src/measure/text-cuts/shared.js')
+  // As the kit's `textBreaks` (its wrap tests): an acronym's end and a word after digits, no break inside a version's
+  // number or before a closing bracket.
+  assert.deepEqual(breakOpportunities('HTTPServer'), [4])
+  assert.deepEqual(breakOpportunities('Base64Encoder'), [6])
+  assert.deepEqual(breakOpportunities('v2Beta'), [2])
+  assert.deepEqual(breakOpportunities('IClock'), [])
+  assert.deepEqual(breakOpportunities("'3.11'"), [])
+  assert.deepEqual(breakOpportunities('f(a_)'), [1])
+  // None inside an opaque hash, though it mixes cases (the kit's hash rule); a short run is a camelCase word.
+  assert.deepEqual(breakOpportunities('aAbB'.repeat(16)), [])
+  assert.deepEqual(breakOpportunities(`digest: ${'aAbB'.repeat(16)}`), [8])
+  assert.deepEqual(breakOpportunities('aAbB'), [1, 3])
+  // A middle cut (`cutKeepingEnd`) could wrap where its end could, though its start is one word.
+  assert.equal(couldWrap('Refresh…missing episodes'), true)
+  assert.equal(couldWrap('Supercalifragilistic…'), false)
+  // A hash cut at its stable start (the kit's hash rule, in SVG) is cut on purpose, though its first digits in mixed
+  // case read as a camelCase name; so is one in brackets. A shorter or longer cut, or one in a word, is not.
+  const shown = 'aAbB'.repeat(3)
+  assert.equal(hashCut(`${shown}…`), true)
+  assert.equal(hashCut(`[${shown}…`), true)
+  assert.equal(hashCut('aAbB…'), false)
+  assert.equal(hashCut(`${shown}aA…`), false)
+  assert.equal(hashCut(`x${shown}…`), false)
+})
+
+test('wrap-before-cut reads every view and says how to wrap a cut title', async () => {
+  const cutDriver = cuts => ({
+    async load() {
+      return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff', 'animated']}}
+    },
+    async measure(call) {
+      return call === 'textCuts' ? cuts : undefined
+    },
+    sleep: () => Promise.resolve(),
+  })
+  const [clean] = await runChecks(cutDriver([]), subject, {checks: ['wrap-before-cut']})
+  assert.equal(clean.status, 'pass', clean.details.join('\n'))
+  const [cut] = await runChecks(
+    cutDriver([
+      {element: 'g.graph-node[data-entity-id="refresh"]', text: 'Refresh upcoming and miss…', lines: 1},
+      {element: 'g.graph-node[data-entity-id="db"]', text: 'Optimize the…', lines: 2},
+    ]),
+    subject,
+    {checks: ['wrap-before-cut']},
+  )
+  assert.equal(cut.status, 'fail')
+  assert.match(
+    cut.details[0],
+    /^In the diff: g\.graph-node\[data-entity-id="refresh"\] cuts "Refresh upcoming and miss…" on one line, though it could wrap between its words/u,
+  )
+  assert.match(cut.details[1], /cuts "Optimize the…" on its 2 lines, though it could wrap onto 3/u)
 })
 
 test("subject-icons reads every view, and the probe's subjects are the SDK's", async () => {

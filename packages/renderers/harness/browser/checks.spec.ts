@@ -13,6 +13,17 @@ const databaseStatusRoom =
   "The database renderer's absolute layout measures a status glyph cell into every column row, and a status cell into each table's name bar, in an extraction too: dropping them there changes the widths its layout engine measures and shares, a change of its own."
 
 /**
+ * Why the dependency-injection renderer fails `wrap-before-cut`, until its cards wrap: it draws its own SVG cards at a
+ * fixed size and cuts a service's contract and implementation to one line each (`truncate` in its card.tsx).
+ */
+const diFixedCards =
+  "The dependency-injection renderer draws its own SVG cards at a fixed height and cuts each service's contract and implementation to one line (truncate in its card.tsx), rather than wrapping them onto more lines and growing the card."
+
+/** Why the file-packing renderer fails `wrap-before-cut`, until its labels wrap in cells tall enough to hold them. */
+const filePackingCells =
+  "The file-packing renderer sizes each cell by its data, so a label can't grow its cell, and cuts a file or folder's name to one line even in a cell tall enough to hold it on two or three."
+
+/**
  * Why the dependency-injection scenarios of real `dotnet-di` extractions fail `diff-changes`: an implementation is an
  * entity of its own there, so swapping one removes an implementation and adds another, and the diff card draws only
  * the implementation its registration now names, with no alias for the one it replaced.
@@ -47,7 +58,17 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
     'neutral-endpoints':
       'Cards share one width from both revisions, so at After @rspack/plugin-react-refresh wraps its name at a different dot than After alone draws it.',
   },
+  'dependency-injection/forwarded-headers': {'wrap-before-cut': diFixedCards},
+  'dependency-injection/keyed-generic': {'wrap-before-cut': diFixedCards},
+  'dependency-injection/long-names': {'wrap-before-cut': diFixedCards},
+  ...Object.fromEntries(
+    ['opensource-tree', 'sample-app', 'sample-app-lines', 'settings-map', 'snapshot'].map(id => [
+      `file-packing/${id}`,
+      {'wrap-before-cut': filePackingCells},
+    ]),
+  ),
   'dependency-injection/wide': {
+    'wrap-before-cut': diFixedCards,
     'neutral-endpoints':
       "A card's service name is truncated to leave room for its lifetime pill as wide as either revision draws it: ArchiveTaskHandler's lifetime changes from Scoped to Transient, so at Before its IRequestHandler<ArchiveTaskCommand> is cut shorter than Before alone cuts it. (Its wrapped layer's arrows may also share runs, which the renderer's routing test lists.)",
   },

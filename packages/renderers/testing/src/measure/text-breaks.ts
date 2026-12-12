@@ -110,16 +110,18 @@ function characterBox(range: Range, node: Text, offset: number): DOMRect | undef
 }
 
 /**
- * The items of a list, between which a line may break with no space: a kit `ValueList`'s items, and its chips (a list
- * of chips wraps between its pills, `flex-wrap`, so the last letter of one pill and the first of the next are never
- * one word). Text holding them is read item by item, never as one value.
+ * The items of a list, between which a line may break with no space: a kit `ValueList`'s items, its chips (a list of
+ * chips wraps between its pills, `flex-wrap`, so the last letter of one pill and the first of the next are never one
+ * word), and a change's sides (`ValueChange`'s pills, old and new, paperless-ngx trial F-ada7b9547114). Text holding
+ * them is read item by item, never as one value.
  */
-const listItem = '.pk-value-item, .pk-chip'
+const listItem = '.pk-value-item, .pk-chip, .pk-change-pill'
 /**
- * List items read as one value each: a `ValueList` item, and a chip's label that is data text (`BreakableText`). A
- * chip's label that is structured (a stacked `ValueChange`) isn't: the identifiers in it are read one by one.
+ * List items read as one value each: a `ValueList` item, one side of a change holding no list items, and a chip's label
+ * that is data text (`BreakableText`). A chip's label that is structured (a stacked `ValueChange`) isn't, nor a side
+ * of a change holding a list (`alpha`, `beta` stacked): what it holds is read instead, item by item.
  */
-const valueItem = '.pk-value-item, .pk-chip-label:has(> .pk-breakable)'
+const valueItem = '.pk-value-item, .pk-change-pill:not(:has(.pk-value-item, .pk-chip)), .pk-chip-label:has(> .pk-breakable)'
 /** HTML text whose lines break only between words: identifiers, and list items read as one value (`valueItem`). */
 const wrapped = `[${identifierAttribute}], ${valueItem}`
 

@@ -13,6 +13,22 @@ export const overflowSlack = 0.5
 /** Milliseconds in a second, for saying a wait in seconds. */
 export const MS_PER_SECOND = 1000
 
+// measure/text-cuts.ts
+
+/**
+ * The wrap-before-truncating rule's line limit for a title, as the kit's `titleLines` states it: text cut short on
+ * fewer lines than this, where it could break onto more, is reported by `wrap-before-cut`.
+ */
+export const titleLines = 3
+/**
+ * The fewest lines a changed value's old and new sides, together, take before a cut of either is allowed: a diff card
+ * wraps a change whole onto up to twice this (the kit's `changedValueLines`), and a change cut on fewer had room to
+ * grow. Twice `titleLines`, a title's limit for each side.
+ */
+export const changeCutLines = 2 * titleLines
+/** Most cut texts `textCuts` reports in one view: enough to show the pattern, few enough to read. */
+export const cutTextReported = 20
+
 // measure/covered.ts
 
 /** Most covered texts `coveredText` reports: enough to show the pattern, few enough to read. */
@@ -215,3 +231,12 @@ export const revealWait = 100
  * fitting it (`columnEnd` in measure/stage-insets.ts): tracks resolve to fractions of a pixel.
  */
 export const gridTrackSlack = 0.5
+
+/**
+ * The fewest hexadecimal digits a run is that the probe reads as an opaque hash, which breaks nowhere inside: the kit's
+ * `hashMinLength` (an MD5 is 32, a Git commit 40 and a SHA-256 digest 64).
+ */
+export const hashMinLength = 32
+
+/** How many digits of a hash too long for a line the kit shows before its ellipsis: the kit's `hashShownLength`. */
+export const hashShownLength = 12

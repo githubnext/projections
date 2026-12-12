@@ -7,11 +7,15 @@ icon: workflow
 
 The Action's commands are composite actions, in GitHub's pattern for a
 repository of several actions: the project command, `action.yml` at the
-repository root (`githubnext/projections@v0`), and the publish command,
-[`publish/action.yml`](../../../publish/README.md)
-(`githubnext/projections/publish@v0`). These are their dependency-free Node
-scripts. Usage, inputs, permissions, trust and retention are in the
-[setup guide](../../../docs/setup/ci.md); the artifact format is in the
+repository root (`githubnext/projections@v0`), and the
+[publish](../../../publish/README.md), [compare](../../../compare/README.md) and
+[comment](../../../comment/README.md) commands, each `<command>/action.yml`
+(`githubnext/projections/<command>@v0`). The pull request workflow,
+`.github/workflows/pull-request.yml`, wires compare, publish and comment
+together on `workflow_run`, each in a job with only the permissions it needs.
+These are their dependency-free Node scripts. Usage, inputs, permissions, trust
+and retention are in the [setup guide](../../../docs/setup/ci.md); the artifact
+format is in the
 [contracts](../../../docs/contracts/saved-documents.md#ci-artifacts).
 
 ```yaml
@@ -70,6 +74,25 @@ guards.
   the commit-pinned image URLs. A read-only token produces a warning. The
   project command runs it too for its deprecated `snapshots-commit` and
   `snapshots-branch` inputs, with their old behaviour, until they are removed.
+- `src/pull-request/resolve.mjs` and `render.mjs`: The compare command.
+  `resolve.mjs` (the only step with the token, which needs `actions: read` and
+  `contents: read`) reads the pull request's run (`run-id`), downloads its
+  artifact and the base branch push run's for the commit the merge commit merges
+  into (`src/zip.mjs` unzips each in memory, keeping names inside it and sizes
+  bounded; the token never follows the redirect to blob storage), checks each
+  manifest against the run, repository and commits GitHub reports, skips a run
+  the pull request has moved on from, and installs the newer of the two
+  producing CLI releases (ordered as semantic versioning orders them).
+  `render.mjs` compares each projection's saved extractions
+  (`compare --before-extraction --after-extraction`) and draws what changed,
+  light and dark, with the built-in renderer for its schema, outside any
+  repository; it writes `comparison.json` and a `snapshots.json`
+  (`of: comparison`) for publish.
+- `src/pull-request/post.mjs`: The comment command. Checks `comparison.json`,
+  skips a run the pull request has moved on from, and creates, updates or
+  deletes the one comment marked `<!-- projections:pull-request-comparison -->`
+  (`comment.mjs` writes it, escaping repository text and fitting GitHub's
+  limit).
 - `src/deprecations.mjs`: Warns about each deprecated input a workflow sets,
   naming the command that replaces it with an example job.
 - `src/summary.mjs`: Writes the job summary from the collected documents alone
@@ -117,12 +140,15 @@ fake `gh` to prove the checksum is enforced before the attestation.
 out, fetch, extract or compare a commit other than the one the job checked out,
 write anything but its own output, or use an action no one has reviewed; and
 when another command could check out, fetch or extract a commit.
-`commands.test.mjs` fails when an `action.yml` declares an input none of its
-steps reads (each declares only its own), or the project command's inputs that
-belong to another command aren't deprecated, naming it. To run the Action itself
-in CI on a synthetic repository (with `build-from-source: true`, on a depth-1
-checkout of one commit with no remote or refs, as `test/e2e/` does),
-`PROJECTIONS_TEST_EVENT_NAME`, `PROJECTIONS_TEST_EVENT_PATH`,
-`PROJECTIONS_TEST_REF` and `PROJECTIONS_TEST_SHA` replace the workflow's own
-event, and `PROJECTIONS_TEST_API_URL` GitHub's API for publish
-(`test/fake-github.mjs`); they are for that test only.
+`pull-request.test.mjs` covers the compare and comment commands' helpers (the
+release order, `rc.10` after `rc.2`, included) and runs resolve, render, publish
+and comment end to end with the built CLI against a stand-in for GitHub's API
+(`test/fake-pull-request-api.mjs`). `commands.test.mjs` fails when an
+`action.yml` declares an input none of its steps reads (each declares only its
+own), or the project command's inputs that belong to another command aren't
+deprecated, naming it. To run the Action itself in CI on a synthetic repository
+(with `build-from-source: true`, on a depth-1 checkout of one commit with no
+remote or refs, as `test/e2e/` does), `PROJECTIONS_TEST_EVENT_NAME`,
+`PROJECTIONS_TEST_EVENT_PATH`, `PROJECTIONS_TEST_REF` and `PROJECTIONS_TEST_SHA`
+replace the workflow's own event, and `PROJECTIONS_TEST_API_URL` GitHub's API
+for publish (`test/fake-github.mjs`); they are for that test only.

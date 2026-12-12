@@ -1,0 +1,235 @@
+// The compare command's second step (compare/action.yml), which gets no token: compares each projection's saved
+// extractions from the two artifacts resolve.mjs downloaded (the base branch's and the pull request's merge commit's)
+// with `projections compare --before-extraction --after-extraction`, and draws each one the pull request changes,
+// light and dark, in the browser's sandbox, with the built-in renderer for its schema (a custom renderer is code the
+// artifacts don't carry). It extracts nothing and needs no repository. It writes the images, each comparison,
+// comparison.json for the comment command and snapshots.json, which lists the images for the publish command.
+import {spawnSync} from 'node:child_process'
+import {
+  appendFileSync,
+  chmodSync,
+  closeSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  readSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import {tmpdir} from 'node:os'
+import path from 'node:path'
+import {projectionId, sha256, snapshotIndex, snapshotNotes} from '../lib.mjs'
+import {
+  artifactManifest,
+  changeCounts,
+  comparisonIndex,
+  imageName,
+  maxChangeText,
+  maxCliOutput,
+  maxDrawn,
+  notable,
+  planFile,
+  projectionPlan,
+  redefined,
+  themes,
+} from './lib.mjs'
+
+const environment = process.env
+const output = (name, value) => {
+  if (environment.GITHUB_OUTPUT) appendFileSync(environment.GITHUB_OUTPUT, `${name}=${value}\n`)
+}
+const inputs = environment.PROJECTIONS_INPUTS
+const temporary = environment.RUNNER_TEMP
+if (!inputs || !temporary) throw new Error('PROJECTIONS_INPUTS and RUNNER_TEMP must be set')
+const plan = JSON.parse(readFileSync(path.join(inputs, planFile), 'utf8'))
+const cli = path.join(inputs, 'cli', process.platform === 'win32' ? 'projections.exe' : 'projections')
+if (process.platform !== 'win32') chmodSync(cli, 0o755)
+
+const out = path.join(temporary, 'projections-pull-request')
+rmSync(out, {recursive: true, force: true})
+mkdirSync(path.join(out, 'comparisons'), {recursive: true})
+// The CLI runs outside any repository, so it reads nothing but the files it is given.
+const work = mkdtempSync(path.join(tmpdir(), 'projections-compare-'))
+const documentPath = /^projections\/[a-zA-Z0-9][\w.-]{0,99}\.json$/u
+
+const load = side => {
+  const file = path.join(inputs, side, artifactManifest)
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined
+}
+const headManifest = load('head')
+const baseManifest = plan.base.missing ? undefined : load('base')
+/** A side's projections by ID; an ID that isn't one could name a file outside the output, so it's refused. */
+function entries(side, manifest) {
+  return new Map(
+    (manifest?.projections ?? []).map(entry => {
+      if (typeof entry?.id !== 'string' || !projectionId.test(entry.id)) {
+        throw new Error(`The ${side} artifact lists a projection with the invalid ID ${JSON.stringify(entry?.id)}`)
+      }
+      return [entry.id, entry]
+    }),
+  )
+}
+const [heads, bases] = [entries('head', headManifest), entries('base', baseManifest)]
+
+/** A side's saved document for a projection, its bytes checked against the manifest. */
+function documentFile(side, entry) {
+  if (!documentPath.test(entry.path ?? '')) throw new Error(`The ${side} artifact lists ${entry.id}'s document at ${entry.path}`)
+  const file = path.join(inputs, side, ...entry.path.split('/'))
+  if (sha256(readFileSync(file)) !== entry.sha256) throw new Error(`The ${side} artifact's ${entry.path} doesn't match its manifest`)
+  return file
+}
+
+/** The CLI's own error line, without its prefix. */
+function failure(result) {
+  const lines = (result.stderr || `exit status ${result.status}`).trim().split(/\r?\n/u)
+  return (lines.findLast(line => /^projections: (?!(?:note|warning): )/u.test(line)) ?? lines.at(-1)).replace(/^projections: /u, '')
+}
+
+/** The start of a file the CLI printed to: at most maxCliOutput bytes. */
+function printedStart(file) {
+  const buffer = Buffer.alloc(maxCliOutput)
+  const descriptor = openSync(file, 'r')
+  try {
+    return buffer.subarray(0, readSync(descriptor, buffer, 0, maxCliOutput, 0)).toString('utf8')
+  } finally {
+    closeSync(descriptor)
+  }
+}
+
+/** Draws `document` light and dark into the output directory: its images, the CLI's text and notes. */
+function draw(id, document) {
+  const notes = []
+  const images = []
+  let text
+  for (const theme of themes) {
+    const name = imageName(id, theme)
+    // Never --trust or --browser-no-sandbox: renderer code draws in the browser's sandbox.
+    const args = ['show', '--from', document, '--png', path.join(out, name), '--theme', theme]
+    console.log(`projections ${args.join(' ')}`)
+    // The CLI prints the whole extraction or change list first, which can be far larger than a pipe's buffer: it goes
+    // to a file, of which only the start the comment shows is read.
+    const printed = path.join(work, `${id}.${theme}.txt`)
+    const descriptor = openSync(printed, 'w')
+    let result
+    try {
+      result = spawnSync(cli, args, {
+        cwd: work,
+        encoding: 'utf8',
+        env: {...environment, NO_COLOR: '1'},
+        stdio: ['ignore', descriptor, 'pipe'],
+        maxBuffer: maxCliOutput,
+      })
+    } finally {
+      closeSync(descriptor)
+    }
+    if (result.error) throw result.error
+    if (result.stderr) process.stderr.write(result.stderr)
+    if (result.status !== 0) {
+      const message = failure(result)
+      console.log(`::warning title=Projection ${id}::Couldn't draw it (${theme}): ${message}`)
+      notes.push(`Couldn't draw it: ${message}`)
+      break
+    }
+    for (const note of snapshotNotes(result.stderr)) {
+      if (note.severity === 'warning') console.log(`::warning title=Projection ${id}::${note.message}`)
+      // The sandbox is the runner's own business.
+      if (!/sandbox is off/u.test(note.message) && !notes.includes(note.message)) notes.push(note.message)
+    }
+    text ??= printedStart(printed).trim()
+    images.push({theme, path: name, sha256: sha256(readFileSync(path.join(out, name)))})
+  }
+  return {images, text, notes}
+}
+
+/**
+ * The CLI's account of a comparison from its count of changes on (`3 changes in 1 step: …` and each step), without
+ * the lines before it, which name the projection, the commits and the definition the comment already shows.
+ */
+function changeList(text) {
+  const lines = text.split(/\r?\n/u)
+  const start = lines.findIndex(line => /^\d+ changes? in \d+ steps?/u.test(line))
+  return lines.slice(Math.max(start, 0)).join('\n').trim()
+}
+
+const projections = []
+const ids = plan.base.missing ? [] : [...new Set([...heads.keys(), ...bases.keys()])].toSorted()
+let drawn = 0
+for (const id of ids) {
+  const head = heads.get(id)
+  const base = bases.get(id)
+  const decision = projectionPlan(base, head)
+  const projection = {id, status: decision.status, notable: Boolean(decision.notable)}
+  const headDocument = head?.status === 'extracted' ? documentFile('head', head) : undefined
+  const titled = headDocument ?? (base?.status === 'extracted' ? documentFile('base', base) : undefined)
+  const title = titled ? JSON.parse(readFileSync(titled, 'utf8')).projection?.title : (head ?? base)?.title
+  if (typeof title === 'string' && title) projection.title = title.slice(0, 200)
+  if (decision.status === 'failed') projection.message = String(head.diagnostics?.[0]?.message ?? '').slice(0, 500)
+  let drawing = decision.draw === 'head' ? headDocument : undefined
+  if (decision.status === 'compare') {
+    const comparison = path.join(out, 'comparisons', `${id}.json`)
+    const args = [
+      'compare',
+      '--before-extraction',
+      documentFile('base', base),
+      '--after-extraction',
+      headDocument,
+      '--json',
+      '--output',
+      comparison,
+    ]
+    console.log(`projections ${args.join(' ')}`)
+    // --output writes the comparison; nothing it prints is needed but its error.
+    const result = spawnSync(cli, args, {cwd: work, encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'], maxBuffer: maxCliOutput})
+    if (result.error) throw result.error
+    if (result.status !== 0 || !existsSync(comparison)) {
+      const message = failure(result)
+      Object.assign(projection, redefined(message) ? {status: 'redefined', notable: true} : {status: 'error', notable: true, message})
+      if (redefined(message)) drawing = headDocument
+    } else {
+      const counts = changeCounts(JSON.parse(readFileSync(comparison, 'utf8')))
+      const changed = counts.added + counts.removed + counts.modified > 0
+      Object.assign(projection, changed ? {status: 'changed', notable: true, counts} : {status: 'unchanged'})
+      if (changed) drawing = comparison
+      else rmSync(comparison)
+    }
+  }
+  if (drawing && drawn < maxDrawn) {
+    drawn++
+    const {images, text, notes} = draw(id, drawing)
+    if (images.length) projection.images = images
+    if (text && projection.status === 'changed') projection.text = changeList(text).slice(0, maxChangeText)
+    if (notes.length) projection.notes = notes
+  } else if (drawing) projection.notes = [`Not drawn: at most ${maxDrawn} projections are.`]
+  projections.push(projection)
+}
+
+const index = {
+  format: 'projections.pull-request-comparison',
+  version: 0,
+  repository: plan.repository,
+  number: plan.number,
+  base: plan.base,
+  head: plan.head,
+  cli: plan.cli,
+  notes: plan.notes ?? [],
+  projections,
+}
+writeFileSync(path.join(out, comparisonIndex), `${JSON.stringify(index, null, 2)}\n`)
+// The images as snapshots of the pull request, for the publish command to commit under pull/<number>/compare/.
+const subject = {kind: 'pull-request', number: plan.number, base: plan.base.revision, head: plan.head.head, revision: plan.head.revision}
+const snapshots = projections.flatMap(projection => (projection.images ?? []).map(image => ({id: projection.id, ...image})))
+writeFileSync(
+  path.join(out, snapshotIndex),
+  `${JSON.stringify({format: 'projections.snapshots', version: 0, of: 'comparison', subject, snapshots}, null, 2)}\n`,
+)
+rmSync(work, {recursive: true, force: true})
+const affected = projections.filter(projection => projection.notable).length
+console.log(
+  plan.base.missing
+    ? `Not compared: ${plan.base.missing}`
+    : `Pull request #${plan.number} affects ${affected} of ${projections.length} projections`,
+)
+output('directory', out)
+output('notable', notable(index))

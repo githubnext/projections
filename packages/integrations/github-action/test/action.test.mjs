@@ -1443,6 +1443,15 @@ test("the Action's deprecated snapshots inputs keep their behaviour until they a
   ])
   const [inert] = deprecationWarnings({'snapshots-path': 'docs'})
   assert.match(clean(inert), /snapshots-path is deprecated .* Without snapshots-commit, it does nothing: remove it\.$/u)
+  // The comment input's replacement is the pull request workflow, which compares with the base branch.
+  const [comment] = deprecationWarnings({comment: 'true'})
+  const commentText = comment.replaceAll('%0A', '\n').replaceAll('%25', '%')
+  assert.match(commentText, /::comment is deprecated .*githubnext\/projections\/comment@v0 through the pull request workflow/u)
+  const workflow = parse(commentText.slice(commentText.indexOf('on:')))
+  assert.deepEqual(workflow.on, {workflow_run: {workflows: ['Projections'], types: ['completed']}})
+  assert.equal(workflow.jobs['pull-request'].uses, 'githubnext/projections/.github/workflows/pull-request.yml@v0')
+  assert.deepEqual(workflow.jobs['pull-request'].permissions, {actions: 'read', contents: 'write', 'pull-requests': 'write'})
+  assert.equal(deprecationWarnings({comment: 'true', 'snapshots-commit': 'true'}).length, 2)
 })
 
 test("the Action's presence reading gives the engine's answer on the shared corpus", () => {

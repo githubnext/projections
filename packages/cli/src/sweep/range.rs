@@ -247,13 +247,17 @@ pub fn adopt_changes(
     let recorded = ranges
         .applying(crate::project::prefix(), ids)
         .filter(|range| asks_for(range, last, since, head.as_deref(), resolve));
+    let suffix = if chosen { "" } else { "; use --last or --since to choose others" };
+    // When the range's sweep sampled only some of the projections, the others' bookmarks come from their samples of its
+    // range rather than from the changes it swept: the note says so once those are known ([`Range::spanning`]).
+    let mut partly = None;
     let (last, window, swept) = match &recorded {
         Some(range) => {
             let (which, exact, window) = range.describe(runner, root)?;
-            if chosen {
-                notes.push(format!("Bookmarks are from {which}"));
-            } else if range.last != super::DEFAULT_LAST || range.since.is_some() || !exact {
-                notes.push(format!("Bookmarks are from {which}; use --last or --since to choose others"));
+            partly = range.partly(crate::project::prefix(), ids).filter(|_| exact);
+            let worth_saying = chosen || range.last != super::DEFAULT_LAST || range.since.is_some() || !exact;
+            if partly.is_none() && worth_saying {
+                notes.push(format!("Bookmarks are from {which}{suffix}"));
             }
             // Samples recorded for another project's projections aren't these, however their IDs match.
             (
@@ -298,6 +302,9 @@ pub fn adopt_changes(
         }
     }
     let changes = window::read(runner, root, &commits)?;
+    if let (Some(covered), Some(range)) = (&partly, recorded) {
+        notes.push(format!("{}{suffix}", range.spanning(changes.len(), covered, window.as_ref())));
+    }
     if recorded.is_none()
         && let Some(window) = &window
     {

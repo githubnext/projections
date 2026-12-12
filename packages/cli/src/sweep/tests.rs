@@ -1623,7 +1623,7 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
         super::results::notes(&swept.reuse, Some(&results)),
         [
             "Reused the latest `explore --sweep` results for a on all 2 changes, extracting nothing again",
-            "b depends on the environment it runs in (its toolchain, variables or dependencies), not only the repository's files, so it was swept again, extracting only what wasn't cached in this same environment",
+            "b depends on the environment it runs in (its toolchain, variables or dependencies), not only the repository's files, so it was swept, extracting only what wasn't cached in this same environment",
         ]
     );
     assert!(!swept.digests.iter().any(|(id, _)| id == "b"), "its results aren't kept");
@@ -1642,7 +1642,7 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
     assert_eq!(reuse(&swept, "b").why, Why::Observed);
     assert_eq!(
         super::results::notes(&swept.reuse, Some(&results))[1],
-        "b's extractions are observations, which are never reused, so it was swept again"
+        "b's extractions are observations, which are never reused, so it was swept"
     );
     define("b", "B", "pure");
 

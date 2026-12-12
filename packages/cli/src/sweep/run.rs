@@ -389,7 +389,10 @@ impl Sweep<'_> {
         ) {
             (Ok(before), Ok(after)) => (before, after),
             (before, after) => {
-                let extracted = usize::from(before.is_ok()) + usize::from(after.is_ok());
+                let extracted = [&before, &after]
+                    .into_iter()
+                    .filter(|side| side.as_ref().is_ok_and(|side| !super::presence::lacks(side)))
+                    .count();
                 return failed(base, either(before.err(), after.err()), extracted);
             }
         };
@@ -479,7 +482,9 @@ const BOTH: usize = 2;
 /// some, `skipped` when its projection stopped on timeouts before
 /// extracting it, and how many of its revisions `extracted`, so a projection
 /// whose every extraction failed is told from one whose comparisons did
-/// ([`super::signal::Tally::every_extraction_failed`]).
+/// ([`super::signal::Tally::every_extraction_failed`]). A revision that lacks
+/// what the projection describes (before it was added) isn't counted: running
+/// on nothing doesn't show that the extractor can run here.
 fn failed(mut value: Value, failure: Value, extracted: usize) -> Cell {
     value["status"] = json!("failed");
     value["extracted"] = json!(extracted);

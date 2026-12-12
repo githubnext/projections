@@ -6,12 +6,12 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {Ajv2020} from 'ajv/dist/2020.js'
+import {cliArguments} from '../src/cli-arguments.mjs'
 import {fakeGitHub} from './fake-github.mjs'
 import {
   artifactManifest,
   artifactPath,
   artifactProblems,
-  cliArguments,
   commentBody,
   commentMarker,
   eventSubject,

@@ -48,25 +48,6 @@ export function eventSubject(eventName, event, ref, {sha} = {}) {
 }
 
 /**
- * The CLI arguments for a subject, as argv (never a shell string): every projection of the commit the job checked
- * out, extracted in place (`--in-place`), so extractors read what the job installed and built, and, with `sarif`, its
- * structural verification written there as SARIF.
- */
-export function cliArguments(subject, {trust, output, sarif}) {
-  return [
-    'show',
-    '--all',
-    subject.revision,
-    '--json',
-    '--output',
-    output,
-    ...(trust ? ['--trust'] : []),
-    '--in-place',
-    ...(sarif ? ['--sarif', sarif] : []),
-  ]
-}
-
-/**
  * Whether this run uploads its structural verification to code scanning: when the `sarif` input asks, except from a
  * pull request from a fork, whose token can't upload. (The Action runs on push and pull_request only: `eventSubject`
  * refuses the rest, merge groups included.) `repository` is the workflow's (`GITHUB_REPOSITORY`).

@@ -47,11 +47,18 @@ runs:
         mkdir -p "$directory"
         node packages/integrations/github-action/test/fake-github.mjs "$directory/state.json" "$GITHUB_REPOSITORY" \
           > "$directory/url" 2> "$directory/log" < /dev/null &
-        echo "pid=$!" >> "$GITHUB_OUTPUT"
+        pid=$!
+        echo "pid=$pid" >> "$GITHUB_OUTPUT"
         for _ in $(seq 100); do
           if [ -s "$directory/url" ]; then break; fi
           sleep 0.1
         done
+        # Without the stand-in, publish would reach GitHub's own API with the job's token: stop here instead.
+        if [ ! -s "$directory/url" ] || ! kill -0 "$pid" 2> /dev/null; then
+          cat "$directory/log"
+          echo "::error::The stand-in for GitHub's API didn't start"
+          exit 1
+        fi
         echo "url=$(cat "$directory/url")" >> "$GITHUB_OUTPUT"
         echo "state=$directory/state.json" >> "$GITHUB_OUTPUT"
     - id: publish

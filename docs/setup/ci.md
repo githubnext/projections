@@ -372,8 +372,11 @@ pull request's images under `pull/<number>/` on that dedicated branch (created
 automatically if missing, and never your default, base or head branch), and
 outputs their commit-pinned URLs as `images`. Readers need read access to the
 repository, just as they do for the code. A pull request run from a fork gets a
-read-only token, so publish commits nothing for it. The branch accumulates
-commits as images change, and you can delete it anytime to start fresh.
+read-only token, so publish commits nothing for it. Run from a `workflow_run`
+event, publish commits only the snapshots of the one pull request GitHub
+associates with the triggering run, which needs `pull-requests: read` too. The
+branch accumulates commits as images change, and you can delete it anytime to
+start fresh.
 
 Its inputs and outputs are in the
 [GitHub Action reference](../reference/github-action.md#publish).

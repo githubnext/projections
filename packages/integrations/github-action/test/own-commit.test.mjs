@@ -177,13 +177,6 @@ const allowed = [
     commands: ['project'],
     reason: "Checks the snapshots publish commits are of the event's own pull request; nothing is read or extracted.",
   },
-  {
-    file: 'packages/integrations/github-action/src/lib.mjs',
-    line: "'--in-place',",
-    rules: ['extract'],
-    commands: ['publish'],
-    reason: "cliArguments' own body, which only the project command's collect.mjs calls.",
-  },
 ]
 
 /**
@@ -243,11 +236,45 @@ function codeLines(file, text) {
     .filter(line => line.content.trim())
 }
 
+/**
+ * The CLI's commands that extract, in a script's argument arrays: `show` but for `show --from` (which draws a saved
+ * document), and `compare` but for `compare --before-extraction … --after-extraction …` (which compares saved
+ * extractions). Each is reported at the line of its command, as rule `extract`.
+ */
+function extractingCommands(file, text) {
+  if (file.endsWith('.yml') || file.endsWith('.yaml')) return []
+  const source = ts.createSourceFile('action.mjs', text, ts.ScriptTarget.Latest, true)
+  const found = []
+  function visit(node) {
+    if (ts.isArrayLiteralExpression(node)) {
+      const strings = new Set(node.elements.filter(element => ts.isStringLiteralLike(element)).map(element => element.text))
+      const command = node.elements.find(element => ts.isStringLiteralLike(element) && ['show', 'compare'].includes(element.text))
+      const saved = {show: ['--from'], compare: ['--before-extraction', '--after-extraction']}[command?.text]
+      if (command && !saved.every(flag => strings.has(flag))) {
+        const number = source.getLineAndCharacterOfPosition(command.getStart()).line + 1
+        found.push({
+          file,
+          number,
+          content: text.split(/\r?\n/u)[number - 1],
+          rule: 'extract',
+          what: `runs \`${command.text}\` on a revision, which extracts it, rather than on saved documents`,
+        })
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return found
+}
+
 /** Every rule a file's code lines match. */
 function findings(file, text) {
-  return codeLines(file, text).flatMap(line =>
-    rules.filter(rule => rule.pattern.test(line.content)).map(rule => ({...line, rule: rule.id, what: rule.what})),
-  )
+  return [
+    ...codeLines(file, text).flatMap(line =>
+      rules.filter(rule => rule.pattern.test(line.content)).map(rule => ({...line, rule: rule.id, what: rule.what})),
+    ),
+    ...extractingCommands(file, text),
+  ]
 }
 
 /** The relative modules a script loads: static, re-exported, side-effect and dynamic imports alike. */
@@ -383,6 +410,15 @@ test('the guard catches what would extract, fetch or compare another commit, and
   assert.deepEqual(caught('a.mjs', 'spawnSync(cli, cliArguments(subject, options))', 'publish'), ['extract'])
   assert.deepEqual(caught('a.mjs', "await request('/git/blobs', {method: 'POST', body})", 'publish'), [])
   assert.deepEqual(caught('a.mjs', 'export function cliArguments(subject, {trust, output, sarif}) {', 'publish'), [])
+  // A consumer may draw and compare saved documents, never a revision, which extracts it.
+  assert.deepEqual(caught('a.mjs', "spawnSync(cli, ['show', revision, '--json'])", 'publish'), ['extract'])
+  assert.deepEqual(caught('a.mjs', "spawnSync(cli, ['compare', '--all', range])", 'publish'), ['extract'])
+  assert.deepEqual(caught('a.mjs', "spawnSync(cli, ['compare', '--before-extraction', before])", 'publish'), ['extract'])
+  assert.deepEqual(caught('a.mjs', "const args = ['show', '--from', document, '--png', out]", 'publish'), [])
+  assert.deepEqual(
+    caught('a.mjs', "const args = [\n  'compare',\n  '--before-extraction',\n  base,\n  '--after-extraction',\n  head,\n]", 'publish'),
+    [],
+  )
 })
 
 test('the Action projects only the commit its job checked out: it never checks out, fetches, extracts or compares another', () => {

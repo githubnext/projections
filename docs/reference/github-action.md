@@ -80,7 +80,7 @@ Every input is optional.
 | `branch` |  | A dedicated branch to commit to (created without history when missing; never the default branch or a pull request's base or head). Empty commits a push's snapshots to the default branch, while it is still at the projected commit. A pull request's snapshots go under pull/<number>/ on this branch and need it; a pull request run from a fork gets a read-only token and commits nothing. |
 | `path` | `.github/projections/snapshots` | Repository directory, on the branch committed to, for a push's snapshots (<id>.light.png and <id>.dark.png). |
 | `message` | `Update Projections snapshots` | Commit message for a push's snapshots. |
-| `token` | `${{ github.token }}` | Token that commits them; it needs contents write. |
+| `token` | `${{ github.token }}` | Token that commits them; it needs contents write, and on a workflow_run event pull-requests read, to tell which pull request the triggering run ran for. |
 
 ### Outputs
 

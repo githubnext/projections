@@ -30,7 +30,9 @@ inputs:
     description: Commit message for a push's snapshots
     default: Update Projections snapshots
   token:
-    description: Token that commits them; it needs contents write
+    description: >-
+      Token that commits them; it needs contents write, and on a workflow_run event pull-requests read, to tell which
+      pull request the triggering run ran for
     default: ${{ github.token }}
 outputs:
   commit:

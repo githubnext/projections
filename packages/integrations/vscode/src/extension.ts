@@ -163,7 +163,7 @@ export function activate(context: vscode.ExtensionContext) {
       const folder = await folderFrom(argument)
       if (!folder) return
       const choice = await pickPullRequest(sidebar, folder)
-      if (choice) sidebar.model(folder).choose(choice)
+      if (choice) await sidebar.model(folder).choose(choice)
     }),
     (definitionView = new DefinitionView(
       {

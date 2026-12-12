@@ -441,7 +441,7 @@ export class ProjectionTab extends InspectorWebview {
       await this.pinTo({...this.model.identify(pair), pair})
     } else {
       const model = this.model
-      if (model.pair) model.setPair(swapped(model.pair))
+      if (model.pair) void model.setPair(swapped(model.pair))
     }
   }
 

@@ -136,15 +136,20 @@ export class FolderModel implements vscode.Disposable {
   async refresh(): Promise<void> {
     try {
       const runner = await this.lease.current()
-      const {definitions, committed, explore, pairs, generation} = await fetchFolder(runner, this.generation)
+      const asked = this.remembered
+      // Everything the repository says is read before any of it is kept, so nothing shows the pairs of one moment and
+      // the choices of another.
+      const [{definitions, committed, explore, pairs, generation}, view, edits] = await Promise.all([
+        fetchFolder(runner, this.generation),
+        describeView(runner, {...viewInput(asked), choices: true}),
+        definitionEdits(runner),
+      ])
       if (generation !== undefined && !this.records.length) this.generation = Math.max(this.generation, generation)
       if (definitions.status !== 200) throw new Error(readable(definitions.status, definitions.body))
       this.definitions = parseDefinitions(definitions.body)
       this.candidates = explore.status === 200 ? parseCandidates(explore.body) : []
       this.pairs = pairs.status === 200 ? parsePairs(pairs.body) : undefined
       this.readCommitted(committedDefinitions(committed, Boolean(this.pairs?.refs?.head?.commit)))
-      const asked = this.remembered
-      const [view, edits] = await Promise.all([describeView(runner, {...viewInput(asked), choices: true}), definitionEdits(runner)])
       this.edits = edits.states
       this.editKeys = edits.keys
       this.prefix = edits.prefix ? `${edits.prefix}/` : ''
@@ -324,31 +329,33 @@ export class FolderModel implements vscode.Disposable {
    * The person picked a choice: it's remembered for the repository, new tabs open on it, open tabs that aren't pinned
    * follow it, and counts are for its pair from now on.
    */
-  choose(choice: Choice) {
+  choose(choice: Choice): Promise<void> {
     const same = sameChoice(choice, this.remembered) && !this.automatic
     this.remembered = choice
     void this.memento.update(this.choiceKey, choice)
-    // The pair the CLI resolved the pick to stands at once; tabs follow once the CLI has described it, in one update.
-    const pair = resolveChoice(choice, this.facts())
-    if (pair) this.follow({choice, pair, automatic: false}, 'pick')
+    // Tabs, the side bar and the status bar follow once the CLI has described the pick, in one update, so nothing names
+    // it before the CLI has; when the CLI can't answer, the pair the CLI resolved it to before.
     const described = (view: ViewDescription | undefined) => {
       // A later pick replaced this one: its own description updates the tabs.
       if (this.remembered !== choice) return
       if (view) {
         this.view = view
         this.resolve('pick')
+      } else {
+        const pair = resolveChoice(choice, this.facts())
+        if (pair) this.follow({choice, pair, automatic: false}, 'pick')
       }
       if (!same) this.changed.fire()
     }
-    void this.lease
+    return this.lease
       .current()
       .then(runner => describeView(runner, {...viewInput(choice), choices: true}))
       .then(described, () => described(undefined))
   }
 
   /** Sets the repository's choice to the one a pair is (from Swap or an agent tool), else two revisions. */
-  setPair(pair: RevisionPair) {
-    this.choose(identifyPair(pair, this.facts()))
+  setPair(pair: RevisionPair): Promise<void> {
+    return this.choose(identifyPair(pair, this.facts()))
   }
 
   /** The choice a pair is here. */

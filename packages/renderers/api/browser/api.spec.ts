@@ -454,6 +454,46 @@ for (const [mode, width] of [
   })
 }
 
+test("a renamed declaration's long mixed previous label is struck through and ends in an ellipsis before the current name", async ({
+  page,
+}) => {
+  const path = '/v1/organizations/{organization}/members/{member}/permissions'
+  const operation = (id: string, label: string, labelParts?: {text: string; format: 'text' | 'code'}[]) => ({
+    id,
+    kind: 'operation',
+    label,
+    ...(labelParts ? {labelParts} : {}),
+    data: {signature: `${label}(): Permissions`},
+  })
+  const renamedFrom = extraction('api/v0', [
+    operation('GET', `GET ${path}`, [
+      {text: 'GET ', format: 'text'},
+      {text: path, format: 'code'},
+    ]),
+  ])
+  const renamedTo = extraction('api/v0', [{...operation('listMemberPermissions', 'listMemberPermissions'), previousIds: ['GET']}])
+  const renderer = await openRenderer(page, {renderer: 'api', before: renamedFrom, after: renamedTo, comparisonMode: 'diff', width: 390})
+  const head = await renderer.frame.locator('[data-entity-id="listMemberPermissions"] .api-declaration-head').evaluate(element => {
+    // The previous label's flex item: what shrinks, beside the screen reader's words and the arrow.
+    const previous = element.querySelector<HTMLElement>('.api-previous-label > :not(.sr-only, [aria-hidden])')
+    const name = element.querySelector('.entity-link')
+    if (!previous || !name) return undefined
+    return {
+      title: previous.title,
+      cut: previous.scrollWidth > previous.clientWidth + 0.5,
+      apart: previous.getBoundingClientRect().right <= name.getBoundingClientRect().left + 0.5,
+      // The strike is inside the box that cuts the label, around its runs, so it reaches them.
+      struck: [...previous.querySelectorAll('del')].flatMap(del =>
+        [...del.querySelectorAll('[data-projections-label-run]')].map(
+          run => `${run.getAttribute('data-projections-label-run')}:${getComputedStyle(del).textDecorationLine}`,
+        ),
+      ),
+    }
+  })
+  expect(head).toEqual({title: `GET ${path}`, cut: true, apart: true, struck: ['text:line-through', 'code:line-through']})
+  expect(await overflow(renderer.frame.locator('.api-view'))).toBeLessThanOrEqual(0)
+})
+
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8')) as typeof before
 
 for (const [mode, width] of [

@@ -15,7 +15,11 @@ export function DeclarationLabel({entity}: {entity: Entity}) {
   return inCode(entity) ? entity.label : <LabelText runs={labelRuns(entity)} />
 }
 
-/** A relabelled declaration's previous label, struck through and cut short, in its fonts. */
+/**
+ * A relabelled declaration's previous label, struck through and cut short, in its fonts. Its outermost element is the
+ * box that cuts it (`pk-truncate`), with the strike inside, so in its row's flex line it shrinks to an ellipsis before
+ * the current name does.
+ */
 export function PreviousLabel({previous}: {previous: Entity}) {
   if (inCode(previous)) {
     return (
@@ -24,11 +28,7 @@ export function PreviousLabel({previous}: {previous: Entity}) {
       </Identifier>
     )
   }
-  return (
-    <del>
-      <LabelText runs={labelRuns(previous)} truncate="end" />
-    </del>
-  )
+  return <LabelText runs={labelRuns(previous)} truncate="end" removed />
 }
 
 /** The font a declaration's button sets: the code font for a qualified name or a label in code whole, else none. */

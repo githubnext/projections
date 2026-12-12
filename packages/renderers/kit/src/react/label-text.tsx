@@ -9,23 +9,29 @@ import {BreakableText} from './breakable.js'
  * text runs in the UI font, each marked as its run (`labelRun`) for the `code-font` check. Whole, it wraps between
  * runs and at each code run's break opportunities (`BreakableText`); with `truncate` it stays on one line and the
  * browser cuts its `end` (a name) or its `start` (a path) with an ellipsis, each run keeping its font. `title` is the
- * whole label for a cut one.
+ * whole label for a cut one. A `removed` label (a renamed item's previous name) is struck through: its runs are a
+ * `<del>` inside the box that cuts them, as a line through text never reaches into an inline block, so the strike
+ * reaches the cut runs and the label's outer box is what shrinks in a flex row.
  */
 export function LabelText({
   runs,
   truncate = false,
+  removed = false,
   className,
 }: {
   runs: readonly LabelRun[]
   truncate?: LabelCut | false
+  /** Whether the label is a removed one, struck through (`<del>`). */
+  removed?: boolean
   className?: string
 }) {
+  const Runs = removed ? 'del' : 'span'
   const whole = runs.map(run => run.text).join('')
   const cut = truncate !== false
   const classes = ['pk-label-text', cut && 'pk-truncate', truncate === 'start' && 'pk-truncate-start', className].filter(Boolean)
   return (
     <span className={classes.join(' ')} title={cut ? whole : undefined}>
-      <span className="pk-label-runs">
+      <Runs className="pk-label-runs">
         {keyed(runs, run => `${run.format}:${run.text}`).map(([key, run]) =>
           run.format === 'code' ? (
             <span key={key} {...identifier} {...labelRun('code')}>
@@ -37,7 +43,7 @@ export function LabelText({
             </span>
           ),
         )}
-      </span>
+      </Runs>
     </span>
   )
 }

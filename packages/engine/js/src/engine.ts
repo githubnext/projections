@@ -41,7 +41,12 @@ const isPresenceChange = (value: unknown): value is PresenceChange =>
   isObject(value) && has(value, 'before', 'string') && has(value, 'change', 'string') && has(value, 'inferred', 'boolean')
 const isAttribution = (value: unknown): value is ComparisonAttribution =>
   isObject(value) && has(value, 'status', 'string') && isArrayAt(value, 'differences')
-const isPairing = (value: unknown): value is DefinitionPairing => isObject(value) && has(value, 'pairing', 'string')
+/** One of the four pairings; a definition mismatch lists what differs. */
+const isPairing = (value: unknown): value is DefinitionPairing => {
+  if (!isObject(value)) return false
+  if (value.pairing === 'definition') return Array.isArray(value.differing) && value.differing.every(item => typeof item === 'string')
+  return value.pairing === 'same' || value.pairing === 'projection' || value.pairing === 'components'
+}
 
 /** Only what pairing reads, so a pair of large extractions isn't sent to the engine whole; a missing field stays missing. */
 function pairingSide(document: PairingSide): unknown {

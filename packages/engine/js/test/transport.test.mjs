@@ -134,3 +134,21 @@ test('a result of another kind than the operation returns is a transport error, 
   assert.deepEqual(await matched.canonicalize({}), {canonical: '{}', digest: 'abc'})
   assert.throws(() => decodeResponse(new TextEncoder().encode('{"ok":false,"diagnostics":[]}')), EngineTransportError)
 })
+
+test('a pairing is one of the four, and a definition mismatch lists what differs', async () => {
+  const {engine} = await import('../dist/engine.js')
+  const {decodeResponse} = await import('../dist/decoding.js')
+  const reply = result => async () => decodeResponse(new TextEncoder().encode(JSON.stringify({ok: true, result})))
+  const pair = result => engine(reply(result), () => Promise.reject(new Error('not loaded'))).pair({}, {})
+  for (const valid of [
+    {pairing: 'same'},
+    {pairing: 'projection'},
+    {pairing: 'components'},
+    {pairing: 'definition', differing: ['title']},
+  ]) {
+    assert.deepEqual(await pair(valid), valid)
+  }
+  for (const invalid of [{pairing: 'definition'}, {pairing: 'definition', differing: [1]}, {pairing: 'other'}]) {
+    await assert.rejects(pair(invalid), EngineTransportError)
+  }
+})

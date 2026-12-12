@@ -77,7 +77,7 @@ export function followRoute(points: Spline, was: {from: Box; to: Box}, now: {fro
  *
  * - A card both draw moves and resizes.
  * - A card only `to` draws fades in where it goes, over the second half; one only `from` draws fades out where it was,
- *   over the first.
+ *   over the first. Either is drawn under the cards both draw.
  * - A card that a fold stands for (`folds`, a card's ID to its fold card's, in either view) opens out of the fold's card
  *   when only `to` draws it and `from` draws the fold, moving and growing from the fold's place to its own as it fades
  *   in; when only `from` draws it and `to` draws the fold it folds back into the fold's card, the same frames backwards.
@@ -106,7 +106,7 @@ export function morphFrames(from: GraphFrame, to: GraphFrame, mix: number, folds
     const fold = folds.get(id)
     return fold !== undefined && after.has(fold) ? foldNow(fold) : undefined
   }
-  const nodes: TransitionNode[] = [
+  const moving: TransitionNode[] = [
     ...to.nodes.map(node => {
       const was = before.get(node.id)
       if (was) return {...node, ...between(was, node, mix), opacity: interpolate(was.opacity, node.opacity, mix)}
@@ -122,10 +122,13 @@ export function morphFrames(from: GraphFrame, to: GraphFrame, mix: number, folds
         return {...node, opacity: node.opacity * leaving}
       }),
   ].filter(node => isShown(node.opacity))
+  const persists = (id: string) => before.has(id) && after.has(id)
+  // A card only one view draws passes under those both draw, in the drawing's order, so one opening out of a fold far
+  // from where it goes never covers a card the person is reading on its way.
+  const nodes = [...moving.filter(node => !persists(node.id)), ...moving.filter(node => persists(node.id))]
   const drawn = new Map(nodes.map(node => [node.id, node]))
   // How present a card is now, of how present it is in the view a relationship's route was laid out in.
   const presence = (now: TransitionNode, laid: TransitionNode) => (laid.opacity > 0 ? Math.min(1, now.opacity / laid.opacity) : 1)
-  const persists = (id: string) => before.has(id) && after.has(id)
   // A relationship only one view draws (`laid`, the cards there), carried with its cards and faded with them.
   const follow = (edge: TransitionEdge, laid: ReadonlyMap<string, TransitionNode>, rewired: number): TransitionEdge | undefined => {
     const source = drawn.get(edge.fromId),

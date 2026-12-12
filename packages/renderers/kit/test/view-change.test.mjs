@@ -120,6 +120,16 @@ test('a relationship only one view draws stays on its cards while they move, and
   }
 })
 
+test('a card only one view draws passes under the cards both draw', () => {
+  for (const [from, to] of [
+    [changes, all],
+    [all, changes],
+  ]) {
+    const order = morphFrames(from, to, 0.5, folds).nodes.map(node => node.id)
+    assert.equal(order.at(-1), 'changed', order.join(', '))
+  }
+})
+
 test('a new scope keeps in place the first card in view both scopes draw, and boundaries are never it', () => {
   const boundary = card('boundary', 0, 0, {group: true})
   const before = frame([boundary, card('gone', 0, 0), changed, fold])

@@ -67,17 +67,48 @@ const modes: TableMode[] = [
   // A first column whose content wraps within it: its plain text, one line or more, is centred on its capitals.
   {diff: true, progress: 1, emphasis: 1, headed: true},
   {diff: false, progress: 1, emphasis: 0, headed: true},
+  // An extraction, no Change column, in a Group and on its own.
+  {diff: false, progress: 1, emphasis: 0, extraction: true},
+  {diff: false, progress: 1, emphasis: 0, extraction: true, bare: true},
+  // A first column that draws its names itself (`render`) as plain text, code or words: still the cell's own text, a
+  // label, in an extraction and in every comparison mode, a renamed row's pills included (mealie trial F-ed7600325012).
+  {diff: false, progress: 1, emphasis: 0, extraction: true, bare: true, rendered: 'code'},
+  {diff: false, progress: 1, emphasis: 0, extraction: true, bare: true, rendered: 'text'},
+  {diff: true, progress: 1, emphasis: 1, rendered: 'code'},
+  {diff: false, progress: 0.25, emphasis: 0.5, rendered: 'code'},
+  {diff: false, progress: 1, emphasis: 0, rendered: 'text'},
+  // Headings longer than their values, wrapping so the table fits its frame.
+  {diff: true, progress: 1, emphasis: 1, wide: true, bare: true},
 ]
 
 /**
  * Whether a mode draws a changed cell's pills in a row short enough to be centred (`centredRoom`): any that shows a
  * change, but one of columns that wrap (`listed`), whose every changed row holds a list wrapped onto lines of its own,
- * as tall as its lines, so none is centred (the probe's `pixels` still measures it).
+ * as tall as its lines, so none is centred (the probe's `pixels` still measures it), or nine columns narrowed to the
+ * frame (`wide`), whose changed rows' code wraps between its words.
  */
 function centresPills(mode: TableMode): boolean {
-  if (mode.listed) return false
+  if (mode.listed || mode.wide) return false
   return mode.diff || mode.emphasis > 0
 }
+
+/** What the checks' probe answers to `call` on a top-level page, its own parent. */
+const probeOn = (target: Page, call: string) =>
+  target.evaluate(
+    name =>
+      new Promise<unknown>((resolve, reject) => {
+        const channel = new MessageChannel()
+        channel.port1.addEventListener('message', ({data}: MessageEvent<{id: number; result?: unknown; error?: string}>) => {
+          if (data.id !== 1) return
+          if (data.error) reject(new Error(data.error))
+          else resolve(data.result)
+        })
+        channel.port1.start()
+        window.postMessage({projectionsProbe: 0, type: 'connect'}, '*', [channel.port2])
+        channel.port1.postMessage({id: 1, call: name})
+      }),
+    call,
+  )
 
 test('a DataTable in a Group, and Tags, centre their labels on their capitals, set them in from their regions, and edges are drawn over corners', async ({
   page: target,
@@ -120,7 +151,8 @@ test('a DataTable in a Group, and Tags, centre their labels on their capitals, s
         return {above: box.top - cell.top, below: cell.bottom - box.bottom}
       }),
     )
-    expect(statuses.length, JSON.stringify(mode)).toBeGreaterThan(0)
+    // An extraction has no Change column.
+    expect(statuses.length > 0, JSON.stringify(mode)).toBe(!mode.extraction)
     for (const {above, below} of statuses) {
       expect(Math.abs(above - Math.round(above)), JSON.stringify(mode)).toBeLessThan(0.02)
       expect(below - above, JSON.stringify(mode)).toBeGreaterThanOrEqual(-0.02)
@@ -142,6 +174,49 @@ test('a DataTable in a Group, and Tags, centre their labels on their capitals, s
     for (const {row, above} of pills) {
       expect(Math.abs(above - Math.round(above)), `${row} ${above}px ${JSON.stringify(mode)}`).toBeLessThan(0.02)
     }
+  }
+})
+
+test('headings longer than their values wrap, so the table fits its frame and a still image shows every column and status, frozen or not', async ({
+  page: target,
+}) => {
+  // At the full width a still image is checked at; a phone's frame may scroll sideways, as a wide table does, by design.
+  await target.setViewportSize({width: 1280, height: 800})
+  await target.setContent(await tablePage())
+  await target.addScriptTag({path: probeScript})
+  // The hono trial's nine-column table: pinned, the Change column covered the last columns (diff-clipping); unpinned, it
+  // was out of view (status-text).
+  for (const frozen of [true, false]) {
+    const mode: TableMode = {diff: true, progress: 1, emphasis: 1, wide: true, bare: true, frozen}
+    await target.evaluate(shown => globalThis.showTable(shown), mode)
+    await expect(target.locator('[data-entity-id="engine"]')).toBeVisible()
+    await target.evaluate(() => document.fonts.ready)
+    const fits = await target
+      .locator('.pk-table-scroll')
+      .first()
+      .evaluate(scroll => scroll.scrollWidth <= scroll.clientWidth)
+    expect(fits, JSON.stringify(mode)).toBe(true)
+    // Some heading wraps onto a second line.
+    const tallest = await target.locator('.pk-table-head > .pk-table-heading .pk-table-text').evaluateAll(texts =>
+      Math.max(
+        ...texts.map(text => {
+          const range = document.createRange()
+          range.selectNodeContents(text)
+          return new Set([...range.getClientRects()].map(line => Math.round(line.top))).size
+        }),
+      ),
+    )
+    expect(tallest, JSON.stringify(mode)).toBeGreaterThan(1)
+    expect(await probeOn(target, 'covered'), JSON.stringify(mode)).toEqual([])
+    expect(await probeOn(target, 'clipping'), JSON.stringify(mode)).toEqual([])
+    // No row's status is out of view (`outOfView`).
+    const statuses = await probeOn(target, 'statusText')
+    expect(Array.isArray(statuses), JSON.stringify(mode)).toBe(true)
+    const hidden = Array.isArray(statuses)
+      ? statuses.filter(entry => typeof entry === 'object' && entry !== null && 'outOfView' in entry)
+      : []
+    expect(hidden, JSON.stringify(mode)).toEqual([])
+    expect(await probeOn(target, 'labels'), JSON.stringify(mode)).toEqual([])
   }
 })
 
@@ -171,24 +246,6 @@ test('a long value, changed or one identifier with no spaces, wraps within its c
     }
   }
 })
-
-/** What the checks' probe answers to `call` on a top-level page, its own parent. */
-const probeOn = (target: Page, call: string) =>
-  target.evaluate(
-    name =>
-      new Promise<unknown>((resolve, reject) => {
-        const channel = new MessageChannel()
-        channel.port1.addEventListener('message', ({data}: MessageEvent<{id: number; result?: unknown; error?: string}>) => {
-          if (data.id !== 1) return
-          if (data.error) reject(new Error(data.error))
-          else resolve(data.result)
-        })
-        channel.port1.start()
-        window.postMessage({projectionsProbe: 0, type: 'connect'}, '*', [channel.port2])
-        channel.port1.postMessage({id: 1, call: name})
-      }),
-    call,
-  )
 
 test('a table whose columns all fit still fills its frame, its Change column at the right edge', async ({page: target}) => {
   await target.setContent(await tablePage())

@@ -45,6 +45,16 @@ export interface TableMode {
   headed?: boolean
   /** Rows in groups by their name's first letter (`group`), each group's heading once above its rows. */
   grouped?: boolean
+  /** An extraction, not a comparison: no Change column, each row as it is. */
+  extraction?: boolean
+  /** The first column draws each name itself (`render`), as plain text in its font (`code` or `text`). */
+  rendered?: 'code' | 'text'
+  /** The table on the stage on its own, as a renderer of one table draws it, not in a `Group`. */
+  bare?: boolean
+  /** Nine columns whose headings are longer than their values, wider together than the frame. */
+  wide?: boolean
+  /** Whether the first column is frozen (`frozen`); on by default. */
+  frozen?: boolean
 }
 
 declare global {
@@ -237,8 +247,31 @@ const settingRows: TableRow<Setting>[] = [
   status: 'added' as const,
 }))
 
-/** The columns a mode shows: with the exports list, with the summary, or the plain ones. */
-function columnsOf({long = false, listed = false, headed = false}: TableMode): DataTableColumn<Package>[] {
+// Nine columns, as a renderer of a library's runtime adapters lays them out: headings longer than the values under them.
+const wideColumns: DataTableColumn<Package>[] = [
+  ...columns,
+  ...[
+    'Request handler (handle)',
+    'Static files (serve-static)',
+    'WebSocket helper (upgrade)',
+    'Static site generation (toSSG)',
+    'Connection info (getConnInfo)',
+    'Published to',
+  ].map((heading, index) => ({
+    id: `wide-${index}`,
+    label: heading,
+    value: (item: Package) => `${item.name.toLowerCase()}_${index}`,
+    font: 'code' as const,
+  })),
+]
+
+/** The columns a mode shows: with the exports list, with the summary, nine wide ones, or the plain ones. */
+function columnsOf({long = false, listed = false, headed = false, wide = false, rendered}: TableMode): DataTableColumn<Package>[] {
+  if (wide) return wideColumns
+  if (rendered) {
+    const [first, ...rest] = columns
+    return first ? [{...first, font: rendered, render: item => item.name}, ...rest] : rest
+  }
   if (listed) return listedColumns
   if (headed) return [{id: 'summary', label: 'Summary', value: item => item.summary, wrap: true}, ...columns]
   return long ? longColumns : columns
@@ -299,15 +332,20 @@ globalThis.showTable = mode => {
     })
     return
   }
+  const {extraction = false, bare = false, frozen = true} = mode
   const table = h(DataTable<Package>, {
     label: 'Packages',
     columns: columnsOf(mode).map(column => (fit ? {...column, width: 'fit' as const} : column)),
-    rows: rowsOf(mode),
-    comparing: true,
-    diff,
+    rows: extraction
+      ? rowsOf(mode)
+          .filter(row => row.after)
+          .map(row => ({id: row.id, after: row.after, before: row.after, status: 'unchanged' as const}))
+      : rowsOf(mode),
+    comparing: !extraction,
+    diff: diff && !extraction,
     progress,
-    emphasis: () => emphasis,
-    frozen: true,
+    emphasis: () => (extraction ? 0 : emphasis),
+    frozen,
     selectedId: null,
     onSelect: () => undefined,
     ...(folded ? {scope: grouped ? groupedScope : scope} : {}),
@@ -320,7 +358,7 @@ globalThis.showTable = mode => {
         {className: 'pk', ...(folded ? {'data-mode': 'comparison', 'data-scope': 'changes'} : {})},
         h(ContentView, {
           children: [
-            h(Group, {key: 'group', title: 'Packages', children: table}),
+            bare ? h('div', {key: 'group'}, table) : h(Group, {key: 'group', title: 'Packages', children: table}),
             ...(folded ? [models(emphasis)] : []),
             // Tags beside it, in words and as code.
             h('p', {key: 'tags'}, h(Tag, {code: true, children: 'net/http'}), ' ', h(Tag, {children: 'Singleton'})),

@@ -29,6 +29,14 @@ function formatted(value: TableValue, locale: string | undefined): string | unde
   return value
 }
 
+/**
+ * Whether a column's rendered content is plain text (a string or a number), which a cell sets as its own text is, as a
+ * label; anything else a `render` returns (an element, a list) is content with lines of its own.
+ */
+function plainText(content: ReactNode): boolean {
+  return typeof content === 'string' || typeof content === 'number'
+}
+
 export function Row<T>({
   row,
   columns,
@@ -80,10 +88,12 @@ export function Row<T>({
         // pill's label), so the capitals it centres are the ones drawn.
         const code = codeCell(column, item)
         const identifier = code ? identifierAttributes : {}
-        // A cell's own text is a label, centred on its capitals with whole line heights (table.css); a column's
-        // rendered content keeps its own lines, which a label would set with none.
-        const textLabel = column.render === undefined
         const read = (version: T) => (column.render ? column.render(version) : formatted(column.value?.(version), locale))
+        // A cell's own text is a label, centred on its capitals with whole line heights (table.css): its value, or the
+        // plain text its column's `render` returns for every version (`plainText`). Rendered content (a `ValueList`, a
+        // link) keeps its own lines, which a label would set with none.
+        const textLabel =
+          column.render === undefined || [row.before, row.after].every(version => version === undefined || plainText(read(version)))
         // Each version in its own tone, so a cell's reserved width holds when the tone changes with the version.
         // Shown as plain text, a pill or a reserve, it wraps as a changed value does (`wrapping`); in the diff,
         // `ValueChange` breaks it itself.

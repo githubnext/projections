@@ -71,12 +71,16 @@ function documentFile(side, entry) {
   return file
 }
 
-/** A saved document's title, or undefined when the document isn't JSON: the CLI then reports it in its turn. */
+/**
+ * A saved document's title (`{title}`), or why it couldn't be read (`{problem}`): the document isn't JSON, which the
+ * CLI then reports in its turn.
+ * @returns {{title?: unknown, problem?: string}}
+ */
 function savedTitle(file) {
   try {
-    return JSON.parse(readFileSync(file, 'utf8')).projection?.title
-  } catch {
-    return undefined
+    return {title: JSON.parse(readFileSync(file, 'utf8')).projection?.title}
+  } catch (error) {
+    return {problem: error instanceof Error ? error.message : String(error)}
   }
 }
 
@@ -160,7 +164,9 @@ for (const id of ids) {
   const projection = {id, status: decision.status, notable: Boolean(decision.notable)}
   const headDocument = head?.status === 'extracted' ? documentFile('head', head) : undefined
   const titled = headDocument ?? (base?.status === 'extracted' ? documentFile('base', base) : undefined)
-  const title = (titled && savedTitle(titled)) ?? (head ?? base)?.title
+  const saved = titled ? savedTitle(titled) : {}
+  if (saved.problem) console.log(annotation('warning', `Projection ${id}`, `Its saved document isn't JSON: ${saved.problem}`))
+  const title = saved.title ?? (head ?? base)?.title
   if (typeof title === 'string' && title) projection.title = title.slice(0, 200)
   if (decision.status === 'failed') projection.message = String(head.diagnostics?.[0]?.message ?? '').slice(0, 500)
   let drawing = decision.draw === 'head' ? headDocument : undefined

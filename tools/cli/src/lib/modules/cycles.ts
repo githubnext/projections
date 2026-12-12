@@ -4,6 +4,7 @@ import {join} from 'node:path'
 import type {Unit} from '../packages.ts'
 import {walk} from '../repo.ts'
 import {importsOf, resolveRelative, skipped, sources} from './syntax.ts'
+import {present} from '../guards.ts'
 
 /** Strongly connected groups of more than one module (or a module importing itself), each sorted, largest first. */
 export function cycles(graph: ReadonlyMap<string, readonly string[]>): string[][] {
@@ -13,6 +14,7 @@ export function cycles(graph: ReadonlyMap<string, readonly string[]>): string[][
   const stack: string[] = []
   const onStack = new Set<string>()
   const groups: string[][] = []
+  const lowOf = (node: string) => present(low.get(node), `${node}'s low link`)
   const connect = (node: string) => {
     indexes.set(node, index)
     low.set(node, index++)
@@ -21,22 +23,24 @@ export function cycles(graph: ReadonlyMap<string, readonly string[]>): string[][
     for (const next of graph.get(node) ?? []) {
       if (!indexes.has(next)) {
         connect(next)
-        low.set(node, Math.min(low.get(node)!, low.get(next)!))
-      } else if (onStack.has(next)) low.set(node, Math.min(low.get(node)!, indexes.get(next)!))
+        low.set(node, Math.min(lowOf(node), lowOf(next)))
+      } else if (onStack.has(next)) low.set(node, Math.min(lowOf(node), present(indexes.get(next), `${next}'s index`)))
     }
     if (low.get(node) === indexes.get(node)) {
+      // The group is the stack down to `node`, which `connect` pushed.
       const group: string[] = []
-      let member: string
-      do {
-        member = stack.pop()!
+      for (let member = stack.pop(); member !== undefined; member = stack.pop()) {
         onStack.delete(member)
         group.push(member)
-      } while (member !== node)
+        if (member === node) break
+      }
       if (group.length > 1 || graph.get(node)?.includes(node)) groups.push(group.toSorted())
     }
   }
   for (const node of [...graph.keys()].toSorted()) if (!indexes.has(node)) connect(node)
-  return groups.toSorted((a, b) => b.length - a.length || a[0]!.localeCompare(b[0]!))
+  // Each group has a first module: it holds at least the node that found it.
+  const first = (group: readonly string[]) => present(group[0], "A cycle's first module")
+  return groups.toSorted((a, b) => b.length - a.length || first(a).localeCompare(first(b)))
 }
 
 /** A workspace's own source modules (not tests, specs, fixtures or build output). */

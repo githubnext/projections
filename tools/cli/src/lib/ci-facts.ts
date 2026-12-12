@@ -5,8 +5,9 @@ import {existsSync, readdirSync} from 'node:fs'
 import {join, posix} from 'node:path'
 import {withBuildDependencies} from './ci-builds.ts'
 import {generators, type Generator} from './generated.ts'
-import {findUnit, loadUnits, ownerOf, type Unit} from './packages.ts'
+import {findUnit, hasScripts, loadUnits, ownerOf, type Unit} from './packages.ts'
 import {git, readJson, readText} from './repo.ts'
+import {arrayOf, firstGroups, isString, optional, shape} from './guards.ts'
 
 export interface BrowserSuite {
   /** The workspace with a `test:browser` script. */
@@ -46,17 +47,12 @@ export interface FileInput {
   test: boolean
 }
 
-interface Manifest {
-  scripts?: Record<string, string>
-}
-
-interface CoverageConfig {
-  gates: {packages: string[]; watch?: string[]}[]
-}
+/** `.cargo/coverage.json`: each gate's packages, and the files a watching gate covers instead. */
+const isCoverageConfig = shape({gates: arrayOf(shape({packages: arrayOf(isString), watch: optional(arrayOf(isString))}))})
 
 /** The workspaces a script names with `--workspace <name>`. */
 function workspacesNamed(units: readonly Unit[], script: string): string[] {
-  const names = [...script.matchAll(/--workspace[= ](\S+)/gu)].map(match => match[1]!)
+  const names = firstGroups(script, /--workspace[= ](\S+)/gu)
   return names.flatMap(name => findUnit(units, name)?.path ?? [])
 }
 
@@ -69,7 +65,9 @@ export function tomlStrings(text: string, key: string): string[] {
   const strings: string[] = []
   for (const [token, double, single] of tokens) {
     if (token === ']') break
-    if (!token.startsWith('#')) strings.push((double ?? single)!)
+    // A comment captures neither; a string captures one of the two.
+    const string = double ?? single
+    if (string !== undefined) strings.push(string)
   }
   return strings
 }
@@ -90,8 +88,8 @@ export function crateFileInputs(root: string, units: readonly Unit[]): FileInput
     if (!crate?.kinds.includes('crate')) continue
     const text = readText(root, file) ?? ''
     for (const {pattern, fromCrate} of includes) {
-      for (const match of text.matchAll(pattern)) {
-        const path = posix.normalize(posix.join(fromCrate ? crate.path : posix.dirname(file), match[1]!)).replace(/\/$/u, '')
+      for (const named of firstGroups(text, pattern)) {
+        const path = posix.normalize(posix.join(fromCrate ? crate.path : posix.dirname(file), named)).replace(/\/$/u, '')
         if (path.startsWith('..') || path === '.' || crate.path === path || crate.path.startsWith(`${path}/`)) continue
         const test = /^(?:tests|benches)\//u.test(posix.relative(crate.path, file))
         const key = `${crate.path} ${path}`
@@ -107,7 +105,7 @@ export function scenarioInputs(root: string, renderers: readonly string[]): File
   return renderers.flatMap(name => {
     const reader = `packages/renderers/${name}`
     const text = readText(root, `${reader}/scenarios.json`) ?? ''
-    const paths = [...text.matchAll(/"(\.\.\/[^"]+)"/gu)].map(match => posix.normalize(posix.join(reader, match[1]!)))
+    const paths = firstGroups(text, /"(\.\.\/[^"]+)"/gu).map(path => posix.normalize(posix.join(reader, path)))
     return [...new Set(paths)].filter(path => !path.startsWith('..')).map(path => ({reader, path, test: false}))
   })
 }
@@ -137,7 +135,7 @@ export function readersOf(facts: Pick<RepoFacts, 'fileInputs'>, path: string): {
 
 export function repoFacts(root: string): RepoFacts {
   const units = withBuildDependencies(root, loadUnits(root))
-  const script = (path: string, name: string) => readJson<Manifest>(root, `${path}/package.json`)?.scripts?.[name] ?? ''
+  const script = (path: string, name: string) => readJson(root, `${path}/package.json`, hasScripts)?.scripts?.[name] ?? ''
   const renderers = join(root, 'packages/renderers')
   const harnessRenderers = readdirSync(renderers, {withFileTypes: true})
     .filter(entry => entry.isDirectory() && existsSync(join(renderers, entry.name, 'scenarios.json')))
@@ -147,7 +145,7 @@ export function repoFacts(root: string): RepoFacts {
     .filter(name => /^mutants.*\.toml$/u.test(name))
     .toSorted()
     .map(name => readText(root, `.cargo/${name}`) ?? '')
-  const gates = readJson<CoverageConfig>(root, '.cargo/coverage.json')?.gates ?? []
+  const gates = readJson(root, '.cargo/coverage.json', isCoverageConfig)?.gates ?? []
   const coverage = gates.filter(gate => !gate.watch).flatMap(gate => gate.packages.flatMap(name => findUnit(units, name)?.path ?? []))
   return {
     units,

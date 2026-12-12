@@ -22,22 +22,23 @@ import {
   canonical,
   defaultBinDir,
   devVersion,
+  type Editor,
   EXTENSION_ID,
   findEditor,
   firstOnPath,
   formerPackage,
   fromInvocation,
+  isInstallManifest,
   onPathList,
   PACKAGE,
+  type Part,
   parts,
   pointAtTarball,
   TARBALL,
   tarballSpec,
-  VSIX,
   vsceTarget,
+  VSIX,
   withoutNpmConfig,
-  type Editor,
-  type Part,
 } from '../lib/install.ts'
 import {cliBinary} from '../lib/needs.ts'
 import {inDependencyOrder, loadUnits} from '../lib/packages.ts'
@@ -46,6 +47,10 @@ import {display, git, probe, readJson, readText, run, type Command} from '../lib
 import {doctorReport} from './doctor.ts'
 import {split, UsageError} from './work/change-set.ts'
 import {failedStepTailLines, lockfileSlackMs, millisecondsPerSecond} from '../constants.ts'
+import {errorMessage, isString, parseJson, shape} from '../lib/guards.ts'
+
+/** A package.json's `version`, which the vscode and npm steps read. */
+const hasVersion = shape({version: isString})
 
 /** vsce, run with npx through the committed registry rather than added as a dependency (see packages/integrations/vscode/README.md). */
 export const VSCE = '@vscode/vsce@4.1.0'
@@ -158,7 +163,7 @@ export async function installReport(root: string, options: InstallOptions, progr
     throw new UsageError(`${project} has no package.json`, `--project names the renderer package that depends on ${PACKAGE}`)
   }
   // A renderer still on the SDK's former name would have npm install it too, from a tarball that no longer exists.
-  const projectManifest = project === undefined ? undefined : readJson<Parameters<typeof formerPackage>[0]>(project, 'package.json')
+  const projectManifest = project === undefined ? undefined : readJson(project, 'package.json', isInstallManifest)
   const former = project === undefined || projectManifest === undefined ? undefined : formerPackage(projectManifest, project)
   if (former !== undefined) throw new UsageError(former.message, former.hint)
   if (project && !selected.includes('npm') && !existsSync(join(root, TARBALL)) && !options.dryRun) {
@@ -194,7 +199,7 @@ export async function installReport(root: string, options: InstallOptions, progr
           steps.push({
             step,
             status: 'failed',
-            detail: (error as Error).message,
+            detail: errorMessage(error),
             seconds: Math.round((Date.now() - started) / millisecondsPerSecond),
           })
           failed = true
@@ -288,7 +293,8 @@ export async function installReport(root: string, options: InstallOptions, progr
     ])
     if (ok && options.dryRun) next.push('projections --version')
     if (ok && linked) {
-      installed.push({part: 'cli', path: linked.path, ...(cliVersion() ? {version: cliVersion()!} : {})})
+      const version = cliVersion()
+      installed.push({part: 'cli', path: linked.path, ...(version ? {version} : {})})
       if (linked.previous) warnings.push(`Replaced ${linked.path}, which linked to ${linked.previous}`)
       if (!onPathList(binDir)) {
         warnings.push(`${binDir} is not on PATH`)
@@ -306,7 +312,7 @@ export async function installReport(root: string, options: InstallOptions, progr
   // ── vscode ──
   if (!failed && selected.includes('vscode')) {
     const target = vsceTarget()
-    const manifest = readJson<{version: string}>(root, 'packages/integrations/vscode/package.json')
+    const manifest = readJson(root, 'packages/integrations/vscode/package.json', hasVersion)
     const registry = /^registry\s*=\s*(\S+)/mu.exec(readText(root, '.npmrc') ?? '')?.[1]
     if (!target) {
       steps.push({step: 'vscode', status: 'failed', detail: `VS Code has no platform package for ${process.platform}-${process.arch}`})
@@ -381,11 +387,11 @@ export async function installReport(root: string, options: InstallOptions, progr
 
   // ── npm ──
   if (!failed && selected.includes('npm')) {
-    const manifest = readJson<{version: string}>(root, 'packages/sdk/package.json')
+    const manifest = readJson(root, 'packages/sdk/package.json', hasVersion)
     const version = devVersion(manifest?.version ?? '0.0.0', commit, dirty, now)
     const tarball = join(root, TARBALL)
     const staging = options.dryRun ? join(tmpdir(), 'projections-pack-…') : mkdtempSync(join(tmpdir(), 'projections-pack-'))
-    const packed = () => readdirSync(staging).find(name => name.endsWith('.tgz'))!
+    const packed = () => readdirSync(staging).find(name => name.endsWith('.tgz'))
     const ok = await perform('npm package', `${PACKAGE} ${version} packed to ${TARBALL}`, [
       // npm pack exactly as publishing would, then the same contents again with the development version.
       {argv: ['npm', 'pack', '--ignore-scripts', '--pack-destination', staging], cwd: 'packages/sdk'},
@@ -405,8 +411,10 @@ export async function installReport(root: string, options: InstallOptions, progr
       {
         describe: `copy it to ${TARBALL}`,
         act: () => {
+          const second = packed()
+          if (!second) throw new Error('npm pack wrote no tarball with the development version')
           mkdirSync(dirname(tarball), {recursive: true})
-          copyFileSync(join(staging, packed()), tarball)
+          copyFileSync(join(staging, second), tarball)
         },
       },
     ])
@@ -425,7 +433,7 @@ export async function installReport(root: string, options: InstallOptions, progr
         act: () => {
           const path = join(project, 'package.json')
           const text = readFileSync(path, 'utf8')
-          const result = pointAtTarball(JSON.parse(text) as Parameters<typeof pointAtTarball>[0], spec, project)
+          const result = pointAtTarball(parseJson(text, isInstallManifest, path), spec, project)
           changes = result.changes
           if (changes.length) writeManifest(path, text, result.manifest)
         },

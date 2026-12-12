@@ -5323,44 +5323,22 @@
       "count": 7
     }
   },
-  "tools/cli/src/cli.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
   "tools/cli/src/commands/changelog.ts": {
     "no-nested-ternary": {
       "count": 1
     }
   },
   "tools/cli/src/commands/doctor.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 3
     }
   },
-  "tools/cli/src/commands/feedback.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
   "tools/cli/src/commands/info.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 1
     }
   },
   "tools/cli/src/commands/install.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
-    },
     "no-nested-ternary": {
       "count": 1
     }
@@ -5371,16 +5349,8 @@
     }
   },
   "tools/cli/src/commands/update.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 2
-    }
-  },
-  "tools/cli/src/commands/verify.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
     }
   },
   "tools/cli/src/commands/version.ts": {
@@ -5388,15 +5358,7 @@
       "count": 2
     }
   },
-  "tools/cli/src/commands/work/affected.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "tools/cli/src/commands/work/build.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "no-nested-ternary": {
       "count": 1
     }
@@ -5411,51 +5373,14 @@
       "count": 1
     }
   },
-  "tools/cli/src/commands/work/test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "tools/cli/src/lib/builds.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
-    }
-  },
   "tools/cli/src/lib/changelog.ts": {
     "no-nested-ternary": {
       "count": 1
     }
   },
-  "tools/cli/src/lib/ci-builds.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    }
-  },
   "tools/cli/src/lib/ci-explain.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 1
-    }
-  },
-  "tools/cli/src/lib/ci-facts.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    }
-  },
-  "tools/cli/src/lib/ci-lockfiles.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
     }
   },
   "tools/cli/src/lib/ci-plan.ts": {
@@ -5463,42 +5388,13 @@
       "count": 2
     }
   },
-  "tools/cli/src/lib/ci-replay.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
-    }
-  },
-  "tools/cli/src/lib/ci-rules.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "tools/cli/src/lib/docs.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    }
-  },
   "tools/cli/src/lib/feedback.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    },
     "no-nested-ternary": {
       "count": 1
     }
   },
   "tools/cli/src/lib/gates.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "tools/cli/src/lib/git.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
@@ -5507,15 +5403,7 @@
       "count": 1
     }
   },
-  "tools/cli/src/lib/link.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
   "tools/cli/src/lib/links.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "no-nested-ternary": {
       "count": 2
     }
@@ -5525,47 +5413,9 @@
       "count": 1
     }
   },
-  "tools/cli/src/lib/markdown.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    }
-  },
-  "tools/cli/src/lib/modules/cycles.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 7
-    }
-  },
   "tools/cli/src/lib/modules/exports.ts": {
     "no-nested-ternary": {
       "count": 1
-    }
-  },
-  "tools/cli/src/lib/modules/syntax.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
-    }
-  },
-  "tools/cli/src/lib/packages.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    }
-  },
-  "tools/cli/src/lib/problems.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 19
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "tools/cli/src/lib/release-bump.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 3
-    }
-  },
-  "tools/cli/src/lib/release-check.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 3
     }
   },
   "tools/cli/src/lib/release-notes.ts": {
@@ -5573,80 +5423,9 @@
       "count": 1
     }
   },
-  "tools/cli/src/lib/release.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "tools/cli/src/lib/repo.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
   "tools/cli/src/lib/toolchains.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "no-nested-ternary": {
       "count": 1
-    }
-  },
-  "tools/cli/src/lib/typed-gates.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    }
-  },
-  "tools/cli/test/build.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 7
-    }
-  },
-  "tools/cli/test/ci-plan.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 5
-    }
-  },
-  "tools/cli/test/cli.test.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "tools/cli/test/link.test.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
-    }
-  },
-  "tools/cli/test/problems.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "tools/cli/test/release.test.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
-    }
-  },
-  "tools/cli/test/verify.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 3
     }
   },
   "tools/storybook/.storybook/main.ts": {

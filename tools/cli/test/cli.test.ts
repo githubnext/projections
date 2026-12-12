@@ -5,11 +5,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import test from 'node:test'
-import type {docsRead, docsSearch} from '../src/commands/docs.ts'
-import type {feedbackReport} from '../src/commands/feedback.ts'
-import type {contextReport, explainReport, mapReport} from '../src/commands/info.ts'
-import type {checkReport} from '../src/commands/work/check.ts'
-import type {generatedList} from '../src/commands/work/generated.ts'
+import {arrayOf, either, isBoolean, isNumber, isRecord, isString, oneOf, optional, parseJson, shape, type Guard} from '../src/lib/guards.ts'
 
 // The CLI reads the root when it loads, so it is imported after setting it.
 process.env.TOOLS_ROOT = fileURLToPath(new URL('fixtures/repo/', import.meta.url))
@@ -46,22 +42,18 @@ async function asTerminal<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-// What a command prints with --json: its report, or the envelope of the error that stopped it.
-type Report<F extends (...args: never[]) => unknown> = Awaited<ReturnType<F>>
-interface Failure {
-  code: string
-  message: string
-  hint?: string
-}
+// What a command prints with --json: its report, or the envelope of the error that stopped it. Each guard names the
+// fields its test reads, so a report that loses one fails where it is parsed.
+const failed = shape({code: isString, message: isString, hint: optional(isString)})
+const strings = arrayOf(isString)
 
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- Callers name the command's report type, as `JSON.parse(output) as T` would.
-async function runJson<T>(argv: string[]): Promise<{json: T; exit: number}> {
+async function runJson<T>(argv: string[], guard: Guard<T>): Promise<{json: T; exit: number}> {
   const {output, exit} = await run(argv)
-  return {json: JSON.parse(output) as T, exit}
+  return {json: parseJson(output, guard, `${argv.join(' ')}'s output`), exit}
 }
 
 test('map: every unit with its description, flag and dependencies', async () => {
-  const {json, exit} = await runJson<Report<typeof mapReport>>(['map', '--json'])
+  const {json, exit} = await runJson(['map', '--json'], shape({count: isNumber, units: arrayOf(isRecord)}))
   assert.equal(exit, 0)
   assert.equal(json.count, 4)
   assert.deepEqual(json.units[0], {
@@ -72,44 +64,56 @@ test('map: every unit with its description, flag and dependencies', async () => 
     flag: 'description from first paragraph; add front matter',
     dependsOn: ['core', 'libs/a'],
   })
-  assert.equal((await runJson<Report<typeof mapReport>>(['map', 'libs', '--json'])).json.count, 2)
+  assert.equal((await runJson(['map', 'libs', '--json'], shape({count: isNumber}))).json.count, 2)
 })
 
 test('explain: owner, nearby tests, generated files and checks', async () => {
-  const source = (await runJson<Report<typeof explainReport>>(['explain', 'app/src/main.ts', '--json'])).json
+  const explained = shape({
+    owner: shape({path: optional(isString), kind: isString}),
+    tests: strings,
+    generated: either(oneOf(false), shape({note: isString})),
+    run: strings,
+  })
+  const source = (await runJson(['explain', 'app/src/main.ts', '--json'], explained)).json
   assert.equal(source.owner.path, 'app')
   assert.deepEqual(source.tests, ['app/test/main.test.ts', 'app/test/'])
   assert.equal(source.generated, false)
   assert.ok(source.run.includes('npm run tools -- test app'))
-  const generated = (await runJson<Report<typeof explainReport>>(['explain', 'gen/out.ts', '--json'])).json
+  const generated = (await runJson(['explain', 'gen/out.ts', '--json'], explained)).json
   assert.equal(generated.owner.kind, 'repository')
   assert.ok(generated.generated !== false)
   assert.equal(generated.generated.note, "Don't edit by hand.")
 })
 
 test('docs search ranks titles and sections; docs read finds by title and prints one section', async () => {
-  const search = (await runJson<Report<typeof docsSearch>>(['docs', 'search', 'install widgets', '--json'])).json
+  const read = shape({path: isString, text: isString, truncated: isBoolean, headings: optional(strings)})
+  const search = (
+    await runJson(
+      ['docs', 'search', 'install widgets', '--json'],
+      shape({hits: arrayOf(shape({path: isString, section: optional(isString)})), next: strings}),
+    )
+  ).json
   const [hit] = search.hits
   const [next] = search.next
   assert.ok(hit && next)
   assert.equal(hit.path, 'docs/guide.md')
   assert.equal(hit.section, 'Installing widgets')
   assert.match(next, /docs read docs\/guide\.md --section "Installing widgets"/u)
-  const read = (await runJson<Report<typeof docsRead>>(['docs', 'read', 'guide', '--section', 'Removing', '--json'])).json
+  const content = (await runJson(['docs', 'read', 'guide', '--section', 'Removing', '--json'], read)).json
   assert.deepEqual(
-    {path: read.path, text: read.text, truncated: read.truncated},
+    {path: content.path, text: content.text, truncated: content.truncated},
     {path: 'docs/guide.md', text: 'Remove things.', truncated: false},
   )
-  const truncated = (await runJson<Report<typeof docsRead>>(['docs', 'read', 'docs/guide.md', '--max-lines', '3', '--json'])).json
+  const truncated = (await runJson(['docs', 'read', 'docs/guide.md', '--max-lines', '3', '--json'], read)).json
   assert.equal(truncated.truncated, true)
   assert.deepEqual(truncated.headings, ['Installing widgets', 'Removing'])
 })
 
 test('usage errors exit 2 with a hint', async () => {
-  const unknownDoc = await runJson<Failure>(['docs', 'read', 'nothing-like-this', '--json'])
+  const unknownDoc = await runJson(['docs', 'read', 'nothing-like-this', '--json'], failed)
   assert.equal(unknownDoc.exit, exitCodes.usage)
   assert.equal(unknownDoc.json.code, 'USAGE')
-  const unknownGate = await runJson<Failure>(['check', '--only', 'nope', '--json'])
+  const unknownGate = await runJson(['check', '--only', 'nope', '--json'], failed)
   assert.equal(unknownGate.exit, exitCodes.usage)
   assert.match(unknownGate.json.message, /Unknown gate nope/u)
 })
@@ -120,7 +124,7 @@ test('install --project stops at a renderer still on the former SDK name, before
   const manifest = `${JSON.stringify({name: 'renderer', dependencies: {'@githubnext/projections': 'file:../gone.tgz'}}, null, 2)}\n`
   writeFileSync(join(renderer, 'package.json'), manifest)
   try {
-    const {json, exit} = await runJson<Failure>(['install', '--only', 'npm', '--project', renderer, '--json'])
+    const {json, exit} = await runJson(['install', '--only', 'npm', '--project', renderer, '--json'], failed)
     assert.equal(exit, exitCodes.usage)
     assert.match(json.message, /depends on @githubnext\/projections, which was renamed @githubnext\/projections-sdk/u)
     // The one-line fix and the import rewrite reach the person, in JSON and in text.
@@ -137,7 +141,15 @@ test('install --project stops at a renderer still on the former SDK name, before
 })
 
 test('check: a failing gate reports {file, line, message} and next, and exits 1', async () => {
-  const {json, exit} = await runJson<Report<typeof checkReport>>(['check', '--only', 'readmes', '--json'])
+  const {json, exit} = await runJson(
+    ['check', '--only', 'readmes', '--json'],
+    shape({
+      status: isString,
+      gates: arrayOf(shape({seconds: isNumber})),
+      failures: arrayOf(shape({problems: arrayOf(shape({file: optional(isString), line: optional(isNumber)}))})),
+      next: strings,
+    }),
+  )
   assert.equal(exit, exitCodes.failures)
   assert.equal(json.status, 'fail')
   const [gate] = json.gates
@@ -155,11 +167,14 @@ test('check: a failing gate reports {file, line, message} and next, and exits 1'
 })
 
 test('context reads purpose and invariants from the documents', async () => {
-  const {json} = await runJson<Report<typeof contextReport>>(['context', '--json'])
+  const {json} = await runJson(
+    ['context', '--json'],
+    shape({purpose: isString, invariants: strings, areas: arrayOf(shape({path: isString, packages: isNumber}))}),
+  )
   assert.equal(json.purpose, 'A fixture repository for the tools tests. It has two lines.')
   assert.deepEqual(json.invariants, ['Keep the core pure.', 'Never edit generated files by hand.'])
   assert.deepEqual(
-    json.areas.map((area: {path: string; packages: number}) => [area.path, area.packages]),
+    json.areas.map(area => [area.path, area.packages]),
     [
       ['app', 1],
       ['core', 1],
@@ -169,13 +184,16 @@ test('context reads purpose and invariants from the documents', async () => {
 })
 
 test('generated: the fixture marker is unregistered, which fails the listing', async () => {
-  const {json, exit} = await runJson<Report<typeof generatedList>>(['generated', '--json'])
+  const {json, exit} = await runJson(['generated', '--json'], shape({unregistered: strings}))
   assert.deepEqual(json.unregistered, ['gen/out.ts'])
   assert.equal(exit, exitCodes.failures)
 })
 
 test('feedback drafts without submitting: a title, a body and a prefilled URL', async () => {
-  const {json, exit} = await runJson<Report<typeof feedbackReport>>(['feedback', 'map misses a crate', '--error', 'nothing', '--json'])
+  const {json, exit} = await runJson(
+    ['feedback', 'map misses a crate', '--error', 'nothing', '--json'],
+    shape({status: isString, draft: shape({title: isString}), url: isString}),
+  )
   assert.equal(exit, 0)
   assert.equal(json.status, 'draft')
   assert.equal(json.draft.title, '[agent feedback] map misses a crate')
@@ -183,7 +201,7 @@ test('feedback drafts without submitting: a title, a body and a prefilled URL', 
 })
 
 test('update shadcn: without the updater script it is a missing prerequisite (exit 3)', async () => {
-  const {json, exit} = await runJson<Failure>(['update', 'shadcn', '--check', '--json'])
+  const {json, exit} = await runJson(['update', 'shadcn', '--check', '--json'], failed)
   assert.equal(exit, exitCodes.prerequisite)
   assert.equal(json.code, 'PREREQUISITE')
 })

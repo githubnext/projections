@@ -115,6 +115,11 @@ export const staleFilesListed = 10
 /** Files kept in a command shown in a report; the rest of a long file list is counted. */
 export const filesShownPerCommand = 4
 
+// Guards (lib/guards.ts)
+
+/** Characters of unexpected JSON an error quotes: enough to recognise it, not a whole file. */
+export const jsonPreviewLength = 120
+
 // Problems (lib/problems.ts)
 
 /** Characters of a parsed problem's message kept: enough for a compiler's or an assertion's message. */

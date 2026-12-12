@@ -7,6 +7,7 @@ import {spawnSync} from 'node:child_process'
 import {statSync} from 'node:fs'
 import {dirname, join, normalize} from 'node:path'
 import {gitOutputBytes} from '../constants.ts'
+import {firstGroups} from './guards.ts'
 
 /** GitHub's heading anchor: lowercase, punctuation other than `-` and `_` dropped, each space a hyphen. */
 export function slug(text: string): string {
@@ -26,7 +27,7 @@ export function anchors(markdown: string): Set<string> {
     seen.set(base, count + 1)
     found.add(count ? `${base}-${count}` : base)
   }
-  for (const match of blankCode(markdown).matchAll(/<[a-z][^>]*?\s(?:id|name)=["']([^"']+)["']/giu)) found.add(match[1]!)
+  for (const id of firstGroups(blankCode(markdown), /<[a-z][^>]*?\s(?:id|name)=["']([^"']+)["']/giu)) found.add(id)
   return found
 }
 
@@ -66,7 +67,8 @@ export function links(markdown: string): Link[] {
   const html = /<(?:a|img|source|link)\b[^>]*?\s(?:href|src|srcset)=["']([^"']+)["']/giu
   for (const pattern of [inline, definition, html]) {
     for (const match of text.matchAll(pattern)) {
-      const target = match[1]!.replace(/^<(.*)>$/u, '$1').trim()
+      // Each pattern's one group is the link target, in every match.
+      const target = (match[1] ?? '').replace(/^<(.*)>$/u, '$1').trim()
       if (target) found.push({target, line: lineAt(match.index)})
     }
   }

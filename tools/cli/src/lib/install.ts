@@ -4,6 +4,7 @@ import {existsSync, realpathSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {delimiter, isAbsolute, join, parse, relative, resolve, sep} from 'node:path'
 import {devStampLength} from '../constants.ts'
+import {isRecord, isString, optional, recordOf, shape, type Guard} from './guards.ts'
 
 export const PACKAGE = '@githubnext/projections-sdk'
 /** The packed package, at a path that never changes, so `file:` references to it stay valid across updates. */
@@ -106,6 +107,13 @@ interface Manifest {
   overrides?: Record<string, unknown>
   [key: string]: unknown
 }
+
+/** A package.json, as far as installing reads and rewrites it. */
+export const isInstallManifest: Guard<Manifest> = shape({
+  dependencies: optional(recordOf(isString)),
+  devDependencies: optional(recordOf(isString)),
+  overrides: optional(isRecord),
+})
 
 /** A shell word: single-quoted, with embedded single quotes closed, escaped and reopened. */
 export function shellQuote(value: string): string {

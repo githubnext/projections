@@ -1,18 +1,9 @@
 // Turning tool output into `{file, line, message}` problems: TypeScript, ESLint, oxfmt, rustc/clippy, rustfmt, cargo
 // test, node:test, the repository's check scripts, and a generic `path:line` fallback.
+import {nodeTestFailure} from './node-test-problems.ts'
 import {posix} from './repo.ts'
-import {
-  nodeTestBlockReach,
-  panicMessageReach,
-  problemMessageLength,
-  rustcLocationReach,
-  specReporterBlockReach,
-  tailLines,
-  tailLineWidth,
-} from '../constants.ts'
-
-/** Text that YAML may have quoted in single quotes, without them. */
-const unquoted = (text: string) => text.replace(/^'/u, '').replace(/'$/u, '')
+import {panicMessageReach, problemMessageLength, rustcLocationReach, tailLines, tailLineWidth} from '../constants.ts'
+import {arrayOf, isNumber, isString, optional, parseJson, shape} from './guards.ts'
 
 /** An ESLint stylish error line, `  12:5  error  message  rule`: the message ends where the last run of 2+ spaces starts. */
 function stylishError(line: string): {line: number; message: string; rule: string} | undefined {
@@ -43,6 +34,12 @@ export function normalizePath(path: string, root: string, cwd = ''): string {
   return cwd ? `${cwd}/${normalized.replace(/^\.\//u, '')}` : normalized.replace(/^\.\//u, '')
 }
 
+/** A `path`, `line` and `message` match's groups, in that order; undefined without a match. */
+function fileLineMessage(match: RegExpExecArray | null): {file: string; line: number; message: string} | undefined {
+  const [, file, line, message] = match ?? []
+  return file === undefined || message === undefined ? undefined : {file, line: Number(line), message}
+}
+
 function push(problems: Problem[], seen: Set<string>, problem: Problem) {
   const key = `${problem.file}:${problem.line}:${problem.message}`
   if (seen.has(key)) return
@@ -58,20 +55,21 @@ export function parseProblems(output: string, root: string, cwd = ''): Problem[]
   // npm prints `> @scope/name@0.0.0 build` and then runs in that workspace; tsc paths are relative to it.
   let directory = cwd
   let eslintFile: string | undefined
-  for (let index = 0; index < lines.length; index++) {
-    const line = lines[index]!
-    const workspace = /^npm (?:error|ERR!) path (.+)$/u.exec(line)
-    if (workspace) directory = normalizePath(workspace[1]!, root)
+  for (const [index, line] of lines.entries()) {
+    const workspace = /^npm (?:error|ERR!) path (.+)$/u.exec(line)?.[1]
+    if (workspace !== undefined) directory = normalizePath(workspace, root)
     // TypeScript: src/a.ts(12,5): error TS2322: message
     let match = /^(.+?)\((\d+),\d+\): error (TS\d+: .+)$/u.exec(line)
-    if (match) {
-      push(problems, seen, {file: normalizePath(match[1]!, root, directory), line: Number(match[2]), message: match[3]!})
+    let located = fileLineMessage(match)
+    if (located) {
+      push(problems, seen, {file: normalizePath(located.file, root, directory), line: located.line, message: located.message})
       continue
     }
     // TypeScript (pretty) and vite/esbuild: src/a.ts:12:5 - error TS2322: message
     match = /^(.+?\.[cm]?[jt]sx?):(\d+):\d+ - error (TS\d+: .+)$/u.exec(line)
-    if (match) {
-      push(problems, seen, {file: normalizePath(match[1]!, root, directory), line: Number(match[2]), message: match[3]!})
+    located = fileLineMessage(match)
+    if (located) {
+      push(problems, seen, {file: normalizePath(located.file, root, directory), line: located.line, message: located.message})
       continue
     }
     // rustc and clippy: error[E0308]: message / warning: message, then `  --> path:line:col`
@@ -79,9 +77,10 @@ export function parseProblems(output: string, root: string, cwd = ''): Problem[]
     if (match && !/^(?:error|warning): (?:could not compile|aborting|build failed|\d+ warnings? emitted|unused manifest key)/u.test(line)) {
       const location = lines.slice(index + 1, index + rustcLocationReach).find(next => /^\s+--> /u.test(next))
       const at = location ? /--> (.+?):(\d+):\d+/u.exec(location) : null
-      if (at) {
+      const file = at?.[1]
+      if (at && file !== undefined) {
         push(problems, seen, {
-          file: normalizePath(at[1]!, root),
+          file: normalizePath(file, root),
           line: Number(at[2]),
           message: `${match[1]}${match[2] ?? ''}: ${match[3]}`,
         })
@@ -90,15 +89,15 @@ export function parseProblems(output: string, root: string, cwd = ''): Problem[]
     }
     // clippy/rustc --message-format short: path:line:col: error: message
     match = /^([\w./-]+\.rs):(\d+):\d+: (error|warning)(?:\[[^\]]+\])?: (.+)$/u.exec(line)
-    if (match) {
-      push(problems, seen, {file: normalizePath(match[1]!, root), line: Number(match[2]), message: `${match[3]}: ${match[4]}`})
+    if (match?.[1] !== undefined) {
+      push(problems, seen, {file: normalizePath(match[1], root), line: Number(match[2]), message: `${match[3]}: ${match[4]}`})
       continue
     }
     // rustfmt --check: Diff in /abs/path.rs:12: (or "at line 12:")
     match = /^Diff in (.+?\.rs)(?::(\d+)| at line (\d+)):?$/u.exec(line)
-    if (match) {
+    if (match?.[1] !== undefined) {
       push(problems, seen, {
-        file: normalizePath(match[1]!, root),
+        file: normalizePath(match[1], root),
         line: Number(match[2] ?? match[3]),
         message: 'not formatted (cargo fmt)',
       })
@@ -106,53 +105,20 @@ export function parseProblems(output: string, root: string, cwd = ''): Problem[]
     }
     // cargo test: thread 'name' panicked at path.rs:12:5: then the message on the next line(s)
     match = /^thread '(.+?)' panicked at (.+?\.rs):(\d+):\d+:?$/u.exec(line)
-    if (match) {
+    if (match?.[2] !== undefined) {
       const message = lines
         .slice(index + 1, index + panicMessageReach)
         .filter(next => next !== '' && !next.startsWith('note:') && !next.startsWith('stack backtrace'))
         .join(' ')
-      push(problems, seen, {file: normalizePath(match[2]!, root), line: Number(match[3]), message: `${match[1]}: ${message}`})
+      push(problems, seen, {file: normalizePath(match[2], root), line: Number(match[3]), message: `${match[1]}: ${message}`})
       continue
     }
-    // node:test failures: `not ok N - name` with a YAML block holding `location: 'path:line:col'` and `error: '...'`
-    match = /^\s*not ok \d+ - (.+)$/u.exec(line)
-    if (match) {
-      const block = lines.slice(index + 1, index + nodeTestBlockReach)
-      const end = block.findIndex(next => /^\s*(?:not )?ok \d+ /u.test(next))
-      const body = end >= 0 ? block.slice(0, end) : block
-      const location = body.map(next => /location: '(.+?):(\d+):\d+'/u.exec(next)).find(Boolean)
-      const error = body.map(next => /^\s+error: [|>]?-?(.*)$/u.exec(next)?.[1]).find(text => text !== undefined)
-      const errorText =
-        (error === undefined ? '' : unquoted(error.trimStart())) ||
-        (body.find((next, at) => at > 0 && /^\s+error:/u.test(body[at - 1] ?? ''))?.trim() ?? '') ||
-        'failed'
-      if (location && !/^\s*#/u.test(match[1]!)) {
-        push(problems, seen, {
-          file: normalizePath(location[1]!, root),
-          line: Number(location[2]),
-          message: `${match[1]}: ${errorText}`,
-        })
-        continue
-      }
-    }
-    // node:test spec reporter's summary: `test at path:line:col`, `✖ name (12ms)`, the error, then its stack, whose
-    // first frame outside Node is where the assertion failed.
-    match = /^test at (.+?):(\d+):\d+$/u.exec(line)
-    if (match && (lines[index + 1] ?? '').startsWith('✖ ')) {
-      const name = lines[index + 1]!.replace(/^✖ /u, '').replace(/ \([\d.]+m?s\)$/u, '')
-      const block = lines.slice(index + 2, index + specReporterBlockReach)
-      const end = block.findIndex(next => next.startsWith('test at ') || next.startsWith('ℹ '))
-      const body = end >= 0 ? block.slice(0, end) : block
-      const error =
-        body
-          .find(next => next.trim() !== '' && !/^\s+at /u.test(next))
-          ?.trim()
-          .replace(/^\w*Error \[\w+\]: /u, '') ?? 'failed'
-      const frame = body.map(next => (/^\s+at /u.test(next) ? /(?:file:\/\/)?(\/[^():]+):(\d+):\d+\)?$/u.exec(next) : null)).find(Boolean)
+    const failure = nodeTestFailure(lines, index)
+    if (failure) {
       push(problems, seen, {
-        file: frame ? normalizePath(frame[1]!, root) : normalizePath(match[1]!, root, directory),
-        line: Number(frame ? frame[2] : match[2]),
-        message: `${name}: ${error}`,
+        file: normalizePath(failure.path, root, failure.fromDirectory ? directory : ''),
+        line: failure.line,
+        message: failure.message,
       })
       continue
     }
@@ -167,14 +133,14 @@ export function parseProblems(output: string, root: string, cwd = ''): Problem[]
       continue
     }
     // check-boundaries and similar: path:line: message, or path: message
-    match = /^([\w@.-]+(?:\/[\w@.-]+)+\.\w+):(\d+): (.+)$/u.exec(line)
-    if (match) {
-      push(problems, seen, {file: normalizePath(match[1]!, root, directory), line: Number(match[2]), message: match[3]!})
+    located = fileLineMessage(/^([\w@.-]+(?:\/[\w@.-]+)+\.\w+):(\d+): (.+)$/u.exec(line))
+    if (located) {
+      push(problems, seen, {file: normalizePath(located.file, root, directory), line: located.line, message: located.message})
       continue
     }
-    match = /^([\w@.-]+(?:\/[\w@.-]+)+\.\w+): (.+)$/u.exec(line)
-    if (match && !/^https?:/u.test(line)) {
-      push(problems, seen, {file: normalizePath(match[1]!, root, directory), line: undefined, message: match[2]!})
+    const [, path, text] = /^([\w@.-]+(?:\/[\w@.-]+)+\.\w+): (.+)$/u.exec(line) ?? []
+    if (path !== undefined && text !== undefined && !/^https?:/u.test(line)) {
+      push(problems, seen, {file: normalizePath(path, root, directory), line: undefined, message: text})
       continue
     }
   }
@@ -194,10 +160,12 @@ export function parseFormatCheck(output: string, root: string): Problem[] {
 }
 
 /** A Considered standard's or variance's bounds. */
-interface Bounds {
-  max?: number
-  min?: number
-}
+const isBounds = shape({max: optional(isNumber), min: optional(isNumber)})
+const isConsideredReport = shape({
+  violations: optional(arrayOf(shape({subject: isString, metric: isString, actual: isNumber, standard: isBounds}))),
+  // Added by tools/scripts/considered.mjs: variances above their file's actual value, or that no longer apply.
+  stale: optional(arrayOf(shape({subject: isString, metric: isString, actual: optional(isNumber), approved: isBounds}))),
+})
 
 /**
  * Considered's `check --json` report: one problem per violation and per variance above its file's actual value
@@ -207,13 +175,9 @@ export function parseConsidered(output: string): Problem[] {
   const start = output.indexOf('{')
   const end = output.lastIndexOf('}')
   if (start < 0 || end < start) return []
-  let report: {
-    violations?: {subject: string; metric: string; actual: number; standard: Bounds}[]
-    // Added by tools/scripts/considered.mjs: variances above their file's actual value, or that no longer apply.
-    stale?: {subject: string; metric: string; actual?: number; approved: Bounds}[]
-  }
+  let report
   try {
-    report = JSON.parse(output.slice(start, end + 1)) as typeof report
+    report = parseJson(output.slice(start, end + 1), isConsideredReport, "Considered's report")
   } catch {
     return []
   }

@@ -32,6 +32,13 @@ test('the result is the last JSON line, after any warnings', () => {
   assert.equal(parseScriptResult('Error: boom\n    at x'), undefined)
 })
 
+test('a JSON line that is not a result, or is missing what a result has, is passed over', () => {
+  assert.deepEqual(parseScriptResult('{"error":{"kind":"usage","message":"no"}}\n{"progress":1}\n'), {
+    error: {kind: 'usage', message: 'no'},
+  })
+  assert.equal(parseScriptResult('{"status":"pass","mode":"check"}\n'), undefined)
+})
+
 test('check: changed components are problems, and next previews then updates', () => {
   const summary = shadcnSummary(
     result('check', [

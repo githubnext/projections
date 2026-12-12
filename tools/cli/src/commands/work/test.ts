@@ -1,17 +1,18 @@
 // `test`: workspace suites, Rust crates and, only when asked, one browser project.
-import {mkdtempSync, readFileSync, rmSync} from 'node:fs'
+import {mkdtempSync, rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {coverageTable, measure, writeSummary, type WorkspaceCoverage} from '../../lib/coverage.ts'
 import {bound, TOOLS} from '../../lib/gates.ts'
-import {findUnit, inDependencyOrder, loadUnits, type Unit} from '../../lib/packages.ts'
+import {crateName, findUnit, hasScripts, inDependencyOrder, loadUnits, npmName, type Unit, unitsAt} from '../../lib/packages.ts'
 import {parseProblems, tail, type Problem} from '../../lib/problems.ts'
-import {run, type Command} from '../../lib/repo.ts'
+import {type Command, readJson, run} from '../../lib/repo.ts'
 import {availableMemory, gigabytes} from '../../lib/machine.ts'
 import {builds, cargoDecides} from '../../lib/builds.ts'
 import {buildReport} from './build.ts'
 import {changeSet, UsageError} from './change-set.ts'
 import {failedStepTailLines, lowMemoryBytes, millisecondsPerSecond, testFailureLimit, testNextCommands} from '../../constants.ts'
+import {present} from '../../lib/guards.ts'
 
 export interface TestOptions {
   target?: string | undefined
@@ -118,7 +119,7 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
   } else if (options.affected || options.since !== undefined) {
     const set = changeSet(root, options.since)
     const paths = inDependencyOrder(units, [...set.affected.changed, ...set.affected.dependants])
-    targets = paths.map(path => units.find(unit => unit.path === path)!)
+    targets = unitsAt(units, paths)
     if (!targets.length) notes.push('No workspace or crate changed.')
   }
   if (options.browser) {
@@ -126,8 +127,8 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
     const candidates = (targets ?? units).filter(unit => unit.scripts.includes('test:browser'))
     if (!candidates.length) notes.push('No selected workspace has browser tests.')
     for (const unit of candidates) {
-      const {scripts} = JSON.parse(readFileSync(join(root, unit.path, 'package.json'), 'utf8')) as {scripts: {'test:browser': string}}
-      const script = scripts['test:browser']
+      const manifest = `${unit.path}/package.json`
+      const script = present(readJson(root, manifest, hasScripts)?.scripts?.['test:browser'], `${manifest}'s test:browser script`)
       const playwright = /playwright test\s*$/u.test(script)
       runs.push({
         target: `${unit.path} (browser)`,
@@ -137,7 +138,7 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
             'run',
             'test:browser',
             '--workspace',
-            unit.names[0]!,
+            npmName(unit),
             ...(playwright
               ? ['--', '--project', project, '--workers', String(MAX_BROWSER_WORKERS), ...(filter === undefined ? [] : ['--grep', filter])]
               : []),
@@ -167,7 +168,7 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
       runs.push({
         target: unit.path,
         command: {
-          argv: ['npm', 'test', '--workspace', unit.names[0]!],
+          argv: ['npm', 'test', '--workspace', npmName(unit)],
           ...(filter === undefined ? {} : {env: {NODE_OPTIONS: nodeTestPattern(filter)}}),
         },
         ...(options.coverage ? {coverage: true} : {}),
@@ -178,11 +179,11 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
     if (options.coverage) continue
     // A crate-only target, or any crate when Rust is asked for or affected.
     const rust = options.rust === true || !unit.kinds.includes('npm') || options.affected === true || options.since !== undefined
-    if (unit.kinds.includes('crate') && rust) crates.push(unit.names.at(-1)!)
+    if (unit.kinds.includes('crate') && rust) crates.push(crateName(unit))
   }
   if (crates.length) {
     runs.push({
-      target: crates.length === 1 ? crates[0]! : `${crates.length} crates`,
+      target: crates.length === 1 ? crates.join(', ') : `${crates.length} crates`,
       command: {argv: ['cargo', 'test', '--locked', ...crates.flatMap(crate => ['-p', crate]), ...(filter === undefined ? [] : [filter])]},
     })
   }

@@ -111,7 +111,7 @@ export function buildDraft(
   const clean = (text: string | undefined) => (text?.trim() ? bounded(redact(text.trim(), options.root, options.home)) : undefined)
   const summary = clean(input.summary)?.replaceAll(/\s+/gu, ' ') ?? 'Agent feedback'
   const title = `[agent feedback] ${summary.length > feedbackTitleLength ? `${summary.slice(0, feedbackTitleLength - 1)}…` : summary}`
-  const fields: Record<string, string> = {
+  const fields = {
     summary,
     details: clean(input.details) ?? '',
     command: clean(input.command) ?? '',
@@ -121,11 +121,11 @@ export function buildDraft(
   const section = (heading: string, text: string, fence?: string) =>
     `### ${heading}\n\n${text ? (fence !== undefined ? `\`\`\`${fence}\n${text}\n\`\`\`` : text) : '_No response_'}`
   const body = [
-    section('What were you trying to do?', fields.summary!),
-    section('Details', fields.details!),
-    section('Command and inputs', fields.command!, 'sh'),
-    section('Error', fields.error!, 'text'),
-    section('Environment', fields.environment!),
+    section('What were you trying to do?', fields.summary),
+    section('Details', fields.details),
+    section('Command and inputs', fields.command, 'sh'),
+    section('Error', fields.error, 'text'),
+    section('Environment', fields.environment),
     '<sub>Drafted by `tools feedback`; absolute paths and credential-like strings were redacted.</sub>',
   ].join('\n\n')
   const params = new URLSearchParams({template: FEEDBACK_TEMPLATE, title, labels: FEEDBACK_LABEL})

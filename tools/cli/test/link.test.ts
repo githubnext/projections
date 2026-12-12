@@ -21,6 +21,7 @@ import {linkFindings, linkReport, unlinkReport} from '../src/commands/link.ts'
 import {UsageError} from '../src/commands/work/change-set.ts'
 import {findCheckout, findNode, launcherText, readLauncher, type Host} from '../src/lib/link.ts'
 import {workspaceRoot} from '../src/lib/repo.ts'
+import {arrayOf, isRecord, isString, parseJson, shape} from '../src/lib/guards.ts'
 
 const posixOnly = {skip: process.platform === 'win32' ? 'the launcher script is POSIX sh' : false}
 
@@ -245,7 +246,7 @@ test('projections-tools: runs the checkout it is invoked in, in its root, with i
   symlinkSync(process.execPath, nvm)
   const child = run(pinned, ['doctor'], {NVM_DIR: join(base, 'nvm')})
   assert.equal(child.status, 0, String(child.stderr))
-  const reported = JSON.parse(String(child.stdout)) as {argv0: string; cwd: string; args: string[]}
+  const reported = parseJson(String(child.stdout), shape({argv0: isString, cwd: isString, args: arrayOf(isString)}), 'the fake node')
   assert.equal(reported.argv0, nvm)
   assert.equal(reported.cwd, pinned)
   assert.deepEqual(reported.args, ['doctor'])
@@ -273,8 +274,7 @@ test('projections-tools: outside a checkout it runs the linked one, says so, and
   const added = run(outside, ['mcp', 'add'], {PATH: `${fakes}${delimiter}${process.env.PATH ?? ''}`})
   assert.equal(added.status, 0, String(added.stdout) + String(added.stderr))
   assert.deepEqual(readFileSync(record, 'utf8').trim().split('\n'), ['add-mcp', `${shim} --mcp`, '--name', 'projections-tools', '-y', '-g'])
-  const amp = JSON.parse(readFileSync(join(base, 'home/.config/amp/settings.json'), 'utf8')) as {
-    'amp.mcpServers': Record<string, unknown>
-  }
+  const settings = join(base, 'home/.config/amp/settings.json')
+  const amp = parseJson(readFileSync(settings, 'utf8'), shape({'amp.mcpServers': isRecord}), settings)
   assert.deepEqual(amp['amp.mcpServers']['projections-tools'], {command: shim, args: ['--mcp']})
 })

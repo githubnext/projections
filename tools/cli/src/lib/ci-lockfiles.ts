@@ -4,6 +4,7 @@
 // graph that leads to them.
 import {posix} from 'node:path'
 import type {Unit} from './packages.ts'
+import {firstGroups, isBoolean, isRecord, isString, optional, parseJson, recordOf, shape, type Guard} from './guards.ts'
 
 export interface LockfileReach {
   /** Workspaces and crates whose dependencies, direct or transitive, changed. */
@@ -25,8 +26,7 @@ function reach(before: Graph, after: Graph, root: string | undefined): LockfileR
     [before, after].some(graph => {
       const seen = new Set<string>()
       const queue = [start]
-      while (queue.length) {
-        const key = queue.pop()!
+      for (let key = queue.pop(); key !== undefined; key = queue.pop()) {
         if (seen.has(key)) continue
         seen.add(key)
         if (changed.has(key)) return true
@@ -46,6 +46,9 @@ interface NpmEntry {
   resolved?: string
   [field: string]: unknown
 }
+const isNpmEntry: Guard<NpmEntry> = shape({link: optional(isBoolean), resolved: optional(isString)})
+/** package-lock.json's `packages`: every installed package by its path, the root's under `""`. */
+const isNpmLock = shape({packages: optional(recordOf(isNpmEntry))})
 const dependencyFields = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']
 
 /** Where `name` resolves from the package at `from`: its own node_modules, then each enclosing one, as Node looks. */
@@ -61,7 +64,7 @@ function resolveNpm(packages: Record<string, NpmEntry>, from: string, name: stri
 }
 
 function npmGraph(text: string | undefined, units: readonly Unit[]): Graph {
-  const packages = ((text ? JSON.parse(text) : {}) as {packages?: Record<string, NpmEntry>}).packages ?? {}
+  const packages = (text ? parseJson(text, isNpmLock, 'package-lock.json').packages : undefined) ?? {}
   const workspaces = new Set(units.filter(unit => unit.kinds.includes('npm')).map(unit => unit.path))
   const graph: Graph = {entries: new Map(), edges: new Map(), members: new Map()}
   for (const [key, entry] of Object.entries(packages)) {
@@ -75,7 +78,10 @@ function npmGraph(text: string | undefined, units: readonly Unit[]): Graph {
       graph.edges.set(key, [target])
       continue
     }
-    const names = dependencyFields.flatMap(field => Object.keys((entry[field] as object | undefined) ?? {}))
+    const names = dependencyFields.flatMap(field => {
+      const dependencies = entry[field]
+      return isRecord(dependencies) ? Object.keys(dependencies) : []
+    })
     graph.edges.set(
       key,
       names.flatMap(name => resolveNpm(packages, key, name) ?? []),
@@ -110,7 +116,7 @@ export function parseCargoLock(text: string): CargoPackage[] {
         name: field('name') ?? '',
         version: field('version') ?? '',
         source: field('source'),
-        dependencies: [...list.matchAll(/"([^"]+)"/gu)].map(match => match[1]!),
+        dependencies: firstGroups(list, /"([^"]+)"/gu),
         text: block.trim(),
       }
     })

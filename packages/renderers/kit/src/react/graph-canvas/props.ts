@@ -160,6 +160,13 @@ export interface GraphCanvasProps extends RendererProps {
    * a card, such as a summary card that expands its group: see `GraphAnchor`. Pass a new object for each activation.
    */
   anchor?: GraphAnchor | undefined
+  /**
+   * Whether the Changes scope draws each group of identical changes as one card that counts them and opens in place
+   * (`identicalChangeGroups`, drawn by `foldIdenticalChanges`): the same change to items of one kind, such as one
+   * middleware call added to 40 routes. Every member is still a change of its own: the card presents them all to the
+   * host (`aliases`), and opening it draws each one. `true` by default; `false` draws every change on its own card.
+   */
+  groupIdenticalChanges?: boolean | undefined
 }
 
 /**

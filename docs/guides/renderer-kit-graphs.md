@@ -216,6 +216,10 @@ without a `data-entity-id`, since they stand for no item of the host's. Pass
 namespace, as a schema's tables do, so they fold by status and kind alone rather
 than only when they share their neighbours.
 
+**Identical changes.** In the Changes scope, the canvas draws each group of
+identical changes as one card that counts them and opens in place: see
+[Renderer kit: identical changes](renderer-kit-change-groups.md).
+
 **Sibling blocks.** When six or more cards (`blockMinimum`) share every
 relationship, they wrap into a block instead of stretching their layer into one
 long row. Sharing every relationship means having the same sources and targets,

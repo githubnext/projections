@@ -328,19 +328,22 @@ export class FolderModel implements vscode.Disposable {
     const same = sameChoice(choice, this.remembered) && !this.automatic
     this.remembered = choice
     void this.memento.update(this.choiceKey, choice)
-    // Tabs follow a pick at once, to the pair the CLI resolved it to; the CLI then describes it again.
+    // The pair the CLI resolved the pick to stands at once; tabs follow once the CLI has described it, in one update.
     const pair = resolveChoice(choice, this.facts())
     if (pair) this.follow({choice, pair, automatic: false}, 'pick')
-    if (!same) this.changed.fire()
+    const described = (view: ViewDescription | undefined) => {
+      // A later pick replaced this one: its own description updates the tabs.
+      if (this.remembered !== choice) return
+      if (view) {
+        this.view = view
+        this.resolve('pick')
+      }
+      if (!same) this.changed.fire()
+    }
     void this.lease
       .current()
       .then(runner => describeView(runner, {...viewInput(choice), choices: true}))
-      .then(view => {
-        if (this.remembered !== choice) return
-        this.view = view
-        this.resolve('pick')
-        this.changed.fire()
-      }, noop)
+      .then(described, () => described(undefined))
   }
 
   /** Sets the repository's choice to the one a pair is (from Swap or an agent tool), else two revisions. */

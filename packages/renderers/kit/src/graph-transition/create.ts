@@ -11,6 +11,7 @@ import {diffFrame} from './diff-frame.js'
 import {transitionFrame} from './frame.js'
 import {stageLayout} from './layouts.js'
 import {bandsLayers, layerBands} from './bands.js'
+import {holdUnion} from './held-union.js'
 import {transitionTiming, type Ends} from './timing.js'
 
 /**
@@ -107,14 +108,22 @@ export async function createGraphTransition(
       drawn.set(`${change.id}:before`, own).set(`${change.id}:after`, own)
     }
   }
-  const events = moves.map((move, index) => ({
-    ...move,
-    before: stages[index]!,
-    after: stages[index + 1]!,
-    redraw: crossingMorphs(stages[index]!, stages[index + 1]!, ends, axis, drawn),
-  }))
-
-  const frame = transitionFrame({entities, timing, stages, events, axis})
+  const frameOf = (laid: readonly GraphLayout[]) =>
+    transitionFrame({
+      entities,
+      timing,
+      stages: laid,
+      events: moves.map((move, index) => ({
+        ...move,
+        before: laid[index]!,
+        after: laid[index + 1]!,
+        redraw: crossingMorphs(laid[index]!, laid[index + 1]!, ends, axis, drawn),
+      })),
+      axis,
+    })
+  // Between the first step and the last, the union is held with no card moved one way that the last step moves back.
+  if (union) holdUnion(stages, union, ends, axis, frameOf)
+  const frame = frameOf(stages)
   const diff = union ? diffFrame(union, entities, edgeAliases) : frame(1)
   return Object.assign(frame, {layouts: stages.filter((stage, index) => stages.indexOf(stage) === index), diff})
 }

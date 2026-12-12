@@ -221,6 +221,17 @@ export const firstFrameMix = 1e-6
 /** How far two boxes may overlap, in layout units, before they collide: touching faces don't. */
 export const collisionTolerance = 0.5
 
+// graph-transition/held-union.ts
+
+/** Frames of a transition read to tell whether a card kept in the held union has a route drawn through a card. */
+export const heldUnionSamples = 80
+/** How many times the held union drops the cards whose routes cross a card, and tries again. */
+export const heldUnionAttempts = 4
+/** How far inside a card's edges a route must reach to pass through it, layout units: touching its border doesn't. */
+export const heldCardInset = 2
+/** The least opacity at which a card or relationship counts as drawn, for the held union's check. */
+export const heldVisible = 0.5
+
 // graph-transition/crossing.ts
 
 /** The side of the square cells cards are found in by where they go, in layout units: about a card's width. */

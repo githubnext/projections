@@ -284,9 +284,13 @@ Before and After laid out individually while inheriting the union's layers and
 in-layer order. The first step moves from Before to the union to open room for
 arrivals; intermediate steps hold the union while items fade in and out in
 place; the final step settles onto After (a single-step comparison moves
-directly from Before to After). Sharing layers and ordering keeps cards from
+directly from Before to After). The union held between the steps keeps each card
+both revisions place between where Before and After put it, so no card moves one
+way on the first step and back on the last (a workspace rising towards an
+arriving dependency, then dropping back), unless keeping it there would draw a
+relationship through a card. Sharing layers and ordering keeps cards from
 passing through each other and lets every settled frame use its exact ELK
-routes.
+routes, except a kept card's, which are drawn again between its cards.
 
 Edges are cubic Bézier chains (`Spline`) that morph by interpolating control
 points (subdividing the simpler chain first), while edges present on only one

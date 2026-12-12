@@ -100,6 +100,26 @@ function again(options: ShadcnOptions, ...flags: string[]): string {
   ].join(' ')
 }
 
+/**
+ * What to do after updating the shadcn components: a check that found changes previews and applies them, a preview
+ * applies them, and an update resolves its conflicts, then reviews and tests what it changed.
+ */
+function shadcnNext(
+  mode: Exclude<ScriptResult, {error: unknown}>['mode'],
+  changed: boolean,
+  problems: Problem[],
+  options: ShadcnOptions,
+): string[] {
+  if (mode === 'check') return changed ? [again(options, '--dry-run'), again(options)] : []
+  if (mode === 'dry-run') return changed ? [again(options)] : []
+  return [
+    ...(problems.length ? [`Resolve the conflicts in ${problems.map(problem => problem.file).join(', ')}`] : []),
+    'git diff --stat',
+    `${TOOLS} test host`,
+    `${TOOLS} check --affected`,
+  ]
+}
+
 export function shadcnSummary(result: Exclude<ScriptResult, {error: unknown}>, options: ShadcnOptions) {
   const file = (name: string) => `${COMPONENTS}/${name}.tsx`
   const problems: Problem[] = []
@@ -118,21 +138,7 @@ export function shadcnSummary(result: Exclude<ScriptResult, {error: unknown}>, o
     }
   }
   const changed = result.components.some(component => component.status !== 'unchanged')
-  const next =
-    result.mode === 'check'
-      ? changed
-        ? [again(options, '--dry-run'), again(options)]
-        : []
-      : result.mode === 'dry-run'
-        ? changed
-          ? [again(options)]
-          : []
-        : [
-            ...(problems.length ? [`Resolve the conflicts in ${problems.map(problem => problem.file).join(', ')}`] : []),
-            'git diff --stat',
-            `${TOOLS} test host`,
-            `${TOOLS} check --affected`,
-          ]
+  const next = shadcnNext(result.mode, changed, problems, options)
   return {
     status: result.status,
     mode: result.mode,

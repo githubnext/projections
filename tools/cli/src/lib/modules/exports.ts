@@ -16,12 +16,12 @@ const isExports = (value: unknown): value is Exports =>
 export function entryPoints(root: string, unit: Unit): [string, string][] {
   const manifest = readJson(root, `${unit.path}/package.json`, shape({exports: optional(either(isString, recordOf(isExports)))})) ?? {}
   const exports = typeof manifest.exports === 'string' ? {'.': manifest.exports} : (manifest.exports ?? {})
-  const targetOf = (value: Exports): string | undefined =>
-    typeof value === 'string'
-      ? value
-      : value
-        ? (targetOf(value.import ?? null) ?? targetOf(value.default ?? null) ?? targetOf(value.types ?? null))
-        : undefined
+  // A string is the target; a conditions object's is its import's, else its default's, else its types'.
+  const targetOf = (value: Exports): string | undefined => {
+    if (typeof value === 'string') return value
+    if (!value) return undefined
+    return targetOf(value.import ?? null) ?? targetOf(value.default ?? null) ?? targetOf(value.types ?? null)
+  }
   const entries: [string, string][] = []
   for (const [subpath, value] of Object.entries(exports)) {
     const target = targetOf(value)

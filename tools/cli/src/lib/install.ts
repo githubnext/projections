@@ -124,6 +124,16 @@ export function shellQuote(value: string): string {
 export const FORMER_PACKAGE = '@githubnext/projections'
 
 /**
+ * A path as one word for the platform's shell: a plain one as it is, another quoted (Windows paths can't hold `"`). A
+ * backslash is a separator on Windows and an escape in a POSIX shell.
+ */
+function shellWord(path: string, platform: string): string {
+  const plain = platform === 'win32' ? /^[\w./:\\-]+$/u : /^[\w./:-]+$/u
+  if (plain.test(path)) return path
+  return platform === 'win32' ? `"${path}"` : shellQuote(path)
+}
+
+/**
  * Why a project that still depends on the SDK's former name can't be pointed at the tarball, with the fix: npm would
  * install the former dependency too, from a tarball that no longer exists. The fix deletes every entry of it (a
  * scaffolded renderer has one in `overrides` too). Undefined when it doesn't.
@@ -136,10 +146,7 @@ export function formerPackage(
   const fields = (['dependencies', 'devDependencies', 'overrides'] as const).filter(name => manifest[name]?.[FORMER_PACKAGE] !== undefined)
   if (!fields.length) return undefined
   const keys = fields.map(field => `"${field}.${FORMER_PACKAGE}"`).join(' ')
-  // A plain path is a shell word as it is; another is quoted for the platform's shell (Windows paths can't hold `"`). A
-  // backslash is a separator on Windows and an escape in a POSIX shell.
-  const plain = platform === 'win32' ? /^[\w./:\\-]+$/u : /^[\w./:-]+$/u
-  const directory = plain.test(project) ? project : platform === 'win32' ? `"${project}"` : shellQuote(project)
+  const directory = shellWord(project, platform)
   return {
     message: `${join(project, 'package.json')} depends on ${FORMER_PACKAGE}, which was renamed ${PACKAGE}`,
     hint: `Remove the former dependency with npm pkg delete ${keys} --prefix ${directory}, then run this again, which adds ${PACKAGE}; and replace ${FORMER_PACKAGE}/ with ${PACKAGE}/ in the renderer's imports`,

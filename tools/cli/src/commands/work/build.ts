@@ -120,6 +120,20 @@ export function recordSuccess(root: string, unit: Unit, inputs: string, before: 
   return unchanged
 }
 
+/** What to do after a build: explain the first failure and rebuild, build for real after a dry run, else test what was built. */
+function buildNext(outcome: {
+  failed: boolean
+  firstFailure: string | undefined
+  dryRun: boolean
+  target: string | undefined
+  built: Unit[]
+}): string[] {
+  const rebuild = `${TOOLS} build ${outcome.target ?? '--affected'}`
+  if (outcome.failed) return [...(outcome.firstFailure ? [`${TOOLS} explain ${outcome.firstFailure}`] : []), rebuild]
+  if (outcome.dryRun) return [rebuild]
+  return [...outcome.built.slice(0, suggestedTestCommands).map(unit => `${TOOLS} test ${unit.path}`), `${TOOLS} check --affected`]
+}
+
 export async function buildReport(root: string, options: BuildOptions, progress?: (line: string) => void) {
   const units = loadUnits(root)
   let targets: Unit[]
@@ -198,10 +212,6 @@ export async function buildReport(root: string, options: BuildOptions, progress?
     status: failed ? ('fail' as const) : ('pass' as const),
     steps,
     notes,
-    next: failed
-      ? [...(first ? [`${TOOLS} explain ${first}`] : []), `${TOOLS} build ${options.target ?? '--affected'}`]
-      : options.dryRun
-        ? [`${TOOLS} build ${options.target ?? '--affected'}`]
-        : [...targets.slice(0, suggestedTestCommands).map(unit => `${TOOLS} test ${unit.path}`), `${TOOLS} check --affected`],
+    next: buildNext({failed, firstFailure: first, dryRun: options.dryRun === true, target: options.target, built: targets}),
   }
 }

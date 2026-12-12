@@ -103,6 +103,12 @@ function bounded(text: string): string {
  * The issue draft. Its body uses the issue form's labels as headings, so an issue filed with `gh` reads like one filed
  * through the form, and the form's fields are prefilled from `fields` in the URL.
  */
+/** A form section's text: as written, fenced when it is code, or GitHub's placeholder for an empty answer. */
+function sectionText(text: string, fence?: string): string {
+  if (!text) return '_No response_'
+  return fence !== undefined ? `\`\`\`${fence}\n${text}\n\`\`\`` : text
+}
+
 export function buildDraft(
   input: FeedbackInput,
   environment: Environment,
@@ -118,8 +124,7 @@ export function buildDraft(
     error: clean(input.error) ?? '',
     environment: environmentText(environment),
   }
-  const section = (heading: string, text: string, fence?: string) =>
-    `### ${heading}\n\n${text ? (fence !== undefined ? `\`\`\`${fence}\n${text}\n\`\`\`` : text) : '_No response_'}`
+  const section = (heading: string, text: string, fence?: string) => `### ${heading}\n\n${sectionText(text, fence)}`
   const body = [
     section('What were you trying to do?', fields.summary),
     section('Details', fields.details),

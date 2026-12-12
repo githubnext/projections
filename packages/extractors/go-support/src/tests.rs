@@ -518,6 +518,31 @@ fn a_helper_over_the_output_limit_says_so_and_how_to_raise_it() {
 }
 
 #[test]
+fn a_prebuilt_helper_runs_without_go_even_with_the_runners_module_cache() {
+    let granted = [
+        ("GOMODCACHE", "/runner/go-modules"),
+        (projections_extractor_sdk::TOOLCHAIN_CACHES, "GOMODCACHE"),
+    ];
+    let go = fake(None, &granted);
+    let root = scratch();
+    let definition = json!({"id":"go","extractor":"go-example","inputs":{"goHelperPath":"/opt/go-helper"}});
+    // Only the prebuilt helper starts: the fake toolchain has no `go`.
+    let context = go.context(&root, definition).with_tools(|call| {
+        ensure!(
+            call.argv[0] == "/opt/go-helper",
+            "Could not start {}: No such file or directory",
+            call.argv[0]
+        );
+        Ok(Output {
+            stdout: r#"{"packages":[]}"#.into(),
+            stderr: String::new(),
+        })
+    });
+    assert_eq!(run_helper(&context, "packages", vec![]).unwrap(), json!({"packages":[]}));
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
 fn a_prebuilt_helper_runs_directly_with_the_mode() {
     let go = fake(Some("go1.24.0"), &[]);
     let definition = json!({"id":"go","extractor":"go-example","inputs":{"goHelperPath":"/opt/go-helper"}});

@@ -177,7 +177,9 @@ pub(crate) fn members_of(go_work: &str) -> Vec<String> {
             _ => continue,
         };
         let member = member.trim_matches(|character| character == '"' || character == '`');
-        if !member.is_empty() && Path::new(member).is_relative() {
+        // `/elsewhere` is relative on Windows, which has no drive in it, but still not inside the workspace.
+        let path = Path::new(member);
+        if !member.is_empty() && path.is_relative() && !path.has_root() && !member.starts_with(['/', '\\']) {
             members.push(member.to_owned());
         }
     }

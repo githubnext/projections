@@ -90,15 +90,16 @@ pub fn run_helper_with(cx: &Context, mode: &str, options: Vec<String>, patterns:
         let executable = input(d, "goHelperPath", None)?;
         let mut argv = vec![executable.to_owned()];
         argv.extend(args);
-        // A prebuilt helper runs `go` too, so the runner's module cache is seeded for it as well.
+        // A prebuilt helper runs `go` too, so the runner's module cache is seeded for it as well: best effort, since
+        // it may run without a `go` to ask where the user's module cache is.
         if runner_cache(cx, "GOMODCACHE") {
-            modules::seed(
+            let _ = modules::seed(
                 cx,
                 root,
                 &go_executable(d, root)?,
                 &BTreeMap::new(),
                 &modules::sums(root, &directory),
-            )?;
+            );
         }
         return run(cx, root, argv, None, BTreeMap::new());
     }

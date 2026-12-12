@@ -95,41 +95,58 @@ function fromRelationships(model: ComparisonModel): ReachTable | undefined {
   return table(columns, rows)
 }
 
-/** The systems a module without `reaches` relationships lists for each route, in `metadata.reaches`. */
+/**
+ * The systems a module without `reaches` relationships lists for each route, in `metadata.reaches`, by the route's ID
+ * in its own revision: a route matched across a rename is one row. A comparison whose Before lists nothing reached
+ * nothing then; one revision has only its own.
+ */
 function fromMetadata(model: ComparisonModel): ReachTable | undefined {
   const listed = (extraction: Extraction) => {
     const metadata: unknown = extraction.metadata
     return isRecord(metadata) && isRecord(metadata.reaches) ? metadata.reaches : undefined
   }
-  const before = model.mode === 'comparison' ? listed(model.before) : undefined
   const after = listed(model.after)
+  const before = model.mode === 'comparison' ? listed(model.before) : after
   if (!after && !before) return undefined
-  const systems = (listing: Record<string, unknown> | undefined, id: string) => {
-    const value = listing?.[id]
+  const systems = (listing: Record<string, unknown> | undefined, id: string | undefined) => {
+    const value = id === undefined ? undefined : listing?.[id]
     return new Set(Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : [])
   }
-  const entities = new Map(model.entities.map(row => [row.id, row]))
   const rows: ReachRow[] = []
   const names = new Set<string>()
-  for (const route of new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])) {
-    const id = model.entityRow.after.get(route) ?? model.entityRow.before.get(route)
-    const entry = id === undefined ? undefined : entities.get(id)
+  for (const entry of model.entities) {
     const entity = shown(entry)
-    if (!entry || !entity) continue
-    const was = systems(before ?? after, route)
-    const now = systems(after, route)
+    const was = systems(before, entry.before?.id)
+    const now = systems(after, entry.after?.id)
+    if (!entity || (!was.size && !now.size)) continue
     const cells = new Map<string, ReachCell>()
     for (const name of new Set([...was, ...now])) {
       names.add(name)
       cells.set(name, {change: presence(was.has(name), now.has(name))})
     }
-    if (cells.size) rows.push(reachRow(entry.id, entity, headingChange(entry), cells))
+    rows.push(reachRow(entry.id, entity, headingChange(entry), cells))
   }
   if (!rows.length) return undefined
   return table(
     [...names].map(name => ({key: name, label: name, change: 'unchanged' as const})),
     rows,
   )
+}
+
+/**
+ * The table as one revision of a comparison draws it (`side`, the SDK's `comparisonSide`): Before without what arrives,
+ * After without what leaves, each keeping its marks. The diff draws both.
+ */
+export function reachOnSide(reach: ReachTable, side: 'diff' | 'before' | 'after'): ReachTable {
+  if (side === 'diff') return reach
+  const absent: ChangeClassification = side === 'before' ? 'added' : 'removed'
+  const groups = reach.groups.flatMap(([kind, rows]) => {
+    const kept = rows
+      .filter(row => row.change !== absent)
+      .map(row => ({...row, cells: new Map([...row.cells].filter(([, cell]) => cell.change !== absent))}))
+    return kept.length ? [[kind, kept] as const] : []
+  })
+  return {columns: reach.columns.filter(column => column.change !== absent), groups}
 }
 
 function reachRow(id: string, entity: Entity, change: ChangeClassification, cells: ReadonlyMap<string, ReachCell>): ReachRow {

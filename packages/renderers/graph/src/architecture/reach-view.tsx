@@ -15,12 +15,24 @@ import {
 } from '@githubnext/projections-renderer-kit/react'
 import {countText} from '@githubnext/projections-renderer-kit'
 import {reachRowLimit} from '../constants.js'
-import {reachTable, type ReachRow, type ReachTable} from './reach.js'
+import {comparisonSide} from '@githubnext/projections-renderer-sdk/crossover'
+import {reachOnSide, reachTable, type ReachRow, type ReachTable} from './reach.js'
 
 /** Draws `table` (`reachTable` of the document), declaring `controls` (the presentation's, which switch back). */
-export function ReachView({props, table, controls}: {props: RendererProps; table: ReachTable; controls: readonly RendererControl[]}) {
+export function ReachView({
+  props,
+  table: whole,
+  controls,
+}: {
+  props: RendererProps
+  table: ReachTable
+  controls: readonly RendererControl[]
+}) {
   const {comparing, locale, onSelect, selectedId, declareControls} = props
   useEffect(() => declareControls(controls), [declareControls, controls])
+  // A pane, or a moment of the transition, draws its own revision; the diff draws both.
+  const side = comparisonSide({comparing, diff: props.diff, progress: props.progress})
+  const table = useMemo(() => reachOnSide(whole, side), [whole, side])
   const noun = useKindNoun()
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
   const columns: MatrixAxis = useMemo(
@@ -52,7 +64,6 @@ export function ReachView({props, table, controls}: {props: RendererProps; table
                   }}
                   columns={columns}
                   cell={(key, column) => cellOf(shown, key, column)}
-                  emphasis={1}
                   onSelect={onSelect}
                   selectedId={selectedId}
                 />

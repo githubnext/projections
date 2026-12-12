@@ -100,7 +100,12 @@ export function besideFirstReach(
     outgoing.set(entry.from, [...(outgoing.get(entry.from) ?? []), [key, entry.to] as const])
     entered.add(entry.to)
   }
-  const fromOutside = new Set([...joined.values()].filter(entry => !isCard(entry.from) && isCard(entry.to)).map(entry => entry.to))
+  // Containment isn't a reach: a card an open boundary holds is reached by what calls it, like any other.
+  const fromOutside = new Set(
+    [...joined.values()]
+      .filter(entry => !isCard(entry.from) && isCard(entry.to) && !entry.kinds.includes('contains'))
+      .map(entry => entry.to),
+  )
   const cards = [...new Set([...between.flatMap(([, entry]) => [entry.from, entry.to]), ...fromOutside])].toSorted(compareIds)
   const reached = new Set<string>()
   const kept = new Set<string>()

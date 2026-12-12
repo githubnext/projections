@@ -11,7 +11,7 @@ import {
   foldKey,
   oneRevisionCollapseAbove,
 } from '../node_modules/.cache/test/architecture/collapse.js'
-import {reachTable} from '../node_modules/.cache/test/architecture/reach.js'
+import {reachOnSide, reachTable} from '../node_modules/.cache/test/architecture/reach.js'
 import {aspireSubtitle} from '../node_modules/.cache/test/architecture/conditions.js'
 import {colorValue} from '../node_modules/.cache/test/facts/fields.js'
 
@@ -431,6 +431,18 @@ test('links between cards keep only those that first reach each card, breadth fi
   ])
   const isCard = id => id !== 'route'
   assert.deepEqual(besideFirstReach(joined, isCard), ['b->c', 'c->b', 'q->p'])
+  // Containment isn't a reach: an open module's packages keep the calls that chain them.
+  const nested = new Map([
+    link('module', 'a', ['contains']),
+    link('module', 'b', ['contains']),
+    link('module', 'c', ['contains']),
+    link('a', 'b'),
+    link('b', 'c'),
+  ])
+  assert.deepEqual(
+    besideFirstReach(nested, id => id !== 'module'),
+    [],
+  )
 })
 
 test("a comparison's reach table lists each entry point's reach by kind, and what gained or lost one", async () => {
@@ -465,6 +477,30 @@ test("a comparison's reach table lists each entry point's reach by kind, and wha
   assert.equal(rows(table, 'route').find(entry => entry.id === 'route:POST /api/exports').change, 'added')
   // A new explanation of the same reach (its volatile `via` and `path`) isn't a change.
   assert.ok(!rows(table, 'route').find(entry => entry.id === 'route:GET /api/items').changed)
+})
+
+test("each pane's reach table is its own revision's, marks kept", async () => {
+  const table = reachTable(await requestFlows())
+  const ids = side =>
+    reachOnSide(table, side)
+      .groups.flatMap(([, entries]) => entries)
+      .map(entry => entry.id)
+  assert.ok(!ids('before').includes('route:POST /api/exports'))
+  assert.ok(ids('after').includes('route:POST /api/exports') && ids('diff').includes('route:POST /api/exports'))
+  const tool = side => rows(reachOnSide(table, side), 'tool').find(entry => entry.id === 'tool:list_orders_2')
+  assert.equal(tool('before').cells.has('boundary:payments:write'), false)
+  assert.equal(tool('after').cells.get('boundary:payments:write').change, 'added')
+})
+
+test('a comparison whose Before lists no reach reached nothing then', async () => {
+  const strip = document => ({...document, relationships: document.relationships.filter(row => row.kind !== 'reaches')})
+  const before = strip(fixture('request-flows-reach-before')),
+    after = strip(fixture('request-flows-reach-after'))
+  const {reaches: _, ...metadata} = before.metadata
+  const unlisted = {...before, metadata}
+  const table = reachTable(comparisonModel(unlisted, after, await engine.compare(unlisted, after)))
+  const route = rows(table, 'route').find(entry => entry.id === 'route:GET /api/items')
+  assert.ok([...route.cells.values()].every(cell => cell.change === 'added'))
 })
 
 test('without reaches relationships, the reach table is the routes metadata.reaches lists, and nothing without it', async () => {

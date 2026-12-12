@@ -1,11 +1,24 @@
 // Arranging sibling circles around their centre, stably and without overlap.
 import {packSiblings} from 'd3-hierarchy'
-import {distanceEpsilon, relaxLimit, warmSpread} from '../constants.js'
+import {
+  distanceEpsilon,
+  relaxLimit,
+  warmSpread,
+  aspectStretch,
+  bearingRange,
+  fnvOffset,
+  fnvPrime,
+  gravity,
+  gravitySkew,
+  relaxIterations,
+  separationPasses,
+  warmStrength,
+} from '../constants.js'
 
 /** A 32-bit FNV-1a hash, for a stable bearing per key. */
 function bearing(key: string): number {
-  let hash = 0x811c9dc5
-  for (let index = 0; index < key.length; index++) hash = Math.imul(hash ^ key.charCodeAt(index), 0x01000193) >>> 0
+  let hash = fnvOffset
+  for (let index = 0; index < key.length; index++) hash = Math.imul(hash ^ key.charCodeAt(index), fnvPrime) >>> 0
   return hash
 }
 
@@ -67,7 +80,7 @@ export function arrange(circles: Circle[], aspect: number, gap: number, previous
     }
     return
   }
-  const stretch = Math.sqrt(Math.max(0.25, Math.min(4, aspect)))
+  const stretch = Math.sqrt(Math.max(aspectStretch.least, Math.min(aspectStretch.most, aspect)))
   if (n > relaxLimit) {
     // Too many to relax cheaply: d3's front-chain packing, in key order, stretched to the aspect.
     const padded = circles.map(circle => ({x: 0, y: 0, r: circle.r + gap / 2}))
@@ -76,7 +89,7 @@ export function arrange(circles: Circle[], aspect: number, gap: number, previous
       circles[index]!.x = circle.x * stretch
       circles[index]!.y = circle.y / stretch
     })
-    for (let pass = 0; pass < 40 && separate(circles, gap); pass++);
+    for (let pass = 0; pass < separationPasses.packed && separate(circles, gap); pass++);
     return
   }
   const spread = Math.sqrt(circles.reduce((sum, circle) => sum + circle.r * circle.r, 0))
@@ -90,15 +103,15 @@ export function arrange(circles: Circle[], aspect: number, gap: number, previous
       circle.y = known.y
       continue
     }
-    const angle = (bearing(circle.key) / 0x100000000) * 2 * Math.PI
+    const angle = (bearing(circle.key) / bearingRange) * 2 * Math.PI
     circle.x = Math.cos(angle) * spread * (warm ? warmSpread : stretch)
     circle.y = (Math.sin(angle) * spread) / (warm ? 1 / warmSpread : stretch)
   }
-  const iterations = warm || aspect === 1 ? 60 : 180
-  const strength = warm ? 0.4 : 1
-  const skew = Math.min(40, Math.max(aspect, 1 / aspect) ** 3)
-  const gx = aspect >= 1 ? 0.15 / skew : 0.15,
-    gy = aspect >= 1 ? 0.15 : 0.15 / skew
+  const iterations = warm || aspect === 1 ? relaxIterations.settled : relaxIterations.cold
+  const strength = warm ? warmStrength : 1
+  const skew = Math.min(gravitySkew.most, Math.max(aspect, 1 / aspect) ** gravitySkew.power)
+  const gx = aspect >= 1 ? gravity / skew : gravity,
+    gy = aspect >= 1 ? gravity : gravity / skew
   for (let iteration = 0; iteration < iterations; iteration++) {
     const cooling = strength * (1 - iteration / iterations)
     for (const circle of circles) {
@@ -108,5 +121,5 @@ export function arrange(circles: Circle[], aspect: number, gap: number, previous
     separate(circles, gap)
     separate(circles, gap)
   }
-  for (let pass = 0; pass < 1000 && separate(circles, gap); pass++);
+  for (let pass = 0; pass < separationPasses.relaxed && separate(circles, gap); pass++);
 }

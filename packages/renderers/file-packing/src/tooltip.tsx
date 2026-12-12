@@ -1,6 +1,7 @@
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Circle} from './transition.js'
 import {listWords} from './document.js'
+import {tooltipFlip, tooltipGap, tooltipHalfWidth} from './constants.js'
 
 /** The default for an optional list prop: one array, so a default never changes between renders. */
 const none: readonly never[] = []
@@ -26,14 +27,14 @@ export function Tooltip({
 }) {
   const x = (circle.x - view.x) * view.scale,
     top = (circle.y - circle.r - view.y) * view.scale
-  const below = top < 64
-  const y = below ? (circle.y + circle.r - view.y) * view.scale + 6 : top - 6
+  const below = top < tooltipFlip
+  const y = below ? (circle.y + circle.r - view.y) * view.scale + tooltipGap : top - tooltipGap
   return (
     <div
       className="fp-tooltip"
       aria-hidden="true"
       data-placement={below ? 'below' : 'above'}
-      style={{left: Math.max(90, Math.min(area.width - 90, x)), top: y}}
+      style={{left: Math.max(tooltipHalfWidth, Math.min(area.width - tooltipHalfWidth, x)), top: y}}
     >
       <span className="fp-tooltip-path" {...identifier}>
         {path}

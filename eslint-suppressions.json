@@ -3042,46 +3042,26 @@
   "packages/renderers/file-packing/src/circles.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "constants/no-bare-numbers": {
-      "count": 9
-    }
-  },
-  "packages/renderers/file-packing/src/controls.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/renderers/file-packing/src/document.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/file-packing/src/files.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "constants/no-bare-numbers": {
-      "count": 7
     }
   },
   "packages/renderers/file-packing/src/labels.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "constants/no-bare-numbers": {
-      "count": 29
     }
   },
   "packages/renderers/file-packing/src/pack/arrange.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "constants/no-bare-numbers": {
-      "count": 16
     }
   },
   "packages/renderers/file-packing/src/pack/hierarchy.ts": {
@@ -3092,9 +3072,6 @@
   "packages/renderers/file-packing/src/pack/packing.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "constants/no-bare-numbers": {
-      "count": 4
     }
   },
   "packages/renderers/file-packing/src/snapshots.ts": {
@@ -3102,22 +3079,9 @@
       "count": 9
     }
   },
-  "packages/renderers/file-packing/src/stage.ts": {
-    "constants/no-bare-numbers": {
-      "count": 4
-    }
-  },
-  "packages/renderers/file-packing/src/tooltip.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 5
-    }
-  },
   "packages/renderers/file-packing/src/transition.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 11
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/renderers/file-packing/src/view.tsx": {
@@ -3126,9 +3090,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/renderers/gallery/browser/gallery.spec.ts": {

@@ -15,7 +15,7 @@ function cargoTables(manifest) {
   const tables = []
   let current = {header: '', lines: []}
   for (const line of manifest.split('\n')) {
-    const [, header] = /^\s*\[([^\]]+)\]\s*$/u.exec(line) ?? []
+    const [, header] = /^\s*\[([^\]]+)\]\s*(?:#.*)?$/u.exec(line) ?? []
     if (header) {
       tables.push(current)
       current = {header: header.trim(), lines: []}
@@ -94,6 +94,6 @@ export function rustCode(source) {
   return code
 }
 
-/** The modules a Rust file declares outside its tests (`mod detail;`): private code inside the entry. */
+/** The modules a Rust file declares outside its tests (`mod detail;`, or inline `mod detail { … }`): private code inside the entry. */
 export const rustModules = source =>
-  [...rustCode(source).matchAll(/^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;/gmu)].map(([, name]) => name)
+  [...rustCode(source).matchAll(/^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*[;{]/gmu)].map(([, name]) => name)

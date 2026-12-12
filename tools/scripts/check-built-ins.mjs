@@ -157,7 +157,8 @@ if (import.meta.main) {
     sdkBundled: new Set([
       ...sdkSpecifiers(sdkSources),
       ...Object.keys(sdk.exports ?? {})
-        .filter(entry => entry !== './package.json' && !/\.[a-z0-9]+$/u.test(entry))
+        // Every export but the manifest and the patterns (`./fonts/*.woff2`), stylesheets included.
+        .filter(entry => entry !== './package.json' && !entry.includes('*'))
         .map(entry => (entry === '.' ? npmSdk : `${npmSdk}/${entry.slice(2)}`)),
     ]),
   }
@@ -168,7 +169,18 @@ if (import.meta.main) {
   if (revision) {
     const listed = git('show', `${revision}:${registryFile}`)
     if (listed.ok) basePending = parse(listed.output)?.pending ?? []
-    else existedInBase = name => git('cat-file', '-e', `${revision}:packages/${name}/README.md`).ok
+    else {
+      // Before the list existed, the base revision's built-ins as its catalog and Inspector named them.
+      const shown = path => {
+        const file = git('show', `${revision}:${path}`)
+        return file.ok ? file.output : ''
+      }
+      const base = new Set([
+        ...extractorBuiltIns(shown('packages/extractors/catalog/src/lib.rs')),
+        ...rendererBuiltIns(JSON.parse(shown('packages/host/inspector/package.json') || '{}')),
+      ])
+      existedInBase = name => base.has(name)
+    }
   } else if (process.env.CI) {
     console.log(`No base revision to compare ${registryFile} with: fetch the base branch, or pass --base <revision>`)
     process.exitCode = 1

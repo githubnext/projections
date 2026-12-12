@@ -209,7 +209,12 @@ test('source readers find code, not comments or strings', () => {
   assert.deepEqual(goDeclarations(go), ['A', 'b', 'c', 'helper'])
   assert.equal(goRefers('func f() { x.helper(); s := "helper" } // helper', 'helper'), false)
   assert.equal(goRefers('func f() { helper() }', 'helper'), true)
-  assert.deepEqual(rustModules('mod a;\npub mod b;\npub(crate) mod c;\n// mod d;\nmod e {\n}\n#[cfg(test)]\nmod tests;\n'), ['a', 'b', 'c'])
+  assert.deepEqual(rustModules('mod a;\npub mod b;\npub(crate) mod c;\n// mod d;\nmod e {\n}\n#[cfg(test)]\nmod tests;\n'), [
+    'a',
+    'b',
+    'c',
+    'e',
+  ])
   assert.deepEqual(
     rustPathDependencies(
       'packages/extractors/x',
@@ -332,4 +337,14 @@ test('review regressions, round two: references after a colon, literals in Rust,
   assert.deepEqual(checked('packages/renderers/graph/test/extend.test.mjs').slice(0, 1), [
     'renderers/graph: its entry must include packages/renderers/graph/src/main.ts or packages/renderers/graph/src/main.tsx, the code the catalog or the Inspector runs',
   ])
+})
+
+test('review regressions, round three: commented Cargo headers', () => {
+  const manifest = [
+    '[dependencies] # runtime',
+    'private = { path = "../private" }',
+    '[dev-dependencies] # tests only',
+    'testing = { path = "../testing" }',
+  ].join('\n')
+  assert.deepEqual(rustPathDependencies('packages/extractors/x', manifest), ['packages/extractors/private'])
 })

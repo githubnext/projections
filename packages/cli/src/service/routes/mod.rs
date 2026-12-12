@@ -28,8 +28,18 @@ use super::{
 /// How long an `/api/` request may take before it is answered `408`.
 pub(in crate::service) const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// How long a request to `path` may take: a pull request's head may need fetching, which its own budget bounds.
+fn deadline(path: &str) -> Duration {
+    if path == "/api/pulls/pair" {
+        REQUEST_TIMEOUT + crate::history::pulls::FETCH_TIMEOUT
+    } else {
+        REQUEST_TIMEOUT
+    }
+}
+
 pub(super) async fn route(State(state): State<Arc<ServiceState>>, request: Request) -> Response {
-    match timeout(REQUEST_TIMEOUT, dispatch(&state, request)).await {
+    let deadline = deadline(request.uri().path());
+    match timeout(deadline, dispatch(&state, request)).await {
         Ok(Ok(response)) => response,
         Ok(Err(error)) => error.into_response(),
         Err(_) => HttpError::new(StatusCode::REQUEST_TIMEOUT, "Inspector request timed out").into_response(),
@@ -118,4 +128,15 @@ async fn sweep(state: &Arc<ServiceState>, request: Request) -> Result<Response, 
     }
     let body = request_body(request).await?;
     start_sweep(state, &body).map(|value| json_response(StatusCode::ACCEPTED, value))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fetching_a_pull_requests_head_has_its_whole_budget() {
+        assert!(deadline("/api/pulls/pair") > crate::history::pulls::FETCH_TIMEOUT);
+        assert_eq!(deadline("/api/view"), REQUEST_TIMEOUT);
+    }
 }

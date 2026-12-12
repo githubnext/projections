@@ -633,7 +633,7 @@
         },
         "base": {
           "type": "object",
-          "required": ["ref", "commit", "mergeBase", "ahead"],
+          "required": ["ref", "commit", "mergeBase", "headMergeBase", "ahead"],
           "properties": {
             "ref": {
               "anyOf": [
@@ -650,6 +650,15 @@
                 {
                   "type": "string",
                   "description": "`HEAD`'s merge base with the default branch, on another branch."
+                },
+                {"type": "null"}
+              ]
+            },
+            "headMergeBase": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "`HEAD`'s merge base with the default branch wherever `HEAD` is: on it, on another branch or detached."
                 },
                 {"type": "null"}
               ]

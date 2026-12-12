@@ -21,7 +21,7 @@ import {choiceDetail, choiceIcon, choiceName, choiceText} from './choices/names.
 import {isChoice, sameChoice, type Choice, type RepositoryFacts} from './choices/model.js'
 import {effectiveChoice, identifyPair, resolveChoice} from './choices/resolve.js'
 import {definitionEdits, describeView, type ViewInput} from './cli-facts.js'
-import {sideLabels, viewInput, type PairLabels} from './folder-model/view.js'
+import {latestView, sideLabels, viewInput, type PairLabels} from './folder-model/view.js'
 import type {EditState} from './edits.js'
 import {PairSummaries} from './updates.js'
 import type {ChangeRecord, Staleness, WorkingIdentity} from './staleness.js'
@@ -143,16 +143,15 @@ export class FolderModel implements vscode.Disposable {
       this.candidates = explore.status === 200 ? parseCandidates(explore.body) : []
       this.pairs = pairs.status === 200 ? parsePairs(pairs.body) : undefined
       this.readCommitted(committedDefinitions(committed, Boolean(this.pairs?.refs?.head?.commit)))
-      const [view, edits] = await Promise.all([
-        describeView(runner, {...viewInput(this.remembered), choices: true}),
-        definitionEdits(runner),
-      ])
+      const asked = this.remembered
+      const [view, edits] = await Promise.all([describeView(runner, {...viewInput(asked), choices: true}), definitionEdits(runner)])
       this.edits = edits.states
       this.editKeys = edits.keys
       this.prefix = edits.prefix ? `${edits.prefix}/` : ''
       this.described.clear()
-      // Refs move (a commit, a new merge base): the CLI resolved the choice again.
-      this.view = view
+      // Refs move (a commit, a new merge base): the CLI resolved the choice again, unless the person picked another
+      // meanwhile, whose own description stands.
+      this.view = latestView({asked, remembered: this.remembered, answered: view, held: this.view})
       this.resolve('refs')
       this.error = undefined
     } catch (error) {

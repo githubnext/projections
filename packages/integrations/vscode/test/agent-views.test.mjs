@@ -5,7 +5,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {tabView} from '../src/current-view/tab-defaults.ts'
+import {tabView, takesViewDefaults} from '../src/current-view/tab-defaults.ts'
 import {pageLines} from '../src/current-view/page-text.ts'
 
 const fixture = JSON.parse(readFileSync(new URL('../../../cli/tests/fixtures/agent-views.json', import.meta.url), 'utf8'))
@@ -23,4 +23,11 @@ test("a page's report reads as the viewer's current_view reads it: modes in the 
       lines.join('\n'),
     )
   }
+})
+
+test('a saved document opens without asking the repository for defaults', () => {
+  assert.equal(takesViewDefaults('open_projection', {document: 'reviews/saved.json'}), false)
+  assert.equal(takesViewDefaults('open_projection', {entity: 'job:test'}), true)
+  assert.equal(takesViewDefaults('compare', {}), true)
+  assert.equal(takesViewDefaults('sweep', {}), false)
 })

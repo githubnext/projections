@@ -276,6 +276,13 @@ pub fn describe_with(request: &Request, facts: &Facts) -> Value {
             "ref": base,
             "commit": facts.base_commit,
             "mergeBase": facts.state.merge_base,
+            "headMergeBase": base.and_then(|base| {
+                facts
+                    .runner
+                    .git_text(&facts.root, &["merge-base", "--end-of-options", "HEAD", base])
+                    .ok()
+                    .map(|commit| commit.trim().to_owned())
+            }),
             "ahead": facts.ahead,
         },
         "head": {"commit": facts.state.head, "branch": facts.state.branch, "dirty": facts.state.dirty},
@@ -340,7 +347,7 @@ pub fn describe_document(before: Option<&str>, after: &str) -> Value {
         "pair": {"before": before.as_ref().map(|side| side.reference.clone()), "after": after.reference},
         "before": before.as_ref().map(sides::Side::json),
         "after": after.json(),
-        "base": {"ref": null, "commit": null, "mergeBase": null, "ahead": null},
+        "base": {"ref": null, "commit": null, "mergeBase": null, "headMergeBase": null, "ahead": null},
         "head": {"commit": null, "branch": null, "dirty": false},
         "uncommitted": {"changed": 0, "untracked": 0},
         "commits": null,

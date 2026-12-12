@@ -8,6 +8,7 @@ import {effectiveChoice, identifyPair, resolveChoice, unavailableReason} from '.
 import {choiceFact, choiceIcon, choiceName, choiceSize, choiceText} from '../src/choices/names.ts'
 import {visibleChoices} from '../src/choices/listing.ts'
 import {statusText} from '../src/projections/rows.ts'
+import {latestView} from '../src/folder-model/view.ts'
 
 const head = 'a'.repeat(40)
 const base = 'b'.repeat(40)
@@ -203,4 +204,13 @@ test('the Viewing quick pick lists equivalent choices once, the selected one alw
   assert.deepEqual(ids(fresh), ['now', 'uncommitted', 'last-commit', 'release'])
   // Selected, it stays, in place of its equivalent.
   assert.deepEqual(ids(fresh, {id: 'branch'}), ['now', 'branch', 'last-commit', 'release'])
+})
+
+test("a refresh's answer for a choice the person has since replaced never undoes their pick", () => {
+  const old = {id: 'now'}
+  const picked = {id: 'branch'}
+  const answered = main.view
+  const held = feature.view
+  assert.equal(latestView({asked: old, remembered: picked, answered, held}), held)
+  assert.equal(latestView({asked: picked, remembered: picked, answered, held}), answered)
 })

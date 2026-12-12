@@ -23,3 +23,16 @@ export function viewInput(choice: Choice | undefined): ViewInput {
   if (!choice) return {}
   return {choice: choice.id, ...(choice.pair ? {pair: choice.pair} : {}), ...(choice.title ? {title: choice.title} : {})}
 }
+
+/**
+ * The description to keep once the CLI answers: its answer, unless the person picked another choice while it was asked
+ * (`asked` isn't `remembered` any more), whose own description, held or still coming, describes what they picked.
+ */
+export function latestView(at: {
+  asked: Choice | undefined
+  remembered: Choice | undefined
+  answered: ViewDescription
+  held: ViewDescription | undefined
+}): ViewDescription | undefined {
+  return at.asked === at.remembered ? at.answered : at.held
+}

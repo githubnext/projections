@@ -24,5 +24,17 @@ export function tabView(facts: TabFacts): Record<string, unknown> {
   }
 }
 
+/**
+ * Whether a tool takes anything from the tab the person is looking at. A saved document is its own projection, and
+ * opens without the repository: nothing to take, so no backend is asked (outside Git there is none).
+ */
+export function takesViewDefaults(name: string, input: Record<string, unknown>): boolean {
+  if (name === 'open_projection' && typeof input.document === 'string') return false
+  return viewDefaulted.has(name)
+}
+
+/** The tools whose omitted projection (and revisions) come from the projection tab the person is looking at. */
+const viewDefaulted = new Set(['compare', 'check', 'open_projection', 'set_part', 'screenshot', 'describe_part'])
+
 /** How tool notes read when no projection tab is open. */
 export const noTab = {missing: 'no projection tab is open', suggested: 'no projection tab is open'}

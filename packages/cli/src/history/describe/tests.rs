@@ -213,6 +213,12 @@ fn branch_changes_name_both_sides_and_count_the_commits() {
         assert_eq!(view["commits"], 1);
         assert_eq!(view["backwards"], false);
     }
+    // Detached at the branch's commit, where Branch changes doesn't apply: HEAD's merge base with main is still known.
+    git(root, &["checkout", "--quiet", "--detach"]);
+    let detached = described(root, &Request::default());
+    assert!(detached["base"]["mergeBase"].is_null());
+    assert_eq!(detached["base"]["headMergeBase"], git(root, &["merge-base", "main", "HEAD"]));
+    git(root, &["checkout", "--quiet", "feature"]);
     let compact = described(
         root,
         &Request {

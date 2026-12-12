@@ -307,6 +307,9 @@ export const ViewDescriptionSchema = Type.Object({
     ref: Nullable(Type.String({description: 'The default branch, by the one policy every surface uses.'})),
     commit: Nullable(Type.String()),
     mergeBase: Nullable(Type.String({description: "`HEAD`'s merge base with the default branch, on another branch."})),
+    headMergeBase: Nullable(
+      Type.String({description: "`HEAD`'s merge base with the default branch wherever `HEAD` is: on it, on another branch or detached."}),
+    ),
     ahead: Nullable(Count),
   }),
   head: Type.Object({commit: Nullable(Type.String()), branch: Nullable(Type.String()), dirty: Type.Boolean()}),

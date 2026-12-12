@@ -1,6 +1,6 @@
 import * as vscode from 'vscode'
 import {cliArguments, confirmation, invocationMessage, onboardingTag, writeTag} from '../agent-tools.js'
-import {noTab, tabView} from '../current-view/tab-defaults.js'
+import {noTab, tabView, takesViewDefaults} from '../current-view/tab-defaults.js'
 import {InspectorPanel} from '../panels/inspector-panel.js'
 import {viewedTab} from '../panels/projection-editor.js'
 import {toolText} from '../runner.js'
@@ -32,15 +32,12 @@ export class Asked {
   }
 }
 
-/** The tools whose omitted projection (and revisions) come from the projection tab the person is looking at. */
-const viewDefaulted = new Set(['compare', 'check', 'open_projection', 'set_part', 'screenshot', 'describe_part'])
-
 /**
  * The input with what it omitted taken from the projection tab the person is looking at, and where from: the CLI's one
  * defaults pass, the same the viewer's tools take, given what the tab shows.
  */
 async function defaulted(services: Services, name: string, input: ToolInput): Promise<{input: ToolInput; note?: string}> {
-  if (!viewDefaulted.has(name)) return {input}
+  if (!takesViewDefaults(name, input)) return {input}
   const folder = toolFolder(input.folder)
   const viewed = viewedTab(folder)
   // A screenshot is of what the person sees: the page's mode, playback, theme and size.

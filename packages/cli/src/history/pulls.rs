@@ -14,8 +14,8 @@ use crate::{pull_request, runtime::Runner};
 
 /// How many open pull requests are listed.
 const LIMIT: usize = 50;
-/// How long fetching a pull request's head may take, in milliseconds.
-const FETCH_TIMEOUT_MS: u64 = 120_000;
+/// How long fetching a pull request's head may take.
+pub const FETCH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
 /// The fields `gh pr list` reports.
 const FIELDS: &str = "number,title,headRefName,baseRefName,headRefOid,isDraft,author";
 /// Variables a fetch from the person's `origin` needs beyond GitHub's: an SSH agent for an SSH remote.
@@ -143,7 +143,13 @@ pub fn pair(runner: &Runner, request: &Value) -> Result<Value> {
             .map(|part| (*part).to_owned())
             .collect();
         runner
-            .run_argv(&argv, &root, None, FETCH_TIMEOUT_MS, &environment)
+            .run_argv(
+                &argv,
+                &root,
+                None,
+                u64::try_from(FETCH_TIMEOUT.as_millis()).unwrap_or(u64::MAX),
+                &environment,
+            )
             .with_context(|| format!("Couldn't fetch the head of pull request #{number}"))?;
         ensure!(present(runner), "Couldn't fetch the head of pull request #{number}");
     }

@@ -1,7 +1,7 @@
 // Whether an entity's status shows where its name does (for the probe's `statusText`): text and boxes as clipped by the
 // boxes around them that scroll or clip their overflow.
 import {visible, visuallyHidden} from './paint.js'
-import {wholeInView, noneInView} from '../constants.js'
+import {wholeInView, noneInView, rectSlop} from '../constants.js'
 
 /** Whether a part, or anything around it up to `element`, is shown only to assistive technology (`sr-only`). */
 export function hiddenWithin(part: Element, element: Element): boolean {
@@ -123,17 +123,33 @@ function hiddenWords(part: Element): string[] {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const holder = node.parentElement
     if (!(node instanceof Text) || node.data.trim() === '' || !holder || !visible(holder) || hiddenWithin(holder, part)) continue
-    const cut = textShown(node) < noneInView || (textShownAcross(node) < wholeInView && !endsInEllipsis(holder, part))
+    const cut = textShown(node) < noneInView || (textShownAcross(node) < wholeInView && !endsInEllipsis(node, holder))
     if (cut) hidden.push(node.data.trim())
   }
   return hidden
 }
 
-/** Whether a box from `holder` out to `part` cuts its text short in an ellipsis (`text-overflow: ellipsis`). */
-function endsInEllipsis(holder: Element, part: Element): boolean {
-  for (let node: Element | null = holder; node; node = node === part ? null : node.parentElement) {
+/** Displays whose box ellipsizes the text it cuts (`text-overflow` applies to block containers, not flex or grid). */
+const ellipsizing = new Set(['block', 'inline-block', 'flow-root', 'list-item', '-webkit-box', 'table-cell'])
+
+/**
+ * Whether the box that cuts a run of text across (the first from `holder` out, inside the nearest that scrolls, whose
+ * edge its box crosses) draws an ellipsis there: a block container that cuts its own text in an ellipsis
+ * (`text-overflow: ellipsis`) and overflows, so the ellipsis shows. Neither a flex container, which clips its items
+ * without one, nor an ellipsis box inside the box that cuts, counts.
+ */
+function endsInEllipsis(text: Text, holder: Element): boolean {
+  const range = document.createRange()
+  range.selectNodeContents(text)
+  const rect = range.getBoundingClientRect()
+  for (let node: Element | null = holder; node && node !== document.documentElement; node = node.parentElement) {
     const style = getComputedStyle(node)
-    if (style.textOverflow === 'ellipsis' && style.overflowX !== 'visible') return true
+    if (scrolls(style)) return false
+    if (style.overflowX === 'visible') continue
+    const box = node.getBoundingClientRect()
+    const [inner, outer] = [box.left + node.clientLeft, box.left + node.clientLeft + node.clientWidth]
+    if (rect.left >= inner - rectSlop && rect.right <= outer + rectSlop) continue
+    return style.textOverflow === 'ellipsis' && ellipsizing.has(style.display) && node.scrollWidth > node.clientWidth
   }
   return false
 }

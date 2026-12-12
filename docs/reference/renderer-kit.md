@@ -6004,7 +6004,7 @@ gets the same by giving it the class `pk-stage`.
 ### `DataTable`
 
 ```ts
-DataTable<T>({ label, columns, rows, comparing, diff, progress, rowProgress, emphasis, tone, selectedId, onSelect, sort, changesFirst, onSortChange, locale, frozen, scope, noun, group }: DataTableProps<T>): Element
+DataTable<T>({ label, columns, rows, comparing, diff, progress, rowProgress, emphasis, tone, selectedId, onSelect, sort, changesFirst, onSortChange, locale, frozen, headingLines, scope, noun, group }: DataTableProps<T>): Element
 ```
 
 A data table: a row per item and a column per property, the first column frozen when it scrolls sideways, every
@@ -6030,6 +6030,7 @@ One column of a `DataTable`: its heading, what its cells show and how it sorts.
 | `changed` | `changed?: (before: T, after: T) => boolean` | Whether the cell changed between a row's two versions: drawn as a value change (was, now) in the diff and tinted in the progress modes. By default, whether `value` differs. |
 | `firstDirection` | `firstDirection?: SortDirection` | The direction a first click on the heading sorts in; `ascending` by default. |
 | `font` | `font?: "code" \| "text" \| ((item: T) => "code" \| "text")` | `code` for identifiers and other symbols (names, paths, versions), in the monospace font; `text` (default) for words. A function chooses it per row, for a column whose rows hold code in some and words in others. |
+| `headingLines` | `headingLines?: null \| number` | This column's heading's most lines, over the table's (`DataTableProps.headingLines`); `null` for no limit. |
 | `id` | `id: string` | Stable ID: letters, digits, `_`, `.` and `-`, at most 48 characters. It names the column in the sort control. |
 | `label` | `label: string` | The column's heading, in words. |
 | `render` | `render?: (item: T) => ReactNode` | A cell's content for one version of a row; the formatted `value` by default. |
@@ -6055,6 +6056,7 @@ Props of `DataTable`.
 | `emphasis` | `emphasis?: (row: TableRow<T>) => number` | A row's change emphasis (`RendererProps.emphasis`): 0 at both endpoints and before its step. |
 | `frozen` | `frozen?: boolean` | Keep the first column in view when the table scrolls sideways; on by default. |
 | `group` | `group?: (row: TableRow<T>) => undefined \| { key: string; label: ReactNode }` | The group a row belongs to (the grant a clause is part of): its `key`, and the `label` its heading row says once, across the table, above its rows, so the rows don't repeat it in a column. Groups keep the order of their first rows in `rows`; a sort orders the rows within each group, and the Changes scope folds each group's rows it doesn't show on their own. A group's heading stays neutral: what changed in it is marked on its rows. Rows of no group (`undefined`) come first, under no heading. |
+| `headingLines` | `headingLines?: null \| number` | The most lines a heading wraps onto before it ends in an ellipsis, its whole text its tooltip and, as ever, its accessible name: three by default (`tableHeadingLines`); `null` for no limit, every heading whole however many lines it takes. A column's own `headingLines` overrides it. |
 | `label` | `label: string` | The table's accessible name, such as what its rows are. |
 | `locale` | `locale?: string` | BCP 47 locale for numbers and comparing strings (`RendererProps.locale`). |
 | `noun` | `noun?: string` | The rows' plural noun, for a fold's words ("12 unchanged languages"); `rows` by default. |
@@ -6549,6 +6551,31 @@ KitRenderer({ component: Renderer, options }: { component: ComponentType<Rendere
 ```
 
 Connects a kit renderer component to its host through the renderer frame protocol.
+
+### `LineLimitedText`
+
+```ts
+LineLimitedText({ text, lines, className, label }: LineLimitedTextProps): Element
+```
+
+Words whole however many lines they take up to `lines` (a label with `label`, centred on its capitals); past them, cut to that many lines ending in an ellipsis (`pk-line-limit`, text.css), its whole text its tooltip.
+The words stay whole in the document either way, so its accessible name is always all of them. With `null`, always
+whole. Measured as it lays out and again whenever its box resizes, so it is cut only while it doesn't fit.
+
+### `LineLimitedTextProps`
+
+```ts
+interface LineLimitedTextProps
+```
+
+Props of `LineLimitedText`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `className` | `className?: string` | Classes for the text, whole or cut. |
+| `label` | `label?: boolean` | Whether the words are a label while whole (the kit's `pk-label`, centred on their capitals with whole line heights); cut, their lines are whole pixels tall instead (`pk-line-limit`), as tall as the label's. |
+| `lines` | `lines: null \| number` | The most lines they wrap onto before they end in an ellipsis; `null` for no limit. At least 1. |
+| `text` | `text: string` | The words, whole in the tooltip once they are cut. |
 
 ### `ListChangeMark`
 

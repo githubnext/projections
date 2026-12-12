@@ -30,6 +30,8 @@ test('the status-text probe finds status words a box scrolls or clips out of vie
       <div style="width:300px"><div data-entity-id="fixture-second-part" style="display:flex;width:280px"><span style="flex:none;width:80px">name</span><span class="pk-change-status" style="display:inline-flex;width:64px;overflow:hidden;white-space:nowrap"><span data-change-status="renamed" style="flex:none;width:60px">Renamed</span><span data-change-status="modified" style="flex:none;margin-left:8px">Modified</span></span></div></div>
       <div style="width:300px"><div data-entity-id="fixture-cut-word" style="display:flex;width:280px"><span style="flex:none;width:80px">name</span><span class="pk-change-status" style="display:inline-flex;width:30px;overflow:hidden;white-space:nowrap"><span data-change-status="modified" style="flex:none">Modified</span></span></div></div>
       <div style="width:300px"><div data-entity-id="fixture-ellipsis" style="display:flex;width:280px"><span style="flex:none;width:80px">name</span><span class="pk-change-status" title="Modified" style="display:inline-block;width:30px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span data-change-status="modified">Modified</span></span></div></div>
+      <div style="width:300px"><div data-entity-id="fixture-flex-ellipsis" style="display:flex;width:280px"><span style="flex:none;width:80px">name</span><span class="pk-change-status" style="display:inline-flex;width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span data-change-status="renamed" style="flex:none;width:60px">Renamed</span><span data-change-status="modified" style="flex:none;margin-left:8px">Modified</span></span></div></div>
+      <div style="width:300px"><div data-entity-id="fixture-outer-cut" style="display:flex;width:280px"><span style="flex:none;width:80px">name</span><span class="pk-change-status" style="display:inline-block;width:30px;overflow:hidden;white-space:nowrap"><span data-change-status="modified" style="display:inline-block;width:200px;overflow:hidden;text-overflow:ellipsis">Modified</span></span></div></div>
       <style>.fixture-generated::before { content: 'Added' }</style>
       <div style="width:300px"><div data-entity-id="fixture-generated" style="width:280px">generated name <span class="pk-change-status fixture-generated" data-change-status="added" aria-label="Added"></span></div></div>`
     body.prepend(fixture)
@@ -54,6 +56,10 @@ test('the status-text probe finds status words a box scrolls or clips out of vie
   // A word cut part-way with nothing to say so is cut off; one cut short in an ellipsis isn't.
   expect(texts.get('fixture-cut-word')?.outOfView).toEqual(['Modified'])
   expect(texts.get('fixture-ellipsis')?.outOfView).toBeUndefined()
+  // An ellipsis declared but not drawn doesn't count: a flex container clips its items without one, and an ellipsis box
+  // inside the box that cuts it isn't what cuts it.
+  expect(texts.get('fixture-flex-ellipsis')?.outOfView).toEqual(['Modified'])
+  expect(texts.get('fixture-outer-cut')?.outOfView).toEqual(['Modified'])
   // Words only generated (\`::before\`) can't be measured, so they are never called out of view.
   expect(texts.get('fixture-generated')?.outOfView ?? []).toEqual([])
 })

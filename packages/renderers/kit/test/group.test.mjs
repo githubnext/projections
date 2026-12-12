@@ -85,9 +85,12 @@ test('in a comparison the status states the change in proportion to emphasis, an
   // The title is diff text, which the kit strikes through in a removed group.
   assert.match(shown, /class="pk-group-label pk-label pk-diff-text"/u)
   assert.equal(plain(shown.match(/<span class="pk-change-status pk-group-status".*?<\/header>/u)[0]), 'Removed')
-  // At zero emphasis the cell stays reserved and empty, and nothing else changes.
+  // At zero emphasis the cell stays reserved, its words laid out unseen and unheard, and nothing else changes.
   const quiet = html({title: 'legacy', change: removed, emphasis: 0, mark: removed})
-  assert.match(quiet, /<span class="pk-change-status pk-group-status" data-change-footer="" data-projections-surface="status"><\/span>/u)
+  assert.match(
+    quiet,
+    /<span class="pk-change-status pk-group-status" data-change-footer="" data-projections-surface="status"><span class="pk-status-text" style="visibility:hidden" aria-hidden="true">/u,
+  )
   // An unchanged group carries no mark.
   assert.doesNotMatch(html({title: 'help', change: {status: 'unchanged'}, mark: {status: 'unchanged'}}), /data-change=|pk-diff-text/u)
   // The kit's React styles with the base styles and their partials (`styles/*.css`) inlined where they're imported.

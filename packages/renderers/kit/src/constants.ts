@@ -615,3 +615,10 @@ export const viewCentre = 0.5
 
 /** The least opacity at which a card is an obstacle that routes keep clear of: drawn more than half in. */
 export const obstacleOpacity = 0.5
+
+/**
+ * How many lines a `DataTable` heading wraps onto before it ends in an ellipsis, its whole text its tooltip
+ * (`DataTableProps.headingLines`, `DataTableColumn.headingLines`): enough for a heading of a few words in a narrow
+ * column, so a long one never makes the header taller than the rows it heads.
+ */
+export const tableHeadingLines = 3

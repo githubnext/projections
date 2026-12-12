@@ -186,19 +186,28 @@ for (const width of [0, 200, 160]) {
   })
 }
 
-test('a relationship holding its status keeps its height whether the status shows or not', async ({page: target}) => {
+test('a relationship holding its status keeps its height whether the status shows or not, one part or two', async ({page: target}) => {
   await target.setContent(await relationshipPage())
-  const heights = async (emphasis: number) => {
-    await target.evaluate(shown => globalThis.showRelationships(shown, true), emphasis)
+  const heights = async (emphasis: number, renamed: boolean) => {
+    await target.evaluate(([shown, twice]) => globalThis.showRelationships(shown, true, twice), [emphasis, renamed] as const)
     await target.evaluate(() => document.fonts.ready)
     return target
       .locator('.pk-relationship[data-entity-id^="option-"]')
       .evaluateAll(items => items.map(item => item.getBoundingClientRect().height))
   }
-  const shown = await heights(1)
-  expect(shown).toHaveLength(2)
-  // Faded out, as with highlighting off or at an endpoint, the status is empty.
-  await expect(target.locator('[data-entity-id="option-added"] .pk-status-text')).toHaveCount(1)
-  expect(await heights(0)).toEqual(shown)
-  await expect(target.locator('[data-entity-id="option-added"] .pk-status-text')).toHaveCount(0)
+  for (const renamed of [false, true]) {
+    const shown = await heights(1, renamed)
+    expect(shown).toHaveLength(2)
+    await expect(target.locator('[data-entity-id="option-added"] .pk-status-text')).toBeVisible()
+    // Renamed too, the status's two parts wrap onto two lines, which make the row taller.
+    if (renamed) {
+      const lines = await target
+        .locator('[data-entity-id="option-added"] .pk-status-part')
+        .evaluateAll(parts => new Set(parts.map(part => Math.round(part.getBoundingClientRect().top))).size)
+      expect(lines).toBe(2)
+    }
+    // Faded out, as with highlighting off or at an endpoint, the status is laid out unseen, so the row keeps its height.
+    expect(await heights(0, renamed), `renamed: ${renamed}`).toEqual(shown)
+    await expect(target.locator('[data-entity-id="option-added"] .pk-status-text')).toBeHidden()
+  }
 })

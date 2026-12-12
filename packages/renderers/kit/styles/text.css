@@ -226,3 +226,18 @@
 .pk svg [data-projections-tone='quiet'] {
   fill: var(--muted);
 }
+
+/*
+ * Text cut to its limit of lines (`LineLimitedText`: a `DataTable` heading, three by default), ending in an ellipsis,
+ * its whole text its tooltip. Its lines aren't trimmed, as a label's are, or the clamp would cut their letters at the
+ * capitals' height; each is a whole pixel tall instead, so a label's lines it replaces are as tall, and the clamp keeps
+ * exactly its lines, no part of the next showing.
+ */
+.pk .pk-line-limit {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--pk-line-limit);
+  overflow: hidden;
+  text-box: none;
+  line-height: round(up, 1lh, 1px);
+}

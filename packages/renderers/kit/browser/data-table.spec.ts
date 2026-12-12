@@ -241,6 +241,73 @@ test('headings longer than their values wrap, so the table fits its frame and a 
   }
 })
 
+test('headings wrap onto three lines by default, then end in an ellipsis, whole in their tooltip; `null` lifts the limit and a column may set its own', async ({
+  page: target,
+}) => {
+  await target.setViewportSize({width: 1280, height: 800})
+  await target.setContent(await tablePage())
+  await target.addScriptTag({path: probeScript})
+  const long = 'Connection info for the request it handles (getConnInfo)'
+  /** The long heading as drawn: its lines shown, whether more are hidden, and its tooltip. */
+  const drawn = () =>
+    target
+      .locator('.pk-table-head > .pk-table-heading')
+      .filter({hasText: long})
+      .evaluate(cell => {
+        const text = cell.querySelector('.pk-table-text')
+        const clamp = cell.querySelector('.pk-line-limit')
+        const line = Number.parseFloat(getComputedStyle(text ?? cell).lineHeight)
+        const shown = clamp ? clamp.clientHeight : (text?.scrollHeight ?? 0)
+        return {
+          lines: Math.round(shown / line),
+          hidden: clamp ? clamp.scrollHeight > clamp.clientHeight + 1 : false,
+          title: (clamp ?? text)?.getAttribute('title') ?? null,
+          titled: cell.closest('.pk-table-head')?.querySelectorAll('.pk-table-text[title], .pk-line-limit[title]').length ?? 0,
+        }
+      })
+  for (const [limits, expected] of [
+    // The default: three lines, the rest hidden behind an ellipsis, the whole heading its tooltip (and only it titled).
+    [{}, {lines: 3, hidden: true, title: long, titled: 1}],
+    // No limit: every line shown, as long as it takes, and no tooltip.
+    [{headingLines: null}, {lines: 4, hidden: false, title: null, titled: 0}],
+    // The column's own limit over the table's: one line for it, the others still three.
+    [
+      {headingLines: null, columnLines: 1},
+      {lines: 1, hidden: true, title: long, titled: 1},
+    ],
+    [{columnLines: null}, {lines: 4, hidden: false, title: null, titled: 0}],
+  ] satisfies [Partial<TableMode>, {lines: number; hidden: boolean; title: string | null; titled: number}][]) {
+    const mode: TableMode = {diff: true, progress: 1, emphasis: 1, wide: true, bare: true, sortable: true, ...limits}
+    await target.evaluate(shown => globalThis.showTable(shown), mode)
+    await target.evaluate(() => document.fonts.ready)
+    await expect.poll(drawn, JSON.stringify(mode)).toEqual(expected)
+    // In every case the table fits its frame, and nothing it hides is cut short of an ellipsis or pressed on a line.
+    expect(await probeOn(target, 'covered'), JSON.stringify(mode)).toEqual([])
+    expect(await probeOn(target, 'clipping'), JSON.stringify(mode)).toEqual([])
+    expect(await probeOn(target, 'insets'), JSON.stringify(mode)).toEqual([])
+    expect(await probeOn(target, 'labels'), JSON.stringify(mode)).toEqual([])
+  }
+})
+
+test('a status of two parts wraps in the Change column and keeps its row as tall with highlighting on and off', async ({page: target}) => {
+  await target.setContent(await tablePage())
+  // The Exporter → Emitter row is renamed and modified: two parts, wider together than the Change column.
+  const row = target.locator('[data-entity-id="export"]')
+  const measured = async (emphasis: number) => {
+    await target.evaluate(shown => globalThis.showTable(shown), {diff: false, progress: 1, emphasis} satisfies TableMode)
+    await target.evaluate(() => document.fonts.ready)
+    return row.evaluate(element => {
+      const parts = [...element.querySelectorAll('.pk-table-status .pk-status-part')].map(part =>
+        Math.round(part.getBoundingClientRect().top),
+      )
+      return {height: element.getBoundingClientRect().height, lines: new Set(parts).size}
+    })
+  }
+  const [marked, unmarked] = [await measured(1), await measured(0)]
+  expect(marked.lines).toBe(2)
+  expect(unmarked.height).toBeCloseTo(marked.height, 2)
+})
+
 test("a value drawn by `render` that one version lacks is still the cell's own text: wrapped, on whole line heights in its row", async ({
   page: target,
 }) => {

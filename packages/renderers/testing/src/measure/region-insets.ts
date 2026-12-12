@@ -4,6 +4,7 @@ import {fontMetrics} from './font-metrics.js'
 import {describe, px, visible} from './paint.js'
 import {acrossBand, bandsIn, paints, transparent} from './bands.js'
 import {ownText} from './own-text.js'
+import {clippedAway} from './clipped.js'
 import {regionInset, offsetSlop, rectSlop, insetSlop} from '../constants.js'
 export {regionInset} from '../constants.js'
 
@@ -91,15 +92,18 @@ function lineCount(boxes: readonly LineBox[], scale: number): number {
   return lines
 }
 
-/** The line boxes a text node's words are drawn on, each with its baseline: its top less its font's ascent. */
-function lineBoxes(node: Text): LineBox[] {
+/**
+ * The line boxes a text node's words are drawn on in `region`, each with its baseline: its top less its font's ascent.
+ */
+function lineBoxes(node: Text, region: Element): LineBox[] {
   const range = document.createRange()
   range.setStart(node, node.data.search(/\S/u))
   range.setEnd(node, node.data.trimEnd().length)
   const holder = node.parentElement
   const ascent = holder ? fontMetrics(getComputedStyle(holder)).ascent * drawnScale(holder) : 0
+  // Lines a box inside the region clips away (a clamped heading's lines past its limit) aren't drawn.
   return [...range.getClientRects()]
-    .filter(rect => rect.width > 0 && rect.height > 0)
+    .filter(rect => rect.width > 0 && rect.height > 0 && !clippedAway(rect, holder, region))
     .map(rect => ({top: rect.top, bottom: rect.bottom, left: rect.left, baseline: rect.top + ascent}))
 }
 
@@ -129,7 +133,7 @@ export function flushText(root: Element = document.body): FlushText[] {
         ? acrossBand(line, box)
         : line.top >= box.top - rectSlop && line.bottom <= box.bottom + rectSlop && line.left >= box.left - rectSlop
     const lines = ownText(region, edges.band === true)
-      .flatMap(lineBoxes)
+      .flatMap(node => lineBoxes(node, region))
       .filter(inside)
     const scale = drawnScale(region)
     if (lineCount(lines, scale) < 2) continue

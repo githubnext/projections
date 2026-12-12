@@ -72,6 +72,17 @@ export function View(props: RendererProps) {
   `capabilities: {changesScope: true}`; one passing `MountOptions.scope`
   declares it already. Without it the host opens comparisons on All, so it never
   says rows are hidden that are drawn.
+- **Headings** — A heading wraps between its words like its column's cells, so
+  long headings narrow the table to its frame instead of pushing it past it. It
+  wraps onto at most three lines (`headingLines`, `tableHeadingLines`), then
+  ends in an ellipsis, with the whole heading as its tooltip; its accessible
+  name is always the whole heading. Pass `headingLines={null}` for no limit, or
+  a number for another one, and set a column's own `headingLines` to override
+  the table's for that column. The kit's `LineLimitedText` does this for other
+  text cut to a number of lines.
+- **Statuses** — A row's status of several parts (Renamed, Modified) wraps
+  between its parts in the Change column, each part whole on its line. The
+  status is laid out even while it fades, so its row keeps its height.
 - **Scrolling** — Tables wider than the frame scroll horizontally in their own
   container with the first column frozen (pass `frozen={false}` to let it scroll
   with the rest).

@@ -57,6 +57,10 @@ export interface TableMode {
   frozen?: boolean
   /** Headings are buttons that sort (`onSortChange`). */
   sortable?: boolean
+  /** The table's heading line limit (`headingLines`), when given; `null` for none. */
+  headingLines?: number | null
+  /** The connection column's own heading line limit, over the table's, when given. */
+  columnLines?: number | null
 }
 
 declare global {
@@ -257,7 +261,7 @@ const wideColumns: DataTableColumn<Package>[] = [
     'Static files (serve-static)',
     'WebSocket helper (upgrade)',
     'Static site generation (toSSG)',
-    'Connection info (getConnInfo)',
+    'Connection info for the request it handles (getConnInfo)',
     'Published to',
   ].map((heading, index) => ({
     id: `wide-${index}`,
@@ -268,8 +272,20 @@ const wideColumns: DataTableColumn<Package>[] = [
 ]
 
 /** The columns a mode shows: with the exports list, with the summary, nine wide ones, or the plain ones. */
-function columnsOf({long = false, listed = false, headed = false, wide = false, rendered}: TableMode): DataTableColumn<Package>[] {
-  if (wide) return wideColumns
+function columnsOf({
+  long = false,
+  listed = false,
+  headed = false,
+  wide = false,
+  rendered,
+  columnLines,
+}: TableMode): DataTableColumn<Package>[] {
+  if (wide) {
+    // The connection column's own heading limit, when given.
+    return wideColumns.map(column =>
+      column.id === 'wide-4' && columnLines !== undefined ? {...column, headingLines: columnLines} : column,
+    )
+  }
   if (rendered) {
     // With the summary, it too is drawn by `render`, which returns nothing for a version without one.
     const [first, ...rest] = long ? longColumns : columns
@@ -368,6 +384,7 @@ globalThis.showTable = mode => {
     emphasis: () => (extraction ? 0 : emphasis),
     frozen,
     ...(sortable ? {onSortChange: () => undefined} : {}),
+    ...(mode.headingLines === undefined ? {} : {headingLines: mode.headingLines}),
     selectedId: null,
     onSelect: () => undefined,
     ...(folded ? {scope: grouped ? groupedScope : scope} : {}),

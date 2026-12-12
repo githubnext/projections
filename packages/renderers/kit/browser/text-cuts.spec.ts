@@ -118,3 +118,41 @@ test('a box cut on one line is reported by whether its first word fits it, whate
     ).toEqual(['Optimize the media library database'])
   }
 })
+
+test("a group's meta stays beside its title where it fits whole, else wraps on its own lines under it, never cut", async ({
+  page: target,
+}) => {
+  await target.setContent(await textCutPage())
+  const texts = [
+    'build for production',
+    'options every command accepts',
+    'Scheduled task triggers',
+    'start a dev server in the current directory, watching every configured root for changes',
+  ]
+  await target.evaluate(() => globalThis.showMeta(1280))
+  const wide = await target.evaluate(() => globalThis.metaBoxes())
+  // With room, each meta is one line beside its title, as it was.
+  expect(wide.map(meta => [meta.lines, meta.below])).toEqual(texts.map(() => [1, false]))
+  for (const width of [390, 320]) {
+    await target.evaluate(shown => globalThis.showMeta(shown), width)
+    const narrow = await target.evaluate(() => globalThis.metaBoxes())
+    expect(narrow.map(meta => meta.text)).toEqual(texts)
+    for (const meta of narrow) {
+      expect(meta.clipped, `${width}px: "${meta.text}" is whole`).toBe(false)
+      expect(meta.height, `${width}px: "${meta.text}" is drawn`).toBeGreaterThan(0)
+      // Under its title, its text starts where the title's does, at the band's inset.
+      if (meta.below) expect(Math.abs(meta.inset), `${width}px: "${meta.text}" starts under the title's text`).toBeLessThan(1)
+    }
+    const [short, , , long] = narrow
+    // A few words that fit beside a short title stay there; a long title puts its meta under it.
+    expect(short?.below, `${width}px`).toBe(false)
+    expect(narrow[2]?.below, `${width}px`).toBe(true)
+    // Meta longer than the band wraps between its words on lines of its own, rather than ending in an ellipsis.
+    expect(long?.below, `${width}px`).toBe(true)
+    expect(long?.lines, `${width}px`).toBeGreaterThan(1)
+    expect(
+      (await target.evaluate(() => globalThis.cuts())).map(found => found.text),
+      `${width}px`,
+    ).toEqual([])
+  }
+})

@@ -10,6 +10,7 @@ import {ValueChange} from '../src/react/diff-components.js'
 import {ValueList} from '../src/react/value-list.js'
 import {densityCut} from '../src/cut.js'
 import {Identifier} from '../src/react/components.js'
+import {Comparing} from '../src/react/shell/frame.js'
 import {BreakableText} from '../src/react/breakable.js'
 import {textNodes, wordBreaks} from '../../testing/src/measure/text-breaks.js'
 import '../react.css'
@@ -26,6 +27,8 @@ declare global {
   var showChange: (width: number) => void
   var changeBreaks: () => ReturnType<typeof wordBreaks>
   var digestBox: () => {width: number; whole: number; shown: string; breaks: number}
+  var showMeta: (width: number) => void
+  var metaBoxes: () => {text: string; lines: number; clipped: boolean; height: number; below: boolean; inset: number}[]
 }
 
 /** An action pinned by its digest, as GitHub Actions names a container step. */
@@ -113,6 +116,81 @@ globalThis.titleLines = () => {
   range.selectNodeContents(title)
   return new Set([...range.getClientRects()].filter(box => box.width > 0).map(box => Math.round(box.top))).size
 }
+
+/**
+ * Groups with meta in a comparison, each reserving its status cell: a short code title with a few words of meta, as a
+ * command line's renderer describes each command (vite trial), and a long title with longer meta.
+ */
+globalThis.showMeta = width => {
+  const modified = {status: 'modified'} as const
+  flushSync(() => {
+    root.render(
+      h(
+        Comparing,
+        {value: true},
+        h(
+          'div',
+          {className: 'pk', style: {width}},
+          h(ContentView, {
+            children: [
+              h(Group, {
+                key: 'build',
+                title: 'build',
+                titleFont: 'code',
+                meta: 'build for production',
+                change: modified,
+                children: h('p', null, 'Body'),
+              }),
+              h(Group, {
+                key: 'options',
+                title: 'Shared options',
+                meta: 'options every command accepts',
+                change: modified,
+                children: h('p', null, 'Body'),
+              }),
+              h(Group, {key: 'long', title: longTitle, meta: 'Scheduled task triggers', change: modified, children: h('p', null, 'Body')}),
+              h(Group, {
+                key: 'longer',
+                title: 'serve',
+                titleFont: 'code',
+                meta: 'start a dev server in the current directory, watching every configured root for changes',
+                change: modified,
+                children: h('p', null, 'Body'),
+              }),
+            ],
+          }),
+        ),
+      ),
+    )
+  })
+}
+
+/** The boxes of an element's text, one per line part. */
+const textBoxes = (element: Element) => {
+  const range = document.createRange()
+  range.selectNodeContents(element)
+  return [...range.getClientRects()].filter(box => box.width > 0)
+}
+
+/**
+ * Each group's meta: its text, how many lines it is drawn on, whether it is cut, its height, whether it is under its
+ * title rather than beside it, and how far its text starts from the title's.
+ */
+globalThis.metaBoxes = () =>
+  [...document.querySelectorAll('.pk-group-meta')].map(meta => {
+    const lines = textBoxes(meta)
+    const title = meta.parentElement?.querySelector('.pk-group-label')
+    const words = title ? textBoxes(title) : []
+    const below = words.length > 0 && Math.min(...lines.map(box => box.top)) >= Math.max(...words.map(box => box.bottom)) - 0.5
+    return {
+      text: meta.textContent,
+      lines: new Set(lines.map(box => Math.round(box.top))).size,
+      clipped: meta.scrollWidth > meta.clientWidth + 0.5,
+      height: meta.getBoundingClientRect().height,
+      below,
+      inset: Math.min(...lines.map(box => box.left)) - Math.min(...words.map(box => box.left)),
+    }
+  })
 
 globalThis.showDigest = width => {
   flushSync(() => {

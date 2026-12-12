@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {cutAtBreak, cutChange, cutKeepingEnd, diffCardText, relationshipFieldLines, relationshipLines} from '../dist/index.js'
-import {Chip, EntityCard, SvgValueChange, ValueChange, ValueMark} from '../dist/react.js'
+import {Chip, EntityCard, SvgValueChange, ValueChange, ValueMark, valueChangeLimit} from '../dist/react.js'
 import {plain} from './markup.mjs'
 
 const html = node => renderToStaticMarkup(node)
@@ -227,4 +227,22 @@ test("a card named by a change in code keeps its name's lines whole, so its pill
   const css = readFileSync(new URL('../styles/status.css', import.meta.url), 'utf8')
   // Wherever the change is inside the name: a renderer may hold it in an element of its own.
   assert.match(css, /^\.pk \.pk-entity-card-label\.pk-label:has\(\.pk-value-change\) \{\n {2}text-box: none;/mu)
+})
+
+test('a value change shows its values whole by default, and cuts them only to a limit it is given', () => {
+  const before = 'function preloadCode(pathname: string): Promise<void>'
+  const after = 'function preloadCode(pathname: string, options?: {signal?: AbortSignal}): Promise<void>'
+  // Markup escapes the brackets: read the text as drawn.
+  const whole = plain(html(createElement(ValueChange, {font: 'code', before, after})))
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+  assert.ok(whole.includes(before) && whole.includes(after), 'both values whole')
+  assert.doesNotMatch(whole, /…/u)
+  // As text too, where the two values differ from their first word and the change is at their end (a Helm guard).
+  const guard = {before: '.Values.serviceMonitor.enabled', after: 'and .Values.serviceMonitor.enabled (not .Values.serviceMonitor.targets)'}
+  assert.ok(plain(html(createElement(ValueChange, {variant: 'text', code: true, ...guard}))).includes(guard.after), 'the guard whole')
+  // A dense row passes the kit's limit, and is cut there, whole in its tooltip.
+  const dense = html(createElement(ValueChange, {font: 'code', before, after, limit: valueChangeLimit}))
+  assert.match(plain(dense), /…/u)
+  assert.ok(dense.includes(`title="${after.replaceAll('<', '&lt;').replaceAll('>', '&gt;')}"`), 'the whole value in its tooltip')
 })

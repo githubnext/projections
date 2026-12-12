@@ -5,6 +5,7 @@ import {ValueChange} from './diff-components.js'
 import {breakable} from './breakable.js'
 import type {DataTableColumn} from './data-table.js'
 import {codeCell} from './data-table-font.js'
+import {valueChangeLimit} from '../constants.js'
 import type {TableRow} from '../table.js'
 
 /** Whether a cell's value draws anything: a missing one (`undefined`, `null`, `false` or empty) doesn't. */
@@ -90,10 +91,10 @@ export function CellReserve({
 /**
  * How much of a changed value a cell shows (`ValueChange`'s `limit`): a column whose content wraps within it
  * (`DataTableColumn.wrap`) shows each version whole, as it shows an unchanged value, since it has the lines to; any other
- * cuts a long one at `ValueChange`'s default, the whole value in its tooltip.
+ * holds its row to one line, and cuts a long one at `valueChangeLimit`, the whole value in its tooltip.
  */
-export function cellChangeLimit(column: {wrap?: boolean | undefined}): {limit?: false} {
-  return column.wrap === true ? {limit: false} : {}
+export function cellChangeLimit(column: {wrap?: boolean | undefined}): {limit: number | false} {
+  return {limit: column.wrap === true ? false : valueChangeLimit}
 }
 
 /**

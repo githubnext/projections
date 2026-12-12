@@ -73,18 +73,17 @@ const {pull, problem: unbound} = await runPullRequest(client.request, run, numbe
 if (unbound) skip(unbound, 'warning')
 if (pull.head?.sha !== run.head_sha) skip(`pull request #${number} has moved on from ${run.head_sha.slice(0, 7)}`)
 
-// The base: the base branch commit the merge commit merges into, as GitHub's API (not the artifact) records it.
+// The base: the base branch commit the merge commit merges into, as GitHub's API (never the artifact) records it.
 const notes = []
 let base
 try {
   base = mergeParents(await client.request(`/commits/${revision}`), run.head_sha)
-  if (!base) skip(`${revision.slice(0, 7)} isn't a merge commit of pull request #${number}'s head`, 'warning')
 } catch (error) {
   if (![404, 422].includes(error.status)) throw error
-  // GitHub has since replaced the merge commit: the run's event recorded the base it merged into.
-  base = headManifest.subject.base
-  notes.push(`GitHub no longer has the merge commit ${revision.slice(0, 7)}, so the base is the one the run's event named.`)
+  // GitHub has since replaced the merge commit: what it merged into can't be verified, so nothing is compared.
+  skip(`GitHub no longer has the merge commit ${revision.slice(0, 7)} run ${run.id} projected; its pull request's next run compares`)
 }
+if (!base) skip(`${revision.slice(0, 7)} isn't a merge commit of pull request #${number}'s head`, 'warning')
 
 const branch = pull.base.ref
 const runs = await client.list(`/actions/runs?head_sha=${base}&event=push`, {key: 'workflow_runs', limit: 3})

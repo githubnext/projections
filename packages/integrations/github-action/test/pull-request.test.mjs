@@ -242,6 +242,13 @@ test('nothing changed deletes the comment; a base not projected yet says so; ske
     /invalid image/u,
   )
   assert.throws(() => checkIndex({...comparison([]), number: 0}), /pull request number/u)
+  // Numbers the comment prints as they are must be numbers.
+  assert.throws(
+    () => checkIndex(comparison([{id: 'x', status: 'changed', counts: {added: '@everyone ![i](u)', removed: 0, modified: 0}}])),
+    /change counts are invalid/u,
+  )
+  assert.throws(() => checkIndex(comparison([], {base: {revision: sha('a'), ref: 'main', run: '10 [x](u)'}})), /run ID is invalid/u)
+  assert.throws(() => checkIndex(comparison([], {head: {revision: sha('c'), head: sha('b'), run: -1}})), /run ID is invalid/u)
 })
 
 /** Runs one of the comparison's scripts with only `env` (and PATH and HOME): its status, output and step outputs. */

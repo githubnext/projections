@@ -22,11 +22,18 @@ export function checkIndex(index) {
   if (!Number.isSafeInteger(index.number) || index.number < 1) fail('no pull request number')
   if (!commitSha.test(index.head?.revision ?? '') || !commitSha.test(index.head?.head ?? '')) fail('no head')
   if (!commitSha.test(index.base?.revision ?? '')) fail('no base')
+  // Numbers the comment prints as they are: anything else could add Markdown or a mention.
+  const count = value => Number.isSafeInteger(value) && value >= 0
+  const id = value => Number.isSafeInteger(value) && value > 0
+  if (!id(index.head.run) || (index.base.run !== undefined && !id(index.base.run))) fail('a run ID is invalid')
   if (typeof index.base.ref !== 'string' || !index.base.ref) fail('no base branch')
   if (!Array.isArray(index.projections) || index.projections.length > maxIndexed) fail('no projections')
   for (const projection of index.projections) {
     if (!projectionId.test(projection?.id ?? '')) fail('a projection ID is invalid')
     if (!statuses.has(projection.status)) fail(`${projection.id} has status ${projection.status}`)
+    if (projection.counts !== undefined && !['added', 'removed', 'modified'].every(key => count(projection.counts?.[key]))) {
+      fail(`${projection.id}'s change counts are invalid`)
+    }
     for (const image of projection.images ?? []) {
       if (
         !themes.includes(image.theme) ||

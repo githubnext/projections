@@ -98,11 +98,18 @@ runs:
         node packages/integrations/github-action/test/e2e/pull-request.mjs setup "$MANIFEST" "$EVENT" "$ARTIFACT" "$directory/setup.json"
         node packages/integrations/github-action/test/fake-pull-request-api.mjs "$directory/state.json" "$GITHUB_REPOSITORY" \
           "$directory/setup.json" > "$directory/url" 2> "$directory/log" < /dev/null &
-        echo "pid=$!" >> "$GITHUB_OUTPUT"
+        pid=$!
+        echo "pid=$pid" >> "$GITHUB_OUTPUT"
         for _ in $(seq 100); do
           if [ -s "$directory/url" ]; then break; fi
           sleep 0.1
         done
+        # Without the stand-in, compare and comment would reach GitHub's own API with the job's token: stop here.
+        if [ ! -s "$directory/url" ] || ! kill -0 "$pid" 2> /dev/null; then
+          cat "$directory/log"
+          echo "::error::The stand-in for GitHub's API didn't start"
+          exit 1
+        fi
         echo "url=$(cat "$directory/url")" >> "$GITHUB_OUTPUT"
         echo "state=$directory/state.json" >> "$GITHUB_OUTPUT"
         cli="$RUNNER_TEMP/projections-cli/bin/projections"

@@ -12,35 +12,6 @@
       "count": 2
     }
   },
-  "packages/cli/browser/starter-dev.spec.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "packages/cli/browser/starter-repository.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "packages/cli/browser/starter.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "packages/cli/browser/viewer.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 31
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 3
-    }
-  },
   "packages/comparators/runtime/js/src/abi.ts": {
     "constants/no-bare-numbers": {
       "count": 11

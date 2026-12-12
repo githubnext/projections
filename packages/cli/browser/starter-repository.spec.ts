@@ -6,8 +6,9 @@ import {join} from 'node:path'
 import {createInterface} from 'node:readline'
 import {startHarness} from '../../host/inspector/browser/harness.js'
 import {repository} from './starter.js'
+import {cliPath, isRecord} from './support.js'
 
-const cli = process.env.PROJECTIONS_CLI!
+const cli = cliPath()
 const git = (...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=Starter', '-c', 'user.email=starter@example.invalid', '-c', 'commit.gpgsign=false', ...args], {
     cwd: repository,
@@ -72,7 +73,8 @@ test('the viewer opens on a renderer package scenario', async ({page}) => {
     })
     const shown = async () => {
       const response = await fetch(new URL('control/state', url))
-      return ((await response.json()) as {page?: {summary?: {scenario?: string; source?: string}}}).page?.summary
+      const state: unknown = await response.json()
+      return isRecord(state) && isRecord(state.page) ? state.page.summary : undefined
     }
     await page.goto(url)
     await expect.poll(shown, {timeout: 30_000}).toMatchObject({scenario: 'split', source: 'artifact'})

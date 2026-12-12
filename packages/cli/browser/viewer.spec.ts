@@ -782,8 +782,10 @@ test('at a canvas width, every mode and toolbar control works', async ({page}) =
 
   // The commit shares HEAD's tree, so the Changes scope says there are no changes and draws nothing to zoom; All draws
   // the graph.
+  // The package map names no noun, so it says its built-in extractor's: dependencies.
   const noChanges = page.locator('.ph-no-changes')
   await expect(noChanges).toBeVisible()
+  await expect(noChanges).toContainText('No dependency changes. Both revisions present the same items.')
   await noChanges.getByRole('button', {name: 'Show all', exact: true}).click()
 
   // Zoom in and out step the renderer's zoom, and Fit to view returns it to the fitted scale (zoom 1). Each step waits

@@ -1,6 +1,7 @@
 // The projection as a function of its state and the embedder's options: `read` derives the whole controller, and
 // `settle` the state changes a render implies (a new subject starts over; a renderer's declared controls take the
 // definition's defaults). Both are pure, so React may render and discard a read; only `commit` keeps what one used.
+import {noChangesWords} from '@githubnext/projections-renderer-sdk/presentation'
 import {isControlValue, type AnnotationMark, type SummaryItem} from '@githubnext/projections-renderer-sdk/protocol'
 import type {RendererFrame} from '../frame.js'
 import {type ComparisonMode, type Side, twoPaneMode} from '../modes.js'
@@ -216,6 +217,8 @@ export function createDerive(primitives: ProjectionPrimitives) {
   const presenceOf = memo(viewPresence)
   const selectionFor = memo(selectionOf)
   const pathsOf = memo(selectedPaths)
+  const nounOf = byValue<NonNullable<ProjectionOptions['presentation']>['noun']>()
+  const noChangesOf = memo((title: string, noun: NonNullable<ProjectionOptions['presentation']>['noun']) => noChangesWords({title, noun}))
 
   function read(base: ProjectionState, options: ProjectionOptions): Read {
     const state = settled(base, options, basics)
@@ -300,6 +303,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
       subject,
       comparing,
       projection,
+      noChanges: noChangesOf(projection.title, nounOf(options.presentation?.noun)),
       rows,
       visibleRows,
       selectedRow: selectedId === null ? undefined : rows.find(row => row.id === selectedId),

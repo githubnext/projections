@@ -47,6 +47,7 @@ function changeLines(page: PageView): string[] {
       .filter(([status, count]) => status !== 'unchanged' && count > 0)
       .map(([status, count]) => `${count} ${status}`)
     lines.push(`Changes: ${counts.length ? counts.join(', ') : 'none'} of ${page.rows ?? 0} items.`)
+    if (page.noChanges) lines.push(page.noChanges)
   }
   // Identity changes (a rename, split or merge) are `unchanged`, but changes.
   const changed = (page.items ?? []).filter(

@@ -93,6 +93,17 @@ How reproducible the extraction is, like a test's, declared and never enforced: 
 
 Type: `"pure"` or `"environmental"` or `"observed"`.
 
+### `projectionNoun`
+
+What the projection tracks, in the words for one and for any other count, such as `{"singular": "workflow", "plural": "workflows"}`. Viewers and the CLI scope a comparison without changes to it, as written: "No workflow changes". It replaces the default noun of a built-in extractor that has one; without either they name the projection's title: "No changes tracked by “CI”".
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `singular` | string | Yes | Pattern `\S`. At least 1 character. At most 64 characters. |
+| `plural` | string | Yes | Pattern `\S`. At least 1 character. At most 64 characters. |
+
+No other properties are allowed.
+
 ### `kindPresentation`
 
 How viewers present one extraction kind.
@@ -123,6 +134,7 @@ Initial host and renderer settings for viewers, and how a sweep ranks the projec
 | `mode` | `"animated"` or `"side-by-side"` or `"swipe"` or `"diff"` |  | Initial comparison mode; hosts use it only when the renderer supports it. |
 | `durationMs` | integer |  | Playback duration from before to after at 1× speed, in milliseconds. Omitted, it scales with the number of steps. At least 500. At most 120000. |
 | `rendererOptions` | map of string or number or boolean |  | Initial values of the renderer's declared controls, keyed by control ID. Hosts ignore unknown IDs and invalid values, with a notice. At most 32 properties. |
+| `noun` | [`projectionNoun`](#projectionnoun) |  |  |
 | `kinds` | [`kinds`](#kinds) |  |  |
 | `versionAttributes` | array of string |  | The data attributes of entities and relationships that hold only versions, such as `["version"]` for a dependency graph. When a sweep (`projections explore --sweep`) ranks projections, a change that only moved the versions in these attributes counts as version-only, not as a change. Omitted, no change is version-only. Extractions, comparisons and pictures ignore it. At least 1 item. At most 16 items. Items are unique. |
 

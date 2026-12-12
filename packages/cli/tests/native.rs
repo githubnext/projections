@@ -811,6 +811,97 @@ fn run(root: &Path, path: &Path, args: &[&str]) -> (bool, String, String) {
     )
 }
 
+/// A comparison without changes names what its projection tracks, so it never reads as the change changing nothing:
+/// the noun its definition declares (`presentation.noun`), else its built-in extractor's default noun, else its title,
+/// also for saved extractions.
+#[test]
+#[cfg_attr(windows, ignore = "Runs a /bin/sh extractor")]
+fn a_comparison_without_changes_names_what_the_projection_tracks() {
+    let root = fixture();
+    let path = no_node_path();
+    let repo = root.path();
+    fs::write(
+        repo.join("package.json"),
+        r#"{"name":"root","private":true,"workspaces":["packages/*"]}"#,
+    )
+    .unwrap();
+    fs::create_dir_all(repo.join("packages/a")).unwrap();
+    fs::write(repo.join("packages/a/package.json"), r#"{"name":"a","version":"1.0.0"}"#).unwrap();
+    fs::write(repo.join("state.json"), serde_json::to_vec(&state("first")).unwrap()).unwrap();
+    let script = "root=$(/usr/bin/sed -n 's/.*\"root\":\"\\([^\"]*\\)\".*/\\1/p')\n/bin/cat \"$root/state.json\"\n";
+    fs::write(repo.join("extract.sh"), script).unwrap();
+    fs::create_dir_all(repo.join(".projections")).unwrap();
+    let definition = |id: &str, title: &str, extractor: Value, noun: Option<Value>| {
+        let mut definition = json!({"id": id, "title": title, "extractor": extractor, "renderer": "graph"});
+        if let Some(noun) = noun {
+            definition["presentation"] = json!({"noun": noun});
+        }
+        fs::write(
+            repo.join(format!(".projections/{id}.json")),
+            serde_json::to_vec(&definition).unwrap(),
+        )
+        .unwrap();
+    };
+    let packages = json!("workspace-dependencies");
+    definition(
+        "named",
+        "Package map",
+        packages.clone(),
+        Some(json!({"singular": "package", "plural": "packages"})),
+    );
+    definition("defaulted", "Package graph", packages, None);
+    definition(
+        "titled",
+        "Services",
+        json!({"command": ["/bin/sh", "extract.sh"], "sources": ["extract.sh"]}),
+        None,
+    );
+    let a = commit(repo);
+    fs::write(repo.join("README.md"), "Only the README changes.\n").unwrap();
+    let b = commit(repo);
+    let range = format!("{a}..{b}");
+    let compared = |id: &str| {
+        let (ok, text, stderr) = run(repo, path.path(), &["compare", &range, "-p", id, "--trust"]);
+        assert!(ok, "{stderr}");
+        text
+    };
+    let said = |words: &str| format!("\n{words}. Both revisions present the same items.\n");
+
+    // The definition's own noun replaces its built-in's default.
+    let text = compared("named");
+    assert!(text.contains(&said("No package changes")), "{text}");
+    let text = compared("defaulted");
+    assert!(text.contains(&said("No dependency changes")), "{text}");
+    let text = compared("titled");
+    assert!(text.contains(&said("No changes tracked by “Services”")), "{text}");
+
+    // Saved extractions carry the definition they were extracted with, noun and all.
+    for (revision, file) in [(&a, "a.json"), (&b, "b.json")] {
+        let (ok, _, stderr) = run(repo, path.path(), &["show", revision, "-p", "named", "--output", file]);
+        assert!(ok, "{stderr}");
+    }
+    let (ok, text, stderr) = run(
+        repo,
+        path.path(),
+        &["compare", "--before-extraction", "a.json", "--after-extraction", "b.json"],
+    );
+    assert!(ok, "{stderr}");
+    assert!(text.contains(&said("No package changes")), "{text}");
+
+    // A noun needs both its words.
+    definition(
+        "partial",
+        "Partial",
+        json!("workspace-dependencies"),
+        Some(json!({"singular": "package"})),
+    );
+    let (ok, stdout, stderr) = run(repo, path.path(), &["list"]);
+    assert!(
+        !ok && format!("{stdout}{stderr}").contains("presentation.noun.plural must be text of 1 to 64 characters"),
+        "{stdout}{stderr}"
+    );
+}
+
 #[test]
 #[cfg_attr(windows, ignore = "Runs a /bin/sh extractor")]
 fn v2_show_compare_definition_source_and_comparators() {
@@ -980,7 +1071,11 @@ fn v2_show_compare_definition_source_and_comparators() {
             "tools/order.comparator.yaml",
         ],
     );
-    assert!(ok && text.contains("No changes."), "{stderr}");
+    assert!(ok, "{stderr}");
+    assert!(
+        text.contains("No changes tracked by “Services”. Both revisions present the same items."),
+        "{text}"
+    );
 
     // An extraction of b with a's definition pairs with a's own extraction.
     let (ok, _, stderr) = run(

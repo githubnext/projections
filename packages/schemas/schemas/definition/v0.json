@@ -207,6 +207,16 @@
       "description": "How reproducible the extraction is, like a test's, declared and never enforced: `pure`, a function of the revision's files (cached by tree, and a rerun must match); `environmental`, the files plus the toolchain and dependencies (cached only within one environment; the default for custom extractors); `observed`, live or varying data such as timings or coverage (never reused silently).",
       "enum": ["pure", "environmental", "observed"]
     },
+    "projectionNoun": {
+      "description": "What the projection tracks, in the words for one and for any other count, such as `{\"singular\": \"workflow\", \"plural\": \"workflows\"}`. Viewers and the CLI scope a comparison without changes to it, as written: \"No workflow changes\". It replaces the default noun of a built-in extractor that has one; without either they name the projection's title: \"No changes tracked by “CI”\".",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["singular", "plural"],
+      "properties": {
+        "singular": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "\\S"},
+        "plural": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "\\S"}
+      }
+    },
     "kindPresentation": {
       "description": "How viewers present one extraction kind.",
       "type": "object",
@@ -284,6 +294,7 @@
           "maxProperties": 32,
           "propertyNames": {"pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"}
         },
+        "noun": {"$ref": "#/$defs/projectionNoun"},
         "kinds": {"$ref": "#/$defs/kinds"},
         "versionAttributes": {
           "description": "The data attributes of entities and relationships that hold only versions, such as `[\"version\"]` for a dependency graph. When a sweep (`projections explore --sweep`) ranks projections, a change that only moved the versions in these attributes counts as version-only, not as a change. Omitted, no change is version-only. Extractions, comparisons and pictures ignore it.",

@@ -36,6 +36,8 @@ function presented(view: View): Partial<PageView> {
       ...(figure.description ? {description: figure.description} : {}),
     })),
     ...(view.comparing ? {mode: view.mode, modes: [...view.availableModes]} : {}),
+    // A comparison without changes says what it tracks, as the page does (`noChangesWords`).
+    ...(view.comparing && view.scopeCounts.changes === 0 ? {noChanges: view.noChanges.sentence} : {}),
     showAs: shownAs(view),
     changesOnly: view.changesOnly,
     ...(view.variation ? {variation: view.variation} : {}),

@@ -3,6 +3,9 @@
 //! screen readers.
 
 pub mod labels;
+mod no_changes;
+
+pub use no_changes::{NoChangesWords, document_no_changes, no_changes_words};
 
 use crate::runtime::short;
 use labels::{Labels, describe};
@@ -191,7 +194,8 @@ pub fn comparison_of(document: &Value, notices: &[String], sides: Option<(&str, 
     // A change that adds or removes what the projection describes changes every item: said once, not counted.
     let presence = crate::artifact::presence_summary(document);
     if changes.is_empty() {
-        let _ = writeln!(out, "\n{}", presence.as_deref().unwrap_or("No changes."));
+        let message = presence.unwrap_or_else(|| document_no_changes(document).sentence);
+        let _ = writeln!(out, "\n{message}");
         return out;
     }
     if let Some(presence) = presence {

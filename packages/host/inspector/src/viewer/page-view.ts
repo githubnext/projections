@@ -23,6 +23,8 @@ export function pageView(handle: InspectorHandle) {
             ...(figure.description ? {description: figure.description} : {}),
           })),
           ...(view.comparing ? {mode: view.mode, modes: [...view.availableModes]} : {}),
+          // A comparison without changes says what it tracks, as the page does (`noChangesWords`).
+          ...(view.comparing && view.scopeCounts.changes === 0 ? {noChanges: view.noChanges.sentence} : {}),
           showAs: view.renderer ? 'renderer' : 'table',
           changesOnly: view.changesOnly,
           ...(view.variation ? {variation: view.variation} : {}),

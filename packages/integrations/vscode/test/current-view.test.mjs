@@ -87,6 +87,12 @@ test('the current view names the projection, its choice and revisions, mode, cou
   assert.match(text, /^Other projection tabs: Package dependencies\.$/mu)
 })
 
+test('a comparison without changes says what the page says the projection tracks', () => {
+  const sentence = 'No workflow changes. Both revisions present the same items.'
+  const text = currentViewText({...ci, page: {...ci.page, changes: {}, items: [], selection: undefined, noChanges: sentence}})
+  assert.ok(text.includes(`\nChanges: none of 7 items.\n${sentence}\n`), text)
+})
+
 test('the current view says when the tab is out of date, uses edits, shows one revision or is hidden', () => {
   const stale = currentViewText({
     ...ci,

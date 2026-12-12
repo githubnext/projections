@@ -15,6 +15,7 @@ pub(crate) fn presentation_defaults(value: &Value) -> Result<Value> {
             "mode",
             "durationMs",
             "rendererOptions",
+            "noun",
             "kinds",
             "versionAttributes",
         ],
@@ -68,6 +69,10 @@ pub(crate) fn presentation_defaults(value: &Value) -> Result<Value> {
         }
         result["rendererOptions"] = parse(&serde_json::to_string(options)?)?;
     }
+    if let Some(noun) = value.get("noun") {
+        nouns(noun, "presentation.noun")?;
+        result["noun"] = json!({"singular": noun["singular"], "plural": noun["plural"]});
+    }
     if let Some(kinds) = value.get("kinds") {
         result["kinds"] = kind_presentation(kinds)?;
     }
@@ -75,6 +80,18 @@ pub(crate) fn presentation_defaults(value: &Value) -> Result<Value> {
         result["versionAttributes"] = version_attributes(attributes)?;
     }
     Ok(result)
+}
+
+/// The built-in extractor's default `presentation.noun` (`extractors::noun`), for a definition that names one and
+/// declares no noun of its own: what a comparison without changes says it tracks. Presentation stays out of the
+/// definition digest, so the default never changes it.
+pub(crate) fn default_noun(definition: &mut Value) {
+    let Some((singular, plural)) = definition["extractor"].as_str().and_then(crate::extractors::noun) else {
+        return;
+    };
+    if definition["presentation"].get("noun").is_none() {
+        definition["presentation"]["noun"] = json!({"singular": singular, "plural": plural});
+    }
 }
 
 /// `presentation.versionAttributes`: the data attributes that hold only versions, which `explore --sweep` reads to set
@@ -89,6 +106,21 @@ fn version_attributes(value: &Value) -> Result<Value> {
         "presentation.versionAttributes must be 1 to 16 different attribute names of 1 to 64 characters"
     );
     Ok(json!(names))
+}
+
+/// A noun's words for one and for any other count, `{singular, plural}`: a projection's (`presentation.noun`) or a
+/// kind's (`presentation.kinds.<kind>.noun`).
+fn nouns(noun: &Value, label: &str) -> Result<()> {
+    fields(noun, &["singular", "plural"], label)?;
+    for form in ["singular", "plural"] {
+        ensure!(
+            noun.get(form)
+                .and_then(Value::as_str)
+                .is_some_and(|text| !text.trim().is_empty() && text.chars().count() <= 64),
+            "{label}.{form} must be text of 1 to 64 characters"
+        );
+    }
+    Ok(())
 }
 
 /// The colors a kind may take (`packages/schemas/src/constants.ts`, `kindColors`): meanings, then the categorical hues.
@@ -116,15 +148,7 @@ fn kind_presentation(value: &Value) -> Result<Value> {
             );
         }
         if let Some(noun) = entry.get("noun") {
-            fields(noun, &["singular", "plural"], &format!("{label}.noun"))?;
-            for form in ["singular", "plural"] {
-                ensure!(
-                    noun.get(form)
-                        .and_then(Value::as_str)
-                        .is_some_and(|text| !text.trim().is_empty() && text.chars().count() <= 64),
-                    "{label}.noun.{form} must be text of 1 to 64 characters"
-                );
-            }
+            nouns(noun, &format!("{label}.noun"))?;
         }
     }
     parse(&serde_json::to_string(kinds)?)

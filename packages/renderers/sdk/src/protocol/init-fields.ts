@@ -21,6 +21,13 @@ export function parseKinds(value: unknown): Record<string, RendererKind> | undef
   return Object.keys(kinds).length ? kinds : undefined
 }
 
+/** A definition's projection noun (`RendererProjection.noun`), or undefined when it is missing or malformed. */
+export function parseNoun(value: unknown): {singular: string; plural: string} | undefined {
+  if (!record(value)) return undefined
+  const {singular, plural} = value
+  return label(singular, rendererLimits.summaryNoun) && label(plural, rendererLimits.summaryNoun) ? {singular, plural} : undefined
+}
+
 /** A valid `RendererFocus`, or undefined when the init has none. */
 export function focus(value: unknown): boolean {
   if (value === undefined) return true

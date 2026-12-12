@@ -101,3 +101,24 @@ test("a pick superseded before the CLI answers sends nothing; the later one's an
   assert.deepEqual(model.pair, other.pair)
   assert.equal(updates(), 1)
 })
+
+test('the same pull request picked again on the pair already shown sends nothing', async context => {
+  const {model, asked, updates} = folder(context)
+  const picked = model.choose(reviewed)
+  await settled()
+  asked[0].resolve(answer(reviewed))
+  await picked
+  assert.equal(updates(), 0)
+})
+
+test('a pick whose pair a refresh already moved the tabs to sends nothing more', async context => {
+  const {model, asked, updates} = folder(context)
+  const picked = model.choose(pushed)
+  await settled()
+  // A refresh saw the new commit while the CLI described the pick, and moved the tabs then.
+  Object.assign(model, {pair: pushed.pair})
+  asked[0].resolve(answer(pushed))
+  await picked
+  assert.deepEqual(model.pair, pushed.pair)
+  assert.equal(updates(), 0)
+})

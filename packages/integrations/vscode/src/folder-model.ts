@@ -330,7 +330,7 @@ export class FolderModel implements vscode.Disposable {
    * follow it, and counts are for its pair from now on.
    */
   choose(choice: Choice): Promise<void> {
-    const before = {choice: this.remembered, automatic: this.automatic, pair: this.pair}
+    const was = {choice: this.remembered, automatic: this.automatic}
     this.remembered = choice
     void this.memento.update(this.choiceKey, choice)
     // Tabs, the side bar and the status bar follow once the CLI has described the pick, in one update, so nothing names
@@ -338,6 +338,8 @@ export class FolderModel implements vscode.Disposable {
     const described = (view: ViewDescription | undefined) => {
       // A later pick replaced this one: its own description updates the tabs.
       if (this.remembered !== choice) return
+      // The pair as it is when the pick applies: a refresh meanwhile may have moved the tabs already.
+      const before = {...was, pair: this.pair}
       if (view) {
         this.view = view
         this.resolve('pick')

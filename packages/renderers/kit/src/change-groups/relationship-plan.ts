@@ -1,5 +1,5 @@
 // Which groups of relationship changes can be drawn as one card (`foldIdenticalChanges`): the items at their other ends.
-import {isContainment, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {isContainment, isScopeChange, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Relationship} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from '../model.js'
 import type {Containment} from '../mass-fold/groups.js'
@@ -45,7 +45,7 @@ export function relationshipPlan(model: ComparisonModel, rows: readonly EntityCh
       const to = model.entityRow[side].get(item.to)
       // A container holding the item is where the card goes, not something else it is drawn for, while that
       // containment stays as it was.
-      const placing = row.status === 'unchanged' && row.renamed !== true && contains[side](item)
+      const placing = !isScopeChange(row) && contains[side](item)
       if (placing && from !== undefined && to !== undefined && tree.parentOf[side].get(to) === from) continue
       if (from !== undefined) drawnFor.add(from)
       if (to !== undefined) drawnFor.add(to)
@@ -53,7 +53,7 @@ export function relationshipPlan(model: ComparisonModel, rows: readonly EntityCh
   }
   const alike = items.every((id, index) => {
     const row = id === undefined ? undefined : entities.get(id)
-    return row?.status === 'unchanged' && !row.renamed && !drawnFor.has(row.id) && !holds(tree, row.id) && items.indexOf(id) === index
+    return row !== undefined && !isScopeChange(row) && !drawnFor.has(row.id) && !holds(tree, row.id) && items.indexOf(id) === index
   })
   const kind = only(items.map(id => (id === undefined ? undefined : (entities.get(id)?.after?.kind ?? entities.get(id)?.before?.kind))))
   const parent = only(

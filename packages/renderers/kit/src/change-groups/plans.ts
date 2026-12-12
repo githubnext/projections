@@ -1,5 +1,5 @@
 // Which groups of identical changes can be drawn as one card (`foldIdenticalChanges`), and what each card stands for.
-import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {isScopeChange, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Entity, Relationship} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from '../model.js'
 import type {Containment} from '../mass-fold/groups.js'
@@ -37,13 +37,14 @@ export function entityPlan(model: ComparisonModel, rows: readonly EntityChange<E
   // says something else in) is drawn on the members' own cards.
   const modified = status === 'modified'
   if (rows.some(row => changedKeys(row).some(key => (modified && !key.startsWith('data.')) || cardFields.has(key)))) return undefined
-  // A relationship of a member that changed is a change of its own, which the card would take into its own links.
+  // A relationship of a member that changed, its identity too (`isScopeChange`), is a change of its own, which the card
+  // would take into its own links.
   const members = new Set(rows.map(row => row.id))
   const touches = (row: EntityChange<Relationship>) =>
     sides.some(side => {
       const item = row[side]
       return item !== undefined && [item.from, item.to].some(end => members.has(model.entityRow[side].get(end) ?? ''))
     })
-  if (model.relationships.some(row => row.status !== 'unchanged' && touches(row))) return undefined
+  if (model.relationships.some(row => isScopeChange(row) && touches(row))) return undefined
   return {status, kind, memberKind: kind, parent, items: rows.map(row => row.id)}
 }

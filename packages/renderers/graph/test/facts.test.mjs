@@ -317,6 +317,9 @@ test('a changed large number reads as precisely as it takes to differ, never `1.
   const facts = cardFacts(sizedModel, {badges: 'none', colorBy: 'none', sizeBy: '/data/bytes', kinds: [], colorMode: 'light', locale: 'en'})
   assert.deepEqual([facts.detail(sizedBefore.entities[0]), facts.detail(sizedAfter.entities[0])], ['1.8T', '1.83T'])
   assert.deepEqual([facts.detail(sizedBefore.entities[1]), facts.detail(sizedAfter.entities[1])], ['1.8T', '1.8T'])
+  // A card the canvas draws for items that changed alike, under an ID of its own, writes their values as they do.
+  const group = side => ({...side.entities[0], id: 'pk-same:u'})
+  assert.deepEqual([facts.detail(group(sizedBefore)), facts.detail(group(sizedAfter))], ['1.8T', '1.83T'])
 })
 
 test("a field naming icons picks each card's icon; an unknown name draws none and the summary warns of it", async () => {

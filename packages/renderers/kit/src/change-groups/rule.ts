@@ -1,6 +1,7 @@
 // The kit's default rule for which changes are identical (`identicalChangeGroups`): structural, never by text.
 import type {Entity, Relationship} from '@githubnext/projections-schemas'
-import {byCodeUnits, delta} from './delta.js'
+import {delta} from './delta.js'
+import {BucketQueue} from './heap.js'
 import {stableParent} from './plans.js'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ComparisonModel} from '../model.js'
@@ -84,22 +85,26 @@ export function identicalChangeGroups(model: ComparisonModel, options: Identical
   return largestFirst(buckets, minimum)
 }
 
-/** Groups from `buckets` of `minimum` or more, larger first, then by key, each change in at most one. */
+/**
+ * Groups from `buckets` of `minimum` or more, larger first, then by key, each change in at most one. A bucket whose
+ * changes another group took is queued again at the size it has left, so each is read again only when it shrinks.
+ */
 function largestFirst(buckets: ReadonlyMap<string, readonly string[]>, minimum: number): ChangeGroup[] {
   const taken = new Set<string>()
   const groups: ChangeGroup[] = []
-  const keys = [...buckets.keys()].toSorted(byCodeUnits)
-  for (;;) {
-    let best: string[] | undefined
-    for (const key of keys) {
-      const changes = (buckets.get(key) ?? []).filter(id => !taken.has(id))
-      if (changes.length >= minimum && changes.length > (best?.length ?? 0)) best = changes
+  const queue = new BucketQueue()
+  for (const [key, changes] of buckets) if (changes.length >= minimum) queue.push({key, size: changes.length})
+  for (let next = queue.pop(); next; next = queue.pop()) {
+    const changes = (buckets.get(next.key) ?? []).filter(id => !taken.has(id))
+    const [first] = changes
+    if (changes.length < next.size) {
+      if (changes.length >= minimum) queue.push({key: next.key, size: changes.length})
+    } else if (first !== undefined) {
+      groups.push({id: `${identicalGroupPrefix}${first}`, changes})
+      for (const id of changes) taken.add(id)
     }
-    const first = best?.[0]
-    if (!best || first === undefined) return groups
-    groups.push({id: `${identicalGroupPrefix}${first}`, changes: best})
-    for (const id of best) taken.add(id)
   }
+  return groups
 }
 
 /** A comparison's own groups, each kept to the members the model draws, and only while it has two or more. */

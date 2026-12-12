@@ -278,3 +278,13 @@ test('a group of changed containment is drawn on its members own cards', async (
   )
   assert.equal(foldIdenticalChanges(model, identicalChangeGroups(model)).folds.size, 0)
 })
+
+test("a member's relationship that kept its kind and ends but changed its identity keeps the group apart", async () => {
+  const four = jobs.slice(0, 4)
+  const timed = data => four.map(id => item(id, 'job', data))
+  const renamed = {...needs('build', 'lint'), id: 'build-needs-lint', previousIds: ['build:needs:lint']}
+  const model = await modelOf(graph(timed(), [needs('build', 'lint')]), graph(timed({'timeout-minutes': 15}), [renamed]))
+  const groups = identicalChangeGroups(model)
+  assert.equal(groups.length, 1)
+  assert.equal(foldIdenticalChanges(model, groups).folds.size, 0)
+})

@@ -2,6 +2,7 @@
 //! parses the command line and dispatches here; options several commands share,
 //! and writing their documents, are here.
 
+mod argv;
 mod authoring;
 mod canvas;
 mod enforce;

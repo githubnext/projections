@@ -187,7 +187,14 @@ fn init_says_what_command_takes_when_given_a_shell_line() {
             && !error.contains("invalid-json"),
         "{error}"
     );
-    for wrong in ["[]", r#"["php", 1]"#, r#"php "tools/flags.php""#] {
+    for wrong in [
+        "[]",
+        r#"["php", 1]"#,
+        r#"php "tools/flags.php""#,
+        "php tools/flags.php | jq .",
+        "FLAGS=1 php tools/flags.php",
+        "php $HOME/flags.php",
+    ] {
         let error = fail(cli(root, &["init", "flags", "--command", wrong, "--no-skill"]));
         assert!(
             error.contains(r#"for example --command '["ruby","tools/flags.rb"]'"#),

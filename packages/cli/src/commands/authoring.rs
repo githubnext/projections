@@ -10,7 +10,7 @@ use anyhow::{Context, Result, bail, ensure};
 use clap::{Args, Subcommand, ValueEnum};
 use serde_json::{Value, json};
 
-use super::{Execution, install_cancellation, output, reported};
+use super::{Execution, argv::command_argv, install_cancellation, output, reported};
 use crate::{artifact, browser, check, engine, fixtures, help_text, runtime::Runner, scaffold};
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -170,23 +170,6 @@ pub struct Validate {
     /// Print nothing; the exit status says whether it is valid
     #[arg(long)]
     pub quiet: bool,
-}
-
-/// `--command`'s argv: a JSON array of strings, its program first. A shell command line in its place is suggested back
-/// as one, split at its spaces, when it holds no quotes or escapes that splitting would get wrong.
-fn command_argv(text: &str) -> Result<Value> {
-    if let Ok(argv) = serde_json::from_str::<Vec<String>>(text)
-        && !argv.is_empty()
-    {
-        return Ok(json!(argv));
-    }
-    let words: Vec<&str> = text.split_whitespace().collect();
-    let example = if !words.is_empty() && !text.trim_start().starts_with('[') && !text.contains(['"', '\'', '\\']) {
-        serde_json::to_string(&words)?
-    } else {
-        r#"["ruby","tools/flags.rb"]"#.to_owned()
-    };
-    bail!("--command takes the extractor's command as a JSON array of strings, its program first, for example --command '{example}'")
 }
 
 pub fn init(directory: &Path, args: Init) -> Result<()> {

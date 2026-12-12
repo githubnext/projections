@@ -9,7 +9,8 @@ import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createInterface} from 'node:readline'
-import {checked, cliPath, isRecord, required} from './support.js'
+import {checked, cliPath, required} from './support.js'
+import {isCurrentView, isViewerState} from './viewer-state.js'
 
 const noop = () => undefined
 
@@ -79,35 +80,6 @@ test.afterAll(async () => {
   }
   for (const directory of [repository, cache]) rmSync(directory, {recursive: true, force: true, maxRetries: 10, retryDelay: 200})
 })
-
-/** A viewer's state, as the control API reports it and these tests read it. */
-interface ViewerState {
-  pages: number
-  views: {selection?: string; mode?: string}[]
-  page?: {
-    view?: {status?: string}
-    selection?: string
-    mode?: string
-    theme?: {seeded?: boolean; ignored?: string}
-    summary?: {projection?: string; failures?: unknown[]}
-  }
-  state: {mode?: string; projection?: string; chosenBy?: string}
-}
-const isCurrentView = (value: unknown): value is CurrentView =>
-  isRecord(value) &&
-  Array.isArray(value.content) &&
-  value.content.length === 1 &&
-  isRecord(value.content[0]) &&
-  typeof value.content[0].text === 'string' &&
-  isRecord(value.structuredContent)
-/** The control API's state: these tests read its pages, views and state, and the page's fields only as optional. */
-const isViewerState = (value: unknown): value is ViewerState =>
-  isRecord(value) && typeof value.pages === 'number' && Array.isArray(value.views) && isRecord(value.state)
-/** The `current_view` tool's result. */
-interface CurrentView {
-  content: [{text: string}]
-  structuredContent: {mode?: string; pages?: number}
-}
 
 function request(path: string, body?: unknown) {
   return fetch(new URL(path, url), {

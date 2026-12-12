@@ -318,6 +318,49 @@ fn native_rust_public_api_names_a_workspace_members_files_from_the_workspace_roo
     }
 }
 
+/// rust-public-api on a crate whose trait implementations name a crate type
+/// that doesn't implement them: rustdoc lists each under that type too, and
+/// the extractor lists it once, under the type that implements it. Requires a
+/// nightly toolchain (`PROJECTIONS_RUST_NIGHTLY`, default `nightly`).
+#[test]
+fn native_rust_public_api_lists_an_implementation_under_the_type_that_implements_it() {
+    if !selected(&["PROJECTIONS_NATIVE_ECOSYSTEMS", "PROJECTIONS_NATIVE_RUST"]) {
+        return;
+    }
+    let scratch = Scratch::new();
+    let root = &scratch.0;
+    copy(&fixtures("rust-public-api").join("impl-targets"), root, &["target", "Cargo.lock"]);
+    let d = definition(
+        "rust-public-api",
+        json!({"toolchain": tool("PROJECTIONS_RUST_NIGHTLY", "nightly")}),
+        json!({"timeoutMs":300000,"environment":["HOME","RUSTUP_HOME","CARGO_HOME"],"network":false}),
+    );
+    let extraction = collect(root, &d, true).unwrap();
+    let implementations: Vec<(&str, &str)> = items(&extraction, "entities")
+        .iter()
+        .filter(|entity| entity["kind"] == "impl" && entity["data"]["contract"]["native"]["synthetic"] != true)
+        .map(|entity| (entity["id"].as_str().unwrap(), entity["data"]["signature"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        implementations,
+        [
+            ("rust:routes::Nested: From<Router<S>>", "impl<S> From<Router<S>> for Nested<S>"),
+            (
+                "rust:routes::Router: From<Router<S>> for String",
+                "impl<S> From<Router<S>> for String"
+            ),
+            (
+                "rust:routes::Router: IntoIterator for &'a Router<S>",
+                "impl<'a, S> IntoIterator for &'a Router<S>"
+            ),
+            (
+                "rust:routes::Router: Mount<Nested<S>> for Box<Router<S>>",
+                "impl<S> Mount<Nested<S>> for Box<Router<S>>"
+            ),
+        ]
+    );
+}
+
 /// rust-public-api on two real revisions of a crate, classified by the
 /// api-compatibility comparator. Requires a nightly toolchain
 /// (`PROJECTIONS_RUST_NIGHTLY`, default `nightly`). When cargo-semver-checks is

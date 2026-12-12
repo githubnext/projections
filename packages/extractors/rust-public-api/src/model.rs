@@ -218,7 +218,7 @@ pub(crate) mod glob_fixture {
         )
     }
 
-    fn document(root: u64, items: Vec<Value>, paths: Value, external_crates: Value) -> Value {
+    pub(crate) fn document(root: u64, items: Vec<Value>, paths: Value, external_crates: Value) -> Value {
         let index: serde_json::Map<String, Value> = items.into_iter().map(|item| (item["id"].to_string(), item)).collect();
         json!({"format_version": 61, "crate_version": "0.1.0", "root": root, "index": index, "paths": paths, "external_crates": external_crates})
     }

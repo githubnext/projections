@@ -70,9 +70,23 @@ export function shape<F extends Fields>(fields: F): Guard<Shape<F>> {
     })
 }
 
+/**
+ * `text` parsed as JSON, unchecked. Invalid JSON is an error naming `what` and the line and column where it breaks,
+ * when the engine gives them; the native message, which may quote the input, stays in its `cause`.
+ */
+export function parseJsonValue(text: string, what: string): unknown {
+  try {
+    const value: unknown = JSON.parse(text)
+    return value
+  } catch (error) {
+    const location = error instanceof SyntaxError ? / \(line \d+ column \d+\)$/u.exec(error.message)?.[0] : undefined
+    throw new SyntaxError(`${what} contains invalid JSON${location ?? ''}`, {cause: error})
+  }
+}
+
 /** `text` parsed as JSON and checked by `guard`; `what` names it in the error when it isn't what the guard expects. */
 export function parseJson<T>(text: string, guard: Guard<T>, what: string): T {
-  const parsed: unknown = JSON.parse(text)
+  const parsed = parseJsonValue(text, what)
   if (!guard(parsed)) throw new Error(`${what} isn't the JSON expected: ${preview(text)}`)
   return parsed
 }

@@ -5,7 +5,7 @@ import type {CiRules, When} from './ci-rules.schema.ts'
 import type {RepoFacts} from './ci-facts.ts'
 import type {Unit} from './packages.ts'
 import {matches, readText} from './repo.ts'
-import {isRecord} from './guards.ts'
+import {isRecord, parseJsonValue} from './guards.ts'
 
 export type {CiRules, When}
 
@@ -13,7 +13,7 @@ export const RULES = '.github/ci-rules.json'
 
 export function loadCiRules(root: string): CiRules {
   const text = readText(root, RULES)
-  const rules: unknown = text === undefined ? undefined : JSON.parse(text)
+  const rules = text === undefined ? undefined : parseJsonValue(text, RULES)
   if (!isCiRules(rules)) {
     throw new Error(`${RULES} is missing or has no files, jobs or browser`)
   }

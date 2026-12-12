@@ -203,7 +203,7 @@ fn listed(choice: &Choice, facts: &Facts, selected: &str) -> Value {
     let detail = names::detail(choice, facts, pair.as_ref(), None);
     json!({
         "id": choice.id,
-        "name": names::name(choice, facts),
+        "name": names::name(choice, facts, pair.as_ref()),
         "detail": detail,
         "icon": names::icon(choice),
         "meaning": names::meaning(choice, facts),
@@ -234,7 +234,7 @@ pub fn describe_with(request: &Request, facts: &Facts) -> Value {
     let before = pair.before.as_deref().map(|reference| sides::side(facts, reference));
     let after = sides::side(facts, &pair.after);
     let names = Some((before.as_ref().map(|side| side.name.as_str()), after.name.as_str()));
-    let name = names::name(&choice, facts);
+    let name = names::name(&choice, facts, Some(&pair));
     let detail = names::detail(&choice, facts, Some(&pair), names);
     let full = if detail.is_empty() {
         name.clone()
@@ -288,7 +288,7 @@ pub fn describe_with(request: &Request, facts: &Facts) -> Value {
     });
     if let Some((id, reason)) = requested {
         let asked = Choice::id(&id);
-        description["requested"] = json!({"id": id, "name": names::name(&asked, facts), "reason": reason});
+        description["requested"] = json!({"id": id, "name": names::name(&asked, facts, None), "reason": reason});
     }
     if request.choices {
         description["choices"] = every_choice(request, facts, &choice.id);

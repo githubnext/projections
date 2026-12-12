@@ -20,16 +20,19 @@ pub(crate) fn status_entries(text: &str) -> Vec<StatusEntry> {
     let mut entries = Vec::new();
     let mut fields = text.split('\0');
     while let Some(field) = fields.next() {
-        if field.len() < 4 {
+        let (Some(code), Some(path)) = (field.get(..2), field.get(3..)) else {
+            continue;
+        };
+        if path.is_empty() {
             continue;
         }
-        let code = field[..2].to_owned();
-        if code.starts_with(['R', 'C']) {
+        // Either column can be a rename or copy: the index's, or the working tree's for an intent-to-add file.
+        if code.contains(['R', 'C']) {
             fields.next();
         }
         entries.push(StatusEntry {
-            code,
-            path: field[3..].to_owned(),
+            code: code.to_owned(),
+            path: path.to_owned(),
         });
     }
     entries
@@ -144,5 +147,23 @@ impl State {
                 "label": "Your uncommitted changes", "source": "working-tree",
             }));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::status_entries;
+
+    #[test]
+    fn a_rename_in_either_column_skips_its_original_path() {
+        // ` R`: a rename Git sees in the working tree, as for a renamed intent-to-add file.
+        let entries = status_entries("R  moved.txt\0was.txt\0 R new.txt\0old.txt\0 M other.txt\0");
+        let paths: Vec<_> = entries.iter().map(|entry| entry.path.as_str()).collect();
+        assert_eq!(paths, ["moved.txt", "new.txt", "other.txt"]);
+    }
+
+    #[test]
+    fn a_field_that_isnt_an_entry_is_skipped_without_panicking() {
+        assert!(status_entries("€€\0é\0").is_empty());
     }
 }

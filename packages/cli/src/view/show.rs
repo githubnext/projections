@@ -182,8 +182,9 @@ pub(super) async fn redescribe(shared: &Shared, view: &NamedView) {
         return;
     };
     view.state.send_if_modified(|state| {
-        // Only the view it described: another show replaced it meanwhile.
-        if state.after != current.after || state.before != current.before || state.description == description {
+        // Only the view it described: another show (of another projection, scenario or definition, perhaps with the
+        // same revisions) replaced it meanwhile.
+        if !state.shows_the_same(&current) || state.description == description {
             return false;
         }
         state.description = description;

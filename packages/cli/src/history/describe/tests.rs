@@ -120,6 +120,70 @@ fn branch_changes_name_the_merge_base_once_the_default_branch_moves_on() {
 }
 
 #[test]
+fn a_held_release_keeps_its_own_tag_after_a_newer_release() {
+    let directory = repository();
+    let root = directory.path();
+    write(root, "a.txt", "1\n");
+    commit(root, "One");
+    git(root, &["tag", "v1"]);
+    write(root, "a.txt", "2\n");
+    commit(root, "Two");
+    git(root, &["tag", "v2"]);
+    let shown = described(
+        root,
+        &Request {
+            choice: Some("release".to_owned()),
+            ..Request::default()
+        },
+    );
+    assert_eq!(shown["choice"]["name"], "Since v1");
+    write(root, "a.txt", "3\n");
+    commit(root, "Three");
+    git(root, &["tag", "v3"]);
+    let held = Request {
+        choice: Some("release".to_owned()),
+        before: shown["pair"]["before"].as_str().map(str::to_owned),
+        after: shown["pair"]["after"].as_str().map(str::to_owned),
+        hold: true,
+        ..Request::default()
+    };
+    let view = described(root, &held);
+    assert_eq!(view["pair"], shown["pair"]);
+    assert_eq!(view["choice"]["name"], "Since v1");
+}
+
+#[test]
+fn a_held_branch_pair_is_named_and_counted_from_its_own_before_after_checking_out_main() {
+    let directory = repository();
+    let root = directory.path();
+    write(root, "a.txt", "a\n");
+    commit(root, "Start");
+    git(root, &["checkout", "--quiet", "-b", "feature"]);
+    write(root, "feature.txt", "feature\n");
+    commit(root, "Add feature");
+    let shown = described(root, &Request::default());
+    assert_eq!(shown["choice"]["id"], "branch");
+    git(root, &["checkout", "--quiet", "main"]);
+    write(root, "main.txt", "main\n");
+    commit(root, "Advance main");
+    let held = Request {
+        choice: Some("branch".to_owned()),
+        before: shown["pair"]["before"].as_str().map(str::to_owned),
+        after: Some("working-tree".to_owned()),
+        hold: true,
+        ..Request::default()
+    };
+    let view = described(root, &held);
+    assert_eq!(view["pair"]["before"], shown["pair"]["before"]);
+    assert_eq!(view["commits"], 1);
+    // Not `main → your files · no changes`: Before is an older commit of main's, one commit behind it.
+    let before = view["before"]["name"].as_str().unwrap();
+    assert_ne!(before, "main");
+    assert_eq!(view["choice"]["detail"], format!("{before} → your files · 1 commit"));
+    assert_eq!(view["choice"]["fact"], "1 commit");
+}
+
+#[test]
 fn branch_changes_name_both_sides_and_count_the_commits() {
     let directory = repository();
     let root = directory.path();

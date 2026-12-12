@@ -142,7 +142,9 @@ service tests validate these responses against it
   `{"generation", "changes", "complete"}` immediately if the current generation
   differs from `N`, or waits up to 20 seconds for a change. `changes` reports
   what moved since `N`: `definitions`, `working-tree` (files reported by
-  `git status` that extractors read), and `extractor:<id>`, `renderer:<id>`,
+  `git status` that extractors read), `default-branch` (its tip moved, as a
+  fetch or a commit in another worktree moves it, which renames Branch changes;
+  no result is out of date), and `extractor:<id>`, `renderer:<id>`,
   `comparator:<id>`, `rules:<id>` or `scenarios:<id>` for a definition's
   declared files (`sources`, extractor command files, comparator file, renderer
   bundle and dev server record, its `rules.yaml`, or renderer `scenarios.json`).

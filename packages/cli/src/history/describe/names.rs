@@ -76,15 +76,19 @@ fn changes(facts: &Facts) -> u64 {
 
 /// A choice's name: `Current state`, `Uncommitted changes`, `Branch changes`, `PR #12`, `Last commit`, `Since v1.0`,
 /// `Bookmark: …`, a recent commit's subject or its revisions, `Two revisions`.
-pub fn name(choice: &Choice, facts: &Facts) -> String {
+pub fn name(choice: &Choice, facts: &Facts, pair: Option<&Pair>) -> String {
     let id = choice.id.as_str();
     match id {
         "now" => "Current state".to_owned(),
         "uncommitted" => "Uncommitted changes".to_owned(),
         "branch" => "Branch changes".to_owned(),
         "last-commit" => "Last commit".to_owned(),
-        "release" => match suggestion(facts, "tag").and_then(|item| item["before"].as_str()) {
-            Some(tag) => format!("Since {}", tag.trim_start_matches("refs/tags/")),
+        // The pair's own Before: a held `v1 → v2` stays `Since v1` after a newer release.
+        "release" => match pair
+            .and_then(|pair| pair.before.as_deref())
+            .or_else(|| suggestion(facts, "tag").and_then(|item| item["before"].as_str()))
+        {
+            Some(tag) => format!("Since {}", short_ref(tag.trim_start_matches("refs/tags/"))),
             None => "Release".to_owned(),
         },
         _ if id.starts_with("pr:") => format!("PR #{}", &id[3..]),
@@ -108,10 +112,18 @@ fn single(choice: &Choice) -> bool {
     choice.pair.as_ref().is_some_and(|pair| pair.before.is_none())
 }
 
+/// How many commits `HEAD` is ahead of Branch changes' Before: the merge base's count, or a held pair's own.
+fn branch_ahead(facts: &Facts, pair: Option<&Pair>) -> Option<u64> {
+    match pair.and_then(|pair| pair.before.as_deref()) {
+        Some(before) if Some(before) != facts.state.merge_base.as_deref() => super::count(facts.runner, &facts.root, before, "HEAD"),
+        _ => facts.ahead,
+    }
+}
+
 /// What `HEAD` adds on a branch: `3 commits + 1 uncommitted`, `1 commit`, `2 uncommitted`, or `no changes`.
-fn branch_detail(facts: &Facts) -> String {
+fn branch_detail(facts: &Facts, ahead: Option<u64>) -> String {
     let mut parts: Vec<String> = Vec::new();
-    if let Some(ahead) = facts.ahead.filter(|ahead| *ahead > 0) {
+    if let Some(ahead) = ahead.filter(|ahead| *ahead > 0) {
         parts.push(counted(i64::try_from(ahead).unwrap_or(i64::MAX), "commit"));
     }
     if facts.state.dirty {
@@ -138,17 +150,21 @@ fn with_your_files(names: &str) -> String {
     }
 }
 
-/// Where Branch changes starts: the default branch while the merge base is still its tip, else the merge base by its
-/// short commit, so the detail doesn't read as a comparison with the default branch as it is today.
-fn branch_before(facts: &Facts, pair: Option<&Pair>) -> String {
+/// Where Branch changes starts: the default branch while Before is still its tip, else the merge base by its short
+/// commit, so the detail doesn't read as a comparison with the default branch as it is today; a held pair's Before
+/// that is neither, as its side is named.
+fn branch_before(facts: &Facts, pair: Option<&Pair>, names: Names) -> String {
     let default = facts.state.default_branch.as_deref().unwrap_or("the default branch");
-    let before = pair.and_then(|pair| pair.before.as_deref());
-    match (before, facts.base_commit.as_deref()) {
-        (Some(before), Some(tip)) if Some(before) == facts.state.merge_base.as_deref() && before != tip => {
-            format!("merge base with {default} ({})", short_ref(before))
-        }
-        _ => default.to_owned(),
+    let Some(before) = pair.and_then(|pair| pair.before.as_deref()) else {
+        return default.to_owned();
+    };
+    if facts.base_commit.as_deref().is_none_or(|tip| tip == before) {
+        return default.to_owned();
     }
+    if Some(before) == facts.state.merge_base.as_deref() {
+        return format!("merge base with {default} ({})", short_ref(before));
+    }
+    names.and_then(|(named, _)| named).map_or_else(|| short_ref(before), str::to_owned)
 }
 
 /// What a choice adds to its name: its span with real ref names, then its size. `your files as they are now`,
@@ -166,7 +182,11 @@ pub fn detail(choice: &Choice, facts: &Facts, pair: Option<&Pair>, names: Names)
             };
             format!("last commit → {YOUR_FILES} · {size}")
         }
-        "branch" => format!("{} → {YOUR_FILES} · {}", branch_before(facts, pair), branch_detail(facts)),
+        "branch" => format!(
+            "{} → {YOUR_FILES} · {}",
+            branch_before(facts, pair, names),
+            branch_detail(facts, branch_ahead(facts, pair))
+        ),
         "last-commit" => "previous commit → last commit".to_owned(),
         _ if id.starts_with("pr:") => {
             let title = choice.title.clone().unwrap_or_else(|| format!("#{}", &id[3..]));
@@ -230,7 +250,7 @@ pub fn fact(choice: &Choice, facts: &Facts, pair: Option<&Pair>) -> String {
     let id = choice.id.as_str();
     match id {
         "uncommitted" => files(),
-        "branch" => match facts.ahead.filter(|ahead| *ahead > 0) {
+        "branch" => match branch_ahead(facts, Some(pair)).filter(|ahead| *ahead > 0) {
             Some(ahead) => counted(i64::try_from(ahead).unwrap_or(i64::MAX), "commit"),
             None => files(),
         },

@@ -130,6 +130,13 @@ impl ViewState {
         self.refresh += 1;
     }
 
+    /// Whether this view still shows what `other` showed: the same projection, revisions, definition, scenario and
+    /// document. A description asked for one of them describes only it; a page's selection or mode doesn't change it.
+    pub fn shows_the_same(&self, other: &ViewState) -> bool {
+        (&self.projection, &self.choice, &self.before, &self.after) == (&other.projection, &other.choice, &other.before, &other.after)
+            && (&self.definition_revision, &self.scenario, &self.document) == (&other.definition_revision, &other.scenario, &other.document)
+    }
+
     /// A page's report of the person's selection and mode. Applied only when the
     /// page shows the current generation, so a page that hasn't caught up with
     /// the agent's last change never undoes it. The generation it makes names
@@ -232,5 +239,37 @@ mod tests {
         let mut state = ViewState::default();
         state.refresh();
         assert_eq!((state.generation, state.refresh), (1, 1));
+    }
+
+    #[test]
+    fn a_view_shows_the_same_only_with_the_same_projection_revisions_and_definition() {
+        let mut asked = ViewState::default();
+        asked.show(Shown {
+            before: Some("main".to_owned()),
+            ..shown("map")
+        });
+        let mut now = asked.clone();
+        assert!(now.report("page", now.generation, Some("a"), Some("animated")));
+        assert!(now.shows_the_same(&asked), "a page's selection and mode describe the same view");
+        for other in [
+            ViewState {
+                projection: Some("tree".to_owned()),
+                ..asked.clone()
+            },
+            ViewState {
+                scenario: Some("empty".to_owned()),
+                ..asked.clone()
+            },
+            ViewState {
+                definition_revision: Some("HEAD".to_owned()),
+                ..asked.clone()
+            },
+            ViewState {
+                choice: Some("branch".to_owned()),
+                ..asked.clone()
+            },
+        ] {
+            assert!(!other.shows_the_same(&asked), "{other:?}");
+        }
     }
 }

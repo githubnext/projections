@@ -2,7 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {comparisonModel, createGraphTransition, scheduleSteps} from '../dist/index.js'
 import {heldUnion} from '../dist/graph-transition/held-union.js'
-import {heldSamples} from '../dist/graph-transition/held-crossings.js'
+import {heldRoutesCross, heldSamples} from '../dist/graph-transition/held-crossings.js'
+import {sampleSpline} from '../dist/splines.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
 
 // The union a staged transition holds between its first and last steps never moves a card one way that the last step
@@ -52,6 +53,7 @@ const layout = (points, sizes = new Map()) => ({
   groups: new Map(),
   blocks: new Map(),
   routes: new Map(),
+  shared: new Set(),
 })
 
 test('the held union keeps a card between its ends, unless it would land on another card', () => {
@@ -65,7 +67,7 @@ test('the held union keeps a card between its ends, unless it would land on anot
   assert.equal(heldUnion(crowded, before, after), crowded)
 })
 
-test('the held union is read across each move into and out of it, however short, and once while it holds', () => {
+test('the held union is read across each move into and out of it, however short', () => {
   const [before, held, after] = [layout({}), layout({}), layout({})]
   // A hundred steps: the first move and the last are each a few thousandths of the timeline.
   const moves = [
@@ -86,5 +88,61 @@ test('the held union is read across each move into and out of it, however short,
       'its end',
     )
   }
-  assert.ok(samples.includes(0.5), 'once while it holds')
+  assert.ok(!samples.includes(0.5), 'not while it holds still, which is checked whatever shows when')
 })
+
+test('a kept card whose route would cross a card in the held union is found, whenever either shows', () => {
+  const held = {
+    ...layout({kept: {x: 0, y: 0}, target: {x: 300, y: 0}, between: {x: 150, y: 0}}),
+    routes: new Map([
+      [
+        'link',
+        [
+          {x: 25, y: 0},
+          {x: 125, y: 0},
+          {x: 175, y: 0},
+          {x: 275, y: 0},
+        ],
+      ],
+    ]),
+  }
+  const ends = new Map([['link', {from: 'kept', to: 'target'}]])
+  assert.deepEqual([...heldRoutesCross(held, new Set(['kept']), ends)], ['kept'])
+  assert.deepEqual([...heldRoutesCross(held, new Set(['between']), ends)], ['between'])
+  assert.deepEqual([...heldRoutesCross(held, new Set(['target']), new Map())], [])
+})
+
+test('an end of a route through a shared-prerequisite junction stays where the union puts it', () => {
+  const before = layout({card: {x: 0, y: 100}, next: {x: 300, y: 100}}),
+    after = layout({card: {x: 0, y: 100}, next: {x: 300, y: 100}})
+  const union = {...layout({card: {x: 0, y: 0}, next: {x: 300, y: 100}}), shared: new Set(['link'])}
+  assert.equal(heldUnion(union, before, after, new Map([['link', {from: 'card', to: 'next'}]])), union)
+})
+
+for (const orientation of ['horizontal', 'vertical']) {
+  test(`with the addition before the removal, a ${orientation} transition draws no relationship through a card`, async () => {
+    const side = packages =>
+      extraction(
+        'graph/v0',
+        [entity('web', 'workspace'), entity('api', 'workspace'), ...packages.map(id => entity(id)), entity('lodash')],
+        [...packages.map(id => relationship(`web-${id}`, 'web', id)), relationship('api-lodash', 'api', 'lodash')],
+      )
+    const before = side(['moment', 'query', 'zod']),
+      after = side(['sonner', 'query', 'zod'])
+    const model = comparisonModel(before, after, await compare(before, after))
+    const transition = await createGraphTransition(model, scheduleSteps(model).toReversed(), {orientation})
+    for (let index = 0; index <= 400; index += 1) {
+      const frame = transition(index / 400)
+      const cards = frame.nodes.filter(node => !node.group && node.opacity > 0.5)
+      for (const edge of frame.edges.filter(each => !each.containment && each.opacity > 0.5)) {
+        const points = sampleSpline(edge.points, 3)
+        for (const card of cards.filter(each => each.id !== edge.fromId && each.id !== edge.toId)) {
+          const crosses = points.some(
+            point => Math.abs(point.x - card.x) < card.width / 2 - 2 && Math.abs(point.y - card.y) < card.height / 2 - 2,
+          )
+          assert.ok(!crosses, `${edge.key} through ${card.id} at ${index / 400}`)
+        }
+      }
+    }
+  })
+}

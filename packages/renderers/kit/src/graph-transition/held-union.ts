@@ -5,7 +5,7 @@ import type {GraphLayout} from '../layout.js'
 import type {GraphFrame} from '../graph-transition.js'
 import {followEndpoints} from '../splines.js'
 import {heldUnionAttempts} from '../constants.js'
-import {heldCrossings, heldSamples, type MoveWindow} from './held-crossings.js'
+import {heldCrossings, heldRoutesCross, heldSamples, type MoveWindow} from './held-crossings.js'
 import {moveCollides} from './collisions.js'
 import {directRoute, smoothJoins} from './morph.js'
 import type {Ends} from './timing.js'
@@ -21,7 +21,8 @@ const none: ReadonlySet<string> = new Set()
  * the comparison brings, so a card whose children change (one leaves, another arrives) can sit somewhere in it that
  * neither revision does: moving there on the first step and back on the last would show a move the final state undoes
  * (`@acme/web` rising to the arriving package above it, then dropping back). Kept between its ends, it moves only
- * towards where it ends, if at all. A card in a boundary or a block, a boundary itself, a card in `skip`, and any card
+ * towards where it ends, if at all. A card in a boundary or a block, a boundary itself, an end of a route through a
+ * shared-prerequisite junction, a card in `skip`, and any card
  * whose kept place would make a move pass one card through another stays where the union puts it. The routes of a card
  * kept elsewhere (`ends`, each route's cards by its key) are drawn again between its cards as a frame draws them: the
  * same S where they have one, else the union's route moved with its ends. Returns `union` itself when no card moves.
@@ -36,6 +37,12 @@ export function heldUnion(
 ): GraphLayout {
   const contained = new Set([...union.groups.values()].flat())
   for (const block of union.blocks.values()) for (const member of block.members) contained.add(member)
+  // A route through a shared-prerequisite junction moves with every other route through it, which a card kept alone
+  // would split from it.
+  for (const key of union.shared) {
+    const edge = ends.get(key)
+    if (edge) contained.add(edge.from).add(edge.to)
+  }
   let held = union
   for (const [id, point] of union.points) {
     const was = before.points.get(id),
@@ -71,7 +78,8 @@ export function heldUnion(
 /**
  * Holds `stages`' union (`union`, between the first and last) as `heldUnion` keeps it, and keeps only the cards whose
  * relationships the transition (`frame`, built from stages) then never draws through a card, and through which none
- * passes, read across each move into and out of the held union (`moves`, see `heldSamples`).
+ * passes: while it is held, whatever is drawn when (`heldRoutesCross`), and across each move into and out of it
+ * (`moves`, see `heldSamples`).
  */
 export function holdUnion(
   stages: GraphLayout[],
@@ -89,7 +97,10 @@ export function holdUnion(
     if (held === union) return
     const trial = stages.map((stage, index) => (index > 0 && index < stages.length - 1 && stage === union ? held : stage))
     const moved = new Set([...held.points].filter(([id, point]) => union.points.get(id) !== point).map(([id]) => id))
-    const crossing = heldCrossings(frame(trial), moved, heldSamples(trial, moves, held))
+    const crossing = new Set([
+      ...heldRoutesCross(held, moved, ends),
+      ...heldCrossings(frame(trial), moved, heldSamples(trial, moves, held)),
+    ])
     if (!crossing.size) {
       stages.splice(0, stages.length, ...trial)
       return

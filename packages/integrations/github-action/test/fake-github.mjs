@@ -32,6 +32,13 @@ export async function fakeGitHub({branches = {}, fail, repository = 'octo-org/de
     }
     if (fail) return reply(fail)
     let match
+    if (request.method === 'GET' && route === '/pulls') {
+      const head = url.searchParams.get('head')
+      return reply(
+        200,
+        Object.values(pulls).filter(pull => `${pull.head?.repo?.owner?.login}:${pull.head?.ref}` === head),
+      )
+    }
     if (request.method === 'GET' && (match = /^\/pulls\/(\d+)$/u.exec(route))) {
       return pulls[match[1]] ? reply(200, pulls[match[1]]) : reply(404)
     }

@@ -98,14 +98,30 @@ async function committed(file, commit) {
   }
 }
 
-// On a workflow_run, the pull request the snapshots name comes from an artifact: GitHub's own record of it must be at
-// the head the triggering run ran for, so another pull request's directory is never written.
+// On a workflow_run, the pull request the snapshots name comes from an artifact. It must be the one pull request
+// GitHub associates with the triggering run (the run's own list, or, from a fork, where that list is empty, the open
+// pull requests from its head branch), at the head the run ran for, and the branch committed to is neither of its
+// branches. Anything ambiguous publishes nothing.
 if (eventName === 'workflow_run') {
+  const run = event.workflow_run
+  const fail = why => {
+    throw new Error(`These snapshots can't be published from this run: ${why}`)
+  }
+  const headRepository = run.head_repository
+  const listed = run.pull_requests?.length
+    ? run.pull_requests
+    : (
+        await request(`/pulls?state=open&per_page=100&head=${encodeURIComponent(`${headRepository?.owner?.login}:${run.head_branch}`)}`)
+      ).filter(pull => pull.head?.repo?.full_name === headRepository?.full_name)
+  const numbers = [...new Set(listed.map(pull => pull.number))]
+  if (numbers.length !== 1) fail(`its triggering run is associated with ${numbers.length} pull requests, not one`)
+  if (numbers[0] !== index.subject.number) fail(`pull request #${index.subject.number} isn't the one its triggering run ran for`)
   const pull = await request(`/pulls/${index.subject.number}`)
-  if (pull.head?.sha !== event.workflow_run.head_sha) {
-    throw new Error(
-      `These snapshots can't be published from this run: pull request #${index.subject.number} isn't the one its triggering run ran for`,
-    )
+  if (pull.head?.sha !== run.head_sha || pull.head?.repo?.full_name !== headRepository?.full_name) {
+    fail(`pull request #${index.subject.number} isn't the one its triggering run ran for`)
+  }
+  if ([pull.base?.ref, pull.head?.ref].includes(destination.branch)) {
+    fail(`${destination.branch} is pull request #${index.subject.number}'s own branch, not a dedicated one`)
   }
 }
 

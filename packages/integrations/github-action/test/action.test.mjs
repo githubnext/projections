@@ -1339,23 +1339,41 @@ test('publish puts pull request snapshots on a dedicated branch, never from fork
 
 test("on a workflow_run, publish commits only the triggering run's pull request's snapshots", async () => {
   const head = repeatedSha('b')
-  const api = await fakeGitHub({pulls: {7: {number: 7, head: {sha: head}}, 8: {number: 8, head: {sha: repeatedSha('c')}}}})
+  const repo = {full_name: 'fork/delivery', owner: {login: 'fork'}}
+  const pull = (number, extra = {}) => ({number, head: {sha: head, ref: 'feature', repo}, base: {ref: 'release'}, ...extra})
+  const api = await fakeGitHub({pulls: {7: pull(7), 8: pull(8, {head: {sha: head, ref: 'other', repo}})}})
   try {
-    const event = {repository: {default_branch: 'main'}, workflow_run: {head_sha: head, head_branch: 'feature'}}
+    // From a fork the run lists no pull request: the open ones from its head branch say which it is.
+    const event = {
+      repository: {default_branch: 'main'},
+      workflow_run: {head_sha: head, head_branch: 'feature', head_repository: repo, pull_requests: []},
+    }
     const snapshots = number =>
       snapshotDirectory({kind: 'pull-request', number, base: repeatedSha('a'), head, revision: repeatedSha('e')}, [
         ['files.light.png', 'light'],
       ])
-    const run = (directory, inputs) => publish(api, directory, event, inputs, {match: false, name: 'workflow_run'})
+    const run = (directory, inputs, runEvent = event) => publish(api, directory, runEvent, inputs, {match: false, name: 'workflow_run'})
     const own = await run(snapshots(7), {INPUT_BRANCH: 'projections-snapshots'})
     assert.equal(own.status, 0, own.stderr)
     assert.ok(api.trees.get(api.commits.get(api.refs.get('projections-snapshots')).tree).has('pull/7/files.light.png'))
-    // Snapshots claiming another pull request at the same head are refused before anything is written.
     const before = api.refs.get('projections-snapshots')
+    // Snapshots claiming another pull request are refused before anything is written, as is the pull request's base.
     const claimed = await run(snapshots(8), {INPUT_BRANCH: 'projections-snapshots'})
-    assert.notEqual(claimed.status, 0)
     assert.match(claimed.stderr, /pull request #8 isn't the one its triggering run ran for/u)
+    const base = await run(snapshots(7), {INPUT_BRANCH: 'release'})
+    assert.match(base.stderr, /release is pull request #7's own branch/u)
+    // A run GitHub associates with two pull requests is ambiguous.
+    const both = await run(
+      snapshots(7),
+      {INPUT_BRANCH: 'projections-snapshots'},
+      {
+        ...event,
+        workflow_run: {...event.workflow_run, pull_requests: [{number: 7}, {number: 8}]},
+      },
+    )
+    assert.match(both.stderr, /associated with 2 pull requests, not one/u)
     assert.equal(api.refs.get('projections-snapshots'), before)
+    assert.equal(api.refs.get('release'), undefined)
   } finally {
     api.close()
   }

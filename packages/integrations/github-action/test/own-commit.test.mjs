@@ -158,7 +158,7 @@ const allowed = [
   },
   {
     file: 'packages/integrations/github-action/src/publish.mjs',
-    line: 'pull.head?.sha !== event.workflow_run.head_sha',
+    line: 'pull.head?.sha !== run.head_sha',
     rules: ['other-commit'],
     commands: ['project'],
     reason: "Checks the pull request publish commits a workflow run's snapshots for is that run's; nothing is read or extracted.",

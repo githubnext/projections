@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {comparisonModel, createGraphTransition, scheduleSteps} from '../dist/index.js'
-import {heldSamples, heldUnion} from '../dist/graph-transition/held-union.js'
+import {heldUnion} from '../dist/graph-transition/held-union.js'
+import {heldSamples} from '../dist/graph-transition/held-crossings.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
 
 // The union a staged transition holds between its first and last steps never moves a card one way that the last step

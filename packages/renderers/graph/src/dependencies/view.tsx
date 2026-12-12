@@ -1,6 +1,13 @@
 import {useEffect, useMemo, useState} from 'react'
 import {countText, entityKindLine, statusGlyphs, statusIcons, stepEmphasis, type StatusPart} from '@githubnext/projections-renderer-kit'
-import {GraphCanvas, graphCanvasControls, type GraphAnchor, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {
+  GraphCanvas,
+  graphCanvasControls,
+  KindNouns,
+  useKindNoun,
+  type GraphAnchor,
+  type RendererProps,
+} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import {dependencyView, type DependencyView, type FoldReach} from './model.js'
@@ -8,6 +15,7 @@ import {isCollapseCard, isCompactSummary, isTransitiveSummary, kindIcon, summary
 import {shownVersionOf, versionStatus} from './versions.js'
 import {foldedFramework} from './fold.js'
 import {namedGroups} from './groups.js'
+import {drawnNouns} from './drawn-nouns.js'
 import {packageFields} from './package-fields.js'
 import {packageLabelLines, reachNoteNameLimit} from '../constants.js'
 export {packageLabelLines} from '../constants.js'
@@ -53,6 +61,9 @@ export function DependencyGraph(props: RendererProps) {
   const paths = props.controls.paths === true ? 'all' : 'primary'
   // The Changes scope's group cards count their members as the graph names them (`namedGroups`).
   const named = useMemo(() => namedGroups(model, props.scope), [model, props.scope])
+  // A card counting cards of one kind, such as a fold of packages removed together, says them as the graph draws them.
+  const frameNoun = useKindNoun()
+  const nouns = useMemo(() => drawnNouns(whole, frameNoun), [whole, frameNoun])
   const view = useMemo(
     () => dependencyView(named, schedule, all ? 'all' : expanded, paths, whole),
     [named, schedule, all, expanded, paths, whole],
@@ -135,36 +146,38 @@ export function DependencyGraph(props: RendererProps) {
     }
   }, [selectedId, view, locale])
   return (
-    <GraphCanvas
-      {...props}
-      model={view.model}
-      schedule={view.schedule}
-      selectedId={selectedId}
-      focusRequest={focusRequest}
-      aliases={aliases}
-      emphasis={emphasis}
-      onSelect={select}
-      orientation="horizontal"
-      detail={entity => (entity.kind === 'transitive' ? undefined : (shownVersionOf(entity) ?? foldedFramework(entity)))}
-      kindLine={kindLine}
-      icon={kindIcon}
-      focus={focus}
-      describeStatus={node => {
-        // A card holding folded changes says how many, in place of a status of its own.
-        const count = view.held.get(node.id)
-        if (count !== undefined) return heldStatus(count, locale)
-        return diff ? bumpStatus(node) : versionStatus(node)
-      }}
-      holdsChanges={id => view.held.has(id)}
-      changedFields={packageFields}
-      labelLines={packageLabelLines}
-      prose={entity => entity.kind === 'transitive'}
-      compact={isCompactSummary}
-      anchor={anchor}
-      synthetic={id => id.startsWith('transitive')}
-      syntheticAction={syntheticAction}
-      source={model}
-    />
+    <KindNouns value={nouns}>
+      <GraphCanvas
+        {...props}
+        model={view.model}
+        schedule={view.schedule}
+        selectedId={selectedId}
+        focusRequest={focusRequest}
+        aliases={aliases}
+        emphasis={emphasis}
+        onSelect={select}
+        orientation="horizontal"
+        detail={entity => (entity.kind === 'transitive' ? undefined : (shownVersionOf(entity) ?? foldedFramework(entity)))}
+        kindLine={kindLine}
+        icon={kindIcon}
+        focus={focus}
+        describeStatus={node => {
+          // A card holding folded changes says how many, in place of a status of its own.
+          const count = view.held.get(node.id)
+          if (count !== undefined) return heldStatus(count, locale)
+          return diff ? bumpStatus(node) : versionStatus(node)
+        }}
+        holdsChanges={id => view.held.has(id)}
+        changedFields={packageFields}
+        labelLines={packageLabelLines}
+        prose={entity => entity.kind === 'transitive'}
+        compact={isCompactSummary}
+        anchor={anchor}
+        synthetic={id => id.startsWith('transitive')}
+        syntheticAction={syntheticAction}
+        source={model}
+      />
+    </KindNouns>
   )
 }
 

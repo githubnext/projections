@@ -16,12 +16,13 @@ import {
   stepEnds,
 } from '@githubnext/projections-renderer-kit'
 import {compareVersions, shownVersionOf, versionStatus} from '../node_modules/.cache/test/dependencies/versions.js'
-import {dependencyFacts} from '../node_modules/.cache/test/dependencies/facts.js'
 import {dependencyView} from '../node_modules/.cache/test/dependencies/model.js'
 import {dependencyContext} from '../node_modules/.cache/test/dependencies/scope.js'
 import {reachNote} from '../node_modules/.cache/test/dependencies/view.js'
 import {packageFields} from '../node_modules/.cache/test/dependencies/package-fields.js'
 import {displayKind, isCompactSummary} from '../node_modules/.cache/test/dependencies/kinds.js'
+import {dependencyFacts, dependencyNouns} from '../node_modules/.cache/test/dependencies/facts.js'
+import {drawnNouns} from '../node_modules/.cache/test/dependencies/drawn-nouns.js'
 import {foldLabel} from '@githubnext/projections-renderer-kit/policy'
 import {namedGroups} from '../node_modules/.cache/test/dependencies/groups.js'
 import {isNeighbourGroup} from '../../kit/dist/scope-neighbourhood.js'
@@ -1080,4 +1081,34 @@ test('an opened summary that counts a changed package stays a full modified card
     ],
   )
   assert.equal(view.model.relationships.find(row => row.id === 'transitive-edge:package:react-dom')?.status, 'modified')
+})
+
+test('the graph counts the kinds it draws in their own words, never in those of the kind the summary bar renames', () => {
+  const rows = entities => ({entities: entities.map(entity => ({id: entity.id, before: entity, after: entity}))})
+  const frameOf =
+    (model, definition = {}) =>
+    kind =>
+      definition[kind] ?? (typeof dependencyNouns(model)[kind] === 'object' ? dependencyNouns(model)[kind] : {singular: kind, plural: kind})
+  // workspace-dependencies: one member, a `package` the summary bar calls a workspace, and installed `external-package`s.
+  const npm = rows([
+    {id: 'workspace-root', kind: 'package', label: 'app', data: {workspaceMember: true}},
+    {id: 'package:vite', kind: 'external-package', label: 'vite'},
+  ])
+  assert.deepEqual(dependencyNouns(npm).package, {singular: 'workspace', plural: 'workspaces'})
+  const npmNouns = drawnNouns(npm, frameOf(npm))
+  assert.deepEqual(npmNouns('package'), {singular: 'package', plural: 'packages'})
+  assert.deepEqual(npmNouns('workspace'), {singular: 'workspace', plural: 'workspaces'})
+  // A definition's noun for the extracted kind is the drawn kind's.
+  const named = drawnNouns(npm, frameOf(npm, {'external-package': {singular: 'npm package', plural: 'npm packages'}}))
+  assert.deepEqual(named('package'), {singular: 'npm package', plural: 'npm packages'})
+  // cargo-dependencies: one `package` kind drawn as both, so each takes the graph's own words.
+  const cargo = rows([
+    {id: 'cargo:app', kind: 'package', label: 'app', data: {workspaceMember: true}},
+    {id: 'cargo:serde', kind: 'package', label: 'serde', data: {workspaceMember: false}},
+  ])
+  const cargoNouns = drawnNouns(cargo, frameOf(cargo, {package: {singular: 'crate', plural: 'crates'}}))
+  assert.deepEqual(cargoNouns('workspace'), {singular: 'workspace', plural: 'workspaces'})
+  assert.deepEqual(cargoNouns('package'), {singular: 'package', plural: 'packages'})
+  // A kind drawn as extracted keeps the frame's words.
+  assert.deepEqual(cargoNouns('project'), {singular: 'project', plural: 'project'})
 })

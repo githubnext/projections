@@ -178,12 +178,24 @@ test('a relationship into a block opening out of a fold stays on the block’s t
   const block = {key: 'block', x: 400, y: -850, width: 240, height: 200, opacity: 1, members: ['one', 'two']}
   const tray = {...card('tray', block.x, block.y), width: block.width, height: block.height}
   const blocked = {...all, edges: [edge(changed, tray)].map(link => ({...link, toId: 'one', key: 'into-block'})), blocks: [block]}
-  for (const mix of mixes.slice(1, -1)) {
-    const link = morphFrames(changes, blocked, mix, folds).edges.find(each => each.key === 'into-block')
-    if (!link) continue
-    assert.ok(Math.abs(link.points.at(-1).x - (block.x - block.width / 2)) < 1e-6, `on the tray's face at ${mix}`)
-    assert.ok(Math.abs(link.points.at(-1).y - block.y) < 1e-6, `at the tray's middle at ${mix}`)
+  let drawn = 0
+  // Opening the fold and closing it: on the tray's face, only while the tray is drawn and never more present than it.
+  for (const [from, to] of [
+    [changes, blocked],
+    [blocked, changes],
+  ]) {
+    for (const mix of mixes.slice(1, -1)) {
+      const morphed = morphFrames(from, to, mix, folds)
+      const link = morphed.edges.find(each => each.key === 'into-block')
+      if (!link) continue
+      drawn += 1
+      const shown = morphed.blocks.find(each => each.key === 'block')
+      assert.ok(shown && link.opacity <= shown.opacity + 1e-9, `drawn with its tray at ${mix}`)
+      assert.ok(Math.abs(link.points.at(-1).x - (block.x - block.width / 2)) < 1e-6, `on the tray's face at ${mix}`)
+      assert.ok(Math.abs(link.points.at(-1).y - block.y) < 1e-6, `at the tray's middle at ${mix}`)
+    }
   }
+  assert.ok(drawn > 20, `drawn at ${drawn} mixes`)
 })
 
 test('the cards folds stand for: neighbour groups’ members and what a drawn card presents', () => {

@@ -140,7 +140,7 @@ export function morphFrames(from: GraphFrame, to: GraphFrame, mix: number, folds
   const blocks = placed.filter(block => isShown(block.opacity))
   // A relationship of a block's card ends on the block's tray (see `edgeEnd`): its route is carried with the tray.
   const trays = (all: readonly TransitionBlock[]) => new Map(all.flatMap(block => block.members.map(id => [id, block] as const)))
-  const trayNow = new Map(placed.map(block => [block.key, block])),
+  const trayNow = new Map(blocks.map(block => [block.key, block])),
     trayBefore = trays(from.blocks),
     trayAfter = trays(to.blocks)
   // How present a card is now, of how present it is in the view a relationship's route was laid out in.
@@ -159,17 +159,20 @@ export function morphFrames(from: GraphFrame, to: GraphFrame, mix: number, folds
     if (!source || !target || !wasSource || !wasTarget) return undefined
     const present =
       persists(edge.fromId) && persists(edge.toId) ? rewired : Math.min(presence(source, wasSource), presence(target, wasTarget))
-    // An end on a tray where the route was laid is carried with the tray now, else with its card.
+    // An end on a tray where the route was laid is carried with the tray now, else with its card, and is as present as
+    // the tray is, of how present it was there: none once the tray is gone.
     const end = (id: string, card: Box, wasCard: Box) => {
       const tray = laidTrays.get(id)
-      return tray ? {was: tray, now: trayNow.get(tray.key) ?? tray} : {was: wasCard, now: card}
+      if (!tray) return {was: wasCard, now: card, shown: 1}
+      const now = trayNow.get(tray.key)
+      return {was: tray, now: now ?? tray, shown: now && tray.opacity > 0 ? Math.min(1, now.opacity / tray.opacity) : 0}
     }
     const start = end(edge.fromId, source, wasSource),
       finish = end(edge.toId, target, wasTarget)
     return {
       ...edge,
       points: followRoute(edge.points, {from: start.was, to: finish.was}, {from: start.now, to: finish.now}),
-      opacity: edge.opacity * present,
+      opacity: edge.opacity * present * Math.min(start.shown, finish.shown),
     }
   }
   const edgesBefore = new Map(from.edges.map(edge => [edge.key, edge]))

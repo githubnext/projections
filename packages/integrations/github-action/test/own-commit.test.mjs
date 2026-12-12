@@ -44,7 +44,8 @@ const rules = [
   {
     id: 'revision',
     what: 'names a revision other than the checked-out commit: a range, a relative or symbolic ref, or a flag for another side',
-    pattern: /[\w^~}]\.\.\.?[\w$^~{]|\}[\^~]|\b(?:FETCH_|ORIG_|MERGE_)?HEAD\b|--(?:from|to|base|head|parity)\b/u,
+    pattern:
+      /[\w^~}]\.\.\.?[\w$^~{]|\}[\^~]|['"\x60][\w./-]+[\^~]\d*['"\x60]|\b(?:FETCH_|ORIG_|MERGE_)?HEAD\b|--(?:from|to|base|head|parity)\b/u,
   },
   {id: 'merge-base', what: 'reads the merge base', pattern: /merge[-_ ]?base/iu},
   {
@@ -221,6 +222,9 @@ test('the guard catches what would extract, fetch or compare another commit, and
   assert.deepEqual(caught('a.mjs', `const args = ['compare', \`\${base}..\${revision}\`]`), ['compare', 'revision'])
   assert.deepEqual(caught('a.mjs', `['show', '--all', \`\${revision}^1\`]`), ['revision'])
   assert.deepEqual(caught('a.mjs', "['show', '--all', 'HEAD~1']"), ['revision'])
+  assert.deepEqual(caught('a.mjs', "spawnSync(cli, ['show', '--all', 'main~1'])"), ['revision'])
+  assert.deepEqual(caught('a.mjs', "spawnSync(cli, ['show', '--all', 'abc1234^1'])"), ['revision'])
+  assert.deepEqual(caught('a.mjs', 'spawnSync(cli, [\x60show\x60, \x60v1.2.0^\x60])'), ['revision'])
   assert.deepEqual(caught('a.mjs', "['show', '--all', subject.base]"), ['other-commit'])
   assert.deepEqual(caught('a.mjs', 'const before = event?.before'), ['other-commit'])
   assert.deepEqual(caught('action.yml', 'runs:\n    - run: gh run download "$RUN" -n projections'), ['other-runs'])

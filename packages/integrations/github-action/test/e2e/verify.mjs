@@ -9,7 +9,7 @@
 //   node packages/integrations/github-action/test/e2e/verify.mjs MANIFEST CHECKOUT SHA [SNAPSHOTS_DIRECTORY]
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {readFileSync, readdirSync} from 'node:fs'
+import {existsSync, readFileSync, readdirSync} from 'node:fs'
 import path from 'node:path'
 
 const [manifestPath, checkout, sha, snapshots] = process.argv.slice(2)
@@ -22,6 +22,13 @@ assert.equal(manifest.subject.revision, sha, 'the merge commit the job checked o
 const git = (...args) => execFileSync('git', args, {cwd: checkout, encoding: 'utf8'}).trim()
 assert.equal(git('rev-parse', '--is-shallow-repository'), 'true')
 assert.deepEqual(git('rev-list', '--all').split('\n'), [sha], 'no other commit was fetched')
+// Every commit object stored, reachable or not: a commit fetched by its ID into FETCH_HEAD alone is in none of the above.
+const stored = git('cat-file', '--batch-all-objects', '--batch-check=%(objecttype) %(objectname)')
+  .split('\n')
+  .filter(line => line.startsWith('commit '))
+  .map(line => line.slice('commit '.length))
+assert.deepEqual(stored, [sha], 'no other commit object is stored')
+assert.equal(existsSync(path.join(checkout, '.git', 'FETCH_HEAD')), false, 'nothing was fetched')
 assert.equal(git('for-each-ref'), '', 'no ref was made')
 assert.equal(git('remote'), '', 'no remote was added')
 // Every commit the manifest names is that commit, but for the event's base and head, which it records as metadata and

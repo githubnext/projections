@@ -1,0 +1,22 @@
+name: Release fragments
+description: A change to the release version leaves no changelog fragment in changelog.d/ (the release-fragments gate of tools check)
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6.5.0
+      with:
+        node-version-file: .node-version
+        cache: npm
+        cache-dependency-path: package-lock.json
+    - shell: bash
+      run: npm ci --ignore-scripts --no-audit --no-fund
+    # The base is the commit this one adds to: a merge group's parent, else the checkout's first parent (a pull
+    # request's base branch, or main's previous commit). The checkout fetches two commits, so a merge group's parent is
+    # fetched when it isn't among them.
+    - shell: bash
+      env:
+        QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
+      run: |
+        base=${QUEUE_BASE:-$(git rev-parse HEAD^1)}
+        git cat-file -e "$base^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$base"
+        npm run --silent check:release-fragments -- --since "$base"

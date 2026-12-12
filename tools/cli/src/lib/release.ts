@@ -99,10 +99,14 @@ export interface Release {
   workspaces: Workspace[]
 }
 
-export function readRelease(root: string): Release {
-  const cargo = readText(root, 'Cargo.toml') ?? ''
+/** The release version in a Cargo.toml's text: its `[workspace.package] version`. */
+export function cargoVersion(cargo: string): string | undefined {
   const workspaceVersion = tableVersion(cargo, 'workspace.package')
-  const version = typeof workspaceVersion === 'object' ? workspaceVersion.value : undefined
+  return typeof workspaceVersion === 'object' ? workspaceVersion.value : undefined
+}
+
+export function readRelease(root: string): Release {
+  const version = cargoVersion(readText(root, 'Cargo.toml') ?? '')
   const crates = cargoMembers(root).flatMap(path => {
     const file = `${path}/Cargo.toml`
     const text = readText(root, file) ?? ''

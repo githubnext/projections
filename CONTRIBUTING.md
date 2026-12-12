@@ -270,7 +270,7 @@ re-run the workflow so the plan sees it (**Run workflow** runs everything too).
 `ci-ok`, the single required check, passes when `changes` succeeds and every
 other job passes or is skipped by the plan. A merge group in the
 [merge queue](docs/maintainers/ci-plan.md#the-merge-queue) runs the `queue` jobs
-alone, a fast subset. `dollarlint` runs on every change, outside the plan.
+alone, a fast subset; `dollarlint` and `release-fragments` run on every change.
 
 ### Schemas for data files
 

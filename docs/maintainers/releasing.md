@@ -185,9 +185,21 @@ first release:
 ## Cutting a release
 
 1. Merge the version bump (above), which writes the
-   [release notes](#release-notes). The release is cut from that commit. If any
-   fragments merge after the bump, run `npm run tools -- version <version>`
-   again to add them to the same section and merge the update before tagging.
+   [release notes](#release-notes), through the merge queue. The release is cut
+   from that commit. Other pull requests keep merging meanwhile, with no freeze
+   on `main`: a change to the release version must leave no fragment in
+   `changelog.d/`, which the `release-fragments` gate checks
+   (`npm run check:release-fragments`, part of `tools check`). CI's
+   `release-fragments` job runs it on every pull request and merge group,
+   comparing the release version with the commit the change adds to, and
+   `ci-ok`, the required check, fails with it. So a fragment that merges after
+   the bump fails the release pull request, and bounces it out of the merge
+   queue if it's already queued, rather than shipping its change with its note
+   left for the next release. The failure names each fragment left behind: run
+   `npm run tools -- version <version>` again on the release branch to fold them
+   into the same section, then queue it again. A pull request queued behind the
+   release compares with the release's commit, so it passes and its fragment
+   waits for the next release.
 2. Create and push the tag. Tag rulesets restrict `v*.*.*` creation to
    maintainers and prevent moving or deleting tags afterward:
 

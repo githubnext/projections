@@ -127,6 +127,12 @@ pub fn shown_path(path: &std::path::Path) -> String {
     format!("…{tail}")
 }
 
+/// A file's name without its directories, for a document that leaves the machine (a saved comparison's notice): at
+/// most [`SHOWN_PATH`] characters, like [`shown_path`]. The path itself for one that has no name.
+pub fn file_name(path: &std::path::Path) -> String {
+    shown_path(path.file_name().map_or(path, std::path::Path::new))
+}
+
 /// A side of a comparison read from a file (`compare --before-extraction`):
 /// the file as given, and the commit it was extracted from when the extraction
 /// records one, such as "before.json (extracted from commit 1a2b3c4d5e6f)".
@@ -310,6 +316,8 @@ mod tests {
             "dirty.json (extracted from uncommitted changes on 1a2b3c4d5e6f)"
         );
         assert_eq!(saved_side("bare.json", &json!({})), "bare.json");
+        assert_eq!(file_name(std::path::Path::new("/runner/work/out/before.json")), "before.json");
+        assert_eq!(file_name(std::path::Path::new("before.json")), "before.json");
         let supplied = json!({"provenance": {"revision": {"kind": "working-tree", "commit": commit, "dirty": true},
             "limitations": ["Supplied as extractor output in raw.json; no extractor ran, so the revision names only the definition's."]}});
         assert_eq!(saved_side("raw.json", &supplied), "raw.json (extractor output)");

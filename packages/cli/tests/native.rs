@@ -1127,7 +1127,8 @@ fn v2_show_compare_definition_source_and_comparators() {
     );
 
     // Saved from the working tree, clean and then with an uncommitted change: each named by its file and the commit
-    // the working tree was on, in the text and the JSON notice.
+    // the working tree was on, in the text as given and in the JSON document by its name alone, since a saved document
+    // holds no path of the machine that made it.
     let saved = tempfile::tempdir().unwrap();
     let (clean, dirty) = (saved.path().join("clean.json"), saved.path().join("dirty.json"));
     let head = commit(repo);
@@ -1172,10 +1173,15 @@ fn v2_show_compare_definition_source_and_comparators() {
     assert_eq!(
         serde_json::from_str::<Value>(&json).unwrap()["notices"][0],
         json!(format!(
-            "Compared saved extractions: before is {}.",
-            sides.replacen(" with ", ", after is ", 1)
+            "Compared saved extractions: before is clean.json (extracted from the working tree at {}), after is dirty.json (extracted from uncommitted changes on {}).",
+            &head[..12],
+            &head[..12]
         ))
     );
+    // Neither the files' directory nor the repository is anywhere in the document.
+    let directory = saved.path().to_str().unwrap();
+    assert!(!json.contains(directory), "{json}");
+    assert!(!json.contains(repo.to_str().unwrap()), "{json}");
 }
 
 fn renderer(repo: &Path, html: &str) {

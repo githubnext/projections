@@ -5,12 +5,13 @@
 export function customComparator(comparator: unknown): {file: string; options?: unknown; sources?: string[]} | undefined {
   if (typeof comparator === 'string') return {file: comparator}
   if (typeof comparator === 'object' && comparator !== null && 'file' in comparator && typeof comparator.file === 'string') {
-    const sources = 'sources' in comparator ? comparator.sources : undefined
+    // A copy, so a hole in a sparse array is an `undefined` that the check sees (`every` skips holes).
+    const sources = 'sources' in comparator && Array.isArray(comparator.sources) ? Array.from(comparator.sources) : undefined
     return {
       file: comparator.file,
       ...('options' in comparator ? {options: comparator.options} : {}),
       // A definition's schema makes `sources` paths; anything else names none.
-      ...(Array.isArray(sources) && sources.every(source => typeof source === 'string') ? {sources} : {}),
+      ...(sources?.every(source => typeof source === 'string') ? {sources} : {}),
     }
   }
   return undefined

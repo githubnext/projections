@@ -57,5 +57,7 @@ test('a custom comparator is its file, options and sources; sources that are not
     sources: ['src/a.ts'],
   })
   assert.deepEqual(customComparator({file: 'c.yaml', sources: [1]}), {file: 'c.yaml'})
+  // eslint-disable-next-line no-sparse-arrays -- a hole is what this checks
+  assert.deepEqual(customComparator({file: 'c.yaml', sources: ['src/a.ts', , 'src/b.ts']}), {file: 'c.yaml'})
   assert.equal(customComparator({options: {}}), undefined)
 })

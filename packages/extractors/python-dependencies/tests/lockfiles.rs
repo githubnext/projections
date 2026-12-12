@@ -767,15 +767,57 @@ fn poetry_s_python_constraint_is_the_project_s_requires_python_unless_pep_621_na
 }
 
 #[test]
-fn a_malformed_build_system_is_an_error() {
-    let root = scratch(
-        "malformed-build-system",
-        &[(
-            "pyproject.toml",
+fn a_malformed_python_constraint_or_build_system_is_an_error() {
+    for (name, manifest, message) in [
+        (
+            "build-requires-not-an-array",
             "[project]\nname = \"app\"\n[build-system]\nrequires = \"hatchling\"\n",
-        )],
+            "build-system.requires must be an array",
+        ),
+        (
+            "build-requires-missing",
+            "[project]\nname = \"app\"\n[build-system]\nbuild-backend = \"hatchling.build\"\n",
+            "build-system.requires is required",
+        ),
+        (
+            "build-system-a-string",
+            "build-system = \"hatchling\"\n[project]\nname = \"app\"\n",
+            "build-system must be a table",
+        ),
+        (
+            "build-system-an-array",
+            "build-system = []\n[project]\nname = \"app\"\n",
+            "build-system must be a table",
+        ),
+        (
+            "build-backend-not-a-string",
+            "[project]\nname = \"app\"\n[build-system]\nrequires = []\nbuild-backend = 1\n",
+            "build-system.build-backend must be a string",
+        ),
+        (
+            "requires-python-not-a-string",
+            "[project]\nname = \"app\"\nrequires-python = 3.11\n",
+            "project.requires-python must be a string",
+        ),
+        (
+            "poetry-python-a-number",
+            "[tool.poetry]\nname = \"app\"\n[tool.poetry.dependencies]\npython = 311\n",
+            "tool.poetry.dependencies.python must be a version constraint",
+        ),
+    ] {
+        let root = scratch(name, &[("pyproject.toml", manifest)]);
+        let error = format!("{:#}", extract(&root, json!({})).unwrap_err());
+        assert!(error.contains(message), "{name}: {error}");
+        let _ = fs::remove_dir_all(&root);
+    }
+    // An empty `requires` is a build system that needs nothing installed, not a missing one.
+    let root = scratch(
+        "build-requires-empty",
+        &[("pyproject.toml", "[project]\nname = \"app\"\n[build-system]\nrequires = []\n")],
     );
-    let error = format!("{:#}", extract(&root, json!({})).unwrap_err());
-    assert!(error.contains("build-system.requires must be an array"), "{error}");
+    assert_eq!(
+        entity(&extract(&root, json!({})).unwrap(), "project:app")["data"]["buildRequires"],
+        json!([])
+    );
     let _ = fs::remove_dir_all(&root);
 }

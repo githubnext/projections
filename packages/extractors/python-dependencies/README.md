@@ -75,8 +75,10 @@ Each project also records what it needs to run and build, from its own
 since their order means nothing). They are fields of the project rather than
 relationships: nothing locks build requirements, and they aren't installed with
 the project, so they aren't packages in the graph. A field the manifest doesn't
-set is absent. Raising `requires-python` from `>=3.11` to `>=3.11.5`, switching
-the build backend or adding a build requirement therefore modifies the project.
+set is absent; a `[build-system]` table without `requires` (which PEP 518 makes
+mandatory), or any of these of the wrong type, is an error. Raising
+`requires-python` from `>=3.11` to `>=3.11.5`, switching the build backend or
+adding a build requirement therefore modifies the project.
 
 uv locks each member's requirements itself, so a member's declarations come from
 `uv.lock` (its `dependencies`, `optional-dependencies` and `dev-dependencies`,

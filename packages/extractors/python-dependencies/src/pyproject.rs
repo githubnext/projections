@@ -38,32 +38,44 @@ impl Manifest {
                 .with_context(|| format!("{}: project.requires-python must be a string", self.path))?;
             return Ok(Some(text.to_owned()));
         }
-        Ok(self.document["tool"]["poetry"]["dependencies"]
-            .get("python")
-            .and_then(|value| poetry_dependency("python", value).0.specifier))
+        let Some(value) = self.document["tool"]["poetry"]["dependencies"].get("python") else {
+            return Ok(None);
+        };
+        let constraint = poetry_dependency("python", value).0.specifier;
+        constraint
+            .map(Some)
+            .with_context(|| format!("{}: tool.poetry.dependencies.python must be a version constraint", self.path))
     }
 
-    /// The PEP 517 build backend, `[build-system] build-backend`.
-    pub fn build_backend(&self) -> Result<Option<String>> {
-        match self.document["build-system"].get("build-backend") {
-            Some(value) => Ok(Some(
-                value
-                    .as_str()
-                    .with_context(|| format!("{}: build-system.build-backend must be a string", self.path))?
-                    .to_owned(),
-            )),
+    /// The `[build-system]` table (PEP 518), when the manifest has one.
+    fn build_system(&self) -> Result<Option<&serde_json::Map<String, Value>>> {
+        match self.document.get("build-system") {
+            Some(value) => Ok(Some(self.table(value, "build-system")?)),
             None => Ok(None),
         }
     }
 
-    /// What building the project needs installed, `[build-system] requires` (PEP 518): each requirement as written,
-    /// sorted, since their order means nothing; `None` without the key.
+    /// The PEP 517 build backend, `[build-system] build-backend`.
+    pub fn build_backend(&self) -> Result<Option<String>> {
+        let Some(value) = self.build_system()?.and_then(|table| table.get("build-backend")) else {
+            return Ok(None);
+        };
+        let text = value
+            .as_str()
+            .with_context(|| format!("{}: build-system.build-backend must be a string", self.path))?;
+        Ok(Some(text.to_owned()))
+    }
+
+    /// What building the project needs installed, `[build-system] requires` (PEP 518), which the table must have: each
+    /// requirement as written, sorted, since their order means nothing; `None` without a `[build-system]` table.
     pub fn build_requires(&self) -> Result<Option<Vec<String>>> {
-        let Some(value) = self.document["build-system"].get("requires") else {
+        let Some(table) = self.build_system()? else {
             return Ok(None);
         };
         let label = "build-system.requires";
-        let mut requires = value
+        let mut requires = table
+            .get("requires")
+            .with_context(|| format!("{}: {label} is required in a build-system table", self.path))?
             .as_array()
             .with_context(|| format!("{}: {label} must be an array", self.path))?
             .iter()

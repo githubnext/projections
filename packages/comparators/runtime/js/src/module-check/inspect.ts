@@ -42,7 +42,7 @@ function checkExports({types, importedFunctions, importedMemories, functions, me
   const memory = exports.get(MEMORY_EXPORT) ?? fail('missing-export', `comparator module does not export \`${MEMORY_EXPORT}\``)
   const limitsOfMemory = memory.kind === 'memory' ? memories[memory.index - importedMemories] : undefined
   if (!limitsOfMemory || limitsOfMemory.flags & limitsMemory64) {
-    fail('invalid-export', `comparator export \`${MEMORY_EXPORT}\` must be a 32-bit linear memory, but is ${describe(memory)}`)
+    return fail('invalid-export', `comparator export \`${MEMORY_EXPORT}\` must be a 32-bit linear memory, but is ${describe(memory)}`)
   }
   for (const [name, params, results] of [
     [ALLOC_EXPORT, ['i32'], ['i32']],
@@ -57,6 +57,6 @@ function checkExports({types, importedFunctions, importedMemories, functions, me
       )
     }
   }
-  const {minimum, maximum} = limitsOfMemory!
+  const {minimum, maximum} = limitsOfMemory
   return maximum === undefined ? {minimumPages: minimum} : {minimumPages: minimum, maximumPages: maximum}
 }

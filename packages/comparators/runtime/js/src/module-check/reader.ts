@@ -30,8 +30,8 @@ export class Reader {
     this.end = end
   }
   byte(): number {
-    if (this.offset >= this.end) errors.invalidModule('unexpected end of section')
-    return this.bytes[this.offset++]!
+    const byte = this.offset < this.end ? this.bytes[this.offset++] : undefined
+    return byte ?? errors.invalidModule('unexpected end of section')
   }
   unsigned(): number {
     let result = 0

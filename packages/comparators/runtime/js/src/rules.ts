@@ -6,7 +6,7 @@
  * comparator file is checked once per content.
  * Portable: no Node or DOM-only APIs.
  */
-import {ComparatorRuntimeError, PAGE_BYTES, RULES_INSPECT_EXPORT, abortable, cancelled, errors, limits} from './abi.js'
+import {abortable, cancelled, ComparatorRuntimeError, errors, isObject, limits, ownBytes, PAGE_BYTES, RULES_INSPECT_EXPORT} from './abi.js'
 import {encodeInput} from './input.js'
 import {inspectModule} from './module-check/inspect.js'
 import type {ExecuteRequest} from './execute.js'
@@ -59,7 +59,7 @@ export class RulesError extends ComparatorRuntimeError {
 const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map(byte => byte.toString(hexRadix).padStart(2, '0')).join('')
 
 async function sha256(bytes: Uint8Array): Promise<string> {
-  return `sha256:${hex(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>))}`
+  return `sha256:${hex(await crypto.subtle.digest('SHA-256', ownBytes(bytes)))}`
 }
 
 /** A rules comparator's identity, as `projections-comparator-runtime`'s `rules_digest`. */
@@ -85,7 +85,7 @@ export function loadRulesInterpreter(key: string, load: () => Promise<Uint8Array
       }
       let module: WebAssembly.Module
       try {
-        module = await WebAssembly.compile(bytes as Uint8Array<ArrayBuffer>)
+        module = await WebAssembly.compile(ownBytes(bytes))
       } catch (error) {
         return errors.invalidModule(error instanceof Error ? error.message : String(error))
       }
@@ -163,10 +163,13 @@ export function compareRequest(
   maxOutputBytes: number,
 ): ExecuteRequest {
   rulesText(rules)
-  const envelope = input as {options?: unknown} | null
-  const options = envelope && typeof envelope === 'object' ? (envelope.options ?? {}) : {}
+  // The comparison input's own options go under the rules, as the interpreter reads them; anything but an object is
+  // passed on for `encodeInput` to reject.
+  const options = typeof input === 'object' && input !== null && 'options' in input ? input.options : undefined
   const wrapped =
-    envelope && typeof envelope === 'object' ? {...envelope, options: {rules: new TextDecoder().decode(rules), options}} : envelope
+    typeof input === 'object' && input !== null
+      ? {...input, options: {rules: new TextDecoder().decode(rules), options: options ?? {}}}
+      : input
   const encoded = encodeInput(wrapped, Math.max(maxInputBytes, maxScaledInputBytes))
   const memory = memoryPagesForInput(encoded.length, maxMemoryPages)
   if (encoded.length > maxInputBytes) {
@@ -182,15 +185,15 @@ export function compareRequest(
 
 /** Reads the interpreter's check: the checked rules' digest, or a `RulesError`. */
 export async function checkedRules(interpreter: RulesInterpreter, report: unknown): Promise<CheckedRules> {
-  const value = report as {canonical?: unknown; diagnostics?: unknown; warnings?: unknown} | null | undefined
-  if (typeof value?.canonical === 'string') {
+  const value = isObject(report) ? report : {}
+  if (typeof value.canonical === 'string') {
     return {
       canonical: value.canonical,
       digest: await rulesComparatorDigest(interpreter.digest, value.canonical),
       warnings: Array.isArray(value.warnings) ? value.warnings.map(diagnostic) : [],
     }
   }
-  if (Array.isArray(value?.diagnostics)) {
+  if (Array.isArray(value.diagnostics)) {
     throw new RulesError(value.diagnostics.map(diagnostic))
   }
   return errors.invalidOutput('the rules check returned neither canonical rules nor diagnostics')
@@ -198,8 +201,8 @@ export async function checkedRules(interpreter: RulesInterpreter, report: unknow
 
 /** One diagnostic from the interpreter's report. */
 export function diagnostic(value: unknown): RulesDiagnostic {
-  const item = value as {code?: unknown; path?: unknown; message?: unknown} | null
-  return {code: text(item?.code, 'invalid-rules'), path: text(item?.path, ''), message: text(item?.message, '')}
+  const item = isObject(value) ? value : {}
+  return {code: text(item.code, 'invalid-rules'), path: text(item.path, ''), message: text(item.message, '')}
 }
 
 function text(value: unknown, missing: string) {
@@ -241,7 +244,11 @@ export function cachedChecks(
   const remember = (key: string, checked: Promise<CheckedRules>) => {
     cache.delete(key)
     cache.set(key, checked)
-    while (cache.size > capacity) cache.delete(cache.keys().next().value!)
+    // Least recently used first: a Map iterates in insertion order, and `remember` reinserts what it touches.
+    for (const oldest of cache.keys()) {
+      if (cache.size <= capacity) break
+      cache.delete(oldest)
+    }
   }
   return async (rules, options) => {
     const signal = options?.signal

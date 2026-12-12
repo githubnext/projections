@@ -14,7 +14,7 @@ import {
   loadRulesInterpreter,
   type RulesRuntime,
 } from './rules.js'
-import {ComparatorRuntimeError, abortable, cancelled, limits} from './abi.js'
+import {ComparatorRuntimeError, abortable, cancelled, isObject, limits, type ComparatorErrorCode} from './abi.js'
 import {runnerEnvelopeBytes} from './constants.js'
 
 const noop = () => undefined
@@ -89,12 +89,8 @@ export function createNativeRulesRuntime(options: NativeRulesRuntimeOptions = {}
   const call = (request: unknown, signal?: AbortSignal) => runNative(executable, interpreter, request, deadlineMs, signal)
   return {
     check: cachedChecks(async (rules, checkOptions) => {
-      const result = (await call({operation: 'check', rules: rulesSource(rules)}, checkOptions?.signal)) as {
-        digest?: unknown
-        canonical?: unknown
-        warnings?: unknown
-      } | null
-      if (typeof result?.digest !== 'string' || typeof result.canonical !== 'string') {
+      const result = await call({operation: 'check', rules: rulesSource(rules)}, checkOptions?.signal)
+      if (!isObject(result) || typeof result.digest !== 'string' || typeof result.canonical !== 'string') {
         throw new ComparatorRuntimeError('invalid-output', 'the rules runner returned an invalid check')
       }
       return {
@@ -134,7 +130,8 @@ function packagedRunner(): string {
   return fileURLToPath(new URL(`./native/projections-rules${process.platform === 'win32' ? '.exe' : ''}`, import.meta.url))
 }
 
-const codes = new Set<string>([
+/** The codes the native rules runner reports; any other is a runner failure (`worker`). */
+const runnerCodes: readonly ComparatorErrorCode[] = [
   'invalid-module',
   'forbidden-import',
   'missing-export',
@@ -150,7 +147,7 @@ const codes = new Set<string>([
   'output-too-large',
   'invalid-output',
   'comparator-error',
-])
+]
 
 function runNative(executable: string, interpreter: string, request: unknown, deadlineMs: number, signal?: AbortSignal): Promise<unknown> {
   return new Promise((resolve, reject) => {
@@ -162,7 +159,9 @@ function runNative(executable: string, interpreter: string, request: unknown, de
     const chunks: Buffer[] = []
     let size = 0
     let settled = false
-    const abort = () => finish(cancelled(signal!))
+    const abort = () => {
+      if (signal) finish(cancelled(signal))
+    }
     const timer = setTimeout(
       () => finish(new ComparatorRuntimeError('deadline', `the rules runner exceeded its ${deadlineMs} ms deadline`)),
       deadlineMs,
@@ -188,18 +187,19 @@ function runNative(executable: string, interpreter: string, request: unknown, de
     child.stderr.resume()
     child.on('close', () => {
       if (settled) return
-      let response: {ok?: unknown; result?: unknown; error?: {code?: unknown; message?: unknown}}
+      let response: unknown
       try {
-        response = JSON.parse(Buffer.concat(chunks).toString('utf8')) as typeof response
+        response = JSON.parse(Buffer.concat(chunks).toString('utf8'))
       } catch {
         finish(new ComparatorRuntimeError('worker', 'the rules runner exited without a response'))
         return
       }
-      if (response.ok === true) finish(undefined, response.result)
+      if (isObject(response) && response.ok === true) finish(undefined, response.result)
       else {
-        const code = typeof response.error?.code === 'string' && codes.has(response.error.code) ? response.error.code : 'worker'
-        const message = typeof response.error?.message === 'string' ? response.error.message : 'the rules runner failed'
-        finish(new ComparatorRuntimeError(code as ComparatorRuntimeError['code'], message))
+        const error = isObject(response) && isObject(response.error) ? response.error : {}
+        const code = runnerCodes.find(known => known === error.code) ?? 'worker'
+        const message = typeof error.message === 'string' ? error.message : 'the rules runner failed'
+        finish(new ComparatorRuntimeError(code, message))
       }
     })
     child.stdin.on('error', noop)

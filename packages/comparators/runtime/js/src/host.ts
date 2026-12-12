@@ -1,7 +1,7 @@
-import {ComparatorRuntimeError, PAGE_BYTES, cancelled, errors, limits} from './abi.js'
+import {cancelled, ComparatorRuntimeError, errors, isErrorCode, isObject, limits, ownBytes, PAGE_BYTES} from './abi.js'
 import {encodeInput} from './input.js'
 import {inspectModule} from './module-check/inspect.js'
-import type {ExecuteRequest, ExecuteResult} from './execute.js'
+import type {ExecuteRequest} from './execute.js'
 import {maxInputBytesOption, maxOutputBytesOption} from './constants.js'
 
 /**
@@ -54,7 +54,7 @@ export async function prepare(moduleBytes: Uint8Array, input: unknown, bounds: S
   if (!(moduleBytes instanceof Uint8Array)) throw new TypeError('moduleBytes must be a Uint8Array')
   let module: WebAssembly.Module
   try {
-    module = await WebAssembly.compile(moduleBytes as Uint8Array<ArrayBuffer>)
+    module = await WebAssembly.compile(ownBytes(moduleBytes))
   } catch (error) {
     return errors.invalidModule(error instanceof Error ? error.message : String(error))
   }
@@ -98,7 +98,9 @@ export function runInWorker(
     }
     let settled = false
     let worker: WorkerHandle | undefined
-    const abort = () => finish(cancelled(signal!))
+    const abort = () => {
+      if (signal) finish(cancelled(signal))
+    }
     const timer = setTimeout(
       () => finish(new ComparatorRuntimeError('deadline', `comparator exceeded its ${deadlineMs} ms deadline`)),
       deadlineMs,
@@ -116,10 +118,9 @@ export function runInWorker(
     try {
       worker = spawn({
         message(data) {
-          const result = data as ExecuteResult | null
-          if (result?.ok === true) finish(undefined, result.value)
-          else if (result?.ok === false && typeof result.code === 'string' && typeof result.message === 'string') {
-            finish(new ComparatorRuntimeError(result.code, result.message))
+          if (isObject(data) && data.ok === true) finish(undefined, data.value)
+          else if (isObject(data) && data.ok === false && isErrorCode(data.code) && typeof data.message === 'string') {
+            finish(new ComparatorRuntimeError(data.code, data.message))
           } else {
             finish(new ComparatorRuntimeError('worker', 'comparator worker returned an invalid message'))
           }

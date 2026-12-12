@@ -272,3 +272,17 @@ test('a cancelled check fails only its own caller: others keep their check, and 
   // An already-aborted caller gets no result, cached or not.
   await rejects(check(rules, {signal: AbortSignal.abort()}), 'cancelled')
 })
+
+test("a worker's reply is checked: a code it can't fail with, or no message, is a worker failure", async () => {
+  const {runInWorker} = await import('../dist/host.js')
+  const replying = data => events => ({post: () => events.message(data), terminate: () => undefined})
+  const request = {module: undefined, input: new Uint8Array(), maxMemoryPages: 1, maxOutputBytes: 1}
+  await assert.rejects(runInWorker(replying({ok: false, code: 'trap', message: 'unreachable'}), request, 1000), {code: 'trap'})
+  for (const reply of [{ok: false, code: 'nope', message: 'x'}, {ok: false, code: 'trap'}, null, 'ok']) {
+    await assert.rejects(runInWorker(replying(reply), request, 1000), {
+      code: 'worker',
+      message: 'comparator worker returned an invalid message',
+    })
+  }
+  assert.deepEqual(await runInWorker(replying({ok: true, value: {changes: []}}), request, 1000), {changes: []})
+})

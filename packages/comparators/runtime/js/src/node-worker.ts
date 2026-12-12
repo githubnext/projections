@@ -12,7 +12,11 @@ export function run(request: ExecuteRequest, deadlineMs: number, signal?: AbortS
       worker.on('error', error => events.error(error.message))
       worker.on('exit', code => events.error(`worker exited with code ${code}`))
       return {
-        post: message => worker.postMessage(message, [message.input.buffer as ArrayBuffer]),
+        post: message => {
+          // The input is transferred, not copied; a view of shared memory can't be, so it is copied.
+          const {buffer} = message.input
+          worker.postMessage(message, buffer instanceof ArrayBuffer ? [buffer] : [])
+        },
         terminate: () => void worker.terminate(),
       }
     },

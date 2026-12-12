@@ -433,14 +433,6 @@ The Linguist release the language table was generated from, for example `v9.7.0`
 
 ## Presentation (`@githubnext/projections-sdk/renderer`)
 
-### `adjectivalKind`
-
-```ts
-adjectivalKind(words: Array<string>): boolean
-```
-
-Whether a kind's words read as an adjective (`hidden`, `deprecated`, `not patchable`), which English counts without a plural.
-
 ### `BasisValue`
 
 ```ts
@@ -843,19 +835,6 @@ hasTestCounts(entities: Iterable<Entity | undefined>): boolean
 
 Whether any of these entities carries test counts, so a test/non-test split is meaningful.
 
-### `humanizeKind`
-
-```ts
-humanizeKind(kind: string): SummaryNoun
-```
-
-The host's word for an extraction kind, when the renderer gives none: its words (`target-framework` → `target
-framework`), with a simple English plural (`workspace` → `workspaces`, `policy` → `policies`). A kind already in the
-plural keeps it and is made singular (`dependencies` → `dependency`, `imports` → `import`); a kind ending in a
-preposition reads the same in both (`applies to`), and so does an adjective (`24 hidden`, `5 not patchable`, `3
-deprecated`; see `adjectivalKind`); `depends-on` is a dependency. Common prefixes stay hyphenated (`pre-release` →
-`pre-releases`).
-
 ### `identifier`
 
 ```ts
@@ -950,6 +929,15 @@ Marks a card's kind label (the small line above its name: `Service`, `aws_db_ins
 (`…dency`) or cut while its note still shows: the kind is the more important label, so a note gives way first and a
 kind is cut at its end.
 
+### `kindCountText`
+
+```ts
+kindCountText(count: number, kind: string, noun: SummaryNoun | undefined, locale?: string): string
+```
+
+`count` items of `kind`, as every count of Projections says it: in the kind's declared words (`noun`), `3 packages`;
+else the kind exactly as written with the count after it, `service (3)`. Nothing derives a plural from a kind's name.
+
 ### `kindNoteAttribute`
 
 ```ts
@@ -957,14 +945,6 @@ kindNoteAttribute: "data-projections-kind-note"
 ```
 
 Marks the note after a card's kind label (`Inferred`, `Replace`), in the kind's parent element (see `kindAttribute`).
-
-### `kindWords`
-
-```ts
-kindWords(kind: string): Array<string>
-```
-
-A kind's words: camel case, kebab case and snake case split, capitalized words lowercased (`devDependencies` → `dev dependencies`).
 
 ### `matchesFilter`
 
@@ -1009,14 +989,6 @@ phaseProgress(local: number, phase: readonly [number, number]): number
 ```
 
 Progress through one phase of a step (see `stepPhases`), eased.
-
-### `pluralWord`
-
-```ts
-pluralWord(word: string): string
-```
-
-A word's English plural, by the simple rules: `class` → `classes`, `policy` → `policies`, `key` → `keys`.
 
 ### `presence`
 
@@ -1650,10 +1622,11 @@ relationship kinds, each by count (largest first), then name. A kind only `befor
 ### `summaryCountText`
 
 ```ts
-summaryCountText(count: number, noun: SummaryNoun, locale?: string): string
+summaryCountText(count: number, noun: SummaryNoun | undefined, locale?: string, kind?: string): string
 ```
 
-A figure's total in words, in the locale's digits: `1 workspace`, `12 workspaces`.
+A figure's total in words, in the locale's digits: `1 workspace`, `12 workspaces`; a count figure without a noun,
+its `kind` as written, `service (3)` (`kindCountText`).
 
 ### `SummaryDelta`
 
@@ -1694,7 +1667,7 @@ summaryItems(subject: SummarySubject, nouns?: SummaryNouns): Array<SummaryItem>
 ```
 
 A subject's summary, as a renderer posts it: a count figure (`type: 'count'`) per kind and collection (`summaryCounts`), worded with `nouns` where it gives
-a noun and the host's words (`humanizeKind`) otherwise, leaving out the kinds it maps to `false` and counting by key
+a noun and without one otherwise (the host writes the kind as written, `kindCountText`), leaving out the kinds it maps to `false` and counting by key
 the kinds it maps to a `SummaryKindCount` as a fact in the kind's place (`keyedFact`). It leaves out the kinds
 whose noun says `summary: false` too. In count order, at most `rendererLimits.summaryItems` figures.
 
@@ -1705,13 +1678,13 @@ interface SummaryKindCount
 ```
 
 A kind counted by a key rather than item by item (see `SummaryNouns`): items that share a key count once, so a
-tool's several schemas, say, are one tool. Its words are `noun`, or the host's. The host counts kinds itself, so a
+tool's several schemas, say, are one tool. Its words are `noun`. The host counts kinds itself, so a
 kind counted by key is sent as a fact (`keyedFact`) in the kind's place, filtering to the items it counts.
 
 | Member | Signature | Description |
 |---|---|---|
 | `distinct` | `distinct: (item: Entity \| Relationship) => string \| undefined` | The key an item of the kind counts by; `undefined` leaves the item out of the count. |
-| `noun` | `noun?: SummaryNoun` | The kind's words; the host's words (`humanizeKind`) when absent. |
+| `noun` | `noun: SummaryNoun` | The kind's words. |
 
 ### `SummaryNouns`
 
@@ -1728,7 +1701,7 @@ Either way, the summary shows kinds in count order (`summaryCounts`), whatever o
 ### `summarySentence`
 
 ```ts
-summarySentence(items: Array<{ added?: number | undefined; count: number; modified?: number | undefined; noun: SummaryNoun; removed?: number | undefined }>, locale?: string): string
+summarySentence(items: Array<{ added?: number | undefined; count: number; kind?: string | undefined; modified?: number | undefined; noun?: SummaryNoun | undefined; removed?: number | undefined }>, locale?: string): string
 ```
 
 The summary as one sentence, the same words the summary bar shows: `12 workspaces · 18 dependencies` for one
@@ -2727,9 +2700,9 @@ Validates a summary's figures strictly (the `items` of a `summary` message): at 
 A count item (`type` `count` or absent) names a non-empty `kind` once per collection (`collection`, optional); a
 fact item (`type` `fact`) has a distinct non-empty `id`, an optional `icon` name, an optional `tone`, at most
 `rendererLimits.summaryFactIds` non-empty `ids`, optional `added`, `removed` and `modified` counts and an optional
-`description` (non-empty, at most `rendererLimits.summaryDescription` characters). Both have a `noun` of exactly
-`singular` and `plural` (non-empty, at most `rendererLimits.summaryNoun` characters) and non-negative integer
-counts. An item of an unknown `type` is dropped and the rest kept, so later types stay additive; anything else
+`description` (non-empty, at most `rendererLimits.summaryDescription` characters). A fact has a `noun` of exactly
+`singular` and `plural` (non-empty, at most `rendererLimits.summaryNoun` characters), and a count item may (without
+one, hosts write its kind as written); both have non-negative integer counts. An item of an unknown `type` is dropped and the rest kept, so later types stay additive; anything else
 invalid refuses the whole summary.
 
 ### `ProgressPayload`
@@ -3147,7 +3120,7 @@ interface SummaryCountItem
 ```
 
 A count figure of the summary bar the host draws along every projection view: how many items of an extraction
-`kind` (entity or relationship) there are, in the renderer's own word for them. `count` is the total in the
+`kind` (entity or relationship) there are, in the renderer's own word for them, or with none, the kind as written. `count` is the total in the
 extraction, or in `after` for a comparison; `added`, `removed` and `modified` count the comparison's changes of that
 status whose item has the kind (an added or modified change by its `after` item, a removed one by its `before` item),
 and are omitted for one extraction. The previous total ("was N") is `count − added + removed`, so it is never sent.
@@ -3162,7 +3135,7 @@ order, are the renderer's. `type` is optional and defaults to `count`.
 | `count` | `count: number` | Items of the kind in the extraction, or in `after` for a comparison; a non-negative integer. |
 | `kind` | `kind: string` | The extraction kind counted, 1 to `rendererLimits.summaryKind` characters; each kind once per collection. |
 | `modified` | `modified?: number` | In a comparison, modified items of the kind (by their `after` item). |
-| `noun` | `noun: SummaryNoun` | The renderer's word for items of the kind. |
+| `noun` | `noun?: SummaryNoun` | The renderer's word for items of the kind; absent when nothing declares one, and hosts write the kind as written with its count, `service (3)` (`kindCountText`). |
 | `removed` | `removed?: number` | In a comparison, removed items of the kind (by their `before` item). |
 | `type` | `type?: "count"` | Marks a count figure; the default when absent. |
 

@@ -152,13 +152,14 @@ export function useGraphZoom(
       contentStart(shown.current.length ? shown.current : all, content, drawnPadding, 12, align, flush ? drawnPadding.x : 0)(view)
   }, [framing, content, orientation, drawnPadding, flush])
   const sized = useFrameSizing() === 'content'
-  // The bands the host's overlays take at the view's ends, which a focus is fitted and centred clear of.
+  // The bands the host's overlays take at the view's ends, and the footer strip at its foot, which a focus is fitted and
+  // centred clear of.
   const covered = Boolean(useStageCover()?.length)
   const insetTop = useStageInsetTop()
   const insetBottom = useStageInsetBottom()
   const bands = useMemo(
-    () => ({top: covered ? (insetTop ?? 0) : 0, bottom: covered ? (insetBottom ?? 0) : 0}),
-    [covered, insetTop, insetBottom],
+    () => ({top: covered ? (insetTop ?? 0) : 0, bottom: Math.max(covered ? (insetBottom ?? 0) : 0, strip)}),
+    [covered, insetTop, insetBottom, strip],
   )
   const opening = useMemo(
     () =>
@@ -209,7 +210,7 @@ function focusOpening({
   padding: GraphPadding
   /** The padding as drawn (`useScrolledPadding`), which the opening is placed in. */
   drawn: GraphPadding
-  /** The bands the host's overlays take at the view's top and bottom, CSS px (0 without a cover). */
+  /** The bands the host's overlays take at the view's top and bottom, CSS px (0 without a cover), the bottom at least the footer strip's. */
   bands: {top: number; bottom: number}
 }): {zoom: number; start: ScrollStart; centred: boolean} | undefined {
   if (!fit) return undefined

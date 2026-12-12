@@ -131,7 +131,8 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
           tabIndex={0}
           ref={scroller}
           data-zoom={zoom}
-          style={{'--pk-fit-top': `${top}px`, '--pk-fit-bottom': `${bottom}px`} as CSSProperties}
+          // What reveals a card (the SDK's `revealAlong`) keeps it clear of the strip floating over the stage's foot.
+          style={{'--pk-fit-top': `${top}px`, '--pk-fit-bottom': `${bottom}px`, scrollPaddingBottom: `${strip}px`} as CSSProperties}
         >
           {!nodes.length ? (
             <div className="empty-state" role="status">

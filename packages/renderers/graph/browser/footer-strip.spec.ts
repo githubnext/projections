@@ -84,11 +84,14 @@ const subjects = [
     name: 'dependencies',
     card: 'workspace:@shop/api',
     request: (): OpenRequest => ({renderer: 'dependencies', extraction: fixture('npm-workspace-v2')}),
+    // Drawn tall enough to scroll down: every transitive package.
+    tall: {transitive: true},
   },
   {
     name: 'infrastructure',
     card: 'module.database.aws_db_instance.main',
     request: (): OpenRequest => ({renderer: 'infrastructure', before: fixture('terraform-before'), after: fixture('terraform-after')}),
+    tall: {},
   },
 ]
 
@@ -130,6 +133,52 @@ for (const subject of subjects) {
     expect(measured.lowestCard).toBeLessThanOrEqual(measured.strip.top)
   })
 
+  test(`${subject.name}: a card the host selects under the strip is scrolled clear of it`, async ({page}) => {
+    const renderer = await openCovered(page, {...subject.request(), options: subject.tall})
+    await renderer.measure('settle')
+    const scroller = renderer.frame.locator('.graph-scroll')
+    const scrolls = () => scroller.evaluate(element => element.scrollHeight > element.clientHeight + 1)
+    for (let step = 0; step < maxZoomSteps && !(await scrolls()); step++) {
+      await renderer.action('zoom-in')
+      await renderer.measure('settle')
+    }
+    // Scrolled so that a card sits behind the strip: still within the scroller, so only its scroll padding says the
+    // strip covers it.
+    const hidden = await renderer.frame.locator('.pk').evaluate(root => {
+      const view = root.querySelector('.graph-scroll')
+      const strip = root.querySelector('.graph-footer')?.getBoundingClientRect()
+      if (!view || !strip) return ''
+      const cards = [...root.querySelectorAll<SVGGElement>('.graph-node[data-entity-id]:not(.graph-group)')]
+      // The first card that some scroll offset within the range puts behind the strip, scrolled there.
+      const range = view.scrollHeight - view.clientHeight
+      const at = (card: SVGGElement) => {
+        const box = card.getBoundingClientRect()
+        const offset = Math.min(range, Math.max(0, view.scrollTop + box.top + box.height / 2 - (strip.top + strip.height / 2)))
+        const shift = view.scrollTop - offset
+        return {offset, behind: box.bottom + shift > strip.top + 1 && box.top + shift < strip.bottom - 1}
+      }
+      const card = cards.find(candidate => at(candidate).behind)
+      if (!card) return ''
+      view.scrollTop = at(card).offset
+      return card.dataset.entityId ?? ''
+    })
+    expect(hidden).not.toBe('')
+    await renderer.measure('settle')
+    const cardBox = () => renderer.frame.locator(`.graph-node[data-entity-id="${hidden}"] .node-surface`).first().boundingBox()
+    const stripBox = () => renderer.frame.locator('.graph-footer').boundingBox()
+    const before = await cardBox()
+    const strip = await stripBox()
+    expect(before && strip && before.y + before.height > strip.y).toBe(true)
+    await renderer.select(hidden)
+    await renderer.measure('settle')
+    await expect
+      .poll(async () => {
+        const [card, footer] = [await cardBox(), await stripBox()]
+        return card !== null && footer !== null && card.y + card.height <= footer.y + 1
+      })
+      .toBe(true)
+  })
+
   test(`${subject.name}: focusing a card and clearing the focus never moves the drawing`, async ({page}) => {
     const renderer = await openCovered(page, subject.request())
     const status = renderer.frame.locator('.graph-footer').getByRole('status')
@@ -148,6 +197,29 @@ for (const subject of subjects) {
     expect(await layout(renderer)).toEqual(before)
   })
 }
+
+test("a host's focus request on a dependency graph's lowest card centres it clear of the strip", async ({page}) => {
+  // Its area (the card and what it connects to) fits the view, so it opens centred in the room the strip leaves.
+  const request = (): OpenRequest => ({renderer: 'dependencies', extraction: fixture('npm-workspace-v2')})
+  const opened = await openCovered(page, request())
+  await opened.measure('settle')
+  // The card drawn lowest in the layout.
+  const lowest = await opened.frame.locator('.pk').evaluate(root => {
+    const cards = [...root.querySelectorAll<SVGGElement>('.graph-node[data-entity-id]:not(.graph-group)')]
+    const bottom = (card: SVGGElement) => card.getBoundingClientRect().bottom
+    return cards.reduce<SVGGElement | undefined>((low, card) => (!low || bottom(card) > bottom(low) ? card : low), undefined)?.dataset
+      .entityId
+  })
+  expect(lowest).toBeTruthy()
+  const id = lowest ?? ''
+  // Opened on it, selected, so the strip says what it highlights.
+  const renderer = await openCovered(page, {...request(), selection: id, focus: {id}})
+  await expect(renderer.frame.locator('.graph-footer').getByRole('status')).not.toHaveText('')
+  await renderer.measure('settle')
+  const card = await renderer.frame.locator(`.graph-node[data-entity-id="${id}"] .node-surface`).first().boundingBox()
+  const strip = await renderer.frame.locator('.graph-footer').boundingBox()
+  expect(card && strip && card.y + card.height <= strip.y + 1).toBe(true)
+})
 
 test("a pipeline's shared dependencies button takes the pointer over the drawing; the rest of the strip lets it through", async ({
   page,

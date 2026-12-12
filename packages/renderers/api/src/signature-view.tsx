@@ -180,8 +180,9 @@ function FieldChange({before, after, code}: {before: string | undefined; after: 
     </ins>
   )
   // Both values: the kit's replacement in text, `old → new` where they fit and the new one under the old (↳) where not.
-  if (was !== false && now !== false)
+  if (was !== false && now !== false) {
     return <Replacement text className="pk-value-change" attributes={{'data-variant': 'text'}} was={was} now={now} />
+  }
   return (
     <span className="pk-value-change" data-variant="text">
       {was}

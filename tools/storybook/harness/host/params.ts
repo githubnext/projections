@@ -3,6 +3,7 @@ import type {Definition, DomainSchema, Extraction, ExtractionDocument} from '@gi
 import {isProjectionTarget, type EvidenceLink, type ExtractionChoice, type TargetAnnotation} from '@githubnext/projections-host'
 import type {ComparisonExplorerProps} from '@githubnext/projections-host/ui'
 import {demonstration, laterRevision} from './fixtures.js'
+import {commitLength, sha256Length} from './constants.js'
 
 export const params = new URLSearchParams(location.search)
 
@@ -99,15 +100,15 @@ export function documents(
     projection: {id: 'checkout', title: 'Checkout evolution', renderer},
     extraction: params.has('longIds') ? withLongIds(extraction) : extraction,
     provenance: {
-      revision: {kind: 'commit', ref: commit, commit: commit.padEnd(40, '0'), dirty: false},
+      revision: {kind: 'commit', ref: commit, commit: commit.padEnd(commitLength, '0'), dirty: false},
       extractor: {id: 'synthetic', version: '0'},
       definition: revisionDefinition,
-      definitionDigest: `sha256:${digest.repeat(64)}`,
+      definitionDigest: `sha256:${digest.repeat(sha256Length)}`,
       configuration: configurationOf(commit),
       reproducibility: 'hermetic',
       limitations: ['Synthetic demonstration; no repository extractor was executed.'],
     },
-    digest: '0'.repeat(64),
+    digest: '0'.repeat(sha256Length),
   })
   return [
     {key: 'v1', label: 'v1 · base', document: document(data.before, 'a1', 'a')},
@@ -119,8 +120,7 @@ export function documents(
 
 /** `?width=<px>` sizes the view so its toolbar is that wide, for example to check the toolbar's planned layouts. */
 export const toolbarWidth = Number(params.get('width')) || undefined
-/** The explorer's padding on each side (`.demo .ph-explorer`). */
-export const explorerPadding = 16
+export {explorerPadding} from './constants.js'
 
 /** The explorer's initial state and options that the query parameters set (`?mode`, `?view`, `?loop` and so on). */
 export function explorerOptions(): Partial<ComparisonExplorerProps> {

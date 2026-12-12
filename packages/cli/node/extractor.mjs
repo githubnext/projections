@@ -6,6 +6,13 @@ import {lstatSync, readFileSync, readdirSync, writeSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {join, sep} from 'node:path'
 import {isatty} from 'node:tty'
+// src/constants.ts
+/** The most named parts one basis may have. */
+const MAX_BASIS_PARTS = 16
+/** The longest value of one basis part, in UTF-8 bytes. */
+const MAX_BASIS_PART_BYTES = 256
+/** The buffer `git ls-files` lists a checkout's files into: 1 GiB, enough for any repository Git lists at once. */
+const FILE_LIST_BUFFER = 1073741824
 // src/extractor/messages.ts
 /** `value` as JSON, for messages. */
 const quoted = value => JSON.stringify(value) ?? String(value)
@@ -1588,7 +1595,7 @@ function listed(directory) {
   return execFileSync('git', ['-c', 'core.fsmonitor=false', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
     cwd: directory,
     encoding: 'utf8',
-    maxBuffer: 1073741824,
+    maxBuffer: FILE_LIST_BUFFER,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
     .split('\0')
@@ -1794,10 +1801,6 @@ function readRequest(fd = 0) {
 /** The extractor request on stdin, read the first time it is used: `request.root`, `request.inputs`, … */
 const request = new Request()
 // src/extractor.ts
-/** The most named parts one basis may have. */
-const MAX_BASIS_PARTS = 16
-/** The longest value of one basis part, in UTF-8 bytes. */
-const MAX_BASIS_PART_BYTES = 256
 const partName = /^[A-Za-z][\w-]{0,63}$/u
 /**
  * RFC 8785 canonical JSON: object keys in UTF-16 code-unit order (JavaScript's default string order), numbers and

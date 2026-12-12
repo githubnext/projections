@@ -21,6 +21,7 @@ import {
   type ProgressPayload,
 } from '@githubnext/projections-sdk/renderer'
 import type {Change, Comparison, Extraction} from '@githubnext/projections-sdk/schemas'
+import {PROGRESS_EPSILON, REACHED_IN_SLOT} from './constants.js'
 
 const extractionProgress: ProgressPayload = {progress: 1, highlighting: 0, direction: 1}
 
@@ -96,7 +97,12 @@ function steps(comparison: Comparison): Node[] {
             className: 'step',
             // Step i of n is reached halfway through its slot, at (i + 0.5) / n, so the holds the host
             // may make at each slot's end, (i + 1) / n, always show a settled frame.
-            data: {step: String(index), stepEnd: String((index + 1) / count), reachedAt: String((index + 0.5) / count), reached: 'false'},
+            data: {
+              step: String(index),
+              stepEnd: String((index + 1) / count),
+              reachedAt: String((index + REACHED_IN_SLOT) / count),
+              reached: 'false',
+            },
           },
           element('h2', {className: 'step-title', text: step.summary ?? `Step ${index + 1}${step.kind ? ` · ${step.kind}` : ''}`}),
           element(
@@ -162,7 +168,7 @@ function update(client: RendererClient) {
   // Changed items scale their emphasis by this; at 0 (both endpoints) nothing is decorated.
   main.style.setProperty('--highlighting', String(highlighting))
   for (const step of main.querySelectorAll<HTMLElement>('[data-step-end]')) {
-    step.dataset.reached = String(value >= Number(step.dataset.reachedAt) - 1e-9)
+    step.dataset.reached = String(value >= Number(step.dataset.reachedAt) - PROGRESS_EPSILON)
   }
   for (const item of main.querySelectorAll<HTMLElement>('[data-entity-id]')) {
     const selected = item.dataset.entityId === selection

@@ -9,6 +9,7 @@
 // needs nothing installed (packages/cli/node); installing the package adds its types.
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
+import {MAX_BASIS_PARTS, MAX_BASIS_PART_BYTES} from './constants.ts'
 
 export {DEFAULT_SCHEMA, PROTOCOL_VERSION, extraction, result} from './extractor/result.ts'
 export type {ExtractionFields, Items} from './extractor/result.ts'
@@ -25,10 +26,7 @@ export type Basis = Readonly<Record<string, string>>
 /** JSON values, as an extraction holds them. */
 export type Json = null | boolean | number | string | readonly Json[] | {readonly [key: string]: Json}
 
-/** The most named parts one basis may have. */
-export const MAX_BASIS_PARTS = 16
-/** The longest value of one basis part, in UTF-8 bytes. */
-export const MAX_BASIS_PART_BYTES = 256
+export {MAX_BASIS_PARTS, MAX_BASIS_PART_BYTES} from './constants.ts'
 
 const partName = /^[A-Za-z][\w-]{0,63}$/u
 

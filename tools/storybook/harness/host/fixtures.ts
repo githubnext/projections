@@ -1,6 +1,15 @@
 import type {DomainSchema, Entity, Extraction, Relationship} from '@githubnext/projections-schemas'
 
 // Synthetic extractions; the demo host compares them with the default Wasm comparator.
+/** The checkout's data in the later revision, as its model or presentation shows a change. */
+function updatedData(model: string | undefined, presentation: string | undefined, data: Entity['data']): Entity['data'] {
+  if (model === 'metrics') return {value: 180, unit: 'ms'}
+  if (model === 'api') return {signature: 'checkout(cart: Cart): Promise<Receipt>'}
+  if (presentation === 'dependencies') return {version: '2.0.0', scope: 'runtime'}
+  if (presentation === 'text') return {text: 'Checkout reserves inventory asynchronously before payment.'}
+  return {...data, asynchronous: true}
+}
+
 export function demonstration(schema: DomainSchema, presentation?: string) {
   if (presentation === 'code-statistics') return statisticsDemonstration()
   const model = schema.split('/')[0]
@@ -75,16 +84,7 @@ export function demonstration(schema: DomainSchema, presentation?: string) {
   }
   const updated: Entity = {
     ...a,
-    data:
-      model === 'metrics'
-        ? {value: 180, unit: 'ms'}
-        : model === 'api'
-          ? {signature: 'checkout(cart: Cart): Promise<Receipt>'}
-          : presentation === 'dependencies'
-            ? {version: '2.0.0', scope: 'runtime'}
-            : presentation === 'text'
-              ? {text: 'Checkout reserves inventory asynchronously before payment.'}
-              : {...a.data, asynchronous: true},
+    data: updatedData(model, presentation, a.data),
   }
   const edge: Relationship = {
     id: 'reserve',

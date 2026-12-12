@@ -45,6 +45,7 @@ import type {ViewSubject} from '@githubnext/projections-host'
 import '@githubnext/projections-host/ui.css'
 import {usePageStyles} from '../page-styles.js'
 import hostile from './embed.css?inline'
+import {embedControls, embedSurface} from './constants.js'
 
 /**
  * Every shadcn component inside one scoped root, so the browser test can probe them against the page's styles.
@@ -55,8 +56,12 @@ function Showcase({colorMode}: {colorMode: 'light' | 'dark'}) {
   return (
     <ScopedRoot colorMode={colorMode} data-testid={`${colorMode}-root`}>
       <TooltipProvider delayDuration={0}>
-        <div className="pj:flex pj:flex-col pj:bg-background pj:text-foreground" style={{gap: 16, padding: 16}} data-testid="surface">
-          <h2 className="pj:font-semibold" style={{fontSize: 18}} data-testid="heading">
+        <div
+          className="pj:flex pj:flex-col pj:bg-background pj:text-foreground"
+          style={{gap: embedSurface.gap, padding: embedSurface.padding}}
+          data-testid="surface"
+        >
+          <h2 className="pj:font-semibold" style={{fontSize: embedSurface.heading}} data-testid="heading">
             Scoped heading
           </h2>
           <div className="pj:flex pj:items-center pj:gap-2" style={{flexWrap: 'wrap'}}>
@@ -95,14 +100,14 @@ function Showcase({colorMode}: {colorMode: 'light' | 'dark'}) {
             <ToggleGroupItem value="side-by-side">Side by side</ToggleGroupItem>
             <ToggleGroupItem value="swipe">Swipe</ToggleGroupItem>
           </ToggleGroup>
-          <Slider defaultValue={[40]} max={100} step={1} aria-label="Transition" />
+          <Slider defaultValue={[embedControls.sliderValue]} max={embedControls.sliderMax} step={1} aria-label="Transition" />
           <div className="pj:flex pj:items-center pj:gap-2">
             <Checkbox id={`${colorMode}-check`} defaultChecked data-testid="checkbox" />
             <Label htmlFor={`${colorMode}-check`}>Show unchanged</Label>
           </div>
           <Input placeholder="Filter" data-testid="input" />
           <Select defaultValue="graph">
-            <SelectTrigger style={{width: 192}} data-testid="select-trigger">
+            <SelectTrigger style={{width: embedControls.selectWidth}} data-testid="select-trigger">
               <SelectValue />
             </SelectTrigger>
             <SelectContent data-testid="select-content">
@@ -118,7 +123,7 @@ function Showcase({colorMode}: {colorMode: 'light' | 'dark'}) {
               <CardDescription>Description</CardDescription>
             </CardHeader>
             <CardContent>
-              <ScrollArea style={{height: 96}}>
+              <ScrollArea style={{height: embedControls.scrollHeight}}>
                 <Table data-testid="table">
                   <TableHeader>
                     <TableRow>

@@ -1,6 +1,7 @@
 import type {StorybookConfig} from '@storybook/react-vite'
 import {prepareStatic} from '../scripts/assets.mjs'
 import {scenariosPlugin} from '../scripts/scenarios.mjs'
+import {chunkSizeWarningKb} from './constants.js'
 
 // Renderer bundles and other runtime assets are copied fresh for every dev server start and build.
 const staticDirectory = await prepareStatic()
@@ -19,7 +20,7 @@ const config: StorybookConfig = {
       build: {
         ...vite.build,
         target: 'es2022',
-        chunkSizeWarningLimit: 4000,
+        chunkSizeWarningLimit: chunkSizeWarningKb,
         rollupOptions: {
           ...vite.build?.rollupOptions,
           // Radix and lucide mark modules "use client" for React Server Components; a client bundle ignores it.

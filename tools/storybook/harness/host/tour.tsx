@@ -1,6 +1,7 @@
 // `?controlled`: the page owns progress, playback, mode and the divider, as a guided tour would.
 import {useCallback, useState, type Dispatch, type SetStateAction} from 'react'
 import type {ComparisonMode} from '@githubnext/projections-host'
+import {percent, tourSeek, tourStart} from './constants.js'
 
 export interface TourState {
   progress: number
@@ -13,7 +14,14 @@ export interface TourState {
 
 /** The tour's state and the explorer's controlled props: each request counts, and applies unless ignored. */
 export function useTour() {
-  const [tour, setTour] = useState<TourState>({progress: 1, playing: false, requests: 0, ignore: false, mode: 'animated', swipe: 0.5})
+  const [tour, setTour] = useState<TourState>({
+    progress: 1,
+    playing: false,
+    requests: 0,
+    ignore: false,
+    mode: 'animated',
+    swipe: tourStart.swipe,
+  })
   const request = useCallback(
     (change: Partial<TourState>) => setTour(state => ({...state, requests: state.requests + 1, ...(state.ignore ? {} : change)})),
     [],
@@ -39,7 +47,7 @@ export function useTour() {
 export function TourControls({tour, setTour}: {tour: TourState; setTour: Dispatch<SetStateAction<TourState>>}) {
   return (
     <div className="demo-tour" role="group" aria-label="Guided tour">
-      <button type="button" onClick={() => setTour(state => ({...state, progress: 0.25, playing: false}))}>
+      <button type="button" onClick={() => setTour(state => ({...state, progress: tourSeek.progress, playing: false}))}>
         Tour: seek 25%
       </button>
       <button type="button" onClick={() => setTour(state => ({...state, progress: 0, playing: true}))}>
@@ -51,7 +59,7 @@ export function TourControls({tour, setTour}: {tour: TourState; setTour: Dispatc
       <button type="button" onClick={() => setTour(state => ({...state, mode: 'side-by-side'}))}>
         Tour: side by side
       </button>
-      <button type="button" onClick={() => setTour(state => ({...state, mode: 'swipe', swipe: 0.3}))}>
+      <button type="button" onClick={() => setTour(state => ({...state, mode: 'swipe', swipe: tourSeek.swipe}))}>
         Tour: swipe at 30%
       </button>
       <button type="button" onClick={() => setTour(state => ({...state, mode: 'animated'}))}>
@@ -62,7 +70,7 @@ export function TourControls({tour, setTour}: {tour: TourState; setTour: Dispatc
         Ignore requests
       </label>
       <span>
-        Tour progress <output aria-label="Tour progress">{Math.round(tour.progress * 100)}%</output>
+        Tour progress <output aria-label="Tour progress">{Math.round(tour.progress * percent)}%</output>
       </span>
       <span>
         Tour playing <output aria-label="Tour playing">{tour.playing ? 'yes' : 'no'}</output>
@@ -71,7 +79,7 @@ export function TourControls({tour, setTour}: {tour: TourState; setTour: Dispatc
         Tour mode <output aria-label="Tour mode">{tour.mode}</output>
       </span>
       <span>
-        Tour divider <output aria-label="Tour divider">{Math.round(tour.swipe * 100)}%</output>
+        Tour divider <output aria-label="Tour divider">{Math.round(tour.swipe * percent)}%</output>
       </span>
       <span>
         Requests <output aria-label="Tour requests">{tour.requests}</output>

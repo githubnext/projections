@@ -2,6 +2,7 @@
 // `?lock` keeps the plan while focus is in the bar, as the default UI's toolbar does for a control in use.
 import {useLayoutEffect, useRef, useState} from 'react'
 import {useFitPlan} from '@githubnext/projections-host'
+import {fitPlanPage, fitPlanSpacer} from './constants.js'
 
 type Plan = 'wide' | 'narrow'
 const plans: readonly Plan[] = ['wide', 'narrow']
@@ -28,11 +29,19 @@ export function FitPlanHarness() {
     commits.current += 1
     main.current?.setAttribute('data-commits', String(commits.current))
   })
-  const button = {width: 80, flex: 'none'} as const
+  const button = {width: fitPlanPage.buttonWidth, flex: 'none'} as const
+  const spacerMin = plan === 'wide' ? fitPlanSpacer.wide : fitPlanSpacer.narrow
   return (
-    <main ref={main} style={{fontFamily: 'system-ui', padding: 16}}>
-      <div className="fit-sized" style={{width: 800}}>
-        <div ref={bar} data-fit="row" data-plan={plan} role="toolbar" aria-label="Planned bar" style={{display: 'flex', gap: 8}}>
+    <main ref={main} style={{fontFamily: 'system-ui', padding: fitPlanPage.padding}}>
+      <div className="fit-sized" style={{width: fitPlanPage.width}}>
+        <div
+          ref={bar}
+          data-fit="row"
+          data-plan={plan}
+          role="toolbar"
+          aria-label="Planned bar"
+          style={{display: 'flex', gap: fitPlanPage.gap}}
+        >
           <button key={`apply-${plan}`} type="button" data-focus-id="apply" style={button} onClick={() => setClicks(count => count + 1)}>
             Apply
           </button>
@@ -45,7 +54,7 @@ export function FitPlanHarness() {
               More
             </button>
           )}
-          <span data-fit-min={plan === 'wide' ? 400 : 100} style={{flex: `1 0 ${plan === 'wide' ? 400 : 100}px`}} />
+          <span data-fit-min={spacerMin} style={{flex: `1 0 ${spacerMin}px`}} />
         </div>
       </div>
       <p>

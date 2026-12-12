@@ -48,7 +48,8 @@ through `postMessage`, using the renderer SDK
    per step, `[1/n, 2/n, …, 1]`, so the host can hold at step boundaries during
    playback. Each end must be inside a still interval: step _i_ (from 0) counts
    as reached halfway through its slot, when `progress >= (i + 0.5) / n`, so
-   seeking to an end never lands on a change.
+   seeking to an end never lands on a change. That half is `REACHED_IN_SLOT` in
+   `src/constants.ts`, where the renderer names its numbers.
 5. **Update on `progress` and `select`.** `progress` carries `progress` (0 =
    before, 1 = after), `highlighting` (change-emphasis strength, exactly 0 at
    both endpoints) and `direction`. Update attributes and CSS variables only.

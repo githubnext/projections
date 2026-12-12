@@ -6,6 +6,7 @@ import {execFileSync} from 'node:child_process'
 import {lstatSync, readFileSync, readdirSync} from 'node:fs'
 import {join, sep} from 'node:path'
 import {isatty} from 'node:tty'
+import {FILE_LIST_BUFFER} from '../constants.ts'
 import type {Definition, Extraction, ExtractorRequest} from '@githubnext/projections-schemas'
 import {quoted} from './messages.ts'
 import {PROTOCOL_VERSION} from './result.ts'
@@ -33,7 +34,7 @@ function listed(directory: string): string[] {
   const output = execFileSync('git', ['-c', 'core.fsmonitor=false', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
     cwd: directory,
     encoding: 'utf8',
-    maxBuffer: 1024 * 1024 * 1024,
+    maxBuffer: FILE_LIST_BUFFER,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   // A tracked file deleted from the working tree is listed too, and a nested repository as `name/`.

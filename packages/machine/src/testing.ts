@@ -10,6 +10,7 @@ import {
   type MachineEvent,
   type MachineState,
 } from './machine.js'
+import {EXPLORE_DEPTH, EXPLORE_LIMIT} from './constants.js'
 
 /** One step of a path: the event sent, the state it led to, and what the transition asked for. */
 export interface ExploreStep<S, E, F> {
@@ -119,7 +120,7 @@ export function explore<S extends MachineState, E extends MachineEvent, F extend
   machine: Machine<S, E, F, A>,
   options: NoInfer<ExploreOptions<S, E, F>>,
 ): Exploration<S> {
-  const {depth = 12, limit = 20_000, timers = true, invariants = {}, transitions = {}} = options
+  const {depth = EXPLORE_DEPTH, limit = EXPLORE_LIMIT, timers = true, invariants = {}, transitions = {}} = options
   const key = options.key ?? stableKey
   const starts = (Array.isArray(options.from) ? options.from : [options.from]) as readonly S[]
   // A timer fires once while states keep listing its key, as in an actor: the walk tracks the keys that fired.

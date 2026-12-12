@@ -134,6 +134,7 @@ function CustomHost({prepared, colorMode, mode}: {prepared: PreparedFixture; col
   const controls = viewControls(p, {view})
   const scope = scopeChoice(p)
   const play = playButton(p, 'Before', 'After')
+  const playArrow = play.direction === 1 ? '▶' : '◀'
   const viewNames: Record<ViewKind, string> = {renderer: p.renderer?.title ?? 'Renderer', table: 'Table', text: 'Text'}
   const dark = colorMode === 'dark'
   return (
@@ -183,7 +184,7 @@ function CustomHost({prepared, colorMode, mode}: {prepared: PreparedFixture; col
         {controls.playback && (
           <>
             <button type="button" aria-label={play.label} title={play.label} onClick={p.togglePlayback}>
-              {play.action === 'pause' ? '❚❚' : play.direction === 1 ? '▶' : '◀'}
+              {play.action === 'pause' ? '❚❚' : playArrow}
             </button>
             <input
               type="range"

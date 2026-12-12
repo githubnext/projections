@@ -68,11 +68,16 @@ for (const story of stories) {
         return color
       }
       // Every color first, then every icon's style, so reading styles never waits on a probe's change.
+      const statusTokens = new Map([
+        ['unchanged', 'fg'],
+        ['renamed', 'moved'],
+      ])
       const expectedColors = rows.map(row => {
         const name = row.getAttribute('data-gallery-icon')!
         const status = row.getAttribute('data-gallery-status')!
-        // The kit draws replace neutral, gray beside any status word (its diff.css).
-        const token = name === 'replace' ? 'fg-muted' : status === 'unchanged' ? 'fg' : status === 'renamed' ? 'moved' : status
+        // The kit draws replace neutral, gray beside any status word (its diff.css); a status its own token, but for
+        // unchanged (the foreground) and renamed (moved).
+        const token = name === 'replace' ? 'fg-muted' : (statusTokens.get(status) ?? status)
         return resolved(row, `var(--projections-color-${token})`)
       })
       return rows.flatMap((row, index) => {
@@ -84,7 +89,8 @@ for (const story of stories) {
           .map(element => {
             const style = getComputedStyle(element)
             const size = element.closest('[data-gallery-size]')?.getAttribute('data-gallery-size')
-            const where = element.closest('[data-summary-figure]') ? 'summary bar' : size ? `${size}px` : 'card footer'
+            const sizedWhere = size ? `${size}px` : 'card footer'
+            const where = element.closest('[data-summary-figure]') ? 'summary bar' : sizedWhere
             const colored = where === 'summary bar' || style.backgroundColor === expected
             return {name, where, layers: urls(style.maskImage || style.getPropertyValue('-webkit-mask-image')), colored}
           })

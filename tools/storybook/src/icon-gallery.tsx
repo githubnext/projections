@@ -12,11 +12,11 @@ import {svgStatusWidth, type ChangeClassification, type StatusPart} from '@githu
 import {Icon, SvgChangeStatus} from '@githubnext/projections-renderer-kit/react'
 import type {IconEntry, IconGroup} from './icon-vocabulary.js'
 import {IconStyles} from './icon-styles.js'
+import {cardStatus, galleryColumns, iconSizes} from './constants.js'
 
 const noop = () => undefined
 
-/** Text sizes, then one large size. */
-export const iconSizes = [14, 16, 24, 64] as const
+export {iconSizes} from './constants.js'
 
 export interface IconPanel {
   id: string
@@ -81,10 +81,10 @@ const Kit = ({children}: {children: ReactNode}) => <div className="pk sb-icon-ki
 
 /** The status line of an SVG card (`SvgChangeStatus`), worded with the icon's part. */
 function CardStatus({part}: {part: StatusPart}) {
-  const width = Math.ceil(svgStatusWidth([part])) + 16
+  const width = Math.ceil(svgStatusWidth([part])) + cardStatus.room
   return (
-    <svg className="sb-icon-card" width={width} height={20} viewBox={`0 0 ${width} 20`} aria-hidden="true">
-      <SvgChangeStatus change={{status: 'unchanged'}} emphasis={1} x={0} y={14} parts={[part]} />
+    <svg className="sb-icon-card" width={width} height={cardStatus.height} viewBox={`0 0 ${width} ${cardStatus.height}`} aria-hidden="true">
+      <SvgChangeStatus change={{status: 'unchanged'}} emphasis={1} x={0} y={cardStatus.baseline} parts={[part]} />
     </svg>
   )
 }
@@ -137,13 +137,13 @@ function IconTable({group, SummaryBar}: {group: IconGroup; SummaryBar: SummaryBa
       <caption>{group.title}</caption>
       {/* Minimum widths, so the columns of a panel's tables line up unless a word is longer. */}
       <colgroup>
-        <col style={{width: 128}} />
+        <col style={{width: galleryColumns.icon}} />
         {iconSizes.map(size => (
-          <col key={size} style={{width: size + 28}} />
+          <col key={size} style={{width: size + galleryColumns.sizeRoom}} />
         ))}
-        <col style={{width: 168}} />
-        <col style={{width: 168}} />
-        <col style={{width: 200}} />
+        <col style={{width: galleryColumns.cardFooter}} />
+        <col style={{width: galleryColumns.svgCard}} />
+        <col style={{width: galleryColumns.summaryBar}} />
       </colgroup>
       <thead>
         <tr>

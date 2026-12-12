@@ -211,6 +211,14 @@ const changes = [
   ['orders', 'unchanged'],
 ] as const
 
+/** A change's badge: destructive when removed, an outline when unchanged, else secondary. */
+const statusVariants: Record<(typeof changes)[number][1], 'destructive' | 'outline' | 'secondary'> = {
+  added: 'secondary',
+  modified: 'secondary',
+  removed: 'destructive',
+  unchanged: 'outline',
+}
+
 export const Surfaces: Story = {
   name: 'Card, table and scroll area',
   render: () => (
@@ -234,9 +242,7 @@ export const Surfaces: Story = {
                 <TableRow key={id}>
                   <TableCell>{id}</TableCell>
                   <TableCell>
-                    <Badge variant={status === 'removed' ? 'destructive' : status === 'unchanged' ? 'outline' : 'secondary'}>
-                      {status}
-                    </Badge>
+                    <Badge variant={statusVariants[status]}>{status}</Badge>
                   </TableCell>
                 </TableRow>
               ))}

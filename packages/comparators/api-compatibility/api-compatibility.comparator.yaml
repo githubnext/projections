@@ -325,6 +325,8 @@ functions:
               'text': '{member} was added to interface {owner} without a default implementation'},
             'inherit': {'level': 'breaking', 'rule': 'CP0005', 'kinds': ['binary', 'source'],
               'text': 'Abstract member {member} was added to {owner}, which can be inherited'},
+            'hand-written': {'level': 'compatible', 'rule': 'generated',
+              'text': '{owner} now writes {member} by hand instead of the compiler generating it'},
           },
           'typescript': {
             'implement': {'level': 'breaking', 'rule': 'member-added',
@@ -464,10 +466,6 @@ functions:
               'set': {'level': 'breaking', 'rule': 'default-implementation', 'kinds': ['binary', 'source'],
                 'text': 'Lost its default implementation; implementers must now implement it'},
               'cleared': {'level': 'compatible', 'rule': 'default-implementation', 'text': 'Gained a default implementation'}},
-            'positional': {'fact': 'positional', 'native': true,
-              'set': {'level': 'additive', 'rule': 'positional', 'text': 'Became a positional record; it can be deconstructed'},
-              'cleared': {'level': 'breaking', 'rule': 'CP0002', 'kinds': ['binary', 'source'],
-                'text': 'Is no longer a positional record; its generated `Deconstruct` was removed, so deconstructing it fails'}},
           },
           'typescript': {
             'static': {'fact': 'static',
@@ -749,7 +747,11 @@ functions:
   removed:
     params: ['ecosystem', 'before']
     body: |-
-      ecosystem == 'rust' ? rustRemoved(before) : [breaks(ecosystem, sharedRemoved(before))]
+      cond({
+        ecosystem == 'rust': rustRemoved(before),
+        ecosystem == 'dotnet' && dotnetNowGenerated(before): [compatible('generated',
+          'The compiler now generates it instead of the record writing it by hand')],
+      }, [breaks(ecosystem, sharedRemoved(before))])
   changed:
     params: [{name: ecosystem, values: [dotnet, typescript, rust, go]}, 'before', 'after']
     body: |-
@@ -799,6 +801,7 @@ functions:
     body: |-
       cond({
         !isType(parent): 'added',
+        after.item.id in dotnetGeneratedIds(existing): 'hand-written',
         kind(existing) == 'interface' && is(after, 'abstract') && !isType(after): 'implement',
         kind(existing) != 'interface' && is(after, 'abstract') && !is(existing, 'sealed'): 'inherit',
       }, 'added')
@@ -852,7 +855,45 @@ functions:
             {'old': prose.code(facts(before).underlying), 'new': prose.code(facts(after).underlying)}))),
       })
       + dotnetConstraints(before, after, holds(before, 'sealed'))
-      + toggles('dotnet', before, after, ['positional'])
+      + dotnetGeneratedChanges(before, after)
+  dotnetGenerated:
+    description: >-
+      The members the compiler generated for a record (`native.generated`), each by the `id` it would have as a
+      declaration and its `signature`; none for another type.
+    params: ['d']
+    body: "orElse(nativeFact(d, 'generated'), [])"
+  dotnetGeneratedIds:
+    params: ['d']
+    body: 'dotnetGenerated(d).map(g, g.id)'
+  dotnetNowGenerated:
+    description: >-
+      Whether a removed member is one the compiler generates for its record now: the same API, no longer written by
+      hand.
+    params: ['before']
+    variables:
+      - name: parent
+        expression: parentOf(before)
+    body: |-
+      variables.parent != null && counterpart(variables.parent) != null
+        && before.item.id in dotnetGeneratedIds(counterpart(variables.parent))
+  dotnetGeneratedChanges:
+    description: >-
+      A record's generated members that went or came: one that went breaks its callers (CP0002), such as the
+      `Deconstruct` of a record that is no longer positional or whose positional parameters changed, and one that came
+      is additive; one the record now writes by hand, or wrote by hand before, is the same API.
+    params: ['before', 'after']
+    variables:
+      - name: went
+        expression: dotnetGenerated(before).filter(g, !(g.id in dotnetGeneratedIds(after)))
+      - name: came
+        expression: dotnetGenerated(after).filter(g, !(g.id in dotnetGeneratedIds(before)))
+    body: |-
+      variables.went.map(g, g.id in lookup.after.entities
+        ? compatible('generated', template('Now writes {member} by hand instead of the compiler generating it', {'member': prose.code(g.signature)}))
+        : breaks('dotnet', breaking('CP0002', template('Its compiler-generated {member} was removed', {'member': prose.code(g.signature)}))))
+      + variables.came.map(g, g.id in lookup.before.entities
+        ? compatible('generated', template('The compiler now generates {member} instead of the record writing it by hand', {'member': prose.code(g.signature)}))
+        : additive('generated', template('The compiler now generates {member}', {'member': prose.code(g.signature)})))
   dotnetMemberRules:
     description: "A member's rules; CP0002 compares a method's return type, or the member's own type."
     params: ['before', 'after']

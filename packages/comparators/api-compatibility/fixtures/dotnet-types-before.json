@@ -11,8 +11,11 @@
     {"id":"T:Bag`1","kind":"type","label":"Bag<T>","data":{"signature":"public class Bag<T> where T : class","contract":{"declaration":"class","term":"class","visibility":"public","typeParameters":[{"name":"T","constraints":["class"]}]}}},
     {"id":"T:IStore","kind":"type","label":"IStore","data":{"signature":"public interface IStore","contract":{"declaration":"interface","term":"interface","visibility":"public"}}},
     {"id":"T:Factory","kind":"type","label":"Factory","data":{"signature":"public abstract class Factory","contract":{"declaration":"class","term":"class","visibility":"public","abstract":true,"sealed":true}}},
-    {"id":"T:Point","kind":"type","label":"Point","data":{"signature":"public record Point","contract":{"declaration":"class","term":"record class","visibility":"public","native":{"positional":true}}}},
-    {"id":"T:Pair","kind":"type","label":"Pair","data":{"signature":"public record Pair","contract":{"declaration":"class","term":"record class","visibility":"public"}}}
+    {"id":"T:Point","kind":"type","label":"Point","data":{"signature":"public record Point","contract":{"declaration":"class","term":"record class","visibility":"public","native":{"generated":[{"id":"M:Point.Deconstruct(System.Int32@,System.Int32@)","signature":"public void Point.Deconstruct(out int X, out int Y)"},{"id":"M:Point.ToString","signature":"public override string Point.ToString()"}]}}}},
+    {"id":"T:Pair","kind":"type","label":"Pair","data":{"signature":"public record Pair","contract":{"declaration":"class","term":"record class","visibility":"public","native":{"generated":[{"id":"M:Pair.ToString","signature":"public override string Pair.ToString()"}]}}}},
+    {"id":"M:Pair.Deconstruct(System.String@,System.String@)","kind":"method","label":"Deconstruct","data":{"signature":"public void Pair.Deconstruct(out string Key, out string Value)","contract":{"declaration":"method","term":"method","visibility":"public","signatures":[{"parameters":[{"name":"Key","type":{"text":"string"},"optional":false,"variadic":false,"passing":"out"},{"name":"Value","type":{"text":"string"},"optional":false,"variadic":false,"passing":"out"}],"returns":{"text":"void"}}]}}}
   ],
-  "relationships": []
+  "relationships": [
+    {"id":"contains:Pair:M:Pair.Deconstruct(System.String@,System.String@)","kind":"contains","from":"T:Pair","to":"M:Pair.Deconstruct(System.String@,System.String@)"}
+  ]
 }

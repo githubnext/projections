@@ -121,7 +121,7 @@ internal static partial class PublicApi
                 .Select(item => new Dictionary<string, object?> { ["relation"] = "implements", ["type"] = item }));
             Put(contract, "supertypes", supertypes);
             Put(native, "sealed", type.IsSealed);
-            Put(native, "positional", Positional(type));
+            Put(native, "generated", Generated(type));
             Put(contract, "native", native);
             return contract;
         }

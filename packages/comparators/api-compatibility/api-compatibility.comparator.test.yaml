@@ -227,14 +227,16 @@ cases:
     expect:
       metadata:
         compatibility:
-          counts: {breaking: 5, additive: 3, compatible: 2, unknown: 0}
+          counts: {breaking: 5, additive: 2, compatible: 5, unknown: 0}
       changes:
         - id: T:Point
           summary: >-
-            Breaking (binary, source): Is no longer a positional record; its generated `Deconstruct` was removed,
-            so deconstructing it fails.
-        - id: T:Pair
-          summary: 'Additive: Became a positional record; it can be deconstructed.'
+            Breaking (binary, source): Its compiler-generated `public void Point.Deconstruct(out int X, out int Y)` was
+            removed.
+        - id: M:Pair.ToString
+          summary: 'Compatible: `Pair` now writes `ToString` by hand instead of the compiler generating it.'
+        - id: M:Pair.Deconstruct(System.String@,System.String@)
+          summary: 'Compatible: The compiler now generates it instead of the record writing it by hand.'
         - id: 'T:Box`1'
           summary: 'Compatible: Type parameter `T` lost the constraint `class`; code that compiled against it still does.'
         - id: T:Helpers

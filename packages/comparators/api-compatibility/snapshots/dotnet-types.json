@@ -19,6 +19,42 @@
       "summary": "Additive: `Create` was added."
     },
     {
+      "after": [],
+      "before": [
+        "M:Pair.Deconstruct(System.String@,System.String@)"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [],
+        "before": [
+          "T:Pair",
+          "contains:Pair:M:Pair.Deconstruct(System.String@,System.String@)"
+        ]
+      },
+      "correspondence": "none",
+      "id": "M:Pair.Deconstruct(System.String@,System.String@)",
+      "status": "removed",
+      "summary": "Compatible: The compiler now generates it instead of the record writing it by hand."
+    },
+    {
+      "after": [
+        "M:Pair.ToString"
+      ],
+      "before": [],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "T:Pair",
+          "contains:Pair:M:Pair.ToString"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "M:Pair.ToString",
+      "status": "added",
+      "summary": "Compatible: `Pair` now writes `ToString` by hand instead of the compiler generating it."
+    },
+    {
       "after": [
         "T:Bag`1"
       ],
@@ -86,7 +122,7 @@
       "correspondence": "exact",
       "id": "T:Pair",
       "status": "modified",
-      "summary": "Additive: Became a positional record; it can be deconstructed."
+      "summary": "Compatible: Now writes `public override string Pair.ToString()` by hand instead of the compiler generating it; The compiler now generates `public void Pair.Deconstruct(out string Key, out string Value)` instead of the record writing it by hand."
     },
     {
       "after": [
@@ -99,7 +135,7 @@
       "correspondence": "exact",
       "id": "T:Point",
       "status": "modified",
-      "summary": "Breaking (binary, source): Is no longer a positional record; its generated `Deconstruct` was removed, so deconstructing it fails."
+      "summary": "Breaking (binary, source): Its compiler-generated `public void Point.Deconstruct(out int X, out int Y)` was removed."
     },
     {
       "after": [
@@ -173,6 +209,40 @@
       "correspondence": "none",
       "id": "contains:IStore:Node",
       "status": "added"
+    },
+    {
+      "after": [],
+      "before": [
+        "contains:Pair:M:Pair.Deconstruct(System.String@,System.String@)"
+      ],
+      "collection": "relationships",
+      "context": {
+        "after": [],
+        "before": [
+          "M:Pair.Deconstruct(System.String@,System.String@)",
+          "T:Pair"
+        ]
+      },
+      "correspondence": "none",
+      "id": "contains:Pair:M:Pair.Deconstruct(System.String@,System.String@)",
+      "status": "removed"
+    },
+    {
+      "after": [
+        "contains:Pair:M:Pair.ToString"
+      ],
+      "before": [],
+      "collection": "relationships",
+      "context": {
+        "after": [
+          "M:Pair.ToString",
+          "T:Pair"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "contains:Pair:M:Pair.ToString",
+      "status": "added"
     }
   ],
   "metadata": {
@@ -188,6 +258,28 @@
           ],
           "level": "additive",
           "reason": "`Create` was added"
+        },
+        "M:Pair.Deconstruct(System.String@,System.String@)": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "The compiler now generates it instead of the record writing it by hand",
+              "rule": "generated"
+            }
+          ],
+          "level": "compatible",
+          "reason": "The compiler now generates it instead of the record writing it by hand"
+        },
+        "M:Pair.ToString": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "`Pair` now writes `ToString` by hand instead of the compiler generating it",
+              "rule": "generated"
+            }
+          ],
+          "level": "compatible",
+          "reason": "`Pair` now writes `ToString` by hand instead of the compiler generating it"
         },
         "T:Bag`1": {
           "findings": [
@@ -261,13 +353,18 @@
         "T:Pair": {
           "findings": [
             {
-              "level": "additive",
-              "reason": "Became a positional record; it can be deconstructed",
-              "rule": "positional"
+              "level": "compatible",
+              "reason": "Now writes `public override string Pair.ToString()` by hand instead of the compiler generating it",
+              "rule": "generated"
+            },
+            {
+              "level": "compatible",
+              "reason": "The compiler now generates `public void Pair.Deconstruct(out string Key, out string Value)` instead of the record writing it by hand",
+              "rule": "generated"
             }
           ],
-          "level": "additive",
-          "reason": "Became a positional record; it can be deconstructed"
+          "level": "compatible",
+          "reason": "Now writes `public override string Pair.ToString()` by hand instead of the compiler generating it; The compiler now generates `public void Pair.Deconstruct(out string Key, out string Value)` instead of the record writing it by hand"
         },
         "T:Point": {
           "findings": [
@@ -277,8 +374,13 @@
                 "source"
               ],
               "level": "breaking",
-              "reason": "Is no longer a positional record; its generated `Deconstruct` was removed, so deconstructing it fails",
+              "reason": "Its compiler-generated `public void Point.Deconstruct(out int X, out int Y)` was removed",
               "rule": "CP0002"
+            },
+            {
+              "level": "additive",
+              "reason": "The compiler now generates `public void Point.Deconstruct(out int X, out int Y, out int Z)`",
+              "rule": "generated"
             }
           ],
           "kinds": [
@@ -286,7 +388,7 @@
             "source"
           ],
           "level": "breaking",
-          "reason": "Is no longer a positional record; its generated `Deconstruct` was removed, so deconstructing it fails"
+          "reason": "Its compiler-generated `public void Point.Deconstruct(out int X, out int Y)` was removed"
         },
         "T:Shape": {
           "findings": [
@@ -339,9 +441,9 @@
         }
       },
       "counts": {
-        "additive": 3,
+        "additive": 2,
         "breaking": 5,
-        "compatible": 2,
+        "compatible": 5,
         "unknown": 0
       },
       "ecosystem": "dotnet",
@@ -355,6 +457,13 @@
   },
   "protocolVersion": 0,
   "steps": [
+    {
+      "changes": [
+        "M:Pair.Deconstruct(System.String@,System.String@)",
+        "contains:Pair:M:Pair.Deconstruct(System.String@,System.String@)"
+      ],
+      "kind": "remove"
+    },
     {
       "changes": [
         "T:Bag`1",
@@ -371,9 +480,11 @@
     {
       "changes": [
         "M:Factory.Create",
+        "M:Pair.ToString",
         "T:IStore.Node",
         "contains:Factory:Create",
-        "contains:IStore:Node"
+        "contains:IStore:Node",
+        "contains:Pair:M:Pair.ToString"
       ],
       "kind": "add"
     }

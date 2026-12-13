@@ -18,17 +18,31 @@ internal static partial class PublicApi
     /// A member the compiler generates for a record (<c>Equals</c>, <c>GetHashCode</c>, <c>ToString</c>,
     /// <c>==</c>, <c>!=</c>, <c>Deconstruct</c>, <c>&lt;Clone&gt;$</c>, <c>PrintMembers</c>,
     /// <c>EqualityContract</c> and the copy constructor): the record declaration implies them, so they
-    /// aren't API anyone wrote. Its implicit parameterless constructor stays, as a class's does: callers
-    /// name it. The type's <c>positional</c> fact stands for the generated <c>Deconstruct</c>
-    /// (<see cref="Positional"/>); hand-written members stay.
+    /// aren't listed as API anyone wrote, but its type's contract names them (<see cref="Generated"/>).
+    /// Its implicit parameterless constructor is listed, as a class's is: callers name it. So are the
+    /// members it writes by hand.
     /// </summary>
     private static bool RecordGenerated(ISymbol member) =>
         member.ContainingType.IsRecord && member.IsImplicitlyDeclared
         && member is not IMethodSymbol { MethodKind: MethodKind.Constructor, Parameters.Length: 0 };
 
-    /// <summary>Whether a record's positional parameters give it a compiler-generated <c>Deconstruct</c>.</summary>
-    private static bool Positional(INamedTypeSymbol type) =>
-        type.IsRecord && type.GetMembers(Constants.Deconstruct).Any(member => member.IsImplicitlyDeclared);
+    /// <summary>A type's member that is API: exported, and a kind of member a caller can name.</summary>
+    private static bool Listed(ISymbol member) =>
+        Exported(member)
+        && member is IPropertySymbol or IFieldSymbol or IEventSymbol
+            or IMethodSymbol { MethodKind: MethodKind.Ordinary or MethodKind.Constructor or MethodKind.UserDefinedOperator or MethodKind.Conversion or MethodKind.Destructor };
+
+    /// <summary>
+    /// The members the compiler generated for a record, by the ID each would have and its signature, in ID order:
+    /// what compatibility compares, so a generated member that goes (a positional record's <c>Deconstruct</c>) still
+    /// breaks its callers, and one the record now writes by hand, or no longer does, is the same API.
+    /// </summary>
+    private static object[] Generated(INamedTypeSymbol type) =>
+        type.GetMembers().Where(member => Listed(member) && RecordGenerated(member))
+            .Select(member => (Id: SymbolId(member), Signature: Signature(member)))
+            .OrderBy(member => member.Id, StringComparer.Ordinal)
+            .Select(member => (object)new Dictionary<string, object?> { ["id"] = member.Id, ["signature"] = member.Signature })
+            .ToArray();
 
     private static string SymbolId(ISymbol symbol) =>
         $"api:{symbol.ContainingAssembly.Identity.Name}:{symbol.GetDocumentationCommentId() ?? throw new InvalidOperationException($"Symbol has no semantic ID: {Code(symbol.ToString()!)}")}";
@@ -47,9 +61,7 @@ internal static partial class PublicApi
             foreach (var member in type.GetMembers())
             {
                 if (member is INamedTypeSymbol nested) { VisitType(nested, id); continue; }
-                if (!Exported(member) || RecordGenerated(member)) continue;
-                if (member is IMethodSymbol method && method.MethodKind is not (MethodKind.Ordinary or MethodKind.Constructor or MethodKind.UserDefinedOperator or MethodKind.Conversion or MethodKind.Destructor)) continue;
-                if (member is not (IMethodSymbol or IPropertySymbol or IFieldSymbol or IEventSymbol)) continue;
+                if (!Listed(member) || RecordGenerated(member)) continue;
                 AddSymbol(member, SymbolId(member), member.Kind.ToString().ToLowerInvariant(), id);
             }
         }

@@ -238,13 +238,13 @@ Contract (`dotnet`):
 | `value` | constants, enum members | The constant value as text |
 | `attributes` | all, parameters, return values (`returnAttributes`) | Each attribute as Roslyn writes it |
 | `native.virtual`, `native.override`, `native.sealed` | members (`sealed` on types too) | The modifiers, which CP0012, CP0013, CP0018, CP0021 and CP0009's reason distinguish |
-| `native.positional` | records | The compiler generated its `Deconstruct` from the record's positional parameters |
+| `native.generated` | records | The members the compiler generated for it, each by the `id` it would have as a declaration and its `signature` |
 
-A record's other compiler-generated members (`Equals`, `GetHashCode`,
-`ToString`, `==`, `!=`, `<Clone>$`, `PrintMembers`, `EqualityContract` and the
-copy constructor) aren't declarations: the record implies them. Its implicit
-parameterless constructor is listed, as a class's is, and so are members it
-writes by hand.
+A record's compiler-generated members (`Equals`, `GetHashCode`, `ToString`,
+`==`, `!=`, `Deconstruct`, `<Clone>$`, `PrintMembers`, `EqualityContract` and
+the copy constructor) aren't declarations: the record implies them, and its
+type's `native.generated` names them. Its implicit parameterless constructor is
+listed, as a class's is, and so are members it writes by hand.
 
 Nullable reference annotations stay in `data.signature` for display but are
 stripped from types and parameters: changing them only causes compiler warnings,
@@ -285,7 +285,7 @@ Additional rules come from the
 | A parameter's `ref`, `out` or `in` changes (`ref-kind`) | `breaking` (source) |
 | A parameter loses its default value or `params` (`parameter-default`); gains one: `additive`; a default's value changes: `compatible` | `breaking` (source) |
 | A field becomes `readonly`, or a property `required` (`readonly`, `required`) | `breaking` (source) |
-| A positional record becomes nominal, losing its generated `Deconstruct` (CP0002); becoming positional (`positional`): `additive` | `breaking` (binary, source) |
+| A record loses a compiler-generated member (CP0002), such as the `Deconstruct` of a record that is no longer positional or whose positional parameters changed; gains one (`generated`): `additive`; one it now writes by hand, or wrote by hand before (`generated`): `compatible` | `breaking` (binary, source) |
 | Only nullable annotations or formatting change (`annotations`) | `compatible` |
 
 Not reproduced: assembly identity (CP0003) and package-level checks (PKV), which

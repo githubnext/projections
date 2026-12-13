@@ -5862,7 +5862,7 @@ versionColumns(before: string, after: string): Array<VersionColumn> | undefined
 
 A version change as character columns (`VersionColumn`), each part of one revision beside the same part of the
 other: the range operator, then major, minor, patch and any further number, each after its dot, then each token of
-a prerelease or build suffix. Numbers line up by digit place, so `108 → 99` closes the hundreds and rolls the tens
+the prerelease, then each of the build, each section lined up only with the same section of the other. Numbers line up by digit place, so `108 → 99` closes the hundreds and rolls the tens
 and units, and `9 → 10` opens the tens; a part only one revision has opens or closes whole (`1.2 → 1.2.3`,
 `1.0.0 → 1.0.0-beta.2`). Undefined when the two are the same or either isn't a version (`git:abc → git:def`),
 which is drawn as a crossfade instead.
@@ -5870,7 +5870,7 @@ which is drawn as a crossfade instead.
 ### `versionRoll`
 
 ```ts
-versionRoll: { advance: 0.62; rise: 10; room: 0.2; rounding: 10000; span: 0.8; stagger: 0.08 }
+versionRoll: { advance: 0.62; rise: 10; rounding: 10000; span: number; stagger: 0.08 }
 ```
 
 A changed version's roll on a card (`versionRollFrame`): each part that changed rolls like an odometer, its old
@@ -5883,25 +5883,24 @@ versionRollFrame(columns: Array<VersionColumn>, progress: number): Array<RolledG
 ```
 
 The glyphs of a version change (`versionColumns`) at `progress` through the card's step, right-aligned as the card's
-detail is (`versionRollWindows`): room for new characters opens, then each part that changed rolls, its old
-characters rising out of their baseline as they fade and its new ones rising into it from below as they appear,
-then the room of characters it lost closes. The parts to the left of a column that opens or closes slide, never
-jump, and no glyph is drawn in a column narrower than a character. Columns that don't change hold perfectly still
-(they move sideways only while room opens or closes to their right). At 0 it is the old version's glyphs where the
-plain text draws them, at 1 the new one's. A pure function of `progress`, so scrubbing back draws the same frames.
+detail is (`versionRollWindows`): each part that changed rolls, its old characters rising out of their baseline as
+they fade and its new ones rising into it from below as they appear, while room for characters gained opens and for
+characters lost closes on the same clock, so the parts to their left slide rather than jump, one way only, and the
+version is never wider than the wider of its two revisions. Columns that don't change hold perfectly still (they
+move sideways only while room opens or closes to their right). At 0 it is the old version's glyphs where the plain
+text draws them, at 1 the new one's. A pure function of `progress`, so scrubbing back draws the same frames.
 
 ### `versionRollWindows`
 
 ```ts
-versionRollWindows(columns: Array<VersionColumn>): { close: RollWindow; open: RollWindow; parts: Map<number, RollWindow> }
+versionRollWindows(columns: Array<VersionColumn>): { parts: Map<number, RollWindow>; room: RollWindow }
 ```
 
-When a version change's parts move, as shares of the card's step, staged as a graph's cards are: room for the
-characters it gains opens first (`room`, while the old version holds still), then each changed part rolls in its
-own window (`parts`, by part), then the room of the characters it lost closes (`close`). Each part's roll takes
-`versionRoll.span` of the rolling time between them, the next starting `versionRoll.stagger` of it later (less when
-many parts change, so the last still ends in time), the run centred in it. A change that only swaps characters has
-no room to open or close, and rolls through the whole step.
+When a version change's parts move, as shares of the card's step: each changed part rolls in its own window
+(`parts`, by part), taking `versionRoll.span` of the step, the next starting `versionRoll.stagger` later (less when
+many parts change, so the last still ends in time), the run centred in the step. Room for the characters it gains
+opens, and for those it loses closes, over the whole run at once (`room`), so the slide is concurrent with the roll
+and never pushes a part one way and then back.
 
 ### `Window`
 

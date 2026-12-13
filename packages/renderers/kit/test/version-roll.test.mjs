@@ -36,6 +36,9 @@ test('prerelease and build suffixes line up token by token, and a range operator
   assert.equal(shown(versionColumns('1.0.0', '1.0.0-rc.1')), '1/1 ./. 0/0 ./. 0/0 _/- _/r _/c _/. _/1')
   assert.equal(shown(versionColumns('1.0.0-beta', '1.0.0-rc')), '1/1 ./. 0/0 ./. 0/0 -/- b/r e/c t/_ a/_')
   assert.equal(shown(versionColumns('^1.2.3', '~1.2.4')), '^/~ 1/1 ./. 2/2 ./. 3/4')
+  // A section gained or lost never shifts the sections after it.
+  assert.equal(shown(versionColumns('1.2-beta', '1.2.3-beta')), '1/1 ./. 2/2 _/. _/3 -/- b/b e/e t/t a/a')
+  assert.equal(shown(versionColumns('1.0.0-rc+7', '1.0.0+7')), '1/1 ./. 0/0 ./. 0/0 -/_ r/_ c/_ +/+ 7/7')
   assert.equal(shown(versionColumns('1.2.3', 'v1.2.4+build.7')), '_/v 1/1 ./. 2/2 ./. 3/4 _/+ _/b _/u _/i _/l _/d _/. _/7')
 })
 
@@ -56,7 +59,7 @@ test('changed parts roll in staggered windows centred in the step, left to right
   const windows = [...versionRollWindows(versionColumns('5.107.2', '5.108.5')).parts.values()]
   assert.equal(windows.length, 2)
   assert.ok(windows[0].start < windows[1].start, 'the minor starts before the patch')
-  assert.equal(windows[0].end - windows[0].start, versionRoll.span)
+  assert.ok(Math.abs(windows[0].end - windows[0].start - versionRoll.span) < 1e-9)
   assert.ok(Math.abs(windows[0].start - (1 - windows[1].end)) < 1e-9, 'centred')
   // However many parts change, the last ends within the step.
   const many = [...versionRollWindows(versionColumns('1.2.3.4.5.6.7.8', '2.3.4.5.6.7.8.9')).parts.values()]
@@ -131,20 +134,16 @@ test('a part that gains a digit opens room smoothly; the parts to its right hold
   assert.equal(last, 5.5)
 })
 
-test('room opens before a new digit arrives and closes only after an old one has left', () => {
+test('room opens and closes with the roll, so parts that gain and lose a digit together move nothing sideways', () => {
   const columns = versionColumns('1.9.12', '1.10.0')
   assert.equal(shown(columns), '1/1 ./. _/1 9/0 ./. 1/_ 2/0')
-  const {open, parts, close} = versionRollWindows(columns)
-  assert.equal(open.end, versionRoll.room)
-  assert.equal(close.start, 1 - versionRoll.room)
-  assert.ok([...parts.values()].every(window => window.start >= open.end && window.end <= close.start + 1e-9))
+  const {parts, room} = versionRollWindows(columns)
+  const windows = [...parts.values()]
+  assert.deepEqual([room.start, room.end], [windows[0].start, windows.at(-1).end], 'the slide runs with the roll')
   for (const progress of steps) {
-    const glyphs = new Map(versionRollFrame(columns, progress).map(glyph => [glyph.key, glyph]))
-    // The minor's new tens digit shows only once its column is open; the patch's old tens digit is gone before its closes.
-    if (progress <= open.end) assert.equal(glyphs.get('2-after'), undefined, `at ${progress}`)
-    if (progress >= close.start) assert.equal(glyphs.get('5-before'), undefined, `at ${progress}`)
+    const glyphs = versionRollFrame(columns, progress)
+    assert.equal(glyphs.find(glyph => glyph.key === '0').centre, 5.5, `at ${progress}`)
+    // Never wider than the wider version: its leftmost glyph's centre stays half an advance inside six characters.
+    assert.ok(Math.max(...glyphs.map(glyph => glyph.centre)) <= 5.5 + 1e-9)
   }
-  // The major makes room for the minor's digit, then closes the patch's.
-  const major = progress => versionRollFrame(columns, progress).find(glyph => glyph.key === '0').centre
-  assert.deepEqual([major(0), major(open.end), major(close.start), major(1)], [5.5, 6.5, 6.5, 5.5])
 })

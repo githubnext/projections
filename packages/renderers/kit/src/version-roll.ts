@@ -41,14 +41,20 @@ interface Segment {
   align: Alignment
 }
 
-/** A version's parts, in order: each a list of segments (a core number and the dot before it is one part). */
-type VersionParts = Segment[][]
+/** A part of a version: its segments (a core number and the dot before it are one part). */
+type Part = Segment[]
+
+/**
+ * A version's sections, each a list of parts, which line up only with the same section of the other revision: its
+ * range operator, its core numbers, its prerelease (`-beta.2`) and its build (`+build.7`).
+ */
+type VersionSections = [prefix: Part[], core: Part[], prerelease: Part[], build: Part[]]
 
 /**
  * A version the roll understands: an optional range operator or `v` (`^`, `~`, `>=`, `v`), dot-separated numbers
- * (`1.2.3`, `2026.1`, `42`), then optionally a prerelease or build suffix (`-beta.2`, `+build.7`).
+ * (`1.2.3`, `2026.1`, `42`), then optionally a prerelease (`-beta.2`) and a build (`+build.7`).
  */
-const versionPattern = /^([~^=<>v]*)(\d+(?:\.\d+)*)((?:[-+][0-9A-Za-z.+-]*)?)$/u
+const versionPattern = /^([~^=<>v]*)(\d+(?:\.\d+)*)(-[0-9A-Za-z.-]*)?(\+[0-9A-Za-z.+-]*)?$/u
 /** The tokens of a suffix: a run of digits, a run of letters, or one other character (a separator). */
 const suffixToken = /\d+|[A-Za-z]+|[^0-9A-Za-z]/gu
 const digits = /^\d+$/u
@@ -59,18 +65,19 @@ function tokenSegment(text: string): Segment {
   return {text, align: digits.test(text) ? 'end' : 'start'}
 }
 
-/** `text`'s parts, or undefined when it isn't a version (`versionPattern`). */
-function versionParts(text: string): VersionParts | undefined {
+/** A suffix's parts: each of its tokens on its own. */
+const suffixParts = (suffix: string): Part[] => (suffix.match(suffixToken) ?? []).map(token => [tokenSegment(token)])
+
+/** `text`'s sections, or undefined when it isn't a version (`versionPattern`). */
+function versionSections(text: string): VersionSections | undefined {
   const match = versionPattern.exec(text)
   if (!match) return undefined
-  const [, prefix = '', core = '', suffix = ''] = match
-  const numbers = core.split(coreSeparator)
-  const coreParts = numbers.map((number, index): Segment[] => {
+  const [, prefix = '', core = '', prerelease = '', build = ''] = match
+  const coreParts = core.split(coreSeparator).map((number, index): Part => {
     const digitsOf: Segment = {text: number, align: 'end'}
     return index === 0 ? [digitsOf] : [{text: coreSeparator, align: 'start'}, digitsOf]
   })
-  const suffixParts = (suffix.match(suffixToken) ?? []).map(token => [tokenSegment(token)])
-  return [[{text: prefix, align: 'end'}], ...coreParts, ...suffixParts]
+  return [[[{text: prefix, align: 'end'}]], coreParts, suffixParts(prerelease), suffixParts(build)]
 }
 
 /**
@@ -97,24 +104,29 @@ function segmentColumns(before: string, after: string, align: Alignment, part: n
 /**
  * A version change as character columns (`VersionColumn`), each part of one revision beside the same part of the
  * other: the range operator, then major, minor, patch and any further number, each after its dot, then each token of
- * a prerelease or build suffix. Numbers line up by digit place, so `108 → 99` closes the hundreds and rolls the tens
+ * the prerelease, then each of the build, each section lined up only with the same section of the other. Numbers line up by digit place, so `108 → 99` closes the hundreds and rolls the tens
  * and units, and `9 → 10` opens the tens; a part only one revision has opens or closes whole (`1.2 → 1.2.3`,
  * `1.0.0 → 1.0.0-beta.2`). Undefined when the two are the same or either isn't a version (`git:abc → git:def`),
  * which is drawn as a crossfade instead.
  */
 export function versionColumns(before: string, after: string): VersionColumn[] | undefined {
   if (before === after) return undefined
-  const was = versionParts(before)
-  const now = versionParts(after)
+  const was = versionSections(before)
+  const now = versionSections(after)
   if (!was || !now) return undefined
   const columns: VersionColumn[] = []
-  for (let part = 0; part < Math.max(was.length, now.length); part++) {
-    const left = was[part] ?? []
-    const right = now[part] ?? []
-    for (let index = 0; index < Math.max(left.length, right.length); index++) {
-      const a = left[index]
-      const b = right[index]
-      columns.push(...segmentColumns(a?.text ?? '', b?.text ?? '', pairAlignment(a, b), part))
+  let part = 0
+  // Each section lines up only with the same section of the other revision, so a core number or a prerelease gained
+  // or lost (`1.2-beta → 1.2.3-beta`, `1.0.0-rc+7 → 1.0.0+7`) never shifts the sections after it.
+  for (const [section, left] of was.entries()) {
+    const right = now[section] ?? []
+    for (let index = 0; index < Math.max(left.length, right.length); index++, part++) {
+      const segments = [left[index] ?? [], right[index] ?? []] as const
+      for (let at = 0; at < Math.max(segments[0].length, segments[1].length); at++) {
+        const a = segments[0][at]
+        const b = segments[1][at]
+        columns.push(...segmentColumns(a?.text ?? '', b?.text ?? '', pairAlignment(a, b), part))
+      }
     }
   }
   return columns
@@ -132,42 +144,28 @@ export interface RollWindow {
 }
 
 /**
- * When a version change's parts move, as shares of the card's step, staged as a graph's cards are: room for the
- * characters it gains opens first (`room`, while the old version holds still), then each changed part rolls in its
- * own window (`parts`, by part), then the room of the characters it lost closes (`close`). Each part's roll takes
- * `versionRoll.span` of the rolling time between them, the next starting `versionRoll.stagger` of it later (less when
- * many parts change, so the last still ends in time), the run centred in it. A change that only swaps characters has
- * no room to open or close, and rolls through the whole step.
+ * When a version change's parts move, as shares of the card's step: each changed part rolls in its own window
+ * (`parts`, by part), taking `versionRoll.span` of the step, the next starting `versionRoll.stagger` later (less when
+ * many parts change, so the last still ends in time), the run centred in the step. Room for the characters it gains
+ * opens, and for those it loses closes, over the whole run at once (`room`), so the slide is concurrent with the roll
+ * and never pushes a part one way and then back.
  */
-export function versionRollWindows(columns: readonly VersionColumn[]): {
-  open: RollWindow
-  parts: Map<number, RollWindow>
-  close: RollWindow
-} {
-  const opens = columns.some(column => column.before === undefined)
-  const closes = columns.some(column => column.after === undefined)
-  const open = {start: 0, end: opens ? versionRoll.room : 0}
-  const close = {start: closes ? 1 - versionRoll.room : 1, end: 1}
-  const length = close.start - open.end
+export function versionRollWindows(columns: readonly VersionColumn[]): {parts: Map<number, RollWindow>; room: RollWindow} {
   const parts = [...new Set(columns.filter(changes).map(column => column.part))]
   const {span} = versionRoll
   const stagger = parts.length > 1 ? Math.min(versionRoll.stagger, (1 - span) / (parts.length - 1)) : 0
   const first = (1 - span - stagger * (parts.length - 1)) / 2
-  const at = (share: number) => open.end + share * length
+  const last = first + stagger * Math.max(0, parts.length - 1)
   return {
-    open,
-    close,
-    parts: new Map(parts.map((part, index) => [part, {start: at(first + index * stagger), end: at(first + index * stagger + span)}])),
+    parts: new Map(parts.map((part, index) => [part, {start: first + index * stagger, end: first + index * stagger + span}])),
+    room: {start: first, end: last + span},
   }
 }
 
-/**
- * How much of a character's room a column takes: one gaining a character opens as `opened` goes from 0 to 1, one
- * losing it closes as `closed` does.
- */
-function columnWidth(column: VersionColumn, opened: number, closed: number): number {
-  if (column.before === undefined) return opened
-  if (column.after === undefined) return 1 - closed
+/** How much of a character's room a column takes as room changes (`mix` 0 to 1): it opens as it gains one, closes as it loses one. */
+function columnWidth(column: VersionColumn, mix: number): number {
+  if (column.before === undefined) return mix
+  if (column.after === undefined) return 1 - mix
   return 1
 }
 
@@ -182,26 +180,25 @@ const rounded = rollRounded
 
 /**
  * The glyphs of a version change (`versionColumns`) at `progress` through the card's step, right-aligned as the card's
- * detail is (`versionRollWindows`): room for new characters opens, then each part that changed rolls, its old
- * characters rising out of their baseline as they fade and its new ones rising into it from below as they appear,
- * then the room of characters it lost closes. The parts to the left of a column that opens or closes slide, never
- * jump, and no glyph is drawn in a column narrower than a character. Columns that don't change hold perfectly still
- * (they move sideways only while room opens or closes to their right). At 0 it is the old version's glyphs where the
- * plain text draws them, at 1 the new one's. A pure function of `progress`, so scrubbing back draws the same frames.
+ * detail is (`versionRollWindows`): each part that changed rolls, its old characters rising out of their baseline as
+ * they fade and its new ones rising into it from below as they appear, while room for characters gained opens and for
+ * characters lost closes on the same clock, so the parts to their left slide rather than jump, one way only, and the
+ * version is never wider than the wider of its two revisions. Columns that don't change hold perfectly still (they
+ * move sideways only while room opens or closes to their right). At 0 it is the old version's glyphs where the plain
+ * text draws them, at 1 the new one's. A pure function of `progress`, so scrubbing back draws the same frames.
  */
 export function versionRollFrame(columns: readonly VersionColumn[], progress: number): RolledGlyph[] {
-  const {open, parts, close} = versionRollWindows(columns)
+  const {parts, room} = versionRollWindows(columns)
   const mixOf = (part: number) => {
     const window = parts.get(part)
     return window ? easeWithin(progress, window.start, window.end) : 0
   }
-  const opened = easeWithin(progress, open.start, open.end)
-  const closed = easeWithin(progress, close.start, close.end)
+  const roomMix = easeWithin(progress, room.start, room.end)
   const glyphs: RolledGlyph[] = []
   let offset = 0
   for (const [index, column] of [...columns.entries()].toReversed()) {
     const mix = mixOf(column.part)
-    const width = columnWidth(column, opened, closed)
+    const width = columnWidth(column, roomMix)
     const centre = rounded(offset + width / 2)
     offset += width
     if (!changes(column)) {

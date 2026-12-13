@@ -536,11 +536,9 @@ export const versionRoll = {
    * exactly where the plain text draws it.
    */
   advance: 0.62,
-  /** The share of the card's step that room for gained characters takes to open, and for lost ones to close. */
-  room: 0.2,
-  /** The share of the rolling time (the step less any room opening or closing) one part's roll takes. */
-  span: 0.8,
-  /** How much later each changed part starts rolling than the one before it, as a share of the rolling time. */
+  /** The share of the card's step one part's roll takes: two thirds of the first cut's 0.8, a roll 1.5 times as fast. */
+  span: 0.8 / 1.5,
+  /** How much later each changed part starts rolling than the one before it, as a share of the card's step. */
   stagger: 0.08,
   /** A glyph's position and opacity are rounded to multiples of one over this, so a frame's markup is the same however it was reached. */
   rounding: 10_000,

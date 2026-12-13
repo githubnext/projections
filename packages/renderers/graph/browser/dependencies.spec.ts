@@ -613,8 +613,8 @@ test('a changed version rolls part by part as progress moves, the same scrubbed 
       to: `package:${name}`,
     })),
   })
-  // `tight` gains and loses characters, so mid-roll it would be wider than either version: its card has no room for
-  // that beside its kind line (the graph's cards are as wide as its longest version needs), so it crossfades.
+  // `tight` gains and loses characters; its card is only as wide as its longer version needs, which the roll never
+  // exceeds, as its room opens and closes together.
   const was = lockfile({'react-query': '5.107.2', widening: '1.9.4', tight: '14.2.35'})
   const now = lockfile({'react-query': '5.108.5', widening: '1.10.4', tight: '15.0.0-rc.1'})
   const renderer = await openRenderer(page, {renderer: 'dependencies', before: was, after: now, progress: 0})
@@ -645,11 +645,14 @@ test('a changed version rolls part by part as progress moves, the same scrubbed 
     })
   const steps = Array.from({length: 51}, (_, index) => index / 50)
   const scrub = async (progresses: number[]) => {
-    const frames: {query: Glyph[]; widening: Glyph[]}[] = []
+    const frames: {query: Glyph[]; widening: Glyph[]; tight: Glyph[]}[] = []
     for (const progress of progresses) {
       await renderer.seek(progress)
-      await expect(renderer.frame.locator('[data-entity-id="package:tight"] [data-version-roll]')).toHaveCount(0)
-      frames.push({query: await glyphs('package:react-query'), widening: await glyphs('package:widening')})
+      frames.push({
+        query: await glyphs('package:react-query'),
+        widening: await glyphs('package:widening'),
+        tight: await glyphs('package:tight'),
+      })
     }
     return frames
   }
@@ -706,6 +709,11 @@ test('a changed version rolls part by part as progress moves, the same scrubbed 
       frame => frame.at(-1)?.text === '4' && near(frame.at(-1)?.x ?? 0, patch?.x ?? 0) && near(frame.at(-1)?.y ?? 0, patch?.y ?? 0),
     ),
   ).toBe(true)
+  // `tight` rolls, and its leftmost glyph never reaches past where the longer version's does.
+  const tights = forward.map(frame => frame.tight)
+  expect(tights.some(frame => frame.some(glyph => glyph.role !== 'plain'))).toBe(true)
+  const widest = Math.max(tights[0]?.[0]?.x ?? 0, tights.at(-1)?.[0]?.x ?? 0)
+  expect(tights.every(frame => frame.every(glyph => glyph.x <= widest + 0.5))).toBe(true)
   // Reduced motion crossfades in place, as before: no glyph moves.
   const still = await openRenderer(page, {renderer: 'dependencies', before: was, after: now, progress: 0, reducedMotion: true})
   for (const progress of steps) {

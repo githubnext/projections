@@ -5,7 +5,7 @@ import {classifyChange, mixedChange} from '../../emphasis.js'
 import type {TransitionNode} from '../../graph-transition.js'
 import {diffCardMetrics} from '../../diff-card/metrics.js'
 import {displayed, DiffCardLines} from './cards.js'
-import {CardChangeMarks} from './card-change.js'
+import {CardChangeMarks, plainBorderStyle} from './card-change.js'
 import {CardAccentBand, CardBadges} from './facts.js'
 import {CardLines, cardLinesLayout} from './card-lines.js'
 import type {Drawing} from './drawing.js'
@@ -90,6 +90,7 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
             width={node.width}
             height={height}
             rx="6"
+            style={plainBorderStyle(classifyChange(node), emphasis)}
           />
           <CardChangeMarks
             change={node}

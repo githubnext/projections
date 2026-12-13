@@ -199,6 +199,7 @@ export type ProbeCall =
   | 'headerCounts'
   | 'accents'
   | 'dashes'
+  | 'dashUnderlays'
   | 'frames'
   | 'insets'
   | 'labels'
@@ -600,6 +601,14 @@ export interface UnremovedDash {
   property: string
   /** Its longest dash, in CSS px (a border's `dashed` style is a dash of about three widths). */
   dash: number
+}
+
+/** A dashed edge drawn over another stroke along the same outline, which shows in its gaps (probe call `dashUnderlays`). */
+export interface DashUnderlay {
+  /** The dashed shape (`describe`). */
+  element: string
+  /** The shape under it whose stroke shows between its dashes. */
+  under: string
 }
 
 /** A change or accent color drawn inside another's surface (probe call `accents`). */

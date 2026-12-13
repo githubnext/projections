@@ -11,6 +11,7 @@ import {
 import {
   CardChangeMarks,
   cardCornerRadius,
+  plainBorderStyle,
   EdgeOrigins,
   EmptyDomain,
   useBorderWidths,
@@ -229,6 +230,7 @@ function OneRegistrationCard({
         width={diMetrics.width}
         height={height}
         rx={cardCornerRadius}
+        style={plainBorderStyle(classifyChange(frame), emphasis)}
       />
       {/* The kit card's change marks: its fill and edge, and its status in the footer band. */}
       <CardChangeMarks

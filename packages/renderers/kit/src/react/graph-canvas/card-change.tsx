@@ -1,4 +1,5 @@
 // A card's change marks in a comparison: its tinted fill and change edge, and its status footer band.
+import type {CSSProperties} from 'react'
 import {cardTextMetrics} from '../../card-text.js'
 import {SvgChangeStatus} from '../components.js'
 import type {ChangeClassification, StatusPart} from '../../emphasis.js'
@@ -9,12 +10,21 @@ import {isDrawn} from '../../policy/emphasis.js'
 export {cardCornerRadius} from '../../constants.js'
 
 /**
+ * The style of a card's plain border (its surface's stroke) under its change marks: a removed card's edge is dashed,
+ * and its gaps show the card's surface, so the plain border fades out as the dashed edge fades in rather than showing
+ * between its dashes. Other changes draw a solid edge over it, and keep it.
+ */
+export function plainBorderStyle(classification: ChangeClassification | undefined, emphasis: number): CSSProperties | undefined {
+  return classification === 'removed' && isDrawn(emphasis) ? {strokeOpacity: 1 - Math.min(1, emphasis)} : undefined
+}
+
+/**
  * A changed card's marks, as every kit card draws them: the card filled with its change's soft hue under a strong
  * edge of the same hue (inset by `inset`, see `emphasisInset`, with its radius less the inset, so it is concentric with
  * the card's border), and a footer band `footer` tall across its bottom, ruled off from the body, holding the status
  * words centred (see `SvgChangeStatus`), each marked as its band for the renderer checks (`surfaceMark`). The band is clipped to the card's shape (`node-card-shape`, rounded as the
  * card's surface is), so its corners follow the card's, and the edge is drawn again over it, so the band never covers
- * the border or pokes outside its corners. Draw it over the card's surface and under its text;
+ * the border or pokes outside its corners. Draw it over the card's surface (its stroke styled `plainBorderStyle`) and under its text;
  * everything fades with `emphasis`, and nothing is drawn at zero. `fill: false` leaves the body's fill to the
  * caller, for a card whose parts tint their own slices of it.
  *

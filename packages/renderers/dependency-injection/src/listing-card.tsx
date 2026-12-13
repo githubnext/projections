@@ -1,7 +1,7 @@
-import {useMemo} from 'react'
+import {useMemo, type CSSProperties} from 'react'
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import {changeMark, classifyChange, describeChange, unionFormMark, type StatusPart} from '@githubnext/projections-renderer-kit'
-import {CardChangeMarks, cardCornerRadius, useSelectControl} from '@githubnext/projections-renderer-kit/react'
+import {CardChangeMarks, cardCornerRadius, plainBorderStyle, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import type {ChangeStatus} from '@githubnext/projections-schemas'
 import {activate} from './card.js'
 import {listingUnionForm, markVisible} from './constants.js'
@@ -150,8 +150,23 @@ function ServicePart({
   )
 }
 
-/** The card's surface, and its whole fill when it was added or removed whole (its rows then mark nothing). */
-function Surface({top, height, clipId, tone}: {top: number; height: number; clipId: string; tone?: string | undefined}) {
+/**
+ * The card's surface, its border styled `border` (`plainBorderStyle`, under the card's change marks), and its whole fill
+ * when it was added or removed whole (its rows then mark nothing).
+ */
+function Surface({
+  top,
+  height,
+  clipId,
+  tone,
+  border,
+}: {
+  top: number
+  height: number
+  clipId: string
+  tone?: string | undefined
+  border?: CSSProperties | undefined
+}) {
   return (
     <>
       <defs>
@@ -167,6 +182,7 @@ function Surface({top, height, clipId, tone}: {top: number; height: number; clip
         width={diMetrics.width}
         height={height}
         rx={cardCornerRadius}
+        style={border}
       />
       {tone && (
         <g className="di-card-fill" data-change={tone}>
@@ -253,7 +269,13 @@ export function ListingDiffCard({
       {...changeMark(card)}
       style={emphasisStyle(strength)}
     >
-      <Surface top={top} height={card.height} clipId={clipId} tone={!holdsChanges && tone !== 'unchanged' ? tone : undefined} />
+      <Surface
+        top={top}
+        height={card.height}
+        clipId={clipId}
+        tone={!holdsChanges && tone !== 'unchanged' ? tone : undefined}
+        border={strength > markVisible ? plainBorderStyle(tone, strength) : undefined}
+      />
       <ServicePart
         unit={unit}
         layout={listing.layout}
@@ -388,7 +410,7 @@ export function ListingCard({
       className={`di-card di-listing${holdsChanges ? ' pk-holds-changes' : ''}`}
       {...unionFormMark(listingUnionForm)}
     >
-      <Surface top={top} height={frame.height} clipId={clipId} />
+      <Surface top={top} height={frame.height} clipId={clipId} border={plainBorderStyle(classifyChange(frame), emphasis)} />
       <CardChangeMarks
         change={frame}
         classification={classifyChange(frame)}

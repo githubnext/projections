@@ -5,7 +5,7 @@ import {familyHues, familyOf} from './accents/hues.js'
 import {colorAlpha, describe, effectiveOpacity, px, visible} from './paint.js'
 
 /** The longest dash that still reads as a dot, in CSS px: a dotted line may mean anything. */
-const dotted = 2
+export const dotted = 2
 const sides = ['top', 'right', 'bottom', 'left'] as const
 
 /** Whether an element is marked removed: it, or something around it, says so (`data-change`, a `removed` class). */
@@ -25,7 +25,7 @@ function percentBase(element: SVGElement): number {
  * How many CSS px one unit of an SVG shape's dash pattern is drawn as, at most: the most its transform stretches any
  * direction (1 for a non-scaling stroke), times its length over a declared `pathLength`.
  */
-function strokeScale(element: SVGGeometryElement, style: CSSStyleDeclaration): number {
+export function strokeScale(element: SVGGeometryElement, style: CSSStyleDeclaration): number {
   const declared = element.hasAttribute('pathLength') ? element.pathLength.baseVal : 0
   const calibration = declared > 0 ? element.getTotalLength() / declared : 1
   if (style.getPropertyValue('vector-effect') === 'non-scaling-stroke') return calibration
@@ -39,7 +39,7 @@ function strokeScale(element: SVGGeometryElement, style: CSSStyleDeclaration): n
 }
 
 /** The longest dash of an SVG stroke's pattern, in its own units, or 0 when it is solid. */
-function longestDash(pattern: string, element: SVGElement): number {
+export function longestDash(pattern: string, element: SVGElement): number {
   if (!pattern || pattern === 'none') return 0
   const values = pattern
     .split(/[\s,]+/u)

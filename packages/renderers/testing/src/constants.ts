@@ -243,3 +243,13 @@ export const hashShownLength = 12
 
 /** Most characters of a renderer's alert a stage's arrival diagnostics quote (`frameState`). */
 export const alertLength = 160
+
+// measure/dashes.ts
+
+/** The least alpha a stroke shows with: fainter, it draws nothing a reader sees, in a dash's gaps or anywhere. */
+export const strokeShownAlpha = 0.01
+/**
+ * How much more than the opacity around them a dashed edge and a stroke under it may be drawn with together, before
+ * the stroke counts as showing in the dashes' gaps rather than fading out as they fade in (`dashUnderlays`).
+ */
+export const dashCrossfadeSlack = 0.01

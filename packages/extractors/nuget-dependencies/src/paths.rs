@@ -95,87 +95,98 @@ pub(crate) fn unrooted(cx: &Context, said: &str) -> String {
     said
 }
 
-/// How a message may spell the directory `root`, longest first: on Windows in
-/// its verbatim form (`\\?\C:\…`, `\\?\UNC\server\…`), percent-encoded as a
-/// `file:` URL spells it (`C:/src/my%20repo`), and as it is.
+/// The spellings of the directory `root` a message may use besides its
+/// percent-encoded ones ([`without_root`] matches those), longest first: on
+/// Windows its verbatim form (`\\?\C:\…`, `\\?\UNC\server\…`) and its ordinary
+/// one, whichever `root` is in.
 pub(crate) fn spellings(root: &str, windows: bool) -> Vec<String> {
-    let mut spellings = vec![];
-    if windows {
-        match root.strip_prefix(r"\\") {
-            Some(share) if !share.starts_with('?') => spellings.push(format!(r"\\?\UNC\{share}")),
-            Some(_) => {}
-            None => spellings.push(format!(r"\\?\{root}")),
-        }
+    if !windows {
+        return vec![root.to_owned()];
     }
-    let encoded = percent_encoded(root);
-    if encoded != root {
-        spellings.push(encoded);
+    let verbatim_share = |root: &str| {
+        root.get(..8)
+            .filter(|start| start.eq_ignore_ascii_case(r"\\?\UNC\"))
+            .map(|_| format!(r"\\{}", &root[8..]))
+    };
+    let ordinary = verbatim_share(root).or_else(|| root.strip_prefix(r"\\?\").map(str::to_owned));
+    match ordinary {
+        Some(ordinary) => vec![root.to_owned(), ordinary],
+        None => match root.strip_prefix(r"\\") {
+            Some(share) => vec![format!(r"\\?\UNC\{share}"), root.to_owned()],
+            None => vec![format!(r"\\?\{root}"), root.to_owned()],
+        },
     }
-    spellings.push(root.to_owned());
-    spellings
-}
-
-/// `path` as a URL spells it: each byte but a letter, a digit, `-`, `.`, `_`,
-/// `~`, `:` or a separator as `%XX`.
-fn percent_encoded(path: &str) -> String {
-    path.bytes()
-        .map(|byte| {
-            if byte.is_ascii_alphanumeric() || b"-._~:/\\".contains(&byte) {
-                char::from(byte).to_string()
-            } else {
-                format!("%{byte:02X}")
-            }
-        })
-        .collect()
 }
 
 /// `text` with each occurrence of the directory `root` replaced by `prefix`, a
 /// relative directory ending in `/` or empty for `.`: `root/src/App.cs` becomes
-/// `{prefix}src/App.cs`, and `root` alone `.` or `prefix` without its `/`. On
-/// Windows a path may be spelt with either separator and in any case. A sibling
-/// whose name only begins with the root's last name (`/w/repo2` beside
-/// `/w/repo`) isn't the root.
+/// `{prefix}src/App.cs`, and `root` alone `.` or `prefix` without its `/`. Each
+/// byte of `root` may also be written as a `%XX` escape, in either case, as a
+/// `file:` URL may write it. On Windows a path may be spelt with either
+/// separator and in any ASCII case. A sibling whose name only begins with the
+/// root's last name (`/w/repo2` beside `/w/repo`) isn't the root.
 pub(crate) fn without_root(text: &str, root: &str, prefix: &str, windows: bool) -> String {
-    let separator = |character: char| character == '/' || (windows && character == '\\');
-    let same = |a: char, b: char| {
+    let separator = |byte: u8| byte == b'/' || (windows && byte == b'\\');
+    let same = |a: u8, b: u8| {
         if windows {
-            (separator(a) && separator(b)) || a.to_lowercase().eq(b.to_lowercase())
+            (separator(a) && separator(b)) || a.eq_ignore_ascii_case(&b)
         } else {
             a == b
         }
     };
-    let continues_name = |character: char| character.is_alphanumeric() || matches!(character, '-' | '_' | '~');
-    let root: Vec<char> = root.trim_end_matches(separator).chars().collect();
+    let root = root
+        .trim_end_matches(|character: char| character.is_ascii() && separator(character as u8))
+        .as_bytes();
     if root.is_empty() {
         return text.to_owned();
     }
-    let characters: Vec<char> = text.chars().collect();
-    let mut result = String::with_capacity(text.len());
+    let text = text.as_bytes();
+    // The byte at `at`, written as it is or escaped, and where the next one starts.
+    let byte_at = |at: usize| -> Option<(u8, usize)> {
+        let escaped = (text.get(at) == Some(&b'%'))
+            .then(|| text.get(at + 1..at + 3))
+            .flatten()
+            .and_then(|hex| u8::from_str_radix(std::str::from_utf8(hex).ok()?, 16).ok());
+        match escaped {
+            Some(byte) => Some((byte, at + 3)),
+            None => text.get(at).map(|byte| (*byte, at + 1)),
+        }
+    };
+    let continues_name = |byte: u8| byte.is_ascii_alphanumeric() || byte >= 0x80 || matches!(byte, b'-' | b'_' | b'~');
+    let mut result = Vec::with_capacity(text.len());
     let mut index = 0;
-    while index < characters.len() {
-        let end = index + root.len();
-        let matched = characters
-            .get(index..end)
-            .is_some_and(|candidate| candidate.iter().zip(&root).all(|(a, b)| same(*a, *b)));
-        let ends = match characters.get(end) {
-            Some('.') => !characters.get(end + 1).copied().is_some_and(continues_name),
-            Some(next) => !continues_name(*next),
+    while index < text.len() {
+        let mut at = index;
+        let matched = root.iter().all(|expected| match byte_at(at) {
+            Some((byte, next)) if same(byte, *expected) => {
+                at = next;
+                true
+            }
+            _ => false,
+        });
+        let following = byte_at(at);
+        let ends = match following {
+            Some((b'.', next)) => !byte_at(next).is_some_and(|(byte, _)| continues_name(byte)),
+            Some((byte, _)) => !continues_name(byte),
             None => true,
         };
         if !(matched && ends) {
-            result.push(characters[index]);
+            result.push(text[index]);
             index += 1;
             continue;
         }
-        if characters.get(end).copied().is_some_and(separator) {
-            result.push_str(prefix);
-            index = end + 1;
-        } else {
-            result.push_str(prefix.strip_suffix('/').unwrap_or("."));
-            index = end;
+        match following {
+            Some((byte, next)) if separator(byte) => {
+                result.extend_from_slice(prefix.as_bytes());
+                index = next;
+            }
+            _ => {
+                result.extend_from_slice(prefix.strip_suffix('/').unwrap_or(".").as_bytes());
+                index = at;
+            }
         }
     }
-    result
+    String::from_utf8_lossy(&result).into_owned()
 }
 
 /// The project file `relative` (`../Lib/Lib.csproj`, either separator) names from
@@ -233,6 +244,39 @@ mod tests {
             ),
             "file://../feed and ../App.csproj"
         );
+        // Escaped as any encoder chooses, in either hex case; on Unix the path's own case still counts.
+        for said in [
+            "file:///tmp/my%20repo(1)/feed",
+            "file:///tmp/my%20repo%281%29/feed",
+            "file:///tmp/my%20repo%281%29%2ffeed",
+        ] {
+            assert_eq!(unrooted(said, "/tmp/my repo(1)", "", false), "file://feed", "{said}");
+        }
+        assert_eq!(
+            unrooted("file:///TMP/my%20repo/feed", "/tmp/my repo", "", false),
+            "file:///TMP/my%20repo/feed"
+        );
+        assert_eq!(
+            unrooted("file:///C:/src/my%20repo(1)/feed", r"C:\src\my repo(1)", "", true),
+            "file:///feed"
+        );
+    }
+
+    #[test]
+    fn a_verbatim_root_is_found_in_its_ordinary_spellings_too() {
+        for (root, said, expected) in [
+            (r"\\?\C:\src\repo", r"at C:\src\repo\App.csproj", "at App.csproj"),
+            (r"\\?\C:\src\repo", "at file:///C:/src/repo/App.csproj", "at file:///App.csproj"),
+            (r"\\?\C:\src\repo", r"at \\?\C:\src\repo\App.csproj", "at App.csproj"),
+            (r"\\?\UNC\server\share\repo", r"at \\server\share\repo\App.csproj", "at App.csproj"),
+            (
+                r"\\?\UNC\server\share\repo",
+                "at file://server/share/repo/App.csproj",
+                "at file:App.csproj",
+            ),
+        ] {
+            assert_eq!(unrooted(said, root, "", true), expected, "{root}: {said}");
+        }
     }
 
     #[test]

@@ -5,7 +5,7 @@
 // - a template that appends an ending to a value (`${word}s`, `${noun}es`, `${stem}ies`);
 // - a conditional that picks an ending (`count === 1 ? '' : 's'`, `many ? 's' : ''`);
 // - the names of the word rules this rule replaced (`humanizeKind`, `pluralWord`, `pluralKind`, `pluralOf`,
-//   `kindWords`, `adjectivalKind`), so none comes back under its old name.
+//   `kindWords`, `adjectivalKind`, `sentenceCase`), so none comes back under its old name.
 
 /** Endings a template could add to the value before it. */
 const endings = /^(?:s|es|ies)(?![\p{L}\p{N}])/u
@@ -14,7 +14,15 @@ const endings = /^(?:s|es|ies)(?![\p{L}\p{N}])/u
 const endingLiterals = new Set(['s', 'es', 'ies'])
 
 /** The word rules this rule replaced. */
-export const removedWordRules = new Set(['humanizeKind', 'pluralWord', 'pluralKind', 'pluralOf', 'kindWords', 'adjectivalKind'])
+export const removedWordRules = new Set([
+  'humanizeKind',
+  'pluralWord',
+  'pluralKind',
+  'pluralOf',
+  'kindWords',
+  'adjectivalKind',
+  'sentenceCase',
+])
 
 const isLiteral = (node, value) => node.type === 'Literal' && node.value === value
 

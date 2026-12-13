@@ -182,9 +182,9 @@ Left out:
 - `words/no-derived-plurals` (`tools/scripts/words-rule.mjs`): no word is
   derived from another, so nothing appends an ending to a value (`${noun}s`),
   picks one in a conditional (`count === 1 ? '' : 's'`) or calls the word rules
-  it replaced (`humanizeKind`, `pluralWord`, `pluralKind`, …). Declare a count's
-  words for one and for any other count instead: a renderer's `declaredNouns`, a
-  `{one, other}` pair, or both literals in a ternary
+  it replaced (`humanizeKind`, `pluralWord`, `pluralKind`, `sentenceCase`, …).
+  Declare a count's words for one and for any other count instead: a renderer's
+  `declaredNouns`, a `{one, other}` pair, or both literals in a ternary
   (`count === 1 ? 'file' : 'files'`). A kind nothing names is written as written
   with its count, `service (3)` (`kindCountText`).
 - `considered/regex-backtick` (`tools/scripts/considered-rule.mjs`): a backtick

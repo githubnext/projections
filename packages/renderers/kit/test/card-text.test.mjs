@@ -203,13 +203,11 @@ test('badges wrap into rows within the card, a lone overlong one ends in an elli
   }
 })
 
-test('a kind reads in sentence case, except a name written in lowercase', () => {
-  assert.deepEqual(entityKindLine('data-source'), {text: 'Data source'})
-  assert.deepEqual(entityKindLine('rust-crate'), {text: 'Rust crate'})
+test('a kind reads as words in its case as written, with no casing derived from it', () => {
+  assert.deepEqual(entityKindLine('data-source'), {text: 'data source'})
   assert.deepEqual(entityKindLine('npm-package'), {text: 'npm package'})
   assert.deepEqual(entityKindLine('pnpm_workspace'), {text: 'pnpm workspace'})
-  // Only a whole first word keeps its case: `npmrc` is no name written in lowercase.
-  assert.deepEqual(entityKindLine('npmrc-file'), {text: 'Npmrc file'})
+  assert.deepEqual(entityKindLine('Microsoft.Web/sites'), {text: 'Microsoft.Web/sites', identifier: true})
 })
 
 test("a card's kind line makes room for its icon, and only a known icon takes room", () => {

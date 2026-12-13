@@ -1,9 +1,9 @@
 import type {ChangeStatus, DependencyInjectionExtraction, Entity} from '@githubnext/projections-schemas'
-import {sentenceCase, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {compareIds, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 import {diMetrics, type DiCardText, type DiSpan} from './geometry.js'
 import {diCardText, inlineChange} from './diff-text.js'
-import {entryLifetime, facetNouns, lifetimeLabel, linkKind, unitFacets, type DiFacetChange, type DiLinkKind} from './facets.js'
+import {entryLifetime, facetLabels, lifetimeLabel, linkKind, unitFacets, type DiFacetChange, type DiLinkKind} from './facets.js'
 import type {DiUnit} from './model.js'
 import type {DiLinkFrame} from './transition.js'
 import {diUnion, type DiUnion} from './union.js'
@@ -20,9 +20,6 @@ import {collectionNotes} from './collection.js'
 import {listingNote, registrationsText, type RegistrationRowText, type RegistrationsText} from './registration-text.js'
 import {foldCard, foldCount} from './fold-card.js'
 import type {DiFold} from './modules.js'
-
-/** `text` with its first letter capitalized, unless it starts with a name written in lowercase (see `sentenceCase`). */
-export const capitalize = sentenceCase
 
 /** A link a unit present in both revisions gained or lost, shown on its card. */
 export interface DiDependencyChange {
@@ -210,7 +207,7 @@ export function createDiDiff(
       // The lifetime and the implementation show their change in place; the other facets are listed under them.
       facets: facets
         .filter(facet => facet !== lifetimeFacet && facet !== implementationFacet)
-        .map(facet => ({...facet, key: capitalize(facetNouns[facet.facet][0])})),
+        .map(facet => ({...facet, key: facetLabels[facet.facet]})),
       dependencies,
     })
     const listing = listsRegistrations(a, b) ? diListing(a, b, unit, dependencies, part => entityRows.get(part)) : undefined

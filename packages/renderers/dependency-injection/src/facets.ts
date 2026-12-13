@@ -30,6 +30,13 @@ export const facetNouns: Record<DiFacet, [string, string]> = {
   lifetime: ['lifetime', 'lifetimes'],
 }
 
+/** Each facet's noun as it starts a line or a label, written out: "Lifetime changed". */
+export const facetLabels: Record<DiFacet, string> = {
+  service: 'Service type',
+  implementation: 'Implementation',
+  lifetime: 'Lifetime',
+}
+
 export interface DiFacetChange {
   facet: DiFacet
   before: string

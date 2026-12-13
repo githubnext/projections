@@ -19,13 +19,7 @@ import {
   useLegend,
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
-import {
-  genericMetrics,
-  kindCountText,
-  sentenceCase,
-  sharedUnit,
-  type StatisticsKey,
-} from '@githubnext/projections-renderer-sdk/presentation'
+import {genericMetrics, kindCountText, sharedUnit, type StatisticsKey} from '@githubnext/projections-renderer-sdk/presentation'
 import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Entity} from '@githubnext/projections-schemas'
 import {codeStatisticsMeasures, statisticsMotion, type StatisticsMotion} from './timeline.js'
@@ -64,8 +58,8 @@ function chartPresentation(
 ): {rows: string; noun: string; legendTitle: string} {
   if (metrics) {
     const rows = metricRowsOf()
-    // The rows' declared plural, else their kind as written: no plural is derived from it.
-    return {rows, noun: unit ?? 'value', legendTitle: sentenceCase(kindNoun(rows)?.plural ?? rows)}
+    // The rows' declared plural, else their kind, as written: no plural or casing is derived from it.
+    return {rows, noun: unit ?? 'value', legendTitle: kindNoun(rows)?.plural ?? rows}
   }
   if (byLanguage) return {rows: 'language', noun: codeStatisticsMeasures.find(item => item.id === measure)!.unit, legendTitle: 'Languages'}
   return {rows: 'line kind', noun: 'lines', legendTitle: 'Line kinds'}

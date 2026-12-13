@@ -35,10 +35,10 @@ import {
 import type {accepts} from './accepts.js'
 import {unitParts} from './model.js'
 import {unitTone} from './tone.js'
-import {capitalize, createDiDiff, diffCardBoxes, type DiDependencyChange, type DiDiff, type DiDiffUnit} from './diff-model.js'
+import {createDiDiff, diffCardBoxes, type DiDependencyChange, type DiDiff, type DiDiffUnit} from './diff-model.js'
 import {diMetrics, monoAdvance, sansAdvance} from './geometry.js'
 import {lifetimePattern, markSpan} from './lifetime-mark.js'
-import {facetNouns, type DiFacetChange} from './facets.js'
+import {facetLabels, facetNouns, type DiFacetChange} from './facets.js'
 import {
   LifetimeMark,
   LinkView,
@@ -63,27 +63,32 @@ import {listingWords, type RegistrationRow} from './registrations.js'
 import {ListingDiffCard} from './listing-card.js'
 import {compositionMargin, emptyComposition} from './constants.js'
 
-const linkNouns: Record<DiDependencyChange['kind'], [string, string]> = {
-  dependency: ['dependency', 'dependencies'],
-  'runtime resolution': ['runtime resolution', 'runtime resolutions'],
-  alias: ['alias', 'aliases'],
+/** Each link kind's words as they start a line, singular and plural: "Dependency added", "Aliases removed". */
+const linkLabels: Record<DiDependencyChange['kind'], [string, string]> = {
+  dependency: ['Dependency', 'Dependencies'],
+  'runtime resolution': ['Runtime resolution', 'Runtime resolutions'],
+  alias: ['Alias', 'Aliases'],
 }
 
 /** The facets a card names as changed, in words: "Lifetime changed", "Lifetime and implementation changed". */
 export function facetWords(facets: readonly DiFacetChange[], dependencies = false): string | undefined {
   if (!facets.length) return undefined
-  const nouns = [...facets.map(facet => facetNouns[facet.facet][0]), ...(dependencies ? ['dependencies'] : [])]
+  // The first facet starts the line, in its label's own case; the rest follow in their nouns'.
+  const nouns = [
+    ...facets.map((facet, at) => (at === 0 ? facetLabels[facet.facet] : facetNouns[facet.facet][0])),
+    ...(dependencies ? ['dependencies'] : []),
+  ]
   const listed = nouns.length === 1 ? nouns[0]! : `${nouns.slice(0, -1).join(', ')} and ${nouns.at(-1)}`
-  return `${capitalize(listed)} changed`
+  return `${listed} changed`
 }
 
 /** The links a card gained or lost, in words: "Dependency added", "Runtime resolutions removed", "Dependencies changed". */
 export function dependencyWords(dependencies: readonly DiDependencyChange[]): string {
   const kinds = new Set(dependencies.map(item => item.kind))
-  const [singular, plural] = linkNouns[kinds.size === 1 ? [...kinds][0]! : 'dependency']
+  const [singular, plural] = linkLabels[kinds.size === 1 ? [...kinds][0]! : 'dependency']
   const changes = new Set(dependencies.map(item => item.change))
   const change = changes.size === 1 ? [...changes][0]! : 'changed'
-  return capitalize(`${dependencies.length > 1 || change === 'changed' ? plural : singular} ${change}`)
+  return `${dependencies.length > 1 || change === 'changed' ? plural : singular} ${change}`
 }
 
 /** A facet change for assistive technology: "lifetime changed, was Scoped, now Singleton". */

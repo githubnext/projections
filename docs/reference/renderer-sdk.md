@@ -1421,15 +1421,6 @@ scopeRows(presented: Pick<PresentedChanges, "entities" | "relationships">): Arra
 
 A presented comparison's rows (`presentComparison`) as `changeContext` reads them.
 
-### `sentenceCase`
-
-```ts
-sentenceCase(text: string): string
-```
-
-Text as it starts a sentence or a label: its first letter capitalized (`data source` → `Data source`), unless its
-first word is a name written in lowercase (`npm package` stays `npm package`; see `lowercaseNames`).
-
 ### `sharedUnit`
 
 ```ts

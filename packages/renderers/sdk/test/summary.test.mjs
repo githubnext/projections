@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {kindCountText, sentenceCase, summaryCountText, summaryCounts, summaryItems, summarySentence} from '../dist/presentation.js'
+import {kindCountText, summaryCountText, summaryCounts, summaryItems, summarySentence} from '../dist/presentation.js'
 import {parseSummaryItems, rendererLimits} from '../dist/protocol.js'
 
 const entity = (id, kind) => ({id, kind, label: id})
@@ -145,14 +145,6 @@ test('the summary sentence: totals, then the changes that happened', () => {
     '12 workspaces +1 \u22121 · 18 dependencies +2',
   )
   assert.equal(summarySentence([{noun: workspaces, count: 1200, modified: 3}], 'en-US'), '1,200 workspaces ~3')
-})
-
-test('sentence case capitalizes a label, but not a name written in lowercase', () => {
-  assert.equal(sentenceCase('rust crates'), 'Rust crates')
-  assert.equal(sentenceCase('npm packages'), 'npm packages')
-  assert.equal(sentenceCase('pnpm'), 'pnpm')
-  assert.equal(sentenceCase('npmrc files'), 'Npmrc files')
-  assert.equal(sentenceCase(''), '')
 })
 
 test('a kind counts by key, so items sharing one count once, and false hides a kind', () => {

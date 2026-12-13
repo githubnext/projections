@@ -35,7 +35,7 @@ test('dependency-injection: a diff card says what changed', async ({page}) => {
       ((await stage.state()).summary ?? []).map(item =>
         item.type === 'fact'
           ? `${item.count} ${item.count === 1 ? item.noun.singular : item.noun.plural}`
-          : `${item.noun.plural} +${item.added ?? 0} −${item.removed ?? 0}`,
+          : `${item.noun?.plural ?? item.kind} +${item.added ?? 0} −${item.removed ?? 0}`,
       ),
     )
     .toEqual([

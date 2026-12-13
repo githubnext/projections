@@ -2015,9 +2015,9 @@ entityKindLine(kind: string): KindLineText
 ```
 
 An entity kind as a card shows it when the renderer gives no kind line of its own. A plain word or phrase
-(`resource`, `data-source`, `message_queue`) is a category, so it reads as a label in sentence case ("Resource",
-"Data source", and "npm package", whose name is lowercase; see `sentenceCase`); anything code-like (dots, slashes,
-colons, inner capitals, digits) is data, shown verbatim in mono.
+(`resource`, `data-source`, `message_queue`) is a category, so it reads as words in sans, its case as written
+("resource", "data source"; no casing is derived from it); anything code-like (dots, slashes, colons, inner
+capitals, digits) is data, shown verbatim in mono.
 
 ### `entityPresence`
 

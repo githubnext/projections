@@ -32,6 +32,7 @@ tester.run('words/no-derived-plurals', wordsPlugin.rules['no-derived-plurals'], 
     {code: 'const label = `${count} file${count === 1 ? "" : "s"}`', errors: [{messageId: 'chosen', data: {ending: 's'}}]},
     {code: "const label = word + (many ? 's' : '')", errors: [{messageId: 'chosen', data: {ending: 's'}}]},
     {code: "import {humanizeKind} from 'x'", errors: [{messageId: 'removed', data: {name: 'humanizeKind'}}]},
+    {code: 'const label = sentenceCase(kind)', errors: [{messageId: 'removed', data: {name: 'sentenceCase'}}]},
     {code: 'const plural = pluralWord(word)', errors: [{messageId: 'removed', data: {name: 'pluralWord'}}]},
   ],
 })

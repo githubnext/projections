@@ -3,7 +3,6 @@ import {rendererLimits, type DeclaredNoun, type SummaryItem, type SummaryNoun} f
 import {compareIds} from './order.js'
 import {isKindCount, keyedFact, keyedFactId, type SummaryKindCount} from './summary-distinct.js'
 
-export {sentenceCase} from './kind-nouns.js'
 export type {SummaryKindCount} from './summary-distinct.js'
 
 /** What a summary counts: one extraction, or a comparison of two (the shape of `InitPayload` and the host's subject). */

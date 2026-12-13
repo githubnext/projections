@@ -248,7 +248,9 @@ export const ciPrices = {
     'webkit-mobile': 19,
     performance: 13,
   } as Record<string, number>,
-  macos: {full: 27.1, narrowed: 18.6},
+  // A full job is one of seven shards: the median of 80 three-shard jobs on 2026-12-13, as their build plus three
+  // sevenths of their tests.
+  macos: {full: 30.5, narrowed: 18.6},
   rest: {
     setup: 12.4,
     suites: {

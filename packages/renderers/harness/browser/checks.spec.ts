@@ -39,10 +39,6 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
   'graph/terraform-database-replacement': {'link-craft': canvasBoundaries},
   'graph/terraform-modules-nat-per-az': {'link-craft': canvasBoundaries},
   'graph/terraform-plan-snapshot': {'link-craft': canvasBoundaries},
-  'graph/npm-mass-removal': {
-    'neutral-endpoints':
-      'Cards share one width from both revisions, so at After @rspack/plugin-react-refresh wraps its name at a different dot than After alone draws it.',
-  },
   'dependency-injection/forwarded-headers': {'wrap-before-cut': diFixedCards},
   'dependency-injection/keyed-generic': {'wrap-before-cut': diFixedCards},
   'dependency-injection/long-names': {'wrap-before-cut': diFixedCards},

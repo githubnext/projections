@@ -173,7 +173,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                     changes: changes.clone(),
                     cache: &cache,
                     concurrency: sweep::DEFAULT_CONCURRENCY,
-                    stop_on_timeouts: false,
+                    stop_early: false,
                     reuse: results.as_ref(),
                     sampling: Some(&adopting.sampling),
                 },
@@ -394,7 +394,7 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
             cache: &cache,
             concurrency: usize::from(args.concurrency),
             reuse: None,
-            stop_on_timeouts: true,
+            stop_early: true,
             sampling: Some(&sampling),
         },
         &|row| {

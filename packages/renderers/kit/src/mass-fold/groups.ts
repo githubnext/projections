@@ -100,9 +100,9 @@ function neighbourhood(
   return new Map([...ends].map(([id, set]) => [id, [...set].toSorted().join('\n')]))
 }
 
-/** What folding adds and hides, as it is built. */
-export interface Folding<X extends Extraction> {
-  folds: Map<string, Omit<MassFold, 'presents'> & {presents: string[]}>
+/** What folding adds and hides, as it is built: by `foldMassChanges`, or by `foldIdenticalChanges` with its own folds. */
+export interface Folding<X extends Extraction, F extends {presents: string[]} = Omit<MassFold, 'presents'> & {presents: string[]}> {
+  folds: Map<string, F>
   /** Each hidden row and the card or link drawn for it. */
   hidden: Map<string, string>
   rows: ComparisonModel<X>['entities']

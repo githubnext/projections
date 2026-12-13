@@ -20,6 +20,11 @@ inputs:
   comparison-artifact-name:
     description: The name to upload the comparison under
     default: projections-comparison
+  html:
+    description: >-
+      Also export each projection the pull request changes as a self-contained interactive viewer, <id>.html, drawn as
+      the images are, and upload them as the <comparison-artifact-name>-html artifact. 'true' exports them.
+    default: 'false'
   retention-days:
     description: Days to keep the comparison artifact (0 uses the repository default)
     default: '0'
@@ -39,6 +44,23 @@ outputs:
   notable:
     description: "'true' when the pull request affects a projection, or the base wasn't projected yet"
     value: ${{ steps.render.outputs.notable }}
+  html:
+    description: >-
+      With html, a JSON array of the viewers exported, [{id, path}], each path relative to html-directory and to the
+      html artifact
+    value: ${{ steps.render.outputs.html }}
+  html-directory:
+    description: With html, the directory holding the viewers
+    value: ${{ steps.render.outputs.html-directory }}
+  html-artifact-id:
+    description: With html, ID of the uploaded viewers' artifact
+    value: ${{ steps.upload-html.outputs.artifact-id }}
+  html-artifact-url:
+    description: With html, URL of the uploaded viewers' artifact
+    value: ${{ steps.upload-html.outputs.artifact-url }}
+  cli-path:
+    description: The Projections CLI the comparison installed, for later steps of the job
+    value: ${{ steps.resolve.outputs.cli-path }}
   artifact-id:
     description: ID of the uploaded comparison artifact
     value: ${{ steps.upload.outputs.artifact-id }}
@@ -63,6 +85,7 @@ runs:
       shell: bash
       env:
         PROJECTIONS_INPUTS: ${{ steps.resolve.outputs.directory }}
+        INPUT_HTML: ${{ inputs.html }}
       run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/pull-request/render.mjs"
     - id: upload
       if: steps.resolve.outputs.skip == 'false'
@@ -70,6 +93,18 @@ runs:
       with:
         name: ${{ inputs.comparison-artifact-name }}
         path: ${{ steps.render.outputs.directory }}
+        retention-days: ${{ inputs.retention-days }}
+        if-no-files-found: error
+        include-hidden-files: false
+        overwrite: true
+    # One artifact for every viewer: an unarchived artifact holds a single file, and an action can't upload one per
+    # projection.
+    - id: upload-html
+      if: steps.render.outputs.html-count != '' && steps.render.outputs.html-count != '0'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.comparison-artifact-name }}-html
+        path: ${{ steps.render.outputs.html-directory }}
         retention-days: ${{ inputs.retention-days }}
         if-no-files-found: error
         include-hidden-files: false

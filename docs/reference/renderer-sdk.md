@@ -2671,6 +2671,15 @@ Validates control declarations strictly: unique IDs, at most
 `rendererLimits.controls` controls and `rendererLimits.choices` choices each,
 known types and icons, defaults that are valid values.
 
+### `parseDeclaredNouns`
+
+```ts
+parseDeclaredNouns(value: unknown): Readonly<Record<string, DeclaredNoun | false>> | undefined
+```
+
+Validated declared nouns (see `DeclaredNouns`), or undefined: at most `protocolLimits.nouns` keys, each a kind or a
+collection and a kind, and each value `false` or a summary noun with an optional `summary: false`.
+
 ### `parseDetails`
 
 ```ts
@@ -2969,6 +2978,7 @@ Manifest each renderer bundle ships as `renderer.json` beside its `index.html`.
 | `format` | `format: "projections.renderer"` | Identifies the file as a renderer manifest. |
 | `handles` | `handles: Array<string>` | Definition renderer names this bundle presents, for example `["graph", "dag"]`. |
 | `name` | `name: string` | Bundle directory name, for example `basic`. |
+| `nouns` | `nouns?: Readonly<Record<string, DeclaredNoun \| false>>` | The renderer's words for the kinds it draws; absent means it declares none. See `DeclaredNouns`. |
 | `title` | `title: string` | The renderer's human-readable name, which hosts show in their messages and menus; 1 to 200 characters. |
 | `version` | `version: 0` | The manifest format version; hosts reject any other. |
 
@@ -3578,6 +3588,7 @@ A renderer bundle's build. Give exactly one of `view` and `entry`:
 | `handles` | `handles?: Array<string>` | Definition renderer names this bundle presents, for example `["graph", "dag"]`. |
 | `kit` | `kit?: string` | With `view`: the renderer kit the generated entry mounts with (default `@githubnext/projections-sdk/kit`): it imports `mountRenderer` from its `/react` entry and its styles from `/react.css`. |
 | `name` | `name: string` | Bundle name, a lowercase identifier; the host serves the bundle at `renderers/<name>/`. |
+| `nouns` | `nouns?: Readonly<Record<string, DeclaredNoun \| false>>` | The renderer's words for the kinds it draws (see `DeclaredNouns`), written to `renderer.json` and, with `view`, passed to `mountRenderer` unless the view's `options` give nouns of their own. With `entry`, pass the same object to `mountRenderer`, where function nouns may refine it. |
 | `outDir` | `outDir?: string` | Output directory (default `dist`). |
 | `title` | `title: string` | Human-readable title the host shows when this renderer is active. |
 | `view` | `view?: string` | The view module, for example `src/view.tsx`: the build generates the entry that mounts its `View` export. |

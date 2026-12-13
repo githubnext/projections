@@ -14,6 +14,7 @@ import {CardIcon} from './card-icon.js'
 import {SvgIcon} from '../icons.js'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 import {isMassFold} from '../../mass-fold.js'
+import {isIdenticalGroup} from '../../change-groups/model.js'
 import {surfaceMark} from '../../surfaces.js'
 import {expanderMetrics} from '../../constants.js'
 import {SizedCompactFace} from './compact-card.js'
@@ -30,7 +31,7 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   const synthetic = props.synthetic?.(node.id) ?? false
   const aliases = synthetic ? undefined : props.aliases?.(node.id)
   // A fold of mass changes presents its items to the host, as an entity element, and opens them, as a synthetic card.
-  const opens = synthetic || isMassFold(node.id)
+  const opens = synthetic || isMassFold(node.id) || isIdenticalGroup(node.id)
   const action = opens ? (props.syntheticAction?.(entity) ?? {label: `Show ${entity.label}`}) : undefined
   const expander = action?.expanded !== undefined
   const compact = props.compact?.(node) ?? false
@@ -51,7 +52,7 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
       {...mark(node, emphasis)}
       opacity={node.opacity}
       className={`graph-node ${selectedId === node.id ? 'selected' : ''}${receded(node.id) ? ' receded' : ''}${mixedChange(node) ? ' pk-mixed-change' : ''}${props.holdsChanges?.(node.id) ? ' pk-holds-changes' : ''}${compact ? ' pk-compact' : ''}`}
-      aria-label={action ? action.label : label(node, entity)}
+      aria-label={cardName(node, entity, action, label)}
       {...(action || drawing.selectable
         ? {
             role: 'button',
@@ -134,4 +135,18 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
 function compactIcon(node: TransitionNode, icon: ((entity: Entity) => string | undefined) | undefined) {
   const [before, after] = rowIcons(node, icon)
   return after ?? before
+}
+
+/**
+ * A card's accessible name: what activating it does, for a card that acts; for a group of identical changes, that and
+ * what the card says (its kind, label and shared change), which only it says while it is closed.
+ */
+function cardName(
+  node: TransitionNode,
+  entity: Entity,
+  action: {label: string} | undefined,
+  label: (node: TransitionNode, entity: Entity) => string,
+): string {
+  if (!action) return label(node, entity)
+  return isIdenticalGroup(node.id) ? `${action.label}. ${label(node, entity)}` : action.label
 }

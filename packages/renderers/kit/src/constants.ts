@@ -357,6 +357,14 @@ export const wrapAcross = 6
  */
 export const massFoldMinimum = 12
 
+// change-groups/model.ts
+
+/**
+ * The fewest identical changes that group into one card (`identicalChangeGroups`): below it, the cards are as quick to
+ * read one by one as one card is to open, and a group of two or three would hide which items changed behind a click.
+ */
+export const identicalGroupMinimum = 4
+
 // palette.ts
 
 /** How many colors the generated palette has to choose from. */

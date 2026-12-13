@@ -8,6 +8,7 @@ import {
   isComparisonReview,
   parseComparisonModes,
   parseHostMessage,
+  parseDeclaredNouns,
   parseRendererManifest,
   supportedComparisonModes,
   parseRendererMessage,
@@ -340,6 +341,26 @@ test('renderer fragments round-trip and reject short or missing channels', () =>
   assert.equal(readRendererFragment(''), undefined)
 })
 
+test('a manifest declares nouns by kind or by collection and kind, each a noun or false', () => {
+  const nouns = {
+    service: {singular: 'service', plural: 'services'},
+    'entities:index': {singular: 'index', plural: 'indexes', summary: false},
+    'relationships:contains': false,
+  }
+  const manifest = {format: 'projections.renderer', version: 0, name: 'basic', title: 'Basic', handles: [], nouns}
+  assert.deepEqual(parseRendererManifest(manifest).nouns, nouns)
+  assert.deepEqual(parseDeclaredNouns(nouns), nouns)
+  assert.equal(parseDeclaredNouns([]), undefined)
+  // Words are at most 64 characters counted as code points, as the manifest schema counts them.
+  assert.ok(parseDeclaredNouns({star: {singular: '🧭'.repeat(64), plural: '🧭'.repeat(64)}}))
+  assert.equal(parseDeclaredNouns({star: {singular: '🧭'.repeat(65), plural: 'stars'}}), undefined)
+  // A kind named `__proto__` is an entry like any other, never the result's prototype.
+  const proto = parseRendererManifest(
+    JSON.parse('{"format": "projections.renderer", "version": 0, "name": "p", "title": "P", "handles": [], "nouns": {"__proto__": false}}'),
+  ).nouns
+  assert.deepEqual(Object.entries(proto), [['__proto__', false]])
+})
+
 test('parseRendererManifest validates bundle manifests', () => {
   const manifest = {format: 'projections.renderer', version: 0, name: 'basic', title: 'Basic', handles: ['graph', 'dag']}
   assert.deepEqual(parseRendererManifest(manifest), manifest)
@@ -361,6 +382,13 @@ test('parseRendererManifest validates bundle manifests', () => {
     {...manifest, handles: 'graph'},
     {...manifest, handles: ['Graph']},
     {...manifest, handles: Array.from({length: 101}, (_, i) => `h${i}`)},
+    {...manifest, nouns: {service: {singular: 'service'}}},
+    {...manifest, nouns: {service: {singular: 'service', plural: ' '}}},
+    {...manifest, nouns: {service: {singular: 'service', plural: 'services', summary: true}}},
+    {...manifest, nouns: {service: {singular: 'service', plural: 'services', article: 'a'}}},
+    {...manifest, nouns: {service: true}},
+    {...manifest, nouns: {'': false}},
+    {...manifest, nouns: Object.fromEntries(Array.from({length: 257}, (_, i) => [`k${i}`, false]))},
   ]) {
     assert.throws(() => parseRendererManifest(invalid), Error, JSON.stringify(invalid)?.slice(0, 80))
   }

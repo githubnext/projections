@@ -2,7 +2,7 @@
 
 # Renderer manifest
 
-`renderer.json`, the manifest a renderer bundle ships beside its `index.html`: its name, the definition renderers it presents, and optionally the comparison modes and extractions it supports. The schema is published at its ID, `https://schemas.projections.githubnext.com/renderer/v0.json`; it is generated from TypeBox
+`renderer.json`, the manifest a renderer bundle ships beside its `index.html`: its name, the definition renderers it presents, and optionally the comparison modes and extractions it supports and its words for the kinds it draws. The schema is published at its ID, `https://schemas.projections.githubnext.com/renderer/v0.json`; it is generated from TypeBox
 definitions into [`packages/schemas/schemas/renderer/v0.json`](../../../packages/schemas/schemas/renderer/v0.json).
 
 ## Document
@@ -16,5 +16,6 @@ definitions into [`packages/schemas/schemas/renderer/v0.json`](../../../packages
 | `handles` | array of string | Yes | The definition renderer names the bundle presents, such as `["graph", "dag"]`. At most 100 items. |
 | `comparisonModes` | array of `"diff"` or `"side-by-side"` or `"animated"` or `"swipe"` |  | The comparison modes the bundle supports; absent means side by side, animated and swipe. At least 1 item. Items are unique. |
 | `accepts` | array of object |  | The extractions the bundle presents, by domain schema and optional vocabulary; absent means any. At least 1 item. At most 32 items. Items are unique. |
+| `nouns` | map of `false` or object |  | The renderer's words for the kinds it draws, keyed by kind or by collection and kind (`entities:index`): a singular and plural noun, or `false` for a kind it never draws. At most 256 properties. |
 
 No other properties are allowed.

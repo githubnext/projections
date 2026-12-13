@@ -202,5 +202,8 @@ export function notable(index) {
   return Boolean(index.base?.missing) || index.projections.some(projection => projection.notable)
 }
 
+/** A projection's interactive viewer, with html: `<id>.html`. */
+export const htmlName = id => `${id}.html`
+
 /** A projection's image in the artifact and on the snapshots branch: a snapshot's own name. */
 export {snapshotName as imageName} from '../lib.mjs'

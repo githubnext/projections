@@ -32,13 +32,18 @@ export interface CardFacts {
 function sizeFormats(model: ComparisonModel, field: string, locale: string | undefined) {
   const plain = compactNumbers([], locale)
   const changed = new Map<string, (value: number) => string>()
+  // By value too, for a card the canvas draws for items that changed alike (a group of identical changes): it holds
+  // their values, under an ID of its own. One format tells every changed value apart, so no pair's change reads as none.
+  const changedValues = new Set<number>()
   for (const {before, after} of model.entities) {
     const values = [before && numberValue(before, field), after && numberValue(after, field)]
     if (!before || !after || values[0] === undefined || values[1] === undefined || values[0] === values[1]) continue
     const format = compactNumbers([values[0], values[1]], locale)
     changed.set(before.id, format).set(after.id, format)
+    changedValues.add(values[0]).add(values[1])
   }
-  return (entity: Entity) => changed.get(entity.id) ?? plain
+  const anyChanged = compactNumbers([...changedValues], locale)
+  return (entity: Entity, value: number) => changed.get(entity.id) ?? (changedValues.has(value) ? anyChanged : plain)
 }
 
 /** The card fact control values (pointers or `none`) a document's cards are drawn with. */
@@ -101,7 +106,7 @@ export function cardFacts(model: ComparisonModel, options: CardFactOptions): Car
       : {
           detail: (entity: Entity) => {
             const value = numberValue(entity, sizeField)
-            return value === undefined ? undefined : compact(entity)(value)
+            return value === undefined ? undefined : compact(entity, value)(value)
           },
         }),
     ...(colorBy && palette

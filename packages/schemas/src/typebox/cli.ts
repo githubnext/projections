@@ -245,7 +245,15 @@ export const CliValidationSchema = define(
       }),
       scenarios: Type.Optional(annotated(Count, {description: 'The scenarios, for `projections.scenarios`.'})),
       reproduced: Type.Optional(
-        Type.Literal(false, {description: "A comparison by a custom comparator, which wasn't recomputed without `--comparator`."}),
+        Type.Literal(false, {
+          description:
+            "A comparison its comparator wasn't rerun to reproduce, only checked against its extractions: a custom comparator's without `--comparator`, or another CLI version's default or built-in comparator's.",
+        }),
+      ),
+      notices: Type.Optional(
+        Type.Array(Type.String(), {
+          description: "A comparison not reproduced: its notices, which say why when another CLI version's comparator made it.",
+        }),
       ),
     },
     {description: 'A valid saved extraction, comparison or scenarios document (`projections validate --json`).'},

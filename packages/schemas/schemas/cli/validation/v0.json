@@ -19,9 +19,14 @@
       "maximum": 9007199254740991
     },
     "reproduced": {
-      "description": "A comparison by a custom comparator, which wasn't recomputed without `--comparator`.",
+      "description": "A comparison its comparator wasn't rerun to reproduce, only checked against its extractions: a custom comparator's without `--comparator`, or another CLI version's default or built-in comparator's.",
       "type": "boolean",
       "const": false
+    },
+    "notices": {
+      "description": "A comparison not reproduced: its notices, which say why when another CLI version's comparator made it.",
+      "type": "array",
+      "items": {"type": "string"}
     }
   }
 }

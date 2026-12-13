@@ -24,7 +24,9 @@ import {labelGrowth, totalGrowth} from './card-growth.js'
 import {useMassFolds} from './mass-folds.js'
 import {compactCards} from './compact-cards.js'
 import {useNeighbourGroups} from './neighbour-groups.js'
+import {useIdenticalGroups} from './identical-groups.js'
 import {isMassFold} from '../../mass-fold.js'
+import {isIdenticalGroup} from '../../change-groups/model.js'
 import {statusNode, useSettledCallbacks} from './settled-callbacks.js'
 
 /**
@@ -33,7 +35,7 @@ import {statusNode, useSettledCallbacks} from './settled-callbacks.js'
  */
 function expanderRoom(props: GraphCanvasProps, row: EntityChange<Entity>): number {
   const expands =
-    ((props.synthetic?.(row.id) ?? false) || isMassFold(row.id)) &&
+    ((props.synthetic?.(row.id) ?? false) || isMassFold(row.id) || isIdenticalGroup(row.id)) &&
     props.syntheticAction?.((row.after ?? row.before)!)?.expanded !== undefined
   return expands ? expanderMetrics.size + 4 : 0
 }
@@ -67,12 +69,12 @@ interface Laid {
  * host-driven change emphasis. A dozen or more sibling cards removed (or added)
  * together fold into one card that counts them and opens in place
  * (`foldMassChanges`), as do the Changes scope's neighbour groups
- * (`useNeighbourGroups`). Its presentation callbacks are held by what they return (`useSettledCallbacks`), so a
- * renderer may pass new functions on every render: only a callback that returns something else lays the graph out
- * again.
+ * (`useNeighbourGroups`), and in the Changes scope, identical changes (`useIdenticalGroups`). Its presentation
+ * callbacks are held by what they return (`useSettledCallbacks`), so a renderer may pass new functions on every render:
+ * only a callback that returns something else lays the graph out again.
  */
 export function GraphCanvas(props: GraphCanvasProps) {
-  const latest = useMassFolds(useNeighbourGroups(props))
+  const latest = useIdenticalGroups(useMassFolds(useNeighbourGroups(props)))
   return <Canvas props={useSettledCallbacks(latest)} latest={latest} />
 }
 

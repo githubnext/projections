@@ -43,13 +43,12 @@ conventions are often where a change's real meaning is.
 Here is an example. A large Go service registers its HTTP routes in the normal
 way, so `go-request-flows` draws them. Its agent tools are different: each tool
 is a string constant, and what a tool can do is decided by which predicate's
-`switch` lists that constant (a read-only predicate, a predicate for writes that
-must not repeat, a predicate for effects with receipts), and by a
-`switch call.ToolName` that dispatches it. A pull request that moves one
-constant from the read-only list to the two write lists changes what that tool
-can do, and that's exactly what a reviewer needs to see. No call changed,
-though, so a call-graph extractor can't tell, and no list of function names in
-an input could describe the convention well.
+`switch` lists that constant (a read-only list, or one of the lists of writes),
+and by a `switch` on the call's name that dispatches it. A pull request that
+moves one constant from the read-only list to the two write lists changes what
+that tool can do, and that's exactly what a reviewer needs to see. No call
+changed, though, so a call-graph extractor can't tell, and no list of function
+names in an input could describe the convention well.
 
 Before this rule, the team had two choices:
 
@@ -339,32 +338,32 @@ convention it couldn't express is hand-written path dispatch: routes that a
 handler serves by testing path segments rather than by registering them.
 
 ```go
-func (h *Handler) api(w http.ResponseWriter, r *http.Request) {
-	path := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/"), "/")
+func (h *Handler) shop(w http.ResponseWriter, r *http.Request) {
+	path := strings.Split(strings.TrimPrefix(r.URL.Path, "/shop/"), "/")
 	switch {
-	case len(path) == 2 && path[0] == "projects":
-		h.project(w, r, path[1])
-	case len(path) >= 3 && path[0] == "projects" && path[2] == "items":
-		h.items(w, r, path[1], path[2:])
+	case len(path) == 2 && path[0] == "stores":
+		h.store(w, r, path[1])
+	case len(path) >= 3 && path[0] == "stores" && path[2] == "orders":
+		h.orders(w, r, path[1], path[2:])
 	}
 }
 
-func (h *Handler) items(w http.ResponseWriter, r *http.Request, project string, path []string) {
-	if len(path) == 2 && path[1] == "archive" {
-		h.archive(w, r, project) // POST /api/projects/{}/items/archive
+func (h *Handler) orders(w http.ResponseWriter, r *http.Request, store string, path []string) {
+	if len(path) == 2 && path[1] == "refund" {
+		h.refund(w, r, store) // POST /shop/stores/{}/orders/refund
 	}
 }
 ```
 
-Each branch is a route: `/api/projects/{}` and `/api/projects/{}/items/…`, and
-`items` refines the second with the segments it tests in the slice it was given.
-Expressing this needs two facts the core doesn't have yet:
+Each branch is a route: `/shop/stores/{}` and `/shop/stores/{}/orders/…`, and
+`orders` refines the second with the segments it tests in the slice it was
+given. Expressing this needs two facts the core doesn't have yet:
 
 - **Branch conditions.** For each `if` and `case`, the conjunction of what its
-  condition tests (`len(path) == 2`, `path[0] == "projects"`, a call to a
-  predicate such as `remoteAttemptTool(call.ToolName)`) and what the branch
-  calls. A subject must be able to be an index expression (`path[0]`, whose
-  `Expression` gains an index step), and a test can be a comparison of `len(x)`.
+  condition tests (`len(path) == 2`, `path[0] == "stores"`, a call to a
+  predicate such as `isMutation(req.Method)`) and what the branch calls. A
+  subject must be able to be an index expression (`path[0]`, whose `Expression`
+  gains an index step), and a test can be a comparison of `len(x)`.
 - **Slice-argument flow.** For each call, which caller expression each argument
   is (`path[2:]` is the caller's `path` from index 2), so a pass can carry the
   segments a dispatcher matched into the one it hands the rest of the path to.

@@ -1,7 +1,7 @@
 // The comment command's sticky comment, and the checks it makes of the index the compare command wrote before it
 // trusts any of it. Repository text is escaped; the body fits GitHub's limit. No dependencies.
 import {commentLimit, commitSha, htmlText, markdownCode, markdownText, projectionId} from '../lib.mjs'
-import {imageName, maxChangeText, maxNoteText, maxNotes, themes} from './lib.mjs'
+import {htmlName, imageName, maxChangeText, maxNoteText, maxNotes, themes} from './lib.mjs'
 
 /** Starts the sticky comment, so a later run finds and updates it; the Action's own `comment` input uses another. */
 export const comparisonMarker = '<!-- projections:pull-request-comparison -->'
@@ -55,6 +55,12 @@ export function checkIndex(index) {
       ) {
         fail(`${projection.id} lists an invalid image`)
       }
+    }
+    if (
+      projection.html !== undefined &&
+      (projection.html?.path !== htmlName(projection.id) || !/^[0-9a-f]{64}$/u.test(projection.html?.sha256 ?? ''))
+    ) {
+      fail(`${projection.id} lists an invalid viewer`)
     }
   }
   return index

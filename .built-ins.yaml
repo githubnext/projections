@@ -9,7 +9,13 @@
 #
 # pending: the built-ins not decomposed yet. It only shrinks: remove a built-in once it is declared above, and never add
 # one; a new built-in is decomposable from the start.
-decomposed: {}
+decomposed:
+  extractors/go-request-flows:
+    library: [packages/extractors/sdk-go/requestflows, packages/extractors/sdk-go/goprogram]
+    entry: [packages/extractors/go-request-flows/src/lib.rs, packages/extractors/sdk-go/cmd/go-request-flows/main.go]
+    runtime: packages/extractors/go-support
+    composition: requestflows.Default
+    conformance: packages/extractors/sdk-go/requestflows/extend_test.go
 pending:
   - extractors/aspire-app-model
   - extractors/azure-what-if
@@ -30,7 +36,6 @@ pending:
   - extractors/go-dependencies
   - extractors/go-orm-schema
   - extractors/go-public-api
-  - extractors/go-request-flows
   - extractors/jpa-schema
   - extractors/mix-dependencies
   - extractors/nestjs-di

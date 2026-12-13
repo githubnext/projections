@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+mod evidence;
 mod sections;
 mod uses;
 
@@ -20,7 +21,8 @@ use sections::{RECEIVER_DEPTH, Receiver, SECTION_SEPARATOR, receiver};
 const REQUIRED_CALL: &str = "GetRequiredValue";
 
 /// Reads of a configuration key that a `?? throw` right after them makes required: `GetValue<T>("Key")` and
-/// `GetConnectionString("Name")`, whose key is under `ConnectionStrings`; an indexer (`configuration["Key"]`) too.
+/// `GetConnectionString("Name")`, whose key is under `ConnectionStrings`; an indexer (`configuration["Key"]`) too, when
+/// its receiver is shown to be the configuration (`evidence::configured`).
 const OPTIONAL_CALLS: [(&str, Option<&str>); 2] = [("GetValue", None), ("GetConnectionString", Some(CONNECTION_SECTION))];
 /// The section `GetConnectionString` reads its key under.
 const CONNECTION_SECTION: &str = "ConnectionStrings";
@@ -192,6 +194,7 @@ fn guarded(text: &str, code: &str, start: usize, end: usize) -> Option<Read> {
     for (at, _) in code[start..close].match_indices('[') {
         if let Some((key, end)) = literal_argument(text, code, start + at + 1, ']')
             && end == close
+            && evidence::configured(code, start + at, RECEIVER_DEPTH)
         {
             candidates.push((
                 start + at,
@@ -368,7 +371,7 @@ void B() { var twice = configuration.GetSection("Two"); var key = twice["Key"] ?
         let ambiguous: Vec<_> = reads(twice).into_iter().map(|read| (read.key, read.resolved)).collect();
         assert_eq!(ambiguous, [("Key".to_owned(), false)]);
         // Characters wider than a byte round a receiver or in a key: no panic, and the key as written.
-        let wide = "var a =\u{a0}config[\"Clé\"] ?? throw new X(); var b = «auth»[\"Key\"] ?? throw new X();";
+        let wide = "IConfiguration config; var a =\u{a0}config[\"Clé\"] ?? throw new X(); var b = «auth»[\"No\"] ?? throw new X(); var c = ü.Configuration[\"Key\"] ?? throw new X();";
         let read: Vec<_> = reads(wide).into_iter().map(|read| read.key).collect();
         assert_eq!(read, ["Clé", "Key"]);
         let found: Vec<_> = reads(text).into_iter().map(|read| (read.key, read.resolved)).collect();
@@ -387,7 +390,7 @@ void B() { var twice = configuration.GetSection("Two"); var key = twice["Key"] ?
     fn a_typed_read_keeps_its_placeholder_whichever_order_the_reads_come_in() {
         let root = tempfile::tempdir().unwrap();
         let typed = r#"var retries = config.GetValue<int?>("retries") ?? throw new X();"#;
-        let untyped = r#"var retries = config["Retries"] ?? throw new X();"#;
+        let untyped = r#"var retries = builder.Configuration["Retries"] ?? throw new X();"#;
         // Whichever comes first, and in whichever case: one key, which the integer read gives its placeholder.
         for (first, second) in [(typed, untyped), (untyped, typed)] {
             std::fs::create_dir_all(root.path().join("App")).unwrap();
@@ -439,7 +442,7 @@ var other = new MyUri(configuration.GetRequiredValue("Lookalike"));
 var uri = new Uri(endpoint);
 var direct = new Uri(config.GetValue<System.String>("Direct") ?? throw new X());
 var catalog = config.GetSection("Services").GetConnectionString("Catalog") ?? throw new X();
-var lower = config["Services:connectionstrings:Orders"] ?? throw new X();
+var lower = builder.Configuration["Services:connectionstrings:Orders"] ?? throw new X();
 "#,
         );
         assert_eq!(
@@ -453,11 +456,24 @@ var lower = config["Services:connectionstrings:Orders"] ?? throw new X();
         );
         // A name declared twice (two methods' own `value`) is no evidence for either.
         let twice = keys(
-            r#"void A() { var value = config["First"] ?? throw new X(); }
+            r#"void A() { var value = builder.Configuration["First"] ?? throw new X(); }
 void B() { var value = Other(); var u = new Uri(value); }
 "#,
         );
         assert_eq!(twice, [("First".into(), "placeholder".into())]);
+    }
+
+    #[test]
+    fn a_dictionary_read_is_not_configuration() {
+        let found = keys(
+            r#"void Configure(IDictionary<string, string> values, IConfiguration configuration)
+{
+    var mode = values["Mode"] ?? throw new InvalidOperationException();
+    var region = configuration["Region"] ?? throw new InvalidOperationException();
+}
+"#,
+        );
+        assert_eq!(found, [("Region".into(), "placeholder".into())]);
     }
 
     #[test]

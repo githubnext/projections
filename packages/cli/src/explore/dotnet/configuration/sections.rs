@@ -4,7 +4,7 @@
 use super::literal_argument;
 
 /// Calls that give a section of the configuration (`configuration.GetSection("Auth")`), whose reads are of keys under it.
-const SECTION_CALLS: [&str; 2] = ["GetSection", "GetRequiredSection"];
+pub(super) const SECTION_CALLS: [&str; 2] = ["GetSection", "GetRequiredSection"];
 /// The separator between a configuration section and a key under it.
 pub(super) const SECTION_SEPARATOR: &str = ":";
 /// How many sections and local variables a read's receiver is followed back through, at most.
@@ -69,7 +69,7 @@ pub(super) fn receiver(text: &str, code: &str, end: usize, depth: usize) -> Rece
 }
 
 /// What a file assigns a local variable (`assigned`).
-enum Assignment {
+pub(super) enum Assignment {
     None,
     /// Where the one value assigned ends.
     One(usize),
@@ -77,8 +77,17 @@ enum Assignment {
 }
 
 /// Where the value assigned to the local variable `name` ends (`var name = …;`), when the file assigns it once.
-fn assigned(code: &str, name: &str) -> Assignment {
-    let mut found = Assignment::None;
+pub(super) fn assigned(code: &str, name: &str) -> Assignment {
+    match assignments(code, name).as_slice() {
+        [] => Assignment::None,
+        [one] => Assignment::One(*one),
+        _ => Assignment::Many,
+    }
+}
+
+/// Where each value the file assigns to the local variable `name` ends (`var name = …;`).
+pub(super) fn assignments(code: &str, name: &str) -> Vec<usize> {
+    let mut found = Vec::new();
     for (at, _) in code.match_indices(name) {
         let preceded = code[..at]
             .chars()
@@ -90,19 +99,15 @@ fn assigned(code: &str, name: &str) -> Assignment {
             continue;
         }
         let value = at + name.len() + (rest.len() - operator.len()) + 1;
-        let Some(close) = code[value..].find(';') else {
-            continue;
-        };
-        found = match found {
-            Assignment::None => Assignment::One(value + close),
-            _ => return Assignment::Many,
-        };
+        if let Some(close) = code[value..].find(';') {
+            found.push(value + close);
+        }
     }
     found
 }
 
 /// The index of the `(` that the `)` ending `before` closes.
-fn opening(before: &str) -> Option<usize> {
+pub(super) fn opening(before: &str) -> Option<usize> {
     let mut depth = 0usize;
     for (index, character) in before.char_indices().rev() {
         match character {

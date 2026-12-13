@@ -18,7 +18,7 @@ import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {parse} from 'yaml'
 import {decompositionProblems, design, firstPartyScope, npmSdk, registryFile} from './check-built-ins/decomposition.mjs'
-import {registryFromFiles} from './check-built-ins/registry.mjs'
+import {registryFromFiles, registryPaths} from './check-built-ins/registry.mjs'
 import {scriptImports} from './check-built-ins/sources.mjs'
 
 export * from './check-built-ins/decomposition.mjs'
@@ -164,8 +164,10 @@ if (import.meta.main) {
         .map(entry => (entry === '.' ? npmSdk : `${npmSdk}/${entry.slice(2)}`)),
     ]),
   }
-  const paths = ['extractors', 'renderers'].flatMap(kind =>
-    (repo.list(`${registryFile}/${kind}`) ?? []).map(name => `${registryFile}/${kind}/${name}`),
+  const paths = registryPaths(
+    ['extractors', 'renderers'].flatMap(kind =>
+      (repo.list(`${registryFile}/${kind}`) ?? []).map(name => `${registryFile}/${kind}/${name}`),
+    ),
   )
   const loaded = registryFromFiles(paths.map(path => [path, repo.read(path)]))
   const registry = loaded.registry
@@ -178,9 +180,10 @@ if (import.meta.main) {
     if (!listed.ok) {
       throw new Error(`Cannot read ${registryFile} at ${revision}; the pending ratchet cannot be checked`)
     }
-    if (listed.output) {
+    const basePaths = registryPaths(listed.output ? listed.output.split('\n') : [])
+    if (basePaths.length) {
       const base = registryFromFiles(
-        listed.output.split('\n').map(path => {
+        basePaths.map(path => {
           const file = git('show', `${revision}:${path}`)
           if (!file.ok) throw new Error(`Cannot read ${path} at ${revision}`)
           return [path, file.output]

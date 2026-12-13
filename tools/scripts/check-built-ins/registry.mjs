@@ -1,5 +1,10 @@
 import {parse} from 'yaml'
 
+/** Direct files in the two registry directories, in either a working tree or a Git tree. */
+export function registryPaths(paths) {
+  return paths.filter(path => /^\.built-ins\/(?:extractors|renderers)\/[^/]+$/u.test(path))
+}
+
 /**
  * Collect the per-built-in declarations. The filename owns exactly one identity, so separate decompositions edit
  * separate files. Reject malformed or misplaced declarations before using them to establish the ratchet.

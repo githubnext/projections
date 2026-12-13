@@ -10,6 +10,7 @@ import {
   goRefers,
   rendererBuiltIns,
   registryFromFiles,
+  registryPaths,
   rustModules,
   rustCode,
   rustPathDependencies,
@@ -105,6 +106,19 @@ test('split registry files own exactly one matching identity', () => {
   )
   assert.match(registryFromFiles([['.built-ins/extractors/flows.yaml', 'pending: [']]).problems[0], /invalid YAML/u)
   assert.match(registryFromFiles([['.built-ins/extractors/flows.txt', '']]).problems[0], /expected .built-ins/u)
+})
+
+test('registry discovery treats working and base trees alike', () => {
+  assert.deepEqual(
+    registryPaths([
+      '.built-ins/README.md',
+      '.built-ins/extractors/flows.yaml',
+      '.built-ins/extractors/nested/other.yaml',
+      '.built-ins/renderers/invalid.txt',
+      '.built-ins/other/entry.yaml',
+    ]),
+    ['.built-ins/extractors/flows.yaml', '.built-ins/renderers/invalid.txt'],
+  )
 })
 
 test('pending only shrinks: an entry missing from the base list, or a built-in new since the base, is an addition', () => {

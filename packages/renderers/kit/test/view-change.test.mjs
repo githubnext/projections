@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {followRoute, morphFrames, openingPresence} from '../dist/graph-canvas/view-change.js'
-import {heldZoom, stepZoom} from '../dist/zoom.js'
+import {clampZoom, heldZoom, stepZoom} from '../dist/zoom.js'
 import {foldsOf, keptCard} from '../dist/react/graph-canvas/moving-view.js'
 
 // A change of view (a group opened, the Changes scope and All): every frame between the two views, on one clock.
@@ -171,6 +171,10 @@ test('a scale held across a change of content stays below the new fit only when 
   assert.equal(stepZoom(0.67, 1 / 1.5, 1), 0.67)
   assert.ok(stepZoom(0.67, 1.5, 1) > 0.67)
   assert.equal(stepZoom(2, 1 / 2, 1), 1)
+  // Zooming in below the fit steps by its factor, rather than jumping to the fit; a step of 1 changes nothing.
+  assert.ok(Math.abs(stepZoom(0.2, Math.exp(1 / 400), 1) - 0.2 * Math.exp(1 / 400)) < 1e-9)
+  assert.equal(stepZoom(0.2, 1, 1), 0.2)
+  assert.equal(stepZoom(0.9, 1.5, 1), clampZoom(1.35, 1))
 })
 
 test('a relationship into a block opening out of a fold stays on the block’s tray, not its card', () => {

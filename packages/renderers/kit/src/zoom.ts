@@ -40,11 +40,14 @@ export function heldZoom(value: number, fit: number, below = false): number {
 
 /**
  * The zoom a step from `current` by `factor` (a zoom control's or the wheel's) lands on: within the zoom range
- * (`clampZoom`), but never the other way from the step, so zooming out from a zoom held below the fit (`heldZoom`) keeps
- * it rather than enlarging the drawing to the fit, and zooming in never shrinks it.
+ * (`clampZoom`), but never the other way from the step. Below the fit, where only a held scale puts it (`heldZoom`),
+ * zooming in steps towards the fit by `factor` and zooming out keeps the zoom, rather than either enlarging the drawing
+ * to the fit at once.
  */
 export function stepZoom(current: number, factor: number, fit: number): number {
-  const next = clampZoom(current * factor, fit)
+  const stepped = current * factor
+  if (current < 1 && stepped < 1) return factor < 1 ? current : stepped
+  const next = clampZoom(stepped, fit)
   return factor < 1 ? Math.min(current, next) : Math.max(current, next)
 }
 

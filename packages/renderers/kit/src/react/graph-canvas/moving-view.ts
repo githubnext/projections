@@ -131,7 +131,7 @@ export function useViewChange(
   let anchored = false
   if (relaid && anchor && anchor !== used) {
     setUsed(anchor)
-    setHeld({key: anchor, scale: last.scale})
+    setHeld({key: anchor, scale: last.scale, below: true})
     anchored = keep(last, previous, anchor.from, anchor.to)
   }
   // A new scope lays the document out again: the cards move from the old layout to the new one, those it adds or leaves

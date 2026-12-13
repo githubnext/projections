@@ -214,6 +214,21 @@ export class RendererFrame {
     this.iframe.focus()
   }
 
+  /**
+   * How the frame is sized, for a host that waits for it to arrive at a height: whether it fills its container, the
+   * height its renderer last asked for (as applied), its element's style and laid-out heights, and its last height
+   * requests with how long ago each was made (`HeightRequests.recent`).
+   */
+  sizeReport(): {fill: boolean; requested: number; style: string; client: number; recent: readonly {px: number; agoMs: number}[]} {
+    return {
+      fill: this.fill,
+      requested: this.requestedHeight,
+      style: this.iframe.style.height,
+      client: this.iframe.clientHeight,
+      recent: this.heights.recent(),
+    }
+  }
+
   /** Fills the container's height, or follows the renderer's requested height again. */
   setFill(fill: boolean): void {
     if (fill === this.fill) return

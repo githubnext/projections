@@ -13,6 +13,7 @@ import type {DiffCardText} from '../../diff-card/metrics.js'
 import type {FieldLine} from '../../diff/lines.js'
 import {relationshipFieldLines} from '../../graph-canvas/relationship-fields.js'
 import {graphEntityLimit, type GraphCanvasProps} from './props.js'
+import {focusedEntityLimit} from '../../constants.js'
 import {graphCap, type GraphCap} from '../../graph-canvas/cap.js'
 import {LaidOutGraph} from './laid-out-graph.js'
 import {sameItems} from './same-items.js'
@@ -27,6 +28,7 @@ import {useNeighbourGroups} from './neighbour-groups.js'
 import {useIdenticalGroups} from './identical-groups.js'
 import {isMassFold} from '../../mass-fold.js'
 import {isIdenticalGroup} from '../../change-groups/model.js'
+import {useKindLabel} from '../kind-nouns.js'
 import {statusNode, useSettledCallbacks} from './settled-callbacks.js'
 
 /**
@@ -74,7 +76,9 @@ interface Laid {
  * only a callback that returns something else lays the graph out again.
  */
 export function GraphCanvas(props: GraphCanvasProps) {
-  const latest = useIdenticalGroups(useMassFolds(useNeighbourGroups(props)))
+  // A card's kind line says the definition's word for its kind first, then the renderer's (`useKindLabel`).
+  const kindLabel = useKindLabel(props.kindLabel)
+  const latest = useIdenticalGroups(useMassFolds(useNeighbourGroups({...props, kindLabel})))
   return <Canvas props={useSettledCallbacks(latest)} latest={latest} />
 }
 
@@ -90,8 +94,10 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   const source = props.scope?.all ?? props.source
   const orientation = props.orientation ?? 'vertical'
   const compound = props.compound ?? false
-  // Past the limit, the changes and the most connected entities are laid out, with the relationships among them.
-  const cap = useMemo(() => graphCap(model, graphEntityLimit, visibleIds), [model, visibleIds])
+  // Past the limit, the changes and the most connected entities are laid out, with the relationships among them; opened
+  // on one item, the item and those nearest it.
+  const around = props.focusRequest?.id
+  const cap = useMemo(() => graphCap(model, graphEntityLimit, visibleIds, around, focusedEntityLimit), [model, visibleIds, around])
   const {include} = cap
   // Shared prerequisites join and split at one point in a pipeline's own layout (its jobs, and the trigger that starts
   // them); comparisons draw every link.

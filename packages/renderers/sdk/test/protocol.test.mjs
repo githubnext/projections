@@ -853,16 +853,26 @@ test('a drawn report says how much a picture draws, never more changes than item
     assert.equal(parseRendererMessage(envelope({type: 'drawn', ...size}), channel), undefined, JSON.stringify(size))
   }
   assert.equal(parseRendererMessage(envelope({type: 'drawn', items: 4, changes: 1, ids: []}), channel), undefined)
+  // Opened on an item, whether it draws it.
+  assert.deepEqual(parseRendererMessage(envelope({type: 'drawn', items: 4, changes: 1, focused: false}), channel), {
+    type: 'drawn',
+    items: 4,
+    changes: 1,
+    focused: false,
+  })
+  assert.equal(parseRendererMessage(envelope({type: 'drawn', items: 4, changes: 1, focused: 'yes'}), channel), undefined)
 
   const fake = fakeWindow()
   const client = connectRenderer({}, {capabilities: {changeHighlighting: 'none'}, window: fake.view})
   client.drawn({items: 40.4, changes: 7})
   client.drawn({items: 3, changes: 9})
   client.drawn({items: -2, changes: Number.NaN})
-  const [, rounded, capped, floored] = fake.posted.map(({data}) => parseRendererMessage(data, channel))
+  client.drawn({items: 5, changes: 1, focused: true})
+  const [, rounded, capped, floored, focused] = fake.posted.map(({data}) => parseRendererMessage(data, channel))
   assert.deepEqual(rounded, {type: 'drawn', items: 40, changes: 7})
   assert.deepEqual(capped, {type: 'drawn', items: 3, changes: 3})
   assert.deepEqual(floored, {type: 'drawn', items: 0, changes: 0})
+  assert.deepEqual(focused, {type: 'drawn', items: 5, changes: 1, focused: true})
 })
 
 test("a renderer's details of a selection are validated strictly, skip unknown item types, and the client fits them", () => {

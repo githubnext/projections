@@ -14,6 +14,61 @@ internal static partial class PublicApi
     private static bool Exported(ISymbol symbol) =>
         symbol.DeclaredAccessibility is Accessibility.Public or Accessibility.Protected or Accessibility.ProtectedOrInternal;
 
+    /// <summary>
+    /// A member the compiler generates for a record (<c>Equals</c>, <c>GetHashCode</c>, <c>ToString</c>,
+    /// <c>==</c>, <c>!=</c>, <c>Deconstruct</c>, <c>&lt;Clone&gt;$</c>, <c>PrintMembers</c>,
+    /// <c>EqualityContract</c> and the copy constructor): the record declaration implies them, so they
+    /// aren't listed as API anyone wrote, but its type's contract names them (<see cref="Generated"/>).
+    /// Its implicit parameterless constructor is listed, as a class's is: callers name it. So are the
+    /// members it writes by hand.
+    /// </summary>
+    private static bool RecordGenerated(ISymbol member) =>
+        member.ContainingType.IsRecord && member.IsImplicitlyDeclared
+        && member is not IMethodSymbol { MethodKind: MethodKind.Constructor, Parameters.Length: 0 };
+
+    /// <summary>A type's member that is API: exported, and a kind of member a caller can name.</summary>
+    private static bool Listed(ISymbol member) =>
+        Exported(member)
+        && member is IPropertySymbol or IFieldSymbol or IEventSymbol
+            or IMethodSymbol { MethodKind: MethodKind.Ordinary or MethodKind.Constructor or MethodKind.UserDefinedOperator or MethodKind.Conversion or MethodKind.Destructor };
+
+    /// <summary>
+    /// The members the compiler generated for a record, in ID order, each as a declaration would be: its ID, kind,
+    /// a label of its name and parameter types (<c>Deconstruct(out int, out string)</c>, without nullable
+    /// annotations, which only produce warnings) and its contract. Compatibility judges them as it does declarations,
+    /// so a generated member that goes (a positional record's <c>Deconstruct</c>) still breaks its callers, and one
+    /// the record now writes by hand, or no longer does, is compared with what it replaced.
+    /// </summary>
+    private static object[] Generated(INamedTypeSymbol type) =>
+        type.GetMembers().Where(member => Listed(member) && RecordGenerated(member))
+            .Select(member => (Id: SymbolId(member), Member: member))
+            .OrderBy(member => member.Id, StringComparer.Ordinal)
+            .Select(member => (object)new Dictionary<string, object?>
+            {
+                ["id"] = member.Id,
+                ["kind"] = member.Member.Kind.ToString().ToLowerInvariant(),
+                ["label"] = GeneratedLabel(member.Member),
+                ["data"] = new Dictionary<string, object?> { ["contract"] = Contract(member.Member) },
+            })
+            .ToArray();
+
+    /// <summary>A generated member's name, and a method's parameter types as compatibility compares them.</summary>
+    private static string GeneratedLabel(ISymbol member) => member switch
+    {
+        IMethodSymbol { MethodKind: MethodKind.Constructor } constructor =>
+            $"{constructor.ContainingType.Name}({string.Join(", ", constructor.Parameters.Select(GeneratedParameter))})",
+        IMethodSymbol method => $"{method.Name}({string.Join(", ", method.Parameters.Select(GeneratedParameter))})",
+        _ => member.Name,
+    };
+
+    private static string GeneratedParameter(IParameterSymbol parameter) => parameter.RefKind switch
+    {
+        RefKind.Out => $"out {ContractType(parameter.Type)}",
+        RefKind.Ref => $"ref {ContractType(parameter.Type)}",
+        RefKind.In => $"in {ContractType(parameter.Type)}",
+        _ => ContractType(parameter.Type),
+    };
+
     private static string SymbolId(ISymbol symbol) =>
         $"api:{symbol.ContainingAssembly.Identity.Name}:{symbol.GetDocumentationCommentId() ?? throw new InvalidOperationException($"Symbol has no semantic ID: {Code(symbol.ToString()!)}")}";
 
@@ -31,9 +86,7 @@ internal static partial class PublicApi
             foreach (var member in type.GetMembers())
             {
                 if (member is INamedTypeSymbol nested) { VisitType(nested, id); continue; }
-                if (!Exported(member)) continue;
-                if (member is IMethodSymbol method && method.MethodKind is not (MethodKind.Ordinary or MethodKind.Constructor or MethodKind.UserDefinedOperator or MethodKind.Conversion or MethodKind.Destructor)) continue;
-                if (member is not (IMethodSymbol or IPropertySymbol or IFieldSymbol or IEventSymbol)) continue;
+                if (!Listed(member) || RecordGenerated(member)) continue;
                 AddSymbol(member, SymbolId(member), member.Kind.ToString().ToLowerInvariant(), id);
             }
         }

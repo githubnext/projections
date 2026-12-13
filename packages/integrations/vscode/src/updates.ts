@@ -58,6 +58,22 @@ export function changed(): (value: unknown) => boolean {
 const pairKey = (pair: {before?: string | undefined; after?: string | undefined}) => `${pair.before ?? ''}..${pair.after ?? ''}`
 
 /**
+ * Whether `summary` is its tab comparing again the extractions `kept` counted: it extracted them (the same results) and
+ * hasn't compared them yet. The same extractions compare the same, so the kept counts are this comparison's.
+ */
+function recomparing(kept: TabSummary, summary: TabSummary): boolean {
+  return (
+    kept.status === 'ok' &&
+    Boolean(kept.comparison?.compared) &&
+    summary.status === 'ok' &&
+    !summary.error &&
+    !summary.comparison?.compared &&
+    summary.results !== undefined &&
+    JSON.stringify(summary.results) === JSON.stringify(kept.results)
+  )
+}
+
+/**
  * Each projection's summaries by pair (the most recent `limit` pairs): a tab's report for the pair it shows, or that
  * it is extracting a pair it was just switched to.
  */
@@ -74,13 +90,18 @@ export class PairSummaries {
     return pair ? this.byProjection.get(id)?.get(pairKey(pair)) : undefined
   }
 
-  /** Keeps a summary for its pair (a summary without one isn't kept). */
+  /**
+   * Keeps a summary for its pair (a summary without one isn't kept). A tab shown a pair again compares its extractions
+   * again in the page, and reports that it is comparing before it reports the counts: the counts kept for those same
+   * extractions stand meanwhile (`recomparing`), so the row doesn't say "not compared" for that moment.
+   */
   set(id: string, summary: TabSummary) {
     if (!summary.pair?.after) return
     const pairs = this.byProjection.get(id) ?? new Map<string, TabSummary>()
     const key = pairKey(summary.pair)
+    const kept = pairs.get(key)
     pairs.delete(key)
-    pairs.set(key, summary)
+    pairs.set(key, kept?.comparison && recomparing(kept, summary) ? {...summary, comparison: kept.comparison} : summary)
     for (const old of [...pairs.keys()].slice(0, Math.max(0, pairs.size - this.limit))) pairs.delete(old)
     this.byProjection.set(id, pairs)
   }

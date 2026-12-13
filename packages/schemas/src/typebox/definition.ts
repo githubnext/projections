@@ -210,7 +210,10 @@ export const KindPresentationSchema = define(
       noun: Type.Optional(
         Closed(
           {singular: KindNounText, plural: KindNounText},
-          {description: 'The words for one item and for any other count, such as `{"singular": "hidden key", "plural": "hidden keys"}`.'},
+          {
+            description:
+              'The words for one item and for any other count, such as `{"singular": "hidden key", "plural": "hidden keys"}`: counts and folds say them, and a graph card\'s kind line says the singular, exactly as written, before the renderer\'s own word for the kind.',
+          },
         ),
       ),
     },

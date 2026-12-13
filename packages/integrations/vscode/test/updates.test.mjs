@@ -106,6 +106,26 @@ test('summaries are kept by pair, so a pair shown again has its counts at once',
   assert.equal(summaries.get('packages', uncommitted), undefined)
 })
 
+test('a pair shown again keeps its counts while the page compares the same extractions again', () => {
+  const summaries = new PairSummaries()
+  const branch = {before: 'abc123', after: 'working-tree'}
+  const results = {abc123: {job: 'job-1'}, 'working-tree': {job: 'job-2'}}
+  const compared = {pair: branch, status: 'ok', results, comparison: {compared: true, rows: 13, changes: {added: 6, unchanged: 7}}}
+  summaries.set('packages', compared)
+  // The page presents the pair before it as it compares: its rows aren't this pair's, and it hasn't compared.
+  const comparing = {pair: branch, status: 'ok', running: 'comparing', results, comparison: {compared: false, rows: 12, changes: {}}}
+  summaries.set('packages', comparing)
+  assert.deepEqual(summaries.get('packages', branch).comparison, compared.comparison)
+  assert.equal(summaries.get('packages', branch).running, 'comparing')
+  // Other extractions may compare otherwise: their report stands.
+  summaries.set('packages', {...comparing, results: {...results, 'working-tree': {job: 'job-3'}}})
+  assert.equal(summaries.get('packages', branch).comparison.compared, false)
+  // So does a failure.
+  summaries.set('packages', compared)
+  summaries.set('packages', {...comparing, error: 'The comparator failed'})
+  assert.equal(summaries.get('packages', branch).comparison.compared, false)
+})
+
 test("a report about an earlier switch is stale; a page that wasn't switched since it loaded is current", () => {
   const switches = new Switches()
   assert.equal(switches.current(undefined), true)

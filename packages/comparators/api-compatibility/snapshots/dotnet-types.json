@@ -19,6 +19,78 @@
       "summary": "Additive: `Create` was added."
     },
     {
+      "after": [],
+      "before": [
+        "M:Pair.Deconstruct(System.String@,System.String@)"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [],
+        "before": [
+          "T:Pair",
+          "contains:Pair:M:Pair.Deconstruct(System.String@,System.String@)"
+        ]
+      },
+      "correspondence": "none",
+      "id": "M:Pair.Deconstruct(System.String@,System.String@)",
+      "status": "removed",
+      "summary": "Compatible: The compiler now generates it instead of the record writing it by hand."
+    },
+    {
+      "after": [
+        "M:Pair.ToString"
+      ],
+      "before": [],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "T:Pair",
+          "contains:Pair:M:Pair.ToString"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "M:Pair.ToString",
+      "status": "added",
+      "summary": "Compatible: `Pair` now writes it by hand instead of the compiler generating it."
+    },
+    {
+      "after": [],
+      "before": [
+        "M:Quad.Deconstruct(System.Int32@)"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [],
+        "before": [
+          "T:Quad",
+          "contains:Quad:M:Quad.Deconstruct(System.Int32@)"
+        ]
+      },
+      "correspondence": "none",
+      "id": "M:Quad.Deconstruct(System.Int32@)",
+      "status": "removed",
+      "summary": "Breaking (source): Parameter `a` was renamed to `A`, breaking named arguments."
+    },
+    {
+      "after": [
+        "M:Triple.Deconstruct(System.Int32@)"
+      ],
+      "before": [],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "T:Triple",
+          "contains:Triple:M:Triple.Deconstruct(System.Int32@)"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "M:Triple.Deconstruct(System.Int32@)",
+      "status": "added",
+      "summary": "Breaking (source): Parameter `A` was renamed to `a`, breaking named arguments."
+    },
+    {
       "after": [
         "T:Bag`1"
       ],
@@ -77,6 +149,58 @@
     },
     {
       "after": [
+        "T:Named"
+      ],
+      "before": [
+        "T:Named"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "T:Named",
+      "status": "modified",
+      "summary": "Breaking (source): Parameter `X` was renamed to `Y`, breaking named arguments (compiler-generated `Deconstruct(out System.Int32)`)."
+    },
+    {
+      "after": [
+        "T:Pair"
+      ],
+      "before": [
+        "T:Pair"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "T:Pair",
+      "status": "modified",
+      "summary": "Compatible: Now writes `ToString()` by hand instead of the compiler generating it; The compiler now generates `Deconstruct(out System.String, out System.String)` instead of the record writing it by hand."
+    },
+    {
+      "after": [
+        "T:Point"
+      ],
+      "before": [
+        "T:Point"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "T:Point",
+      "status": "modified",
+      "summary": "Breaking (binary, source): Its compiler-generated `Deconstruct(out System.Int32, out System.Int32)` was removed."
+    },
+    {
+      "after": [
+        "T:Quad"
+      ],
+      "before": [
+        "T:Quad"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "T:Quad",
+      "status": "modified",
+      "summary": "Compatible: The compiler now generates `Deconstruct(out System.Int32)` instead of the record writing it by hand."
+    },
+    {
+      "after": [
         "T:Shape"
       ],
       "before": [
@@ -100,6 +224,19 @@
       "id": "T:Tagged",
       "status": "modified",
       "summary": "Compatible: Attribute `System.SerializableAttribute` was added."
+    },
+    {
+      "after": [
+        "T:Triple"
+      ],
+      "before": [
+        "T:Triple"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "T:Triple",
+      "status": "modified",
+      "summary": "Compatible: Now writes `Deconstruct(out System.Int32)` by hand instead of the compiler generating it."
     },
     {
       "after": [
@@ -147,6 +284,74 @@
       "correspondence": "none",
       "id": "contains:IStore:Node",
       "status": "added"
+    },
+    {
+      "after": [],
+      "before": [
+        "contains:Pair:M:Pair.Deconstruct(System.String@,System.String@)"
+      ],
+      "collection": "relationships",
+      "context": {
+        "after": [],
+        "before": [
+          "M:Pair.Deconstruct(System.String@,System.String@)",
+          "T:Pair"
+        ]
+      },
+      "correspondence": "none",
+      "id": "contains:Pair:M:Pair.Deconstruct(System.String@,System.String@)",
+      "status": "removed"
+    },
+    {
+      "after": [
+        "contains:Pair:M:Pair.ToString"
+      ],
+      "before": [],
+      "collection": "relationships",
+      "context": {
+        "after": [
+          "M:Pair.ToString",
+          "T:Pair"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "contains:Pair:M:Pair.ToString",
+      "status": "added"
+    },
+    {
+      "after": [],
+      "before": [
+        "contains:Quad:M:Quad.Deconstruct(System.Int32@)"
+      ],
+      "collection": "relationships",
+      "context": {
+        "after": [],
+        "before": [
+          "M:Quad.Deconstruct(System.Int32@)",
+          "T:Quad"
+        ]
+      },
+      "correspondence": "none",
+      "id": "contains:Quad:M:Quad.Deconstruct(System.Int32@)",
+      "status": "removed"
+    },
+    {
+      "after": [
+        "contains:Triple:M:Triple.Deconstruct(System.Int32@)"
+      ],
+      "before": [],
+      "collection": "relationships",
+      "context": {
+        "after": [
+          "M:Triple.Deconstruct(System.Int32@)",
+          "T:Triple"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "contains:Triple:M:Triple.Deconstruct(System.Int32@)",
+      "status": "added"
     }
   ],
   "metadata": {
@@ -162,6 +367,62 @@
           ],
           "level": "additive",
           "reason": "`Create` was added"
+        },
+        "M:Pair.Deconstruct(System.String@,System.String@)": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "The compiler now generates it instead of the record writing it by hand",
+              "rule": "generated"
+            }
+          ],
+          "level": "compatible",
+          "reason": "The compiler now generates it instead of the record writing it by hand"
+        },
+        "M:Pair.ToString": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "`Pair` now writes it by hand instead of the compiler generating it",
+              "rule": "generated"
+            }
+          ],
+          "level": "compatible",
+          "reason": "`Pair` now writes it by hand instead of the compiler generating it"
+        },
+        "M:Quad.Deconstruct(System.Int32@)": {
+          "findings": [
+            {
+              "kinds": [
+                "source"
+              ],
+              "level": "breaking",
+              "reason": "Parameter `a` was renamed to `A`, breaking named arguments",
+              "rule": "CP0017"
+            }
+          ],
+          "kinds": [
+            "source"
+          ],
+          "level": "breaking",
+          "reason": "Parameter `a` was renamed to `A`, breaking named arguments"
+        },
+        "M:Triple.Deconstruct(System.Int32@)": {
+          "findings": [
+            {
+              "kinds": [
+                "source"
+              ],
+              "level": "breaking",
+              "reason": "Parameter `A` was renamed to `a`, breaking named arguments",
+              "rule": "CP0017"
+            }
+          ],
+          "kinds": [
+            "source"
+          ],
+          "level": "breaking",
+          "reason": "Parameter `A` was renamed to `a`, breaking named arguments"
         },
         "T:Bag`1": {
           "findings": [
@@ -232,6 +493,79 @@
           "level": "additive",
           "reason": "`Node` was added"
         },
+        "T:Named": {
+          "findings": [
+            {
+              "kinds": [
+                "source"
+              ],
+              "level": "breaking",
+              "reason": "Parameter `X` was renamed to `Y`, breaking named arguments (compiler-generated `Deconstruct(out System.Int32)`)",
+              "rule": "CP0017"
+            },
+            {
+              "level": "compatible",
+              "reason": "Became `virtual` (compiler-generated `ToString()`)",
+              "rule": "CP0013"
+            }
+          ],
+          "kinds": [
+            "source"
+          ],
+          "level": "breaking",
+          "reason": "Parameter `X` was renamed to `Y`, breaking named arguments (compiler-generated `Deconstruct(out System.Int32)`)"
+        },
+        "T:Pair": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Now writes `ToString()` by hand instead of the compiler generating it",
+              "rule": "generated"
+            },
+            {
+              "level": "compatible",
+              "reason": "The compiler now generates `Deconstruct(out System.String, out System.String)` instead of the record writing it by hand",
+              "rule": "generated"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Now writes `ToString()` by hand instead of the compiler generating it; The compiler now generates `Deconstruct(out System.String, out System.String)` instead of the record writing it by hand"
+        },
+        "T:Point": {
+          "findings": [
+            {
+              "kinds": [
+                "binary",
+                "source"
+              ],
+              "level": "breaking",
+              "reason": "Its compiler-generated `Deconstruct(out System.Int32, out System.Int32)` was removed",
+              "rule": "CP0002"
+            },
+            {
+              "level": "additive",
+              "reason": "The compiler now generates `Deconstruct(out System.Int32, out System.Int32, out System.Int32)`",
+              "rule": "generated"
+            }
+          ],
+          "kinds": [
+            "binary",
+            "source"
+          ],
+          "level": "breaking",
+          "reason": "Its compiler-generated `Deconstruct(out System.Int32, out System.Int32)` was removed"
+        },
+        "T:Quad": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "The compiler now generates `Deconstruct(out System.Int32)` instead of the record writing it by hand",
+              "rule": "generated"
+            }
+          ],
+          "level": "compatible",
+          "reason": "The compiler now generates `Deconstruct(out System.Int32)` instead of the record writing it by hand"
+        },
         "T:Shape": {
           "findings": [
             {
@@ -262,6 +596,17 @@
           "level": "compatible",
           "reason": "Attribute `System.SerializableAttribute` was added"
         },
+        "T:Triple": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Now writes `Deconstruct(out System.Int32)` by hand instead of the compiler generating it",
+              "rule": "generated"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Now writes `Deconstruct(out System.Int32)` by hand instead of the compiler generating it"
+        },
         "T:Widget": {
           "findings": [
             {
@@ -284,8 +629,8 @@
       },
       "counts": {
         "additive": 2,
-        "breaking": 4,
-        "compatible": 2,
+        "breaking": 8,
+        "compatible": 7,
         "unknown": 0
       },
       "ecosystem": "dotnet",
@@ -301,11 +646,25 @@
   "steps": [
     {
       "changes": [
+        "M:Pair.Deconstruct(System.String@,System.String@)",
+        "M:Quad.Deconstruct(System.Int32@)",
+        "contains:Pair:M:Pair.Deconstruct(System.String@,System.String@)",
+        "contains:Quad:M:Quad.Deconstruct(System.Int32@)"
+      ],
+      "kind": "remove"
+    },
+    {
+      "changes": [
         "T:Bag`1",
         "T:Box`1",
         "T:Helpers",
+        "T:Named",
+        "T:Pair",
+        "T:Point",
+        "T:Quad",
         "T:Shape",
         "T:Tagged",
+        "T:Triple",
         "T:Widget"
       ],
       "kind": "restructure"
@@ -313,9 +672,13 @@
     {
       "changes": [
         "M:Factory.Create",
+        "M:Pair.ToString",
+        "M:Triple.Deconstruct(System.Int32@)",
         "T:IStore.Node",
         "contains:Factory:Create",
-        "contains:IStore:Node"
+        "contains:IStore:Node",
+        "contains:Pair:M:Pair.ToString",
+        "contains:Triple:M:Triple.Deconstruct(System.Int32@)"
       ],
       "kind": "add"
     }

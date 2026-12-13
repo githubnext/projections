@@ -585,6 +585,12 @@ fn a_tall_card_grows_to_its_content_unless_the_height_is_given() {
     };
     let (grown, notes) = draw(30, &[]);
     assert!(grown > 800 && !notes.contains("note:"), "{grown} px: {notes}");
+    // An `--entity` the renderer draws nothing of leaves the card as it is without one: grown to its content.
+    let (unfound, notes) = draw(30, &["--entity", "does-not-exist"]);
+    assert!(
+        unfound == grown && notes.contains("--entity does-not-exist names nothing"),
+        "{unfound} px: {notes}"
+    );
     // Side by side grows to what both panes need in their arrangement, with nothing cut off.
     let (paired, notes) = draw(12, &["--mode", "side-by-side"]);
     assert!(paired > 800 && !notes.contains("note:"), "{paired} px: {notes}");
@@ -602,6 +608,12 @@ fn a_tall_card_grows_to_its_content_unless_the_height_is_given() {
     );
     let (_, notes) = draw(100, &["--mode", "side-by-side"]);
     assert!(notes.contains("--focus changes or --entity ID opens on less of it"), "{notes}");
+    // Opened on one item, the image keeps the viewport's height, framed on that item, and says nothing of the rest.
+    let (framed, notes) = draw(100, &["--mode", "side-by-side", "--entity", "function:f50"]);
+    assert!(
+        framed <= 800 && !notes.contains("note:") && !notes.contains("--entity"),
+        "{framed} px: {notes}"
+    );
     // Asked for already, it isn't suggested again, nor with `--fit`, which opens on the changes too.
     for focused in [&["--focus", "changes"][..], &["--fit"]] {
         let (_, notes) = draw(100, &[&["--mode", "side-by-side"][..], focused].concat());
@@ -677,6 +689,16 @@ fn a_wide_card_widens_to_its_content_unless_the_width_is_given() {
         kept == 1280 && notes.contains("warning: The image cuts off part of the Stages projection (stages)"),
         "{kept} px: {notes}"
     );
+    // Opened on a stage, it is framed on it and says nothing of the rest. An ID that names nothing (a typo) frames
+    // nothing: the image keeps the warning it gives without one, and says the ID names nothing it draws.
+    let (_, notes) = draw(14, &["--width", "1280", "--entity", "s7"]);
+    assert!(!notes.contains("warning:"), "{notes}");
+    let (_, notes) = draw(14, &["--width", "1280", "--entity", "does-not-exist"]);
+    assert!(
+        notes.contains("warning: The image cuts off part of the Stages projection (stages)")
+            && notes.contains("warning: --entity does-not-exist names nothing the Stages projection (stages) draws"),
+        "{notes}"
+    );
     // Wider than the widest image: scaled down to fit it, too small to read.
     let (scaled, notes) = draw(60, &[]);
     assert!(
@@ -690,6 +712,30 @@ fn a_wide_card_widens_to_its_content_unless_the_width_is_given() {
     assert!(
         fitted == 4000 && notes.contains("at 49% of its size or less to fit 4000 px of width"),
         "{fitted} px: {notes}"
+    );
+    // Opened on one stage of it, the image is framed on that stage and its neighbours at a readable size, the rest
+    // cut off on purpose: neither widened to the whole pipeline nor warned about, and `--entity` never suggested again.
+    let (framed, notes) = draw(200, &["--entity", "s100"]);
+    let drawn = cards(&fs::read(file("drawn.png")).unwrap());
+    assert!(
+        framed == 1280 && !notes.contains("warning:") && !notes.contains("--entity"),
+        "{framed} px: {notes}"
+    );
+    // Its stages' cards (the summary bar and the notice below them are as wide as the image), a few, at a readable
+    // size, one of them the stage it opens on, at the image's middle, and none cut off at its edges: a card the frame
+    // would cut isn't drawn, nor the line to it.
+    let stages: Vec<_> = drawn
+        .iter()
+        .map(|(bounds, _)| *bounds)
+        .filter(|[left, right, top, bottom]| bottom - top >= 30 && right - left < framed / 2)
+        .collect();
+    assert!(
+        (3..=12).contains(&stages.len()) && stages.iter().any(|[left, right, _, _]| (*left..=*right).contains(&(framed / 2))),
+        "a few stages at a readable size, one in the middle: {drawn:?}"
+    );
+    assert!(
+        stages.iter().all(|[left, right, _, _]| *left > 1 && *right < framed - 2),
+        "no stage cut off at the image's edges: {stages:?}"
     );
     // At `--scale 2` the largest page is barely wider than the image: what its renderer fits the content into still
     // draws it too small to read.

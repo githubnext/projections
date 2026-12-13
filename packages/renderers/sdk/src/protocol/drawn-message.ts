@@ -18,9 +18,13 @@ export const drawnRemedy =
 
 const count = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 
-/** A valid `DrawnSize`: two counts, none of them negative, with no more `changes` than `items`. */
-export function isDrawnSize(value: {items: unknown; changes: unknown}): value is DrawnSize {
-  return count(value.items) && count(value.changes) && value.changes <= value.items
+/**
+ * A valid `DrawnSize`: two counts, none of them negative, with no more `changes` than `items`, and `focused`, when
+ * present, a boolean.
+ */
+export function isDrawnSize(value: {items: unknown; changes: unknown; focused?: unknown}): value is DrawnSize {
+  const focused = value.focused === undefined || typeof value.focused === 'boolean'
+  return count(value.items) && count(value.changes) && value.changes <= value.items && focused
 }
 
 /**
@@ -30,11 +34,14 @@ export function isDrawnSize(value: {items: unknown; changes: unknown}): value is
 export function fittingDrawnSize(size: DrawnSize): DrawnSize {
   const whole = (value: number) => (Number.isFinite(value) ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.round(value))) : 0)
   const items = whole(size.items)
-  return {items, changes: Math.min(items, whole(size.changes))}
+  const fitting = {items, changes: Math.min(items, whole(size.changes))}
+  return typeof size.focused === 'boolean' ? {...fitting, focused: size.focused} : fitting
 }
 
 export function drawn(message: Record<string, unknown>): RendererMessage | undefined {
-  if (!keys(message, [...envelopeKeys, 'items', 'changes'])) return undefined
-  const size = {items: message.items, changes: message.changes}
-  return isDrawnSize(size) ? {type: 'drawn', items: size.items, changes: size.changes} : undefined
+  if (!keys(message, [...envelopeKeys, 'items', 'changes', 'focused'])) return undefined
+  const size = {items: message.items, changes: message.changes, focused: message.focused}
+  if (!isDrawnSize(size)) return undefined
+  const counts = {type: 'drawn', items: size.items, changes: size.changes} as const
+  return size.focused === undefined ? counts : {...counts, focused: size.focused}
 }

@@ -3944,6 +3944,16 @@ The zoom multiple a stage fitted at `fit` opens at, given the scale `floor` at w
 `openingFloorPx` (see `useOpeningFloor`; 0 when unknown): 1 (fitted) when the fit draws text at least that large,
 else the multiple that brings it there.
 
+### `opensFocusAttribute`
+
+```ts
+opensFocusAttribute: "data-projections-opens-focus"
+```
+
+Marks such a container (`placedAttribute`) whose renderer opens its view on the item the host's focus names
+(`RendererFocus.id`), as the graph canvas does: what it draws of the item counts as opened on (`drawsFocus`). An
+item drawn in a placed container without it may lie out of view, so the picture doesn't say it opened on it.
+
 ### `orderAttributes`
 
 ```ts
@@ -5101,6 +5111,7 @@ The zoom `useStageZoom` applies: draw the content at `scale`.
 | Member | Signature | Description |
 |---|---|---|
 | `keep` | `keep: () => void` | Keeps the view where the caller just scrolled it, as though the person had: later changes of scale keep its middle. |
+| `moved` | `moved: boolean` | Whether the person has zoomed or panned since the view opened: until then it shows the opening view. |
 | `scale` | `scale: number` | The drawn scale: the fitted scale times the zoom; 0 until the stage has been measured. |
 | `zoom` | `zoom: number` | The zoom multiple of the fitted scale (1 is fitted); a scroll container carries it as `data-zoom`. |
 
@@ -6553,6 +6564,15 @@ Props of `DataTable`.
 | `sort` | `sort?: TableSort` | The sort; the rows' own order when `null` or absent. |
 | `tone` | `tone?: (item: T) => Tone` | A row's tone (`Tone`), from the version it shows: `quiet` mutes a lesser row's text, `flag` sets a flagged row's text semibold. A changed cell's value change keeps its own colors. |
 
+### `DefinedKindNouns`
+
+```ts
+DefinedKindNouns(props: ProviderProps<(kind: string) => SummaryNoun | undefined>): ReactNode
+```
+
+The words the definition declares for its kinds (`presentation.kinds.<kind>.noun`), apart from the renderer's own:
+`undefined` for a kind it declares none for, and outside a kit renderer.
+
 ### `DetailsContext`
 
 ```ts
@@ -6883,7 +6903,7 @@ and lays out again only when that changes.
 | `hoveredId` | `hoveredId: null \| string` | The entity the host says is hovered, in this frame or another pane, or `null`. The shell already marks its elements with `data-projections-hovered`; use this only for richer hover presentation. |
 | `icon` | `icon?: ((entity: Entity) => string \| undefined) \| undefined` | A small icon before a card's kind line, and before a boundary's heading, that says at a glance what the entity is: a name in `cardIconNames` (a subject of the SDK's icon vocabulary, such as `package`, `job` or `schema`, which draws the host's icon for it, or a Lucide name such as `terminal`), drawn 14 units square in the muted text color, always beside the kind line's word. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line keeps room for the icon wherever either revision has one. A changed icon crossfades with the card's own step; the diff shows the After revision's. |
 | `init` | `init: InitPayload` | The host's `init` message as received: the extraction, or both revisions and their comparison. |
-| `kindLabel` | `kindLabel?: ((kind: string) => string \| undefined) \| undefined` | A kind's word on its cards' kind line where `kindLine` gives none, exactly as declared ("Workspace", "Data source"): the renderer's own literal, since no casing is derived from a kind. Without one, the kind line is the kind as written (`entityKindLine`). |
+| `kindLabel` | `kindLabel?: ((kind: string) => string \| undefined) \| undefined` | A kind's word on its cards' kind line where `kindLine` gives none, exactly as declared ("Workspace", "Data source"): the renderer's own literal, since no casing is derived from a kind. The definition's declared singular for the kind (`presentation.kinds.<kind>.noun`) comes first, and without either the kind line is the kind as written (`entityKindLine`): the order counts and folds take (`useKindLabel`). |
 | `kindLine` | `kindLine?: ((entity: Entity) => KindLineText \| undefined) \| undefined` | A card's kind line (and a boundary's heading) instead of the entity's kind, for example a resource type. `identifier` draws it in the monospace font. `note` follows it in the text font (`aws_db_instance · Replace`). The kind is the more important label: where the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end. |
 | `labelLines` | `labelLines?: number \| undefined` | Most lines a card's label takes (`titleLines`, 3, by default), by the wrap-before-truncating rule. A label longer than the widest card holds on one line wraps between its words, after its dots, slashes and other separators, onto up to this many lines (see `cardLabelLines`), and only a label that needs more is cut, keeping its end (`cutKeepingEnd`); the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either revision needs, and the layout places it at that height. The graph's shared card width holds only its labels' widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows them whole. A file card's path stays on one line; a diff card's label wraps whole, however many lines it takes, but its width likewise holds only the widest line of the block it wraps onto in this many lines. Pass 1 only where a card has no room to grow. |
 | `locale` | `locale: string` | BCP 47 locale for formatting numbers and dates, for example `en-US`. |
@@ -7803,6 +7823,18 @@ useHeldPane(): "after" | "before" | undefined
 ```
 
 The held pane this frame shows (`HeldPane`), or undefined.
+
+### `useKindLabel`
+
+```ts
+useKindLabel(builtIn?: (kind: string) => string | undefined): (kind: string) => string | undefined
+```
+
+A kind's word on a card's kind line and a boundary's heading, in this order: the definition's declared singular
+(`presentation.kinds.<kind>.noun.singular`), exactly as declared; else the renderer's own word (`builtIn`, such as
+the graph renderers' `kindLabels`); else `undefined`, and the kind line shows the kind as written
+(`entityKindLine`). The same order as counts and folds take (`declaredKindNoun`): the definition first. Never
+derived.
 
 ### `useKindNoun`
 

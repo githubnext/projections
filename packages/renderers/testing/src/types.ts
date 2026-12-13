@@ -216,6 +216,7 @@ export type ProbeCall =
   | 'labelLines'
   | 'textCuts'
   | 'viewport'
+  | 'frameState'
 
 /** An entity element as painted: its box, effective opacity, paint and visible text. */
 export interface EntitySample {

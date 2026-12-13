@@ -102,8 +102,9 @@ export interface GraphCanvasProps extends RendererProps {
   kindLine?: ((entity: Entity) => KindLineText | undefined) | undefined
   /**
    * A kind's word on its cards' kind line where `kindLine` gives none, exactly as declared ("Workspace", "Data
-   * source"): the renderer's own literal, since no casing is derived from a kind. Without one, the kind line is the
-   * kind as written (`entityKindLine`).
+   * source"): the renderer's own literal, since no casing is derived from a kind. The definition's declared singular
+   * for the kind (`presentation.kinds.<kind>.noun`) comes first, and without either the kind line is the kind as
+   * written (`entityKindLine`): the order counts and folds take (`useKindLabel`).
    */
   kindLabel?: ((kind: string) => string | undefined) | undefined
   /**

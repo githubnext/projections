@@ -11,7 +11,7 @@ use std::time::Instant;
 use anyhow::Result;
 use serde_json::{Value, json};
 
-use super::{Browser, Capture, MAX_PIXELS, evaluate_string, navigate, raster, wait_ready};
+use super::{Browser, Capture, MAX_PIXELS, drawn, evaluate_string, navigate, raster, wait_ready};
 
 /// The tallest viewport a card grows to, in CSS pixels: what `--height` allows, and at most `MAX_PIXELS` device pixels.
 pub(super) fn tallest(scale: f64) -> u32 {
@@ -96,9 +96,10 @@ pub(super) struct Cropped {
 
 impl Cropped {
     /// What the image says: how much it cut off and, past the tallest snapshot, what opens on less of it, naming
-    /// `--focus changes` only when `focus`.
-    pub fn notice(&self, focus: bool) -> String {
+    /// `--focus changes` only when `focus`, and nothing when the image is opened on one item already (`framed`).
+    pub fn notice(&self, focus: bool, framed: bool) -> String {
         let limit = match self.tallest {
+            Some(tallest) if framed => format!("the tallest snapshot, {tallest} px at this --scale"),
             Some(tallest) => format!(
                 "the tallest snapshot, {tallest} px at this --scale; {} opens on less of it",
                 if focus { "--focus changes or --entity ID" } else { "--entity ID" }
@@ -132,10 +133,11 @@ pub(super) fn focusable(mode: &str) -> bool {
     !matches!(mode, "diff" | "extraction" | "")
 }
 
-/// Whether a snapshot asked for no focus, neither `--focus`, `--entity` nor `--fit` (which opens a comparison on its
-/// changes): only then may its notice suggest one.
+/// Whether a snapshot asked for no focus, neither `--focus` nor `--fit` (which opens a comparison on its changes): only
+/// then may its notice suggest one. `--entity` is left to the renderer: an item it opens on frames the image
+/// (`Capture::framed`), and one it doesn't leaves the image as unfocused as without it.
 pub(super) fn unfocused(focus: &super::Focus) -> bool {
-    focus.on.is_none() && focus.entity.is_none() && !focus.fit
+    focus.on.is_none() && !focus.fit
 }
 
 /// What a hugging card that cuts its content off says (`Cropped::notice`), suggesting `--focus changes` only where
@@ -150,7 +152,7 @@ pub(super) fn notice(browser: &mut Browser, session: &str, options: &Capture, cr
         )?;
         focusable(&mode)
     };
-    Ok(cropped.notice(focus))
+    Ok(cropped.notice(focus, options.framed))
 }
 
 /// Grows the page to the height its renderer asks for, at most `most` CSS px: a renderer can ask again once its stage
@@ -169,12 +171,13 @@ pub(super) fn grow(browser: &mut Browser, session: &str, options: &mut Capture, 
 }
 
 /// Gives a hugging card the height its content asks for: grows the viewport to it when `options.grow` and `growing`
-/// (at most `tallest`), then says when the image still cuts the content off and no height could fit it.
+/// (at most `tallest`), then says when the image still cuts the content off and no height could fit it. A card opened
+/// on one item (`Capture::framed`) keeps the viewport's height, framed on the item, and says nothing of the rest.
 fn fit(browser: &mut Browser, session: &str, options: &mut Capture, growing: bool, deadline: Instant) -> Result<Option<Cropped>> {
     if !options.hug {
         return Ok(None);
     }
-    let most = if options.grow && growing {
+    let most = if options.grow && growing && !options.framed {
         tallest_page(options)
     } else {
         options.height
@@ -184,7 +187,7 @@ fn fit(browser: &mut Browser, session: &str, options: &mut Capture, growing: boo
     let needed = options.height + short.ceil() as u32;
     let tallest_page = tallest_page(options);
     // An explicit height is the most the image is, which a renderer fitted to its stage only draws smaller in.
-    if short < 1.0 || !(options.grow || needed > tallest_page) {
+    if short < 1.0 || options.framed || !(options.grow || needed > tallest_page) {
         return Ok(None);
     }
     // In the image's pixels, which a page captured smaller (`Capture::zoom`) has fewer of than its own.
@@ -209,6 +212,7 @@ pub(super) fn open(browser: &mut Browser, session: &str, options: &mut Capture, 
     for opening in 1..=OPENINGS {
         navigate(browser, session, &options.url, deadline)?;
         wait_ready(browser, session, options, deadline)?;
+        opened_on(browser, session, options, deadline)?;
         let opened = options.height;
         let cropped = fit(browser, session, options, opening < OPENINGS, deadline)?;
         if options.height == opened {
@@ -216,6 +220,19 @@ pub(super) fn open(browser: &mut Browser, session: &str, options: &mut Capture, 
         }
     }
     unreachable!("the last opening doesn't grow")
+}
+
+/// Whether the image is framed on the item `--entity` names (`Capture::framed`): only when the renderer said it opened
+/// on it (`drawn::focused`). One that says the ID names nothing it draws opened as it would without it, which the
+/// capture warns of (`Capture::missed`).
+fn opened_on(browser: &mut Browser, session: &str, options: &mut Capture, deadline: Instant) -> Result<()> {
+    if options.entity.is_none() {
+        return Ok(());
+    }
+    let focused = drawn::focused(browser, session, deadline)?;
+    options.framed = focused == Some(true);
+    options.missed = focused == Some(false);
+    Ok(())
 }
 
 /// Asks the page for a hugging card, when `hug`.

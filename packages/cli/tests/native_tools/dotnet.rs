@@ -401,6 +401,74 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
     for hidden in ["Hidden", "secret", "PrivateNested"] {
         assert!(!signatures.contains(hidden));
     }
+    // A record's compiler-generated members aren't listed, its hand-written ones are, and its type names the
+    // generated ones.
+    let members = |record: &str| {
+        let prefix = format!("Fixture.{record}.");
+        items(&api, "entities")
+            .iter()
+            .filter_map(|node| node["id"].as_str()?.split_once(&prefix).map(|(_, member)| member.to_owned()))
+            .collect::<std::collections::BTreeSet<_>>()
+    };
+    let generated = |record: &str| {
+        let prefix = format!("Fixture.{record}.");
+        let id = format!(":T:Fixture.{record}");
+        let node = items(&api, "entities")
+            .iter()
+            .find(|node| node["id"].as_str().is_some_and(|node| node.ends_with(&id)))
+            .unwrap();
+        node["data"]["contract"]["native"]["generated"]
+            .as_array()
+            .map_or(&[][..], Vec::as_slice)
+            .iter()
+            .map(|member| member["id"].as_str().unwrap().split_once(&prefix).unwrap().1.to_owned())
+            .collect::<std::collections::BTreeSet<_>>()
+    };
+    let named = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
+    assert_eq!(members("Identifier"), named(&["#ctor", "#ctor(System.Int32)", "Value"]));
+    assert_eq!(
+        generated("Identifier"),
+        named(&[
+            "Deconstruct(System.Int32@)",
+            "Equals(Fixture.Identifier)",
+            "Equals(System.Object)",
+            "GetHashCode",
+            "ToString",
+            "op_Equality(Fixture.Identifier,Fixture.Identifier)",
+            "op_Inequality(Fixture.Identifier,Fixture.Identifier)",
+        ])
+    );
+    assert_eq!(
+        members("CaseInsensitiveRoute"),
+        named(&[
+            "#ctor(System.String)",
+            "Equals(Fixture.CaseInsensitiveRoute)",
+            "GetHashCode",
+            "Name"
+        ])
+    );
+    let route = generated("CaseInsensitiveRoute");
+    assert!(
+        route.contains("Deconstruct(System.String@)") && route.contains("ToString"),
+        "{route:?}"
+    );
+    assert!(route.is_disjoint(&members("CaseInsensitiveRoute")), "{route:?}");
+    assert!(generated("OpaqueKey").is_empty());
+    // Each generated member is described as compatibility compares it: by its contract, and a label without nullable
+    // annotations, so a nullable-only change to a positional parameter changes neither.
+    let identifier = items(&api, "entities")
+        .iter()
+        .find(|node| node["id"].as_str().is_some_and(|id| id.ends_with(":T:Fixture.Identifier")))
+        .unwrap();
+    let deconstruct = identifier["data"]["contract"]["native"]["generated"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|member| member["label"].as_str().is_some_and(|label| label.starts_with("Deconstruct")))
+        .unwrap();
+    assert_eq!(deconstruct["label"], "Deconstruct(out System.Int32)");
+    assert_eq!(deconstruct["kind"], "method");
+    assert_eq!(deconstruct["data"]["contract"]["signatures"][0]["parameters"][0]["passing"], "out");
     assert_eq!(items(&api, "entities").iter().filter(|node| node["label"] == "Create").count(), 2);
     // The repository's own globalPackagesFolder wins over the user's folder: with an
     // empty user home and no NUGET_PACKAGES, the offline restore succeeds only from

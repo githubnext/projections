@@ -240,3 +240,6 @@ export const hashMinLength = 32
 
 /** How many digits of a hash too long for a line the kit shows before its ellipsis: the kit's `hashShownLength`. */
 export const hashShownLength = 12
+
+/** Most characters of a renderer's alert a stage's arrival diagnostics quote (`frameState`). */
+export const alertLength = 160

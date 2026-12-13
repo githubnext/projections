@@ -313,8 +313,12 @@ still override in the UI:
   `indigo`, `sky`, `orange`, `green`, `red`, `violet`, `emerald`, `rose`,
   `amber`, `citron`), always rendered with the host's theme tokens. An entry can
   also set a `noun`, `{"singular": …, "plural": …}` (1–64 characters each), for
-  the summary bar's counts. A kind's key also names the matching flag wherever a
-  renderer draws flags. Renderers ignore any kinds they don't draw.
+  the summary bar's counts and folds, and whose `singular` is the word on a
+  graph card's kind line and a boundary's heading, exactly as written ("API
+  route"). It comes before the renderer's own word for the kind ("Route"), and
+  without either the card shows the kind as written. A kind's key also names the
+  matching flag wherever a renderer draws flags. Renderers ignore any kinds they
+  don't draw.
 - `versionAttributes` lists the data attributes of entities and relationships
   that hold only versions (1–16 names, such as `["version", "resolved"]`).
   Viewers ignore it. When `projections explore --sweep` ranks projections, a

@@ -199,6 +199,11 @@ fn a_host_directory_in_an_extraction_is_refused_whichever_revision_defines_it() 
             format!("{error:#}").contains("Extractor emitted a host directory"),
             "{definition:?}: {error:#}"
         );
+        // It names the field, not the value, that held the directory.
+        assert!(
+            format!("{error:#}").contains(" in entities[0].evidence[0].source;"),
+            "{definition:?}: {error:#}"
+        );
     }
 }
 

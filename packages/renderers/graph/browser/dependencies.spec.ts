@@ -290,6 +290,27 @@ test('a package holding a folded change is drawn neutral and says how many chang
   await expect(card).toHaveAttribute('aria-label', /, Unchanged, 1 change below$/u)
 })
 
+test('a package from another source says so first, on its card and in its status, and is never folded', async ({page}) => {
+  const stage = await openStage(page, harnessInspector(), {scenario: 'graph/npm-source-change', comparisonMode: 'diff'})
+  const card = (name: string) => stage.frame.locator(`[data-entity-id="package:${name}"]`)
+  // A same-version host swap to a host no package came from before.
+  const kit = card('@acme/ui-kit')
+  await expect(kit.locator('.pk-status-part')).toHaveText(['New source host'])
+  await expect(kit.locator('.node-field-key')).toHaveText(['Source changed', 'Host new to this workspace'])
+  // Its values wrap onto their own lines, as a changed field's do; in words, they are one change.
+  await expect(kit.locator('.node-field-value')).toHaveText(['registry.npmjs.org', /^→ npm\.example\.net$/u])
+  await expect(kit).toHaveAttribute('aria-label', /New source host.*Source changed registry\.npmjs\.org to npm\.example\.net/u)
+  // A bump and a host swap: the source first, then the version's own status.
+  await expect(card('clsx').locator('.pk-status-part')).toHaveText(['New source host', 'Patch upgrade'])
+  await expect(card('debug')).toHaveAttribute('aria-label', /Source changed registry\.npmjs\.org to Git · ssh:\/\/github\.com/u)
+  // Other contents at the same version, under a changed direct dependency, still drawn on its own.
+  const ms = card('ms')
+  await expect(ms.locator('.pk-status-part')).toHaveText(['Contents changed'])
+  await expect(ms.locator('.node-field-key')).toHaveText(['Same version, different contents'])
+  // The extraction's raw source and integrity are never listed.
+  for (const name of ['@acme/ui-kit', 'clsx', 'debug', 'ms']) await expect(card(name)).not.toContainText('fingerprint')
+})
+
 test("a dependency's range update reads in its declared phrase on the card it points to", async ({page}) => {
   // workspace-dependencies' extraction of an npm workspace whose web app moves @tanstack/react-query up a minor version
   // in its manifest and lockfile, and the phrase the extractor records for a dependency's range (`requires`).

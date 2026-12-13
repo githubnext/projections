@@ -55,13 +55,19 @@ manager's own resolution rules, matching what `npm ci`,
 `bun install --frozen-lockfile` would install.
 
 Each workspace package becomes a `package` entity, and each installed
-third-party package becomes an `external-package` with its `version`. Both
-record the package's `name`, which an ID may encode (a second installed version
-is `package:<name>@<line>`), so selecting by name covers every version. Declared
-dependencies (`dependencies`, `devDependencies`, `peerDependencies`, and
-`optionalDependencies`) become typed edges recording both the declared range and
-the resolved version. Because entity IDs exclude versions, an upgrade appears as
-a single modified package rather than a removal and an addition.
+third-party package becomes an `external-package` with its `version` and where
+it was fetched from: its `source` (`registry`, `git`, `tarball`, `file` or
+`link`, and the registry or Git host, as scheme and host only, never a path or
+credentials) and a fingerprint of its `integrity` hash, never the hash itself.
+For pnpm, Yarn Berry and Bun, whose lockfiles don't record a registry package's
+URL, the registry comes from the repository's `.npmrc`, `.yarnrc.yml` or
+`bunfig.toml`. Both record the package's `name`, which an ID may encode (a
+second installed version is `package:<name>@<line>`), so selecting by name
+covers every version. Declared dependencies (`dependencies`, `devDependencies`,
+`peerDependencies`, and `optionalDependencies`) become typed edges recording
+both the declared range and the resolved version. Because entity IDs exclude
+versions, an upgrade appears as a single modified package rather than a removal
+and an addition.
 
 ## Options
 
@@ -83,6 +89,14 @@ a single modified package rather than a removal and an addition.
   component moved (`Major upgrade`, `Patch downgrade`), and the summary bar
   groups them into clickable filters (`18 major upgrades · 4 patch upgrades`,
   plus how many direct dependencies changed).
+- **Source changes**, ahead of everything else: a package now fetched from
+  another registry host
+  (`Source changed: registry.npmjs.org → npm.example.net`), another kind of
+  source (a registry package now from Git), or the same version with other
+  contents (a new integrity hash), with or without a version change. A host no
+  package came from before is called out (`New source host`), and the summary
+  bar counts each (`1 package from a new host · 2 sources changed`). Such a
+  package is always drawn, never folded into a summary card.
 - **Declaration changes**, such as moving a dependency from `devDependencies` to
   `dependencies` or widening a range from `^1.2.0` to `^1.3.0`.
 
@@ -123,6 +137,9 @@ workspace member then leads with its direct changes.
   reported in `metadata.unresolved`.
 - Because it reads lockfiles rather than querying registries, it doesn't include
   vulnerability data, licenses, or package contents.
+- Registries configured outside the repository (a user's `~/.npmrc`, environment
+  variables) aren't read, so for pnpm, Yarn Berry and Bun a package's host is
+  the repository's configured registry, or the package manager's default.
 - Character classes and extended globs in workspace patterns are rejected rather
   than guessed at.
 

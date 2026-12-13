@@ -950,6 +950,23 @@ fn lockfile_only_transitive_churn_only_moves_versions() {
     let mut sourced = before.clone();
     sourced["extraction"]["entities"][2]["data"]["source"] = json!("git+https://example.invalid/b.git");
     assert!(!dependencies(&[("entities", "package:b", "modified")], &before, &sourced));
+    // A package's integrity changes with its version, but the same version with other contents is a real change.
+    let integrity = |graph: &serde_json::Value, fingerprint: &str| {
+        let mut graph = graph.clone();
+        graph["extraction"]["entities"][2]["data"]["integrity"] = json!({"algorithm": "sha512", "fingerprint": fingerprint});
+        graph
+    };
+    let bumped = [("entities", "package:b", "modified"), ("relationships", b_edge, "modified")];
+    assert!(dependencies(
+        &bumped,
+        &integrity(&before, "aaaa"),
+        &integrity(&graph("1.0.0", "2.1.0", &[]), "bbbb")
+    ));
+    assert!(!dependencies(
+        &[("entities", "package:b", "modified")],
+        &integrity(&before, "aaaa"),
+        &integrity(&before, "bbbb")
+    ));
     // Only dependency graphs, with roots, add and drop transitive packages as churn.
     let mut rootless = churned.clone();
     rootless["extraction"]["entities"][0]["data"]["workspaceMember"] = json!(false);

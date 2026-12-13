@@ -20,6 +20,7 @@ import {dependencyView} from '../node_modules/.cache/test/dependencies/model.js'
 import {dependencyContext} from '../node_modules/.cache/test/dependencies/scope.js'
 import {reachNote} from '../node_modules/.cache/test/dependencies/view.js'
 import {packageFields} from '../node_modules/.cache/test/dependencies/package-fields.js'
+import {sourceChange, sourceHosts, sourceStatus, sourceText} from '../node_modules/.cache/test/dependencies/sources.js'
 import {displayKind, isCompactSummary} from '../node_modules/.cache/test/dependencies/kinds.js'
 import {dependencyFacts, dependencyNouns} from '../node_modules/.cache/test/dependencies/facts.js'
 import {drawnNouns} from '../node_modules/.cache/test/dependencies/drawn-nouns.js'
@@ -1243,4 +1244,81 @@ test('the graph counts the kinds it draws in their own words, never in those of 
   assert.deepEqual(cargoNouns('package'), {singular: 'package', plural: 'packages'})
   // A kind drawn as extracted keeps the frame's words: none, where nothing declares them.
   assert.equal(cargoNouns('project'), undefined)
+})
+
+test('a package now from another host or kind of source, or with other contents at the same version, says so first', async () => {
+  // npm-sources: @acme/ui-kit and clsx move to npm.example.net (clsx with a bump), debug to Git, and ms, which debug
+  // pulls in, keeps its version and registry with another integrity hash.
+  const model = await compare(fixture('npm-sources-before'), fixture('npm-sources-after'))
+  const base = sourceHosts(model, 'before')
+  assert.deepEqual([...base], ['https://registry.npmjs.org'])
+  const row = id => model.entities.find(item => item.id === id)
+  const change = id => sourceChange(row(id), base)
+  assert.deepEqual(
+    ['@acme/ui-kit', 'clsx', 'debug', 'ms', 'react'].map(name => [
+      name,
+      change(`package:${name}`)?.change,
+      change(`package:${name}`)?.newHost,
+    ]),
+    [
+      ['@acme/ui-kit', 'host', 'https://npm.example.net'],
+      ['clsx', 'host', 'https://npm.example.net'],
+      ['debug', 'kind', 'ssh://github.com'],
+      ['ms', 'contents', undefined],
+      ['react', undefined, undefined],
+    ],
+  )
+  // Its card says it in words, first, never as the extraction's raw source or integrity fingerprint.
+  assert.deepEqual(packageFields(row('package:@acme/ui-kit'), base), [
+    {key: 'Source changed', prose: true, before: 'registry.npmjs.org', after: 'npm.example.net'},
+    {key: 'Host new to this workspace', summary: true},
+  ])
+  assert.deepEqual(packageFields(row('package:debug'), base)[0], {
+    key: 'Source changed',
+    prose: true,
+    before: 'registry.npmjs.org',
+    after: 'Git · ssh://github.com',
+  })
+  assert.deepEqual(packageFields(row('package:ms'), base), [{key: 'Same version, different contents', summary: true}])
+  // A host the base revision used isn't new.
+  assert.equal(sourceChange(row('package:clsx'), new Set(['https://npm.example.net']))?.newHost, undefined)
+  assert.deepEqual(sourceStatus(change('package:ms')), {status: 'modified', glyph: '!', icon: 'warning', label: 'Contents changed'})
+  assert.equal(sourceStatus(change('package:@acme/ui-kit')).label, 'New source host')
+  assert.equal(sourceStatus({...change('package:clsx'), newHost: undefined}).label, 'Source changed')
+  assert.equal(sourceText({kind: 'file'}), 'file')
+  assert.equal(sourceText({kind: 'tarball', host: 'http://cdn.example.com'}), 'tarball · http://cdn.example.com')
+
+  // The summary bar counts them first, filtering to their packages; clsx's bump is counted as one too.
+  assert.deepEqual(
+    dependencyFacts(model).map(fact => [fact.id, fact.icon, fact.ids.toSorted()]),
+    [
+      ['new-host', 'warning', ['package:@acme/ui-kit', 'package:clsx', 'package:debug']],
+      ['source', 'warning', ['package:@acme/ui-kit', 'package:clsx', 'package:debug']],
+      ['contents', 'warning', ['package:ms']],
+      ['patch-upgraded', 'upgraded', ['package:clsx']],
+      ['direct', undefined, ['package:@acme/ui-kit', 'package:clsx', 'package:debug']],
+    ],
+  )
+  assert.deepEqual(dependencyFacts(model)[1].noun, {singular: 'source changed', plural: 'sources changed'})
+
+  // ms changes only under debug, which changed, yet it is never folded into debug's card as churn.
+  const view = dependencyView(model, scheduleSteps(model), new Set())
+  assert.ok(ids(view).includes('package:ms'))
+  assert.equal(view.folded.get('package:ms'), undefined)
+})
+
+test('a comparison with an extraction from before sources were recorded shows no source change', async () => {
+  const after = fixture('npm-sources-after')
+  const before = structuredClone(after)
+  for (const entity of before.entities) {
+    delete entity.data.source
+    delete entity.data.integrity
+  }
+  const model = await compare(before, after)
+  const base = sourceHosts(model, 'before')
+  assert.equal(base.size, 0)
+  const ui = model.entities.find(row => row.id === 'package:@acme/ui-kit')
+  assert.equal(sourceChange(ui, base), undefined)
+  assert.deepEqual(packageFields(ui, base), [])
+  assert.ok(!dependencyFacts(model).some(fact => ['new-host', 'source', 'contents'].includes(fact.id)))
 })

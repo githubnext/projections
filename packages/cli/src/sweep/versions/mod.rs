@@ -91,9 +91,31 @@ pub(super) fn version_only(attributes: &[&str], comparison: &Value, before: &Val
     })
 }
 
+/// Data attributes that change whenever a version does: a package's integrity (workspace-dependencies' fingerprint of
+/// the hash its lockfile records), which is of each version's own contents. They move with a version, so a bump is
+/// still version-only, but never alone: the same version with other contents is a real change.
+const VERSION_ECHOES: &[&str] = &["integrity"];
+
+/// An item's two sides without the [`VERSION_ECHOES`] in their data when one of their version attributes moved.
+fn without_echoes(versions: &Versions, old: &Value, new: &Value) -> (Value, Value) {
+    let (mut old, mut new) = (old.clone(), new.clone());
+    let moved = versions.attributes.iter().any(|key| old["data"][*key] != new["data"][*key]);
+    if moved {
+        for side in [&mut old, &mut new] {
+            if let Some(data) = side.get_mut("data").and_then(Value::as_object_mut) {
+                for echo in VERSION_ECHOES {
+                    data.remove(*echo);
+                }
+            }
+        }
+    }
+    (old, new)
+}
+
 /// Whether a modified item's two sides are the same but for their versions.
 fn same_but_versions(versions: &Versions, old: &Value, new: &Value) -> bool {
-    let (old, new) = regrouped(versions, old, new);
+    let (old, new) = without_echoes(versions, old, new);
+    let (old, new) = regrouped(versions, &old, &new);
     let (old, new) = unbounded(versions, old, new);
     masked(versions, &old) == masked(versions, &new)
 }

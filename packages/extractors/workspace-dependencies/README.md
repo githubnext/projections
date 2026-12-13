@@ -124,6 +124,46 @@ dependency for another platform) has no `resolved` value and is listed in
 every manager locks them, and neither are optional dependencies a platform
 skipped. A malformed or unsupported lockfile is an error.
 
+## Sources
+
+Each installed package records where the lockfile says it was fetched from, so a
+comparison shows a package that moves to another registry, or to Git, even at
+the same version:
+
+- `source.kind`: `registry`, `git`, `tarball` (any other URL), `file` (a `file:`
+  path) or `link` (`link:`, or Yarn's `portal:`). A workspace member is never an
+  installed package, so there is no `workspace` kind.
+- `source.host`: for a registry, a tarball or a Git repository, the origin it
+  came from: its scheme and host, lowercased, and its port unless the scheme's
+  default (`https://registry.npmjs.org`, `ssh://github.com`). Paths, queries,
+  fragments, user names, passwords and tokens are never kept, so a private
+  registry URL that embeds credentials doesn't leak into an extraction. Absent
+  when it can't be known, as when a registry setting names an environment
+  variable (`${NPM_REGISTRY}`).
+- `integrity`: `{algorithm, fingerprint}` for the hash the lockfile records: the
+  strongest of a Subresource Integrity string (`sha512`), or Yarn Berry's
+  `checksum` under its cache key (`yarn-cache-10c0`). The fingerprint is the
+  first 16 hex digits (64 bits) of the SHA-256 of the hash, so the extraction
+  never holds the hash itself, and making other contents with the same
+  fingerprint takes about 2⁶⁴ tries. A comparison tells contents that changed at
+  the same version by it.
+
+Where a lockfile records a package's URL (npm's and Yarn classic's `resolved`,
+pnpm's `tarball`, Bun's registry), that is its source; a URL whose path is a
+registry's (`/<name>/-/<file>.tgz`) or whose origin is a configured registry is
+a registry's, any other a tarball. pnpm and Yarn Berry never record a registry
+package's URL, Bun records only a registry other than its default, and npm
+leaves `resolved` out with `omit-lockfile-registry-resolved`: those packages
+come from the registry the repository configures for their scope, or the
+default. The registry settings, and nothing else, are read from `.npmrc`
+(`registry`, `@scope:registry`) for npm, pnpm and Bun, `bunfig.toml`
+(`install.registry`, `install.scopes`) for Bun, which wins over `.npmrc`, and
+`.yarnrc.yml` (`npmRegistryServer`, `npmScopes`) for Yarn Berry. The defaults
+are `https://registry.npmjs.org`, and `https://registry.yarnpkg.com` for Yarn. A
+configuration file that can't be parsed leaves the registry unknown rather than
+failing. Settings outside the repository (a user's `~/.npmrc`, environment
+variables) aren't read.
+
 ## Model
 
 <!-- prettier-ignore -->
@@ -133,6 +173,9 @@ skipped. A malformed or unsupported lockfile is an error.
 | Workspace member | `workspace:./<path>` | `package` | as above; labelled with its name, or its path when it has none |
 | Installed package | `package:<name>`; when several versions are installed at once, the copy most packages depend on keeps it (the lowest version of those tied) and each other copy is `package:<name>@<line>`, so the copy already installed keeps its ID when another version appears | `external-package` | `name`: the package's name, whichever ID its version takes; `version`: the installed version |
 | Unresolved package | `package:<name>` | `external-package` | `name` alone: no lockfile, or the lockfile doesn't record it |
+
+An installed package also records where it was fetched from, `source`, and a
+fingerprint of its hash, `integrity` (see [Sources](#sources)).
 
 Each declaration in `dependencies`, `devDependencies`, `peerDependencies` or
 `optionalDependencies` is a relationship of that kind from the declaring package

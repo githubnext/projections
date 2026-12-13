@@ -54,6 +54,7 @@ import {
   repositoryDirectory,
   subjectProblem,
 } from '../src/publish-target.mjs'
+import {releaseSignerPattern} from '../src/release.mjs'
 import {executableOnPath} from '../src/tools.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -193,6 +194,17 @@ test('the install picks one release, verifies it to the approved job and tag, an
     },
   })
   assert.equal(releaseSignerIdentity('githubnext/projections', 'v0.5.0'), signer)
+  // gh matches the same identity, anchored, with the owner and name in any case and the rest exact.
+  const pattern = new RegExp(releaseSignerPattern('GitHubNext/Projections', 'v0.5.0'), 'u')
+  assert.ok(pattern.test(signer))
+  for (const other of [
+    `${signer}-rc.1`,
+    signer.replace('v0.5.0', 'v0x5.0'),
+    signer.replace('@', '-impostor.yml@'),
+    signer.replace('release-approval', 'Release-Approval'),
+  ]) {
+    assert.ok(!pattern.test(other), other)
+  }
   assert.equal(attestationIdentityProblem([signed(), signed()], identity), undefined)
   // GitHub compares the owner and name without case; the rest of the identity is exact.
   assert.equal(
@@ -973,7 +985,7 @@ echo "$@ | token=[$GH_TOKEN$GITHUB_TOKEN$GH_ENTERPRISE_TOKEN$GITHUB_ENTERPRISE_T
 { echo "gh cwd=$(pwd -P) config-entries=$(ls -A "$GH_CONFIG_DIR" | wc -l | tr -d ' ')"; env; echo '---'; } >> "${runs}"
 case " $* " in *" attestation verify "*" --bundle "*) ;; *) echo "unexpected gh call: $*" >&2; exit 99;; esac
 previous=; for arg in "$@"; do case "$previous" in --repo) repo=$arg;; --source-ref) ref=$arg;; esac; previous=$arg; done
-signer="https://github.com/$repo/.github/workflows/\${FAKE_SIGNER:-release-approval.yml}@$ref"
+signer="https://github.com/\${FAKE_SAN_REPOSITORY:-$repo}/.github/workflows/\${FAKE_SIGNER:-release-approval.yml}@$ref"
 [ "\${FAKE_BUNDLE_STATUS:-0}" = 0 ] && echo '[{"verificationResult":{"signature":{"certificate":{"issuer":"https://token.actions.githubusercontent.com","subjectAlternativeName":"'"$signer"'","sourceRepositoryRef":"'"$ref"'","sourceRepositoryIdentifier":"'"\${FAKE_REPOSITORY_ID:-1457238537}"'"}}}}]'
 exit "\${FAKE_BUNDLE_STATUS:-0}"
 `,
@@ -1097,7 +1109,7 @@ test('every host installs the same way: the release, its checksum and its bundle
   const {asset, cliDirectory, downloads, file} = fixture
   // Pinned to the approved job's workflow and the installed tag's release, beyond the repository's name.
   const verify = (tag, source = 'githubnext/projections') =>
-    `attestation verify ${file} --repo ${source} --signer-workflow ${source}/.github/workflows/release-approval.yml --source-ref refs/tags/${tag} --bundle ${path.join(cliDirectory, `${asset}.sigstore.json`)} --format json | token=[] host=[github.com]`
+    `attestation verify ${file} --repo ${source} --cert-identity-regex ${releaseSignerPattern(source, tag)} --source-ref refs/tags/${tag} --bundle ${path.join(cliDirectory, `${asset}.sigstore.json`)} --format json | token=[] host=[github.com]`
   for (const [host, extra] of Object.entries(hosts)) {
     const installed = fixture.install(extra)
     assert.equal(installed.status, 0, `${host}: ${installed.stderr}`)
@@ -1170,6 +1182,16 @@ test('every host installs the same way: the release, its checksum and its bundle
     mirror.stdout,
     /signed by .*octo-org\/mirror\/\.github\/workflows\/release-approval\.yml@refs\/tags\/v0\.7\.0 in repository octo-org\/mirror\n/u,
   )
+  // A cli-repository in another case than the repository's still verifies: the certificate names it as GitHub does,
+  // and only the owner and name are compared without case.
+  const cased = fixture.install({
+    INPUT_CLI_REPOSITORY: 'GitHubNext/Projections',
+    FAKE_SAN_REPOSITORY: 'githubnext/projections',
+    FAKE_ROUTES: JSON.stringify(fixture.routes('v0.7.0', 'GitHubNext/Projections')),
+  })
+  assert.equal(cased.status, 0, cased.stderr)
+  assert.deepEqual(fixture.calls(), [verify('v0.7.0', 'GitHubNext/Projections')])
+  assert.match(cased.stdout, /in repository GitHubNext\/Projections \(ID 1457238537\)/u)
   // A cli-repository named . or .. would leave the repository's path in every URL.
   for (const cliRepository of ['octo-org/.', 'octo-org/..']) {
     const failed = fixture.install({INPUT_CLI_REPOSITORY: cliRepository})

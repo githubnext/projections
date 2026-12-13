@@ -23,7 +23,7 @@ import {
   releaseDownloadUrl,
   releaseHost,
   releaseSignerIdentity,
-  releaseSignerWorkflow,
+  releaseSignerPattern,
   releaseTag,
 } from './release.mjs'
 import {ghEnvironment, tokenVariables, tool} from './tools.mjs'
@@ -139,8 +139,8 @@ async function resolveTag(repository) {
 /**
  * Downloads release `tag`'s `asset`, checks its SHA-256, and verifies the release's attestation bundle for it locally
  * (`gh attestation verify --bundle`, which calls no GitHub API, only Sigstore's trust roots on their TUF CDNs). gh
- * checks the approved job's workflow and this tag's release; then every verified certificate must name exactly that
- * job at this tag, which doesn't rely on gh's --signer-workflow (a prefix match up to gh 2.101.0), and, for
+ * checks the approved job's exact identity at this tag (`releaseSignerPattern`) and this tag's release; then every
+ * verified certificate must name exactly that job at this tag, checked here as well, and, for
  * githubnext/projections, its repository ID, which no renamed or impostor repository has.
  */
 async function installRelease(repository, tag, asset, file) {
@@ -160,7 +160,14 @@ async function installRelease(repository, tag, asset, file) {
           : `${tag} has no ${bundleAsset(asset)}`,
       )
     }
-    const policy = ['--repo', repository, '--signer-workflow', releaseSignerWorkflow(repository), '--source-ref', `refs/tags/${tag}`]
+    const policy = [
+      '--repo',
+      repository,
+      '--cert-identity-regex',
+      releaseSignerPattern(repository, tag),
+      '--source-ref',
+      `refs/tags/${tag}`,
+    ]
     const verified = spawnSync(tool('gh'), ['attestation', 'verify', file, ...policy, '--bundle', bundle, '--format', 'json'], {
       cwd: temporary,
       stdio: ['ignore', 'pipe', 'inherit'],

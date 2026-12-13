@@ -100,6 +100,18 @@ export const actionsIssuer = 'https://token.actions.githubusercontent.com'
  */
 export const releaseSignerIdentity = (repository, tag) => `https://${releaseHost}/${releaseSignerWorkflow(repository)}@refs/tags/${tag}`
 
+/** `text` with every regular-expression metacharacter escaped, for RE2 (gh's Go regexp) and JavaScript alike. */
+const escapeRegex = text => text.replaceAll(/[.*+?^${}()|[\]\\/]/gu, '\\$&')
+
+/**
+ * `releaseSignerIdentity(repository, tag)` as an anchored pattern for `gh attestation verify --cert-identity-regex`,
+ * matching the owner and name without case, as GitHub compares them, and the rest exactly. gh's own
+ * `--signer-workflow` compares the owner and name with case, so a `cli-repository` written in another case than the
+ * repository's would never verify, and up to gh 2.101.0 it matched a prefix (GHSA-wjmr-j3rp-mh2g).
+ */
+export const releaseSignerPattern = (repository, tag) =>
+  `^${escapeRegex(`https://${releaseHost}/`)}(?i:${escapeRegex(repository)})${escapeRegex(`/.github/workflows/release-approval.yml@refs/tags/${tag}`)}$`
+
 /**
  * Whether the certificate identity `actual` is `releaseSignerIdentity(repository, tag)`: the whole of it, with only the
  * repository's owner and name compared without case, as GitHub compares them. gh up to 2.101.0 matched

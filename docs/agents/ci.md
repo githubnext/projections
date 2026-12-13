@@ -257,16 +257,15 @@ redirects.
 ### Where the CLI comes from
 
 The release is public on github.com, so installing the CLI takes no token on any
-host (github.com, GitHub Enterprise Cloud with data residency or GitHub
-Enterprise Server) and asks no GitHub API. The Action downloads the binary, its
-`.sha256` and its attestation bundle (`<asset>.sigstore.json`) from the release
-and verifies the bundle locally with `gh attestation verify --bundle`: every
-certificate must name exactly the release's approval workflow at its tag, and
-githubnext/projections's repository ID. So an older release, another workflow, a
-renamed repository or one that took the name can't pass. `@v0` installs the
-Action's own version, read from its checkout; `latest` comes from the release
-page's redirect. Besides github.com, it reaches only Sigstore's trust roots
-(`tuf-repo-cdn.sigstore.dev` and `tuf-repo.github.com`).
+host, `*.ghe.com` and GitHub Enterprise Server included, and asks no GitHub API.
+The Action downloads the binary, its `.sha256` and its attestation bundle
+(`<asset>.sigstore.json`) from the release and verifies the bundle locally with
+`gh attestation verify --bundle`: every certificate must name exactly the
+release's approval workflow at its tag, and githubnext/projections's repository
+ID. So an older release, another workflow, a renamed repository or one that took
+the name can't pass. `@v0` installs the Action's own version; `latest` comes
+from the release page's redirect. It also reaches Sigstore's trust roots
+(`tuf-repo-cdn.sigstore.dev`, `tuf-repo.github.com`).
 
 An explicit `version: v0` on an Action pinned to a branch or commit, or `@v0`
 with another `cli-repository`, can't be resolved that way: set a release tag or
@@ -282,8 +281,9 @@ the Action neither downloads nor verifies:
     cd "$RUNNER_TEMP" && sha256sum --check gh-projections-linux-amd64.sha256
     GH_CONFIG_DIR="$(mktemp -d)" gh attestation verify gh-projections-linux-amd64 \
       --bundle gh-projections-linux-amd64.sigstore.json --repo githubnext/projections \
-      --signer-workflow githubnext/projections/.github/workflows/release-approval.yml \
-      --source-ref refs/tags/v0.7.0
+      --cert-identity https://github.com/githubnext/projections/.github/workflows/release-approval.yml@refs/tags/v0.7.0 \
+      --source-ref refs/tags/v0.7.0 --format json |
+      jq -e 'length > 0 and all(.[]; .verificationResult.signature.certificate.sourceRepositoryIdentifier == "1457238537")'
     chmod +x gh-projections-linux-amd64
 - uses: githubnext/projections@v0
   with:

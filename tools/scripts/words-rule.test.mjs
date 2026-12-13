@@ -51,6 +51,10 @@ tester.run('words/no-derived-casing', wordsPlugin.rules['no-derived-casing'], {
     "const words = text.replace(/^-+/u, '')",
     // A whole value raised, through a pattern that matches all of it.
     'const shout = text.replace(/^.*$/u, value => value.toUpperCase())',
+    // An array's first element, and a replacer that raises something other than its match, are whole values.
+    "const first = ['hello', 'world'][0].toUpperCase()",
+    "const quoted = text.replace(/^./u, '.toUpperCase(')",
+    'const keyed = text.replace(/^./u, () => key.toUpperCase())',
   ],
   invalid: [
     {code: 'const label = `${words.charAt(0).toUpperCase()}${words.slice(1)}`', errors: [{messageId: 'raised'}]},

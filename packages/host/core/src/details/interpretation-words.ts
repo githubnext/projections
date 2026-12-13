@@ -20,6 +20,12 @@ export const interpretationWords: Readonly<Record<string, string>> = {
   'newly-covered': 'Newly covered',
   'newly-observed': 'Newly observed',
   'observation-removed': 'Observation removed',
+  'action-changed': 'Action changed',
+  'binaries-changed': 'Binaries changed',
+  'capture-changed': 'Capture changed',
+  'condition-changed': 'Condition changed',
+  'policy-added': 'Policy added',
+  'policy-removed': 'Policy removed',
   // agentic-workflows
   'bash-narrowed': 'Bash narrowed',
   'bash-widened': 'Bash widened',

@@ -6,6 +6,7 @@
 // - a conditional that picks an ending (`count === 1 ? '' : 's'`, `many ? 's' : ''`);
 // - the names of the word rules this rule replaced (`humanizeKind`, `pluralWord`, `pluralKind`, `pluralOf`,
 //   `kindWords`, `adjectivalKind`, `sentenceCase`), so none comes back under its old name.
+import ts from 'typescript'
 
 /** Endings a template could add to the value before it. */
 const endings = /^(?:s|es|ies)(?![\p{L}\p{N}])/u
@@ -102,11 +103,57 @@ const isMethodCall = (node, names, args) =>
   node.arguments.length === args.length &&
   args.every((value, index) => isLiteral(node.arguments[index], value))
 
-/** Whether an expression is a string's first character: `text[0]`, `text.charAt(0)`, `text.at(0)`, `text.slice(0, 1)`. */
-const isFirstCharacter = node => {
+/**
+ * Whether `node` holds a string: by its type where the linter has a TypeScript program for the file, else anything but
+ * an array literal (a file without types, such as a script).
+ */
+const isString = (node, context) => {
+  const services = context.sourceCode.parserServices
+  if (services?.program && services.esTreeNodeToTSNodeMap) {
+    const checker = services.program.getTypeChecker()
+    const type = checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(node))
+    const parts = type.isUnion() ? type.types : [type]
+    return parts.every(part => (part.flags & ts.TypeFlags.StringLike) !== 0 || (part.flags & ts.TypeFlags.Nullable) !== 0)
+  }
+  return node.type !== 'ArrayExpression'
+}
+
+/**
+ * Whether an expression is a string's first character: `text[0]` and `text.at(0)` of a string, `text.charAt(0)`,
+ * `text.slice(0, 1)`. An array's first element (`labels[0]`) is a whole value.
+ */
+const isFirstCharacter = (node, context) => {
   const value = unchained(node)
-  if (value?.type === 'MemberExpression' && value.computed && isLiteral(value.property, 0)) return true
-  return isMethodCall(value, new Set(['charAt', 'at']), [0]) || isMethodCall(value, new Set(['slice', 'substring', 'substr']), [0, 1])
+  if (value?.type === 'MemberExpression' && value.computed && isLiteral(value.property, 0)) {
+    return isString(unchained(value.object), context)
+  }
+  if (isMethodCall(value, new Set(['at']), [0])) return isString(unchained(value.callee.object), context)
+  return isMethodCall(value, new Set(['charAt']), [0]) || isMethodCall(value, new Set(['slice', 'substring', 'substr']), [0, 1])
+}
+
+/** Whether a node, or any node inside it, passes `test`. */
+const contains = (node, test) => {
+  if (!node || typeof node.type !== 'string') return false
+  if (test(node)) return true
+  return Object.entries(node).some(([key, child]) => {
+    if (key === 'parent') return false
+    if (Array.isArray(child)) return child.some(item => contains(item, test))
+    return typeof child === 'object' && child !== null && contains(child, test)
+  })
+}
+
+/** Whether a replacer function raises the case of what it is handed: `letter => letter.toUpperCase()`. */
+const raisesItsMatch = replacer => {
+  if (replacer?.type !== 'ArrowFunctionExpression' && replacer?.type !== 'FunctionExpression') return false
+  const [match] = replacer.params
+  if (match?.type !== 'Identifier') return false
+  return contains(replacer.body, node => {
+    if (node.type !== 'CallExpression') return false
+    const callee = unchained(node.callee)
+    if (callee?.type !== 'MemberExpression' || !raisers.has(callee.property.name)) return false
+    const receiver = unchained(callee.object)
+    return receiver?.type === 'Identifier' && receiver.name === match.name
+  })
 }
 
 /**
@@ -134,11 +181,10 @@ const noDerivedCasing = {
         const callee = unchained(call.callee)
         if (callee?.type !== 'MemberExpression') return
         // `text[0].toUpperCase()`, `text.charAt(0).toLocaleUpperCase()` and the like.
-        if (raisers.has(callee.property.name) && isFirstCharacter(callee.object)) report(call)
+        if (raisers.has(callee.property.name) && isFirstCharacter(callee.object, context)) report(call)
         // `text.replace(/^./, letter => letter.toUpperCase())`, `/\b\w/g` likewise.
         if (['replace', 'replaceAll'].includes(callee.property.name) && matchesWordStart(call.arguments[0])) {
-          const replacer = call.arguments[1]
-          if (replacer && /\.to(?:Locale)?UpperCase\(/u.test(context.sourceCode.getText(replacer))) report(call)
+          if (raisesItsMatch(call.arguments[1])) report(call)
         }
       },
     }

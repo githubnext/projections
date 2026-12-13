@@ -837,6 +837,42 @@ fi
   assert.doesNotMatch(readFileSync(log, 'utf8'), /attestation/u)
 })
 
+test('a source build installs the CLI from wherever Cargo built it', ghStandIn, () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'projections-install-'))
+  const bin = path.join(directory, 'bin')
+  const source = path.join(directory, 'source')
+  const moved = path.join(directory, 'moved-target')
+  mkdirSync(bin)
+  for (const script of ['default', 'rules']) {
+    mkdirSync(path.join(source, 'packages/comparators', script, 'scripts'), {recursive: true})
+    writeFileSync(path.join(source, 'packages/comparators', script, 'scripts/build.mjs'), '')
+  }
+  // A fake cargo whose target directory, as CARGO_TARGET_DIR or the Cargo configuration would move it, isn't target/.
+  writeFileSync(
+    path.join(bin, 'cargo'),
+    `#!/bin/sh
+if [ "$1" = metadata ]; then echo '{"target_directory":"${moved}"}'; exit 0; fi
+mkdir -p "${moved}/release"
+printf '#!/bin/sh\\necho projections from-source\\n' > "${moved}/release/projections"
+chmod +x "${moved}/release/projections"
+`,
+  )
+  chmodSync(path.join(bin, 'cargo'), 0o755)
+  const installed = spawnSync(process.execPath, [fileURLToPath(new URL('../src/install.mjs', import.meta.url))], {
+    encoding: 'utf8',
+    env: {
+      PATH: `${bin}:${process.env.PATH}`,
+      RUNNER_TEMP: directory,
+      RUNNER_OS: process.platform === 'darwin' ? 'macOS' : 'Linux',
+      GITHUB_ACTION_PATH: source,
+      INPUT_BUILD_FROM_SOURCE: 'true',
+      GITHUB_OUTPUT: path.join(directory, 'outputs'),
+    },
+  })
+  assert.equal(installed.status, 0, installed.stderr)
+  assert.ok(readFileSync(path.join(directory, 'outputs'), 'utf8').includes('cli-version=projections from-source\n'))
+})
+
 test('action.yml passes inputs through the environment, pins its actions and keeps tokens away from extraction', async () => {
   const {parse} = await import('yaml')
   const action = parse(readFileSync(path.join(root, 'action.yml'), 'utf8'))

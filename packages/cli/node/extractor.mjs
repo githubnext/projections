@@ -222,6 +222,19 @@ function listed$1(items, field) {
   const id = item => item.id
   return list.toSorted((left, right) => (id(left) < id(right) ? -1 : id(left) > id(right) ? 1 : 0))
 }
+/** Sort and check IDs without applying process-wide subject state. @internal */
+function sortedItems(entities, relationships) {
+  const sorted = {
+    entities: listed$1(entities, 'entities'),
+    relationships: listed$1(relationships, 'relationships'),
+  }
+  const seen = /* @__PURE__ */ new Set()
+  for (const item of [...sorted.entities, ...sorted.relationships]) {
+    if (seen.has(item.id)) throw new RangeError(`Two items have the id ${quoted(item.id)}; entities and relationships share one set of IDs`)
+    seen.add(item.id)
+  }
+  return sorted
+}
 /**
  * The extraction `result()` writes, without writing it: `protocolVersion` and `schema` (default `graph/v0`) filled
  * in, and entities and relationships, given as lists or keyed by ID, in order of ID. Checks each item's basic shape
@@ -237,13 +250,7 @@ function extraction(fields = {}) {
   const document = {
     protocolVersion: 0,
     schema,
-    entities: listed$1(entities, 'entities'),
-    relationships: listed$1(relationships, 'relationships'),
-  }
-  const seen = /* @__PURE__ */ new Set()
-  for (const item of [...document.entities, ...document.relationships]) {
-    if (seen.has(item.id)) throw new RangeError(`Two items have the id ${quoted(item.id)}; entities and relationships share one set of IDs`)
-    seen.add(item.id)
+    ...sortedItems(entities, relationships),
   }
   for (const [name, value] of Object.entries(optional)) {
     if (!optionalFields.has(name))

@@ -131,16 +131,59 @@ pub fn remove(root: &Path, url: &str) {
     }
 }
 
+/// What a record says of its viewer, once checked (`verdict`).
+#[derive(Debug, PartialEq)]
+enum Verdict {
+    /// Its process is alive and answers at its URL as that process.
+    Live,
+    /// Its process is gone, or something else answers at its URL: the record is removed.
+    Stale,
+    /// An earlier version's viewer (its record has no control key), whose process is alive: it can't prove it holds
+    /// its token, so nothing is sent to it, and its record is kept.
+    Earlier,
+}
+
+/// Checks the viewer `record` names within `limit` (`Verdict`).
+async fn verdict(record: &Record, limit: Duration) -> Verdict {
+    if !process_alive(record.pid) {
+        return Verdict::Stale;
+    }
+    if record.control.is_none() {
+        return Verdict::Earlier;
+    }
+    if answers(record, limit).await {
+        Verdict::Live
+    } else {
+        Verdict::Stale
+    }
+}
+
 /// The viewer recorded for `root` when it is running: its process is alive, and it answers at its URL as that
 /// process within `limit`. Otherwise the record is stale (its process was killed, or the machine restarted and another
-/// process has its port) and is removed, so a new viewer replaces it.
-pub async fn live(root: &Path, limit: Duration) -> Option<Record> {
-    let record = read(root)?;
-    if process_alive(record.pid) && answers(&record, limit).await {
-        return Some(record);
+/// process has its port) and is removed, so a new viewer replaces it. A viewer an earlier version started is an
+/// error, with its record kept: this version can't check it, and starting another beside it would leave two.
+pub async fn live(root: &Path, limit: Duration) -> Result<Option<Record>> {
+    let Some(record) = read(root) else {
+        return Ok(None);
+    };
+    match verdict(&record, limit).await {
+        Verdict::Live => Ok(Some(record)),
+        Verdict::Stale => {
+            remove(root, &record.url);
+            Ok(None)
+        }
+        Verdict::Earlier => {
+            let file = path(root).map_or_else(|_| "its record".to_owned(), |file| file.display().to_string());
+            anyhow::bail!(
+                "A viewer started by an earlier version of Projections is running for this repository (process {}). \
+                 Stop it with that version's projections view stop, or end process {}, then run this again. If process {} \
+                 isn't a Projections viewer, delete {file}.",
+                record.pid,
+                record.pid,
+                record.pid
+            )
+        }
     }
-    remove(root, &record.url);
-    None
 }
 
 /// Whether the viewer answers at its URL, as the process its record names (`names_process`). The server there first
@@ -228,6 +271,25 @@ mod tests {
         assert_eq!(record("http://127.0.0.1:4100/ab12/").address(), Some((4100, "ab12".to_owned())));
         assert_eq!(record("http://127.0.0.1:4100/../").address(), None);
         assert_eq!(record("http://example.com:4100/ab12/").address(), None);
+    }
+
+    #[tokio::test]
+    async fn an_earlier_versions_viewer_is_neither_probed_nor_taken_for_stale() {
+        let limit = Duration::from_secs(1);
+        let record = |control: Option<String>, pid: u32| Record {
+            url: format!("http://127.0.0.1:9/{}/", "a".repeat(64)),
+            control,
+            pid,
+            trust: false,
+        };
+        // An earlier version's record has no control key: while its process runs, it is kept and nothing is sent.
+        assert_eq!(verdict(&record(None, std::process::id()), limit).await, Verdict::Earlier);
+        // This version's, with nothing proving it at its port, is stale; so is any whose process is gone.
+        assert_eq!(
+            verdict(&record(Some("0".repeat(64)), std::process::id()), limit).await,
+            Verdict::Stale
+        );
+        assert_eq!(verdict(&record(None, u32::MAX), limit).await, Verdict::Stale);
     }
 
     #[test]

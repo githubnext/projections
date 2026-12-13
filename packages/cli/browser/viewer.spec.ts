@@ -391,6 +391,26 @@ test("where a browser blocks renderer frames from loading the viewer's URLs, the
   ).toBe('refused')
 })
 
+test("once the server at the viewer's address stops proving it holds the token, the page sends it nothing more", async ({page}) => {
+  await openCanvas(page)
+  const token = new URL(url).pathname.split('/').find(part => part !== '') ?? ''
+  // Another process now answers at the port: it can't give the token's proof.
+  let asked = 0
+  await page.route(/\/proof\?/u, route => {
+    asked++
+    return route.fulfill({status: 200, contentType: 'text/plain', body: 'not a proof'})
+  })
+  const sent: string[] = []
+  page.on('request', outgoing => {
+    if (outgoing.url().includes(token)) sent.push(outgoing.url())
+  })
+  // The agent shows another view: the page would fetch it, and load renderer frames, from the token's URLs.
+  expect((await control('control/show', {projection: 'packages', choice: 'now'})).status).toBe(200)
+  // The page keeps asking for the proof, and sends nothing with the token meanwhile.
+  await expect.poll(() => asked, {timeout: 30_000}).toBeGreaterThanOrEqual(3)
+  expect(sent).toEqual([])
+})
+
 test('at a canvas width, the header text is whole and centred', async ({page}) => {
   const failed: string[] = []
   page.on('response', response => {

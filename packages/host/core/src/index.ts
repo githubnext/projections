@@ -171,7 +171,14 @@ export type {Row, Variation, ViewSubject} from './model.js'
 export {comparisonLead} from './review.js'
 export {attributionNotices, isAttributionNotice, reversedAttribution, subjectAttribution, type AttributionNotices} from './attribution.js'
 export {RendererFrame} from './frame.js'
-export {fetchedRendererDocuments, rendererBlobDocument, rendererDocumentHtml, setRendererDocuments} from './frame/documents.js'
+export {
+  fetchedRendererDocuments,
+  rendererBlobDocument,
+  rendererDocumentHtml,
+  setRendererDocuments,
+  setRendererLoadCheck,
+  type RendererLoadCheck,
+} from './frame/documents.js'
 export type {RendererDocumentOpener} from './frame/documents.js'
 export type {RendererFrameEvent, RendererFrameOptions, RendererFrameStatus} from './frame/types.js'
 export {ComparisonError, compareExtractions, computeComparison, explainDefinitionMismatch, sha256} from './compare.js'

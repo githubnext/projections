@@ -71,7 +71,9 @@ impl Views {
         if let Some(viewer) = local.as_ref() {
             return Ok(Some(Target::Local(viewer.shared.clone())));
         }
-        if let Some(record) = registry::live(&root, Duration::from_secs(3)).await
+        if let Some(record) = registry::live(&root, Duration::from_secs(3))
+            .await
+            .map_err(|error| error.to_string())?
             && record.pid != std::process::id()
         {
             return Ok(Some(Target::Remote(record)));

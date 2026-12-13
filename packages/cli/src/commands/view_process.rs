@@ -7,8 +7,9 @@ use anyhow::{Context, Result, bail, ensure};
 
 use crate::view::{client, registry};
 
-/// The viewer running for the repository at `root`, if one answers; a stale record is removed.
-pub(super) async fn running_viewer(root: &Path) -> Option<registry::Record> {
+/// The viewer running for the repository at `root`, if one answers; a stale record is removed, and one an earlier
+/// version started is an error (`registry::live`).
+pub(super) async fn running_viewer(root: &Path) -> Result<Option<registry::Record>> {
     registry::live(root, Duration::from_secs(5)).await
 }
 
@@ -26,15 +27,15 @@ pub(super) fn same_port(record: &registry::Record, port: Option<u16>) -> Result<
     Ok(())
 }
 
-/// Stops the viewer `record` names and waits until its URL no longer answers, so its port is free.
+/// Stops the viewer `record` names and waits until it no longer proves it holds its token at its URL, so its port is
+/// free. The wait asks without the token or the control key (`client::proves`): once the viewer has let the port go,
+/// another process may have it.
 pub(super) async fn stop_viewer(root: &Path, record: &registry::Record) -> Result<()> {
+    let (_, token) = record.address().context("The viewer's record names no token")?;
     let response = client::request(record.endpoint(), "POST", "control/stop", None, Duration::from_secs(10)).await?;
     ensure!(response.status == 200, "The viewer refused to stop ({})", response.status);
     for _ in 0..100 {
-        if client::request(record.endpoint(), "GET", "control/state", None, Duration::from_secs(1))
-            .await
-            .is_err()
-        {
+        if !client::proves(&record.url, &token, Duration::from_secs(1)).await {
             registry::remove(root, &record.url);
             return Ok(());
         }
@@ -83,7 +84,7 @@ pub(super) async fn start_viewer(root: &Path, trust: bool, port: Option<u16>) ->
     keep_standard_handles();
     let mut child = command.spawn().context("Cannot start the viewer")?;
     for _ in 0..300 {
-        if let Some(record) = running_viewer(root).await
+        if let Some(record) = running_viewer(root).await?
             && record.pid == child.id()
         {
             eprintln!("Started the Projections viewer: {}", record.url);

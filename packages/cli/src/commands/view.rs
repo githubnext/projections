@@ -264,7 +264,7 @@ fn named(viewer: &Option<String>) -> Value {
 /// `view show|current|screenshot|refresh`: calls the tool on the running viewer and prints its result.
 async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
     if let ViewCommand::Stop { rotate } = command {
-        match running_viewer(root).await {
+        match running_viewer(root).await? {
             Some(record) => {
                 stop_viewer(root, &record).await?;
                 println!("Stopped the viewer at {}", record.url);
@@ -363,7 +363,7 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
             ("screenshot", input, *json, None)
         }
     };
-    let running = running_viewer(root).await;
+    let running = running_viewer(root).await?;
     if let (Some(record), Some((_, port))) = (&running, start) {
         same_port(record, port)?;
     }
@@ -454,7 +454,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
     // Asked for trust, a viewer running without it is replaced, at its URL when that is free, so its open pages
     // (a browser tab, the Copilot app's canvas) reconnect to the new one.
     let mut replacing = None;
-    let running = running_viewer(&root).await;
+    let running = running_viewer(&root).await?;
     if let Some(record) = &running {
         same_port(record, args.port)?;
     }

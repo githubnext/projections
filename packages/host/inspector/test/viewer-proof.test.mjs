@@ -85,3 +85,39 @@ test('the page hashes as SHA-256 and HMAC-SHA256 do, without WebCrypto, which pl
     }
   }
 })
+
+test("a served page's every request to the viewer's origin waits for the proof, and none goes to a server without it", async () => {
+  const {guardPageFetch, unprovenMessage} = await import('../dist/ui/viewer/proven-fetch.js')
+  const make = proving => {
+    const sent = []
+    const native = async input => {
+      const url = new URL(String(input instanceof Request ? input.url : input), 'http://127.0.0.1:4100/ab12/')
+      sent.push(url.pathname + url.search)
+      if (url.pathname === '/proof') {
+        const challenge = url.searchParams.get('challenge')
+        return new Response(proving ? proofOf('ab12', challenge) : 'no', {status: 200})
+      }
+      return new Response('ok', {status: 200})
+    }
+    const view = {fetch: native, location: {href: 'http://127.0.0.1:4100/ab12/'}}
+    return {sent, native, view}
+  }
+  // The viewer: a renderer document under the token is fetched once the server proves it holds it.
+  const viewer = make(true)
+  const restore = guardPageFetch(base, viewer.native, viewer.view)
+  assert.equal(await (await viewer.view.fetch('renderers/graph/index.html')).text(), 'ok')
+  assert.deepEqual(
+    viewer.sent.map(path => path.split('?')[0]),
+    ['/proof', '/ab12/renderers/graph/index.html'],
+  )
+  // Another origin is not the viewer's: no proof is asked.
+  await viewer.view.fetch(new URL('http://localhost:9/x'))
+  assert.equal(viewer.sent.at(-1), '/x')
+  restore()
+  assert.equal(viewer.view.fetch, viewer.native)
+  // A process that took the port: nothing with the token is sent, only the proof's question.
+  const taken = make(false)
+  guardPageFetch(base, taken.native, taken.view)
+  await assert.rejects(taken.view.fetch(new Request('http://127.0.0.1:4100/ab12/renderers/index.json')), {message: unprovenMessage})
+  assert.ok(taken.sent.every(path => path.startsWith('/proof?')) && !taken.sent.some(path => path.includes('ab12')), String(taken.sent))
+})

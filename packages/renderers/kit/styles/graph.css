@@ -528,8 +528,9 @@
  * relationship's change hue on that neutral backing (change hues never stack on another strong color).
  */
 /*
- * A relationship an edge label's arrow draws (`data-merged-into`) paints nothing of its own over the arrow, so the
- * arrow is painted once; ringed (hovered, selected or focused), its line and head are drawn, over the arrow.
+ * A relationship an edge label's arrow draws (`data-merged-into`) lies on the arrow with the arrow's own route and
+ * paint, transparent, so the arrow is painted once; ringed (hovered, selected or focused), its line and head show, over
+ * the arrow. Transparent rather than hidden, it paints as it does where its pair isn't merged.
  */
 :is(.graph-link, .graph-link-raised, .graph-link-head)[data-merged-into]:not(
     [data-projections-ring-hover],
@@ -537,7 +538,8 @@
     [data-projections-ring-focus]
   )
   :is(.graph-edge, .graph-arrowhead) {
-  visibility: hidden;
+  stroke-opacity: 0;
+  fill-opacity: 0;
 }
 .pk-edge-labels {
   /* Decoration over the lines: the pointer reaches the relationship under a label. */

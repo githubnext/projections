@@ -100,6 +100,16 @@ test("one arrow labelled for two relationships keeps each one's identity, and of
   await picker.getByRole('button').nth(1).click()
   await expect.poll(async () => (await renderer.state()).selection).toBe(ids[1])
   await expect(picker).toHaveCount(0)
+  // A filter matching only the relationship the arrow draws under it keeps the arrow, and its pill, at full strength.
+  const [, memberId] = ids
+  if (!memberId) throw new Error('The member has no ID')
+  await renderer.filter({query: '', changesOnly: false, ids: [memberId], scope: null})
+  await expect(arrow).not.toHaveAttribute('data-projections-filtered')
+  await expect(label).not.toHaveAttribute('data-projections-filtered')
+  // Matching neither, both recede together.
+  await renderer.filter({query: '', changesOnly: false, ids: ['nothing'], scope: null})
+  await expect(arrow).toHaveAttribute('data-projections-filtered')
+  await expect(label).toHaveAttribute('data-projections-filtered')
 })
 
 test('module containment is a boundary around its resources, not arrows', async ({page}) => {

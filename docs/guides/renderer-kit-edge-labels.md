@@ -26,7 +26,9 @@ present relationship, so it fades in and out with the ambiguity.
 own element on the arrow (`data-merged-into`, under it), so its selection, hover
 ring and annotations find it. Inspecting the arrow lists its relationships in
 the footer strip, and choosing one selects it. Pills take no pointer events: a
-click or hover on one reaches the arrow under it.
+click or hover on one reaches the arrow under it. The host's filter and find
+keep the arrow, and its pill, while any of its relationships matches
+(`data-entity-aliases`).
 
 **Words.** The words are the kind's `label` in the `relationshipKinds` of a
 vocabulary the extraction declares (`declaredKindLabels`, from

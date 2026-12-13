@@ -1,6 +1,6 @@
 // A relationship as drawn: its hit target and emphasised line, and its arrowhead and origin dot over the cards.
 import type {KeyboardEvent} from 'react'
-import {annotationAtAttribute} from '@githubnext/projections-renderer-sdk/interactions'
+import {annotationAtAttribute, entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 import {relationshipName} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Relationship} from '@githubnext/projections-schemas'
 import {arrowHeadStyle} from '../../arrowhead.js'
@@ -173,6 +173,7 @@ export function GraphLink({
       data-to-block={link.blocks.to}
       data-incident={incident ? '' : undefined}
       data-merged-into={link.mergedInto}
+      {...aliasesOf(link)}
       data-end={`${arrow.tip.x},${arrow.tip.y}`}
     >
       {/* Its name, for its tooltip and for what names it elsewhere, such as its annotation badge. */}
@@ -220,6 +221,15 @@ export function GraphLink({
       />
     </g>
   )
+}
+
+/**
+ * The other relationships an edge label's arrow draws, as its aliases (`data-entity-aliases`): the host's filter and
+ * find keep the arrow while any of them matches, as they keep a fold that presents a match.
+ */
+function aliasesOf(link: DrawnLink): Record<string, string> {
+  const others = (link.members ?? []).map(member => member.id).filter(id => id !== link.edge.id)
+  return others.length ? {[entityAliasesAttribute]: JSON.stringify(others)} : {}
 }
 
 /** The junction a relationship routed through a shared-prerequisite stage passes, if it is drawn. */

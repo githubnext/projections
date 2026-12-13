@@ -4,6 +4,8 @@ import type {PlacedEdgeLabel} from '../../graph-canvas/edge-label-placement.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {edgeLabelMetrics} from '../../constants.js'
 import {changeTextFill} from '../../emphasis.js'
+import {useLayoutEffect, useRef, type RefObject} from 'react'
+import {filteredAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 
 /** A part's paint: muted text by its class, or its change hue blended in by its emphasis (`changeTextFill`). */
 function partFill(part: EdgeLabelPart): {fill: string} | undefined {
@@ -18,9 +20,11 @@ function partFill(part: EdgeLabelPart): {fill: string} | undefined {
  * pointer events: a click or hover on a label reaches the relationship's line under it.
  */
 export function EdgeLabelLayer({placed, opacityOf}: {placed: readonly PlacedEdgeLabel[]; opacityOf: (key: string) => number}) {
+  const layer = useRef<SVGGElement>(null)
+  useFilteredWithArrows(layer)
   if (!placed.length) return null
   return (
-    <g className="pk-edge-labels" aria-hidden="true">
+    <g ref={layer} className="pk-edge-labels" aria-hidden="true">
       {placed.map(({label, box, centre}) => (
         <g
           key={label.key}
@@ -47,6 +51,30 @@ export function EdgeLabelLayer({placed, opacityOf}: {placed: readonly PlacedEdge
       ))}
     </g>
   )
+}
+
+/**
+ * Each pill recedes with its arrow: the host's filter and find mark the arrow (`data-projections-filtered`, which the
+ * SDK sets on entity elements, the arrow kept while any relationship it draws matches), and its pill, which isn't one,
+ * takes the same mark, kept in step as the marks change.
+ */
+function useFilteredWithArrows(layer: RefObject<SVGGElement | null>): void {
+  useLayoutEffect(() => {
+    const element = layer.current
+    const svg = element?.ownerSVGElement
+    if (!element || !svg) return undefined
+    const sync = () => {
+      for (const pill of element.querySelectorAll('[data-edge-label-of]')) {
+        const arrow = svg.querySelector(`.graph-link[data-edge-key="${CSS.escape(pill.getAttribute('data-edge-label-of') ?? '')}"]`)
+        const filtered = arrow?.hasAttribute(filteredAttribute) ?? false
+        if (filtered !== pill.hasAttribute(filteredAttribute)) pill.toggleAttribute(filteredAttribute, filtered)
+      }
+    }
+    sync()
+    const observer = new MutationObserver(sync)
+    observer.observe(svg, {subtree: true, attributes: true, attributeFilter: [filteredAttribute]})
+    return () => observer.disconnect()
+  })
 }
 
 /** The note under a drawing some of whose labels had no room: how many, which their relationships' tooltips name. */

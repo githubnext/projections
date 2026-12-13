@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {focusArea} from '../dist/graph-canvas/focus.js'
 import {createModel, focusContainers} from '../dist/index.js'
-import {focusFound} from '../dist/focus.js'
+import {drawsFocus} from '../dist/react/shell/focus.js'
 
 // A dependency path laid out left to right, root to the added package `new`, which depends on `leaf`: the Changes scope
 // shows the whole path as the context that pulls the change in.
@@ -103,14 +103,15 @@ test('an item the picture may not draw on its own opens on what holds it, neares
   })
   assert.deepEqual(focusContainers(evals, 'expect:merge/one/a'), ['stimulus:merge/one', 'eval:merge', 'area:merge'])
   assert.deepEqual(focusContainers(evals, 'tool:other'), [])
-  // The picture opens on an entity, a relationship or what a row contains; not on an ID that names nothing.
-  const found = id => focusFound(evals, {id}, focusContainers(evals, id))
-  assert.equal(found('tool:other'), true)
-  assert.equal(found('uses'), true)
-  assert.equal(found('does-not-exist'), false)
-  assert.equal(focusFound(evals, {on: 'changes'}, undefined), undefined)
-  // In the Changes scope, only an item it shows (or what holds it) is opened on.
-  assert.equal(focusFound(evals, {id: 'tool:other'}, [], new Set(['uses'])), false)
-  assert.equal(focusFound(evals, {id: 'uses'}, [], new Set(['uses'])), true)
-  assert.equal(focusFound(evals, {id: 'expect:merge/one/a'}, focusContainers(evals, 'expect:merge/one/a'), new Set(['eval:merge'])), true)
+  // The picture opens on an item it draws, or one a fold or a container it draws presents; not on an ID it draws
+  // nothing of (mistyped, or left out by a cap or the Changes scope).
+  const element = (id, aliases) => ({getAttribute: name => (name === 'data-entity-id' ? id : (aliases ?? null))})
+  const page = elements => ({querySelectorAll: () => elements})
+  const drawn = page([element('uses'), element('fold', JSON.stringify(['tool:other'])), element('eval:merge')])
+  assert.equal(drawsFocus(drawn, 'uses', []), true)
+  assert.equal(drawsFocus(drawn, 'tool:other', []), true)
+  assert.equal(drawsFocus(drawn, 'expect:merge/one/a', focusContainers(evals, 'expect:merge/one/a')), true)
+  assert.equal(drawsFocus(drawn, 'does-not-exist', []), false)
+  assert.equal(drawsFocus(page([element('uses')]), 'tool:other', []), false)
+  assert.equal(drawsFocus(null, 'uses', []), false)
 })

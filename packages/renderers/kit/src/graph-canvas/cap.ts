@@ -109,7 +109,11 @@ export function graphCap(
   }
 }
 
-/** The presented rows an item opens on: the entity it names, or the ends of the relationship it names. */
+/**
+ * The presented rows an item opens on: the entity it names, or the ends of the relationship it names when the view
+ * presents all of them (in both revisions); a relationship with an end the view leaves out can't be drawn, so it opens
+ * on nothing.
+ */
 function aroundRows(model: ComparisonModel, id: string, presented: ReadonlySet<string>): string[] {
   if (presented.has(id)) return [id]
   const change = model.relationships.find(row => row.id === id)
@@ -120,7 +124,7 @@ function aroundRows(model: ComparisonModel, id: string, presented: ReadonlySet<s
     const row = (end: string) => model.entityRow[side].get(end) ?? end
     return [row(relationship.from), row(relationship.to)]
   })
-  return [...new Set(ends)].filter(end => presented.has(end))
+  return ends.every(end => presented.has(end)) ? [...new Set(ends)] : []
 }
 
 /** How many relationships away from `seeds` each row it reaches is, either way along them. */

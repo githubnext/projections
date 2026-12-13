@@ -85,12 +85,16 @@ export function useDrawnGroup({id, change, mark, holdsChanges}: DrawnUnit & {id?
  * The shell's side of `useDrawnPart`: the total of every part, sent to the host once the parts reporting together have
  * reported (in a microtask, before the paint they are acknowledged with), again for every new document (the host clears
  * what it knew), and otherwise only when it changes. Opened on an item (`RendererFocus.id`), it says whether the picture
- * draws it (`focused`, see `focusFound`). A document no part has reported for sends nothing: the renderer
+ * draws it (`focused`), as `focused` reads it from the page when the report is sent. A document no part has reported for sends nothing: the renderer
  * then breaks the contract that it says what it draws with every paint, which its host shows and the `drawn-reported`
  * check fails, so a renderer reports whatever it lays out beyond the kit's components. Once one has, losing its last
  * part sends an empty size rather than leaving the last one standing.
  */
-export function useDrawnReport(client: RendererClient | undefined, init: InitPayload | undefined, focused?: boolean): DrawnReporter {
+export function useDrawnReport(
+  client: RendererClient | undefined,
+  init: InitPayload | undefined,
+  focused?: () => boolean | undefined,
+): DrawnReporter {
   const parts = useRef(new Map<string, DrawnSize>())
   const sent = useRef<{
     client: RendererClient
@@ -104,13 +108,14 @@ export function useDrawnReport(client: RendererClient | undefined, init: InitPay
   })
   const flush = useCallback(() => {
     pending.current = false
-    const {client: current, init: document, focused: opened} = latest.current
+    const {client: current, init: document, focused: probe} = latest.current
     if (!current) return
     const last = sent.current
     const reported = last?.client === current && last.init === document
     // With no part left, a document that reported says it now draws nothing; one that never reported stays silent.
     if (!parts.current.size && !reported) return
     const counts = totalDrawn(parts.current.values())
+    const opened = probe?.()
     const total = opened === undefined ? counts : {...counts, focused: opened}
     const key = `${total.items}/${total.changes}/${String(opened)}`
     if (reported && last.key === key) return

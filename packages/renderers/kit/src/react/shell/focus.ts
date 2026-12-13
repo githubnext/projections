@@ -1,5 +1,5 @@
 // The host's find and "changes only" settings, and the first focused item of a list scrolled into view.
-import {useEffect, useMemo, useState, type RefObject} from 'react'
+import {useCallback, useEffect, useMemo, useState, type RefObject} from 'react'
 import type {FilterPayload} from '@githubnext/projections-renderer-sdk/protocol'
 import {afterPaint} from '@githubnext/projections-renderer-sdk/client'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
@@ -20,6 +20,32 @@ export function useHostFilter(message: FilterPayload | undefined): FilterPayload
     if (message) setFilter(layoutFilter(filter, message))
   }
   return filter
+}
+
+/**
+ * Whether the picture draws the item a focus request names (`id`), as its renderer tells its host
+ * (`DrawnSize.focused`): an element of it (`data-entity-id`), or of a fold that presents it (`data-entity-aliases`), or
+ * of one of `containers` (`focusContainers`), which the opening view opens on instead, is in the page under `root`. It
+ * reads what was drawn, after every cap, scope and filter a renderer applies, rather than what the model holds.
+ */
+export function drawsFocus(root: ParentNode | null, id: string, containers: readonly string[]): boolean {
+  if (!root) return false
+  const wanted = new Set([id, ...containers])
+  return [...root.querySelectorAll('[data-entity-id]')].some(
+    item => wanted.has(item.getAttribute('data-entity-id') ?? '') || aliasesOf(item).some(alias => wanted.has(alias)),
+  )
+}
+
+/**
+ * Opened on an item (`id`), whether the picture under `root` draws it (`drawsFocus`), read whenever the drawn report is
+ * sent; nothing without an item.
+ */
+export function useFocusProbe(
+  root: RefObject<HTMLElement | null>,
+  id: string | undefined,
+  containers: readonly string[] | undefined,
+): () => boolean | undefined {
+  return useCallback(() => (id === undefined ? undefined : drawsFocus(root.current, id, containers ?? [])), [root, id, containers])
 }
 
 /**

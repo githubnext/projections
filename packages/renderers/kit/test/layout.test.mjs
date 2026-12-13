@@ -1325,8 +1325,10 @@ test('a graph opened on one item lays out the item and those nearest it, whateve
   // Under the limit, everything it reaches, but not the island it doesn't.
   assert.deepEqual(graphCap(model, 500, undefined, 'a10').include.has('island'), false)
   assert.equal(graphCap(model, 500, undefined, 'a10').include.size, 31)
-  // A relationship opens on its ends.
+  // A relationship opens on its ends, when the view presents both.
   assert.ok(graphCap(model, 3, undefined, 'a00->a01').include.has('a00'))
+  const withoutEnd = new Set([...ids.filter(id => id !== 'a01'), 'hub', 'island'])
+  assert.equal(graphCap(model, 500, withoutEnd, 'a00->a01', 5).around, undefined)
   // An item the view doesn't present is ignored: the graph lays out as it would unopened.
   assert.deepEqual(graphCap(model, 500, undefined, 'missing').include.size, 32)
   assert.deepEqual(graphCap(model, 500, undefined, 'missing', 5), graphCap(model, 500))

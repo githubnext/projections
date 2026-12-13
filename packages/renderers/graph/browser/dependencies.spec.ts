@@ -589,3 +589,127 @@ test('in a view where nothing can be selected, hovering or tapping a package dra
   await card.hover()
   await expect.poll(ring).not.toBe(resting)
 })
+
+test('a changed version rolls part by part as progress moves, the same scrubbed either way, and only crossfades with reduced motion', async ({
+  page,
+}) => {
+  const lockfile = (versions: Record<string, string>): Extraction => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [
+      {id: 'workspace:app', kind: 'workspace-package', label: 'app', data: {workspaceMember: true}},
+      ...Object.entries(versions).map(([name, version]) => ({
+        id: `package:${name}`,
+        kind: 'external-package',
+        label: name,
+        data: {version},
+      })),
+    ],
+    relationships: Object.keys(versions).map(name => ({
+      id: `app>${name}`,
+      kind: 'dependencies',
+      label: '^1.0.0',
+      from: 'workspace:app',
+      to: `package:${name}`,
+    })),
+  })
+  // `tight` gains and loses characters, so mid-roll it would be wider than either version: its card has no room for
+  // that beside its kind line (the graph's cards are as wide as its longest version needs), so it crossfades.
+  const was = lockfile({'react-query': '5.107.2', widening: '1.9.4', tight: '14.2.35'})
+  const now = lockfile({'react-query': '5.108.5', widening: '1.10.4', tight: '15.0.0-rc.1'})
+  const renderer = await openRenderer(page, {renderer: 'dependencies', before: was, after: now, progress: 0})
+  interface Glyph {
+    text: string
+    role: string
+    x: number
+    y: number
+  }
+  /**
+   * A card's version as drawn: each glyph's text, its role in a roll (`plain` outside one) and its centre, in CSS
+   * pixels from the card's top right corner.
+   */
+  const glyphs = (id: string) =>
+    renderer.frame.locator(`[data-entity-id="${id}"]`).evaluate((card): Glyph[] => {
+      const surface = card.querySelector('.node-surface')?.getBoundingClientRect()
+      const centre = (text: SVGTextContentElement, index: number) => {
+        const box = text.getExtentOfChar(index)
+        const point = new DOMPoint(box.x + box.width / 2, box.y + box.height / 2).matrixTransform(text.getScreenCTM() ?? undefined)
+        return {x: (surface?.right ?? 0) - point.x, y: point.y - (surface?.top ?? 0)}
+      }
+      const roll = [...card.querySelectorAll<SVGTextElement>('[data-version-glyph]')]
+      if (roll.length) return roll.map(text => ({text: text.textContent, role: text.dataset.versionGlyph ?? '', ...centre(text, 0)}))
+      const plain = [...card.querySelectorAll<SVGTextElement>('text.node-detail')].find(text => text.getAttribute('opacity') !== '0')
+      if (!plain) return []
+      const shown = plain.textContent
+      return Array.from({length: shown.length}, (_, index) => ({text: shown.charAt(index), role: 'plain', ...centre(plain, index)}))
+    })
+  const steps = Array.from({length: 51}, (_, index) => index / 50)
+  const scrub = async (progresses: number[]) => {
+    const frames: {query: Glyph[]; widening: Glyph[]}[] = []
+    for (const progress of progresses) {
+      await renderer.seek(progress)
+      await expect(renderer.frame.locator('[data-entity-id="package:tight"] [data-version-roll]')).toHaveCount(0)
+      frames.push({query: await glyphs('package:react-query'), widening: await glyphs('package:widening')})
+    }
+    return frames
+  }
+  const forward = await scrub(steps)
+  const backward = (await scrub(steps.toReversed())).toReversed()
+  const near = (a: number, b: number, tolerance = 0.5) => Math.abs(a - b) <= tolerance
+  const position = (frame: readonly Glyph[]) => frame.map(glyph => `${glyph.text} ${glyph.x.toFixed(2)} ${glyph.y.toFixed(2)}`)
+  steps.forEach((progress, index) => {
+    for (const card of ['query', 'widening'] as const) {
+      expect(position(backward[index]?.[card] ?? []), `${card} at ${progress}, drawn alike both ways`).toEqual(
+        position(forward[index]?.[card] ?? []),
+      )
+    }
+  })
+  // The query's still glyphs (5, its dots, 1 and 0) never move, mid-roll or not; its changed digits only travel up.
+  const queries = forward.map(frame => frame.query)
+  const plain = queries[0] ?? []
+  expect(plain.map(glyph => glyph.text).join('')).toBe('5.107.2')
+  const rolling = queries.filter(frame => frame.some(glyph => glyph.role !== 'plain'))
+  expect(rolling.length, 'the query rolls over several frames').toBeGreaterThan(5)
+  const rows = new Map<string, number[]>()
+  for (const frame of rolling) {
+    for (const glyph of frame.filter(item => item.role === 'still')) {
+      const at = plain.find(item => item.text === glyph.text && near(item.x, glyph.x))
+      expect(at && near(at.y, glyph.y), `${glyph.text} where the plain text draws it`).toBe(true)
+    }
+    for (const glyph of frame.filter(item => item.role !== 'still')) {
+      const key = `${glyph.role} ${glyph.text}`
+      rows.set(key, [...(rows.get(key) ?? []), glyph.y])
+    }
+  }
+  const baseline = plain[0]?.y ?? 0
+  for (const key of ['leaving 7', 'arriving 8', 'leaving 2', 'arriving 5']) {
+    const ys = rows.get(key) ?? []
+    expect(ys.length, key).toBeGreaterThan(1)
+    expect(
+      ys.every((y, index) => index === 0 || y <= (ys[index - 1] ?? y) + 0.01),
+      `${key} only travels up`,
+    ).toBe(true)
+  }
+  expect(Math.max(...(rows.get('arriving 8') ?? [])), 'the new digit comes from below').toBeGreaterThan(baseline + 2)
+  expect(Math.min(...(rows.get('leaving 7') ?? [])), 'the old digit leaves above').toBeLessThan(baseline - 2)
+  // 1.9.4 → 1.10.4: the minor opens a column, so the major slides left, never back, and the patch holds still.
+  const widening = forward.map(frame => frame.widening)
+  const majors = widening.map(frame => frame[0]?.x ?? 0)
+  expect(majors.every((x, index) => index === 0 || x >= (majors[index - 1] ?? x) - 0.01)).toBe(true)
+  const [first = [], last = []] = [widening[0], widening.at(-1)]
+  expect(last.map(glyph => glyph.text).join('')).toBe('1.10.4')
+  const advance = (first[1]?.x ?? 0) - (first[2]?.x ?? 0)
+  expect(near((majors.at(-1) ?? 0) - (majors[0] ?? 0), advance, 1), 'the major moved one character left').toBe(true)
+  const patch = first.at(-1)
+  expect(
+    widening.every(
+      frame => frame.at(-1)?.text === '4' && near(frame.at(-1)?.x ?? 0, patch?.x ?? 0) && near(frame.at(-1)?.y ?? 0, patch?.y ?? 0),
+    ),
+  ).toBe(true)
+  // Reduced motion crossfades in place, as before: no glyph moves.
+  const still = await openRenderer(page, {renderer: 'dependencies', before: was, after: now, progress: 0, reducedMotion: true})
+  for (const progress of steps) {
+    await still.seek(progress)
+    await expect(still.frame.locator('[data-version-roll]')).toHaveCount(0)
+  }
+})

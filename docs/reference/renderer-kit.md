@@ -4295,6 +4295,45 @@ A renderer's summary: its figures in display order; no items returns the bar to 
 |---|---|---|
 | `items` | `items: Array<SummaryItem>` | The figures, at most `rendererLimits.summaryItems`, in the order the bar shows them. |
 
+### `RolledGlyph`
+
+```ts
+interface RolledGlyph
+```
+
+One glyph of a rolled version (see `versionRollFrame`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `centre` | `centre: number` | How far the glyph's centre is from the version's right end, in character advances. |
+| `key` | `key: string` | Stable across frames: the column, and which side's character it is when the column changes. |
+| `opacity` | `opacity: number` | How opaque the glyph is: 1 holding still, fading out as it leaves and in as it arrives. |
+| `rise` | `rise: number` | How far the glyph is from its baseline, in card units: negative above it, positive below. |
+| `role` | `role: "arriving" \| "leaving" \| "still"` | `still` in a column that doesn't change, `leaving` for its old character, `arriving` for its new one. |
+| `text` | `text: string` | The one character the glyph draws. |
+
+### `rollRounded`
+
+```ts
+rollRounded(value: number): number
+```
+
+`value` rounded as a rolled glyph's position and opacity are (`versionRoll.rounding`), so a frame's markup is the same
+however it was reached. Adding 0 turns a negative zero (a glyph not yet risen) into zero, so the markup has no `-0`.
+
+### `RollWindow`
+
+```ts
+interface RollWindow
+```
+
+A share of the card's step: from `start` to `end`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `end` | `end: number` | Where it ends, a share of the step from 0 to 1. |
+| `start` | `start: number` | Where it starts, a share of the step from 0 to 1. |
+
 ### `roundedSpline`
 
 ```ts
@@ -5799,6 +5838,71 @@ variedWords(within: boolean): string
 
 How a varied value relates to its tolerance, in words: `within tolerance` or `beyond tolerance (volatile)`.
 
+### `VersionColumn`
+
+```ts
+interface VersionColumn
+```
+
+One character column of a version change (see `versionColumns`): the character it holds before and after, either
+missing where the column opens (a part gains a digit) or closes (a part loses one), and the part of the version it
+belongs to, which rolls as one.
+
+| Member | Signature | Description |
+|---|---|---|
+| `after` | `after?: string \| undefined` | The column's character in the new version; missing where the column closes. |
+| `before` | `before?: string \| undefined` | The column's character in the old version; missing where the column opens. |
+| `part` | `part: number` | Which part of the version the column belongs to: the range operator, a number with its dot, or a suffix token. |
+
+### `versionColumns`
+
+```ts
+versionColumns(before: string, after: string): Array<VersionColumn> | undefined
+```
+
+A version change as character columns (`VersionColumn`), each part of one revision beside the same part of the
+other: the range operator, then major, minor, patch and any further number, each after its dot, then each token of
+a prerelease or build suffix. Numbers line up by digit place, so `108 → 99` closes the hundreds and rolls the tens
+and units, and `9 → 10` opens the tens; a part only one revision has opens or closes whole (`1.2 → 1.2.3`,
+`1.0.0 → 1.0.0-beta.2`). Undefined when the two are the same or either isn't a version (`git:abc → git:def`),
+which is drawn as a crossfade instead.
+
+### `versionRoll`
+
+```ts
+versionRoll: { advance: 0.62; rise: 10; room: 0.2; rounding: 10000; span: 0.8; stagger: 0.08 }
+```
+
+A changed version's roll on a card (`versionRollFrame`): each part that changed rolls like an odometer, its old
+digits rising out as they fade and its new ones rising in from below, while the room it takes opens or closes.
+
+### `versionRollFrame`
+
+```ts
+versionRollFrame(columns: Array<VersionColumn>, progress: number): Array<RolledGlyph>
+```
+
+The glyphs of a version change (`versionColumns`) at `progress` through the card's step, right-aligned as the card's
+detail is (`versionRollWindows`): room for new characters opens, then each part that changed rolls, its old
+characters rising out of their baseline as they fade and its new ones rising into it from below as they appear,
+then the room of characters it lost closes. The parts to the left of a column that opens or closes slide, never
+jump, and no glyph is drawn in a column narrower than a character. Columns that don't change hold perfectly still
+(they move sideways only while room opens or closes to their right). At 0 it is the old version's glyphs where the
+plain text draws them, at 1 the new one's. A pure function of `progress`, so scrubbing back draws the same frames.
+
+### `versionRollWindows`
+
+```ts
+versionRollWindows(columns: Array<VersionColumn>): { close: RollWindow; open: RollWindow; parts: Map<number, RollWindow> }
+```
+
+When a version change's parts move, as shares of the card's step, staged as a graph's cards are: room for the
+characters it gains opens first (`room`, while the old version holds still), then each changed part rolls in its
+own window (`parts`, by part), then the room of the characters it lost closes (`close`). Each part's roll takes
+`versionRoll.span` of the rolling time between them, the next starting `versionRoll.stagger` of it later (less when
+many parts change, so the last still ends in time), the run centred in it. A change that only swaps characters has
+no room to open or close, and rolls through the whole step.
+
 ### `Window`
 
 ```ts
@@ -6654,7 +6758,7 @@ and lays out again only when that changes.
 | `declareControls` | `declareControls: (controls: Array<RendererControl>) => void` | Replaces the declared controls, for controls that depend on the document (for example a filter listing its kinds). Repeated identical declarations are ignored. |
 | `declareNouns` | `declareNouns: (nouns: SummaryNouns \| undefined) => void` | Names the document's kinds in the host's summary bar, replacing `MountOptions.nouns` (see `useSummaryNouns`). The shell counts every kind and posts the summary itself; without nouns, the host words kinds from their names. |
 | `describeStatus` | `describeStatus?: ((node: TransitionNode) => Array<StatusPart> \| undefined) \| undefined` | The domain's wording of a row's change in its status footer and accessible name (see `StatusPart`). |
-| `detail` | `detail?: ((entity: Entity) => string \| undefined) \| undefined` | A short code identifier drawn in monospace at the right of a card's kind line, such as a package version. When it differs between revisions, the two crossfade with the card's own step; in the diff, a modified card shows `was → now`, or, when only one revision has a detail, strikes it where it went away and marks it new where it appeared. |
+| `detail` | `detail?: ((entity: Entity) => string \| undefined) \| undefined` | A short code identifier drawn in monospace at the right of a card's kind line, such as a package version. When it differs between revisions, a version rolls with the card's own step, only the parts that changed (`versionColumns`), and anything else crossfades; in the diff, a modified card shows `was → now`, or, when only one revision has a detail, strikes it where it went away and marks it new where it appeared. |
 | `diff` | `diff: boolean` | Whether the host presents this comparison in `diff` mode: one static frame showing both subjects, with no progress (`progress` stays 1 and `schedule` is empty). Draw the renderer's own static comparison; `highlighting` is the host's change emphasis for it (1 unless the host turned highlighting off). |
 | `direction` | `direction: -1 \| 1` | The host's playback direction (`ProgressPayload.direction`): 1 toward After, -1 back toward Before. Always 1 for an extraction and in diff mode. `schedule` is already ordered for the direction the transition presents. |
 | `emphasis` | `emphasis: EmphasisOf` | A change's emphasis now: 0 until its comparison step begins, then the host's highlighting; in a held pane, the host's highlighting for a change on its side and 0 for the other side's (see `stepEmphasis`). Pass the row ID as the second argument when the object passed has none. |

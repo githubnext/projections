@@ -17,7 +17,8 @@ import {
 import {cardIconRoom, hasIcon} from '../../card-icons.js'
 import {KindLine} from './cards.js'
 import type {Drawing} from './drawing.js'
-import {relabelRise, minimumKind, minimumNote} from '../../constants.js'
+import {relabelRise, minimumKind, minimumNote, versionRoll} from '../../constants.js'
+import {rollRounded, versionColumns, versionRollFrame, type VersionColumn} from '../../version-roll.js'
 
 /** What comes between a kind line and its note (see `KindLine`). */
 const noteSeparator = ' · '
@@ -42,6 +43,11 @@ export interface CardLinesLayout {
   /** Each revision's detail, and as drawn. */
   details: (string | undefined)[]
   shownDetails: (string | undefined)[]
+  /**
+   * The characters of monospace detail the card has room for at the right of what it draws beside it (the kind line
+   * and its note, or a file's path): how wide a version may grow mid-roll (`versionColumns`) without running into them.
+   */
+  detailFree: number
   kindLine: KindLineText
   kindShown: string
   note: string
@@ -112,6 +118,14 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
   const shown = cardLabelLines(entity.label, labelRoom, lineLimit)
   const labels = [node.before, node.after].map(side => (side ? cardLabelLines(side.label, labelRoom, lineLimit) : shown))
   const labelBottom = labelY + (Math.max(...labels.map(lines => lines.length)) - 1) * cardTextMetrics.labelLine
+  // A version mid-roll can be wider than either revision (`9.12 → 10.0` before the patch's room closes): it rolls
+  // only where that fits beside the kind line and its note, or a file's path.
+  const beside = fileNode
+    ? Math.max(...labels.map(lines => cardTextWidth(lines[0] ?? '', 'mono', textScale)))
+    : kindShown.length * kindAdvance + (note ? cardTextWidth(noteSeparator + note, 'prose', textScale) : 0)
+  const detailFree = Math.floor(
+    (textRight - (fileNode ? textLeft : kindLeft) - beside - cardTextMetrics.detailGap) / cardTextWidth('x', 'mono', textScale),
+  )
   const cutDetails = details.filter((text, index) => text !== undefined && fileDetails[index] !== shownDetails[index])
   const whole = [
     !card && !fileNode && kindShown !== kindLine.text ? kindLine.text : undefined,
@@ -135,6 +149,7 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
     labelBottom,
     details,
     shownDetails: fileDetails,
+    detailFree,
     kindLine,
     kindShown,
     note,
@@ -143,13 +158,13 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
   }
 }
 
-export function CardLines({node, text}: {node: TransitionNode; text: CardLinesLayout}) {
+export function CardLines({node, text, reducedMotion = false}: {node: TransitionNode; text: CardLinesLayout; reducedMotion?: boolean}) {
   const {fileNode, textLeft, kindLeft, kindY, labelY, labelFont, shown, labels, kindLine, kindShown, note, noteContext} = text
   const relabeled = node.before && node.after && node.before.label !== node.after.label
   return (
     <>
       {!fileNode && <KindLine kind={kindLine} text={kindShown} note={note} context={noteContext} x={kindLeft} y={kindY} />}
-      <CardDetail node={node} text={text} />
+      <CardDetail node={node} text={text} reducedMotion={reducedMotion} />
       {relabeled ? (
         // The old name rises out as the new one rises in.
         (['before', 'after'] as const).map((side, index) => (
@@ -191,10 +206,20 @@ function LabelLines({lines, x, wrap}: {lines: readonly string[]; x: number; wrap
   ))
 }
 
-/** The detail at the right of a card's kind line (a file's path line); when it differs between revisions, the two crossfade. */
-function CardDetail({node, text}: {node: TransitionNode; text: CardLinesLayout}) {
-  const {textRight, kindY, details, shownDetails} = text
-  return details[0] !== details[1] && node.before && node.after
+/**
+ * The detail at the right of a card's kind line (a file's path line). When it differs between revisions, the two
+ * crossfade, except a version (`versionColumns`) shown whole, which rolls while the card's step runs
+ * (`VersionRoll`) where its widest moment fits beside the kind line (`detailFree`); with reduced motion it crossfades
+ * too.
+ */
+function CardDetail({node, text, reducedMotion}: {node: TransitionNode; text: CardLinesLayout; reducedMotion: boolean}) {
+  const {textRight, kindY, details, shownDetails, detailFree} = text
+  const [was, now] = details
+  const whole = shownDetails[0] === was && shownDetails[1] === now
+  const rolling = !reducedMotion && whole && node.local > 0 && node.local < 1 && was !== undefined && now !== undefined
+  const columns = rolling ? versionColumns(was, now) : undefined
+  if (columns && columns.length <= detailFree) return <VersionRoll columns={columns} progress={node.local} x={textRight} y={kindY} />
+  return was !== now && node.before && node.after
     ? shownDetails.map((shown, index) =>
         shown ? (
           <text
@@ -215,4 +240,28 @@ function CardDetail({node, text}: {node: TransitionNode; text: CardLinesLayout})
           {shownDetails[1] ?? shownDetails[0]}
         </text>
       )
+}
+
+/**
+ * A version change mid-roll (`versionRollFrame`), right-aligned at `x` on baseline `y`: each glyph on its own, centred
+ * in its column, placed in em at the monospace advance (`versionRoll.advance`) so the glyphs that hold still sit where
+ * the plain text draws them.
+ */
+function VersionRoll({columns, progress, x, y}: {columns: readonly VersionColumn[]; progress: number; x: number; y: number}) {
+  return (
+    <g className="node-detail" {...identifier} data-version-roll="" transform={`translate(${x} ${y})`}>
+      {versionRollFrame(columns, progress).map(glyph => (
+        <text
+          key={glyph.key}
+          x={`${rollRounded(-glyph.centre * versionRoll.advance)}em`}
+          y={glyph.rise}
+          textAnchor="middle"
+          opacity={glyph.opacity}
+          data-version-glyph={glyph.role}
+        >
+          {glyph.text}
+        </text>
+      ))}
+    </g>
+  )
 }

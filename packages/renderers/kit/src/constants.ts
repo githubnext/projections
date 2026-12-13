@@ -522,6 +522,30 @@ export const relabelRise = 8
 export const minimumKind = 6
 export const minimumNote = 4
 
+// version-roll.ts
+
+/**
+ * A changed version's roll on a card (`versionRollFrame`): each part that changed rolls like an odometer, its old
+ * digits rising out as they fade and its new ones rising in from below, while the room it takes opens or closes.
+ */
+export const versionRoll = {
+  /** How far a digit travels as it rolls out above, or in from below, its baseline, in card units. */
+  rise: 10,
+  /**
+   * The advance of one character of the card's monospace detail, in em: Projector Mono's 0.62 em, so a rolled digit sits
+   * exactly where the plain text draws it.
+   */
+  advance: 0.62,
+  /** The share of the card's step that room for gained characters takes to open, and for lost ones to close. */
+  room: 0.2,
+  /** The share of the rolling time (the step less any room opening or closing) one part's roll takes. */
+  span: 0.8,
+  /** How much later each changed part starts rolling than the one before it, as a share of the rolling time. */
+  stagger: 0.08,
+  /** A glyph's position and opacity are rounded to multiples of one over this, so a frame's markup is the same however it was reached. */
+  rounding: 10_000,
+} as const
+
 // react/graph-canvas/edge-origins.tsx
 
 /** The radius of an edge's origin dot, in the drawing's units. */

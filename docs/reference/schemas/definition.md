@@ -117,7 +117,7 @@ How viewers present one extraction kind.
 | Property | Type | Required | Description |
 |---|---|---|---|
 | `color` | `"danger"` or `"warning"` or `"success"` or `"info"` or `"neutral"` or `"blue"` or `"teal"` or `"pink"` or `"lime"` or `"purple"` or `"cyan"` or `"indigo"` or `"sky"` or `"orange"` or `"green"` or `"red"` or `"violet"` or `"emerald"` or `"rose"` or `"amber"` or `"citron"` |  | The color its items take where a renderer colors by kind: a meaning (`danger`, `warning`, `success`, `info`, `neutral`) or a categorical hue. Renderers paint it with theme tokens. |
-| `noun` | object |  | The words for one item and for any other count, such as `{"singular": "hidden key", "plural": "hidden keys"}`. |
+| `noun` | object |  | The words for one item and for any other count, such as `{"singular": "hidden key", "plural": "hidden keys"}`: counts and folds say them, and a graph card's kind line says the singular, exactly as written, before the renderer's own word for the kind. |
 | `noun.singular` | string | Yes | Pattern `\S`. At least 1 character. At most 64 characters. |
 | `noun.plural` | string | Yes | Pattern `\S`. At least 1 character. At most 64 characters. |
 

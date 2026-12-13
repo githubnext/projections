@@ -71,6 +71,9 @@ themselves.
 
 ## Anatomy of a decomposable built-in
 
+The proposed [cross-language decomposition contract](decomposition-contract.md)
+defines the shared model, family APIs and conformance expectations.
+
 ```text
 ┌──────────────────────── public library (typed, documented) ───────────────────────┐
 │ core utilities      load the program, call graph, routes, sinks, convention facts │

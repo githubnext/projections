@@ -20,16 +20,16 @@ const byId = items => items.map(item => [item.id, item])
 const entities = new Map([...byId(before.entities), ...byId(after.entities)])
 const relationships = new Map([...byId(before.relationships), ...byId(after.relationships)])
 const earlier = new Map([...byId(before.entities), ...byId(before.relationships)])
-const labels = new Map([...entities].map(([id, entity]) => [id, entity.label]))
+const [labelsBefore, labelsAfter] = [before, after].map(side => new Map(side.entities.map(({id, label}) => [id, label])))
 
-// Changed items by ID. Expected variation isn't a change; a rename, split or merge shows as modified, under its new
-// IDs, and what it replaced is gone: a relationship to an old ID leads to its successor.
+// Changed items by ID, each modified one with what it was. Expected variation isn't a change; a rename, split or merge
+// shows as modified, under its new IDs, and what it replaced is gone: a relationship to an old ID leads to its successor.
 const [changed, successors] = [new Map(), new Map()]
 for (const change of document.comparison.changes) {
   if (change.status === 'unchanged' && change.correspondence === 'exact') continue
   const status = change.status === 'unchanged' ? 'modified' : change.status
-  const old = change.before.length === 1 ? earlier.get(change.before[0]) : undefined
-  for (const id of change.status === 'removed' ? change.before : change.after) changed.set(id, {status, old})
+  const olds = status === 'modified' ? change.before.map(id => earlier.get(id)) : []
+  for (const id of change.status === 'removed' ? change.before : change.after) changed.set(id, {status, olds})
   if (change.status === 'removed') continue
   for (const gone of change.before.filter(id => !change.after.includes(id))) {
     successors.set(gone, change.after[0])
@@ -73,15 +73,28 @@ function differences(old, now) {
     .filter(key => JSON.stringify(old[key]) !== JSON.stringify(now[key]))
     .map(key => `${key}: ${shown(old[key])} → ${shown(now[key])}`)
 }
-/** The fields of an item besides its label and data, a relationship's ends by label. */
-const fields = item => ({kind: item.kind, confidence: item.confidence, from: labels.get(item.from), to: labels.get(item.to)})
-/** An item's text: its label as declared, then each field a modification changed, old → new. */
-function describe(item, old) {
+/** A relationship's end that moved, by label on each side, or by ID where the labels are the same. */
+function moved(key, old, item) {
+  if (current(old[key]) === item[key]) return []
+  const [was, now] = [labelsBefore.get(old[key]), labelsAfter.get(item[key])]
+  return was === now ? [`${key}: ${old[key]} → ${item[key]}`] : [`${key}: ${shown(was)} → ${shown(now)}`]
+}
+/** An item's text: its label as declared, then what a modification changed, old → new: its ID and each field. */
+function describe(item, olds = []) {
+  const was = key => olds.map(old => old[key]).join(', ')
+  if (olds.length > 1) return [`${was('label')} → ${item.label}`, `id: ${was('id')} → ${item.id}`]
+  const [old] = olds
   if (!old) return [item.label].filter(Boolean)
   const label = old.label === item.label ? item.label : `${shown(old.label)} → ${shown(item.label)}`
-  return [label, ...differences(fields(old), fields(item)), ...differences(old.data ?? {}, item.data ?? {})].filter(Boolean)
+  const identity = ({id, kind, confidence}) => ({id, kind, confidence})
+  return [
+    label,
+    ...differences(identity(old), identity(item)),
+    ...(item.from === undefined ? [] : [...moved('from', old, item), ...moved('to', old, item)]),
+    ...differences(old.data ?? {}, item.data ?? {}),
+  ].filter(Boolean)
 }
-const text = (id, item) => describe(item, changed.get(id)?.old).map(escape).join('<br/>')
+const text = (id, item) => describe(item, changed.get(id)?.olds).map(escape).join('<br/>')
 const status = id => changed.get(id)?.status ?? 'unchanged'
 
 const lines = ['flowchart LR']

@@ -75,7 +75,7 @@ test('skips expected variation and shows a rename as modified', () => {
       ],
     }),
   )
-  assert.match(output, /n0\["Old name → New name"\]:::modified/u)
+  assert.match(output, /n0\["Old name → New name<br\/>id: old → new"\]:::modified/u)
   // The variation isn't drawn, and the old ID isn't counted again among the unchanged.
   assert.doesNotMatch(output, /steady/u)
   assert.match(output, /rest\["1 unchanged"\]:::folded/u)
@@ -143,6 +143,33 @@ test('counts a changed relationship it couldn’t draw, and stays quick with a b
   )
   assert.ok(performance.now() - start < 5000)
   assert.match(busy, /more\["9976 more changed"\]:::folded/u)
+})
+
+test('a merge names what it merged, and a rename that keeps its label names its IDs', () => {
+  const output = draw(
+    comparison({
+      before: [entity('a', 'A'), entity('b', 'B'), entity('x', 'Same')],
+      after: [entity('ab', 'AB'), entity('y', 'Same')],
+      changes: [
+        {id: 'ab', before: ['a', 'b'], after: ['ab'], status: 'unchanged', correspondence: 'merge'},
+        {id: 'y', before: ['x'], after: ['y'], status: 'unchanged', correspondence: 'declared'},
+      ],
+    }),
+  )
+  assert.match(output, /\["A, B → AB<br\/>id: a, b → ab"\]:::modified/u)
+  assert.match(output, /\["Same<br\/>id: x → y"\]:::modified/u)
+})
+
+test('a relationship moved between ends with the same label names their IDs', () => {
+  const [a, b, c] = [entity('a'), entity('b', 'Twin'), entity('c', 'Twin')]
+  const output = draw(
+    comparison({
+      changes: [{id: 'link', before: ['link'], after: ['link'], status: 'modified', correspondence: 'exact'}],
+      relationships: {before: [{...link('a', 'b'), id: 'link'}], after: [{...link('a', 'c'), id: 'link'}]},
+      entities: {before: [a, b, c], after: [a, b, c]},
+    }),
+  )
+  assert.match(output, /-- "to: b → c" -->/u)
 })
 
 test('refuses a document that isn’t a comparison', () => {

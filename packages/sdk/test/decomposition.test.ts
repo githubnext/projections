@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {canonicalJson, Flow, Graph, Namespace, Passes, type Node, type Pass} from '../src/decomposition.ts'
+import {canonicalJson, Flow, Graph, Namespace, Passes, type Json, type Node, type Pass} from '../src/decomposition.ts'
 import {compose} from '../src/decomposition-testing.ts'
 import {extraction} from '../src/extractor/result.ts'
 import {recordAnchor} from '../src/extractor/subject.ts'
@@ -233,6 +233,81 @@ test('a library and an additive convention compose through the public primitives
   }
   const result = await compose({builtIn: () => run(defaults), extend: () => run(defaults.before('reach', widgets))})
   assert.deepEqual(result.added, ['links:widget:alpha->route:home', 'widget:alpha'])
+})
+
+test('conformance bounds depth from the document root', async () => {
+  const document = (levels: number) => {
+    const metadata: Record<string, Json> = {}
+    let node = metadata
+    for (let index = 0; index < levels; index++) {
+      const child: Record<string, Json> = {}
+      node.k = child
+      node = child
+    }
+    return {protocolVersion: 0 as const, schema: 'graph/v0' as const, entities: [], relationships: [], metadata}
+  }
+  await compose({builtIn: () => document(49), extend: () => document(49)})
+  await assert.rejects(compose({builtIn: () => document(50), extend: () => document(50)}), /nesting exceeds 50/u)
+})
+
+test('conformance rejects ambiguous previous IDs but allows same-collection splits', async () => {
+  const base = () => extraction({entities: [{id: 'route:a', kind: 'route', label: 'A'}]})
+  const extension = (previousIds: string[], relationshipPreviousIds?: string[]) =>
+    extraction({
+      entities: [
+        {id: 'route:a', kind: 'route', label: 'A'},
+        {id: 'widget:b', kind: 'widget', label: 'B', previousIds},
+        {id: 'widget:c', kind: 'widget', label: 'C', previousIds: ['old']},
+      ],
+      relationships: [
+        {
+          id: 'link',
+          kind: 'uses',
+          from: 'widget:b',
+          to: 'widget:c',
+          ...(relationshipPreviousIds && {previousIds: relationshipPreviousIds}),
+        },
+      ],
+    })
+  await compose({builtIn: base, extend: () => extension(['old'])})
+  await assert.rejects(compose({builtIn: base, extend: () => extension(['route:a'])}), /Ambiguous previous ID/u)
+  await assert.rejects(compose({builtIn: base, extend: () => extension(['old'], ['old'])}), /Ambiguous previous ID/u)
+})
+
+test('conformance isolates asynchronous subject observations for each run', async () => {
+  const run = (exists: boolean) => async () => {
+    await Promise.resolve()
+    recordAnchor(exists ? 'present' : 'missing', exists)
+    await Promise.resolve()
+    return extraction()
+  }
+  const [result, other] = await Promise.all([
+    compose({builtIn: run(true), extend: run(false)}),
+    compose({builtIn: run(false), extend: run(true)}),
+  ])
+  assert.equal(result.builtIn.presence, 'present')
+  assert.equal(result.extraction.presence, 'absent')
+  assert.deepEqual(result.extraction.missingInputs, ['missing'])
+  assert.equal(other.builtIn.presence, 'absent')
+  assert.equal(other.extraction.presence, 'present')
+  assert.equal(other.extraction.missingInputs, undefined)
+})
+
+test('conformance predicates cannot mutate returned extraction items', async () => {
+  const item = (rank: number) => extraction({entities: [{id: 'route:a', kind: 'route', label: 'A', data: {rank}}]})
+  const result = await compose({
+    builtIn: () => item(1),
+    extend: () => item(2),
+    equivalent: (before, after) => {
+      if (before.data && after.data) {
+        before.data.rank = 0
+        after.data.rank = 0
+      }
+      return true
+    },
+  })
+  assert.equal(result.builtIn.entities[0]?.data?.rank, 1)
+  assert.equal(result.extraction.entities[0]?.data?.rank, 2)
 })
 
 test('conformance does not add process-wide subject state to callback results', async () => {

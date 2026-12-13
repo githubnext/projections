@@ -109,10 +109,10 @@ Data must be JSON objects.
 `compose` from `/decomposition/testing` takes `builtIn` and `extend` callbacks
 that each perform a fresh analysis and run. It validates extraction structure
 and endpoints, checks preservation and repeats the extension for determinism,
-then returns both extractions and the added IDs for assertions. Its optional
-`equivalent` callback is for documented built-in-specific preservation
-exceptions. Domain-specific schema and vocabulary rules remain the host's
-responsibility; run the host's checks as well.
+isolates each run's subject observations, then returns both extractions and the
+added IDs for assertions. Its optional `equivalent` callback is for documented
+built-in-specific preservation exceptions. Domain-specific schema and vocabulary
+rules remain the host's responsibility; run the host's checks as well.
 
 ## License
 

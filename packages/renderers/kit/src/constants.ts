@@ -240,6 +240,8 @@ export const heldVisible = 0.5
 export const heldLineApart = 3
 /** How far, layout units, a kept card's route may run along a route drawn differently: past it, one hides the other. */
 export const heldLineRun = 12
+/** How far apart, layout units, a route's points are read for the held union's checks: within `heldLineApart`. */
+export const heldTraceSpacing = 2
 
 // graph-transition/crossing.ts
 

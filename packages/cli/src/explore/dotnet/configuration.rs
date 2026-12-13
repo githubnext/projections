@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+mod declarations;
 mod evidence;
 mod sections;
 mod uses;

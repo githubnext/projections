@@ -1,4 +1,4 @@
-// Whether a transition holding a union with cards kept in place draws a relationship through a card.
+// Whether a transition holding a union with cards kept in place draws a relationship through a card, or along another.
 import type {Point} from '../edge-arrows.js'
 import type {GraphLayout} from '../layout.js'
 import type {GraphFrame} from '../graph-transition.js'
@@ -12,6 +12,51 @@ export interface MoveWindow {
   radius: number
 }
 
+/** A box by its centre and size, layout units. */
+type Box = Point & {width: number; height: number}
+
+/** A course's extent: its least and greatest coordinates on each axis. */
+interface Extent {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+const extentOf = (points: readonly Point[]): Extent => ({
+  left: Math.min(...points.map(point => point.x)),
+  right: Math.max(...points.map(point => point.x)),
+  top: Math.min(...points.map(point => point.y)),
+  bottom: Math.max(...points.map(point => point.y)),
+})
+
+/** Whether a box reaches into an extent grown by `margin`. */
+const reaches = (box: Box, extent: Extent, margin = 0) =>
+  box.x + box.width / 2 >= extent.left - margin &&
+  box.x - box.width / 2 <= extent.right + margin &&
+  box.y + box.height / 2 >= extent.top - margin &&
+  box.y - box.height / 2 <= extent.bottom + margin
+
+/** Whether a point is inside a box by more than `heldCardInset`: touching its border isn't. */
+function inside(box: Box, point: Point): boolean {
+  return (
+    point.x > box.x - box.width / 2 + heldCardInset &&
+    point.x < box.x + box.width / 2 - heldCardInset &&
+    point.y > box.y - box.height / 2 + heldCardInset &&
+    point.y < box.y + box.height / 2 - heldCardInset
+  )
+}
+
+/**
+ * The cards among `cards` (besides `from` and `to`) a course (`points`) passes through: only those that reach its
+ * extent are looked at point by point.
+ */
+function passedThrough<T extends Box & {id: string}>(points: readonly Point[], cards: readonly T[], from: string, to: string): T[] {
+  if (!points.length) return []
+  const extent = extentOf(points)
+  return cards.filter(card => card.id !== from && card.id !== to && reaches(card, extent) && points.some(point => inside(card, point)))
+}
+
 /**
  * The progress values at which the held union's moves are read: across each move into or out of a stage that holds it
  * (`held`, by index into `stages`), both ends included. While it is held it stands still, which `heldRoutesCross`
@@ -21,22 +66,12 @@ export function heldSamples(stages: readonly GraphLayout[], moves: readonly Move
   const samples: number[] = []
   for (const [index, move] of moves.entries()) {
     const holds = [stages[index], stages[index + 1]].filter(stage => stage === held).length
+    if (holds !== 1) continue
     const start = move.time - move.radius,
       end = move.time + move.radius
-    // Into or out of it: across the move. Between two of its stages it stands still.
-    if (holds === 1) for (let step = 0; step <= heldUnionSamples; step++) samples.push(start + ((end - start) * step) / heldUnionSamples)
+    for (let step = 0; step <= heldUnionSamples; step++) samples.push(start + ((end - start) * step) / heldUnionSamples)
   }
   return samples.map(value => Math.min(1, Math.max(0, value)))
-}
-
-/** Whether a point is inside a box, centred and sized, by more than `heldCardInset`: touching its border isn't. */
-function inside(box: Point & {width: number; height: number}, point: Point): boolean {
-  return (
-    point.x > box.x - box.width / 2 + heldCardInset &&
-    point.x < box.x + box.width / 2 - heldCardInset &&
-    point.y > box.y - box.height / 2 + heldCardInset &&
-    point.y < box.y + box.height / 2 - heldCardInset
-  )
 }
 
 /**
@@ -60,9 +95,7 @@ export function heldRoutesCross(held: GraphLayout, moved: ReadonlySet<string>, e
     const own = [edge.from, edge.to].filter(id => moved.has(id))
     const against = own.length ? cards : movedCards
     if (!against.length) continue
-    const points = sampleSpline(route)
-    for (const card of against) {
-      if (card.id === edge.from || card.id === edge.to || !points.some(point => inside(card, point))) continue
+    for (const card of passedThrough(sampleSpline(route), against, edge.from, edge.to)) {
       for (const id of moved.has(card.id) ? [...own, card.id] : own) involved.add(id)
     }
   }
@@ -85,13 +118,11 @@ export function heldCrossings(
     const movedCards = cards.filter(card => moved.has(card.id))
     for (const edge of drawn.edges) {
       if (edge.containment || edge.opacity <= heldVisible) continue
-      const ends = [edge.fromId, edge.toId].filter(id => moved.has(id))
-      const against = ends.length ? cards : movedCards
+      const own = [edge.fromId, edge.toId].filter(id => moved.has(id))
+      const against = own.length ? cards : movedCards
       if (!against.length) continue
-      const points = sampleSpline(edge.points)
-      for (const card of against) {
-        if (card.id === edge.fromId || card.id === edge.toId || !points.some(point => inside(card, point))) continue
-        for (const id of moved.has(card.id) ? [...ends, card.id] : ends) involved.add(id)
+      for (const card of passedThrough(sampleSpline(edge.points), against, edge.fromId, edge.toId)) {
+        for (const id of moved.has(card.id) ? [...own, card.id] : own) involved.add(id)
       }
     }
   }
@@ -99,43 +130,63 @@ export function heldCrossings(
 }
 
 /**
- * The cards `moved` whose routes, drawn again in the held union (`held`), run along a route drawn differently (`drawn`,
- * each route's look by its key) for more than `heldLineRun`: whichever is painted last would hide the other, as the
- * union's own routes, laid out on tracks apart, never do. Routes drawn alike may share a course (a trunk).
+ * The cards `moved` whose routes, drawn again in the held union (`held`), run along a route drawn differently (`looks`,
+ * each route's look by its key) for more than `heldLineRun`, as each other route's own run: whichever is painted last
+ * would hide the other, as the union's own routes, laid out on tracks apart, never do. Routes drawn alike may share a
+ * course (a trunk), and routes that only meet or cross run along one another briefly.
  */
 export function heldRoutesOverlap(
   held: GraphLayout,
   moved: ReadonlySet<string>,
   ends: ReadonlyMap<string, Ends>,
-  drawn: ReadonlyMap<string, string>,
+  looks: ReadonlyMap<string, string>,
 ): Set<string> {
   const involved = new Set<string>()
-  const cell = (point: Point) => `${Math.floor(point.x / heldLineApart)},${Math.floor(point.y / heldLineApart)}`
+  const kept = [...held.routes].flatMap(([key, route]) => {
+    const edge = ends.get(key)
+    const own = edge ? [edge.from, edge.to].filter(id => moved.has(id)) : []
+    const points = own.length ? sampleSpline(route, 1) : []
+    return points.length ? [{key, own, points, extent: extentOf(points)}] : []
+  })
+  if (!kept.length) return involved
+  // The other routes near any kept one, their points by cell.
+  const near = (extent: Extent) =>
+    kept.some(
+      route =>
+        extent.left <= route.extent.right + heldLineApart &&
+        extent.right >= route.extent.left - heldLineApart &&
+        extent.top <= route.extent.bottom + heldLineApart &&
+        extent.bottom >= route.extent.top - heldLineApart,
+    )
+  const cell = (x: number, y: number) => `${Math.floor(x / heldLineApart)},${Math.floor(y / heldLineApart)}`
   const grid = new Map<string, {key: string; point: Point}[]>()
   for (const [key, route] of held.routes) {
-    for (const point of sampleSpline(route, 1)) grid.set(cell(point), [...(grid.get(cell(point)) ?? []), {key, point}])
+    const points = sampleSpline(route, 1)
+    if (!points.length || !near(extentOf(points))) continue
+    for (const point of points) grid.set(cell(point.x, point.y), [...(grid.get(cell(point.x, point.y)) ?? []), {key, point}])
   }
-  // Whether a point lies along a route other than `key` drawn otherwise.
+  // The routes drawn otherwise than `key` that a point lies along.
   const along = (key: string, point: Point) => {
+    const found = new Set<string>()
     const [cx, cy] = [Math.floor(point.x / heldLineApart), Math.floor(point.y / heldLineApart)]
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
         for (const other of grid.get(`${cx + dx},${cy + dy}`) ?? []) {
-          const apart = Math.hypot(other.point.x - point.x, other.point.y - point.y)
-          if (other.key !== key && drawn.get(other.key) !== drawn.get(key) && apart < heldLineApart) return true
+          if (other.key === key || looks.get(other.key) === looks.get(key)) continue
+          if (Math.hypot(other.point.x - point.x, other.point.y - point.y) < heldLineApart) found.add(other.key)
         }
       }
     }
-    return false
+    return found
   }
-  for (const [key, route] of held.routes) {
-    const edge = ends.get(key)
-    const own = edge ? [edge.from, edge.to].filter(id => moved.has(id)) : []
-    if (!own.length) continue
-    let run = 0
-    for (const point of sampleSpline(route, 1)) {
-      run = along(key, point) ? run + 1 : 0
-      if (run > heldLineRun) {
+  for (const {key, own, points} of kept) {
+    // How far this route has run along each other route, up to this point.
+    let runs = new Map<string, number>()
+    for (const point of points) {
+      const next = new Map<string, number>()
+      for (const other of along(key, point)) next.set(other, (runs.get(other) ?? 0) + 1)
+      runs = next
+      if ([...runs.values()].some(run => run > heldLineRun)) {
         for (const id of own) involved.add(id)
         break
       }

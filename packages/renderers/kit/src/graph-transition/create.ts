@@ -108,6 +108,15 @@ export async function createGraphTransition(
       drawn.set(`${change.id}:before`, own).set(`${change.id}:after`, own)
     }
   }
+  // Which routes each move redraws, once per pair of layouts: the held union's checks and the transition share them.
+  const redraws = new Map<GraphLayout, Map<GraphLayout, ReadonlySet<string>>>()
+  const redrawn = (before: GraphLayout, after: GraphLayout) => {
+    const known = redraws.get(before)?.get(after)
+    if (known) return known
+    const found = crossingMorphs(before, after, ends, axis, drawn)
+    redraws.set(before, (redraws.get(before) ?? new Map<GraphLayout, ReadonlySet<string>>()).set(after, found))
+    return found
+  }
   const frameOf = (laid: readonly GraphLayout[]) =>
     transitionFrame({
       entities,
@@ -117,12 +126,22 @@ export async function createGraphTransition(
         ...move,
         before: laid[index]!,
         after: laid[index + 1]!,
-        redraw: crossingMorphs(laid[index]!, laid[index + 1]!, ends, axis, drawn),
+        redraw: redrawn(laid[index]!, laid[index + 1]!),
       })),
       axis,
     })
   // Between the first step and the last, the union is held with no card moved one way that the last step moves back.
-  if (union) holdUnion(stages, union, ends, axis, moves, drawn, frameOf)
+  // How each route looks, as its layout bundles it: its change, then how the renderer draws it (`options.drawn`).
+  const looks = new Map<string, string>()
+  for (const {change, old, next, same} of edgeAliases) {
+    const look = (moment: number) => `${classifyChange(change)}|${options.drawn?.(timing.displayed(change, moment)) ?? ''}`
+    if (same && next) looks.set(change.id, look(1))
+    else {
+      if (old) looks.set(`${change.id}:before`, look(0))
+      if (next) looks.set(`${change.id}:after`, look(1))
+    }
+  }
+  if (union) holdUnion(stages, union, ends, axis, moves, looks, frameOf)
   const frame = frameOf(stages)
   const diff = union ? diffFrame(union, entities, edgeAliases) : frame(1)
   return Object.assign(frame, {layouts: stages.filter((stage, index) => stages.indexOf(stage) === index), diff})

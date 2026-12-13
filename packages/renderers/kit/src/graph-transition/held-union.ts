@@ -4,7 +4,7 @@ import type {Point} from '../edge-arrows.js'
 import type {GraphLayout} from '../layout.js'
 import type {GraphFrame} from '../graph-transition.js'
 import {followEndpoints} from '../splines.js'
-import {heldUnionAttempts} from '../constants.js'
+import {heldUnionAttempts, heldUnionMost} from '../constants.js'
 import {heldCrossings, heldRoutesCross, heldRoutesOverlap, heldSamples, type MoveWindow} from './held-crossings.js'
 import {moveCollides} from './collisions.js'
 import {directRoute, smoothJoins} from './morph.js'
@@ -21,7 +21,8 @@ const none: ReadonlySet<string> = new Set()
  * the comparison brings, so a card whose children change (one leaves, another arrives) can sit somewhere in it that
  * neither revision does: moving there on the first step and back on the last would show a move the final state undoes
  * (`@acme/web` rising to the arriving package above it, then dropping back). Kept between its ends, it moves only
- * towards where it ends, if at all. A card in a boundary or a block, a boundary itself, an end of a route through a
+ * towards where it ends, if at all. At most `heldUnionMost` cards are kept, the furthest from their place first. A card
+ * in a boundary or a block, a boundary itself, an end of a route through a
  * shared-prerequisite junction, a card in `skip`, and any card
  * whose kept place would make a move pass one card through another stays where the union puts it. The routes of a card
  * kept elsewhere (`ends`, each route's cards by its key) are drawn again between its cards as a frame draws them: the
@@ -43,16 +44,22 @@ export function heldUnion(
     const edge = ends.get(key)
     if (edge) contained.add(edge.from).add(edge.to)
   }
-  let held = union
-  for (const [id, point] of union.points) {
+  // The cards to keep, the furthest from their place first: at most `heldUnionMost`, so a layout that would move many
+  // cards (where the union differs from both revisions throughout) costs little and changes little.
+  const candidates = [...union.points].flatMap(([id, point]) => {
     const was = before.points.get(id),
       will = after.points.get(id)
-    if (!was || !will || union.groups.has(id) || contained.has(id) || skip.has(id)) continue
+    if (!was || !will || union.groups.has(id) || contained.has(id) || skip.has(id)) return []
     const kept: Point = {x: between(point.x, was.x, will.x), y: between(point.y, was.y, will.y)}
-    if (kept.x === point.x && kept.y === point.y) continue
+    const away = Math.hypot(kept.x - point.x, kept.y - point.y)
+    return away > 0 ? [{id, kept, away}] : []
+  })
+  let held = union
+  for (const {id, kept} of candidates.toSorted((a, b) => b.away - a.away).slice(0, heldUnionMost)) {
     const candidate = {...held, points: new Map(held.points).set(id, kept)}
     // Nothing overlaps where it is kept, and neither step passes a card through another to get it there.
-    const clear = !moveCollides(candidate, {...candidate}) && !moveCollides(before, candidate) && !moveCollides(candidate, after)
+    const clear =
+      !moveCollides(candidate, {...candidate}, id) && !moveCollides(before, candidate, id) && !moveCollides(candidate, after, id)
     if (clear) held = candidate
   }
   if (held === union) return union
@@ -78,7 +85,7 @@ export function heldUnion(
 /**
  * Holds `stages`' union (`union`, between the first and last) as `heldUnion` keeps it, and keeps only the cards whose
  * relationships the transition (`frame`, built from stages) then never draws through a card, and through which none
- * passes, and that never runs along a relationship drawn differently (`drawn`, each route's look by its key): while it
+ * passes, and that never runs along a relationship drawn differently (`looks`, each route's look by its key): while it
  * is held, whatever is drawn when (`heldRoutesCross`, `heldRoutesOverlap`), and across each move into and out of it
  * (`moves`, see `heldSamples`).
  */
@@ -88,22 +95,20 @@ export function holdUnion(
   ends: ReadonlyMap<string, Ends>,
   axis: Point,
   moves: readonly MoveWindow[],
-  drawn: ReadonlyMap<string, string>,
+  looks: ReadonlyMap<string, string>,
   frame: (stages: readonly GraphLayout[]) => (progress: number) => GraphFrame,
 ): void {
   const [first, last] = [stages[0], stages.at(-1)]
   if (!first || !last || stages.length <= 2) return
   const skip = new Set<string>()
+  // The checks on the held union alone first, which are cheap, until it passes them; then the transition's frames.
   for (let attempt = 0; attempt < heldUnionAttempts; attempt++) {
     const held = heldUnion(union, first, last, ends, axis, skip)
     if (held === union) return
-    const trial = stages.map((stage, index) => (index > 0 && index < stages.length - 1 && stage === union ? held : stage))
     const moved = new Set([...held.points].filter(([id, point]) => union.points.get(id) !== point).map(([id]) => id))
-    const crossing = new Set([
-      ...heldRoutesCross(held, moved, ends),
-      ...heldRoutesOverlap(held, moved, ends, drawn),
-      ...heldCrossings(frame(trial), moved, heldSamples(trial, moves, held)),
-    ])
+    const still = new Set([...heldRoutesCross(held, moved, ends), ...heldRoutesOverlap(held, moved, ends, looks)])
+    const trial = stages.map((stage, index) => (index > 0 && index < stages.length - 1 && stage === union ? held : stage))
+    const crossing = still.size ? still : heldCrossings(frame(trial), moved, heldSamples(trial, moves, held))
     if (!crossing.size) {
       stages.splice(0, stages.length, ...trial)
       return

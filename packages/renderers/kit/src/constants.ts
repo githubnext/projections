@@ -227,9 +227,11 @@ export const collisionTolerance = 0.5
  * Frames read across each move into or out of the held union (plus one), to tell whether a card kept in it has a
  * relationship drawn through a card.
  */
-export const heldUnionSamples = 24
-/** How many times the held union drops the cards whose routes cross a card, and tries again. */
-export const heldUnionAttempts = 4
+export const heldUnionSamples = 12
+/** How many times the held union drops the cards whose routes cross a card or run along another, and tries again. */
+export const heldUnionAttempts = 6
+/** The most cards the held union keeps between their ends: a few cards moving away and back, not a whole new layout. */
+export const heldUnionMost = 12
 /** How far inside a card's edges a route must reach to pass through it, layout units: touching its border doesn't. */
 export const heldCardInset = 2
 /** The least opacity at which a card or relationship counts as drawn, for the held union's check. */

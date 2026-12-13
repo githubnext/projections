@@ -145,6 +145,28 @@ test('a kept card whose route would run along one drawn differently is found; on
     ]),
   }
   assert.deepEqual([...heldRoutesOverlap(apart, new Set(['kept']), ends, looks('removed'))], [])
+  // Two routes each touching it for less than the run, one after the other: neither runs along it.
+  const short = (from, to) => [
+    {x: from, y: 1},
+    {x: from + (to - from) / 3, y: 1},
+    {x: from + ((to - from) * 2) / 3, y: 1},
+    {x: to, y: 1},
+  ]
+  const brief = {
+    ...held,
+    routes: new Map([
+      ['kept-link', line(0)],
+      ['first', short(0, 6)],
+      ['second', short(6, 12)],
+    ]),
+  }
+  const briefEnds = new Map([...ends, ['first', {from: 'a', to: 'b'}], ['second', {from: 'c', to: 'd'}]])
+  const briefLooks = new Map([
+    ['kept-link', 'added'],
+    ['first', 'removed'],
+    ['second', 'unchanged'],
+  ])
+  assert.deepEqual([...heldRoutesOverlap(brief, new Set(['kept']), briefEnds, briefLooks)], [])
 })
 
 test('an end of a route through a shared-prerequisite junction stays where the union puts it', () => {

@@ -8,7 +8,7 @@ import path from 'node:path'
 import {gitHub} from '../github.mjs'
 import {runPullRequest} from '../run-pull-request.mjs'
 import {checkIndex, comparisonComment, comparisonMarker, shownState} from './comment.mjs'
-import {comparisonIndex, notable} from './lib.mjs'
+import {comparisonIndex, maxBaseRuns, notable} from './lib.mjs'
 
 const environment = process.env
 const directory = environment.PROJECTIONS_COMPARISON
@@ -48,13 +48,30 @@ if (pull.head?.sha !== index.head.head) {
   process.exit(0)
 }
 
-/** Whether a push run of the base branch for the compared base commit has completed, as GitHub's API has it. */
-async function baseRunFinished() {
-  const runs = await client.list(`/actions/runs?head_sha=${index.base.revision}&event=push`, {key: 'workflow_runs', limit: 1})
+/**
+ * Whether the compared run's workflow has completed a push run of the base branch for the compared base commit since
+ * the comparison (one it didn't see finished), as GitHub's API has it: that run's completion compares the head again.
+ * Without actions: read (a comment job the pull request's run triggered needs only pull-requests: write), it can't
+ * tell, and the comparison comments.
+ */
+async function baseRunFinishedSince() {
+  let runs
+  try {
+    runs = await client.list(`/actions/workflows/${run.workflow_id}/runs?head_sha=${index.base.revision}&event=push`, {
+      key: 'workflow_runs',
+      limit: maxBaseRuns,
+    })
+  } catch (error) {
+    if (error.status === 403 || error.status === 404) return false
+    throw error
+  }
+  const seen = new Set(index.base.finished ?? [])
   return runs.some(
     value =>
       value.event === 'push' &&
       value.status === 'completed' &&
+      !seen.has(value.id) &&
+      value.workflow_id === run.workflow_id &&
       value.head_branch === index.base.ref &&
       value.head_repository?.full_name === repository,
   )
@@ -90,8 +107,8 @@ try {
     process.exit(0)
   }
   // Waiting for a base branch run that has finished since: that run's comparison comments, even after one that found no
-  // change deleted the comment.
-  if (index.base.pending && (await baseRunFinished())) {
+  // change deleted the comment. A moved base is never compared again; the check above applies to it instead.
+  if (index.base.missing && !index.base.moved && (await baseRunFinishedSince())) {
     console.log(`The base branch's run for ${index.base.revision.slice(0, 7)} has finished since; its comparison comments.`)
     process.exit(0)
   }

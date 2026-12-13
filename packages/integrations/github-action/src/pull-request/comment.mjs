@@ -1,7 +1,7 @@
 // The comment command's sticky comment, and the checks it makes of the index the compare command wrote before it
 // trusts any of it. Repository text is escaped; the body fits GitHub's limit. No dependencies.
 import {commentLimit, commitSha, htmlText, markdownCode, markdownText, projectionId} from '../lib.mjs'
-import {htmlName, imageName, maxChangeText, maxNoteText, maxNotes, themes} from './lib.mjs'
+import {htmlName, imageName, maxBaseRuns, maxChangeText, maxNoteText, maxNotes, themes} from './lib.mjs'
 
 /** Starts the sticky comment, so a later run finds and updates it; the Action's own `comment` input uses another. */
 export const comparisonMarker = '<!-- projections:pull-request-comparison -->'
@@ -41,6 +41,10 @@ export function checkIndex(index) {
   if (!id(index.head.run) || (index.base.run !== undefined && !id(index.base.run))) fail('a run ID is invalid')
   if (typeof index.base.ref !== 'string' || !index.base.ref) fail('no base branch')
   if (index.base.pending !== undefined && index.base.pending !== true) fail('base.pending is invalid')
+  const {finished} = index.base
+  if (finished !== undefined && (!Array.isArray(finished) || finished.length > maxBaseRuns || !finished.every(id))) {
+    fail('base.finished is invalid')
+  }
   if (index.base.moved !== undefined && (!commitSha.test(String(index.base.moved)) || !index.base.missing)) {
     fail('base.moved is invalid')
   }

@@ -440,6 +440,10 @@ test('nothing changed deletes the comment; a base not projected yet says so; ske
     /base\.pending is invalid/u,
   )
   assert.throws(
+    () => checkIndex(comparison([], {base: {revision: sha('a'), ref: 'main', missing: 'x', finished: [1, '2 @x']}})),
+    /base\.finished is invalid/u,
+  )
+  assert.throws(
     () => checkIndex(comparison([], {base: {revision: sha('a'), ref: 'main', missing: 'x', moved: 'main'}})),
     /base\.moved is invalid/u,
   )
@@ -970,6 +974,34 @@ test('end to end: compare joins a pull request run with its base run and draws w
   assert.equal(afterDeletion.status, 0, afterDeletion.stderr)
   assert.match(afterDeletion.stdout, /has finished since; its comparison comments/u)
   assert.equal(api.state.comments.length, 0)
+  // So for a base no run had uploaded yet, when a run finishes after the comparison; a run that had already finished
+  // without uploading one leaves the comment to say so.
+  const noBase = await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: empty.outputs.directory})
+  assert.match(noBase.stdout, /has finished since; its comparison comments/u)
+  assert.equal(api.state.comments.length, 0)
+  const seenIndex = JSON.parse(readFileSync(path.join(empty.outputs.directory, comparisonIndex), 'utf8'))
+  assert.deepEqual(seenIndex.base.finished, [])
+  const seen = path.join(directory, 'seen')
+  cpSync(empty.outputs.directory, seen, {recursive: true})
+  writeFileSync(path.join(seen, comparisonIndex), JSON.stringify({...seenIndex, base: {...seenIndex.base, finished: [100]}}))
+  assert.equal((await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: seen})).status, 0)
+  assert.match(api.state.comments[0]?.body ?? '', /no run of the base branch \\\(main\\\) has uploaded/u)
+  api.state.comments.splice(0)
+  // Only the compared run's workflow finishing counts: another workflow's push run at that commit doesn't.
+  baseRun.workflow_id = 8
+  const otherWorkflow = await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: pending.outputs.directory})
+  assert.equal(otherWorkflow.status, 0, otherWorkflow.stderr)
+  assert.match(api.state.comments[0]?.body ?? '', /hasn't finished\. This comment updates when it does\./u)
+  baseRun.workflow_id = 7
+  api.state.comments.splice(0)
+  // A token without actions: read can't tell whether the base run finished: the waiting comparison comments.
+  api.state.fail.set(/^GET \/actions\/workflows\/\d+\/runs$/u, 403)
+  const unreadable = await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: pending.outputs.directory})
+  api.state.fail.clear()
+  assert.equal(unreadable.status, 0, unreadable.stderr)
+  assert.doesNotMatch(unreadable.stdout, /Could not comment/u)
+  assert.match(api.state.comments[0]?.body ?? '', /hasn't finished\. This comment updates when it does\./u)
+  api.state.comments.splice(0)
   api.state.comments.push(...saved)
   // A merge commit GitHub no longer has (the pull request moved on) skips the comparison before any download.
   const current = api.state.pulls.get(4)

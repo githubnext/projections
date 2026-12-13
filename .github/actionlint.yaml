@@ -22,3 +22,8 @@ paths:
   .github/workflows/release.yml:
     ignore:
       - 'reusable workflow call "\$/\.github/workflows/[\w.-]+\.ya?ml" at "uses" is not following the format'
+  # The per-run workflow queues its comment jobs (`concurrency.queue: max`, GitHub's documented option), which
+  # actionlint 1.7.12 doesn't know yet and rejects as a key; the rest of its concurrency is still checked.
+  .github/workflows/pull-request-run.yml:
+    ignore:
+      - 'unexpected key "queue" for "concurrency" section'

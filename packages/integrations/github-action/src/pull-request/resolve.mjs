@@ -20,6 +20,7 @@ import {
   cliCandidates,
   manifestProblem,
   maxArtifactBytes,
+  maxBaseRuns,
   mergeParents,
   planFile,
   producerTag,
@@ -127,7 +128,12 @@ if (!base) skip(`${revision.slice(0, 7)} isn't a merge commit of pull request #$
 const movedTo = expectedBase && base !== expectedBase ? expectedBase : undefined
 
 const branch = pull.base.ref
-const runs = movedTo ? [] : await client.list(`/actions/runs?head_sha=${base}&event=push`, {key: 'workflow_runs', limit: 3})
+const runs = movedTo
+  ? []
+  : await client.list(`/actions/workflows/${run.workflow_id}/runs?head_sha=${base}&event=push`, {
+      key: 'workflow_runs',
+      limit: maxBaseRuns,
+    })
 let baseManifest
 let baseRun
 for (const candidate of baseRuns(runs, {revision: base, branch, repository, workflowId: run.workflow_id})) {
@@ -141,6 +147,19 @@ for (const candidate of baseRuns(runs, {revision: base, branch, repository, work
 const pending = runs.some(
   value => value.event === 'push' && value.head_branch === branch && value.head_sha === base && value.status !== 'completed',
 )
+// The base branch runs of this workflow that had already finished: the comment command leaves a missing base to any
+// run that finishes after these, whose completion compares the pull request again.
+const finished = runs
+  .filter(
+    value =>
+      value.event === 'push' &&
+      value.status === 'completed' &&
+      value.workflow_id === run.workflow_id &&
+      value.head_branch === branch &&
+      value.head_sha === base &&
+      value.head_repository?.full_name === repository,
+  )
+  .map(value => value.id)
 /** Why there is no base artifact to compare with: the base moved on, its run is still going, or no run uploaded one. */
 function missingReason() {
   if (movedTo) {
@@ -206,7 +225,7 @@ const plan = {
     ref: branch,
     ...(baseRun
       ? {run: baseRun, cli: producerTag(baseManifest)}
-      : {missing, ...(pending ? {pending: true} : {}), ...(movedTo ? {moved: movedTo} : {})}),
+      : {missing, finished, ...(pending ? {pending: true} : {}), ...(movedTo ? {moved: movedTo} : {})}),
   },
   cli: used,
   notes,

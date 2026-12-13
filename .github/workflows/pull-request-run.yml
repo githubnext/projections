@@ -87,10 +87,12 @@ jobs:
     needs: [compare, publish]
     # Without images when publish was skipped or failed: the comment links the artifact instead.
     if: ${{ !cancelled() && needs.compare.outputs.skip == 'false' }}
-    # One comment job per pull request at a time, whichever run triggered it, so each reads the comment the last wrote.
+    # One comment job per pull request at a time, whichever run triggered it, so each reads the comment the last wrote;
+    # the others queue rather than replace one another.
     concurrency:
       group: projections-pull-request-comment-${{ github.repository }}-${{ needs.compare.outputs.number }}
       cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

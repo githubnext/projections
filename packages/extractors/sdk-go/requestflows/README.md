@@ -35,7 +35,9 @@ own `go` command ([`goprogram`](../goprogram)) and returns an `Analysis`:
 
 - `Functions`, `Callees(fn)` (static calls, interface calls resolved to the
   module's types, and calls through struct fields, package variables,
-  parameters, function-typed locals and constructors' results), `Position(fn)`,
+  parameters, function-typed locals and constructors' results; a function-typed
+  field, variable or parameter handed on to another call or a struct literal,
+  `OnDone(s.audit)`, reaches every function stored in it), `Position(fn)`,
   `Sinks(fn)` and `Reaches(fn)`, the databases, caches, queues and services a
   function uses directly and through any chain of calls.
 - `Function(name)`, `Type(name)` and `Field(type, field)` find what a convention

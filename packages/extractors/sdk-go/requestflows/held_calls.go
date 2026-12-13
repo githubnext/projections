@@ -18,7 +18,9 @@ type servedLocals struct {
 // field holds, and `next.ServeHTTP(w, r)` what callers pass the parameter. A module function's held result is served
 // where it is used, not where it is built: a closure that serves with what a constructor returns
 // (`h, err := newHandler(); h.ServeHTTP(w, r)`, `newHandler().ServeHTTP(w, r)`) reaches it, and one that only checks
-// the constructor's error doesn't. A handler handed on as an argument (`auth(next)`) is served by what it's handed to.
+// the constructor's error doesn't. A handler handed on as an argument (`auth(next)`) is served by what it's handed to,
+// and a function handed on (`jobs.NewQueue(db).OnDone(s.audit)`) is called by what it's handed to: either way the
+// call reaches what the holder holds, as naming a declared function (`OnDone(s.flush)`) reaches it.
 func (f *flows) heldCalls(info *types.Info, call *ast.CallExpr, locals servedLocals) []holder {
 	var out []holder
 	if fun, ok := unparen(call.Fun).(*ast.SelectorExpr); ok && fun.Sel.Name == "ServeHTTP" {
@@ -32,8 +34,38 @@ func (f *flows) heldCalls(info *types.Info, call *ast.CallExpr, locals servedLoc
 	}
 	for _, arg := range call.Args {
 		out = append(out, f.servedResults(info, arg, locals)...)
-		if h, ok := f.holderOf(info, arg); ok && handlerShaped(info.TypeOf(arg)) {
+		if h, ok := f.holderOf(info, arg); ok && handedOn(info.TypeOf(arg)) {
 			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// handedOn is whether a holder of type t handed to another function is used by it: a handler it serves, or a function
+// it calls.
+func handedOn(t types.Type) bool {
+	if t == nil {
+		return false
+	}
+	if _, ok := t.Underlying().(*types.Signature); ok {
+		return true
+	}
+	return handlerShaped(t)
+}
+
+// handedInLiteral are the function-typed holders a struct literal hands on as field values (`jobs.Config{OnDone:
+// s.audit}`): whatever the literal configures calls them.
+func (f *flows) handedInLiteral(info *types.Info, lit *ast.CompositeLit) []holder {
+	var out []holder
+	for _, element := range lit.Elts {
+		value := element
+		if pair, ok := element.(*ast.KeyValueExpr); ok {
+			value = pair.Value
+		}
+		if h, ok := f.holderOf(info, value); ok {
+			if _, isFunc := info.TypeOf(value).Underlying().(*types.Signature); isFunc {
+				out = append(out, h)
+			}
 		}
 	}
 	return out

@@ -109,6 +109,10 @@ func (f *flows) summarize(info *types.Info, body ast.Node, facts *fnFacts) {
 					text(constant.MakeString(value))
 				}
 			}
+		case *ast.CompositeLit:
+			for _, h := range f.handedInLiteral(info, node) {
+				facts.held[h] = true
+			}
 		case *ast.CallExpr:
 			if fun := calledIdent(node); fun != nil {
 				argumentNames[fun] = callNames(info, node, requests)

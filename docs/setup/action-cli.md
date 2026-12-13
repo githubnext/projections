@@ -1,9 +1,9 @@
 # The Action's CLI
 
 The project command (`githubnext/projections@v0`) and the compare command
-(`githubnext/projections/compare@v0`) each install the Projections CLI before
-anything else, unless the workflow builds it from source
-(`build-from-source: true`) or passes one with
+(`githubnext/projections/compare@v0`) each install the Projections CLI,
+downloaded and verified the same way. Only the project command can build it from
+source instead (`build-from-source: true`) or use one you pass with
 [`cli-path`](#a-cli-the-action-doesnt-install).
 
 ## Running it in a later step
@@ -37,15 +37,17 @@ release's approval workflow at its tag, and githubnext/projections's repository
 ID. So an older release, another workflow, a renamed repository or one that took
 the name can't pass.
 
-The release is the one `version` names, else the Action's own: `@v0.7.0`
-installs v0.7.0, and `@v0` the release `v0` points to, read from the Action's
-checkout. `latest`, and an Action pinned to a commit or branch, install the
-latest release, resolved once from where
+The project command installs the release its `version` input names, else the
+Action's own: `@v0.7.0` installs v0.7.0, and `@v0` the release `v0` points to,
+read from the Action's checkout. `latest`, and an Action pinned to a commit or
+branch, install the latest release, resolved once from where
 `github.com/githubnext/projections/releases/latest` redirects, so the downloads
 and the verification name that one release. `latest` trusts that redirect to
 pick the version, and only refuses a release older than the Action's own, so pin
-an exact tag where a rollback to an older signed release matters. The install
-reaches only `github.com`, the release-asset storage its downloads redirect to
+an exact tag where a rollback to an older signed release matters. The compare
+command installs the release that made the artifacts it compares (the newer of
+the two), else the latest, the same way. The install reaches only `github.com`,
+the release-asset storage its downloads redirect to
 (`release-assets.githubusercontent.com`), and Sigstore's trust roots
 (`tuf-repo-cdn.sigstore.dev` and `tuf-repo.github.com`).
 
@@ -53,14 +55,14 @@ An explicit `version: v0` on an Action pinned to a branch, a commit or another
 version can't be resolved that way: leave `version` empty, or set an exact
 release tag or `latest`. Releases up to v0.6.0 have no bundle, so the Action
 can't install them. Verification is never skipped: if it can't be done (for
-example, because the job can't reach those hosts), the step fails. Then set
-`build-from-source: true`, or install the CLI yourself.
+example, because the job can't reach those hosts), the step fails. Then set the
+project command's `build-from-source: true`, or install the CLI yourself.
 
 ## A CLI the Action doesn't install
 
-`cli-path` runs a CLI an earlier step put on the runner, which the Action
-neither downloads nor verifies, and says so in a notice on every run. It's for
-GitHub Enterprise Server that syncs actions with
+The project command's `cli-path` runs a CLI an earlier step put on the runner,
+which the Action neither downloads nor verifies, and says so in a notice on
+every run. It's for GitHub Enterprise Server that syncs actions with
 [actions-sync](https://github.com/actions/actions-sync), which copies an
 action's repository but not its release assets, and for runners whose egress
 can't reach `release-assets.githubusercontent.com` or Sigstore. Verify the CLI

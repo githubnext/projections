@@ -38,6 +38,8 @@ npm test             # builds, then runs the renderer checks on every scenario
 | `@githubnext/projections-sdk/testing` | Playwright fixtures and the built-in renderer checks in the real host frame (`expectScenarioToPass`, `checkScenario`, `openStage`), driving the fixtures workbench, `projections serve --stdio --fixtures` behind a loopback page (Node, test time) |
 | `@githubnext/projections-sdk/schemas` | Types of every Projections document (`Extraction`, `Comparison`, `Definition`, …) and the constants and helpers that go with them |
 | `@githubnext/projections-sdk/extractor` | For extractors (Node; Projections provides it to those it runs with `node`): `request`, with accessors such as `root` and `inputs`; `result` writes the extraction, items sorted; for [generated values](../../docs/design/generated-values.md), `basis`, `basisDigest` and `generations` |
+| `@githubnext/projections-sdk/decomposition` | Typed passes, flow, entries and graph primitives for extractor libraries |
+| `@githubnext/projections-sdk/decomposition/testing` | Conformance checks for additive extractor extensions (Node, test time) |
 
 React and react-dom are optional peer dependencies, for `/kit/react` and
 `/renderer/react`: a renderer without React installs the package with Vite alone
@@ -66,6 +68,46 @@ the
 [SDK API](https://github.com/githubnext/projections/blob/main/docs/reference/renderer-sdk.md)
 and the
 [contracts](https://github.com/githubnext/projections/blob/main/docs/contracts.md).
+
+## Composing extractor libraries
+
+The decomposition primitives let a library expose typed facts and named passes.
+No TypeScript built-in has been decomposed yet; a future library supplies its
+own analysis, default passes, reserved namespaces and runner. A convention adds
+its own entries before the library's reach pass:
+
+```ts
+import {Passes, type Pass} from '@githubnext/projections-sdk/decomposition'
+
+interface Facts { readonly widgetNames: readonly string[] }
+const classifyWidgets: Pass<Facts, string> = {
+  name: 'classify-widgets',
+  run(flow) {
+    for (const name of flow.analysis.widgetNames) flow.addEntry('widget', name, name, {}, [name])
+  },
+}
+
+// `defaults` and `PASS_REACH` are supplied by the future library.
+declare const defaults: Passes<Facts, string>
+declare const PASS_REACH: string
+const extended = defaults.before(PASS_REACH, classifyWidgets)
+```
+
+`Passes` operations return new compositions and reject missing or duplicate
+names. `run` awaits each pass, reports failures with their name, and draws
+entries at the end. Use `Graph.draw` for IDs in your own namespace, and
+`Graph.connect` for relationships. `Graph.entity` is the lower-level built-in
+escape hatch; it does not enforce namespace ownership. Each graph keeps the
+first item of a given ID and emits items sorted by ID. Data must be JSON
+objects.
+
+`compose` from `/decomposition/testing` takes `builtIn` and `extend` callbacks
+that each perform a fresh analysis and run. It validates extraction structure
+and endpoints, checks preservation and repeats the extension for determinism,
+then returns both extractions and the added IDs for assertions. Its optional
+`equivalent` callback is for documented built-in-specific preservation
+exceptions. Domain-specific schema and vocabulary rules remain the host's
+responsibility; run the host's checks as well.
 
 ## License
 

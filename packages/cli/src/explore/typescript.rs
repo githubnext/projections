@@ -71,8 +71,9 @@ pub(super) fn candidates(
         let mut proposal = candidate(descriptor, EXTRACTOR, basis, adopted(authored), descriptor["template"].clone());
         let mut need = json!({"kind": "configuration", "message":
             "no package declares its public API (exports, types or typings) beside a tsconfig.json: set inputs.tsconfig, or inputs.entrypoints"});
-        // With no manifest declaring one at all, every extraction fails as the extractor can't identify it, so a sweep
-        // leaves it out ([`crate::sweep::needs`]); one that declares it may still extract (a private package, say).
+        // With no manifest declaring one at all, every extraction of the working tree fails as the extractor can't
+        // identify it; one that declares it may still extract (a private package, say). Older revisions may declare one,
+        // so a sweep still tries it, and the extractor fails fast where none does.
         if !declares_api(&project, tracked) {
             need["fails"] = json!(true);
         }

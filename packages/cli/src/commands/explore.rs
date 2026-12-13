@@ -127,10 +127,6 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
         .filter(|(id, _)| args.projections.contains(id))
         .map(|(id, error)| (id, error, sweep::blocked::Swept::Kept))
         .collect();
-    // A candidate explore says fails on every extraction as proposed is left out, as one the latest sweep found blocked
-    // is, rather than swept for bookmarks only to fail; without bookmarks, its definition is written to configure.
-    let failing = sweep::needs::leave_out(&candidates, &args.projections, &mut blocked, args.bookmarks > 0);
-    let failing_ids: Vec<&String> = failing.iter().map(|(id, _)| id).collect();
     if args.bookmarks > 0 {
         // Unset, the range is the latest sweep's: the very changes it swept, while HEAD hasn't moved.
         let (definitions, _) = runner.discover_all("working-tree")?;
@@ -155,7 +151,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                 .get(id)
                 .is_some_and(|sample| sample.touching == 0 && sample.commits.is_empty())
         };
-        for id in args.projections.iter().filter(|id| untouched(id) && !failing_ids.contains(id)) {
+        for id in args.projections.iter().filter(|id| untouched(id)) {
             notes.push(format!("{id} has no bookmarks: none of {} touched its files", adopting.pool));
         }
         if !changes.is_empty() {
@@ -169,25 +165,11 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             let cells = std::sync::Mutex::new(Vec::new());
             let cache = sweep::Cache::for_one_sweep();
             let results = sweep::results::latest(&runner);
-            // One the latest sweep found blocked would only fail the same way again: its verdict stands, unswept.
-            let settled = sweep::blocked::settled(&trial, results.as_ref(), &blocked, &candidates, &changes, &adopting.sampling);
-            for id in &settled {
-                let note = sweep::blocked::settled_note(id);
-                eprintln!("projections: note: {note}");
-                if args.json {
-                    notes.push(note);
-                }
-            }
             let progress = SweepProgress::new(&changes, Some(&adopting.sampling));
             let swept = sweep::run(
                 &trial,
                 sweep::Request {
-                    projections: args
-                        .projections
-                        .iter()
-                        .filter(|id| !settled.contains(id) && !failing_ids.contains(id))
-                        .cloned()
-                        .collect(),
+                    projections: args.projections.clone(),
                     changes: changes.clone(),
                     cache: &cache,
                     concurrency: sweep::DEFAULT_CONCURRENCY,
@@ -216,8 +198,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             let cells = cells.into_inner().unwrap();
             // What adopt swept itself is kept beside the sweep's results, so running it again (after --dry-run,
             // say) reuses it.
-            let kept = sweep::Results::new(&swept.digests, &cells)
-                .fingerprinted(&cells, |id| sweep::blocked::fingerprint(&trial, id, &candidates));
+            let kept = sweep::Results::new(&swept.digests, &cells);
             let kept = results.clone().map_or(kept.clone(), |results| results.with(kept));
             if let Err(error) = sweep::results::keep(&runner, &kept) {
                 eprintln!("projections: warning: {error:#}");
@@ -275,9 +256,12 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
         let candidate = candidates.iter().find(|candidate| candidate["id"] == id.as_str());
         sweep::blocked::not_adopted(id, error, *swept, candidate)
     }));
-    notes.extend(failing.iter().map(|(id, needs)| sweep::needs::not_adopted(id, needs)));
-    let left_out: Vec<&String> = blocked.iter().map(|(id, _, _)| id).chain(failing_ids.iter().copied()).collect();
-    let adopted: Vec<String> = args.projections.iter().filter(|id| !left_out.contains(id)).cloned().collect();
+    let adopted: Vec<String> = args
+        .projections
+        .iter()
+        .filter(|id| !blocked.iter().any(|(blocked, _, _)| blocked == *id))
+        .cloned()
+        .collect();
     if adopted.is_empty() {
         anyhow::bail!("Nothing was adopted: {}", notes.join("; "));
     }
@@ -454,9 +438,7 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
     notes.extend(swept.notes.iter().cloned());
     // For `adopt`, which reuses the cells that still match rather than sweeping them again: beside the earlier sweeps'
     // results for the projections this one didn't sweep.
-    // Each candidate it found blocked is kept by what it was found in, so `adopt` takes the verdict while that holds.
-    let kept =
-        sweep::Results::new(&swept.digests, &cells).fingerprinted(&cells, |id| sweep::blocked::fingerprint(&runner, id, &candidates));
+    let kept = sweep::Results::new(&swept.digests, &cells);
     let kept = sweep::results::latest(&runner).map_or(kept.clone(), |results| results.with(kept));
     if let Err(error) = sweep::results::keep(&runner, &kept) {
         eprintln!("projections: warning: {error:#}");

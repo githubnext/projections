@@ -25,7 +25,7 @@ export const CandidateNeedSchema = define(
     fails: Type.Optional(
       Type.Boolean({
         description:
-          'Whether every extraction as proposed fails until it is met, though the definition can still be adopted to configure: a sweep leaves the candidate out, and `projections adopt` leaves it out rather than sweeping it for bookmarks (with `--bookmarks 0`, it writes it).',
+          'Whether every extraction of the working tree as proposed fails until it is met, though the definition can still be adopted to configure. Older revisions may still extract, so a sweep and `projections adopt` still try it.',
       }),
     ),
     prepare: Type.Optional(PrepareStepSchema),

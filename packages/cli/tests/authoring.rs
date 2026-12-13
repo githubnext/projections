@@ -2184,97 +2184,66 @@ fn adopt_counts_failed_changes_as_failures_not_as_no_change() {
     assert!(!notes.contains("showed no change in"), "{notes}");
 }
 
-/// A candidate the latest sweep found blocked isn't swept again by adopt while its definition and environment are the
-/// ones it was found in: it would only fail the same way. Once its environment changes, it is.
+/// A candidate explore says fails as the working tree stands, because no package there declares its public API, is
+/// still swept: an older revision that declared one extracts.
 #[test]
-fn adopt_takes_the_latest_sweeps_blocked_verdict_while_its_environment_holds() {
-    let repo = repository(None);
-    let root = repo.path();
-    fs::create_dir_all(root.join("src")).unwrap();
-    fs::write(root.join("src/lib.rs"), "").unwrap();
-    // Cargo can't read the manifest on any revision.
-    for number in 0..=3 {
-        fs::write(root.join("Cargo.toml"), format!("[package\n# {number}\n")).unwrap();
-        git(root, &["add", "-A"]);
-        git(root, &["commit", "--quiet", "-m", &format!("Change (#{number})")]);
+fn a_candidate_that_fails_in_the_working_tree_is_still_swept_where_an_older_revision_extracts() {
+    if !typescript_helper() {
+        eprintln!("skipped: typescript-public-api needs Node.js and the built TypeScript helper (npm run build)");
+        return;
     }
-    let cargo = std::path::PathBuf::from(std::env::var("CARGO").unwrap());
-    let path = |extra: &[&Path]| {
-        std::env::join_paths(
-            extra
-                .iter()
-                .map(|path| path.to_path_buf())
-                .chain(std::iter::once(cargo.parent().unwrap().to_path_buf()))
-                .chain(std::env::split_paths(&std::env::var("PATH").unwrap())),
-        )
-        .unwrap()
-    };
-    let cache = tempfile::tempdir().unwrap();
-    let run = |path: &std::ffi::OsStr, args: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_projections"))
-            .args(args)
-            .current_dir(root)
-            .env("GIT_CONFIG_GLOBAL", "/dev/null")
-            .env("PROJECTIONS_CACHE_DIR", cache.path())
-            .env("PATH", path)
-            .output()
-            .unwrap()
-    };
-    let here = path(&[]);
-    let output = run(&here, &["explore", "--sweep", "--trust", "--json", "-p", "cargo-dependencies"]);
-    let swept: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(swept["projections"][0]["status"], "blocked", "{swept}");
-    let adopt = ["adopt", "cargo-dependencies", "--trust", "--dry-run"];
-    let settled = "Every extraction of cargo-dependencies the latest sweep made failed, and its definition and environment haven't changed since, so it wasn't swept again";
-    let stderr = fail(run(&here, &adopt));
-    assert!(stderr.contains(settled), "{stderr}");
-    assert!(
-        stderr.contains("cargo-dependencies isn't adopted: every extraction of it failed when it was last swept"),
-        "{stderr}"
-    );
-    // Run again, the verdict it kept still stands.
-    assert!(fail(run(&here, &adopt)).contains(settled));
-    // Another PATH is another environment, where it may extract: swept again.
-    let elsewhere = tempfile::tempdir().unwrap();
-    let stderr = fail(run(&path(&[elsewhere.path()]), &adopt));
-    assert!(!stderr.contains(settled), "{stderr}");
-    assert!(stderr.contains("cargo-dependencies isn't adopted: every extraction"), "{stderr}");
-}
-
-/// A candidate explore says fails on every extraction as proposed is left out of adopting for bookmarks, saying why,
-/// rather than swept only to fail, and the others are adopted; without bookmarks, it is written to configure.
-#[test]
-fn adopt_leaves_out_a_candidate_whose_every_extraction_fails_and_adopts_the_others() {
     let repo = repository(None);
     let root = repo.path();
-    fs::write(root.join("package.json"), r#"{"name": "app", "version": "1.0.0"}"#).unwrap();
+    fs::write(root.join(".gitignore"), "node_modules/\n").unwrap();
+    fs::write(
+        root.join("package.json"),
+        r#"{"name": "lib", "version": "1.0.0", "exports": {".": "./index.ts"}}"#,
+    )
+    .unwrap();
     fs::write(root.join("tsconfig.json"), "{}").unwrap();
     fs::write(root.join("index.ts"), "export const x = 1;\n").unwrap();
+    fs::create_dir_all(root.join("node_modules")).unwrap();
+    let typescript = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../node_modules/typescript");
+    let copied = Command::new("cp")
+        .arg("-R")
+        .arg(&typescript)
+        .arg(root.join("node_modules/typescript"))
+        .status();
+    assert!(copied.is_ok_and(|status| status.success()));
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
-    let failing =
-        "typescript-public-api isn't adopted: as explore proposes it, every extraction fails, because no package declares its public API";
-    let adopt = ["adopt", "workspace-dependencies", "typescript-public-api", "--dry-run", "--json"];
-    let output = cli(root, &adopt);
-    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
-    let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
-    assert_eq!(adopted["adopted"], json!(["workspace-dependencies"]), "{adopted}");
-    assert!(adopted["notes"].to_string().contains(failing), "{adopted}");
-    assert!(
-        !stderr.contains("typescript-public-api depends on the environment"),
-        "not swept: {stderr}"
-    );
-    let written = "Would create .github/projections/typescript-public-api/projection.json";
-    let preview = succeed(cli(root, &["adopt", "typescript-public-api", "--bookmarks", "0", "--dry-run"]));
-    assert!(preview.contains(written), "{preview}");
-    // Swept anyway by name, it is found blocked; without bookmarks, it is still written to configure.
-    fs::write(root.join("index.ts"), "export const x = 2;\n").unwrap();
-    git(root, &["commit", "--quiet", "-am", "Change"]);
-    let swept = cli(root, &["explore", "--sweep", "--json", "-p", "typescript-public-api"]);
-    let swept: Value = serde_json::from_slice(&swept.stdout).unwrap();
-    assert_eq!(swept["projections"][0]["status"], "blocked", "{swept}");
-    let preview = succeed(cli(root, &["adopt", "typescript-public-api", "--bookmarks", "0", "--dry-run"]));
-    assert!(preview.contains(written), "{preview}");
+    fs::write(root.join("index.ts"), "export const x = 1;\nexport const y = 2;\n").unwrap();
+    git(root, &["commit", "--quiet", "-am", "Add y"]);
+    // HEAD drops the last declaration of its public API.
+    fs::write(root.join("package.json"), r#"{"name": "lib", "version": "1.0.0"}"#).unwrap();
+    fs::write(root.join("index.ts"), "export const x = 1;\nexport const y = 3;\n").unwrap();
+    git(root, &["commit", "--quiet", "-am", "Drop exports"]);
+
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let candidate = listed["candidates"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{listed}"))
+        .iter()
+        .find(|candidate| candidate["id"] == "typescript-public-api")
+        .unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!(candidate["needs"][0]["fails"], true, "{candidate}");
+
+    let output = cli(root, &["explore", "--sweep", "--json", "--trust"]);
+    let swept: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&output.stderr)));
+    let row = swept["projections"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{swept}"))
+        .iter()
+        .find(|row| row["projection"] == "typescript-public-api")
+        .unwrap_or_else(|| panic!("{swept}"));
+    assert_ne!(row["status"], "blocked", "{row}");
+    let cells: Vec<&Value> = swept["cells"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{swept}"))
+        .iter()
+        .filter(|cell| cell["projection"] == "typescript-public-api")
+        .collect();
+    assert!(cells.iter().any(|cell| cell["status"] != "failed"), "{cells:?}");
 }
 
 #[test]

@@ -5,7 +5,7 @@
 //! It costs no extraction and holds for every ecosystem. `-p <id>` still sweeps one.
 
 use super::signal::{Signal, Tally};
-use super::{Results, context, failure_reason};
+use super::{context, failure_reason};
 use serde_json::{Value, json};
 
 /// The status of a candidate whose every extraction failed ([`Signal::Blocked`]).
@@ -69,27 +69,6 @@ pub fn of(ids: &[String], cells: &[Value]) -> Vec<(String, String)> {
         .collect()
 }
 
-/// What a verdict that `id` is blocked holds for ([`super::results::Results::still_blocked`]), as a `sha256:`
-/// fingerprint: its working-tree definition (the digest its kept results are kept by), the environment its extractor
-/// runs in ([`crate::runtime::Runner::verdict_environment`]), and the needs explore reports for it among `candidates`,
-/// which installing what it lacks changes. Failures aren't kept as results, since a changed environment may well
-/// succeed; one with all of these unchanged fails the same way. `None` when it can't be prepared.
-pub fn fingerprint(runner: &crate::runtime::Runner, id: &str, candidates: &[Value]) -> Option<String> {
-    use sha2::{Digest, Sha256};
-    let prepared = runner.prepare(id, "working-tree").ok()?;
-    let environment = runner.verdict_environment(&prepared.definition).ok()?;
-    let needs = candidates
-        .iter()
-        .find(|candidate| candidate["id"] == id)
-        .map_or(Value::Null, |candidate| candidate["needs"].clone());
-    let mut hasher = Sha256::new();
-    for part in [super::reuse::digest(&prepared), environment, needs.to_string()] {
-        hasher.update(part.as_bytes());
-        hasher.update(b"\0");
-    }
-    Some(format!("sha256:{:x}", hasher.finalize()))
-}
-
 /// Whose extractions of a candidate adopt skips all failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Swept {
@@ -103,8 +82,7 @@ pub enum Swept {
 /// What adopting says of a candidate it skips because every extraction of it failed: whose extractions they were
 /// (`swept`), the first `error`, and the needs explore reported for it (`reported`: its candidate, or its sweep row),
 /// which may be why. A candidate is skipped only for that: one never swept is adopted, or swept by adopt first; one
-/// with an unmet need is tried, as `-p` tries it, since a need can be reported wrongly. Only a need explore marks
-/// `fails`, which it reports by the extractor's own rule, leaves one out unswept ([`super::needs::leave_out`]).
+/// with an unmet need is tried, as `-p` tries it, since a need can be reported wrongly.
 pub fn not_adopted(id: &str, error: &str, swept: Swept, reported: Option<&Value>) -> String {
     let whose = match swept {
         Swept::Kept => "every extraction of it failed when it was last swept",
@@ -117,38 +95,6 @@ pub fn not_adopted(id: &str, error: &str, swept: Swept, reported: Option<&Value>
     format!(
         "{id} isn't adopted: {whose}, so it can't run here as proposed. The first error: {}.{needs} Once that's fixed, sweep it again with `projections explore --sweep -p {id}`",
         error.trim_end_matches('.')
-    )
-}
-
-/// Of `blocked` (the candidates the latest sweep, whose kept `results` these are, found blocked, with their errors),
-/// those whose verdict still holds ([`Results::still_blocked`]): in the definition, environment and needs they have
-/// now ([`fingerprint`]), on every one of `changes` `sampling` would sweep them on.
-pub fn settled(
-    runner: &crate::runtime::Runner,
-    results: Option<&Results>,
-    blocked: &[(String, String, Swept)],
-    candidates: &[Value],
-    changes: &[super::Change],
-    sampling: &super::sample::Sampling,
-) -> Vec<String> {
-    let Some(results) = results else {
-        return Vec::new();
-    };
-    blocked
-        .iter()
-        .map(|(id, _, _)| id)
-        .filter(|id| {
-            let sample: Vec<&super::Change> = changes.iter().filter(|change| sampling.includes(id, &change.after)).collect();
-            fingerprint(runner, id, candidates).is_some_and(|fingerprint| results.still_blocked(id, &fingerprint, &sample).is_some())
-        })
-        .cloned()
-        .collect()
-}
-
-/// What adopting says of a blocked candidate it took the latest sweep's verdict on rather than sweeping it again.
-pub fn settled_note(id: &str) -> String {
-    format!(
-        "Every extraction of {id} the latest sweep made failed, and its definition and environment haven't changed since, so it wasn't swept again"
     )
 }
 

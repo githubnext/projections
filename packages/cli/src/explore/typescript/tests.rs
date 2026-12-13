@@ -100,7 +100,7 @@ fn a_package_that_declares_its_api_beside_a_tsconfig_is_proposed_with_it() {
     assert_eq!(found[0]["id"], EXTRACTOR);
     let kinds: Vec<&Value> = found[0]["needs"].as_array().unwrap().iter().map(|need| &need["kind"]).collect();
     assert_eq!(kinds, [&json!("configuration"), &json!("install")]);
-    // No manifest declares a public API, so every extraction fails and a sweep leaves it out; adopting it still works.
+    // No manifest declares a public API, so every extraction of the working tree fails; adopting it still works.
     assert_eq!(found[0]["needs"][0]["fails"], true);
     assert!(found[0]["needs"][0].get("blocking").is_none());
 }

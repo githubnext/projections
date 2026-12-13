@@ -6579,7 +6579,7 @@ where they go while the cards the view reveals fade in.
 ### `GraphCanvas`
 
 ```ts
-GraphCanvas(given: GraphCanvasProps): Element
+GraphCanvas(props: GraphCanvasProps): Element
 ```
 
 The staged graph canvas shared by the graph, DAG and architecture renderers:

@@ -74,11 +74,10 @@ interface Laid {
  * callbacks are held by what they return (`useSettledCallbacks`), so a renderer may pass new functions on every render:
  * only a callback that returns something else lays the graph out again.
  */
-export function GraphCanvas(given: GraphCanvasProps) {
+export function GraphCanvas(props: GraphCanvasProps) {
   // A card's kind line says the definition's word for its kind first, then the renderer's (`useKindLabel`).
-  const kindLabel = useKindLabel(given.kindLabel)
-  const props = {...given, kindLabel}
-  const latest = useIdenticalGroups(useMassFolds(useNeighbourGroups(props)))
+  const kindLabel = useKindLabel(props.kindLabel)
+  const latest = useIdenticalGroups(useMassFolds(useNeighbourGroups({...props, kindLabel})))
   return <Canvas props={useSettledCallbacks(latest)} latest={latest} />
 }
 

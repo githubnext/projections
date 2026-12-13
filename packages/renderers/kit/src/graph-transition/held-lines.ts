@@ -1,7 +1,8 @@
 // How the held union's routes run along one another: each route's course read once, by cell.
 import type {Point} from '../edge-arrows.js'
-import {sampleSpline, type Spline} from '../splines.js'
-import {heldLineApart, heldLineRun, heldTraceSpacing} from '../constants.js'
+import type {GraphLayout} from '../layout.js'
+import {interpolateSpline, sampleSpline, type Spline} from '../splines.js'
+import {heldLineApart, heldLineRun, heldTraceSpacing, heldTravelMixes} from '../constants.js'
 
 /** A course's extent: its least and greatest coordinates on each axis. */
 export interface Extent {
@@ -134,4 +135,47 @@ export function routesAlong(
     if ([...others].some(other => !allowed?.get(key)?.has(other))) found.add(key)
   }
   return found
+}
+
+/** Whether two extents come within `margin` of each other. */
+const meet = (a: Extent, b: Extent, margin: number) =>
+  a.left <= b.right + margin && b.left <= a.right + margin && a.top <= b.bottom + margin && b.top <= a.bottom + margin
+
+/** A held route, by its course and how it is drawn (see `linesTravel`). */
+export interface NearLine {
+  route: Spline
+  look: string
+}
+
+/**
+ * How far the routes `from` and `to` both draw, that come within `heldLineApart` of one of `near` drawn differently
+ * (`looks`, each route's look by its key) somewhere between them, travel from one to the other as a morph moves them:
+ * the most any control point moves once the two are split alike (`interpolateSpline`, linear in the mix). Routes in
+ * `unmorphed` are passed over (one redrawn keeps one layout's course, faded out mid-move; one not drawn then doesn't
+ * matter), and a route either draws alone moves with its cards.
+ */
+export function linesTravel(
+  from: GraphLayout,
+  to: GraphLayout,
+  near: readonly NearLine[],
+  looks: ReadonlyMap<string, string>,
+  unmorphed: ReadonlySet<string> = new Set(),
+): number {
+  const extents = near.map(line => ({look: line.look, extent: extentOf(line.route)}))
+  let furthest = 0
+  for (const [key, a] of from.routes) {
+    const b = to.routes.get(key)
+    if (!b || a === b || unmorphed.has(key)) continue
+    const swept = extentOf([...a, ...b]),
+      look = looks.get(key) ?? ''
+    if (!extents.some(other => other.look !== look && meet(swept, other.extent, heldLineApart))) continue
+    // Read inside the morph (at its ends it returns the routes as they are, not split alike): linear in the mix.
+    const [first, second] = heldTravelMixes
+    const [early, late] = [interpolateSpline(a, b, first), interpolateSpline(a, b, second)]
+    for (const [index, point] of early.entries()) {
+      const other = late[index] ?? point
+      furthest = Math.max(furthest, Math.hypot(other.x - point.x, other.y - point.y) / (second - first))
+    }
+  }
+  return furthest
 }

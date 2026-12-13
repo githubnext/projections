@@ -7,6 +7,7 @@ import {followEndpoints} from '../splines.js'
 import {heldUnionAttempts, heldUnionMost} from '../constants.js'
 import {heldCrossings, heldRoutesCross, heldRoutesOverlap, heldSamples, type MoveWindow} from './held-crossings.js'
 import {heldLinesAllowed, heldLinesClash, heldLinesDrawn, heldRoutes} from './held-routes.js'
+import {linesTravel} from './held-lines.js'
 import {moveCollides} from './collisions.js'
 import {directRoute, smoothJoins} from './morph.js'
 import type {Ends} from './timing.js'
@@ -89,7 +90,8 @@ export function heldUnion(
  * passes, and that never runs along a relationship drawn differently (`looks`, each route's look by its key): while it
  * is held, whatever is drawn when (`heldRoutesCross`, `heldRoutesOverlap`), and across each move into and out of it
  * (`moves`, see `heldSamples`). Then the relationships both ends draw alike between cards that stay put keep that
- * route throughout (`heldRoutes`), on the same terms.
+ * route throughout (`heldRoutes`), on the same terms; `redrawn` is the routes the transition redraws over a move
+ * between two layouts rather than morphing them.
  */
 export function holdUnion(
   stages: GraphLayout[],
@@ -99,12 +101,17 @@ export function holdUnion(
   moves: readonly MoveWindow[],
   looks: ReadonlyMap<string, string>,
   frame: (stages: readonly GraphLayout[]) => (progress: number) => GraphFrame,
+  redrawn: (before: GraphLayout, after: GraphLayout) => ReadonlySet<string> = () => new Set(),
 ): void {
   const [first, last] = [stages[0], stages.at(-1)]
   if (!first || !last || stages.length <= 2) return
   const held = keepCards(stages, union, first, last, ends, axis, moves, looks, frame)
-  if (held) keepRoutes(stages, held, first, last, ends, moves, looks, frame)
+  if (held) keepRoutes(stages, held, first, last, ends, moves, looks, frame, redrawn)
 }
+
+/** The routes a transition (`frame`) draws at a progress value, clamped to the timeline. */
+const drawnRoutes = (frame: (progress: number) => GraphFrame) => (progress: number) =>
+  new Set(frame(Math.min(1, Math.max(0, progress))).edges.map(edge => edge.key))
 
 /** `stages` with each stage between the first and last that is `from` replaced by `to`. */
 const replaced = (stages: readonly GraphLayout[], from: GraphLayout, to: GraphLayout) =>
@@ -160,6 +167,7 @@ function keepRoutes(
   moves: readonly MoveWindow[],
   looks: ReadonlyMap<string, string>,
   frame: (stages: readonly GraphLayout[]) => (progress: number) => GraphFrame,
+  redrawn: (before: GraphLayout, after: GraphLayout) => ReadonlySet<string>,
 ): void {
   const skip = new Set<string>()
   for (let attempt = 0; attempt < heldUnionAttempts; attempt++) {
@@ -167,7 +175,19 @@ function keepRoutes(
     if (routed === held) return
     const kept = new Set([...routed.routes].filter(([key, route]) => held.routes.get(key) !== route).map(([key]) => key))
     const trial = replaced(stages, held, routed)
-    const samples = heldSamples(trial, moves, routed)
+    // Read closely enough that no route moving near a held one passes along it between two frames.
+    const near = [...kept].flatMap(key => {
+      const route = routed.routes.get(key)
+      return route ? [{route, look: looks.get(key) ?? ''}] : []
+    })
+    // Only routes drawn at either end of a move are drawn during it: they fade in or out once each, and a redrawn one
+    // keeps one layout's course.
+    const drawnAt = drawnRoutes(frame(trial))
+    const samples = heldSamples(trial, moves, routed, (from, to, move) => {
+      const drawn = new Set([...drawnAt(move.time - move.radius), ...drawnAt(move.time + move.radius)])
+      const unmorphed = new Set([...from.routes.keys()].filter(key => redrawn(from, to).has(key) || !drawn.has(key)))
+      return linesTravel(from, to, near, looks, unmorphed)
+    })
     if (!samples) return
     // What a held route already runs along unheld, at both ends and through the moves, is no new overlap.
     const allowed = heldLinesAllowed(first, last, frame(stages), kept, samples, looks)

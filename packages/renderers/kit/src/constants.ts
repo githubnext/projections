@@ -265,6 +265,16 @@ export const heldSweepStep = 20
 export const heldEaseSlope = 2
 /** The most frames read across one move: a move whose cards travel further (over 1,200 units) isn't held at all. */
 export const heldSweepMost = 120
+/**
+ * The most frames read across one move to follow the routes moving near a held relationship, `heldLineApart` apart
+ * (`heldEaseSlope` allowing): a move whose routes there sweep further (over 360 units) holds no relationship.
+ */
+export const heldLineSweepMost = 240
+/**
+ * Two mixes inside a morph, either side of its middle, at which `linesTravel` reads a route: interpolation is linear in
+ * the mix, so their difference over the mixes between them is each control point's whole move.
+ */
+export const heldTravelMixes = [0.25, 0.75] as const
 
 // graph-transition/crossing.ts
 

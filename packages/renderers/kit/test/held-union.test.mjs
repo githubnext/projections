@@ -4,6 +4,7 @@ import {comparisonModel, createGraphTransition, scheduleSteps} from '../dist/ind
 import {heldUnion} from '../dist/graph-transition/held-union.js'
 import {heldCrossings, heldRoutesCross, heldRoutesOverlap, heldSamples} from '../dist/graph-transition/held-crossings.js'
 import {heldLinesDrawn} from '../dist/graph-transition/held-routes.js'
+import {linesTravel} from '../dist/graph-transition/held-lines.js'
 import {sampleSpline} from '../dist/splines.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
 
@@ -407,4 +408,38 @@ test('a held route that a route drawn differently, from other cards, passes alon
   assert.deepEqual([...heldLinesDrawn(frame, new Set(['held']), samples, looks('added'), allowed).crossing], [])
   // Away from the middle it never meets it.
   assert.deepEqual([...heldLinesDrawn(frame, new Set(['held']), [0, 0.25, 0.75, 1], looks('added')).crossing], [])
+})
+
+test('a move is read closely enough that a route passing along a held one is never between two frames', () => {
+  const line = y => [
+    {x: 0, y},
+    {x: 40, y},
+    {x: 80, y},
+    {x: 120, y},
+  ]
+  // No card moves, so the cards alone ask for only a dozen frames; the passing route crosses 180 units, 15 a frame,
+  // and lies along the held one (7 units from its start) between two of them.
+  const [before, held] = [-90, 90].map(y => ({
+    ...layout({}),
+    routes: new Map([
+      ['kept', line(7)],
+      ['passing', line(y)],
+    ]),
+  }))
+  const moves = [{time: 0.5, radius: 0.5}]
+  const frame = progress => ({
+    nodes: [],
+    edges: [
+      {key: 'kept', fromId: 'a', toId: 'b', opacity: 1, containment: false, points: line(7)},
+      {key: 'passing', fromId: 'c', toId: 'd', opacity: 1, containment: false, points: line(-90 + 180 * progress)},
+    ],
+  })
+  const looks = new Map([
+    ['kept', 'unchanged'],
+    ['passing', 'added'],
+  ])
+  const coarse = heldSamples([before, held], moves, held)
+  assert.deepEqual([...heldLinesDrawn(frame, new Set(['kept']), coarse, looks).crossing], [], 'the cards alone miss it')
+  const close = heldSamples([before, held], moves, held, (from, to) => linesTravel(from, to, [{route: line(7), look: 'unchanged'}], looks))
+  assert.deepEqual([...heldLinesDrawn(frame, new Set(['kept']), close, looks).crossing], ['kept'])
 })

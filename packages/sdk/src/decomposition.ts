@@ -10,7 +10,7 @@ export class Namespace {
   readonly name: string
 
   constructor(name: string, reserved: readonly string[]) {
-    if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/u.test(name)) throw new RangeError(`Invalid namespace ${JSON.stringify(name)}`)
+    if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(name)) throw new RangeError(`Invalid namespace ${JSON.stringify(name)}`)
     if (reserved.includes(name)) throw new RangeError(`Namespace ${JSON.stringify(name)} is reserved by the built-in`)
     this.name = name
   }
@@ -152,7 +152,7 @@ function compareId(left: {id: string}, right: {id: string}): number {
 /** A starting point and the typed steps a reach pass follows. */
 export interface Entry<Step> extends Node {
   readonly steps: readonly Step[]
-  run(step: Step): void
+  readonly run: (step: Step) => void
 }
 
 /** The state shared by passes in one run. */
@@ -168,7 +168,7 @@ export class Flow<Analysis, Step = never> {
     this.graph = new Graph(reserved)
   }
 
-  addEntry<T extends object>(namespace: string, key: string, label: string, data: T, steps: readonly Step[]): Entry<Step> {
+  addEntry(namespace: string, key: string, label: string, data: object, steps: readonly Step[]): Entry<Step> {
     const id = new Namespace(namespace, this.graph.reserved).id(key)
     return this.entry({id, kind: namespace, label, data}, steps)
   }
@@ -217,7 +217,7 @@ export class Flow<Analysis, Step = never> {
 /** A named operation over the shared flow, run in composition order. */
 export interface Pass<Analysis, Step = never> {
   readonly name: string
-  run(flow: Flow<Analysis, Step>): void | Promise<void>
+  readonly run: (flow: Flow<Analysis, Step>) => void | Promise<void>
 }
 
 /** Immutable, ordered named passes. */

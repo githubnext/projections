@@ -85,31 +85,33 @@ test('graph and entries enforce namespaces, object data and stable identity', ()
 
 test('graph preserves getter-backed fields and rejects ambiguous identities', () => {
   class Widget {
+    private readonly fields = {id: 'widget:a', kind: 'widget', label: 'A'}
     get id() {
-      return 'widget:a'
+      return this.fields.id
     }
     get kind() {
-      return 'widget'
+      return this.fields.kind
     }
     get label() {
-      return 'A'
+      return this.fields.label
     }
   }
   class Link {
+    private readonly fields = {id: 'link:one', kind: 'uses', from: 'widget:a', to: 'widget:b', label: 'parameter'}
     get id() {
-      return 'link:one'
+      return this.fields.id
     }
     get kind() {
-      return 'uses'
+      return this.fields.kind
     }
     get from() {
-      return 'widget:a'
+      return this.fields.from
     }
     get to() {
-      return 'widget:b'
+      return this.fields.to
     }
     get label() {
-      return 'parameter'
+      return this.fields.label
     }
   }
   const graph = new Graph([])
@@ -132,7 +134,7 @@ test('graph preserves getter-backed fields and rejects ambiguous identities', ()
 
 test('canonical JSON rejects unpaired surrogates in values and keys', () => {
   assert.throws(() => canonicalJson('\ud800'), /unpaired surrogates/u)
-  assert.throws(() => canonicalJson({['\udc00']: true}), /unpaired surrogates/u)
+  assert.throws(() => canonicalJson({'\udc00': true}), /unpaired surrogates/u)
   assert.equal(canonicalJson('😀'), '"😀"')
 })
 
@@ -203,7 +205,9 @@ test('conformance checks preservation, endpoints, structure and determinism', as
 })
 
 test('a library and an additive convention compose through the public primitives', async () => {
-  type Facts = {readonly widgets: readonly string[]}
+  interface Facts {
+    readonly widgets: readonly string[]
+  }
   const defaults = new Passes<Facts, string>([
     {name: 'routes', run: flow => void flow.entry({id: 'route:home', kind: 'route', label: 'Home'}, [])},
     {

@@ -388,7 +388,9 @@ struct Capture {
     grow: bool,
     /// Widens a hugging card's page to the width its content asks for (see `width::fit`).
     fit_width: bool,
-    /// Whether a card the tallest snapshot cuts off may suggest `--focus changes` (see `hugging::unfocused`).
+    /// Whether the request asks for no `--focus` or `--fit` (see `hugging::unfocused`): a card the tallest snapshot cuts
+    /// off may then suggest `--focus changes`, and one cut at its top or bottom is captured taller (`height`) unless the
+    /// image is `framed` on an item.
     focusable: bool,
     /// The item the request opens the image on (`--entity`), when it names one.
     entity: Option<String>,

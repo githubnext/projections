@@ -133,10 +133,11 @@ pub(super) fn focusable(mode: &str) -> bool {
     !matches!(mode, "diff" | "extraction" | "")
 }
 
-/// Whether a snapshot asked for no focus, neither `--focus`, `--entity` nor `--fit` (which opens a comparison on its
-/// changes): only then may its notice suggest one.
+/// Whether a snapshot asked for no focus, neither `--focus` nor `--fit` (which opens a comparison on its changes): only
+/// then may its notice suggest one. `--entity` is left to the renderer: an item it opens on frames the image
+/// (`Capture::framed`), and one it doesn't leaves the image as unfocused as without it.
 pub(super) fn unfocused(focus: &super::Focus) -> bool {
-    focus.on.is_none() && focus.entity.is_none() && !focus.fit
+    focus.on.is_none() && !focus.fit
 }
 
 /// What a hugging card that cuts its content off says (`Cropped::notice`), suggesting `--focus changes` only where

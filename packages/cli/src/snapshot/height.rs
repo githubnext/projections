@@ -130,8 +130,9 @@ struct Lengthened {
 /// the tallest page, a warning. Content that the tallest stage draws no taller than the card did isn't cut off by its
 /// height: the card is captured again as it was. A card that opens on a focus the request asks for is left as it is.
 fn lengthen(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<Lengthened> {
-    // A focus the request asks for (`--focus`, `--entity`, `--fit`) frames part of the content on purpose.
-    if !options.hug || !options.focusable {
+    // A focus the request asks for (`--focus`, `--fit`, or `--entity` the renderer opened on) frames part of the content
+    // on purpose.
+    if !options.hug || !options.focusable || options.framed {
         return Ok(Lengthened::default());
     }
     let deadline = Instant::now() + options.timeout;

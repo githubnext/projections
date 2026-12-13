@@ -585,6 +585,12 @@ fn a_tall_card_grows_to_its_content_unless_the_height_is_given() {
     };
     let (grown, notes) = draw(30, &[]);
     assert!(grown > 800 && !notes.contains("note:"), "{grown} px: {notes}");
+    // An `--entity` the renderer draws nothing of leaves the card as it is without one: grown to its content.
+    let (unfound, notes) = draw(30, &["--entity", "does-not-exist"]);
+    assert!(
+        unfound == grown && notes.contains("--entity does-not-exist names nothing"),
+        "{unfound} px: {notes}"
+    );
     // Side by side grows to what both panes need in their arrangement, with nothing cut off.
     let (paired, notes) = draw(12, &["--mode", "side-by-side"]);
     assert!(paired > 800 && !notes.contains("note:"), "{paired} px: {notes}");

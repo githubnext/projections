@@ -1,6 +1,6 @@
 // Decomposable built-ins (docs/design/decomposable-built-ins.md): every built-in extractor and renderer is a thin,
 // documented composition of public, typed utilities, so a team can use it as is or compose the same utilities with a
-// little code of its own. .built-ins.yaml declares each decomposed built-in's parts, and this checks, per built-in:
+// little code of its own. .built-ins/ declares each decomposed built-in's parts, and this checks, per built-in:
 //   (a) its library is public: a Go package of a module `go get` resolves from this repository (never `internal` or
 //       `main`) with exported names, a Rust library crate, or an export of @githubnext/projections-sdk;
 //   (b) its entry (the built-in's own code) uses only that public API: no first-party import, crate or module beyond
@@ -22,6 +22,51 @@ import {scriptImports} from './check-built-ins/sources.mjs'
 
 export * from './check-built-ins/decomposition.mjs'
 export * from './check-built-ins/sources.mjs'
+
+/**
+ * Collect the per-built-in declarations. The filename owns exactly one identity, so separate decompositions edit
+ * separate files. Reject malformed or misplaced declarations before using them to establish the ratchet.
+ */
+export function registryFromFiles(files) {
+  const registry = {decomposed: {}, pending: []}
+  const problems = []
+  for (const [path, text] of files) {
+    const match = /^\.built-ins\/(extractors|renderers)\/([a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$/u.exec(path)
+    if (!match) {
+      problems.push(`${path}: expected .built-ins/<extractors|renderers>/<id>.yaml`)
+      continue
+    }
+    const name = `${match[1]}/${match[2]}`
+    let file
+    try {
+      file = parse(text)
+    } catch (error) {
+      problems.push(`${path}: invalid YAML: ${error.message}`)
+      continue
+    }
+    if (
+      !file ||
+      typeof file !== 'object' ||
+      Array.isArray(file) ||
+      !file.decomposed ||
+      typeof file.decomposed !== 'object' ||
+      Array.isArray(file.decomposed) ||
+      !Array.isArray(file.pending) ||
+      Object.keys(file).some(key => key !== 'decomposed' && key !== 'pending')
+    ) {
+      problems.push(`${path}: expected decomposed and pending`)
+      continue
+    }
+    const declared = Object.keys(file.decomposed)
+    if (declared.length + file.pending.length !== 1 || (declared[0] ?? file.pending[0]) !== name) {
+      problems.push(`${path}: declare exactly ${name}, either decomposed or pending`)
+      continue
+    }
+    if (declared.length) registry.decomposed[name] = file.decomposed[name]
+    else registry.pending.push(name)
+  }
+  return {registry, problems}
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The built-ins.
@@ -162,13 +207,33 @@ if (import.meta.main) {
         .map(entry => (entry === '.' ? npmSdk : `${npmSdk}/${entry.slice(2)}`)),
     ]),
   }
-  const registry = parse(repo.read(registryFile) ?? '') ?? {}
+  const paths = ['extractors', 'renderers'].flatMap(kind =>
+    (repo.list(`${registryFile}/${kind}`) ?? []).map(name => `${registryFile}/${kind}/${name}`),
+  )
+  const loaded = registryFromFiles(paths.map(path => [path, repo.read(path)]))
+  const registry = loaded.registry
   const revision = baseRevision(git, process.argv, process.env)
   let basePending
   let existedInBase
   if (revision) {
-    const listed = git('show', `${revision}:${registryFile}`)
-    if (listed.ok) basePending = parse(listed.output)?.pending ?? []
+    const legacy = git('show', `${revision}:.built-ins.yaml`)
+    const listed = git('ls-tree', '-r', '--name-only', revision, '--', registryFile)
+    if (!listed.ok) {
+      throw new Error(`Cannot read ${registryFile} at ${revision}; the pending ratchet cannot be checked`)
+    }
+    if (listed.output) {
+      const base = registryFromFiles(
+        listed.output.split('\n').map(path => {
+          const file = git('show', `${revision}:${path}`)
+          if (!file.ok) throw new Error(`Cannot read ${path} at ${revision}`)
+          return [path, file.output]
+        }),
+      )
+      if (base.problems.length) {
+        throw new Error(`Invalid base registry at ${revision}: ${base.problems.join('; ')}`)
+      }
+      basePending = base.registry.pending
+    } else if (legacy.ok) basePending = parse(legacy.output)?.pending ?? []
     else {
       // Before the list existed, the base revision's built-ins as its catalog and Inspector named them.
       const shown = path => {
@@ -185,7 +250,7 @@ if (import.meta.main) {
     console.log(`No base revision to compare ${registryFile} with: fetch the base branch, or pass --base <revision>`)
     process.exitCode = 1
   } else console.log(`No base revision to compare ${registryFile} with, so additions to pending go unchecked`)
-  const problems = check({builtIns, registry, repo, context, basePending, existedInBase})
+  const problems = [...loaded.problems, ...check({builtIns, registry, repo, context, basePending, existedInBase})]
   for (const problem of problems) console.log(problem)
   if (problems.length) process.exitCode = 1
   else {

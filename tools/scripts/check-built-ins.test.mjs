@@ -9,6 +9,7 @@ import {
   goImports,
   goRefers,
   rendererBuiltIns,
+  registryFromFiles,
   rustModules,
   rustCode,
   rustPathDependencies,
@@ -77,12 +78,33 @@ test('a decomposed Go built-in passes every check', () => {
 
 test('every built-in is decomposed or pending, never both, and pending names only built-ins', () => {
   assert.deepEqual(run(goFiles, {decomposed: {}, pending: ['renderers/graph', 'renderers/gone']}), [
-    '.built-ins.yaml: extractors/flows is a built-in without a decomposition; declare its library, entry, composition and conformance test under decomposed (docs/design/decomposable-built-ins.md)',
-    '.built-ins.yaml: renderers/gone is not a built-in; remove it from pending',
+    '.built-ins: extractors/flows is a built-in without a decomposition; declare its library, entry, composition and conformance test under decomposed (docs/design/decomposable-built-ins.md)',
+    '.built-ins: renderers/gone is not a built-in; remove it from pending',
   ])
   assert.deepEqual(run(goFiles, {decomposed: {'extractors/flows': goDeclaration}, pending: ['extractors/flows', 'renderers/graph']}), [
-    '.built-ins.yaml: extractors/flows is decomposed: remove it from pending',
+    '.built-ins: extractors/flows is decomposed: remove it from pending',
   ])
+})
+
+test('split registry files own exactly one matching identity', () => {
+  const files = [
+    ['.built-ins/extractors/flows.yaml', 'decomposed: {}\npending: [extractors/flows]\n'],
+    ['.built-ins/renderers/graph.yaml', 'decomposed:\n  renderers/graph:\n    library: x\npending: []\n'],
+  ]
+  const loaded = registryFromFiles(files)
+  assert.deepEqual(loaded.problems, [])
+  assert.deepEqual(loaded.registry.pending, ['extractors/flows'])
+  assert.deepEqual(Object.keys(loaded.registry.decomposed), ['renderers/graph'])
+  assert.match(
+    registryFromFiles([['.built-ins/extractors/flows.yaml', 'decomposed: {}\npending: [renderers/graph]']]).problems[0],
+    /exactly extractors\/flows/u,
+  )
+  assert.match(
+    registryFromFiles([['.built-ins/extractors/flows.yaml', 'decomposed: {}\npending: [extractors/flows, renderers/graph]']]).problems[0],
+    /exactly extractors\/flows/u,
+  )
+  assert.match(registryFromFiles([['.built-ins/extractors/flows.yaml', 'pending: [']]).problems[0], /invalid YAML/u)
+  assert.match(registryFromFiles([['.built-ins/extractors/flows.txt', '']]).problems[0], /expected .built-ins/u)
 })
 
 test('pending only shrinks: an entry missing from the base list, or a built-in new since the base, is an addition', () => {

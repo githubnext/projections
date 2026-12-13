@@ -87,7 +87,7 @@ that runs the same commands from anywhere, using the checkout you are in.
   composition of public, typed utilities (its library), so a team adds its house
   conventions with a small pass of its own, never by forking, patching or
   swapping a helper. A declarative input is only sugar over a pass. Declare a
-  new built-in in `.built-ins.yaml`, never under `pending`, which only shrinks;
+  new built-in in `.built-ins/`, never under `pending`, which only shrinks;
   `npm run check:built-ins` enforces it (see
   [decomposable built-ins](docs/design/decomposable-built-ins.md)).
 - Local hosts (the VS Code extension, the Copilot canvas) get every fact about

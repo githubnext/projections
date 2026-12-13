@@ -1,7 +1,7 @@
 // The decomposable built-ins check's names and limits, and its first check: a built-in's library is public API.
 import {goDeclarations, goModule, goPackage} from './sources.mjs'
 
-export const registryFile = '.built-ins.yaml'
+export const registryFile = '.built-ins'
 export const design = 'docs/design/decomposable-built-ins.md'
 
 /** The module path a Go module in `directory` (repository-relative) must have for `go get` to resolve it. */

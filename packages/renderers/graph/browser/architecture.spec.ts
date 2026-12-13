@@ -94,7 +94,10 @@ test("one arrow labelled for two relationships keeps each one's identity, and of
   // The label is decoration: the pointer reaches the arrow under it.
   await expect(renderer.frame.locator('.pk-edge-labels')).toHaveCSS('pointer-events', 'none')
   // Inspecting the arrow offers each relationship, and choosing one selects it.
-  await arrow.locator('.edge-hit').click({force: true})
+  // A click on the pill's words, away from the line under its middle, reaches the arrow.
+  const pill = await label.boundingBox()
+  if (!pill) throw new Error('The pill has no box')
+  await page.mouse.click(pill.x + pill.width * 0.9, pill.y + pill.height / 2)
   const picker = renderer.frame.getByRole('list', {name: 'Relationships drawn as one arrow'})
   await expect(picker.getByRole('button')).toHaveCount(2)
   await picker.getByRole('button').nth(1).click()

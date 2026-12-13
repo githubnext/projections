@@ -47,6 +47,8 @@ export interface LabelContext {
   borders: BorderWidths
   /** Labels left out throughout the transition (`endpointHidden`). */
   hidden?: ReadonlySet<string> | undefined
+  /** The drawing's bounds, which a pill lies wholly inside (`EdgeLabelObstacles.frame`). */
+  frame?: LabelBox | undefined
 }
 
 /**
@@ -111,8 +113,11 @@ function mergedLinks(label: EdgeLabel, byKey: ReadonlyMap<string, DrawnLink>, co
     crosses,
     members: members.map(member => ({id: member.edge.id, name: member.name})),
   }
-  // Each other relationship keeps its own element on the route, so its selection, hover and annotations find it.
-  const others = members.filter(member => member !== link).map(member => ({...member, arrow, mergedInto: label.key}))
+  // Each other relationship keeps its own element on the route, so its selection, hover and annotations find it, drawn
+  // in the arrow's paint, so what they share (the origin dot) is drawn as the arrow is.
+  const others = members
+    .filter(member => member !== link)
+    .map(member => ({...member, arrow, paint: carrier.paint, emphasis: carrier.emphasis, mergedInto: label.key}))
   return [...others, carrier]
 }
 
@@ -162,6 +167,7 @@ export function labelLinks(links: readonly DrawnLink[], context: LabelContext): 
     outlines: shown.filter(node => node.group).map(centredBox),
     measure: canvasTextMeasure(),
     ...(context.hidden ? {hidden: context.hidden} : {}),
+    ...(context.frame ? {frame: context.frame} : {}),
   }
   // Placed against the routes drawn; each round leaves out the labels that found no room, whose relationships then keep
   // their own routes, until every label left has room. Each round leaves one out at least, so it ends.

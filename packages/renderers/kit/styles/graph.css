@@ -339,6 +339,9 @@
   fill: none;
   cursor: pointer;
 }
+.edge-hit-pill {
+  cursor: pointer;
+}
 .edge-hit:focus-visible {
   outline: none;
 }

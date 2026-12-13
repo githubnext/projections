@@ -12,6 +12,7 @@ import {changeMark} from '../../diff/model.js'
 import {drawnEdge, edgeEnd, raisedEdges} from '../../graph-canvas/edges.js'
 import type {Point} from '../../edge-arrows.js'
 import {crossedCards, routeMark, surfaceMark, type RouteObstacle} from '../../surfaces.js'
+import type {LabelBox} from '../../graph-canvas/edge-label-placement.js'
 import {edgeDescription, type Drawing} from './drawing.js'
 import {isDrawn} from '../../policy/emphasis.js'
 import {presenceStatus} from '../../policy/presence.js'
@@ -135,6 +136,7 @@ export function GraphLink({
   hot = false,
   onPointer,
   onFocusChange,
+  pill,
 }: {
   link: DrawnLink
   drawing: Drawing
@@ -146,6 +148,8 @@ export function GraphLink({
   onPointer?: (over: boolean) => void
   /** Reports keyboard focus entering (`true`) or leaving it. */
   onFocusChange?: (focused: boolean) => void
+  /** The box of the edge label it carries (`EdgeLabelLayer`), which takes the pointer for it: the pill takes none. */
+  pill?: LabelBox | undefined
 }) {
   const {edge, arrow, name, change} = link
   const {props, diff} = drawing
@@ -203,6 +207,21 @@ export function GraphLink({
             }
           : {role: 'img'})}
       />
+      {pill && control && (
+        // Invisible (so it paints nothing), it takes a click or hover anywhere on the pill, not only on the line under it.
+        <rect
+          className="edge-hit-pill"
+          x={pill.x}
+          y={pill.y}
+          width={pill.width}
+          height={pill.height}
+          opacity={0}
+          aria-hidden="true"
+          onClick={() => inspect(edge)}
+          onPointerEnter={() => onPointer?.(true)}
+          onPointerLeave={() => onPointer?.(false)}
+        />
+      )}
       <EdgeLine link={link} />
       {/*
         A relationship's annotation badge sits at its target end, where its arrowhead starts, clear of the source card's

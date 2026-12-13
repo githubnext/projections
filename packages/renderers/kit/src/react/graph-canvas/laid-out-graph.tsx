@@ -120,7 +120,8 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   // Edge labels (`kindsAmbiguous`): each pair two kinds of relationship join is drawn as one route, with one label.
   const labelled = useMemo(() => ambiguousPairs(props.model), [props.model])
   // Labels take change hues only in the diff: animated, their arrows' emphasis says what changed, and is gone at the ends.
-  const labelContext = {comparing: diff, model: props.model, borders}
+  const frameBox = {x: bounds.minX, y: bounds.minY, width: bounds.width, height: bounds.height}
+  const labelContext = {comparing: diff, model: props.model, borders, frame: frameBox}
   // While animated, a label with no room at either end is left out throughout (the diff is one layout).
   const hidden = labelled && !diff ? transitionHidden(transition, {...labelContext, drawing: draw, labelsIn}) : undefined
   const labels = labelLinks(drawnLinks(edges, nodeById, draw, labelsIn, borders, blockOf), {
@@ -140,6 +141,8 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
     else onSelect(edge.id)
   }
   const picked = picking === null ? undefined : membersOf.get(picking)
+  // Each placed pill's box, by the arrow that carries it, which takes the pointer over the pill too.
+  const pills = new Map(labels.placed.map(({label, box}) => [label.key, box] as const))
   const hot = new Set([pointed, focused].filter(key => key !== null))
   // Sets a key while it is entered and clears it when the same one is left.
   const track = (set: typeof setPointed, key: string) => (entered: boolean) =>
@@ -200,6 +203,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
                     drawing={draw}
                     sharedOpen={link.members ? picking === link.edge.key : sharedOpen}
                     inspect={inspectEdge}
+                    pill={pills.get(link.edge.key)}
                     hot={hot.has(link.edge.key)}
                     {...(synthetic ? {onPointer: track(setPointed, link.edge.key), onFocusChange: track(setFocused, link.edge.key)} : {})}
                   />

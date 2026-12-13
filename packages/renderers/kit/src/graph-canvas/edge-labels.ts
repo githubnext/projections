@@ -15,9 +15,9 @@ export function kindsAmbiguous(kindsBetween: number): boolean {
 }
 
 /**
- * A relationship kind's label as the vocabularies a comparison's extractions declare name it (`relationshipKinds` of
- * `vocabularies` in `@githubnext/projections-schemas`), in plain words (`waits for`); `undefined` when none does. Never
- * words made from the kind's identifier.
+ * A relationship kind's label as the vocabularies a comparison's extractions declare name it (the `relationshipKinds`
+ * of each declared vocabulary), in plain words (`waits for`); `undefined` when none does. Never words made from the
+ * kind's identifier.
  */
 export function declaredKindLabels(model: {
   before?: {vocabularies?: readonly string[] | undefined} | undefined

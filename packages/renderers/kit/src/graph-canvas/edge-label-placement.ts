@@ -94,6 +94,8 @@ export interface EdgeLabelObstacles {
   lines: ReadonlyMap<string, Spline>
   /** Boundaries' outlines: a label lies wholly inside or wholly outside each, never across its outline. */
   outlines?: readonly LabelBox[]
+  /** The drawing's bounds: a pill lies wholly inside them, so the view never cuts it off; with no room there, none. */
+  frame?: LabelBox
   /** Measures the pill's text (`canvasTextMeasure`); the kit's estimate by default. */
   measure?: TextMeasure
   /**
@@ -122,7 +124,9 @@ export function placeEdgeLabels(
   const placed: PlacedEdgeLabel[] = []
   const hidden: EdgeLabel[] = []
   const order = requests.toSorted((a, b) => a.label.key.localeCompare(b.label.key))
+  const {frame} = obstacles
   const fits = (box: LabelBox, own: ReadonlySet<string>) =>
+    (!frame || within(box, frame)) &&
     !obstacles.cards.some(card => near(box, card, gap)) &&
     !placed.some(other => near(box, other.box, gap)) &&
     outlines.every(outline => within(box, outline) || !near(box, outline, 0)) &&

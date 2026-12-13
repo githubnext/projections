@@ -104,6 +104,9 @@ test('a label with no room is left out, never shrunk, and one left out at either
   )
   assert.equal(placeEdgeLabels(request, {cards: [], lines: short}).placed.length, 1)
   assert.deepEqual(placeEdgeLabels(request, {cards: [], lines: short, hidden: new Set(['a'])}).placed, [])
+  // A pill the drawing's bounds can't hold is left out, never cut off by the view.
+  assert.deepEqual(placeEdgeLabels(request, {cards: [], lines: short, frame: card(-10, -5, 20, 50)}).placed, [])
+  assert.equal(placeEdgeLabels(request, {cards: [], lines: short, frame: card(-200, -50, 400, 140)}).placed.length, 1)
 })
 
 test('a label on an S-bend sits on its curve, and never covers another line or crosses a boundary outline', () => {
@@ -181,9 +184,10 @@ test('two relationships drawn as one arrow keep their own routes when its label 
     ['r', 'w'],
   )
   assert.equal(merged.links.find(drawn => drawn.edge.key === 'w').mergedInto, 'r', "the wait's own element lies on the arrow")
-  // Highlighted in the wait's step though it carries the reference.
+  // Highlighted in the wait's step though it carries the reference, and the wait drawn in the arrow's paint.
   assert.equal(carrier.emphasis, 0.5)
   assert.deepEqual(carrier.paint, {stroke: 'wait'})
+  assert.deepEqual(merged.links.find(drawn => drawn.edge.key === 'w').paint, carrier.paint)
   // Left out (no room, or out throughout a transition), the label leaves each relationship its own route and element.
   const apart = labelLinks(links, {...canvas, hidden: new Set(['r'])})
   assert.deepEqual(apart.placed, [])

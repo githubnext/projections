@@ -33,16 +33,41 @@ internal static partial class PublicApi
             or IMethodSymbol { MethodKind: MethodKind.Ordinary or MethodKind.Constructor or MethodKind.UserDefinedOperator or MethodKind.Conversion or MethodKind.Destructor };
 
     /// <summary>
-    /// The members the compiler generated for a record, by the ID each would have and its signature, in ID order:
-    /// what compatibility compares, so a generated member that goes (a positional record's <c>Deconstruct</c>) still
-    /// breaks its callers, and one the record now writes by hand, or no longer does, is the same API.
+    /// The members the compiler generated for a record, in ID order, each as a declaration would be: its ID, kind,
+    /// a label of its name and parameter types (<c>Deconstruct(out int, out string)</c>, without nullable
+    /// annotations, which only produce warnings) and its contract. Compatibility judges them as it does declarations,
+    /// so a generated member that goes (a positional record's <c>Deconstruct</c>) still breaks its callers, and one
+    /// the record now writes by hand, or no longer does, is compared with what it replaced.
     /// </summary>
     private static object[] Generated(INamedTypeSymbol type) =>
         type.GetMembers().Where(member => Listed(member) && RecordGenerated(member))
-            .Select(member => (Id: SymbolId(member), Signature: Signature(member)))
+            .Select(member => (Id: SymbolId(member), Member: member))
             .OrderBy(member => member.Id, StringComparer.Ordinal)
-            .Select(member => (object)new Dictionary<string, object?> { ["id"] = member.Id, ["signature"] = member.Signature })
+            .Select(member => (object)new Dictionary<string, object?>
+            {
+                ["id"] = member.Id,
+                ["kind"] = member.Member.Kind.ToString().ToLowerInvariant(),
+                ["label"] = GeneratedLabel(member.Member),
+                ["data"] = new Dictionary<string, object?> { ["contract"] = Contract(member.Member) },
+            })
             .ToArray();
+
+    /// <summary>A generated member's name, and a method's parameter types as compatibility compares them.</summary>
+    private static string GeneratedLabel(ISymbol member) => member switch
+    {
+        IMethodSymbol { MethodKind: MethodKind.Constructor } constructor =>
+            $"{constructor.ContainingType.Name}({string.Join(", ", constructor.Parameters.Select(GeneratedParameter))})",
+        IMethodSymbol method => $"{method.Name}({string.Join(", ", method.Parameters.Select(GeneratedParameter))})",
+        _ => member.Name,
+    };
+
+    private static string GeneratedParameter(IParameterSymbol parameter) => parameter.RefKind switch
+    {
+        RefKind.Out => $"out {ContractType(parameter.Type)}",
+        RefKind.Ref => $"ref {ContractType(parameter.Type)}",
+        RefKind.In => $"in {ContractType(parameter.Type)}",
+        _ => ContractType(parameter.Type),
+    };
 
     private static string SymbolId(ISymbol symbol) =>
         $"api:{symbol.ContainingAssembly.Identity.Name}:{symbol.GetDocumentationCommentId() ?? throw new InvalidOperationException($"Symbol has no semantic ID: {Code(symbol.ToString()!)}")}";

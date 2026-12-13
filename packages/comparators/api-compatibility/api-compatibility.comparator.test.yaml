@@ -227,16 +227,24 @@ cases:
     expect:
       metadata:
         compatibility:
-          counts: {breaking: 5, additive: 2, compatible: 5, unknown: 0}
+          counts: {breaking: 8, additive: 2, compatible: 7, unknown: 0}
       changes:
         - id: T:Point
           summary: >-
-            Breaking (binary, source): Its compiler-generated `public void Point.Deconstruct(out int X, out int Y)` was
+            Breaking (binary, source): Its compiler-generated `Deconstruct(out System.Int32, out System.Int32)` was
             removed.
         - id: M:Pair.ToString
-          summary: 'Compatible: `Pair` now writes `ToString` by hand instead of the compiler generating it.'
+          summary: 'Compatible: `Pair` now writes it by hand instead of the compiler generating it.'
         - id: M:Pair.Deconstruct(System.String@,System.String@)
           summary: 'Compatible: The compiler now generates it instead of the record writing it by hand.'
+        - id: M:Triple.Deconstruct(System.Int32@)
+          summary: 'Breaking (source): Parameter `A` was renamed to `a`, breaking named arguments.'
+        - id: M:Quad.Deconstruct(System.Int32@)
+          summary: 'Breaking (source): Parameter `a` was renamed to `A`, breaking named arguments.'
+        - id: T:Named
+          summary: >-
+            Breaking (source): Parameter `X` was renamed to `Y`, breaking named arguments (compiler-generated
+            `Deconstruct(out System.Int32)`).
         - id: 'T:Box`1'
           summary: 'Compatible: Type parameter `T` lost the constraint `class`; code that compiled against it still does.'
         - id: T:Helpers

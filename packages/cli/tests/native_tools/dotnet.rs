@@ -454,6 +454,21 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
     );
     assert!(route.is_disjoint(&members("CaseInsensitiveRoute")), "{route:?}");
     assert!(generated("OpaqueKey").is_empty());
+    // Each generated member is described as compatibility compares it: by its contract, and a label without nullable
+    // annotations, so a nullable-only change to a positional parameter changes neither.
+    let identifier = items(&api, "entities")
+        .iter()
+        .find(|node| node["id"].as_str().is_some_and(|id| id.ends_with(":T:Fixture.Identifier")))
+        .unwrap();
+    let deconstruct = identifier["data"]["contract"]["native"]["generated"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|member| member["label"].as_str().is_some_and(|label| label.starts_with("Deconstruct")))
+        .unwrap();
+    assert_eq!(deconstruct["label"], "Deconstruct(out System.Int32)");
+    assert_eq!(deconstruct["kind"], "method");
+    assert_eq!(deconstruct["data"]["contract"]["signatures"][0]["parameters"][0]["passing"], "out");
     assert_eq!(items(&api, "entities").iter().filter(|node| node["label"] == "Create").count(), 2);
     // The repository's own globalPackagesFolder wins over the user's folder: with an
     // empty user home and no NUGET_PACKAGES, the offline restore succeeds only from

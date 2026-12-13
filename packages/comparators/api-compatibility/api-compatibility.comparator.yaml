@@ -325,8 +325,6 @@ functions:
               'text': '{member} was added to interface {owner} without a default implementation'},
             'inherit': {'level': 'breaking', 'rule': 'CP0005', 'kinds': ['binary', 'source'],
               'text': 'Abstract member {member} was added to {owner}, which can be inherited'},
-            'hand-written': {'level': 'compatible', 'rule': 'generated',
-              'text': '{owner} now writes {member} by hand instead of the compiler generating it'},
           },
           'typescript': {
             'implement': {'level': 'breaking', 'rule': 'member-added',
@@ -598,9 +596,15 @@ functions:
     variables:
       - name: parent
         expression: parentOf(after)
+      - name: existing
+        expression: 'variables.parent != null ? counterpart(variables.parent) : null'
     body: |-
-      [variables.parent == null || ecosystem == null ? sharedAdded(after)
-        : addedTo(ecosystem, after, variables.parent, counterpart(variables.parent))]
+      cond({
+        ecosystem == 'dotnet' && dotnetGeneratedEntry(variables.existing, after.item.id) != null:
+          dotnetReplaced(dotnetGeneratedEntry(variables.existing, after.item.id), after,
+            template('{owner} now writes it by hand instead of the compiler generating it', {'owner': labelCode(variables.parent)})),
+      }, [variables.parent == null || ecosystem == null ? sharedAdded(after)
+        : addedTo(ecosystem, after, variables.parent, variables.existing)])
   addedTo:
     description: >-
       A declaration added to a container: the policy row for the situation the ecosystem names
@@ -749,8 +753,8 @@ functions:
     body: |-
       cond({
         ecosystem == 'rust': rustRemoved(before),
-        ecosystem == 'dotnet' && dotnetNowGenerated(before): [compatible('generated',
-          'The compiler now generates it instead of the record writing it by hand')],
+        ecosystem == 'dotnet' && dotnetNowGenerated(before) != null:
+          dotnetReplaced(before, dotnetNowGenerated(before), 'The compiler now generates it instead of the record writing it by hand'),
       }, [breaks(ecosystem, sharedRemoved(before))])
   changed:
     params: [{name: ecosystem, values: [dotnet, typescript, rust, go]}, 'before', 'after']
@@ -801,16 +805,24 @@ functions:
     body: |-
       cond({
         !isType(parent): 'added',
-        after.item.id in dotnetGeneratedIds(existing): 'hand-written',
         kind(existing) == 'interface' && is(after, 'abstract') && !isType(after): 'implement',
         kind(existing) != 'interface' && is(after, 'abstract') && !is(existing, 'sealed'): 'inherit',
       }, 'added')
   dotnetChanged:
     params: ['before', 'after']
     body: |-
+      isType(before) ? dotnetDeclarationChanged(before, after, dotnetTypeRules(before, after)) : dotnetMemberChanged(before, after)
+  dotnetMemberChanged:
+    description: "A member's findings; a record's generated members are judged by these too."
+    params: ['before', 'after']
+    body: 'dotnetDeclarationChanged(before, after, dotnetMemberRules(before, after))'
+  dotnetDeclarationChanged:
+    description: "The findings every declaration shares around its own kind's (`own`)."
+    params: ['before', 'after', 'own']
+    body: |-
       visibilityChanged('dotnet', 'Visibility', fact(before, 'visibility'), fact(after, 'visibility'))
       + toggles('dotnet', before, after, ['static'])
-      + (isType(before) ? dotnetTypeRules(before, after) : dotnetMemberRules(before, after))
+      + own
       + dotnetAttributes('Attribute', listed(before, 'attributes'), listed(after, 'attributes'))
       + dotnetAttributes('Return attribute', signatureList(before, 'returnAttributes'), signatureList(after, 'returnAttributes'))
       + dotnetParameterAttributes(orElse(parameters(before), []), orElse(parameters(after), []))
@@ -858,48 +870,78 @@ functions:
       + dotnetGeneratedChanges(before, after)
   dotnetGenerated:
     description: >-
-      The members the compiler generated for a record (`native.generated`), each by the `id` it would have as a
-      declaration and its `signature`; none for another type.
+      The members the compiler generated for a record (`native.generated`), each as a declaration would be (its
+      `id`, `kind`, `label` and contract); none for another type.
     params: ['d']
     body: "orElse(nativeFact(d, 'generated'), [])"
   dotnetGeneratedIds:
     params: ['d']
     body: 'dotnetGenerated(d).map(g, g.id)'
+  dotnetGeneratedEntry:
+    description: "The member with `id` the compiler generated for the record `d`, as a declaration of `d`'s side; or null."
+    params: ['d', 'id']
+    body: |-
+      d == null ? null : dotnetGenerated(d).filter(g, g.id == id).map(g, {'item': g, 'side': d.side})[?0].orValue(null)
   dotnetNowGenerated:
     description: >-
-      Whether a removed member is one the compiler generates for its record now: the same API, no longer written by
-      hand.
+      The member the compiler generates for its record now in place of a removed one the record wrote by hand, as a
+      declaration; or null.
     params: ['before']
     variables:
       - name: parent
         expression: parentOf(before)
     body: |-
-      variables.parent != null && counterpart(variables.parent) != null
-        && before.item.id in dotnetGeneratedIds(counterpart(variables.parent))
+      variables.parent != null ? dotnetGeneratedEntry(counterpart(variables.parent), before.item.id) : null
+  dotnetReplaced:
+    description: >-
+      A member the record now writes by hand, or the compiler now generates, judged against what it replaced by the
+      ordinary rules (a parameter renamed, `sealed` added); `same` when nothing a caller sees changed.
+    params: ['before', 'after', 'same']
+    variables:
+      - name: found
+        expression: dotnetMemberChanged(before, after)
+    body: |-
+      size(variables.found) > 0 ? variables.found : [compatible('generated', same)]
   dotnetGeneratedChanges:
     description: >-
-      A record's generated members that went or came: one that went breaks its callers (CP0002), such as the
+      A record's generated members that went, came or changed: one that went breaks its callers (CP0002), such as the
       `Deconstruct` of a record that is no longer positional or whose positional parameters changed, and one that came
-      is additive; one the record now writes by hand, or wrote by hand before, is the same API.
+      is additive; one the record now writes by hand, or wrote by hand before, is judged on its own row; one it kept
+      is judged by the ordinary rules, as a parameter renamed with its positional parameter.
     params: ['before', 'after']
     variables:
       - name: went
         expression: dotnetGenerated(before).filter(g, !(g.id in dotnetGeneratedIds(after)))
       - name: came
         expression: dotnetGenerated(after).filter(g, !(g.id in dotnetGeneratedIds(before)))
+      - name: kept
+        expression: dotnetGenerated(before).filter(g, g.id in dotnetGeneratedIds(after))
     body: |-
       variables.went.map(g, g.id in lookup.after.entities
-        ? compatible('generated', template('Now writes {member} by hand instead of the compiler generating it', {'member': prose.code(g.signature)}))
-        : breaks('dotnet', breaking('CP0002', template('Its compiler-generated {member} was removed', {'member': prose.code(g.signature)}))))
+        ? compatible('generated', template('Now writes {member} by hand instead of the compiler generating it', {'member': prose.code(g.label)}))
+        : breaks('dotnet', breaking('CP0002', template('Its compiler-generated {member} was removed', {'member': prose.code(g.label)}))))
       + variables.came.map(g, g.id in lookup.before.entities
-        ? compatible('generated', template('The compiler now generates {member} instead of the record writing it by hand', {'member': prose.code(g.signature)}))
-        : additive('generated', template('The compiler now generates {member}', {'member': prose.code(g.signature)})))
+        ? compatible('generated', template('The compiler now generates {member} instead of the record writing it by hand', {'member': prose.code(g.label)}))
+        : additive('generated', template('The compiler now generates {member}', {'member': prose.code(g.label)})))
+      + variables.kept.map(g, dotnetMemberChanged(dotnetGeneratedEntry(before, g.id), dotnetGeneratedEntry(after, g.id))
+        .map(f, dotnetGeneratedFinding(g.label, f))).flatten()
+  dotnetGeneratedFinding:
+    description: "A finding about a generated member, on its record's row: its reason names the member."
+    params: ['label', 'f']
+    variables:
+      - name: reason
+        expression: "template('{reason} (compiler-generated {member})', {'reason': f.reason, 'member': prose.code(label)})"
+    body: |-
+      has(f.kinds) ? {'level': f.level, 'rule': f.rule, 'reason': variables.reason, 'kinds': f.kinds}
+        : finding(f.level, f.rule, variables.reason)
   dotnetMemberRules:
-    description: "A member's rules; CP0002 compares a method's return type, or the member's own type."
+    description: >-
+      A member's rules; CP0002 compares a method's return type, or the member's own type. A member the compiler
+      generated has no parent of its own, so the other side's stands for it.
     params: ['before', 'after']
     variables:
       - name: parent
-        expression: parentOf(before)
+        expression: orElse(parentOf(before), parentOf(after))
       - name: callable
         expression: "kind(before) in ['method', 'constructor']"
       - name: old

@@ -9,7 +9,7 @@ import type {scenarioRenderer} from '../model.js'
 import {viewports} from './catalog.js'
 import type {Viewport} from './catalog.js'
 import type {ScenarioChecks} from './checks.js'
-import {plural} from '../../plural.js'
+import {countWords, plural} from '../../plural.js'
 
 /** The scenario is the document: its name is the title bar's centred title (the Explorer's Scenarios switch it). */
 export function CenterTitle({scenario}: {scenario: FixtureScenario | undefined}) {
@@ -117,16 +117,16 @@ export function WorkbenchStatus({
       {comparison?.result && (
         <StatusItem data-comparator={comparison.result.comparator.id} title={`Digest ${comparison.result.comparator.digest}`}>
           {comparison.result.comparator.id === 'default' ? 'Default comparator' : `Comparator ${comparison.result.comparator.id}`} ·{' '}
-          {plural(comparison.result.comparison.steps.length, 'step')}
+          {plural(comparison.result.comparison.steps.length, countWords.step)}
         </StatusItem>
       )}
       {scenarioChecks && !scenarioChecks.running && (
-        <StatusItem>{failed ? `${plural(failed, 'check')} failed` : 'Checks passed'}</StatusItem>
+        <StatusItem>{failed ? `${plural(failed, countWords.check)} failed` : 'Checks passed'}</StatusItem>
       )}
       <span className="pj:flex-1" />
       <StatusItem title="Renderer frame protocol version">Protocol v{rendererProtocolVersion}</StatusItem>
       <StatusItem>
-        {plural(catalog.scenarios.length, 'scenario')} · generation {catalog.generation}
+        {plural(catalog.scenarios.length, countWords.scenario)} · generation {catalog.generation}
       </StatusItem>
     </>
   )

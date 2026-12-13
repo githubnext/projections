@@ -90,6 +90,20 @@ test("the project command's inputs that belong to another command are deprecated
   }
 })
 
+test('the commands that install the CLI name it as their cli-path output, from the step that installed it', () => {
+  for (const [command, step] of [
+    ['project', 'install'],
+    ['compare', 'resolve'],
+  ]) {
+    const action = read(commands[command])
+    assert.equal(action.outputs['cli-path']?.value, `\${{ steps.${step}.outputs.cli-path }}`, command)
+    assert.ok(
+      action.runs.steps.some(value => value.id === step),
+      `${command} has no ${step} step`,
+    )
+  }
+})
+
 test("each command runs this repository's scripts from its own copy, pins the actions it uses, and passes expressions through env", () => {
   const all = new Set()
   for (const [command, file] of Object.entries(commands)) {

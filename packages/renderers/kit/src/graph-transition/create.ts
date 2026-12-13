@@ -141,7 +141,7 @@ export async function createGraphTransition(
       if (next) looks.set(`${change.id}:after`, look(1))
     }
   }
-  if (union) holdUnion(stages, union, ends, axis, moves, looks, frameOf)
+  if (union) holdUnion(stages, union, ends, axis, moves, looks, frameOf, redrawn)
   const frame = frameOf(stages)
   const diff = union ? diffFrame(union, entities, edgeAliases) : frame(1)
   return Object.assign(frame, {layouts: stages.filter((stage, index) => stages.indexOf(stage) === index), diff})

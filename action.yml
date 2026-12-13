@@ -148,6 +148,9 @@ outputs:
   attestation-url:
     description: URL of the artifact manifest's attestation, when attest is true
     value: ${{ steps.attest.outputs.attestation-url }}
+  cli-path:
+    description: The Projections CLI the Action installed, for later steps of the job
+    value: ${{ steps.install.outputs.cli-path }}
   cli-version:
     description: The CLI's --version output
     value: ${{ steps.install.outputs.cli-version }}

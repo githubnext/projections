@@ -38,16 +38,16 @@ export function revisionAge(date: string | undefined, now = Date.now()): string 
   const time = date ? Date.parse(date) : NaN
   if (!Number.isFinite(time)) return undefined
   const seconds = Math.max(0, Math.round((now - time) / 1000))
-  const units: [string, number][] = [
-    ['year', 31_536_000],
-    ['month', 2_592_000],
-    ['day', 86_400],
-    ['hour', 3600],
-    ['minute', 60],
+  const units: [string, string, number][] = [
+    ['year', 'years', 31_536_000],
+    ['month', 'months', 2_592_000],
+    ['day', 'days', 86_400],
+    ['hour', 'hours', 3600],
+    ['minute', 'minutes', 60],
   ]
-  for (const [unit, size] of units) {
+  for (const [one, other, size] of units) {
     const count = Math.floor(seconds / size)
-    if (count >= 1) return `${count} ${unit}${count === 1 ? '' : 's'} ago`
+    if (count >= 1) return `${count} ${count === 1 ? one : other} ago`
   }
   return 'just now'
 }

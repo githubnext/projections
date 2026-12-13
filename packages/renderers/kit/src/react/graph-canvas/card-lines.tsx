@@ -72,7 +72,7 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
   const labelFont = prose ? {} : identifier
   const details = [node.before, node.after].map(side => (side ? props.detail?.(side) : undefined))
   const shownDetails = details.map(text => (text ? detailText(text) : undefined))
-  const kindLine = kindOf(entity) ?? entityKindLine(entity.kind)
+  const kindLine = kindOf(entity) ?? entityKindLine(entity.kind, props.kindLabel?.(entity.kind))
   const fullNote = kindNote(kindOf(entity), entity.confidence === 'inferred')
   // The kind line never runs into the detail at its right: the detail keeps room for the kind's shortest form, the
   // kind takes what is left beside it, and the note the rest. The kind is the more important label: when it doesn't

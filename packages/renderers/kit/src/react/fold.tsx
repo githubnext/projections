@@ -70,6 +70,7 @@ export function useFolds<T>(
 export function Fold({
   count,
   noun,
+  singular,
   kind,
   open = false,
   onToggle,
@@ -99,7 +100,7 @@ export function Fold({
 } & FoldWords) {
   // Closed, it is one thing drawn in the place of the run it folds; open, its items are, and it is their control.
   useDrawnItem(false, !open)
-  const label = said === undefined ? foldWords(count, open, noun, kind) : `${open ? 'Hide ' : ''}${said}`
+  const label = said === undefined ? foldWords(count, open, noun, kind, singular) : `${open ? 'Hide ' : ''}${said}`
   const button = (
     <button type="button" className="pk-fold-button" onClick={onToggle} aria-expanded={open} title={open ? label : `Show ${label}`}>
       <FoldGlyph open={open} />
@@ -150,28 +151,34 @@ export function FoldGlyph({open}: {open: boolean}) {
 const warned = new Set<string>()
 /** Warns once per noun that already starts with "unchanged", since the fold adds it itself. */
 /**
- * How a fold names what it folds: the bare plural noun for them (`noun`), for example `declarations`, or, with none
- * declared for them, their `kind` exactly as written, which it counts as `declaration (12) unchanged` (`kindCountText`).
+ * How a fold names what it folds: the bare plural noun for them (`noun`), for example `declarations`, with its declared
+ * `singular` for a fold of one (never derived: without it, one is said in the plural), or, with none declared for them,
+ * their `kind` exactly as written, which it counts as `declaration (12) unchanged` (`kindCountText`).
  * The fold adds "unchanged" itself: a `noun` of `unchanged declarations` would read "12 unchanged unchanged declarations".
  */
-export type FoldWords = {noun: string; kind?: undefined} | {kind: string; noun?: undefined}
+export type FoldWords =
+  | {noun: string; singular?: string | undefined; kind?: undefined}
+  | {kind: string; noun?: undefined; singular?: undefined}
 
 /** How a band names cards of `kinds`: one kind's declared plural, else that kind as written; cards of several, `items`. */
 export function bandWords(kinds: ReadonlySet<string>, noun: (kind: string) => SummaryNoun | undefined): FoldWords {
   const [kind, ...others] = kinds
   if (kind === undefined || others.length) return {noun: 'items'}
   const words = noun(kind)
-  return words ? {noun: words.plural} : {kind}
+  return words ? {noun: words.plural, singular: words.singular} : {kind}
 }
 
-/** A fold's label: `12 unchanged declarations`, else `declaration (12) unchanged`; open, `Hide 12 unchanged declarations` or `Hide unchanged declaration (12)`. */
-function foldWords(count: number, open: boolean, noun: string | undefined, kind: string | undefined): string {
+/**
+ * A fold's label: `12 unchanged declarations` (`1 unchanged declaration` with a declared `singular`), else
+ * `declaration (12) unchanged`; open, `Hide 12 unchanged declarations` or `Hide unchanged declaration (12)`.
+ */
+function foldWords(count: number, open: boolean, noun: string | undefined, kind: string | undefined, singular?: string): string {
   if (noun === undefined) {
     const counted = kindCountText(count, kind ?? '', undefined)
     return open ? `Hide unchanged ${counted}` : `${counted} unchanged`
   }
   warnUnchangedNoun(noun)
-  return `${open ? 'Hide ' : ''}${count.toLocaleString()} unchanged ${noun}`
+  return `${open ? 'Hide ' : ''}${count.toLocaleString()} unchanged ${count === 1 && singular ? singular : noun}`
 }
 
 function warnUnchangedNoun(noun: string) {

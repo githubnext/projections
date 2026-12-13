@@ -74,7 +74,7 @@ export function ReachView({
               {rest > 0 && (
                 <Fold
                   count={rest}
-                  {...(words ? {noun: words.plural} : {kind})}
+                  {...(words ? {noun: words.plural, singular: words.singular} : {kind})}
                   // One revision's rest isn't unchanged: it is more of the same, in the kind's declared words or as
                   // written, as the kit counts it (`kindCountText`).
                   label={comparing ? undefined : moreText(rest, kind, words, locale)}
@@ -141,7 +141,11 @@ function toggled(set: ReadonlySet<string>, key: string): ReadonlySet<string> {
   return next
 }
 
-/** The reach table of a document, or undefined when it says nothing of reach (see `reachTable`). */
+/**
+ * The reach table of a document, or undefined when it says nothing of reach (see `reachTable`). Pass the whole model
+ * (`RendererProps.scope.all` when there is one): a scope's model holds only the items it lays out, so a revision whose
+ * `reaches` are all unchanged would have none and fall back to its `metadata.reaches`.
+ */
 export function useReachTable(model: RendererProps['model']): ReachTable | undefined {
   return useMemo(() => reachTable(model), [model])
 }

@@ -1,6 +1,5 @@
 import {
   codeStatisticsOptions,
-  humanizeKind,
   summaryChange,
   type SummaryFactContext,
   type SummaryFactItem,
@@ -87,8 +86,7 @@ function metricFacts(
   ]
 }
 
-/** A unit as a noun: a word's singular for one (`methods` → `1 method`); a short symbol (`ms`) as it is. */
+/** A unit as a noun: as written for any count (`3 methods`, `1 methods`, `12 ms`); no singular is derived from it. */
 export function unitNoun(unit: string): SummaryNoun {
-  const words = humanizeKind(unit)
-  return /^[A-Za-z]{1,3}$/u.test(unit) || !words.singular ? {singular: unit, plural: unit} : {singular: words.singular, plural: unit}
+  return {singular: unit, plural: unit}
 }

@@ -11,6 +11,7 @@ import {aspireSubtitle, conditionFields} from './conditions.js'
 import {replacement} from './replacement.js'
 import {ReachView, useReachTable} from './reach-view.js'
 import {boundaryKind} from './reach.js'
+import {graphKindLabel} from '../kind-labels.js'
 
 /**
  * Containment is drawn as boundaries, so it is no figure of the summary bar, which counts the components by kind; nor
@@ -125,7 +126,9 @@ export function ArchitectureRenderer(props: RendererProps) {
   const shown = kinds.length > 1 ? String(props.controls.relationships ?? 'all') : 'all'
   const drawn = useMemo(() => withRelationships(model, shown), [model, shown])
   const noun = useKindNoun()
-  const reach = useReachTable(model)
+  // What each entry point reaches is a fact of the whole document, not of the items the Changes scope lays out: the
+  // reach view reads every item (`scope.all`), and a comparison lists the entry points whose reach changed.
+  const reach = useReachTable(props.scope?.all ?? model)
   // What the reach view lists, the overview folds sooner (`listedKindFoldMinimum`).
   const listed = useMemo(() => new Set(reach ? [boundaryKind] : []), [reach])
   const view = useMemo(
@@ -177,10 +180,11 @@ export function ArchitectureRenderer(props: RendererProps) {
     () => (entity: Entity) => {
       const card = view.cards.get(entity.id)
       if (!card) return undefined
-      if (card.rest && !card.open) return entityKindLine('unchanged')
+      if (card.rest && !card.open) return {text: 'Unchanged'}
       const boundary = view.model.entities.find(row => row.id === card.boundary) ?? model.entities.find(row => row.id === card.boundary)
       const kind = (boundary?.after ?? boundary?.before)?.kind ?? 'module'
-      return card.open ? entityKindLine(kind) : {...entityKindLine(kind), note: countText(card.count, 'component', 'components', locale)}
+      const line = entityKindLine(kind, graphKindLabel(kind))
+      return card.open ? line : {...line, note: countText(card.count, 'component', 'components', locale)}
     },
     [view.cards, view.model, model, locale],
   )

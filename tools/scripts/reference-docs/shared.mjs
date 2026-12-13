@@ -90,7 +90,7 @@ export const trustText = {
 /** A built-in extractor's default timeout, as the catalog declares it: `3 minutes (180000 ms)`. */
 export function timeoutText(milliseconds) {
   const seconds = Math.ceil(milliseconds / 1000)
-  const words = seconds % 60 === 0 ? `${seconds / 60} minute${seconds === 60 ? '' : 's'}` : `${seconds} seconds`
+  const words = seconds % 60 === 0 ? `${seconds / 60} ${seconds === 60 ? 'minute' : 'minutes'}` : `${seconds} seconds`
   return `${words} (\`execution.timeoutMs\` ${milliseconds})`
 }
 

@@ -770,9 +770,9 @@ Validates a summary's figures strictly (the `items` of a `summary` message): at 
 A count item (`type` `count` or absent) names a non-empty `kind` once per collection (`collection`, optional); a
 fact item (`type` `fact`) has a distinct non-empty `id`, an optional `icon` name, an optional `tone`, at most
 `rendererLimits.summaryFactIds` non-empty `ids`, optional `added`, `removed` and `modified` counts and an optional
-`description` (non-empty, at most `rendererLimits.summaryDescription` characters). Both have a `noun` of exactly
-`singular` and `plural` (non-empty, at most `rendererLimits.summaryNoun` characters) and non-negative integer
-counts. An item of an unknown `type` is dropped and the rest kept, so later types stay additive; anything else
+`description` (non-empty, at most `rendererLimits.summaryDescription` characters). A fact has a `noun` of exactly
+`singular` and `plural` (non-empty, at most `rendererLimits.summaryNoun` characters), and a count item may (without
+one, hosts write its kind as written); both have non-negative integer counts. An item of an unknown `type` is dropped and the rest kept, so later types stay additive; anything else
 invalid refuses the whole summary.
 
 ### `ProgressPayload`
@@ -1192,7 +1192,7 @@ interface SummaryCountItem
 ```
 
 A count figure of the summary bar the host draws along every projection view: how many items of an extraction
-`kind` (entity or relationship) there are, in the renderer's own word for them. `count` is the total in the
+`kind` (entity or relationship) there are, in the renderer's own word for them, or with none, the kind as written. `count` is the total in the
 extraction, or in `after` for a comparison; `added`, `removed` and `modified` count the comparison's changes of that
 status whose item has the kind (an added or modified change by its `after` item, a removed one by its `before` item),
 and are omitted for one extraction. The previous total ("was N") is `count − added + removed`, so it is never sent.
@@ -1207,7 +1207,7 @@ order, are the renderer's. `type` is optional and defaults to `count`.
 | `count` | `count: number` | Items of the kind in the extraction, or in `after` for a comparison; a non-negative integer. |
 | `kind` | `kind: string` | The extraction kind counted, 1 to `rendererLimits.summaryKind` characters; each kind once per collection. |
 | `modified` | `modified?: number` | In a comparison, modified items of the kind (by their `after` item). |
-| `noun` | `noun: SummaryNoun` | The renderer's word for items of the kind. |
+| `noun` | `noun?: SummaryNoun` | The renderer's word for items of the kind; absent when nothing declares one, and hosts write the kind as written with its count, `service (3)` (`kindCountText`). |
 | `removed` | `removed?: number` | In a comparison, removed items of the kind (by their `before` item). |
 | `type` | `type?: "count"` | Marks a count figure; the default when absent. |
 

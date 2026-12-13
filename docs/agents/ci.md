@@ -78,6 +78,9 @@ Here's why each setting matters:
 The Action automatically runs every projection defined in your repository, so
 adopting more projections later requires no CI changes.
 
+To run the same CLI in a later step of the job, use the step's `cli-path`
+output: see [Running the Action's CLI](https://github.com/githubnext/projections/blob/main/docs/setup/action-cli.md).
+
 ## The commands
 
 The Action is a set of commands, each its own action in this repository, like

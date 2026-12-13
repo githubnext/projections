@@ -2,7 +2,6 @@ import {type CSSProperties, type ReactNode, type RefObject, useId, useRef} from 
 import {Activity, Ellipsis, Sparkle} from 'lucide-react'
 import {
   presenceLabel,
-  summaryCountText,
   summaryDeltas,
   summaryDeltaText,
   summaryDeltaWords,
@@ -11,7 +10,9 @@ import {
 import {iconMaskStyle} from '@githubnext/projections-renderer-sdk/protocol'
 import type {ProjectionController} from '../projection.js'
 import {
+  figureText,
   figuresSentence,
+  summaryDeltaTitle,
   summaryFactTitle,
   summaryFilterable,
   summaryToggle,
@@ -104,7 +105,7 @@ function Fact({
   const content = (
     <>
       {figure.icon && <span aria-hidden="true" data-icon={figure.icon} style={factIcon(figure.icon)} />}
-      <span className="ph-cap">{summaryCountText(figure.count, figure.noun)}</span>
+      <span className="ph-cap">{figureText(figure, figure.count)}</span>
     </>
   )
   const filterable = summaryFilterable(figure)
@@ -178,7 +179,7 @@ function Figure({
   }
   const toggle = (status?: SummaryDelta) => p.setSummaryFilter(summaryToggle(p.summaryFilter, figure, status).next)
   const pressed = (status?: SummaryDelta) => summaryToggle(p.summaryFilter, figure, status).pressed
-  const total = summaryCountText(figure.count, figure.noun)
+  const total = figureText(figure, figure.count)
   const tab = measure ? -1 : undefined
   return (
     <li
@@ -206,8 +207,8 @@ function Figure({
             type="button"
             className={cn(buttonClass(menu), 'pj:px-0.5 pj:tabular-nums', deltaTone[delta])}
             aria-pressed={pressed(delta)}
-            aria-label={`${summaryCountText(figure[delta], figure.noun)} ${delta}`}
-            title={pressed(delta) ? 'Show every item' : `Show only the ${figure.noun.plural} ${delta}`}
+            aria-label={`${figureText(figure, figure[delta])} ${delta}`}
+            title={summaryDeltaTitle(figure, delta, pressed(delta))}
             data-summary-delta={delta}
             tabIndex={tab}
             onClick={() => toggle(delta)}

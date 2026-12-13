@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {comparisonModel, createGraphTransition, scheduleSteps} from '../dist/index.js'
 import {heldUnion} from '../dist/graph-transition/held-union.js'
 import {heldCrossings, heldRoutesCross, heldRoutesOverlap, heldSamples} from '../dist/graph-transition/held-crossings.js'
+import {heldLinesClash, heldLinesDrawn} from '../dist/graph-transition/held-routes.js'
+import {linesTravel} from '../dist/graph-transition/held-lines.js'
 import {sampleSpline} from '../dist/splines.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
 
@@ -252,3 +254,217 @@ for (const orientation of ['horizontal', 'vertical']) {
     }
   })
 }
+
+// A relationship drawn alike at both ends, between cards that never move, never moves: the union spreads a card's
+// ports and an S's tracks for relationships that are never there together, and holding its course would move it on
+// the first step and straight back on the last.
+
+/** A workspace that drops one dependency, bumps another (with its own summarized dependency) and adds a third. */
+const dropBumpAdd = (removed, kept, added) => {
+  const side = (name, version) => {
+    const packages = [name, kept]
+    return extraction(
+      'graph/v0',
+      [
+        entity('web', 'workspace', {data: {version}}),
+        entity('api', 'workspace', {data: {version}}),
+        ...packages.map(id => entity(id, 'package', {data: {version: id === kept ? version : '1.0.0'}})),
+        entity('summary', 'transitive', {data: {count: 1}}),
+      ],
+      [...packages.map(id => relationship(`web-${id}`, 'web', id)), relationship(`${kept}-summary`, kept, 'summary')],
+    )
+  }
+  return [side(removed, '1.0.0'), side(added, '2.0.0')]
+}
+
+/**
+ * A workspace's dependency swapped for another that also depends on the same package, beside one kept: the kept one's
+ * relationships share a card with the leaving and arriving ones at each end.
+ */
+const swapThrough = () => {
+  const side = dependency =>
+    extraction(
+      'graph/v0',
+      [entity('core'), entity('app', 'workspace'), entity('kept'), entity(dependency)],
+      [
+        relationship(`app-${dependency}`, 'app', dependency),
+        relationship('app-kept', 'app', 'kept'),
+        relationship(`${dependency}-core`, dependency, 'core'),
+        relationship('kept-core', 'kept', 'core'),
+      ],
+    )
+  return [side('leaving'), side('replacement')]
+}
+
+const scrub = 400
+
+/** How far apart two routes' points are, at most: infinite for routes of different shape. */
+const pathApart = (a, b) =>
+  a.length === b.length ? Math.max(0, ...a.map((point, index) => Math.hypot(point.x - b[index].x, point.y - b[index].y))) : Infinity
+
+/**
+ * Every relationship a transition draws alike at Before and After between cards that never move, with its course at
+ * Before: the ones that must stand still throughout.
+ */
+function stillRelationships(transition) {
+  const frames = Array.from({length: scrub + 1}, (_, index) => transition(index / scrub))
+  const moved = new Set()
+  const places = new Map()
+  for (const frame of frames) {
+    for (const node of frame.nodes) {
+      const was = places.get(node.id)
+      if (!was) places.set(node.id, node)
+      else if (Math.hypot(was.x - node.x, was.y - node.y) > 0.01) moved.add(node.id)
+    }
+  }
+  const last = new Map(frames.at(-1).edges.map(edge => [edge.key, edge]))
+  return frames[0].edges.filter(edge => {
+    const end = last.get(edge.key)
+    return end && !moved.has(edge.fromId) && !moved.has(edge.toId) && pathApart(edge.points, end.points) <= 0.5
+  })
+}
+
+/** Asserts that every relationship `stillRelationships` finds keeps its course, scrubbing forward and back. */
+function assertStill(transition, label) {
+  const still = stillRelationships(transition)
+  const forward = Array.from({length: scrub + 1}, (_, index) => index / scrub)
+  for (const progress of [...forward, ...forward.toReversed()]) {
+    const edges = new Map(transition(progress).edges.map(edge => [edge.key, edge]))
+    for (const {key, points} of still) {
+      const now = edges.get(key)
+      assert.ok(now, `${label}: ${key} is drawn at ${progress}`)
+      // Its whole course: the port it leaves, the bends and lane of its S, and where it enters its target.
+      const apart = pathApart(points, now.points)
+      assert.ok(apart <= 0.5, `${label}: ${key} moves ${apart} at ${progress}`)
+    }
+  }
+  return still
+}
+
+/** Where a drawn relationship leaves its source and enters its target, relative to each card's centre. */
+function ports(frame, key) {
+  const edge = frame.edges.find(each => each.key === key)
+  const card = id => frame.nodes.find(node => node.id === id)
+  const [source, target] = [card(edge.fromId), card(edge.toId)]
+  const [start, end] = [edge.points[0], edge.points.at(-1)]
+  return [start.x - source.x, start.y - source.y, end.x - target.x, end.y - target.y]
+}
+
+for (const [name, sides, orientations, keys] of [
+  // The case as the dependency graph draws it: the bumped package's route leaves its workspace lower and on another lane
+  // in the union, which spreads the workspace's ports for the removed and added packages together.
+  ['beside a removed and an added one', () => dropBumpAdd('moment', 'query', 'sonner'), ['horizontal'], ['web-query']],
+  ['into and out of a card swapped for another', swapThrough, ['horizontal', 'vertical'], ['app-kept', 'kept-core']],
+]) {
+  for (const orientation of orientations) {
+    test(`a ${orientation} relationship whose cards never move keeps its whole course ${name}, both ways`, async () => {
+      const [before, after] = sides()
+      for (const [from, to, direction] of [
+        [before, after, 'forward'],
+        [after, before, 'reversed'],
+      ]) {
+        const model = comparisonModel(from, to, await compare(from, to))
+        const transition = await createGraphTransition(model, scheduleSteps(model), {orientation})
+        const still = new Set(assertStill(transition, `${direction} ${orientation}`).map(edge => edge.key))
+        for (const key of keys) {
+          assert.ok(still.has(key), `${direction}: ${key} is among them`)
+          // The union, which the diff draws, has its own ports for it: this is the case.
+          const union = ports(transition.diff, key),
+            ends = ports(transition(0), key)
+          assert.ok(
+            union.some((value, index) => Math.abs(value - ends[index]) > 0.5),
+            `${direction}: the union draws ${key} at ports ${union}, not ${ends}`,
+          )
+        }
+      }
+    })
+  }
+}
+
+test('a held route that a route drawn differently, from other cards, passes along mid-move is found', () => {
+  const line = (y, from = 0, to = 120) => [
+    {x: from, y},
+    {x: from + (to - from) / 3, y},
+    {x: from + ((to - from) * 2) / 3, y},
+    {x: to, y},
+  ]
+  const edge = (key, fromId, toId, points) => ({key, fromId, toId, opacity: 1, containment: false, points})
+  // The held route stands still; another, between two other cards, sweeps across it and lies along it at the move's middle.
+  const frame = progress => ({
+    nodes: [],
+    edges: [edge('held', 'a', 'b', line(0)), edge('passing', 'c', 'd', line(60 - 120 * progress, -20, 140))],
+  })
+  const looks = passing =>
+    new Map([
+      ['held', 'unchanged'],
+      ['passing', passing],
+    ])
+  const samples = [0, 0.25, 0.5, 0.75, 1]
+  assert.deepEqual([...heldLinesDrawn(frame, new Set(['held']), samples, looks('added')).crossing], ['held'])
+  // One drawn alike may share its course, as a trunk does.
+  assert.deepEqual([...heldLinesDrawn(frame, new Set(['held']), samples, looks('unchanged')).crossing], [])
+  // Nor one the transition already draws along it without holding it.
+  const along = new Map([['held', new Set(['passing'])]])
+  assert.deepEqual([...heldLinesDrawn(frame, new Set(['held']), samples, looks('added'), along).crossing], [])
+  // Away from the middle it never meets it.
+  assert.deepEqual([...heldLinesDrawn(frame, new Set(['held']), [0, 0.25, 0.75, 1], looks('added')).crossing], [])
+})
+
+test('a move is read closely enough that a route passing along a held one is never between two frames', () => {
+  const line = y => [
+    {x: 0, y},
+    {x: 40, y},
+    {x: 80, y},
+    {x: 120, y},
+  ]
+  // No card moves, so the cards alone ask for only a dozen frames; the passing route crosses 180 units, 15 a frame,
+  // and lies along the held one (7 units from its start) between two of them.
+  const [before, held] = [-90, 90].map(y => ({
+    ...layout({}),
+    routes: new Map([
+      ['kept', line(7)],
+      ['passing', line(y)],
+    ]),
+  }))
+  const moves = [{time: 0.5, radius: 0.5}]
+  const frame = progress => ({
+    nodes: [],
+    edges: [
+      {key: 'kept', fromId: 'a', toId: 'b', opacity: 1, containment: false, points: line(7)},
+      {key: 'passing', fromId: 'c', toId: 'd', opacity: 1, containment: false, points: line(-90 + 180 * progress)},
+    ],
+  })
+  const looks = new Map([
+    ['kept', 'unchanged'],
+    ['passing', 'added'],
+  ])
+  const coarse = heldSamples([before, held], moves, held)
+  assert.deepEqual([...heldLinesDrawn(frame, new Set(['kept']), coarse, looks).crossing], [], 'the cards alone miss it')
+  const close = heldSamples([before, held], moves, held, (from, to) => linesTravel(from, to, [{route: line(7), look: 'unchanged'}], looks))
+  assert.deepEqual([...heldLinesDrawn(frame, new Set(['kept']), close, looks).crossing], ['kept'])
+})
+
+test('the held union, standing still, may run a held route along another only where it runs at rest', () => {
+  const line = y => [
+    {x: 0, y},
+    {x: 40, y},
+    {x: 80, y},
+    {x: 120, y},
+  ]
+  const held = {
+    ...layout({}),
+    routes: new Map([
+      ['kept', line(0)],
+      ['other', line(1)],
+    ]),
+  }
+  const looks = new Map([
+    ['kept', 'unchanged'],
+    ['other', 'removed'],
+  ])
+  const drawing = {cards: new Set(), routes: new Set(['kept', 'other'])}
+  assert.deepEqual([...heldLinesClash(held, new Set(['kept']), looks, drawing)], ['kept'])
+  assert.deepEqual([...heldLinesClash(held, new Set(['kept']), looks, drawing, new Map([['kept', new Set(['other'])]]))], [])
+  // Not drawn while the union is held: nothing to hide.
+  assert.deepEqual([...heldLinesClash(held, new Set(['kept']), looks, {...drawing, routes: new Set(['kept'])})], [])
+})

@@ -4037,7 +4037,7 @@
   },
   "packages/renderers/sdk/src/kind-nouns.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/renderers/sdk/src/presentation/context.ts": {

@@ -97,7 +97,11 @@ fn status(lines: &mut Vec<String>, summary: &Value) {
 
 fn figure_text(figure: &Value) -> String {
     let count = figure["count"].as_u64().unwrap_or(0);
-    let noun = &figure["noun"][if count == 1 { "singular" } else { "plural" }];
+    // A kind nothing names has no noun and is written as written, `service (3)`.
+    let counted = match figure["noun"][if count == 1 { "singular" } else { "plural" }].as_str() {
+        Some(noun) => format!("{count} {noun}"),
+        None => format!("{} ({count})", figure["kind"].as_str().unwrap_or_default()),
+    };
     let deltas: Vec<String> = [("added", "+"), ("removed", "−"), ("modified", "~")]
         .iter()
         .filter_map(|(key, sign)| {
@@ -108,8 +112,7 @@ fn figure_text(figure: &Value) -> String {
         })
         .collect();
     format!(
-        "{count} {}{}",
-        noun.as_str().unwrap_or_default(),
+        "{counted}{}",
         if deltas.is_empty() {
             String::new()
         } else {

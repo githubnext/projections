@@ -17,7 +17,7 @@ export function factFailures(item: SummaryFactItem, subject: StageSubject, known
   const missing = (item.ids ?? []).filter(id => !known.has(id))
   if (missing.length) {
     failures.push(
-      `The summary fact "${item.id}" names ${missing.length} item${missing.length === 1 ? '' : 's'} neither document has: ${missing.slice(0, 3).join(', ')}.`,
+      `The summary fact "${item.id}" names ${missing.length} ${missing.length === 1 ? 'item' : 'items'} neither document has: ${missing.slice(0, 3).join(', ')}.`,
     )
   }
   const changes = summaryDeltas.filter(delta => (item[delta] ?? 0) > 0)
@@ -37,7 +37,8 @@ export function factFailures(item: SummaryFactItem, subject: StageSubject, known
 /** A count figure's count, and in a comparison its added, removed and modified counts, are the documents' own for its kind. */
 export function countFailures(item: SummaryCountItem, subject: StageSubject, counts: readonly SummaryCount[]): string[] {
   const matched = counts.filter(count => count.kind === item.kind && (!item.collection || count.collection === item.collection))
-  const name = `"${item.noun.plural}" (${item.collection ? `${item.collection} of kind` : 'kind'} ${item.kind})`
+  const words = item.noun ? `"${item.noun.plural}" ` : ''
+  const name = `${words}(${item.collection ? `${item.collection} of kind` : 'kind'} ${item.kind})`
   if (!matched.length) return [`The summary counts ${name}, which neither document has.`]
   const expected = {
     count: matched.reduce((sum, count) => sum + count.count, 0),

@@ -152,13 +152,14 @@ count per extraction kind (`12 workspaces · 18 dependencies`) and, in
 comparisons, color-coded deltas (`12 workspaces +1 −1 · 18 dependencies +2`).
 Clicking any figure filters the view to those items.
 
-Your renderer owns the wording. Send a `summary` message listing each kind in
-the order you want it displayed, with singular and plural forms in `noun`. The
-`/presentation` helper `summaryItems(init, nouns)` builds these figures for you
-from an `InitPayload` (or host subject). Pass `nouns` as
+Your renderer owns the wording. Send a `summary` message listing each kind, with
+singular and plural forms in `noun`; the summary bar shows kinds in count order.
+The `/presentation` helper `summaryItems(init, nouns)` builds these figures for
+you from an `InitPayload` (or host subject). Pass `nouns` as
 `{kind: {singular, plural}}`—use `false` to hide a kind, or prefix with
-`relationships:kind` or `entities:kind` to target one collection. Listed kinds
-appear first, and any remaining kinds fall back to `humanizeKind`:
+`relationships:kind` or `entities:kind` to target one collection. A kind with no
+noun is sent without one, and hosts write it as written with its count,
+`service (3)` (`kindCountText`): nothing derives a plural from a kind's name.
 
 ```ts
 client.summary({items: summaryItems(init, {package: {singular: 'workspace', plural: 'workspaces'}, resolved: false})})
@@ -168,9 +169,7 @@ A projection definition can also supply its own kind names and colors via
 `presentation.kinds` (see [definitions](../contracts/definitions.md)), which the
 host forwards as `init.projection.kinds` (`{kind: {color?, noun?}}`). Definition
 nouns should take precedence over yours—kit renderers handle this automatically
-via `rendererSummary`. `humanizeKind` leaves adjective kinds unpluralized
-(`24 hidden`, `5 not patchable`) and preserves hyphenated prefixes
-(`6 pre-releases`).
+via `rendererSummary`.
 
 Every summary item has a `type`. A count (`type: 'count'`, the default emitted
 by `summaryItems`) reports a kind's `count` (its total in `after` for a

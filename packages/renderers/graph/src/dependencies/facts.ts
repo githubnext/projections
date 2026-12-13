@@ -5,6 +5,11 @@ import {withDeclaredRanges} from './ranges.js'
 import {compareVersions, shownVersionOf, versionBump, type VersionBump} from './versions.js'
 
 const versionBumps: readonly VersionBump[] = ['major', 'minor', 'patch', 'prerelease']
+/** A version's move as the facts count it, for one package and for any other count. */
+const directionWords: Readonly<Record<'upgraded' | 'downgraded', readonly [string, string]>> = {
+  upgraded: ['upgrade', 'upgrades'],
+  downgraded: ['downgrade', 'downgrades'],
+}
 const noun = (singular: string, plural: string) => ({singular, plural})
 
 /**
@@ -55,8 +60,8 @@ export function dependencyFacts(input: ComparisonModel): SummaryFactItem[] {
       continue
     }
     const bump = versionBump(before!, after!)
-    const verb = direction === 'upgraded' ? 'upgrade' : 'downgrade'
-    add(`${bump ?? 'other'}-${direction}`, bump ? [`${bump} ${verb}`, `${bump} ${verb}s`] : [verb, `${verb}s`], direction, row.id)
+    const [one, other] = directionWords[direction]
+    add(`${bump ?? 'other'}-${direction}`, bump ? [`${bump} ${one}`, `${bump} ${other}`] : [one, other], direction, row.id)
   }
   const order = [
     ...['upgraded', 'downgraded'].flatMap(direction => [...versionBumps, 'other'].map(bump => `${bump}-${direction}`)),

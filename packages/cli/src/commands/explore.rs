@@ -25,7 +25,7 @@ pub struct Explore {
     /// Try the candidates (and the projections already adopted) on recent changes and print what each shows
     #[arg(long)]
     pub sweep: bool,
-    /// With --sweep, the projections to try [default: the candidates and adopted projections, at most 5 of each extractor's per-project candidates]
+    /// With --sweep, the projections to try, each one the repository defines or explore proposes: an ID that names neither fails the sweep before it starts [default: the candidates and adopted projections, at most 5 of each extractor's per-project candidates]
     #[arg(short = 'p', long = "projection", value_name = "ID", requires = "sweep")]
     pub projections: Vec<String>,
     /// With --sweep, try every candidate, not only the 5 of each extractor's per-project candidates whose files the window's changes touched most
@@ -307,6 +307,13 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
         .with_cache_if_possible();
     install_cancellation(&runner)?;
     let requested = !args.projections.is_empty();
+    // With the candidates as trials, these are every definition the sweep can try.
+    let (definitions, invalid) = runner.discover_all("working-tree")?;
+    if requested {
+        let defaults = crate::extractors::default_definitions();
+        let known: Vec<&Value> = definitions.iter().chain(&invalid).chain(&defaults).collect();
+        crate::explore::unknown::require_known(&args.projections, &known)?;
+    }
     let projections = if requested {
         args.projections
     } else {
@@ -358,7 +365,6 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
         crate::explore::cap::select(&runnable, &pool.project_files())
     };
     projections.retain(|id| !capped.ids().contains(&id.as_str()));
-    let (definitions, _) = runner.discover_all("working-tree")?;
     let touched = sweep::sample::touching(&pool, &projections, &candidates, &definitions);
     let sampling = sweep::sample::Sampling::new(&pool, &touched, last);
     let changes = sweep::sample::changes(&runner, root, &pool, &sampling)?;

@@ -45,6 +45,21 @@ fn a_change_is_listed_with_its_context() {
 }
 
 #[test]
+fn a_figure_without_words_is_its_kind_as_written() {
+    let view = json!({
+        "figures": [
+            {"noun": {"singular": "table", "plural": "tables"}, "count": 3, "added": 1},
+            {"kind": "service", "count": 1},
+            {"kind": "depends-on", "count": 4, "removed": 2},
+        ],
+    });
+    let mut lines = Vec::new();
+    describe(&mut lines, &view, &json!({}), "the working tree's");
+    let text = lines.join("\n");
+    assert!(text.contains("3 tables (+1) · service (1) · depends-on (4) (−2)"), "{text}");
+}
+
+#[test]
 fn a_comparison_without_changes_says_what_the_page_says_it_tracks() {
     let view = json!({
         "compared": true,

@@ -1,4 +1,4 @@
-import {humanizeKind, summaryItems, type SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
+import {summaryItems, type SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
 import {
   rendererLimits,
   type ControlValue,
@@ -81,14 +81,6 @@ function nounEntry(nouns: SummaryNouns, kind: string, collection: 'entities' | '
 export function refinedNouns(base: SummaryNouns | undefined, refined: SummaryNouns | undefined): SummaryNouns | undefined {
   if (!base || !refined) return refined ?? base
   return (kind, collection) => nounEntry(refined, kind, collection) ?? nounEntry(base, kind, collection)
-}
-
-/**
- * A kind's words, as the summary bar words its count: the declared ones (`declaredKindNoun`), else the host's
- * (`humanizeKind`).
- */
-export function kindNoun(kind: string, kinds?: RendererProjection['kinds'], nouns?: SummaryNouns): SummaryNoun {
-  return declaredKindNoun(kind, kinds, nouns) ?? humanizeKind(kind)
 }
 
 /**
@@ -212,4 +204,4 @@ export type {
   SummaryNoun,
 } from '@githubnext/projections-renderer-sdk/protocol'
 export type {SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
-export {humanizeKind, summarySentence} from '@githubnext/projections-renderer-sdk/presentation'
+export {summarySentence} from '@githubnext/projections-renderer-sdk/presentation'

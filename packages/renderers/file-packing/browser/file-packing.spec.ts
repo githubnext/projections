@@ -172,8 +172,9 @@ test("a settings map takes the definition's kind colors and nouns, draws flags a
   expect(legend?.title).toBe('Kinds, with flags as dots, sized by weight')
   expect(legend?.items.find(item => item.label === 'secret')).toEqual({label: 'secret', token: 'chart-11', shape: 'circle'})
   expect(legend?.items.find(item => item.label === 'pre-release')).toEqual({label: 'pre-release', token: 'chart-15', shape: 'circle'})
-  const nouns = Object.fromEntries((summary ?? []).flatMap(item => ('kind' in item ? [[item.kind, item.noun.plural]] : [])))
-  expect(nouns).toMatchObject({secret: 'secret keys', hidden: 'hidden', 'not-patchable': 'not patchable', 'pre-release': 'pre-releases'})
+  const nouns = Object.fromEntries((summary ?? []).flatMap(item => ('kind' in item ? [[item.kind, item.noun?.plural]] : [])))
+  // The definition names `secret`; the kinds it names no noun for are written as written by the host.
+  expect(nouns).toMatchObject({secret: 'secret keys', hidden: undefined, 'not-patchable': undefined, 'pre-release': undefined})
   // A secret, hidden key carries a hidden dot in the hidden kind's color, and says so.
   const key = renderer.frame.locator('[data-entity-id="setting:providers.atlas.credentialsFile"]')
   await expect(key).toHaveAttribute('aria-label', /flagged hidden/u)

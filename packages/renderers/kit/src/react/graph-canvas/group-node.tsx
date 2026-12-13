@@ -63,7 +63,7 @@ export function GroupNode({node, drawing, holdsChanges = false}: {node: Transiti
         x={node.x - node.width / 2 + 16 + (hasIcon(node, props.icon) ? cardIconRoom : 0)}
         y={node.y - node.height / 2 + 28}
       >
-        {groupHeading(kindOf(entity), entity.kind, diff)}
+        {groupHeading(kindOf(entity), entity.kind, diff, props.kindLabel?.(entity.kind))}
         <tspan {...identifier}>{entity.label}</tspan>
       </text>
       {/* The boundary's bottom padding is its status footer. */}

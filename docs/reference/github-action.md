@@ -54,6 +54,7 @@ Every input is optional.
 | `verification-failed` | Number of projections whose structural rules failed. |
 | `artifact-id` | ID of the uploaded Actions artifact. |
 | `attestation-url` | URL of the artifact manifest's attestation, when attest is true. |
+| `cli-path` | The Projections CLI the Action installed, for later steps of the job. |
 | `cli-version` | The CLI's --version output. |
 | `snapshots-directory` | The snapshots directory (PNG files and snapshots.json), when snapshots is set. |
 | `snapshots-artifact-id` | ID of the uploaded snapshots artifact. |

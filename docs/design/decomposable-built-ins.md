@@ -379,10 +379,10 @@ On the service, a convention pass of about 120 lines on top of these finds every
 API route the service's own 580-line route extractor finds, several under more
 exact names.
 
-### Next API gap: functions injected as fields
+### Functions injected as fields (landed)
 
-Reach follows calls. One convention it can't see is a function injected into a
-struct field and handed on rather than called:
+Reach follows calls. One convention it couldn't see at first is a function
+injected into a struct field and handed on rather than called:
 
 ```go
 type Service struct {
@@ -394,9 +394,14 @@ func (s *Service) queue() *jobs.Queue {
 }
 ```
 
-The module never calls `s.audit`, so nothing reaches the audit log through
-`queue`, though every job the queue finishes writes it. Expressing this needs a
-fact for a function-typed field or parameter handed to another function as an
-argument (`Calls` records variables, not field selections), and the
-`Assignments` that say what the field holds, so a pass can count handing
-`s.audit` on as reaching what it's assigned to.
+The module never calls `s.audit`, yet every job the queue finishes writes the
+audit log. The core already counted naming a declared function
+(`OnDone(s.flush)`) as reaching it, and it kept every function the module stores
+in a function-typed field, variable or parameter. Now handing such a holder on,
+as a call's argument or a struct literal's field value, also reaches every
+function stored there. That works however the field was set: directly, from a
+constructor's argument, or from another field. It also works when the component
+it's handed to is a boundary that reach doesn't follow, such as a client a
+convention's `Classify` crosses. `queue` then reaches the audit log, and so does
+every route that calls `queue`. The built-in's own output is unchanged on its
+fixtures.

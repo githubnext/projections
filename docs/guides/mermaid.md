@@ -114,13 +114,14 @@ const [labelsBefore, labelsAfter] = [before, after].map(side => new Map(side.ent
 
 // Changed items by ID, each modified one with what it was. Expected variation isn't a change; a rename, split or merge
 // shows as modified, under its new IDs, and what it replaced is gone: a relationship to an old ID leads to its successor.
-const [changed, successors] = [new Map(), new Map()]
+const [changed, successors, renamed] = [new Map(), new Map(), new Map()]
 for (const change of document.comparison.changes) {
   if (change.status === 'unchanged' && change.correspondence === 'exact') continue
   const status = change.status === 'unchanged' ? 'modified' : change.status
   const olds = status === 'modified' ? change.before.map(id => earlier.get(id)) : []
   for (const id of change.status === 'removed' ? change.before : change.after) changed.set(id, {status, olds})
   if (change.status === 'removed') continue
+  if (change.before.length === 1 && change.after.length === 1) renamed.set(change.before[0], change.after[0])
   for (const gone of change.before.filter(id => !change.after.includes(id))) {
     successors.set(gone, change.after[0])
     entities.delete(gone)
@@ -163,9 +164,9 @@ function differences(old, now) {
     .filter(key => JSON.stringify(old[key]) !== JSON.stringify(now[key]))
     .map(key => `${key}: ${shown(old[key])} → ${shown(now[key])}`)
 }
-/** A relationship's end that moved, by label on each side, or by ID where the labels are the same. */
+/** A relationship's end that moved (not just renamed), by label on each side, or by ID where the labels are the same. */
 function moved(key, old, item) {
-  if (current(old[key]) === item[key]) return []
+  if ((renamed.get(old[key]) ?? old[key]) === item[key]) return []
   const [was, now] = [labelsBefore.get(old[key]), labelsAfter.get(item[key])]
   return was === now ? [`${key}: ${old[key]} → ${item[key]}`] : [`${key}: ${shown(was)} → ${shown(now)}`]
 }

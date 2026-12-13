@@ -172,6 +172,21 @@ test('a relationship moved between ends with the same label names their IDs', ()
   assert.match(output, /-- "to: b → c" -->/u)
 })
 
+test('a relationship moved to one half of a split still says it moved', () => {
+  const [x, a, b, c] = [entity('x'), entity('a', 'A'), entity('b', 'B'), entity('c', 'C')]
+  const output = draw(
+    comparison({
+      changes: [
+        {id: 'b', before: ['a'], after: ['b', 'c'], status: 'unchanged', correspondence: 'split'},
+        {id: 'link', before: ['link'], after: ['link'], status: 'modified', correspondence: 'exact'},
+      ],
+      relationships: {before: [{...link('x', 'a'), id: 'link'}], after: [{...link('x', 'b'), id: 'link'}]},
+      entities: {before: [x, a], after: [x, b, c]},
+    }),
+  )
+  assert.match(output, /-- "to: A → B" -->/u)
+})
+
 test('refuses a document that isn’t a comparison', () => {
   assert.throws(() => draw({format: 'projections.extraction'}), /Expected a projections\.comparison document/u)
 })

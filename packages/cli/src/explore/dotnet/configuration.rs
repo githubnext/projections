@@ -21,7 +21,9 @@ const REQUIRED_CALL: &str = "GetRequiredValue";
 
 /// Reads of a configuration key that a `?? throw` right after them makes required: `GetValue<T>("Key")` and
 /// `GetConnectionString("Name")`, whose key is under `ConnectionStrings`; an indexer (`configuration["Key"]`) too.
-const OPTIONAL_CALLS: [(&str, Option<&str>); 2] = [("GetValue", None), ("GetConnectionString", Some("ConnectionStrings"))];
+const OPTIONAL_CALLS: [(&str, Option<&str>); 2] = [("GetValue", None), ("GetConnectionString", Some(CONNECTION_SECTION))];
+/// The section `GetConnectionString` reads its key under.
+const CONNECTION_SECTION: &str = "ConnectionStrings";
 
 /// What makes an optional read required: a null-coalescing `throw`.
 const COALESCE: &str = "??";
@@ -73,6 +75,8 @@ struct Read {
     /// Whether the section it is read from is known (`Receiver`): a key read through a section with a computed name
     /// can't be given a placeholder, and becomes a configuration need instead.
     resolved: bool,
+    /// Whether it is read as a connection string (`GetConnectionString`), under whatever section it is read through.
+    connection: bool,
 }
 
 /// The configuration an application requires to build its host (`required`).
@@ -142,6 +146,7 @@ fn reads(text: &str) -> Vec<Read> {
                     key,
                     r#type: None,
                     resolved: true,
+                    connection: false,
                 },
             ));
         }
@@ -178,6 +183,7 @@ fn guarded(text: &str, code: &str, start: usize, end: usize) -> Option<Read> {
                         key,
                         r#type,
                         resolved: true,
+                        connection: section.is_some(),
                     },
                 ));
             }
@@ -193,6 +199,7 @@ fn guarded(text: &str, code: &str, start: usize, end: usize) -> Option<Read> {
                     key,
                     r#type: None,
                     resolved: true,
+                    connection: false,
                 },
             ));
         }
@@ -206,12 +213,14 @@ fn guarded(text: &str, code: &str, start: usize, end: usize) -> Option<Read> {
 /// A read whose call or indexer starts at `at`, with its key under the section its receiver is (`receiver`), read as
 /// a `Uri` when it is passed to `new Uri(…)` (`uses::passed_to_uri`).
 fn under(text: &str, code: &str, at: usize, read: Read) -> Read {
-    let read = match read.r#type {
-        None if uses::passed_to_uri(code, at) => Read {
+    // Read as text (untyped, or as a string) and passed to `new Uri(…)`: read as a `Uri`.
+    let read = if typed_placeholder(&read).is_none() && !read.connection && uses::passed_to_uri(code, at) {
+        Read {
             r#type: Some(uses::URI_TYPE.to_owned()),
             ..read
-        },
-        _ => read,
+        }
+    } else {
+        read
     };
     // A call's receiver ends at the `.` before its name; an indexer's at its `[`.
     let before = code[..at].trim_end();
@@ -279,6 +288,15 @@ fn typed_placeholder(read: &Read) -> Option<&'static str> {
     (!value.is_empty()).then_some(*value)
 }
 
+/// Whether a key is a connection string's: directly under a `ConnectionStrings` section, which `GetConnectionString`
+/// reads, at any depth and in any case, as configuration keys are matched.
+fn connection_key(key: &str) -> bool {
+    let mut sections = key.rsplit(SECTION_SEPARATOR).skip(1);
+    sections
+        .next()
+        .is_some_and(|section| section.eq_ignore_ascii_case(CONNECTION_SECTION))
+}
+
 /// The placeholder for a read: one the type it is read as parses (`GetValue<T>`, or a `Uri` it is passed to), else a
 /// connection string's (one `GetConnectionString` reads), else text. A key's name says nothing of its value: an
 /// untyped key gets text, and a host that still fails on it is reported as a configuration need.
@@ -286,7 +304,7 @@ fn placeholder(read: &Read) -> String {
     if let Some(value) = typed_placeholder(read) {
         return value.to_owned();
     }
-    if read.key.starts_with("ConnectionStrings:") {
+    if read.connection || connection_key(&read.key) {
         CONNECTION_PLACEHOLDER.to_owned()
     } else {
         TEXT_PLACEHOLDER.to_owned()
@@ -415,12 +433,41 @@ var other = new MyUri(configuration.GetRequiredValue("Lookalike"));
     }
 
     #[test]
+    fn a_string_passed_to_new_uri_and_a_connection_string_in_a_section_get_their_placeholders() {
+        let found = keys(
+            r#"var endpoint = config.GetValue<string>("Endpoint") ?? throw new X();
+var uri = new Uri(endpoint);
+var direct = new Uri(config.GetValue<System.String>("Direct") ?? throw new X());
+var catalog = config.GetSection("Services").GetConnectionString("Catalog") ?? throw new X();
+var lower = config["Services:connectionstrings:Orders"] ?? throw new X();
+"#,
+        );
+        assert_eq!(
+            found,
+            [
+                ("Endpoint".into(), "http://localhost".into()),
+                ("Direct".into(), "http://localhost".into()),
+                ("Services:ConnectionStrings:Catalog".into(), "Host=localhost".into()),
+                ("Services:connectionstrings:Orders".into(), "Host=localhost".into()),
+            ]
+        );
+        // A name declared twice (two methods' own `value`) is no evidence for either.
+        let twice = keys(
+            r#"void A() { var value = config["First"] ?? throw new X(); }
+void B() { var value = Other(); var u = new Uri(value); }
+"#,
+        );
+        assert_eq!(twice, [("First".into(), "placeholder".into())]);
+    }
+
+    #[test]
     fn placeholders_say_what_the_key_is() {
         let text = |key: &str| {
             placeholder(&Read {
                 key: key.into(),
                 r#type: None,
                 resolved: true,
+                connection: false,
             })
         };
         // A name is no evidence: an untyped key that names an address gets text.
@@ -432,6 +479,7 @@ var other = new MyUri(configuration.GetRequiredValue("Lookalike"));
                 key: "Enabled".into(),
                 r#type: Some("bool".into()),
                 resolved: true,
+                connection: false,
             }),
             "false"
         );
@@ -440,6 +488,7 @@ var other = new MyUri(configuration.GetRequiredValue("Lookalike"));
                 key: "Name".into(),
                 r#type: Some("string".into()),
                 resolved: true,
+                connection: false,
             }),
             "placeholder"
         );

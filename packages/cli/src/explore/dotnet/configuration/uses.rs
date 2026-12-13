@@ -80,13 +80,25 @@ fn assigned_name(statement: &str) -> Option<&str> {
     (declared && !name.is_empty()).then_some(name)
 }
 
-/// Whether the file passes the local `name` to `new Uri(…)`, as the call's first argument.
+/// Whether the file passes the local `name` to `new Uri(…)`, as the call's first argument, when it assigns `name` only
+/// once: a name two scopes each declare (two methods' own `value`) can't be told apart, so it is no evidence.
 fn name_passed_to_uri(code: &str, name: &str) -> bool {
-    code.match_indices(name).any(|(at, _)| {
-        let word = |character: char| character.is_alphanumeric() || character == '_';
-        let whole = !code[..at].chars().next_back().is_some_and(word) && !code[at + name.len()..].chars().next().is_some_and(word);
+    let word = |character: char| character.is_alphanumeric() || character == '_';
+    let uses: Vec<usize> = code
+        .match_indices(name)
+        .map(|(at, _)| at)
+        .filter(|&at| !code[..at].chars().next_back().is_some_and(word) && !code[at + name.len()..].chars().next().is_some_and(word))
+        .collect();
+    let assigned = |at: usize| {
+        let after = code[at + name.len()..].trim_start();
+        after.starts_with('=') && !after.starts_with("==") && !after.starts_with("=>")
+    };
+    if uses.iter().filter(|&&at| assigned(at)).count() != 1 {
+        return false;
+    }
+    uses.iter().any(|&at| {
         let before = code[..at].trim_end();
         let after = code[at + name.len()..].trim_start();
-        whole && before.ends_with('(') && opens_uri(code, before.len() - 1) && (after.starts_with(')') || after.starts_with(','))
+        before.ends_with('(') && opens_uri(code, before.len() - 1) && (after.starts_with(')') || after.starts_with(','))
     })
 }

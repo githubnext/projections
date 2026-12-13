@@ -196,6 +196,98 @@ test('a damaged archive is refused, never read past its end', () => {
   assert.throws(() => unzip(local, 1000), /damaged entry/u)
 })
 
+test("a base branch run's completion plans each open pull request waiting on its commit, and no other", async () => {
+  const api = await fakeGitHub(repository)
+  try {
+    const own = {full_name: repository}
+    const fork = {full_name: 'fork/delivery'}
+    const baseSha = sha('a')
+    // Each pull request's merge commit, as GitHub has it now, merges its head into `into`.
+    const pull = (number, head, repo = own, ref = 'main', into = baseSha) => {
+      const merge = number.toString(16).padStart(40, 'c')
+      api.state.commits.set(merge, [into, head])
+      return {number, head: {sha: head, ref: `change-${number}`, repo}, base: {ref}, merge_commit_sha: merge}
+    }
+    const run = (id, head, number, extra = {}) => ({
+      id,
+      event: 'pull_request',
+      head_sha: head,
+      head_branch: `change-${number}`,
+      head_repository: own,
+      status: 'completed',
+      workflow_id: 7,
+      pull_requests: [],
+      ...extra,
+    })
+    // 25 recently updated pull requests from forks, merging into an older base, come before the one waiting on this run:
+    // none takes a place in the plan.
+    const stale = Array.from({length: 25}, (_, index) => 100 + index)
+    for (const number of stale) {
+      const head = number.toString(16).padStart(40, 'f')
+      api.state.pulls.set(number, pull(number, head, fork, 'main', sha('b')))
+      api.state.runs.push(run(1000 + number, head, number, {head_repository: fork}))
+    }
+    for (const value of [
+      pull(4, sha('4')),
+      pull(5, sha('5'), fork),
+      pull(6, sha('6')),
+      pull(7, sha('7')),
+      pull(8, sha('8')),
+      pull(9, sha('9'), own, 'release'),
+      pull(10, sha('3')),
+      pull(11, sha('3')),
+      // Pull request 12's merge commit is one GitHub no longer has: it is left out, and the rest are planned.
+      {...pull(12, sha('2')), merge_commit_sha: sha('0')},
+    ]) {
+      api.state.pulls.set(value.number, value)
+    }
+    api.state.runs.push(
+      run(200, sha('4'), 4, {pull_requests: [{number: 4, base: {sha: baseSha}}]}),
+      run(201, sha('5'), 5, {head_repository: fork}),
+      // Pull request 6 moved on: its completed run is of an older head, and its newer run compares it.
+      run(202, sha('e'), 6),
+      // Pull request 7's run merged into another commit.
+      run(203, sha('7'), 7, {pull_requests: [{number: 7, base: {sha: sha('b')}}]}),
+      // Pull request 8's completed run is another workflow's.
+      run(204, sha('8'), 8, {workflow_id: 9}),
+      run(205, sha('9'), 9),
+      // Pull requests 10 and 11 are two branches at one commit: each is compared with its own run.
+      run(206, sha('3'), 10, {pull_requests: [{number: 10}]}),
+      run(207, sha('3'), 11, {pull_requests: [{number: 11}]}),
+      run(208, sha('2'), 12),
+    )
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-plan-'))
+    const planFor = async workflowRun => {
+      const eventPath = path.join(directory, `event-${workflowRun.id}.json`)
+      writeFileSync(eventPath, JSON.stringify({workflow_run: {repository: own, ...workflowRun}}))
+      return script('pull-request/plan.mjs', {
+        GITHUB_API_URL: api.url,
+        GITHUB_REPOSITORY: repository,
+        GITHUB_EVENT_PATH: eventPath,
+        GH_TOKEN: 'read-token',
+        RUNNER_TEMP: directory,
+      })
+    }
+    const push = {id: 100, event: 'push', head_sha: baseSha, head_branch: 'main', head_repository: own, workflow_id: 7}
+    const pushed = await planFor(push)
+    assert.equal(pushed.status, 0, pushed.stderr)
+    assert.deepEqual(JSON.parse(pushed.outputs.runs), [
+      {run: 200, number: 4},
+      {run: 201, number: 5},
+      {run: 206, number: 10},
+      {run: 207, number: 11},
+    ])
+    assert.equal(pushed.outputs['expected-base'], baseSha)
+    // A pull request's own run is the one compared; a push that isn't this repository's plans nothing.
+    assert.deepEqual(JSON.parse((await planFor(run(200, sha('4'), 4))).outputs.runs), [{run: 200}])
+    assert.equal((await planFor(run(200, sha('4'), 4))).outputs['expected-base'], '')
+    assert.deepEqual(JSON.parse((await planFor({...push, head_repository: fork})).outputs.runs), [])
+    rmSync(directory, {recursive: true, force: true})
+  } finally {
+    api.close()
+  }
+})
+
 test('each projection is compared, drawn at the head or only reported, by what both sides hold', () => {
   const extracted = {status: 'extracted'}
   assert.deepEqual(projectionPlan(extracted, extracted), {status: 'compare'})
@@ -253,7 +345,7 @@ test('the comment shows each changed projection, theme-aware, with its changes, 
     'services.dark.png': 'https://github.com/octo-org/delivery/raw/1/pull/4/compare/services.dark.png',
   }
   const body = comparisonComment(index, {images, artifactUrl: 'https://artifact', runUrl: 'https://run'})
-  assert.ok(body.startsWith(`${comparisonMarker}\n### Projections\n`))
+  assert.ok(body.startsWith(`${comparisonMarker}\n<!-- projections:compared head=${sha('b')} base=${sha('a')} -->\n### Projections\n`))
   assert.match(body, /affects 2 projections: \x60teams\x60, \x60services\x60\./u)
   assert.match(body, /#### Teams \\<script\\>@\u2060everyone \(<code>teams<\/code>\)\n\n2 added, 1 removed\./u)
   // A title is Markdown in a heading: it can't add an image or a link.
@@ -343,6 +435,15 @@ test('nothing changed deletes the comment; a base not projected yet says so; ske
   )
   assert.throws(() => checkIndex(comparison([], {base: {revision: sha('a'), ref: 'main', run: '10 [x](u)'}})), /run ID is invalid/u)
   assert.throws(() => checkIndex(comparison([], {head: {revision: sha('c'), head: sha('b'), run: -1}})), /run ID is invalid/u)
+  assert.throws(
+    () => checkIndex(comparison([], {base: {revision: sha('a'), ref: 'main', missing: 'x', pending: 'yes'}})),
+    /base\.pending is invalid/u,
+  )
+  assert.throws(
+    () => checkIndex(comparison([], {base: {revision: sha('a'), ref: 'main', missing: 'x', moved: 'main'}})),
+    /base\.moved is invalid/u,
+  )
+  assert.throws(() => checkIndex(comparison([], {base: {revision: sha('a'), ref: 'main', moved: sha('b')}})), /base\.moved is invalid/u)
 })
 
 /** Runs one of the comparison's scripts with only `env` (and PATH and HOME): its status, output and step outputs. */
@@ -629,7 +730,7 @@ test('end to end: compare joins a pull request run with its base run and draws w
     },
   )
   api.state.commits.set(merge, [base, head])
-  api.state.pulls.set(4, {number: 4, head: {sha: head, repo: fork}, base: {ref: 'main', sha: base}})
+  api.state.pulls.set(4, {number: 4, head: {sha: head, ref: 'change', repo: fork}, base: {ref: 'main', sha: base}, merge_commit_sha: merge})
   const eventPath = path.join(directory, 'workflow-run.json')
   const workflowRun = {
     id: 200,
@@ -768,7 +869,7 @@ test('end to end: compare joins a pull request run with its base run and draws w
   assert.match(stale.stdout, /has moved on/u)
   const staleResolve = await script('pull-request/resolve.mjs', {...github, RUNNER_TEMP: temporary('resolve'), PROJECTIONS_TEST_CLI: cli})
   assert.equal(staleResolve.outputs.skip, 'true')
-  api.state.pulls.set(4, {number: 4, head: {sha: head, repo: fork}, base: {ref: 'main', sha: base}})
+  api.state.pulls.set(4, {number: 4, head: {sha: head, ref: 'change', repo: fork}, base: {ref: 'main', sha: base}, merge_commit_sha: merge})
 
   // Nothing changed any more: the comment is deleted.
   const unchanged = path.join(directory, 'unchanged')
@@ -795,6 +896,168 @@ test('end to end: compare joins a pull request run with its base run and draws w
   const missingPublish = await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: empty.outputs.directory})
   assert.equal(missingPublish.status, 0, missingPublish.stderr)
   assert.match(api.state.comments[0].body, /can't be compared yet/u)
+
+  // The base branch's run is still going when the pull request's finishes: the comment says it updates when it does.
+  const baseRun = {
+    id: 100,
+    event: 'push',
+    head_sha: base,
+    head_branch: 'main',
+    head_repository: fork,
+    status: 'in_progress',
+    workflow_id: 7,
+  }
+  api.state.runs.push(baseRun)
+  const waiting = await script('pull-request/resolve.mjs', {...github, RUNNER_TEMP: temporary('resolve'), PROJECTIONS_TEST_CLI: cli})
+  const waitingPlan = JSON.parse(readFileSync(path.join(waiting.outputs.directory, planFile), 'utf8'))
+  assert.match(waitingPlan.base.missing, /hasn't finished\. This comment updates when it does\./u)
+  const pending = await script('pull-request/render.mjs', {
+    ...environment,
+    PROJECTIONS_INPUTS: waiting.outputs.directory,
+    RUNNER_TEMP: temporary('render'),
+  })
+  assert.equal(
+    (await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: pending.outputs.directory})).status,
+    0,
+  )
+  assert.match(api.state.comments[0].body, /hasn't finished\. This comment updates when it does\./u)
+
+  // It finishes: its completion plans the pull request's run, which is compared, and the comment updated, with nothing
+  // from the push run but the event and GitHub's API.
+  Object.assign(baseRun, {status: 'completed', artifacts: [{id: 1, name: 'projections', directory: baseArtifact}]})
+  const pushEventPath = path.join(directory, 'push-run.json')
+  const {artifacts: _baseArtifacts, ...pushRun} = baseRun
+  writeFileSync(
+    pushEventPath,
+    JSON.stringify({workflow_run: {...pushRun, repository: {full_name: repository}}, repository: {default_branch: 'main'}}),
+  )
+  const pushGithub = {...github, GITHUB_EVENT_PATH: pushEventPath}
+  const planned = await script('pull-request/plan.mjs', {...pushGithub, GH_TOKEN: 'read-token', RUNNER_TEMP: temporary('plan')})
+  assert.equal(planned.status, 0, planned.stderr)
+  assert.deepEqual(JSON.parse(planned.outputs.runs), [{run: 200, number: 4}])
+  assert.equal(planned.outputs['expected-base'], base)
+  const onBase = await script('pull-request/resolve.mjs', {
+    ...pushGithub,
+    INPUT_RUN_ID: '200',
+    INPUT_EXPECTED_BASE: base,
+    RUNNER_TEMP: temporary('resolve'),
+    PROJECTIONS_TEST_CLI: cli,
+  })
+  assert.equal(onBase.outputs.skip, 'false', onBase.stdout + onBase.stderr)
+  assert.equal(JSON.parse(readFileSync(path.join(onBase.outputs.directory, planFile), 'utf8')).base.run, 100)
+  const onBaseRendered = await script('pull-request/render.mjs', {
+    ...environment,
+    PROJECTIONS_INPUTS: onBase.outputs.directory,
+    RUNNER_TEMP: temporary('render'),
+  })
+  const onBaseComment = await script('pull-request/post.mjs', {
+    ...commentEnvironment,
+    GITHUB_EVENT_PATH: pushEventPath,
+    PROJECTIONS_COMPARISON: onBaseRendered.outputs.directory,
+  })
+  assert.equal(onBaseComment.status, 0, onBaseComment.stderr)
+  assert.equal(api.state.comments.length, 1)
+  assert.doesNotMatch(api.state.comments[0].body, /can't be compared yet/u)
+  assert.match(api.state.comments[0].body, /affects 1 projection: \x60teams\x60/u)
+  // The pull request's own comparison, still waiting for the base, posting after it never replaces it.
+  const late = await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: pending.outputs.directory})
+  assert.equal(late.status, 0, late.stderr)
+  assert.match(late.stdout, /already compares [0-9a-f]{7} with its base; left as it is/u)
+  assert.match(api.state.comments[0].body, /affects 1 projection: \x60teams\x60/u)
+  // Nor after a comparison that found no change deleted the comment: the base run it waited for has finished.
+  const saved = api.state.comments.splice(0)
+  const afterDeletion = await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: pending.outputs.directory})
+  assert.equal(afterDeletion.status, 0, afterDeletion.stderr)
+  assert.match(afterDeletion.stdout, /has finished since; its comparison comments/u)
+  assert.equal(api.state.comments.length, 0)
+  api.state.comments.push(...saved)
+  // A merge commit GitHub no longer has (the pull request moved on) skips the comparison before any download.
+  const current = api.state.pulls.get(4)
+  api.state.pulls.set(4, {...current, merge_commit_sha: sha('9')})
+  const gone = await script('pull-request/resolve.mjs', {
+    ...pushGithub,
+    INPUT_RUN_ID: '200',
+    INPUT_EXPECTED_BASE: base,
+    RUNNER_TEMP: temporary('resolve'),
+    PROJECTIONS_TEST_CLI: cli,
+  })
+  assert.equal(gone.status, 0, gone.stderr)
+  assert.equal(gone.outputs.skip, 'true')
+  api.state.pulls.set(4, current)
+  // A merge commit that merges into another commit than the one whose run finished is never compared with it.
+  const blobsBefore = api.state.requests.filter(request => request.path.startsWith('/blobs/')).length
+  const elsewhere = await script('pull-request/resolve.mjs', {
+    ...pushGithub,
+    INPUT_RUN_ID: '200',
+    INPUT_EXPECTED_BASE: sha('d'),
+    RUNNER_TEMP: temporary('resolve'),
+    PROJECTIONS_TEST_CLI: cli,
+  })
+  assert.equal(elsewhere.outputs.skip, 'true')
+  assert.match(elsewhere.stdout, /merges into "[0-9a-f]{40}", not ddddddd/u)
+  // Skipped before any artifact is downloaded.
+  assert.equal(api.state.requests.filter(request => request.path.startsWith('/blobs/')).length, blobsBefore)
+
+  // The base branch moved on while the comment waited: GitHub's merge commit now merges into a newer commit, whose run
+  // finishes. The waiting comment says the comparison is out of date, and how to compare with the current base.
+  const moved = sha('e')
+  const movedMerge = sha('f')
+  api.state.commits.set(movedMerge, [moved, head])
+  baseRun.status = 'in_progress'
+  api.state.comments.splice(0)
+  assert.equal(
+    (await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: pending.outputs.directory})).status,
+    0,
+  )
+  assert.match(api.state.comments[0].body, /hasn't finished\. This comment updates when it does\./u)
+  baseRun.status = 'completed'
+  api.state.pulls.set(4, {...current, merge_commit_sha: movedMerge})
+  const blobsBeforeMoved = api.state.requests.filter(request => request.path.startsWith('/blobs/')).length
+  const outdated = await script('pull-request/resolve.mjs', {
+    ...pushGithub,
+    INPUT_RUN_ID: '200',
+    INPUT_EXPECTED_BASE: moved,
+    RUNNER_TEMP: temporary('resolve'),
+    PROJECTIONS_TEST_CLI: cli,
+  })
+  assert.equal(outdated.outputs.skip, 'false', outdated.stdout + outdated.stderr)
+  const outdatedPlan = JSON.parse(readFileSync(path.join(outdated.outputs.directory, planFile), 'utf8'))
+  assert.equal(outdatedPlan.base.revision, base)
+  assert.equal(outdatedPlan.base.moved, moved)
+  // Only the pull request's artifact: nothing of either base is downloaded.
+  assert.equal(api.state.requests.filter(request => request.path.startsWith('/blobs/')).length, blobsBeforeMoved + 1)
+  const outdatedRendered = await script('pull-request/render.mjs', {
+    ...environment,
+    PROJECTIONS_INPUTS: outdated.outputs.directory,
+    RUNNER_TEMP: temporary('render'),
+  })
+  assert.equal(outdatedRendered.status, 0, outdatedRendered.stderr)
+  const outdatedEnvironment = {
+    ...commentEnvironment,
+    GITHUB_EVENT_PATH: pushEventPath,
+    PROJECTIONS_COMPARISON: outdatedRendered.outputs.directory,
+  }
+  const outdatedComment = await script('pull-request/post.mjs', outdatedEnvironment)
+  assert.equal(outdatedComment.status, 0, outdatedComment.stderr)
+  assert.equal(api.state.comments.length, 1)
+  assert.match(
+    api.state.comments[0].body,
+    /This pull request's comparison is out of date: the base branch \\\(main\\\) has moved on to eeeeeee/u,
+  )
+  assert.match(api.state.comments[0].body, /Push to the pull request or re-run its workflow to compare it with the current base\./u)
+  assert.doesNotMatch(api.state.comments[0].body, /This comment updates when it does/u)
+  // It never replaces a comparison, nor comments where there was none.
+  api.state.comments.splice(0, 1, ...saved)
+  const notWaiting = await script('pull-request/post.mjs', outdatedEnvironment)
+  assert.match(notWaiting.stdout, /already compares [0-9a-f]{7} with its base; left as it is/u)
+  assert.match(api.state.comments[0].body, /affects 1 projection: \x60teams\x60/u)
+  api.state.comments.splice(0)
+  const noComment = await script('pull-request/post.mjs', outdatedEnvironment)
+  assert.equal(noComment.status, 0, noComment.stderr)
+  assert.match(noComment.stdout, /isn't waiting on [0-9a-f]{7}'s base; left as it is/u)
+  assert.equal(api.state.comments.length, 0)
+  api.state.comments.push(...saved)
+  api.state.pulls.set(4, current)
 
   // A run whose pull request head is another repository's than the run's is refused.
   api.state.pulls.set(4, {number: 4, head: {sha: head, repo: {full_name: 'someone/else'}}, base: {ref: 'main', sha: base}})

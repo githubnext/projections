@@ -10,7 +10,8 @@ import {appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, wri
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {gitHub} from '../github.mjs'
-import {runPullRequest} from '../run-pull-request.mjs'
+import {commitSha} from '../lib.mjs'
+import {associatedPullRequests, runPullRequest} from '../run-pull-request.mjs'
 import {unzip, writeFiles} from '../zip.mjs'
 import {
   annotation,
@@ -22,6 +23,7 @@ import {
   mergeParents,
   planFile,
   producerTag,
+  shown,
   skippedSummary,
 } from './lib.mjs'
 
@@ -75,6 +77,29 @@ async function download(id, directory) {
 }
 
 // The pull request's run: its artifact, which pull request it projected, and that the pull request is still there.
+/** A commit's first parent, or undefined when GitHub no longer has the commit (its pull request moved on). */
+async function firstParent(commit) {
+  try {
+    return (await client.request(`/commits/${commit}`)).parents?.[0]?.sha
+  } catch (error) {
+    if ([404, 422].includes(error.status)) return undefined
+    throw error
+  }
+}
+
+// Compared when a base branch run finishes: before anything is downloaded, the run's one pull request must merge into
+// that run's commit as GitHub has it now; the merge commit the run projected is checked again below.
+const expectedBase = environment.INPUT_EXPECTED_BASE ?? ''
+if (expectedBase && !commitSha.test(expectedBase)) throw new Error(`expected-base must be a commit SHA, not ${shown(expectedBase)}`)
+if (expectedBase) {
+  const numbers = await associatedPullRequests(client.request, run)
+  if (numbers.length !== 1) skip(`run ${run.id} is associated with ${numbers.length} pull requests, not one`)
+  const {merge_commit_sha: mergeCommit} = await client.request(`/pulls/${numbers[0]}`)
+  const parent = mergeCommit ? await firstParent(mergeCommit) : undefined
+  if (parent !== expectedBase) {
+    skip(`pull request #${numbers[0]} merges into ${shown(parent)}, not ${expectedBase.slice(0, 7)}: that commit's run compares it`)
+  }
+}
 const headManifest = await download(run.id, path.join(inputs, 'head'))
 if (!headManifest) skip(`run ${run.id} uploaded no ${artifactName} artifact`)
 const headProblem = manifestProblem(headManifest, {kind: 'pull-request', repository, run: run.id, head: run.head_sha})
@@ -96,9 +121,13 @@ try {
   skip(`GitHub no longer has the merge commit ${revision.slice(0, 7)} run ${run.id} projected; its pull request's next run compares`)
 }
 if (!base) skip(`${revision.slice(0, 7)} isn't a merge commit of pull request #${number}'s head`, 'warning')
+// Compared when a base branch run finishes: GitHub's merge commit for the pull request merges into that run's commit
+// (checked above), but the one this run projected merges into an older one. The base branch has moved on since, and
+// nothing compares this run with either: its comment says so, rather than wait for a comparison that won't come.
+const movedTo = expectedBase && base !== expectedBase ? expectedBase : undefined
 
 const branch = pull.base.ref
-const runs = await client.list(`/actions/runs?head_sha=${base}&event=push`, {key: 'workflow_runs', limit: 3})
+const runs = movedTo ? [] : await client.list(`/actions/runs?head_sha=${base}&event=push`, {key: 'workflow_runs', limit: 3})
 let baseManifest
 let baseRun
 for (const candidate of baseRuns(runs, {revision: base, branch, repository, workflowId: run.workflow_id})) {
@@ -112,10 +141,13 @@ for (const candidate of baseRuns(runs, {revision: base, branch, repository, work
 const pending = runs.some(
   value => value.event === 'push' && value.head_branch === branch && value.head_sha === base && value.status !== 'completed',
 )
-/** Why there is no base artifact to compare with: its run is still going, or no run uploaded one. */
+/** Why there is no base artifact to compare with: the base moved on, its run is still going, or no run uploaded one. */
 function missingReason() {
-  if (pending) return `the base branch's run for its commit ${base.slice(0, 7)} hasn't finished.`
-  return `no run of the base branch (${branch}) has uploaded a ${artifactName} artifact for its commit ${base.slice(0, 7)}.`
+  if (movedTo) {
+    return `the base branch (${branch}) has moved on to ${movedTo.slice(0, 7)} since run ${run.id} merged the pull request into ${base.slice(0, 7)}, and this comment won't update. Push to the pull request or re-run its workflow to compare it with the current base.`
+  }
+  if (pending) return `the base branch's run for its commit ${base.slice(0, 7)} hasn't finished. This comment updates when it does.`
+  return `no run of the base branch (${branch}) has uploaded a ${artifactName} artifact for its commit ${base.slice(0, 7)} yet. This comment updates when one does.`
 }
 const missing = baseManifest ? undefined : missingReason()
 if (!baseManifest) rmSync(path.join(inputs, 'base'), {recursive: true, force: true})
@@ -169,7 +201,13 @@ const plan = {
   repository,
   number,
   head: {revision, head: run.head_sha, run: run.id, cli: producerTag(headManifest)},
-  base: {revision: base, ref: branch, ...(baseRun ? {run: baseRun, cli: producerTag(baseManifest)} : {missing})},
+  base: {
+    revision: base,
+    ref: branch,
+    ...(baseRun
+      ? {run: baseRun, cli: producerTag(baseManifest)}
+      : {missing, ...(pending ? {pending: true} : {}), ...(movedTo ? {moved: movedTo} : {})}),
+  },
   cli: used,
   notes,
 }

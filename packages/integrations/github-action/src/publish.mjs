@@ -30,39 +30,6 @@ const event = JSON.parse(readFileSync(test || environment.GITHUB_EVENT_PATH, 'ut
 const eventName = test ? environment.PROJECTIONS_TEST_EVENT_NAME : environment.GITHUB_EVENT_NAME
 const repository = environment.GITHUB_REPOSITORY ?? ''
 
-/** The target from the publish command's inputs, or from the Action's deprecated ones. */
-function target() {
-  if (environment.INPUT_SNAPSHOTS_COMMIT === undefined) {
-    const options = {branch: environment.INPUT_BRANCH, path: environment.INPUT_PATH, message: environment.INPUT_MESSAGE, of: index.of}
-    return publishTarget(index.subject, event, options, repository)
-  }
-  const options = deprecatedPublishOptions(index.subject, {
-    commit: environment.INPUT_SNAPSHOTS_COMMIT === 'true',
-    path: environment.INPUT_SNAPSHOTS_PATH,
-    branch: environment.INPUT_SNAPSHOTS_BRANCH,
-    message: environment.INPUT_SNAPSHOTS_COMMIT_MESSAGE,
-  })
-  return options.reason ? options : publishTarget(index.subject, event, options, repository, deprecatedPublishNames)
-}
-
-// Checked before anything is committed: they may come from an artifact another job uploaded.
-const snapshots = checkSnapshots(
-  index,
-  name => readFileSync(path.join(directory, name)),
-  name => statSync(path.join(directory, name)).size,
-)
-const problem = subjectProblem(index.subject, eventName, event)
-if (problem) throw new Error(`These snapshots can't be published from this run: ${problem}`)
-const destination = target()
-if (!destination.branch) {
-  console.log(`Snapshots are not committed: ${destination.reason}.`)
-  process.exit(0)
-}
-if (!snapshots.length) {
-  console.log('There are no snapshots to commit.')
-  process.exit(0)
-}
-
 // Testing the publish command: a stand-in for GitHub's API.
 const api = `${environment.PROJECTIONS_TEST_API_URL || environment.GITHUB_API_URL || 'https://api.github.com'}/repos/${repository}`
 const headers = {
@@ -81,6 +48,47 @@ async function request(route, init = {}) {
   return response.json()
 }
 const encode = value => value.split('/').map(encodeURIComponent).join('/')
+
+// The pull request run the snapshots are of, on a workflow_run: the triggering run, or, with run-id (a comparison a
+// base branch run's completion triggered), that run as GitHub's API has it.
+const runId = environment.INPUT_RUN_ID ?? ''
+if (runId && (eventName !== 'workflow_run' || !/^[1-9]\d{0,18}$/u.test(runId))) {
+  throw new Error(`run-id names the compared pull request run on a workflow_run event, not ${JSON.stringify(runId)} on ${eventName}`)
+}
+const runEvent = runId ? {...event, workflow_run: await request(`/actions/runs/${runId}`)} : event
+
+/** The target from the publish command's inputs, or from the Action's deprecated ones. */
+function target() {
+  if (environment.INPUT_SNAPSHOTS_COMMIT === undefined) {
+    const options = {branch: environment.INPUT_BRANCH, path: environment.INPUT_PATH, message: environment.INPUT_MESSAGE, of: index.of}
+    return publishTarget(index.subject, runEvent, options, repository)
+  }
+  const options = deprecatedPublishOptions(index.subject, {
+    commit: environment.INPUT_SNAPSHOTS_COMMIT === 'true',
+    path: environment.INPUT_SNAPSHOTS_PATH,
+    branch: environment.INPUT_SNAPSHOTS_BRANCH,
+    message: environment.INPUT_SNAPSHOTS_COMMIT_MESSAGE,
+  })
+  return options.reason ? options : publishTarget(index.subject, runEvent, options, repository, deprecatedPublishNames)
+}
+
+// Checked before anything is committed: they may come from an artifact another job uploaded.
+const snapshots = checkSnapshots(
+  index,
+  name => readFileSync(path.join(directory, name)),
+  name => statSync(path.join(directory, name)).size,
+)
+const problem = subjectProblem(index.subject, eventName, runEvent)
+if (problem) throw new Error(`These snapshots can't be published from this run: ${problem}`)
+const destination = target()
+if (!destination.branch) {
+  console.log(`Snapshots are not committed: ${destination.reason}.`)
+  process.exit(0)
+}
+if (!snapshots.length) {
+  console.log('There are no snapshots to commit.')
+  process.exit(0)
+}
 
 /** The branch's head commit, or undefined when it doesn't exist. */
 async function head(branch) {
@@ -108,9 +116,12 @@ async function committed(file, commit) {
 // pull requests from its head branch), at the head the run ran for, and the branch committed to is neither of its
 // branches. Anything ambiguous publishes nothing.
 if (eventName === 'workflow_run') {
-  const run = event.workflow_run
+  const run = runEvent.workflow_run
   const fail = why => {
     throw new Error(`These snapshots can't be published from this run: ${why}`)
+  }
+  if (run?.event !== 'pull_request' || run.repository?.full_name !== repository) {
+    fail(`run ${run?.id} isn't a pull request run of ${repository}`)
   }
   const {pull, problem: unbound} = await runPullRequest(request, run, index.subject.number)
   if (unbound) fail(unbound)

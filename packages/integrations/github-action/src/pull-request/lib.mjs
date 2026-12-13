@@ -11,6 +11,8 @@ export const comparisonIndex = 'comparison.json'
 export const planFile = 'plan.json'
 /** The most bytes of a downloaded artifact, zipped and unzipped: 60 projections' documents, with room to spare. */
 export const maxArtifactBytes = 1024 * 1024 * 1024
+/** The most pull requests one base branch run's completion compares: each is three jobs. */
+export const maxFanOut = 20
 /** The most projections drawn: the comment shows each one's images, and GitHub limits how many a comment may hold. */
 export const maxDrawn = 20
 /** The most bytes of the CLI's output read: its error, and the start of a change list, which the comment cuts shorter. */

@@ -15,6 +15,24 @@
  * @returns {Promise<{pull?: any, problem?: string}>}
  */
 export async function runPullRequest(request, run, number) {
+  const numbers = await associatedPullRequests(request, run)
+  if (numbers.length !== 1) return {problem: `run ${run?.id} is associated with ${numbers.length} pull requests, not one`}
+  if (numbers[0] !== number) return {problem: `pull request #${number} isn't the one run ${run?.id} ran for`}
+  const pull = await request(`/pulls/${number}`)
+  if (pull.head?.repo?.full_name !== run?.head_repository?.full_name) {
+    return {problem: `pull request #${number}'s head isn't the repository run ${run?.id} ran for`}
+  }
+  return {pull}
+}
+
+/**
+ * The numbers of the pull requests GitHub associates with `run`: the run's own `pull_requests`, or, for a run from a
+ * fork, where that list is empty, the open pull requests from its head repository and branch.
+ * @param {(route: string) => Promise<any>} request
+ * @param {any} run
+ * @returns {Promise<number[]>}
+ */
+export async function associatedPullRequests(request, run) {
   const repository = run?.head_repository
   const listed = run?.pull_requests?.length
     ? run.pull_requests
@@ -23,12 +41,5 @@ export async function runPullRequest(request, run, number) {
           `/pulls?state=open&per_page=100&head=${encodeURIComponent(`${String(repository?.full_name).split('/')[0]}:${run?.head_branch}`)}`,
         )
       ).filter(pull => pull.head?.repo?.full_name === repository?.full_name)
-  const numbers = [...new Set(listed.map(pull => pull.number))]
-  if (numbers.length !== 1) return {problem: `run ${run?.id} is associated with ${numbers.length} pull requests, not one`}
-  if (numbers[0] !== number) return {problem: `pull request #${number} isn't the one run ${run?.id} ran for`}
-  const pull = await request(`/pulls/${number}`)
-  if (pull.head?.repo?.full_name !== repository?.full_name) {
-    return {problem: `pull request #${number}'s head isn't the repository run ${run?.id} ran for`}
-  }
-  return {pull}
+  return [...new Set(listed.map(pull => pull.number))]
 }

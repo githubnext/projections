@@ -1351,7 +1351,15 @@ test("on a workflow_run, publish commits only the triggering run's pull request'
     // From a fork the run lists no pull request: the open ones from its head branch say which it is.
     const event = {
       repository: {default_branch: 'main'},
-      workflow_run: {id: 300, head_sha: head, head_branch: 'feature', head_repository: repo, pull_requests: []},
+      workflow_run: {
+        id: 300,
+        event: 'pull_request',
+        repository: {full_name: 'octo-org/delivery'},
+        head_sha: head,
+        head_branch: 'feature',
+        head_repository: repo,
+        pull_requests: [],
+      },
     }
     const snapshots = number =>
       snapshotDirectory({kind: 'pull-request', number, base: repeatedSha('a'), head, revision: repeatedSha('e')}, [
@@ -1379,6 +1387,52 @@ test("on a workflow_run, publish commits only the triggering run's pull request'
     assert.match(both.stderr, /run 300 is associated with 2 pull requests, not one/u)
     assert.equal(api.refs.get('projections-snapshots'), before)
     assert.equal(api.refs.get('release'), undefined)
+  } finally {
+    api.close()
+  }
+})
+
+test('when a base branch run triggered the comparison, publish takes the compared run from run-id', async () => {
+  const head = repeatedSha('b')
+  const own = {full_name: 'octo-org/delivery', owner: {login: 'octo-org'}}
+  const compared = {
+    id: 300,
+    event: 'pull_request',
+    repository: own,
+    head_sha: head,
+    head_branch: 'feature',
+    head_repository: own,
+    pull_requests: [{number: 7}],
+  }
+  const api = await fakeGitHub({
+    pulls: {7: {number: 7, head: {sha: head, ref: 'feature', repo: own}, base: {ref: 'main'}}},
+    runs: {300: compared},
+  })
+  try {
+    const event = {
+      repository: {default_branch: 'main'},
+      workflow_run: {id: 100, event: 'push', repository: own, head_sha: repeatedSha('a'), head_branch: 'main', head_repository: own},
+    }
+    const directory = snapshotDirectory({kind: 'pull-request', number: 7, base: repeatedSha('a'), head, revision: repeatedSha('e')}, [
+      ['files.light.png', 'light'],
+    ])
+    const run = inputs => publish(api, directory, event, inputs, {match: false, name: 'workflow_run'})
+    const published = await run({INPUT_BRANCH: 'projections-snapshots', INPUT_RUN_ID: '300'})
+    assert.equal(published.status, 0, published.stderr)
+    assert.ok(api.trees.get(api.commits.get(api.refs.get('projections-snapshots')).tree).has('pull/7/files.light.png'))
+    // Without it, the push run that triggered it is no pull request's, and nothing is published.
+    const without = await run({INPUT_BRANCH: 'projections-snapshots'})
+    assert.notEqual(without.status, 0)
+    assert.match(without.stderr, /can't be published from this run/u)
+    // run-id names a run only on a workflow_run event.
+    const onPush = await publish(
+      api,
+      directory,
+      {...event, after: repeatedSha('a'), ref: 'refs/heads/main'},
+      {INPUT_RUN_ID: '300'},
+      {match: false, name: 'push'},
+    )
+    assert.match(onPush.stderr, /run-id names the compared pull request run on a workflow_run event/u)
   } finally {
     api.close()
   }

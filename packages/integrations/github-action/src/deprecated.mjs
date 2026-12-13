@@ -85,7 +85,6 @@ const replacements = {
       '    types: [completed]',
       'jobs:',
       '  pull-request:',
-      "    if: github.event.workflow_run.event == 'pull_request'",
       '    uses: githubnext/projections/.github/workflows/pull-request.yml@v0',
       '    permissions:',
       '      actions: read',

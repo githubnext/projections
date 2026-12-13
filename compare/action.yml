@@ -14,6 +14,11 @@ inputs:
       The pull request's Projections run to compare. The default, on a workflow_run event, is the run that triggered
       this one.
     default: ${{ github.event.workflow_run.id }}
+  expected-base:
+    description: >-
+      Compare only when the pull request's merge commit merges into this commit, else skip: the base branch commit
+      whose run's completion triggered the comparison. Empty compares with whatever the merge commit merges into.
+    default: ''
   artifact-name:
     description: The artifact the Projections Action uploads in both runs (its artifact-name)
     default: projections
@@ -76,6 +81,7 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.token }}
         INPUT_RUN_ID: ${{ inputs.run-id }}
+        INPUT_EXPECTED_BASE: ${{ inputs.expected-base }}
         INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
         INPUT_CLI_REPOSITORY: ${{ github.action_repository }}
       run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/pull-request/resolve.mjs"

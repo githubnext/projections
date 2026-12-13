@@ -24,8 +24,8 @@ inputs:
     default: ''
   token:
     description: >-
-      Token that comments; it needs pull-requests write, and actions read outside a workflow_run event, to read the
-      compared run
+      Token that comments; it needs pull-requests write, and actions read unless the compared pull request run
+      triggered this one, to read that run
     default: ${{ github.token }}
 runs:
   using: composite

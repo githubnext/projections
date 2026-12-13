@@ -741,20 +741,67 @@ test('a changed version rolls part by part as progress moves, the same scrubbed 
 })
 
 test('a rolled version holds its still digits where the plain text draws them in a host’s own monospace font', async ({page}) => {
-  const was = lockfile({'react-query': '5.107.2'})
-  const now = lockfile({'react-query': '5.108.5'})
+  // Courier New advances 0.6 em, not Projector Mono's 0.62, so any move made at a nominal advance would show. `query`
+  // only swaps digits; `suffix` opens columns right of its held core, which slides left as they open; `minor` opens one
+  // inside it.
+  const was = lockfile({query: '5.107.2', suffix: '1.0.0', minor: '1.9.4'})
+  const now = lockfile({query: '5.108.5', suffix: '1.0.0-rc.12', minor: '1.10.4'})
   const tokens = {'font-family-mono': "'Courier New', 'DejaVu Sans Mono', monospace"}
   const renderer = await openRenderer(page, {renderer: 'dependencies', before: was, after: now, progress: 0, tokens})
-  const plain = await glyphs(renderer.frame, 'package:react-query')
-  let rolled = 0
-  for (let step = 1; step < 50; step++) {
-    await renderer.seek(step / 50)
-    const frame = await glyphs(renderer.frame, 'package:react-query')
-    for (const glyph of frame.filter(item => item.role === 'still')) {
-      rolled++
-      const at = plain.find(item => item.text === glyph.text && Math.abs(item.x - glyph.x) <= 0.5)
-      expect(at, `${glyph.text} at ${step / 50} where the plain text draws it`).toBeDefined()
+  const ids = ['package:query', 'package:suffix', 'package:minor']
+  const drawn = async () => Promise.all(ids.map(id => glyphs(renderer.frame, id)))
+  const starts = await drawn()
+  await renderer.seek(1)
+  const ends = await drawn()
+  const coarse = Array.from({length: 49}, (_, index) => (index + 1) / 50)
+  const sample = async (progresses: readonly number[]) => {
+    const read: {progress: number; cards: Glyph[][]}[] = []
+    for (const progress of progresses) {
+      await renderer.seek(progress)
+      read.push({progress, cards: await drawn()})
     }
+    return read
   }
-  expect(rolled, 'the version rolled').toBeGreaterThan(0)
+  const scrubbed = await sample(coarse)
+  // A move made at the wrong advance shows most as room starts to open, which a coarse scrub steps over: scrub finely
+  // from just before each roll starts.
+  const start = scrubbed.find(frame => frame.cards.some(card => card.some(glyph => glyph.role === 'still')))?.progress ?? 0
+  const fine = await sample(Array.from({length: 60}, (_, index) => start - 0.02 + index / 1000))
+  const frames = [...scrubbed, ...fine].toSorted((a, b) => a.progress - b.progress).map(frame => frame.cards)
+  expect(
+    frames.some(cards => cards.every(card => card.some(glyph => glyph.role === 'still'))),
+    'each version rolled',
+  ).toBe(true)
+  const snapping = 12 / 64
+  ids.forEach((id, card) => {
+    const plain = [...(starts[card] ?? []), ...(ends[card] ?? [])]
+    let previous: number | undefined
+    // Through every frame, plain or rolling, the version's first character only slides left (its distance from the right
+    // end only grows), never jumping right as room starts to open.
+    for (const cards of [starts, ...frames, ends]) {
+      const first = (cards[card] ?? []).find(glyph => glyph.role === 'still' || glyph.role === 'plain')
+      if (!first) continue
+      if (previous !== undefined) {
+        expect(first.x, `${id}: its first held character slides one way`).toBeGreaterThanOrEqual(previous - snapping)
+      }
+      previous = first.x
+    }
+    // Rolling starts with the held characters where the old plain text draws them, and ends where the new one does.
+    const rolled = frames.map(cards => (cards[card] ?? []).filter(glyph => glyph.role === 'still')).filter(held => held.length > 0)
+    const near = (held: readonly Glyph[] | undefined, text: readonly Glyph[] | undefined) =>
+      (held ?? []).every(glyph => (text ?? []).some(item => item.text === glyph.text && Math.abs(item.x - glyph.x) <= 0.5))
+    expect(near(rolled[0], starts[card]), `${id} starts where the old version is drawn`).toBe(true)
+    expect(near(rolled.at(-1), ends[card]), `${id} ends where the new version is drawn`).toBe(true)
+    // Swapped digits never move sideways: every held query character is where the plain text draws it.
+    if (id === 'package:query') {
+      for (const cards of frames) {
+        for (const glyph of (cards[card] ?? []).filter(item => item.role === 'still')) {
+          expect(
+            plain.some(item => item.text === glyph.text && Math.abs(item.x - glyph.x) <= 0.5),
+            `${glyph.text} held in place`,
+          ).toBe(true)
+        }
+      }
+    }
+  })
 })

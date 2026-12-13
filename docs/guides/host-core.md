@@ -117,18 +117,12 @@ display only `availableModes` in the renderer's order, hide the mode switch when
 only one mode exists, and show playback, loop, and speed controls only in
 animated mode.
 
-To avoid unnecessary reloads, the after pane stays mounted across mode switches
-(becoming the animated frame and back), so switching modes loads at most the
-before frame, and only the first time. Once side by side or swipe has opened the
-before pane, the stage keeps it while animated or diff mode shows, hidden (not
-painted, out of the layout, inert and hidden from assistive technology) at the
-size it last had. It keeps receiving the documents, filter, selection and theme,
-so side by side and swipe show again at once, up to date and without a new
-layout. A host that measures the stage's frames skips the kept one
-(`keptPaneSelector`). Switching revision pairs reuses the existing frames and
-sends a fresh `init`. Each frame stays transparent behind its loading status
-until its first `rendered` message (`PaneState.status` transitions to `ready`),
-preventing unthemed flashes.
+To avoid reloads, the after pane stays mounted across mode switches (becoming
+the animated frame and back), and once opened the before pane is kept (hidden,
+inert, at its last size and still updated) while animated or diff shows; hosts
+that measure frames skip it (`keptPaneSelector`). New pairs reuse the frames
+with a new `init`. A frame stays transparent behind its loading status until its
+first `rendered` message (`PaneState.status` `ready`): no unthemed flash.
 
 **Legend.** Renderers can emit a `legend` (`legend {title?, items}`) instead of
 drawing one inside each pane. The controller surfaces it as `legend` (from the

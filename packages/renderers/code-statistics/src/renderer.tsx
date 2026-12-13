@@ -185,7 +185,7 @@ export function CodeStatisticsRenderer(props: RendererProps<typeof accepts>) {
         <StatisticsTable
           props={props}
           metrics={metrics}
-          rows={metrics ? rows : 'language'}
+          rows={metrics ? legendTitle : 'language'}
           scope={scope}
           rowProgress={id => (diff ? 1 : (motions.get(id)?.local ?? 1))}
         />

@@ -95,7 +95,9 @@ export function summaryFigures(subject: ViewSubject, items?: readonly SummaryIte
     const kind: SummaryKind = {...(item.collection ? {collection: item.collection} : {}), kind: item.kind}
     const matched = counts.filter(counted => matchesKind(counted, kind))
     if (!matched.length) continue
-    const key = item.noun ? item.noun.plural.toLocaleLowerCase() : `kind:${item.collection ?? '*'}:${item.kind}`
+    // Kinds named alike share a figure; a kind without words has one of its own. Each has its own namespace, so no
+    // declared plural can be taken for an unnamed kind.
+    const key = item.noun ? `noun:${item.noun.plural.toLocaleLowerCase()}` : `kind:${item.collection ?? '*'}:${item.kind}`
     let figure = figures.get(key)
     if (!figure) {
       figure = {type: 'count', key, ...(item.noun ? {noun: item.noun} : {}), kinds: [], count: 0, added: 0, removed: 0, modified: 0}

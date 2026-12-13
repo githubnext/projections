@@ -24,6 +24,8 @@ export const declaredNouns = {
   mail: {singular: 'mail service', plural: 'mail services'},
   flag: {singular: 'feature flag', plural: 'feature flags'},
   module: {singular: 'module', plural: 'modules'},
+  // architecture/v0: a module's components.
+  component: {singular: 'component', plural: 'components'},
   package: {singular: 'package', plural: 'packages'},
   // aspire-app-model: an AppHost's resources, by the kind of `Add*` call that adds them.
   'app-host': {singular: 'AppHost', plural: 'AppHosts'},

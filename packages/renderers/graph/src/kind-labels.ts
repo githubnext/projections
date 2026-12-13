@@ -51,6 +51,10 @@ export const kindLabels: Readonly<Record<string, string>> = {
   'target-framework': 'Target framework',
   target: 'Target',
   product: 'Product',
+  // The architecture schema's component, which a module contains.
+  component: 'Component',
+  // The dependencies renderer's summary card of the packages a direct dependency brings in.
+  transitive: 'Transitive',
 }
 
 /** A kind's word on the graph renderers' cards (`kindLabels`), or `undefined` for a kind they don't name. */

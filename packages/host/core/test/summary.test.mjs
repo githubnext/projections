@@ -166,7 +166,7 @@ test('a renderer fact is a figure of its own: its count as sent, its icon and to
   assert.deepEqual(
     figures.map(figure => [figure.type, figure.key, figure.count]),
     [
-      ['count', 'workspaces', 2],
+      ['count', 'noun:workspaces', 2],
       ['fact', 'fact:fresh', 1],
       ['fact', 'fact:note', 3],
     ],
@@ -298,4 +298,19 @@ test('a comparison that adds or removes what the projection describes says so on
   assert.equal(probe({subject: {...adding, before: legacy}}).presence.change, 'added')
   // Present throughout: no lead.
   assert.doesNotMatch(renderToStaticMarkup(createElement(SummaryBar, {projection: probe({})})), /data-summary-presence/u)
+})
+
+test('a kind without words never shares a figure with a kind whose declared plural reads like its key', () => {
+  const one = {mode: 'extraction', extraction: extraction([entity('a', 'workspace'), entity('lib', 'external-package')])}
+  const figures = summaryFigures(one, [
+    {type: 'count', collection: 'entities', kind: 'workspace', count: 1},
+    {type: 'count', kind: 'external-package', noun: {singular: 'odd', plural: 'kind:entities:workspace'}, count: 1},
+  ])
+  assert.deepEqual(
+    figures.map(figure => [figure.key, figure.count]),
+    [
+      ['kind:entities:workspace', 1],
+      ['noun:kind:entities:workspace', 1],
+    ],
+  )
 })

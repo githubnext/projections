@@ -1,6 +1,6 @@
 use projections_cli::artifact::{
-    MAX_ARTIFACT_BYTES, MAX_DOCUMENT_BYTES, base64, byte_sha256, compare_extractions, compare_extractions_with, parse, read_artifact,
-    read_document, validate_comparison, validate_comparison_with, validate_definition, validate_extraction,
+    MAX_ARTIFACT_BYTES, MAX_DOCUMENT_BYTES, base64, byte_sha256, checked_comparison, compare_extractions, compare_extractions_with, parse,
+    read_artifact, read_document, validate_comparison, validate_comparison_with, validate_definition, validate_extraction,
 };
 use serde_json::{Value, json};
 use std::fs;
@@ -707,6 +707,26 @@ fn a_built_in_comparator_runs_from_the_cli_and_its_comparisons_are_reproduced_wi
         let mut forged = comparison.clone();
         forged["comparator"]["id"] = json!("default");
         assert!(validate_comparison(&forged).is_err());
+        assert!(checked_comparison(&comparison, None).unwrap().1);
+        // Another CLI's version of it is checked against its extractions as saved, not reproduced, and validate says so.
+        let mut older = comparison.clone();
+        older["comparator"]["digest"] = json!(format!("sha256:{}", "0".repeat(64)));
+        let (saved, reproduced) = checked_comparison(&older, None).unwrap();
+        assert!(!reproduced);
+        let notice = "Another version of the api-compatibility comparator";
+        assert!(saved["notices"].to_string().contains(notice), "{saved}");
+        let directory = TempDir::new().unwrap();
+        let file = directory.path().join("older.json");
+        fs::write(&file, older.to_string()).unwrap();
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(["validate", file.to_str().unwrap(), "--json"])
+            .current_dir(directory.path())
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        let validated: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(validated["reproduced"], false, "{validated}");
+        assert!(validated["notices"].to_string().contains(notice), "{validated}");
     }
     // A comparator file of the same name is the repository's own, never the built-in.
     let file = json!("api-compatibility.comparator.yaml");

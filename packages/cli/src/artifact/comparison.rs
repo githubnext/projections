@@ -423,6 +423,13 @@ pub fn validate_comparison(value: &Value) -> Result<Value> {
 /// they are; its `attribution` is derived again from its extractions, never
 /// taken as saved, and its notices follow it.
 pub fn validate_comparison_with(value: &Value, rules: Option<&[u8]>) -> Result<Value> {
+    checked_comparison(value, rules).map(|(comparison, _)| comparison)
+}
+
+/// A saved comparison validated as [`validate_comparison_with`] does, and whether its comparator was rerun and
+/// reproduced it (`false` when it was checked against its extractions as saved: a custom comparator without its
+/// file, or another version's default or built-in comparator, whose notice says so).
+pub fn checked_comparison(value: &Value, rules: Option<&[u8]>) -> Result<(Value, bool)> {
     fields(
         value,
         &[
@@ -453,7 +460,7 @@ pub fn validate_comparison_with(value: &Value, rules: Option<&[u8]>) -> Result<V
             "Comparison names comparator {} but its definition uses {path}",
             value["comparator"]["id"]
         );
-        return as_saved(value, notices);
+        return Ok((as_saved(value, notices)?, false));
     }
     let mut comparison = compare_extractions_with(&value["before"], &value["after"], rules)?;
     // Another version's default or built-in comparator (a document saved by another CLI) can't be reproduced, but it
@@ -467,7 +474,7 @@ pub fn validate_comparison_with(value: &Value, rules: Option<&[u8]>) -> Result<V
             id.as_str().unwrap_or_default(),
             value["comparator"]["digest"].as_str().unwrap_or_default()
         ));
-        return as_saved(value, notices);
+        return Ok((as_saved(value, notices)?, false));
     }
     ensure!(
         value["comparator"] == comparison["comparator"],
@@ -479,5 +486,5 @@ pub fn validate_comparison_with(value: &Value, rules: Option<&[u8]>) -> Result<V
         "Comparison does not match the comparator result"
     );
     set_notices(&mut comparison, &notices);
-    Ok(comparison)
+    Ok((comparison, true))
 }

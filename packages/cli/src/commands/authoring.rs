@@ -460,7 +460,7 @@ pub fn validate(args: Validate) -> Result<()> {
         )
     };
     let value = artifact::parse(std::str::from_utf8(&bytes).context("The document must be UTF-8")?)?;
-    let mut result = match value["format"].as_str() {
+    let result = match value["format"].as_str() {
         Some("projections.extraction") => {
             artifact::validate_extraction(&value)?;
             json!({"valid": true, "format": "projections.extraction"})
@@ -471,8 +471,15 @@ pub fn validate(args: Validate) -> Result<()> {
                 .as_ref()
                 .map(|path| artifact::read_artifact(path, artifact::MAX_DOCUMENT_BYTES))
                 .transpose()?;
-            artifact::validate_comparison_with(&value, rules.as_deref())?;
-            json!({"valid": true, "format": "projections.comparison"})
+            let (validated, reproduced) = artifact::checked_comparison(&value, rules.as_deref())?;
+            let mut result = json!({"valid": true, "format": "projections.comparison"});
+            if !reproduced {
+                result["reproduced"] = json!(false);
+                if validated["notices"].as_array().is_some_and(|notices| !notices.is_empty()) {
+                    result["notices"] = validated["notices"].clone();
+                }
+            }
+            result
         }
         Some("projections.scenarios") => {
             let file = file.context("Scenarios name files relative to themselves, so validate them from a file, not standard input")?;
@@ -487,13 +494,6 @@ pub fn validate(args: Validate) -> Result<()> {
             json!({"valid": true, "format": "extraction"})
         }
     };
-    if result["format"] == "projections.comparison" && args.comparator.is_none() {
-        // A built-in comparator is embedded, so it was rerun; only a repository's comparator file needs supplying.
-        let custom = artifact::custom_comparator(&value["before"]["provenance"]["definition"]).is_some();
-        if custom {
-            result["reproduced"] = json!(false);
-        }
-    }
     if args.quiet {
         return Ok(());
     }
@@ -505,7 +505,14 @@ pub fn validate(args: Validate) -> Result<()> {
         text.push_str(&format!(" ({count} scenarios)"));
     }
     if result["reproduced"] == false {
-        text.push_str(". Its custom comparator wasn't reproduced: pass --comparator FILE to check that it gives this comparison");
+        // A built-in comparator is embedded, so only a repository's comparator file needs supplying.
+        if artifact::custom_comparator(&value["before"]["provenance"]["definition"]).is_some() {
+            text.push_str(". Its custom comparator wasn't reproduced: pass --comparator FILE to check that it gives this comparison");
+        } else {
+            for notice in result["notices"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+                text.push_str(&format!(". {}", notice.trim_end_matches('.')));
+            }
+        }
     }
     println!("{text}");
     Ok(())

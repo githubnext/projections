@@ -69,3 +69,8 @@ and refuses anything ambiguous.
 
 The commands' inputs and outputs are in the
 [GitHub Action reference](../reference/github-action.md#compare).
+
+To post a Mermaid diagram instead of images, or beside them, draw the compare
+command's comparisons with a script of your own:
+[Draw a comparison as Mermaid](../guides/mermaid.md#on-pull-requests) has one,
+and a workflow that posts it.

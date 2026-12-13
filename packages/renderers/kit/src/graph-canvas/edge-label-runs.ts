@@ -5,8 +5,11 @@ import {edgeLabelMetrics, layoutEpsilon} from '../constants.js'
 
 /** A straight stretch of a route: where it starts, which way it runs, and how long it is. */
 export interface StraightRun {
+  /** Where it starts. */
   from: Point
+  /** The unit vector it runs along. */
   direction: Point
+  /** How long it is, in layout units. */
   length: number
 }
 

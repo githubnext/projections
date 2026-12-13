@@ -83,10 +83,8 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const edges = frame.edges.filter(edge => !edge.containment && nodeById.has(edge.fromId) && nodeById.has(edge.toId))
   const shared = edges.filter(edge => edge.shared)
   const [sharedOpen, setSharedOpen] = useState(false)
-  const inspectEdge = (edge: TransitionEdge) => {
-    if (edge.shared) setSharedOpen(true)
-    else onSelect(edge.id)
-  }
+  // The arrow, by key, whose relationships (an edge label's, `DrawnLink.members`) the footer offers to inspect.
+  const [picking, setPicking] = useState<string | null>(null)
   const shown = props.scope?.shown
   // A layout drawn while the current props are laid out may hold items the new focus doesn't name, or more: framing
   // that focus within it would zoom the old drawing past its fit. Until its own layout arrives, it keeps the focus it
@@ -134,6 +132,14 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
     hidden,
   })
   const links = labels.links
+  // An edge label's arrow offers each relationship it draws; the rest are inspected directly.
+  const membersOf = new Map(links.flatMap(link => (link.members ? [[link.edge.key, link.members] as const] : [])))
+  const inspectEdge = (edge: TransitionEdge) => {
+    if (edge.shared) setSharedOpen(true)
+    else if (membersOf.has(edge.key)) setPicking(edge.key)
+    else onSelect(edge.id)
+  }
+  const picked = picking === null ? undefined : membersOf.get(picking)
   const hot = new Set([pointed, focused].filter(key => key !== null))
   // Sets a key while it is entered and clears it when the same one is left.
   const track = (set: typeof setPointed, key: string) => (entered: boolean) =>
@@ -192,7 +198,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
                     key={link.edge.key}
                     link={link}
                     drawing={draw}
-                    sharedOpen={sharedOpen}
+                    sharedOpen={link.members ? picking === link.edge.key : sharedOpen}
                     inspect={inspectEdge}
                     hot={hot.has(link.edge.key)}
                     {...(synthetic ? {onPointer: track(setPointed, link.edge.key), onFocusChange: track(setFocused, link.edge.key)} : {})}
@@ -237,6 +243,8 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
           setSharedOpen={setSharedOpen}
           onSelect={onSelect}
           onRoom={setStrip}
+          picked={picked}
+          onPicked={() => setPicking(null)}
         />
       </div>
       {/* Under the stage, which starts at the frame's top as every renderer's content does. */}

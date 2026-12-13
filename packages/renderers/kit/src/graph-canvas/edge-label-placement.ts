@@ -7,15 +7,21 @@ import {centres} from './edge-label-runs.js'
 
 /** A box in layout units. */
 export interface LabelBox {
+  /** Its left edge. */
   x: number
+  /** Its top edge. */
   y: number
+  /** Its width. */
   width: number
+  /** Its height. */
   height: number
 }
 
 /** A label placed on its route as a pill. */
 export interface PlacedEdgeLabel {
+  /** The label placed. */
   label: EdgeLabel
+  /** Its pill's box. */
   box: LabelBox
   /** Where its text is centred: on its route. */
   centre: Point
@@ -74,7 +80,9 @@ function inside(point: Point, box: LabelBox): boolean {
 
 /** What `placeEdgeLabels` places: a label and the route of the relationship that carries it. */
 export interface EdgeLabelRequest {
+  /** The label to place. */
   label: EdgeLabel
+  /** The route of the relationship that carries it, as drawn. */
   route: Spline
 }
 

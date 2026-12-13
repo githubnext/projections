@@ -34,6 +34,13 @@ export interface DrawnLink {
   blocks: {from: string | undefined; to: string | undefined}
   /** The cards its route passes through, when no route around them was found (`data-projections-route="crossing"`). */
   crosses: string[]
+  /**
+   * The relationships it draws as one arrow, each by ID and name, when an edge label merges them (`labelLinks`): it
+   * carries their label, and inspecting it offers each of them.
+   */
+  members?: readonly {id: string; name: string}[] | undefined
+  /** The label whose arrow draws it (`labelLinks`): its element lies on that arrow, under it, for its rings and annotations. */
+  mergedInto?: string | undefined
 }
 
 /** Each relationship's route, name, change and paint as drawn now. */
@@ -141,10 +148,12 @@ export function GraphLink({
 }) {
   const {edge, arrow, name, change} = link
   const {props, diff} = drawing
-  const menu = edge.shared
+  const menu = edge.shared || link.members !== undefined
   const synthetic = props.synthetic?.(edge.id) ?? false
-  // Where nothing can be selected, only a synthetic relationship (its own action) is a control.
-  const control = synthetic || drawing.selectable
+  // Where nothing can be selected, only a synthetic relationship (its own action) is a control; one drawn by another's
+  // arrow is inspected through that arrow.
+  const merged = link.mergedInto !== undefined
+  const control = !merged && (synthetic || drawing.selectable)
   // A selected or hovered card's relationships, drawn again over the others (`raisedLinks`).
   const incident = [props.selectedId, props.hoveredId].some(id => id !== null && (id === edge.fromId || id === edge.toId))
   return (
@@ -162,6 +171,7 @@ export function GraphLink({
       data-from-block={link.blocks.from}
       data-to-block={link.blocks.to}
       data-incident={incident ? '' : undefined}
+      data-merged-into={link.mergedInto}
       data-end={`${arrow.tip.x},${arrow.tip.y}`}
     >
       {/* Its name, for its tooltip and for what names it elsewhere, such as its annotation badge. */}
@@ -169,6 +179,7 @@ export function GraphLink({
       <path
         d={arrow.d}
         className="edge-hit"
+        {...(merged ? {pointerEvents: 'none', 'aria-hidden': true} : {})}
         aria-label={`${control ? 'Inspect relationship' : 'Relationship'} ${name}${props.comparing ? `, ${edgeDescription(edge)}` : ''}`}
         {...(control
           ? {

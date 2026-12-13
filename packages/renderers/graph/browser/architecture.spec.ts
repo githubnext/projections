@@ -45,7 +45,8 @@ test('two kinds of relationship between the same resources are labelled only whi
         const link = root.querySelector<SVGElement>(
           `.graph-link[data-edge-key="${CSS.escape(label.getAttribute('data-edge-label-of') ?? '')}"]`,
         )
-        const shown = [...root.querySelectorAll<SVGElement>('.graph-link')].filter(
+        // Arrows: a relationship an edge label's arrow draws (`data-merged-into`) lies on that arrow, and isn't one.
+        const shown = [...root.querySelectorAll<SVGElement>('.graph-link:not([data-merged-into])')].filter(
           other =>
             other.dataset.from === link?.dataset.from && other.dataset.to === link?.dataset.to && Number(other.getAttribute('opacity')) > 0,
         )
@@ -70,6 +71,35 @@ test('two kinds of relationship between the same resources are labelled only whi
     },
   )
   expect(seen).toBeGreaterThan(0)
+})
+
+test("one arrow labelled for two relationships keeps each one's identity, and offers each to inspect", async ({page}) => {
+  // The front end both references and waits for the API (both become conditional), and the API references and waits
+  // for its database: each pair is one arrow with one label.
+  const renderer = await openRenderer(page, {
+    renderer: 'architecture',
+    before: fixture('aspire-frontend-before'),
+    after: fixture('aspire-frontend-after'),
+    progress: 1,
+  })
+  await expect(renderer.frame.locator('[data-edge-label-of]')).toHaveCount(2)
+  const label = renderer.frame.locator('[data-edge-label-of]').first()
+  const key = await label.getAttribute('data-edge-label-of')
+  const arrow = renderer.frame.locator(`.graph-link[data-edge-key="${key}"]`)
+  const member = renderer.frame.locator(`.graph-link[data-merged-into="${key}"]`)
+  // The other relationship keeps its own element on the arrow, for its selection, hover and annotations.
+  await expect(member).toHaveCount(1)
+  const ids = [await arrow.getAttribute('data-entity-id'), await member.getAttribute('data-entity-id')]
+  expect(new Set(ids).size).toBe(2)
+  // The label is decoration: the pointer reaches the arrow under it.
+  await expect(renderer.frame.locator('.pk-edge-labels')).toHaveCSS('pointer-events', 'none')
+  // Inspecting the arrow offers each relationship, and choosing one selects it.
+  await arrow.locator('.edge-hit').click({force: true})
+  const picker = renderer.frame.getByRole('list', {name: 'Relationships drawn as one arrow'})
+  await expect(picker.getByRole('button')).toHaveCount(2)
+  await picker.getByRole('button').nth(1).click()
+  await expect.poll(async () => (await renderer.state()).selection).toBe(ids[1])
+  await expect(picker).toHaveCount(0)
 })
 
 test('module containment is a boundary around its resources, not arrows', async ({page}) => {

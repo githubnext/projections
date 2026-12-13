@@ -522,6 +522,10 @@
  * Edge labels (`EdgeLabelLayer`): a pill on the stage's color, so the line breaks around it, its text muted, or in its
  * relationship's change hue on that neutral backing (change hues never stack on another strong color).
  */
+.pk-edge-labels {
+  /* Decoration over the lines: the pointer reaches the relationship under a label. */
+  pointer-events: none;
+}
 .pk-edge-label-back {
   fill: var(--graph-bg);
 }

@@ -1,4 +1,5 @@
-// The graph's footer strip: the focused item's label or caption, and the menu of shared dependencies.
+// The graph's footer strip: the focused item's label or caption, the menu of shared dependencies, and the relationships
+// an edge label's arrow draws.
 import {useLayoutEffect, useRef, useState, type RefObject} from 'react'
 import type {TransitionEdge, TransitionNode} from '../../graph-transition.js'
 import {useStageInsetBottom} from '../shell/frame.js'
@@ -29,15 +30,20 @@ export function GraphFooter(props: {
   onSelect: (id: string) => void
   /** Told how far the strip reaches up from the stage's bottom edge, CSS px, whenever it changes; 0 while it isn't drawn. */
   onRoom: (room: number) => void
+  /** The relationships of the arrow being inspected, when it draws more than one (an edge label's, `DrawnLink.members`). */
+  picked?: readonly {id: string; name: string}[] | undefined
+  /** Closes the list of `picked` relationships, once one is chosen. */
+  onPicked?: () => void
 }) {
-  const {caption, strip, shared, nodeById, sharedOpen, setSharedOpen, onSelect, onRoom} = props
-  const drawn = strip === 'reserved' || (strip === 'needed' && (caption !== '' || shared.length > 0))
+  const {caption, strip, shared, nodeById, sharedOpen, setSharedOpen, onSelect, onRoom, picked, onPicked} = props
+  const speaks = caption !== '' || shared.length > 0 || picked !== undefined
+  const drawn = strip === 'reserved' || (strip === 'needed' && speaks)
   const element = useRef<HTMLDivElement>(null)
   useStripRoom(element, drawn, onRoom)
   const text = useRef<HTMLSpanElement>(null)
   const truncated = useTruncated(text, caption)
   return (
-    <div ref={element} className={drawn ? 'graph-footer' : 'sr-only'} {...(!caption && shared.length === 0 ? {'data-blank': ''} : {})}>
+    <div ref={element} className={drawn ? 'graph-footer' : 'sr-only'} {...(speaks ? {} : {'data-blank': ''})}>
       <span ref={text} role="status" {...(caption ? {title: caption} : {})} {...(truncated ? {'data-truncated': ''} : {})}>
         {caption}
       </span>
@@ -65,6 +71,25 @@ export function GraphFooter(props: {
               ))}
             </ul>
           )}
+        </div>
+      )}
+      {picked && (
+        <div className="shared-routes">
+          <ul className="shared-routes-list" aria-label="Relationships drawn as one arrow">
+            {picked.map(member => (
+              <li key={member.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onPicked?.()
+                    onSelect(member.id)
+                  }}
+                >
+                  <span className="pk-label">{member.name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </div>

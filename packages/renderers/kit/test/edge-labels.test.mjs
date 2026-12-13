@@ -50,6 +50,17 @@ test("relationships of a pair that changed differently keep a route and a label 
   )
 })
 
+test('each kind of a label is as highlighted as its own relationships, so one changing in a later step lights up then', () => {
+  const alike = edges.map(edge => ({...edge, change: 'modified', emphasis: edge.key === 'w' ? 0.4 : 0}))
+  const [merged] = edgeLabels(alike, context).labels
+  assert.deepEqual(texts({labels: [merged]}), {r: 'references · waits for'})
+  assert.deepEqual(
+    merged.parts.map(part => part.emphasis),
+    [0, 0, 0.4],
+    'the wait highlighted in its step, the reference and the separator not',
+  )
+})
+
 test("a kind's words come only from a declared vocabulary, never from its identifier", () => {
   assert.equal(declaredKindLabels(aspire)('waits-for'), 'waits for')
   assert.equal(declaredKindLabels({after: {vocabularies: ['dependency-injection/v0']}})('waits-for'), undefined)
@@ -131,4 +142,53 @@ test('a wide label fits on a short route running across it, keeping clear of its
   assert.deepEqual(hidden, [])
   assert.ok(placed[0].box.width > 100, 'the pill is wider than the route is long')
   assert.ok(!cards.some(box => overlaps(placed[0].box, box)), 'it overlaps a card')
+})
+
+test('two relationships drawn as one arrow keep their own routes when its label has no room', async () => {
+  const {labelLinks} = await import('../dist/react/graph-canvas/labelled-links.js')
+  const {drawnEdge} = await import('../dist/graph-canvas/edges.js')
+  const node = (id, y) => ({id, x: 100, y, width: 100, height: 40, opacity: 1})
+  const web = node('web', 50),
+    api = node('api', 400)
+  const link = (key, kind, x) => {
+    const edge = {key, id: key, fromId: 'web', toId: 'api', opacity: 1, points: lineSpline({x, y: 70}, {x, y: 380})}
+    return {
+      edge,
+      arrow: drawnEdge(edge, web, api),
+      relationship: {kind},
+      name: `web → api, ${kind}`,
+      emphasis: 0,
+      change: 'modified',
+      paint: {},
+    }
+  }
+  const links = [link('r', 'references', 95), {...link('w', 'waits-for', 105), emphasis: 0.5, paint: {stroke: 'wait'}}]
+  const canvas = {
+    comparing: false,
+    model: aspire,
+    nodes: [web, api],
+    nodeById: new Map([web, api].map(each => [each.id, each])),
+    blocks: [],
+    blockOf: new Map(),
+    borders: {normal: 1, strong: 2},
+  }
+  const merged = labelLinks(links, canvas)
+  assert.equal(merged.placed.length, 1)
+  const carrier = merged.links.find(drawn => drawn.members)
+  assert.deepEqual(
+    carrier.members.map(member => member.id),
+    ['r', 'w'],
+  )
+  assert.equal(merged.links.find(drawn => drawn.edge.key === 'w').mergedInto, 'r', "the wait's own element lies on the arrow")
+  // Highlighted in the wait's step though it carries the reference.
+  assert.equal(carrier.emphasis, 0.5)
+  assert.deepEqual(carrier.paint, {stroke: 'wait'})
+  // Left out (no room, or out throughout a transition), the label leaves each relationship its own route and element.
+  const apart = labelLinks(links, {...canvas, hidden: new Set(['r'])})
+  assert.deepEqual(apart.placed, [])
+  assert.deepEqual(
+    apart.hidden.map(left => left.key),
+    ['r'],
+  )
+  assert.deepEqual(apart.links, links)
 })

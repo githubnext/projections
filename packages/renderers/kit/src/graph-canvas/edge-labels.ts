@@ -32,21 +32,31 @@ export type EdgeLabelTone = 'muted' | 'added' | 'removed' | 'modified'
 
 /** A run of a label's text: one kind's label, or the separator between two. */
 export interface EdgeLabelPart {
+  /** Its words: a kind's label, or the separator. */
   text: string
+  /** Muted, or the change hue of the relationships it names (in the diff). */
   tone: EdgeLabelTone
+  /**
+   * How strongly its change hue is drawn, 0 to 1: its relationships' emphasis (`edgePaint`), so a kind is highlighted
+   * in its own comparison step, never more than its line, and is muted where the host turns change highlighting off.
+   */
+  emphasis: number
 }
 
 /** What `edgeLabels` reads from a drawn relationship. */
 export interface LabelledEdge {
   /** Its drawn key (a rewired relationship draws two). */
   key: string
-  /** The cards it joins, as entity rows. */
+  /** The card it starts at, as an entity row. */
   fromId: string
+  /** The card it ends at, as an entity row. */
   toId: string
   /** Its kind as drawn (its After revision's, else its Before's). */
   kind: string
   /** Its change as drawn. */
   change: string
+  /** Its emphasis as drawn (`DrawnLink.emphasis`): played step by step, its own step's. */
+  emphasis: number
 }
 
 /** What `edgeLabels` knows of the drawing. */
@@ -65,10 +75,11 @@ export interface EdgeLabel {
   key: string
   /** Every relationship it names, the carrier first. */
   members: string[]
+  /** Its text, in runs of one tone each. */
   parts: EdgeLabelPart[]
 }
 
-const separator: EdgeLabelPart = {text: ' · ', tone: 'muted'}
+const separator: EdgeLabelPart = {text: ' · ', tone: 'muted', emphasis: 0}
 const changeTones: ReadonlyMap<string, EdgeLabelTone> = new Map([
   ['added', 'added'],
   ['removed', 'removed'],
@@ -84,8 +95,9 @@ export function labelText(label: Pick<EdgeLabel, 'parts'>): string {
  * The labels a drawing's relationships carry (`kindsAmbiguous`), and the relationships drawn by another's route: the
  * relationships one card has to another, of more than one kind, that changed alike (all added, say, or all unchanged)
  * are drawn as one route, the first's, whose one label names each kind once (`references · waits for`), in their
- * change's tone. Those that changed differently keep a route each, each labelled with its own kinds, so an unchanged
- * reference never looks removed beside a removed wait. A pair a kind of which no declared vocabulary names
+ * change's tone, each kind as highlighted as its own relationships (`EdgeLabelPart.emphasis`), so a kind whose step comes
+ * later lights up then. Those that changed differently keep a route each, each labelled with its own kinds, so an
+ * unchanged reference never looks removed beside a removed wait. A pair a kind of which no declared vocabulary names
  * (`declaredKindLabels`) carries no label and keeps a route each, as a pair with nothing to say.
  */
 export function edgeLabels(edges: readonly LabelledEdge[], context: EdgeLabelContext): {labels: EdgeLabel[]; merged: ReadonlySet<string>} {
@@ -105,13 +117,18 @@ export function edgeLabels(edges: readonly LabelledEdge[], context: EdgeLabelCon
     for (const [carrier, ...others] of alike.values()) {
       if (!carrier) continue
       for (const other of others) merged.add(other.key)
-      // Each kind once (a relationship drawn twice, or two of one kind, names it once).
-      const kinds = [...new Set([carrier, ...others].map(member => context.kindLabel(member.kind) ?? ''))]
+      // Each kind once (a relationship drawn twice, or two of one kind, names it once), as highlighted as its most.
+      const emphasisOf = new Map<string, number>()
+      for (const member of [carrier, ...others]) {
+        const text = context.kindLabel(member.kind) ?? ''
+        emphasisOf.set(text, Math.max(emphasisOf.get(text) ?? 0, member.emphasis))
+      }
+      const kinds = [...emphasisOf.keys()]
       labels.push({
         key: carrier.key,
         members: [carrier, ...others].map(member => member.key),
         parts: kinds.flatMap((text, index) => {
-          const part: EdgeLabelPart = {text, tone: tone(carrier)}
+          const part: EdgeLabelPart = {text, tone: tone(carrier), emphasis: emphasisOf.get(text) ?? 0}
           return index ? [separator, part] : [part]
         }),
       })

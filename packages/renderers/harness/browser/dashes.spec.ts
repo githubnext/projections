@@ -80,9 +80,10 @@ test('the dashes probe finds dashed lines and edges not marked removed, and only
 
 /**
  * A dashed edge is drawn alone: the `dashUnderlays` probe finds a stroke painted under a dashed one along the same
- * outline, which shows in its gaps, even dashed alike on a different outline, and leaves a crossfade, one outline dashed
- * twice alike, a stroke a dashed one only crosses, and strokes elsewhere alone (however long a calibrated line's dashes
- * are, its stroke is as wide as it is drawn).
+ * outline, which shows in its gaps: even dashed alike on a different outline, shorter than the dashed one, or with
+ * caps reaching into its gaps. It leaves alone a crossfade, one outline dashed twice alike (however the pattern is
+ * written), a stroke a dashed one only crosses or covers with its fill, focus rings, and strokes elsewhere (however long
+ * a calibrated line's dashes are, its stroke is as wide as it is drawn).
  */
 test('a removed card shows its own surface between its dashes, and the probe finds a stroke that shows there', async ({page}, info) => {
   test.skip(info.project.name !== 'chromium-desktop', 'One engine shows the probe works; the checks run in every one.')
@@ -116,12 +117,35 @@ test('a removed card shows its own surface between its dashes, and the probe fin
         <line class="crossing-over" x1="650" y1="10" x2="710" y2="40" stroke="#c00" stroke-dasharray="5 3" />
         <line class="calibrated-under" x1="730" y1="50" x2="830" y2="50" stroke="#888" />
         <line class="calibrated-over" x1="730" y1="30" x2="830" y2="30" stroke="#c00" pathLength="1" stroke-dasharray="0.05 0.03" />
+      </svg>
+      <svg width="900" height="60">
+        <line class="short-under" x1="20" y1="10" x2="50" y2="10" stroke="#888" />
+        <line class="long-over" x1="10" y1="10" x2="90" y2="10" stroke="#c00" stroke-dasharray="5 3" />
+        <line class="equivalent-under" x1="110" y1="10" x2="210" y2="10" stroke="#888" stroke-dasharray="5 3 5 3" />
+        <line class="equivalent-over" x1="110" y1="10" x2="210" y2="10" stroke="#c00" pathLength="1" stroke-dasharray="0.05 0.03" />
+        <line class="capped-under" x1="230" y1="10" x2="330" y2="10" stroke="#888" stroke-width="2" stroke-linecap="round" stroke-dasharray="5 3" />
+        <line class="capped-over" x1="230" y1="10" x2="330" y2="10" stroke="#c00" stroke-width="2" stroke-dasharray="5 3" />
+        <circle class="covered-under" cx="370" cy="30" r="10" fill="none" stroke="#888" />
+        <circle class="covered-over" cx="370" cy="30" r="11" fill="#fff" stroke="#c00" stroke-width="2" stroke-dasharray="5 3" />
+        <g class="focused-card" data-projections-unit="" tabindex="0">
+          <rect data-projections-edge="" x="410" y="10" width="60" height="30" fill="#fff" stroke="#888" />
+          <rect data-projections-edge="" x="410.5" y="10.5" width="59" height="29" fill="none" stroke="#c00" stroke-width="2" stroke-dasharray="5 3" />
+        </g>
       </svg>`
     fixture.style.cssText = 'position:absolute;top:0;left:0;z-index:10;background:#fff'
     body.append(fixture)
+    // A unit with keyboard focus: the SDK's ring on its edges is exempt, as from the dashes probe.
+    // `focusVisible` isn't in every TypeScript DOM library yet.
+    const visibly: FocusOptions & {focusVisible: boolean} = {focusVisible: true}
+    fixture.querySelector<SVGGElement>('.focused-card')?.focus(visibly)
   })
-  expect(await stage.measure<DashUnderlay[]>('dashUnderlays')).toEqual([
-    {element: 'rect.solid-over', under: 'rect.solid-under'},
-    {element: 'rect.misaligned-over', under: 'rect.misaligned-under'},
-  ])
+  const found = (await stage.measure<DashUnderlay[]>('dashUnderlays')).map(({element, under}) => `${element} over ${under}`)
+  expect(found.toSorted()).toEqual(
+    [
+      'rect.solid-over over rect.solid-under',
+      'rect.misaligned-over over rect.misaligned-under',
+      'line.long-over over line.short-under',
+      'line.capped-over over line.capped-under',
+    ].toSorted(),
+  )
 })

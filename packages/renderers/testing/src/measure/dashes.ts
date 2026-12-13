@@ -46,16 +46,22 @@ export function strokeScale(element: SVGGeometryElement, style: CSSStyleDeclarat
   return calibration * transformScale(element, style)
 }
 
-/** The longest dash of an SVG stroke's pattern, in its own units, or 0 when it is solid. */
-export function longestDash(pattern: string, element: SVGElement): number {
-  if (!pattern || pattern === 'none') return 0
+/**
+ * An SVG stroke's dash pattern in its own units, as one whole cycle: an odd list repeats, so it is doubled. Empty when
+ * the stroke is solid.
+ */
+export function dashCycle(pattern: string, element: SVGElement): number[] {
+  if (!pattern || pattern === 'none') return []
   const values = pattern
     .split(/[\s,]+/u)
     .filter(Boolean)
     .map(value => (value.endsWith('%') ? (Number.parseFloat(value) / 100) * percentBase(element) : px(value)))
-  // An odd list repeats, so its dashes are every other value of it doubled.
-  const doubled = values.length % 2 ? [...values, ...values] : values
-  return Math.max(0, ...doubled.filter((_, index) => index % 2 === 0))
+  return values.length % 2 ? [...values, ...values] : values
+}
+
+/** The longest dash of an SVG stroke's pattern, in its own units, or 0 when it is solid. */
+export function longestDash(pattern: string, element: SVGElement): number {
+  return Math.max(0, ...dashCycle(pattern, element).filter((_, index) => index % 2 === 0))
 }
 
 /** The dashed borders and outline a box (or its pseudo-element) draws, each with its dash (about three widths). */
@@ -74,6 +80,19 @@ function dashedEdges(style: CSSStyleDeclaration): {property: string; dash: numbe
 }
 
 /**
+ * Whether an element draws a focus ring, in `root` as it is now: a `:focus-visible` element, or the SDK's ring on an
+ * element it marks, or on the edges of the unit with keyboard focus (which aren't focused themselves).
+ */
+export function focusRings(root: Element): (element: Element) => boolean {
+  const active = root.ownerDocument.activeElement
+  const focused = active?.matches(':focus-visible') ? (active.closest('[data-projections-unit]') ?? active) : undefined
+  return element =>
+    element.matches(':focus-visible') ||
+    element.hasAttribute(ringFocusAttribute) ||
+    (!!focused && element.hasAttribute('data-projections-edge') && focused.contains(element))
+}
+
+/**
  * Every dashed line or edge drawn on something not marked removed: an SVG stroke whose dashes are longer than 2px, or a
  * dashed border or outline (of an element or its `::before` or `::after`). Dashes mean removed; dots (dashes of 2px or
  * less) may mean anything. A line is marked removed when it, or something around it, carries `data-change="removed"` or
@@ -84,13 +103,7 @@ export function unremovedDashes(root: Element = document.body): UnremovedDash[] 
   const hues = familyHues()
   const found: UnremovedDash[] = []
   const removedHue = (color: string) => familyOf(color, hues) === 'removed'
-  // The unit with keyboard focus: the SDK rings it on its edge shapes, which aren't focused themselves.
-  const active = root.ownerDocument.activeElement
-  const focused = active?.matches(':focus-visible') ? (active.closest('[data-projections-unit]') ?? active) : undefined
-  const focusRing = (element: Element) =>
-    element.matches(':focus-visible') ||
-    element.hasAttribute(ringFocusAttribute) ||
-    (!!focused && element.hasAttribute('data-projections-edge') && focused.contains(element))
+  const focusRing = focusRings(root)
   for (const element of root.querySelectorAll('*')) {
     if (markedRemoved(element) || focusRing(element)) continue
     const opacity = effectiveOpacity(element)

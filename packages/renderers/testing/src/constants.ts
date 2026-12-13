@@ -259,3 +259,5 @@ export const outlineSamples = 64
 export const outlineShare = 0.9
 /** CSS px two outlines' matching points may lie apart and still be one outline drawn twice, its dashes in one place. */
 export const outlineCoincidence = 0.01
+/** The least alpha a fill hides what is under it with: a dashed shape filled this opaque covers a stroke inside it. */
+export const opaqueFillAlpha = 0.99

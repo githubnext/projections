@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {customComparator, domainSchemas, extractionPresence, presenceChange, protocolVersion} from '../dist/index.js'
+import {
+  builtinComparator,
+  customComparator,
+  domainSchemas,
+  extractionPresence,
+  presenceChange,
+  protocolVersion,
+  rulesComparator,
+} from '../dist/index.js'
 
 test('the public contract has seven domain schemas and no extractor catalog dependency', () => {
   assert.equal(protocolVersion, 0)
@@ -49,8 +57,7 @@ test('presenceChange mirrors the engine on the shared corpus', () => {
   assert.deepEqual(extractionPresence({}), {presence: 'unknown', inferred: false})
 })
 
-test('a built-in comparator is named by its ID, never read as a comparator file path', async () => {
-  const {builtinComparator, customComparator, rulesComparator} = await import('../dist/index.js')
+test('a built-in comparator is named by its ID, never read as a comparator file path', () => {
   assert.equal(customComparator('api-compatibility'), undefined)
   assert.deepEqual(builtinComparator('api-compatibility'), {builtin: 'api-compatibility'})
   assert.deepEqual(rulesComparator({builtin: 'api-compatibility', options: {ecosystem: 'go'}}), {

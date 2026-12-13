@@ -351,7 +351,8 @@ export const DefinitionSchema = define(
       comparator: Type.Optional(
         Type.Union([BuiltinComparatorId, ComparatorFilePath, BuiltinComparatorSchema, CustomComparatorSchema, DefaultComparatorSchema], {
           description:
-            "How changes are matched, explained and ordered. A built-in comparator's ID (`api-compatibility`) or an object with `builtin` names a comparator that ships with the CLI; a path or an object with `file` names a custom comparator file (`comparator.yaml` or `<name>.comparator.yaml`); an object with neither is the default comparator, with its options. Omitted, the default comparator with no options.",
+            "How changes are matched, explained and ordered. A built-in comparator's ID (`api-compatibility`) or an object with `builtin` names a comparator that ships with the CLI; " +
+            'a path or an object with `file` names a custom comparator file (`comparator.yaml` or `<name>.comparator.yaml`); an object with neither is the default comparator, with its options. Omitted, the default comparator with no options.',
         }),
       ),
       renderer: RendererReference,

@@ -28,7 +28,9 @@ use std::{
 /// hints, how many of the changes it sampled outside them it changed on (`changedOutsideHints`) and failed on
 /// (`failedOutsideHints`); and, for a candidate
 /// whose extractor's candidates were capped, how many of the window's changes `touched` its project.
-pub fn signalled(row: &Value, tally: Option<Tally>, touched: &HashMap<String, usize>) -> Value {
+/// A candidate whose every extraction failed (of `cells`) is `blocked` instead, with its first error and no signal
+/// ([`super::blocked`]).
+pub fn signalled(row: &Value, tally: Option<Tally>, touched: &HashMap<String, usize>, cells: &[Value]) -> Value {
     let mut row = row.clone();
     if let Some(touched) = row["projection"].as_str().and_then(|id| touched.get(id)) {
         row["touched"] = json!(touched);
@@ -47,6 +49,7 @@ pub fn signalled(row: &Value, tally: Option<Tally>, touched: &HashMap<String, us
             row["failedOutsideHints"] = json!(tally.failed_beyond_hints);
         }
         super::presence::annotate(&mut row, &tally);
+        super::blocked::mark(&mut row, &tally, cells);
     }
     row
 }
@@ -112,11 +115,11 @@ impl Lines {
     /// it stopped on timeouts (`timedOut`).
     pub fn row(&self, row: &Value) {
         if row["status"] != "ready" {
-            self.finished(&signalled(row, None, &self.touched));
+            self.finished(&signalled(row, None, &self.touched, &[]));
         } else if row["sampled"] == 0 && row["outsideHints"].as_u64().unwrap_or(0) == 0 {
             let id = row["projection"].as_str().unwrap_or_default();
             let tally = signal::tally(id, std::iter::empty(), signal::touch(row, self.window));
-            self.finished(&signalled(row, Some(tally), &self.touched));
+            self.finished(&signalled(row, Some(tally), &self.touched, &[]));
         }
     }
 
@@ -141,7 +144,7 @@ impl Lines {
             return;
         }
         let tally = signal::tally(id, cells, signal::touch(row, self.window));
-        self.finished(&signalled(row, Some(tally), &self.touched));
+        self.finished(&signalled(row, Some(tally), &self.touched, cells));
     }
 
     /// Writes a candidate's `projection` line, unless it was written already;

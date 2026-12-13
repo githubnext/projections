@@ -9,7 +9,8 @@
   "properties": {
     "format": {"type": "string", "const": "projections.explore"},
     "version": {"type": "number", "const": 0},
-    "candidates": {"type": "array", "items": {"$ref": "#/$defs/candidate"}}
+    "candidates": {"type": "array", "items": {"$ref": "#/$defs/candidate"}},
+    "notProposed": {"type": "array", "items": {"$ref": "#/$defs/notProposed"}}
   },
   "$defs": {
     "need": {
@@ -24,6 +25,10 @@
         "message": {"type": "string"},
         "blocking": {
           "description": "Whether the definition can't extract as proposed until it is met; `projections adopt` refuses such a candidate.",
+          "type": "boolean"
+        },
+        "fails": {
+          "description": "Whether every extraction of the working tree as proposed fails until it is met, though the definition can still be adopted to configure. Older revisions may still extract, so a sweep and `projections adopt` still try it.",
           "type": "boolean"
         },
         "prepare": {"$ref": "https://schemas.projections.githubnext.com/environment/v0.json#/$defs/step"}
@@ -102,6 +107,10 @@
                   "project": {"description": "The package's directory.", "type": "string"}
                 }
               }
+            },
+            "reason": {
+              "description": "Why the extractor applies, when explore checked more than a file matching: `python-public-api`’s `a library: pyproject.toml declares a [project] and publishes the package …`.",
+              "type": "string"
             }
           }
         },
@@ -111,6 +120,18 @@
         },
         "definition": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json"},
         "needs": {"type": "array", "items": {"$ref": "#/$defs/need"}}
+      }
+    },
+    "notProposed": {
+      "description": "A project explore found but didn’t propose.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projection", "extractor", "project", "reason"],
+      "properties": {
+        "projection": {"description": "The ID its candidate would have had.", "type": "string"},
+        "extractor": {"type": "string"},
+        "project": {"description": "Its directory, relative to the project.", "type": "string"},
+        "reason": {"description": "Why it was left out, and how to add it.", "type": "string"}
       }
     }
   }

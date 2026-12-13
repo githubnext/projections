@@ -3,6 +3,7 @@ import './styles.css'
 import {mountRenderer} from '@githubnext/projections-renderer-kit/react'
 import {FilePackingRenderer} from './view.js'
 import {accepts} from './accepts.js'
+import {declaredNouns} from './declared-nouns.js'
 
 mountRenderer(FilePackingRenderer, {
   name: 'file-packing',
@@ -15,5 +16,5 @@ mountRenderer(FilePackingRenderer, {
     comparisonModes: ['side-by-side', 'animated', 'swipe', 'diff'],
     drawsRelationships: false,
   },
-  nouns: {file: {singular: 'file', plural: 'files'}, directory: {singular: 'directory', plural: 'directories'}, contains: false},
+  nouns: declaredNouns,
 })

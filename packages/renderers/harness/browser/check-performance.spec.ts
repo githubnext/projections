@@ -25,6 +25,13 @@ import {largeScenarios} from './large.js'
  * renderer's checks are bound by the CPU, about 3.2 times slower there, the graph's about 1.8 times. CI's budgets sit
  * the same way, about a third above those, below what the old times would take there (390 s, 120 s and 130 s).
  *
+ * CI's runners aren't all as fast: the same work takes about 1.4 times as long on the slowest a job lands on (its
+ * cargo build, in the same job, takes 4m40s rather than 3m), so the budgets must hold there. As checks were added (each
+ * loading its own views: stage-overflow, extraction-status, stage-frame, header-counts), the dependency graph's checks
+ * grew there from 88 s to 103 s and failed. Checks that read a settled view now share its load (`settledReads` in the
+ * testing package's presentations.ts), so a workstation takes about 81 s, 37 s and 45 s again, from 102 s, 48 s and
+ * 50 s.
+ *
  * Timed runs must have the machine to themselves: sharing a four-core runner with three other workers once stretched
  * the schema's 68 s to 495 s. So they run in a project of their own (`performance`), one at a time, which CI gives a
  * job of its own: npm run test:browser -- --project=performance.
@@ -49,12 +56,18 @@ const budgets = [
 const canvasBoundaries =
   "The graph canvas routes relationships round cards, not yet round its compound boundaries: some cross a module's heading or pass through a module that holds neither end."
 
+/** Why the large schemas fail `extraction-status`, until the database renderer drops its status cells outside a comparison. */
+const databaseStatusRoom =
+  "The database renderer's absolute layout measures a status glyph cell into every column row, and a status cell into each table's name bar, in an extraction too (see checks.spec.ts)."
+
 const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
   'large/architecture': {'link-craft': canvasBoundaries},
   'large/architecture-now': {'link-craft': canvasBoundaries},
   'large/schema': {
     'highlight-scope': 'After step 1 of 8, the foreign key FK_Table004_Table002 is emphasized, though step 4 is the one that changes it.',
+    'extraction-status': databaseStatusRoom,
   },
+  'large/schema-now': {'extraction-status': databaseStatusRoom},
 }
 
 let inspector: FixturesInspector | undefined

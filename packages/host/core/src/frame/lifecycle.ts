@@ -1,11 +1,7 @@
 import {rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
 import type {RendererFrameEvent, RendererFrameStatus} from './types.js'
-
-/**
- * How long after its document loads a renderer has to say it is ready before the frame counts its document as not the
- * renderer's (a page the embedding browser put there instead): a renderer says so as its script starts, before then.
- */
-export const unansweredLoadMs = 1500
+import {unansweredLoadMs} from '../constants.js'
+export {unansweredLoadMs} from '../constants.js'
 
 /**
  * A renderer frame's lifecycle: loading until its renderer is ready or the ready timeout passes, transparent until it

@@ -1,5 +1,5 @@
 import type {ComputedComparison, RendererEntry, RulesRuntime} from '@githubnext/projections-host'
-import {runChecks} from '@githubnext/projections-renderer-testing'
+import {runChecks, selectedChecks} from '@githubnext/projections-renderer-testing'
 import type {CheckDriver, CheckId, CheckResult, StageApi, StageLoad, StageSubject} from '@githubnext/projections-renderer-testing'
 import type {ProjectionEngine} from '@githubnext/projections-schemas'
 import type {RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
@@ -8,6 +8,7 @@ import type {FixtureCatalog, FixtureScenario} from '../types.js'
 import {compareScenario, findScenario, fixtureEntries, scenarioRenderer} from './model.js'
 import type {Stage} from './stage.js'
 import {LayoutStore} from './layout-store.js'
+import {CheckProgressTracker} from './check-progress.js'
 
 export interface FixturesContext {
   api: InspectorApi
@@ -115,10 +116,11 @@ function rendererName(scenario: FixtureScenario, bundle: RendererEntry): string 
   return typeof scenario.renderer === 'string' ? scenario.renderer : bundle.name
 }
 
-/** The projection a scenario's `init` names, with its kind presentation (`presentation.kinds`). */
-function scenarioProjection(scenario: FixtureScenario): {id: string; title: string; kinds?: NonNullable<RendererProjection['kinds']>} {
+/** The projection a scenario's `init` names, with its kind presentation and noun (`presentation.kinds`, `presentation.noun`). */
+function scenarioProjection(scenario: FixtureScenario): {id: string; title: string} & Pick<RendererProjection, 'kinds' | 'noun'> {
   const kinds = scenario.presentation?.kinds
-  return {id: scenario.id, title: scenario.title, ...(kinds ? {kinds} : {})}
+  const noun = scenario.presentation?.noun
+  return {id: scenario.id, title: scenario.title, ...(kinds ? {kinds} : {}), ...(noun ? {noun} : {})}
 }
 
 /** Runs the built-in checks against a scenario in a stage. */
@@ -129,8 +131,12 @@ export async function checkScenario(
   scenario: FixtureScenario,
   options: {
     checks?: readonly CheckId[]
+    /** The scenario's renderer is a built-in, not the definition's own (`CheckOptions.builtInRenderer`). */
+    builtInRenderer?: boolean
     colorMode?: 'light' | 'dark'
     onResult?: (result: CheckResult) => void
+    onStart?: (id: CheckId) => void
+    onLoaded?: (durationMs: number) => void
     /** The store the frames the checks load share their layouts through; without one, each frame lays out its own. */
     layouts?: LayoutStore
   } = {},
@@ -144,7 +150,7 @@ export async function checkScenario(
     ...(scenario.presentation?.rendererOptions ? {options: scenario.presentation.rendererOptions} : {}),
   }
   const driver: CheckDriver = {
-    load: (subject, {progress, width, height, highlighting, comparisonMode, colorMode, reuse, pane, selectable}) =>
+    load: (subject, {progress, width, height, highlighting, comparisonMode, colorMode, reuse, pane, selectable, filter}) =>
       stage.load(
         {
           ...base,
@@ -158,6 +164,7 @@ export async function checkScenario(
           ...(reuse ? {reuse} : {}),
           ...(pane ? {pane} : {}),
           ...(selectable === false ? {selectable} : {}),
+          ...(filter ? {filter} : {}),
         },
         bundle,
       ),
@@ -173,7 +180,10 @@ export async function checkScenario(
   try {
     return await runChecks(driver, subject, {
       ...(options.checks ? {checks: options.checks} : {}),
+      ...(options.builtInRenderer === true ? {builtInRenderer: true} : {}),
       ...(options.onResult ? {onResult: options.onResult} : {}),
+      ...(options.onStart ? {onStart: options.onStart} : {}),
+      ...(options.onLoaded ? {onLoaded: options.onLoaded} : {}),
       ...(scenario.presentation?.rendererOptions ? {rendererOptions: scenario.presentation.rendererOptions} : {}),
     })
   } finally {
@@ -192,6 +202,7 @@ export function stageApi(stage: Stage, store: FixturesStore, context: FixturesCo
   }
   // Every check run in this stage shares one store, so a picture two scenarios show is laid out once too.
   const layouts = new LayoutStore()
+  const progress = new CheckProgressTracker()
   return {
     load: request => stage.load(request, resolve(request.renderer)),
     async loadScenario(name, overrides = {}) {
@@ -224,6 +235,15 @@ export function stageApi(stage: Stage, store: FixturesStore, context: FixturesCo
       store.catalog.scenarios.map(item => ({key: item.key, id: item.id, title: item.title, ...(item.error ? {error: item.error} : {})})),
     runChecks: (name, {shareLayouts = true, ...options} = {}) =>
       checkScenario(stage, store, context, store.scenario(name), {...options, ...(shareLayouts ? {layouts} : {})}),
+    startChecks(name, {shareLayouts = true, ...options} = {}) {
+      const run = progress.start(selectedChecks(options).length)
+      const {end, ...callbacks} = run
+      checkScenario(stage, store, context, store.scenario(name), {...options, ...callbacks, ...(shareLayouts ? {layouts} : {})}).then(
+        () => end(),
+        (error: unknown) => end(error ?? 'The checks failed'),
+      )
+    },
+    checkProgress: () => progress.current(),
     sharedLayouts: () => ({...layouts.counts}),
   }
 }

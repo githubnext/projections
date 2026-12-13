@@ -2,10 +2,11 @@ import {useMemo, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {changedValue, identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {classifyChange, type ChangeClassification} from '@githubnext/projections-renderer-kit'
-import {BreakableText, Fact, Facts, Text} from '@githubnext/projections-renderer-kit/react'
+import {BreakableText, Fact, Facts, Replacement, Text} from '@githubnext/projections-renderer-kit/react'
 import {dataChanges} from './model.js'
 import {Marked, Plain, Segments} from './runs.js'
 import {signatureLayout, signatureOf, signatureSegments, signatureTokens, type Side} from './signature.js'
+import {dataChangeLimit} from './constants.js'
 
 type Tone = Exclude<ChangeClassification, 'unchanged'>
 const toneMarks: Partial<Record<Tone, string>> = {added: '+', removed: '−'}
@@ -125,9 +126,6 @@ export function RevisionSignature({row, side, emphasized}: {row: EntityChange<En
   )
 }
 
-/** Above this many changed fields, a row lists these and counts the rest. */
-const dataChangeLimit = 6
-
 /** The `data` fields that hold words (a description, why a path is computed); every other field holds code. */
 const proseFields = new Set([
   'description',
@@ -169,25 +167,26 @@ function valueText(value: unknown): string | undefined {
  */
 function FieldChange({before, after, code}: {before: string | undefined; after: string | undefined; code: boolean}) {
   const label = code ? identifier : {}
+  const was = before !== undefined && (
+    <del className="pk-value-mark" data-change-hue="removed">
+      <span className="sr-only">was </span>
+      <span {...label}>{code ? <BreakableText text={before} /> : before}</span>
+    </del>
+  )
+  const now = after !== undefined && (
+    <ins className="pk-value-mark" data-change-hue="added">
+      <span className="sr-only">{before !== undefined ? ', now ' : 'now '}</span>
+      <span {...label}>{code ? <BreakableText text={after} /> : after}</span>
+    </ins>
+  )
+  // Both values: the kit's replacement in text, `old → new` where they fit and the new one under the old (↳) where not.
+  if (was !== false && now !== false) {
+    return <Replacement text className="pk-value-change" attributes={{'data-variant': 'text'}} was={was} now={now} />
+  }
   return (
     <span className="pk-value-change" data-variant="text">
-      {before !== undefined && (
-        <del className="pk-value-mark" data-change-hue="removed">
-          <span className="sr-only">was </span>
-          <span {...label}>{code ? <BreakableText text={before} /> : before}</span>
-        </del>
-      )}
-      {before !== undefined && after !== undefined && (
-        <span className="pk-value-arrow" aria-hidden="true">
-          →
-        </span>
-      )}
-      {after !== undefined && (
-        <ins className="pk-value-mark" data-change-hue="added">
-          <span className="sr-only">{before !== undefined ? ', now ' : 'now '}</span>
-          <span {...label}>{code ? <BreakableText text={after} /> : after}</span>
-        </ins>
-      )}
+      {was}
+      {now}
     </span>
   )
 }

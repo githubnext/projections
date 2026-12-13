@@ -3,6 +3,7 @@ import type {
   AnnotationMark,
   ColorMode,
   ControlValue,
+  DetailsSection,
   FilterPayload,
   RendererLegend,
   InitPayload,
@@ -13,7 +14,7 @@ import type {
   RendererTheme,
   ScrollPosition,
 } from '@githubnext/projections-renderer-sdk/protocol'
-import type {SubjectPresence, ViewScope} from '@githubnext/projections-renderer-sdk/presentation'
+import type {NoChangesWords, SubjectPresence, ViewScope} from '@githubnext/projections-renderer-sdk/presentation'
 import type {PresentationSettings, Verification} from '@githubnext/projections-schemas'
 import type {RendererFrame} from '../frame.js'
 import type {ComparisonMode, Side} from '../modes.js'
@@ -234,6 +235,11 @@ export interface ProjectionController {
   subject: ViewSubject
   comparing: boolean
   projection: {id: string; title: string; renderer?: string}
+  /**
+   * What a comparison without changes says (`noChangesWords`), from the projection's title and the definition's noun
+   * (`presentation.noun`): the words the renderer's `NoChanges` pane and the CLI say too.
+   */
+  noChanges: NoChangesWords
   /** Every row (entities, relationships, changes) for table and text views. */
   rows: readonly Row[]
   /** Rows the scope, summary filter and `search` keep: in the Changes scope, those of its changes and their context. */
@@ -351,6 +357,8 @@ export interface ProjectionController {
   /** The selected row with the targets it presents, and the specific target when one was chosen. */
   selection: ProjectionSelection | null
   hoveredId: string | null
+  /** How many times the selection's details were asked for (`revealDetails`): a detail card follows it to open again. */
+  detailsRequests: number
   /** Annotation markers per presented row, as renderers receive them. */
   annotationMarks: readonly AnnotationMark[]
   /** The annotations on a presented row. */
@@ -367,6 +375,12 @@ export interface ProjectionController {
   controlValues: Readonly<Record<string, ControlValue>>
   /** The renderer's legend (from the after pane in two-pane modes), for the host to draw once. */
   legend: RendererLegend | undefined
+  /**
+   * The renderer's own details of the selected item (its `details`, from the after pane in two-pane modes), which the
+   * host's details show instead of the item's raw data; `undefined` when it has none for the selection
+   * (`selectionDetails`).
+   */
+  rendererDetails: DetailsSection[] | undefined
 
   /** Moves the slider to a position (0–1) and pauses. */
   seek: (position: number) => void
@@ -422,6 +436,11 @@ export interface ProjectionController {
   resolveTarget: (target: ProjectionTarget) => TargetResolution
   /** Selects a row and reports that its annotation marker was activated. */
   activateAnnotation: (rowId: string) => void
+  /**
+   * Asks for the selection's details, as activating its marker does: a detail card closed on the same selection opens
+   * again. Nothing, where the view isn't selectable.
+   */
+  revealDetails: () => void
   /**
    * Where a row (default: the selection) is drawn, in host viewport
    * coordinates, or `null` when it isn't visible or the renderer doesn't

@@ -3,11 +3,23 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject} from 'react'
 import {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
 import {placedAttribute} from '../focus.js'
-import {clampZoom, dotGrid, maxZoom, openingZoom, zoomLimits, type ScrollStart, type StageZoom, type StageZoomOptions} from '../zoom.js'
+import {
+  clampZoom,
+  dotGrid,
+  heldZoom,
+  maxZoom,
+  openingZoom,
+  stepZoom,
+  zoomLimits,
+  type ScrollStart,
+  type StageZoom,
+  type StageZoomOptions,
+} from '../zoom.js'
 import {pageWheel, useDragPan} from './drag-pan.js'
 import {useStageCover, useStageInsetTop} from './shell/frame.js'
 import {useControlActions} from './shell/mount.js'
 import type {RendererProps} from './shell/props.js'
+import {viewCentre} from '../constants.js'
 
 const topLeft: ScrollStart = {x: 0, y: 0}
 
@@ -32,7 +44,7 @@ export function useScrollAnchor(
   onMove?: () => void,
   clearCover = true,
 ): () => void {
-  const center = useRef({x: 0.5, y: 0.5})
+  const center = useRef({x: viewCentre, y: viewCentre})
   // Whether the person has scrolled: only their own input counts, never a scroll the browser makes (clamping the
   // offset when the frame resizes) or the view's own placement.
   const moved = useRef(false)
@@ -110,7 +122,7 @@ export function useScrollAnchor(
 }
 
 function middle(element: HTMLElement): {x: number; y: number} {
-  const fraction = (offset: number, client: number, extent: number) => (extent > client ? (offset + client / 2) / extent : 0.5)
+  const fraction = (offset: number, client: number, extent: number) => (extent > client ? (offset + client / 2) / extent : viewCentre)
   return {
     x: fraction(element.scrollLeft, element.clientWidth, element.scrollWidth),
     y: fraction(element.scrollTop, element.clientHeight, element.scrollHeight),
@@ -180,7 +192,7 @@ export function useStageZoom(
   const [held, setHeld] = useState<unknown>()
   if (options.hold && options.hold.key !== held && fit > 0 && options.hold.scale > 0) {
     setHeld(options.hold.key)
-    const zoom = clampZoom(options.hold.scale / fit, fit)
+    const zoom = heldZoom(options.hold.scale / fit, fit, options.hold.below)
     if (zoom !== chosen) setChosen(zoom)
   }
   const opening = options.opening ? clampZoom(options.opening.zoom, fit) : openingZoom(fit, options.floor ?? 0)
@@ -192,8 +204,8 @@ export function useStageZoom(
     current.current = chosen ?? opening
   })
   useControlActions(onAction, {
-    'zoom-in': () => choose(clampZoom(current.current * zoomLimits.step, fitted.current)),
-    'zoom-out': () => choose(clampZoom(current.current / zoomLimits.step, fitted.current)),
+    'zoom-in': () => choose(stepZoom(current.current, zoomLimits.step, fitted.current)),
+    'zoom-out': () => choose(stepZoom(current.current, 1 / zoomLimits.step, fitted.current)),
     'zoom-fit': () => choose(1),
   })
   // A canvas gesture: Ctrl/⌘-wheel (and trackpad pinch, which browsers report the same way) zooms.
@@ -204,7 +216,7 @@ export function useStageZoom(
     const onWheel = (event: globalThis.WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return
       event.preventDefault()
-      choose(clampZoom(current.current * Math.exp(-event.deltaY / 400), fitted.current))
+      choose(stepZoom(current.current, Math.exp(-event.deltaY / 400), fitted.current))
     }
     element.addEventListener('wheel', onWheel, {passive: false})
     return () => element.removeEventListener('wheel', onWheel)

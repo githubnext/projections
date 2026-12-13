@@ -34,13 +34,25 @@ interface Narrow {
   others: readonly string[]
   /** Projects that test only some members, by the members they test: left out unless one is kept. */
   projects?: Readonly<Record<string, readonly string[]>>
+  /** Members whose tests are most of the suite's: keeping one keeps every shard (`narrowShards`). */
+  full?: readonly string[]
+}
+
+/**
+ * How many shards a narrowed project runs in: one per kept member, up to the full layout's, since a member's tests
+ * fit one job; every shard when it keeps a member whose tests are most of the suite's (`full`: the harness's `graph`,
+ * whose own tests outgrow one job's time limit).
+ */
+function narrowShards(count: number, filter: Narrow): number {
+  if (filter.kept.some(member => filter.full?.includes(member))) return count
+  return Math.min(count, filter.kept.length)
 }
 
 function shards(suite: string, projects: Record<string, number>, filter: Narrow | undefined): BrowserJob[] {
   return Object.entries(projects).flatMap(([project, count]) => {
     const tests = filter?.projects?.[project]
     if (filter && tests && !tests.some(member => filter.kept.includes(member))) return []
-    const total = filter ? Math.min(count, filter.kept.length) : count
+    const total = filter ? narrowShards(count, filter) : count
     return Array.from({length: total}, (_, index) => {
       const shard = total > 1 ? `${index + 1}/${total}` : ''
       const label = [suite, project, shard].filter(Boolean).join(', ')
@@ -58,7 +70,8 @@ function shards(suite: string, projects: Record<string, number>, filter: Narrow 
 
 /**
  * The jobs for the affected suites. `narrow`, when set, leaves the other renderers' tests out of its suite: one job per
- * project for one kept renderer, as many shards as kept renderers (up to the full layout's) for more.
+ * project for one kept renderer, as many shards as kept renderers (up to the full layout's) for more, and the full
+ * layout for one whose tests are most of the suite's (`narrowShards`).
  */
 export function browserJobs(
   all: readonly string[],

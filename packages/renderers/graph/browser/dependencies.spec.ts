@@ -20,15 +20,21 @@ test('dependency graphs lay out left to right, roots first, with transitive pack
   await expect(frame.locator('[data-entity-id="workspace:@shop/api"]')).toBeVisible()
   await expect(frame.locator('[data-entity-id="package:express"]')).toBeVisible()
   await expect(frame.locator('[data-entity-id="package:body-parser"]')).toHaveCount(0)
+  // A relationship is named by its ends and kind, then its own label (a version range), never by the range alone.
+  await expect(
+    frame.getByRole('button', {name: 'Inspect relationship @shop/api → express (dependencies), 5.1.0', exact: true}),
+  ).toHaveCount(1)
   const summary = frame.locator('[data-graph-synthetic="transitive:package:express"]')
-  await expect(summary).toContainText(/\d+ more packages/u)
+  // It counts no change, so it is compact: one line saying what it counts (`isCompactSummary`).
+  await expect(summary).toContainText(/\d+ transitive packages/u)
+  await expect(summary).toHaveClass(/pk-compact/u)
   await expect(summary).toHaveAttribute('aria-label', /^Show \d+ transitive packages of express$/u)
   // Summaries stand for no entity, so hosts never see their IDs.
   await expect(frame.locator('[data-entity-id^="transitive"]')).toHaveCount(0)
   expect((await renderer.state()).steps).toEqual([])
   await expect(frame.locator('.node-emphasis, .pk-svg-status')).toHaveCount(0)
   // The summary is prose; package names and versions are identifiers.
-  expect(await summary.locator('.node-label').evaluate(element => getComputedStyle(element).fontFamily)).not.toMatch(/mono/iu)
+  expect(await summary.locator('.node-compact-label').evaluate(element => getComputedStyle(element).fontFamily)).not.toMatch(/mono/iu)
   expect(
     await frame
       .locator('[data-entity-id="package:express"] .node-detail')
@@ -44,24 +50,27 @@ test('an expanded package collapses again from the card in its summary’s place
   const renderer = await openRenderer(page, {renderer: 'dependencies', extraction: after})
   const frame = renderer.frame
   const card = frame.locator('[data-graph-synthetic="transitive:package:express"]')
-  const count = Number(/\d+/u.exec((await card.locator('.node-label').textContent())!)![0])
+  const count = Number(/\d+/u.exec((await card.locator('.node-compact-label').textContent())!)![0])
   await expect(card).toHaveAttribute('aria-label', `Show ${count} transitive packages of express`)
   await expect(card).toHaveAttribute('aria-expanded', 'false')
   await card.focus()
   await page.keyboard.press('Enter')
   // The same card, still focused, now closes the group it opened.
   await expect(frame.locator('[data-entity-id="package:body-parser"]')).toBeVisible()
-  await expect(card).toContainText(`Collapse ${count} packages`)
+  await expect(card).toContainText(`${count} transitive packages`)
   await expect(card).toHaveAttribute('aria-label', `Collapse ${count} transitive packages of express`)
   await expect(card).toHaveAttribute('aria-expanded', 'true')
   await expect(card).toBeFocused()
-  expect(await card.locator('.node-label').evaluate(element => getComputedStyle(element).fontFamily)).not.toMatch(/mono/iu)
-  // A package the collapse hides is no longer selected.
+  expect(await card.locator('.node-compact-label').evaluate(element => getComputedStyle(element).fontFamily)).not.toMatch(/mono/iu)
+  // A package the collapse hides is no longer selected. The host's selection reaches the renderer in a message of its
+  // own: the collapse that follows must see it drawn, or it collapses with nothing selected and the selection then
+  // arrives naming the hidden package.
   await renderer.select('package:body-parser')
+  await expect(frame.locator('[data-entity-id="package:body-parser"]')).toHaveAttribute('aria-pressed', 'true')
   await card.focus()
   await page.keyboard.press(' ')
   await expect(frame.locator('[data-entity-id="package:body-parser"]')).toHaveCount(0)
-  await expect(card).toContainText(`${count} more packages`)
+  await expect(card).toContainText(`${count} transitive packages`)
   await expect(card).toBeFocused()
   await expect.poll(async () => (await renderer.state()).selection ?? null).toBeNull()
   // And it opens again.
@@ -70,6 +79,80 @@ test('an expanded package collapses again from the card in its summary’s place
   // Every package shown leaves nothing to collapse.
   await renderer.setOptions({transitive: true})
   await expect(frame.locator('[data-graph-synthetic]')).toHaveCount(0)
+})
+
+/**
+ * A compact summary card opens and folds where it is: the canvas keeps the activated card in place on screen in every
+ * frame (`GraphAnchor`) while the packages it counts fade in or out around it, and, saying the same open or closed,
+ * it keeps its size.
+ */
+test('a compact summary card stays where it is on screen in every frame while it opens and folds', async ({page}) => {
+  await page.clock.install()
+  // A stage of a fixed height, which scrolls, as a host's does: a frame as tall as its drawing grows as the group opens.
+  const renderer = await openRenderer(page, {renderer: 'dependencies', extraction: after, height: 650})
+  const card = renderer.frame.locator('[data-graph-synthetic="transitive:package:express"]')
+  await expect(card).toHaveClass(/pk-compact/u)
+  const box = async () => {
+    const drawn = await card.boundingBox()
+    if (!drawn) throw new Error('the summary card is not drawn')
+    return drawn
+  }
+  const start = await box()
+  await page.clock.pauseAt(new Date(Date.now() + 60_000))
+  for (const expanded of ['true', 'false']) {
+    // Dispatched, so that the test itself doesn't scroll the card into view.
+    await card.dispatchEvent('click')
+    for (let step = 0; step < 24; step++) {
+      await page.clock.runFor(30)
+      const now = await box()
+      const moved = Math.max(...(['x', 'y', 'width', 'height'] as const).map(side => Math.abs(now[side] - start[side])))
+      expect(moved, `${expanded === 'true' ? 'opening' : 'folding'}, ${step * 30} ms`).toBeLessThanOrEqual(1)
+    }
+    await expect(card).toHaveAttribute('aria-expanded', expanded)
+  }
+  await page.clock.resume()
+})
+
+/**
+ * A compact summary card that fades out stays compact: collapsing express leaves out body-parser and its summary, which
+ * fade from the view they were in, where that summary counted no change. Judged by the view it leaves, it once drew as
+ * a full card in its compact layout, its label running out of its surface.
+ */
+test('a compact summary card stays compact, its label inside it, while it fades out', async ({page}) => {
+  await page.clock.install()
+  const renderer = await openRenderer(page, {renderer: 'dependencies', extraction: after, height: 650})
+  const frame = renderer.frame
+  const express = frame.locator('[data-graph-synthetic="transitive:package:express"]')
+  await express.dispatchEvent('click')
+  const card = frame.locator('[data-graph-synthetic="transitive:package:body-parser"]')
+  await expect(card).toHaveClass(/pk-compact/u)
+  await page.clock.pauseAt(new Date(Date.now() + 60_000))
+  await express.dispatchEvent('click')
+  let seen = 0
+  for (let step = 0; step < 24; step++) {
+    await page.clock.runFor(30)
+    if (!(await card.count())) break
+    seen++
+    const fit = await card.evaluate(node => {
+      const surface = node.querySelector('rect.node-surface')?.getBoundingClientRect()
+      const label = node.querySelector('text')?.getBoundingClientRect()
+      return {
+        compact: node.classList.contains('pk-compact'),
+        inside: Boolean(
+          surface &&
+          label &&
+          label.left >= surface.left - 1 &&
+          label.right <= surface.right + 1 &&
+          label.top >= surface.top - 1 &&
+          label.bottom <= surface.bottom + 1,
+        ),
+      }
+    })
+    expect(fit, `${step * 30} ms`).toEqual({compact: true, inside: true})
+  }
+  expect(seen, 'the summary was drawn while it faded').toBeGreaterThan(0)
+  await page.clock.resume()
+  await expect(card).toHaveCount(0)
 })
 
 test('the "All packages" control shows every transitive package', async ({page}) => {
@@ -81,7 +164,7 @@ test('the "All packages" control shows every transitive package', async ({page})
   await expect(renderer.frame.locator('[data-graph-synthetic]')).toHaveCount(0)
 })
 
-test('direct changes are cards, the packages they bring are on their cards, and version bumps read as upgrades', async ({page}) => {
+test('direct changes are cards, the packages they bring are on their cards, and version bumps name the part that moved', async ({page}) => {
   const renderer = await openRenderer(page, {renderer: 'dependencies', before, after, progress: 0})
   const frame = renderer.frame
   for (const id of ['package:express', 'package:lodash', 'package:react']) {
@@ -104,10 +187,10 @@ test('direct changes are cards, the packages they bring are on their cards, and 
     await renderer.seek(end, {highlighting: 1})
     const status = frame.locator('[data-entity-id="package:express"] .pk-svg-status')
     const text = (await status.allTextContents()).join(' ')
-    if (text.includes('Upgraded') && (await status.locator('[data-icon="upgraded"]').count())) upgraded = true
+    if (text.includes('Major upgrade') && (await status.locator('[data-icon="upgraded"]').count())) upgraded = true
   }
-  expect(upgraded, 'express states its upgrade as icon and word').toBe(true)
-  await expect(frame.locator('[data-entity-id="package:express"]')).toHaveAttribute('aria-label', /Modified, Upgraded/u)
+  expect(upgraded, 'express states its major upgrade as icon and word').toBe(true)
+  await expect(frame.locator('[data-entity-id="package:express"]')).toHaveAttribute('aria-label', /Modified, Major upgrade/u)
 })
 
 test("the Changes scope draws an added dependency with the path to its workspace, not the target's other dependents", async ({page}) => {
@@ -138,6 +221,43 @@ test("the Changes scope draws an added dependency with the path to its workspace
   expect(
     (await cards.evaluateAll(nodes => nodes.map(node => node.getAttribute('data-entity-id') ?? ''))).toSorted((a, b) => a.localeCompare(b)),
   ).toEqual(['package:linkedom', 'workspace:renderer', 'workspace:root'])
+})
+
+test("the Changes scope draws a shared package's edge from each dependent it draws, and counts the one it leaves out", async ({page}) => {
+  // As a Composer bump of brick/math: the project, its database and its validation components each widen their
+  // constraint on math, so each is drawn; a fourth dependent with no change is left out.
+  const pkg = (id: string) => ({id: `package:${id}`, kind: 'external-package', label: id, data: {version: '1.0.0'}})
+  const requires = (from: string, to: string, constraint: string) => ({
+    id: `${from}>${to}`,
+    kind: 'dependencies',
+    label: constraint,
+    from,
+    to,
+  })
+  const [database, validation, other, math] = [pkg('database'), pkg('validation'), pkg('other'), pkg('math')]
+  const project = {id: 'workspace:app', kind: 'workspace-package', label: 'app', data: {workspaceMember: true}}
+  const graph = (constraint: string): Extraction => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [project, database, validation, other, math],
+    relationships: [
+      ...[database, validation, other].map(item => requires(project.id, item.id, '^1')),
+      ...[project, database, validation].map(item => requires(item.id, math.id, constraint)),
+      requires(other.id, math.id, '^0.20'),
+    ],
+  })
+  const renderer = await openRenderer(page, {
+    renderer: 'dependencies',
+    before: graph('^0.20'),
+    after: graph('^0.20 || ^1.0'),
+    comparisonMode: 'diff',
+    filter: {query: '', changesOnly: true, ids: null},
+  })
+  const frame = renderer.frame
+  await expect(frame.locator('svg.graph .graph-node[data-entity-id]')).toHaveCount(4)
+  const from = (id: string) => frame.locator(`.graph-link[data-to="package:math"][data-from="${id}"]`)
+  for (const id of ['workspace:app', 'package:database', 'package:validation']) await expect(from(id), id).toHaveCount(1)
+  await expect(frame.locator('[data-entity-id="package:math"] [data-projections-context]').first()).toContainText('+1 dependent')
 })
 
 test('a version a lockfile drops, then pins again, reads as a change on the diff card', async ({page}) => {
@@ -202,6 +322,32 @@ test("a Cargo workspace's summary counts its crates as packages while the Change
     .toEqual({singular: 'package', plural: 'packages'})
 })
 
+test('a fold of removed packages counts them as packages in a workspace whose only member is a package', async ({page}) => {
+  // workspace-dependencies: the members are `package`s flagged `workspaceMember`, which the summary bar calls
+  // workspaces; installed packages are `external-package`s, which the graph draws as packages.
+  const names = Array.from({length: 14}, (_, index) => `lib-${String(index).padStart(2, '0')}`)
+  const root = {id: 'workspace-root', kind: 'package', label: 'app', data: {workspaceMember: true, path: '.'}}
+  const installed = names.map(name => ({id: `package:${name}@1.0.0`, kind: 'external-package', label: name, data: {version: '1.0.0'}}))
+  const uses = names.map(name => ({id: `uses:${name}`, kind: 'dependencies', label: '^1.0.0', from: root.id, to: `package:${name}@1.0.0`}))
+  const graph = (entities: Extraction['entities'], relationships: Extraction['relationships']): Extraction => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities,
+    relationships,
+  })
+  const renderer = await openRenderer(page, {
+    renderer: 'dependencies',
+    before: graph([root, ...installed], uses),
+    after: graph([root], []),
+    comparisonMode: 'diff',
+  })
+  const fold = renderer.frame.locator('.graph-node[data-entity-id^="pk-mass:removed:package:"]')
+  await expect(fold).toHaveAttribute('aria-label', 'Show 14 packages removed')
+  await expect
+    .poll(async () => (await renderer.state()).summary?.find(item => item.type !== 'fact' && item.kind === 'package')?.noun)
+    .toEqual({singular: 'workspace', plural: 'workspaces'})
+})
+
 test('a shared package keeps the edge that pulls it in and counts its other dependents; selecting it brings them forward', async ({
   page,
 }) => {
@@ -209,13 +355,14 @@ test('a shared package keeps the edge that pulls it in and counts its other depe
   const frame = renderer.frame
   const edgesInto = (id: string) => frame.locator(`.graph-link[data-to="${id}"]`).count()
   // Express 5's packages fold into its card; with every package shown,
-  // debug is pulled in by express first, and also used by body-parser, send and finalhandler: one edge, and a count.
+  // debug is pulled in by express first, and also used by body-parser, send and finalhandler: one edge, and a count of
+  // the dependents whose edges it leaves out.
   await renderer.setOptions({transitive: true})
   const debug = frame.locator('[data-entity-id="package:debug"]')
   // The count describes the view around the card (the SDK's `contextAttribute`): beside its kind, or on a line of its own.
   await expect(debug.locator('[data-projections-context]').first()).toContainText(/\+\d+ dependents?/u)
   const primary = await edgesInto('package:debug')
-  // Every dependency draws them all again.
+  // Every dependency draws them all again, and with every edge drawn there is nothing to count.
   await renderer.setOptions({transitive: true, paths: true})
   await expect(debug.locator('[data-projections-context]')).toHaveCount(0)
   await expect.poll(() => edgesInto('package:debug')).toBeGreaterThan(primary)

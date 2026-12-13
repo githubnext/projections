@@ -1,8 +1,11 @@
 //! `rust-public-api` proposals. A root `Cargo.toml` that is a library package gets the extractor's one proposal, which
 //! documents it ([`documented_at_root`]). Otherwise (a virtual workspace manifest, a binary-only root package, or crates
 //! in subdirectories) `cargo rustdoc` needs a library package, so each library crate is proposed on its own with
-//! `inputs.package` (and its workspace's manifest), those the most other crates depend on first, at most [`MOST`] of
-//! them: each runs `cargo rustdoc` on every revision a sweep tries. Without a library crate, nothing is proposed.
+//! `inputs.package` (and its workspace's manifest), those the most other crates depend on first. Every one is proposed,
+//! up to [`PROPOSED_AT_MOST`]: a sweep tries only those its changes touch most (`super::cap`), so proposing costs
+//! nothing, and a crate left out would be one no sweep could find, however often changes touch it. Past that safety
+//! cap, a crate is listed as not proposed, with the reason ([`not_proposed`]). Without a library crate, nothing is
+//! proposed.
 
 use serde_json::{Value, json};
 use std::path::Path;
@@ -13,8 +16,9 @@ mod docs_rs;
 
 pub(super) const EXTRACTOR: &str = "rust-public-api";
 
-/// Library crates proposed at most.
-const MOST: usize = 8;
+/// Library crates proposed at most: a safety cap for a very large workspace, whose list would otherwise run to hundreds.
+/// Far above most workspaces (ripgrep has 9 library crates), since the sweep, not this cap, bounds what is extracted.
+const PROPOSED_AT_MOST: usize = 50;
 
 /// What a `Cargo.toml` declares, read line by line: enough to propose, not to build.
 #[derive(Debug, Default)]
@@ -139,8 +143,8 @@ pub(super) fn candidates(root: &Path, descriptor: &Value, files: &[String], auth
     Some(
         ranked
             .into_iter()
-            .take(MOST)
-            .map(|(_, manifest)| {
+            .enumerate()
+            .map(|(rank, (_, manifest))| {
                 let name = manifest.package.as_deref().unwrap_or_default();
                 // The workspace whose members include the crate, else the crate's own manifest.
                 let workspace = manifests
@@ -170,10 +174,24 @@ pub(super) fn candidates(root: &Path, descriptor: &Value, files: &[String], auth
                     .and_then(|item| item["id"].as_str());
                 let project = manifest.path.strip_suffix("Cargo.toml").unwrap_or_default().trim_end_matches('/');
                 let basis = json!({"pattern": "**/Cargo.toml", "count": 1, "examples": [manifest.path], "file": manifest.path, "project": project, "crates": crates.len()});
+                if rank >= PROPOSED_AT_MOST && adopted.is_none() {
+                    return not_proposed(&id, name, project, crates.len());
+                }
                 candidate(descriptor, &id, basis, adopted, definition)
             })
             .collect(),
     )
+}
+
+/// A library crate past [`PROPOSED_AT_MOST`]: not proposed, with the reason, so it is never dropped silently. It is
+/// marked as one ([`super::not_proposed::MARK`]) for explore to list apart from the candidates.
+fn not_proposed(id: &str, name: &str, project: &str, crates: usize) -> Value {
+    json!({
+        super::not_proposed::MARK: true, "projection": id, "extractor": EXTRACTOR, "project": project,
+        "reason": format!(
+            "{crates} library crates, more than the {PROPOSED_AT_MOST} explore proposes (those the most other crates depend on): write its definition by hand, with inputs.package {name:?}"
+        ),
+    })
 }
 
 /// The rule for when the extractor's own proposal, which runs `cargo rustdoc` on the root manifest without a package,
@@ -340,6 +358,51 @@ mod tests {
         // A root library package keeps the extractor's own proposal.
         write("Cargo.toml", "[package]\nname = \"acme\"\n[lib]\n[workspace]\n");
         assert!(candidates(root.path(), &descriptor, &files, &[]).is_none());
+    }
+
+    #[test]
+    fn every_library_crate_is_proposed_up_to_a_safety_cap_and_the_rest_listed() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::write(root.path().join("Cargo.toml"), "[workspace]\nmembers = [\"crates/*\"]\n").unwrap();
+        let write_crates = |count: usize| {
+            let mut files = vec!["Cargo.toml".to_owned()];
+            for number in 0..count {
+                let directory = root.path().join(format!("crates/c{number:02}"));
+                std::fs::create_dir_all(directory.join("src")).unwrap();
+                std::fs::write(directory.join("Cargo.toml"), format!("[package]\nname = \"c{number:02}\"\n")).unwrap();
+                std::fs::write(directory.join("src/lib.rs"), "").unwrap();
+                files.push(format!("crates/c{number:02}/Cargo.toml"));
+                files.push(format!("crates/c{number:02}/src/lib.rs"));
+            }
+            files
+        };
+        let descriptor = crate::extractors::catalog()["extractors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["id"] == EXTRACTOR)
+            .unwrap()
+            .clone();
+        let proposed = |files: &[String]| -> (usize, Vec<Value>) {
+            let found = candidates(root.path(), &descriptor, files, &[]).unwrap();
+            let (left, proposed): (Vec<Value>, Vec<Value>) = found
+                .into_iter()
+                .partition(|candidate| candidate[super::super::not_proposed::MARK] == true);
+            (proposed.len(), left)
+        };
+        // ripgrep's 9 library crates are all proposed: the sweep, not explore, picks which to extract.
+        assert_eq!(proposed(&write_crates(9)), (9, vec![]));
+        // Past the safety cap, a crate is listed with the reason, never dropped silently.
+        let (count, left) = proposed(&write_crates(PROPOSED_AT_MOST + 2));
+        assert_eq!(count, PROPOSED_AT_MOST);
+        assert_eq!(left.len(), 2);
+        assert_eq!(left[0]["projection"], "rust-public-api-c50");
+        assert_eq!(left[0]["project"], "crates/c50");
+        assert!(
+            left[0]["reason"].as_str().unwrap().contains("inputs.package \"c50\""),
+            "{}",
+            left[0]
+        );
     }
 
     #[test]

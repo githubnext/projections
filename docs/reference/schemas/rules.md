@@ -2,7 +2,7 @@
 
 # Structural rules
 
-Structural rules for one projection, in `<id>.rules.yaml` beside its definition: named selectors and tables, and rules that judge one extraction, each with its recorded exceptions. The projection step enforces them, and `projections enforce` runs them locally. See docs/contracts/structural-rules.md. The schema is published at its ID, `https://schemas.projections.githubnext.com/rules/v0.json`; it is generated from TypeBox
+Structural rules for one projection, in `rules.yaml` in the projection folder, beside its definition (`.github/projections/<id>/rules.yaml`; the deprecated flat layout reads `<id>.rules.yaml`): named selectors and tables, and rules that judge one extraction, each with its recorded exceptions. The projection step enforces them, and `projections enforce` runs them locally. See docs/contracts/structural-rules.md. The schema is published at its ID, `https://schemas.projections.githubnext.com/rules/v0.json`; it is generated from TypeBox
 definitions into [`packages/schemas/schemas/rules/v0.json`](../../../packages/schemas/schemas/rules/v0.json).
 
 ## Document
@@ -15,6 +15,9 @@ definitions into [`packages/schemas/schemas/rules/v0.json`](../../../packages/sc
 | `recorded-with` | object |  | The extractor and identity version the exceptions were recorded against, which `projections enforce --record` keeps current, and adds when it writes IDs (an added or moved entry). When an extraction's differ, its IDs may name other items: observed violations are still enforced, but no exception is found stale or loose until they are re-recorded. |
 | `recorded-with.extractor` | string | Yes | Pattern `\S`. At least 1 character. |
 | `recorded-with.version` | string | Yes | Pattern `\S`. At least 1 character. |
+| `tokens` | object |  | The token estimator `tokens()` estimates with: a version (which never changes, so neither do the file's estimates) and optionally a family, the version's default (`typical`) when omitted. Without it, an expression that calls `tokens()` doesn't load. |
+| `tokens.estimator` | string or integer | Yes | The token estimator version, such as `1`. |
+| `tokens.family` | string |  | The tokenizer family, such as `claude` or `o200k`. Pattern `^[a-z][a-z0-9-]*$`. |
 | `selectors` | object |  |  |
 | `selectors.entities` | map of [`namedEntitySelector`](#namedentityselector) |  |  |
 | `selectors.relationships` | map of [`namedRelationshipSelector`](#namedrelationshipselector) |  |  |

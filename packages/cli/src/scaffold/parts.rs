@@ -4,6 +4,7 @@
 use super::{
     COMPARATOR, COMPARATOR_TESTS, Extractor, RENDERER, Renderer, Report, detect_language, fill,
     package::{VENDOR_DIRECTORY, renderer_manifest},
+    sources::command_sources,
 };
 use crate::extractors;
 use anyhow::{Context, Result, ensure};
@@ -41,6 +42,7 @@ impl Draft<'_> {
     }
 
     pub fn extractor(&mut self, extractor: Extractor) -> Result<()> {
+        self.drop_builtin_comparator();
         match extractor {
             Extractor::Builtin(builtin) => self.builtin_extractor(&builtin)?,
             Extractor::BuiltinWith(builtin, inputs) => {
@@ -53,13 +55,35 @@ impl Draft<'_> {
                 }
             }
             Extractor::Command(command) => {
+                let own = self.declared(&self.component);
+                let git = crate::runtime::Runner::new(self.root.to_path_buf(), false);
+                // One of the revision's files or folders: what Git lists there, tracked or untracked and not ignored.
+                let listed = |path: &str| {
+                    git.git_text(
+                        self.root,
+                        &[
+                            "--literal-pathspecs",
+                            "ls-files",
+                            "--cached",
+                            "--others",
+                            "--exclude-standard",
+                            "--",
+                            path,
+                        ],
+                    )
+                    .is_ok_and(|listing| !listing.is_empty())
+                };
+                let sources = command_sources(&command, &crate::project::directory(self.root), &own, listed);
                 self.definition["extractor"] = json!({"command": command});
+                if !sources.is_empty() {
+                    self.definition["extractor"]["sources"] = json!(sources);
+                }
                 replace_version_attributes(&mut self.definition, &Value::Null);
             }
             Extractor::Starter(language) => {
                 let language = language.or_else(|| detect_language(&crate::project::directory(self.root))).context(
-                    "Choose the extractor's language with --language node, python or go. \
-                     No package.json, pyproject.toml, requirements.txt, setup.py, Pipfile or go.mod at the project's root says which toolchain this project uses; \
+                    "Choose the extractor's language with --language node, python, go or swift. \
+                     No package.json, pyproject.toml, requirements.txt, setup.py, Pipfile, go.mod or Package.swift at the project's root says which toolchain this project uses; \
                      for another language, write the program and pass --command",
                 )?;
                 let program = format!("{}/{}", self.component, language.file());
@@ -88,12 +112,30 @@ impl Draft<'_> {
         for (key, value) in template.as_object().context("Invalid extractor template")? {
             if key == "execution" {
                 merge_execution(&mut self.definition["execution"], value);
-            } else if key != "id" && key != "title" && key != "presentation" && (key != "renderer" || !self.existing) {
+            } else if key != "id" && key != "title" && key != "presentation" && !self.keeps_own(key) {
                 self.definition[key] = value.clone();
             }
         }
         replace_version_attributes(&mut self.definition, &template);
         Ok(())
+    }
+
+    /// A built-in comparator follows the extractor it was proposed with, since it reads one kind of data (the
+    /// `api-compatibility` rules read `api/v0` contract facts): replacing the extractor drops it, and a built-in
+    /// extractor's template names its own again. A comparator file or default comparator options are the
+    /// repository's own, and stay.
+    fn drop_builtin_comparator(&mut self) {
+        if crate::artifact::definition_builtin(&self.definition).is_some()
+            && let Some(fields) = self.definition.as_object_mut()
+        {
+            fields.remove("comparator");
+        }
+    }
+
+    /// Whether an existing definition keeps its own `key` over a built-in extractor's template: its renderer, and the
+    /// comparator it names (none is built-in by now: [`Self::drop_builtin_comparator`]).
+    fn keeps_own(&self, key: &str) -> bool {
+        self.existing && (key == "renderer" || (key == "comparator" && self.definition.get("comparator").is_some()))
     }
 
     /// A built-in renderer's name, or a custom renderer package named `name`.
@@ -141,11 +183,11 @@ impl Draft<'_> {
 
     /// A starter comparator file and the tests beside it.
     pub fn comparator(&mut self) {
-        let (component, id) = (&self.component, self.id);
-        let file = format!("{component}/{id}.comparator.yaml");
+        let component = &self.component;
+        let file = format!("{component}/{}", crate::layout::COMPARATOR);
         self.files.push((file.clone(), fill(COMPARATOR, self.values)));
         self.files.push((
-            format!("{component}/{id}.comparator.test.yaml"),
+            format!("{component}/{}", crate::layout::COMPARATOR_TESTS),
             fill(COMPARATOR_TESTS, self.values),
         ));
         self.definition["comparator"] = json!(self.declared(&file));

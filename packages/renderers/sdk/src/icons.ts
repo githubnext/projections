@@ -41,6 +41,8 @@ import {
   type IconNode,
 } from 'lucide'
 import {partIconSvgs} from './part-icons.generated.js'
+import {iconTokenLength, badgeStrokeWidth, arrowRight, badgeBox, hexRadix, upwardTurns} from './constants.js'
+export {iconTokenLength} from './constants.js'
 
 /**
  * The icon vocabulary: semantic names a renderer asks for, never a specific
@@ -197,9 +199,6 @@ export function isIconName(value: unknown): value is IconName {
   return typeof value === 'string' && (iconNames as readonly string[]).includes(value)
 }
 
-/** The longest icon token value a host may send (an SVG data URL), in UTF-16 code units. */
-export const iconTokenLength = 4096
-
 /**
  * Whether a token value is a valid icon image: `none`, or a `url("data:image/svg+xml,…")`
  * whose data is percent-encoded, so it needs no quoting and can't close the `url()`.
@@ -210,7 +209,7 @@ export function isIconValue(value: string): boolean {
 
 /** An SVG document as a CSS image value, for an icon token. */
 export function svgIconValue(svg: string): string {
-  return `url("data:image/svg+xml,${encodeURIComponent(svg).replaceAll(/[()]/gu, character => `%${character.charCodeAt(0).toString(16).toUpperCase()}`)}")`
+  return `url("data:image/svg+xml,${encodeURIComponent(svg).replaceAll(/[()]/gu, character => `%${character.charCodeAt(0).toString(hexRadix).toUpperCase()}`)}")`
 }
 
 function lucide(node: IconNode): string {
@@ -282,32 +281,12 @@ export function iconMaskStyle(name: string): Record<string, string> {
   }
 }
 
-/**
- * The stroke every badge glyph is drawn with, in the badge's 24-unit box (its disc a circle of radius 11 at its
- * centre): 1.83px at 16px and 1.6px at 14px, heavy enough that the cut reads at text size and light enough that the
- * counters of the ring arrow and the eye stay open.
- */
-const badgeStrokeWidth = 2.75
-
-/** The one arrow, pointing right: a shaft 9 long and a head whose legs reach 3.5 back and out. */
-const arrowRight: readonly (readonly [number, number])[][] = [
-  [
-    [7.5, 12],
-    [16.5, 12],
-  ],
-  [
-    [13, 8.5],
-    [16.5, 12],
-    [13, 15.5],
-  ],
-]
-
 /** The arrow turned a whole number of quarter turns clockwise about the disc's centre, so every arrow is the same shape. */
 function arrow(quarterTurns: number): string[] {
   return arrowRight.map(line => {
     const points = line.map(([x, y]) => {
       let point: [number, number] = [x, y]
-      for (let turn = 0; turn < quarterTurns; turn++) point = [24 - point[1], point[0]]
+      for (let turn = 0; turn < quarterTurns; turn++) point = [badgeBox - point[1], point[0]]
       return point
     })
     return `M${points.map(([x, y]) => `${x} ${y}`).join('L')}`
@@ -330,7 +309,7 @@ const badgeGlyphs: Record<BadgeIconName, readonly string[]> = {
   // A text cursor: renamed, a change to an item's name (moved is the arrow).
   renamed: ['M9.5 7.5H14.5', 'M12 7.5V16.5', 'M9.5 16.5H14.5'],
   moved: arrow(0),
-  upgraded: arrow(3),
+  upgraded: arrow(upwardTurns),
   downgraded: arrow(1),
   // The arrow with a head at each end: changed either way, beside upgraded and downgraded.
   changed: ['M12 5.5V18.5', 'M8.5 9L12 5.5L15.5 9', 'M8.5 15L12 18.5L15.5 15'],
@@ -416,10 +395,14 @@ const lucideIcons: Record<Exclude<IconName, PartIconName | BadgeIconName>, IconN
 const isPartIcon = (name: IconName): name is PartIconName => name in partIconSvgs
 const isBadgeIcon = (name: IconName): name is BadgeIconName => badgeIconNames.includes(name)
 
+/** An icon's default token value: a part icon's SVG, a badge's glyph, or a Lucide icon. */
+function defaultIconValue(name: IconName): string {
+  if (isPartIcon(name)) return svgIconValue(partIconSvgs[name])
+  return isBadgeIcon(name) ? badgeGlyph(name) : lucide(lucideIcons[name])
+}
+
 /** The default value of every icon token: the badge glyphs, Lucide icons and the part icons, the same in light and dark. */
-export const defaultIconTokens = Object.fromEntries(
-  iconNames.map(name => [
-    iconToken(name),
-    isPartIcon(name) ? svgIconValue(partIconSvgs[name]) : isBadgeIcon(name) ? badgeGlyph(name) : lucide(lucideIcons[name]),
-  ]),
-) as Record<IconTokenName, string>
+export const defaultIconTokens = Object.fromEntries(iconNames.map(name => [iconToken(name), defaultIconValue(name)])) as Record<
+  IconTokenName,
+  string
+>

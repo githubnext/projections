@@ -48,11 +48,11 @@ candidates, test them against real history, and keep the ones that carry signal.
    mark it for adoption.
 
 3. **Adopt.** Once you know which candidates are worth keeping, adopting writes
-   `.github/projections/<id>.json` (or `.projections/` if the repository already
-   uses that folder) from the extractor's template after showing a preview. It
-   also saves each projection's three most-changed swept items into
-   `.projections-bookmarks.json` (`<id>-pr-<number>`, titled by the pull
-   request) so your team can jump straight to good examples. It reuses the
+   `.github/projections/<id>/projection.json` (or `.projections/` if the
+   repository already uses that folder) from the extractor's template after
+   showing a preview. It also saves each projection's three most-changed swept
+   items into `.projections-bookmarks.json` (`<id>-pr-<number>`, titled by the
+   pull request) so your team can jump straight to good examples. It reuses the
    latest sweep's results while they still match (the same changes, definition
    digests and CLI version), so adopting right after sweeping sweeps nothing
    again.
@@ -94,6 +94,20 @@ adopted instead.
   first-parent commits is compared against its parent. Changes are labeled with
   the pull request number from their commit message (`#123`), and GitHub merge
   commits use the pull request title from the first line of the message body.
+- **Unmet needs.** A candidate whose `needs` explore reports as unmet (an
+  install, such as the repository's own TypeScript, or a need it marks
+  `blocking`) isn't extracted: its row is `blocked`, with those `needs` and an
+  `error` naming the command that meets them, and it takes none of the capped
+  places. Extracting it would only fail on every sampled change, minutes a
+  change in a large repository. Naming it with `-p` sweeps it anyway, which is
+  how a need reported wrongly is overridden; a candidate already adopted is
+  swept as its definition says (`packages/cli/src/sweep/needs.rs`).
+- **Sampling.** Each projection samples up to `--last` of the changes that touch
+  its files, people's first: bot changes (below) fill only the slots people's
+  leave, so the rare change a person makes to a schema that Dependabot otherwise
+  churns is sampled, and a release bot's version bumps don't each cost an
+  extraction. A projection only bots change still samples theirs. The rule is
+  `packages/cli/src/sweep/humans.rs`.
 - **Ranking.** A projection's signal (`rare`, `steady`, `noisy`, `quiet`, or
   `unknown`, `partial` or `failed` when it isn't judged) comes from how many
   swept changes it changed on, and two kinds of change count for less. A change
@@ -111,16 +125,22 @@ adopted instead.
   projections whose definitions name their version attributes
   (`presentation.versionAttributes`), and only in those attributes. Explore
   writes the field into the built-in dependency and GitHub Actions templates,
-  and a custom projection can opt in. The definition says it, not the renderer,
-  because only the extractor's author knows which attributes are just versions.
-  In a dependency graph, a lockfile update that only added, removed or moved
-  transitive packages is version-only, while a direct dependency or workspace
-  member added or removed is not. In a projection without the field, such as a
-  custom one whose items carry release versions, versions are what it shows and
-  always count. Neither rule changes an extraction, a comparison or a picture,
-  only the ranking. Both apply only to judged changes: one that added or removed
-  what a projection describes, or lacked it on both sides (its `presence`),
-  isn't judged at all, so it is neither weighted as a bot's nor `versionOnly`.
+  and into the public API ones as a constant's `value`, so a release that only
+  moves a version constant or an image tag is version-only while any other
+  constant's value still counts; a custom projection can opt in. The definition
+  says it, not the renderer, because only the extractor's author knows which
+  attributes are just versions. In a dependency graph, a lockfile update that
+  only added, removed or moved transitive packages is version-only, as is a
+  requirement declared for the first time (`prism` to `prism (>= 0.28)`), while
+  a direct dependency or workspace member added or removed, or a direct
+  dependency moved to another major version (SemVer's: `3.x` to `4.x`, or `0.3`
+  to `0.4` below 1.0), is not: a major upgrade may break callers and drop what
+  it pulled in. In a projection without the field, such as a custom one whose
+  items carry release versions, versions are what it shows and always count.
+  Neither rule changes an extraction, a comparison or a picture, only the
+  ranking. Both apply only to judged changes: one that added or removed what a
+  projection describes, or lacked it on both sides (its `presence`), isn't
+  judged at all, so it is neither weighted as a bot's nor `versionOnly`.
 - **One definition.** Every revision is extracted with the working tree's
   definition (matching `compare --definition-revision working-tree`), so a sweep
   evaluates the projection you are tuning rather than whatever older definition

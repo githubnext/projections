@@ -3,7 +3,9 @@
 This extractor maps a Ruby project's gems as its `Gemfile.lock` records them:
 the gems the Gemfile declares, the versions Bundler locked, and every gem those
 pull in. Compared across a pull request, it shows which gems were added,
-removed, upgraded or downgraded, and what pulls them in.
+removed, upgraded or downgraded, and what pulls them in. A gem library that
+tracks no lockfile gets what its `*.gemspec` declares instead: the contract its
+users install against.
 
 <!-- generated: facts -->
 
@@ -13,7 +15,7 @@ removed, upgraded or downgraded, and what pulls them in.
 - Needs `--trust`: No (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `Gemfile.lock`, `gems.locked`,
-  `**/Gemfile.lock`, `**/gems.locked`
+  `**/Gemfile.lock`, `**/gems.locked`, `*.gemspec`, `**/*.gemspec`
 
 <!-- end generated: facts -->
 
@@ -27,6 +29,14 @@ all stand out.
 
 It only reads the lockfile, so it runs on any pull request without `--trust`,
 needs no Ruby, and reads any revision in history.
+
+Gem libraries usually don't commit a lockfile. When the lockfile isn't tracked,
+it reads the gem's `*.gemspec` (the one beside where the lockfile would be, or
+the one `gemspec` names) the same way, statically: each gem an `add_dependency`,
+`add_runtime_dependency` or `add_development_dependency` call declares, with its
+requirement (`>= 3.2.0`), and the gem's `required_ruby_version`.
+`projections explore` proposes it for each tracked gemspec outside a lockfile's
+project.
 
 It covers Bundler only. For Node use
 [`workspace-dependencies`](workspace-dependencies.md), for Rust
@@ -51,13 +61,25 @@ gemspec, or an engine) is drawn as a workspace member. A gem locked for several
 platforms is one package. Bundler locks one version of each gem, so a gem's name
 is its identity and an upgrade, even a major one, is one modified package.
 
+When it reads a gemspec, the project is a `project` card named after the gemspec
+(`sidekiq.gemspec`), with the gem's `name`, `ruby` (its `required_ruby_version`)
+and `version` when the gemspec writes one literally. Each declared gem is a
+`package` with no version and no dependencies of its own: nothing resolves them.
+Its relationship from the project carries the requirement; a development
+dependency's is a `devDependencies` relationship. This is how
+[`mix-dependencies`](mix-dependencies.md) and
+[`python-dependencies`](python-dependencies.md) show a project without a
+lockfile. Once the gem tracks its lockfile, the lockfile is read instead, and
+the gemspec's dependencies are the `PATH` gem's there.
+
 ## Options
 
 <!-- generated: inputs -->
-
-| Input      | Meaning                                                                                                    |
-| ---------- | ---------------------------------------------------------------------------------------------------------- |
-| `lockfile` | Repository-relative Gemfile.lock or gems.locked; default Gemfile.lock, or gems.locked when only it exists. |
+<!-- prettier-ignore -->
+| Input | Meaning |
+|---|---|
+| `gemspec` | Repository-relative .gemspec file, read when the lockfile isn't tracked; default the one .gemspec file beside the lockfile. |
+| `lockfile` | Repository-relative Gemfile.lock or gems.locked; default Gemfile.lock, or gems.locked when only it exists, beside the gemspec when one is named. |
 
 <!-- end generated: inputs -->
 
@@ -116,6 +138,11 @@ root has none.
   every platform.
 - Because it reads the lockfile rather than querying a gem server, it doesn't
   include vulnerability data, licenses or gem contents.
+- A gemspec is Ruby code, read without running it: only literal calls and
+  assignments count. A dependency whose name or requirement is computed
+  (`s.add_dependency "json", JSON_REQUIREMENT`) is listed in
+  `metadata.unresolved` with its line, not guessed, and a gem that loops over a
+  list to declare its dependencies shows none of them.
 
 ## Related
 

@@ -1,0 +1,51 @@
+{
+  "description": "Synthetic text for calibrating the token estimator, written for it and released with this repository under its MIT licence: Chinese, Japanese and Korean, other scripts, and emoji, which the repository's own files barely contain. calibrate.py combines these paragraphs, seeded, into documents.",
+  "cjk": [
+    "这个工具会读取仓库中的每个文件，并生成一份结构化的摘要。摘要包括模块之间的依赖关系、公开接口的变化以及测试覆盖的范围。审阅者可以在拉取请求中直接看到这些变化，而不必逐行阅读代码。",
+    "如果提取器失败，运行器会显示一条明确的错误信息，并说明需要修改哪一个设置。超时、缺少工具或者输出无效都会被视为失败，而不是返回一个看起来正常的空结果。",
+    "我们每周五下午开一次例会，讨论下周的计划。请在会议之前把你的进度更新到共享文档里，这样大家可以提前了解情况，会议也能更快结束。",
+    "今天的天气很好，阳光明媚，气温大约二十五度。我们决定去公园散步，顺便在湖边的咖啡馆喝一杯茶。孩子们在草地上放风筝，玩得非常开心。",
+    "数据库迁移需要谨慎处理。先在测试环境中运行一遍，确认表结构和索引都正确，然后再在生产环境中执行。执行前一定要备份数据。",
+    "このツールはリポジトリ内のすべてのファイルを読み取り、構造化された要約を作成します。要約にはモジュール間の依存関係、公開インターフェースの変更、テストの範囲が含まれます。",
+    "抽出に失敗した場合、ランナーは明確なエラーメッセージを表示し、どの設定を変更すればよいかを説明します。タイムアウトやツールの不足は、空の結果ではなく失敗として扱われます。",
+    "来週の月曜日に新しいバージョンをリリースする予定です。それまでにすべてのテストが通ることを確認してください。問題が見つかった場合は、すぐにチームに連絡してください。",
+    "昨日は雨が降っていたので、家で本を読んで過ごしました。夕方には晴れてきたので、近所の公園まで散歩に出かけました。桜の花がとてもきれいでした。",
+    "設定ファイルはYAML形式で書かれています。キーの名前は小文字で、単語はハイフンでつなぎます。コメントは行の先頭にシャープ記号を付けて書きます。",
+    "이 도구는 저장소의 모든 파일을 읽고 구조화된 요약을 만듭니다. 요약에는 모듈 간의 의존 관계, 공개 인터페이스의 변경 사항, 그리고 테스트 범위가 포함됩니다.",
+    "추출기가 실패하면 실행기는 명확한 오류 메시지를 보여 주고 어떤 설정을 바꿔야 하는지 알려 줍니다. 시간 초과나 도구 누락은 빈 결과가 아니라 실패로 처리됩니다.",
+    "다음 주 화요일에 팀 회의가 있습니다. 회의 전에 각자 진행 상황을 공유 문서에 정리해 주세요. 질문이 있으면 언제든지 메시지를 보내 주시기 바랍니다.",
+    "주말에는 친구들과 함께 산에 올라갔습니다. 정상에서 바라본 경치가 정말 아름다웠고, 내려오는 길에 맛있는 비빔밥을 먹었습니다.",
+    "函数 `parse_config` 读取配置文件并返回一个对象。如果文件不存在，它会抛出 `FileNotFoundError`。参数 `strict` 为真时，未知的键也会导致错误。",
+    "関数 `loadSettings()` は設定を読み込み、`Settings` オブジェクトを返します。引数 `path` が空の場合は既定の場所を使います。"
+  ],
+  "multilingual": [
+    "Этот инструмент читает каждый файл в репозитории и создаёт структурированную сводку: зависимости между модулями, изменения открытого интерфейса и охват тестами. Рецензент видит изменения прямо в запросе на слияние.",
+    "Если извлечение не удалось, программа выводит понятное сообщение об ошибке и называет параметр, который нужно изменить. Тайм-аут или отсутствие инструмента считаются ошибкой, а не пустым результатом.",
+    "Αυτό το εργαλείο διαβάζει κάθε αρχείο του αποθετηρίου και δημιουργεί μια δομημένη περίληψη με τις εξαρτήσεις μεταξύ των μονάδων και τις αλλαγές της δημόσιας διεπαφής.",
+    "تقرأ هذه الأداة كل ملف في المستودع وتنشئ ملخصًا منظمًا يتضمن الاعتماديات بين الوحدات والتغييرات في الواجهة العامة ونطاق الاختبارات.",
+    "यह उपकरण रिपॉजिटरी की हर फ़ाइल को पढ़ता है और एक संरचित सारांश बनाता है, जिसमें मॉड्यूल के बीच की निर्भरताएँ और सार्वजनिक इंटरफ़ेस के बदलाव शामिल होते हैं।",
+    "Esta herramienta lee cada archivo del repositorio y genera un resumen estructurado: las dependencias entre módulos, los cambios en la interfaz pública y la cobertura de las pruebas. Así, quien revisa ve los cambios sin leer cada línea.",
+    "Si la extracción falla, el programa muestra un mensaje de error claro y nombra el ajuste que hay que cambiar. Un tiempo de espera agotado o una herramienta que falta cuentan como fallo, nunca como un resultado vacío.",
+    "Dieses Werkzeug liest jede Datei des Repositorys und erstellt eine strukturierte Zusammenfassung: Abhängigkeiten zwischen Modulen, Änderungen an der öffentlichen Schnittstelle und die Testabdeckung. Prüfende sehen die Änderungen direkt im Pull-Request.",
+    "Schlägt die Extraktion fehl, zeigt das Programm eine verständliche Fehlermeldung und nennt die Einstellung, die geändert werden muss. Zeitüberschreitungen gelten als Fehler, nicht als leeres Ergebnis.",
+    "Cet outil lit chaque fichier du dépôt et produit un résumé structuré : les dépendances entre modules, les changements de l'interface publique et la couverture des tests. Les relecteurs voient les changements sans lire chaque ligne.",
+    "Si l'extraction échoue, le programme affiche un message d'erreur clair et indique le réglage à modifier. Un délai dépassé ou un outil manquant est traité comme un échec, jamais comme un résultat vide.",
+    "Questo strumento legge ogni file del repository e crea un riepilogo strutturato con le dipendenze tra i moduli e le modifiche all'interfaccia pubblica.",
+    "Esta ferramenta lê cada arquivo do repositório e cria um resumo estruturado com as dependências entre os módulos e as mudanças na interface pública.",
+    "Bu araç depodaki her dosyayı okur ve modüller arasındaki bağımlılıkları ve genel arayüzdeki değişiklikleri içeren yapılandırılmış bir özet oluşturur.",
+    "Công cụ này đọc mọi tệp trong kho mã và tạo một bản tóm tắt có cấu trúc, gồm các phụ thuộc giữa các mô-đun và những thay đổi của giao diện công khai.",
+    "เครื่องมือนี้อ่านทุกไฟล์ในที่เก็บโค้ดและสร้างสรุปที่มีโครงสร้าง ซึ่งรวมถึงการพึ่งพาระหว่างโมดูลและการเปลี่ยนแปลงของอินเทอร์เฟซสาธารณะ"
+  ],
+  "emoji": [
+    "Shipped it! 🚀🎉 Thanks everyone for the reviews 🙏 Next up: the docs 📚 and a few small fixes 🐛🔧",
+    "Morning standup ☕️: ✅ tests green, ⚠️ one flaky browser suite, ❌ release blocked on the notices check. 👀 anyone free to pair?",
+    "Weekend plans 🏖️🌞: beach 🌊, tacos 🌮🌮, and absolutely no laptops 💻🚫. See you Monday 👋",
+    "Status: 🟢 API · 🟡 workers (degraded) · 🔴 search. On it 🧑‍💻 — ETA ~30 min ⏱️",
+    "Congrats on the new role!! 🥳🥂👏👏 You're going to crush it 💪✨",
+    "Family photo 👨‍👩‍👧‍👦 at the lake 🏞️ with the dog 🐕 and way too many snacks 🍿🍫🍓",
+    "Flags of the teams: 🇺🇸 🇬🇧 🇯🇵 🇰🇷 🇩🇪 🇫🇷 🇧🇷 🇮🇳 — welcome all 🌍🌏🌎",
+    "Rate this PR: ⭐⭐⭐⭐☆ — great tests, but the naming 🤔 could be clearer. 👍🏽 overall",
+    "Reactions so far: 👍×12 ❤️×5 😂×3 😮×1 🎉×8",
+    "Keycaps 1️⃣ 2️⃣ 3️⃣ and hands 👋🏻👋🏼👋🏽👋🏾👋🏿 render differently on every platform 🤷‍♀️"
+  ]
+}

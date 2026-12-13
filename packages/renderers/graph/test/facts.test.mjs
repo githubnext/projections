@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
 import {comparisonModel} from '@githubnext/projections-renderer-kit'
+import {labelsInWords} from '../node_modules/.cache/test/label-font.js'
 import {parseControls} from '@githubnext/projections-renderer-sdk/protocol'
 import {languageColor, languageNamed} from '@githubnext/projections-renderer-sdk/languages'
 import {
@@ -277,6 +278,17 @@ test("a modified card names the data changes it doesn't mark itself in plain wor
   const typedAfter = extraction([unit({payload: [1]})], [])
   const typed = comparisonModel(typedBefore, typedAfter, await engine.compare(typedBefore, typedAfter)).entities[0]
   assert.deepEqual(cardChanges(typed, [], 'en'), [{key: 'payload', before: '["1"]', after: '[1]', prose: true}])
+  // A leading field comes first, however many changes come before it otherwise.
+  const resource = (n, condition) => extraction([unit({build: n, calls: n, command: n, condition})], [])
+  const conditioned = comparisonModel(
+    resource(1, 'A && B'),
+    resource(2, 'B'),
+    await engine.compare(resource(1, 'A && B'), resource(2, 'B')),
+  )
+  assert.deepEqual(
+    cardChanges(conditioned.entities[0], [], 'en', ['condition']).map(line => line.key),
+    ['condition', 'build', 'calls', 'command'],
+  )
   assert.equal(fieldWords('provedFunctions'), 'proved functions')
   assert.equal(fieldWords('max_retry-count'), 'max retry count')
   assert.equal(fieldWords('HTTPStatus'), 'http status')
@@ -305,6 +317,32 @@ test('a changed large number reads as precisely as it takes to differ, never `1.
   const facts = cardFacts(sizedModel, {badges: 'none', colorBy: 'none', sizeBy: '/data/bytes', kinds: [], colorMode: 'light', locale: 'en'})
   assert.deepEqual([facts.detail(sizedBefore.entities[0]), facts.detail(sizedAfter.entities[0])], ['1.8T', '1.83T'])
   assert.deepEqual([facts.detail(sizedBefore.entities[1]), facts.detail(sizedAfter.entities[1])], ['1.8T', '1.8T'])
+  // A card the canvas draws for items that changed alike, under an ID of its own, writes their values as they do.
+  const group = side => ({...side.entities[0], id: 'pk-same:u'})
+  assert.deepEqual([facts.detail(group(sizedBefore)), facts.detail(group(sizedAfter))], ['1.8T', '1.83T'])
+  // However other items changed from or to those values.
+  const others = [
+    {id: 'v', before: 1.8e12, after: 5e12},
+    {id: 'w', before: 1.83e12, after: 6e12},
+  ]
+  const sizedAll = values =>
+    extraction(
+      ['u', ...others.map(changed => changed.id)].map(id => entity(id, 'service', {bytes: values[id]})),
+      [],
+    )
+  const widerBefore = sizedAll({u: 1.8e12, v: 1.8e12, w: 1.83e12})
+  const widerAfter = sizedAll({u: 1.83e12, v: 5e12, w: 6e12})
+  const wider = cardFacts(comparisonModel(widerBefore, widerAfter, await engine.compare(widerBefore, widerAfter)), {
+    badges: 'none',
+    colorBy: 'none',
+    sizeBy: '/data/bytes',
+    kinds: [],
+    colorMode: 'light',
+    locale: 'en',
+  })
+  const card = side => ({...side.entities[0], id: 'pk-same:u'})
+  const [was, now] = [wider.detail(card(widerBefore)), wider.detail(card(widerAfter))]
+  assert.notEqual(was, now)
 })
 
 test("a field naming icons picks each card's icon; an unknown name draws none and the summary warns of it", async () => {
@@ -389,4 +427,26 @@ test('a relationship kind never takes a change hue, whatever slot its name hashe
     facts.legend.items.map(item => item.token),
     slots.map(slot => `chart-${slot}`),
   )
+})
+
+test('a label in words is sans, code monospace, and a row keeps one font across a rename', async () => {
+  const graph = labels => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: Object.entries(labels).map(([id, label]) => ({id, kind: 'task', label})),
+    relationships: [],
+  })
+  const named = graph({words: 'Refresh upcoming and missing episodes', code: 'TmdbRefreshUpcomingEpisodes', renamed: 'src/app/main.ts'})
+  const renamed = graph({
+    words: 'Refresh upcoming and missing episodes',
+    code: 'TmdbRefreshUpcomingEpisodes',
+    renamed: 'Handles the payload for embeds',
+  })
+  const tasks = comparisonModel(named, renamed, await createNativeEngine().compare(named, renamed))
+  const words = labelsInWords(tasks)
+  const sides = id => [tasks.entities.find(row => row.id === id).before, tasks.entities.find(row => row.id === id).after]
+  assert.deepEqual(sides('words').map(words), [true, true])
+  assert.deepEqual(sides('code').map(words), [false, false])
+  // A path renamed to a sentence keeps one font for both of its names: monospace, as one of them is code.
+  assert.deepEqual(sides('renamed').map(words), [false, false])
 })

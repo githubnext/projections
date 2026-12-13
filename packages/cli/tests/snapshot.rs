@@ -72,7 +72,7 @@ fn repository() -> (tempfile::TempDir, String, String) {
     git(path, &["init", "--quiet", "--template="]);
     fs::create_dir_all(path.join(".projections")).unwrap();
     fs::write(
-        path.join(".projections/files.json"),
+        definition_file(path.join(".projections/files/projection.json")),
         serde_json::to_vec(&json!({"id": "files", "title": "Files", "extractor": "repository-map", "renderer": "file-packing"})).unwrap(),
     )
     .unwrap();
@@ -80,7 +80,7 @@ fn repository() -> (tempfile::TempDir, String, String) {
     // accepts only `api/v0`, so the extraction is one: a committed file the command prints,
     // with Node so that it runs on Windows too.
     fs::write(
-        path.join(".projections/api.json"),
+        definition_file(path.join(".projections/api/projection.json")),
         serde_json::to_vec(&json!({"id": "api", "renderer": "api",
             "extractor": {"command": ["node", "-e", "process.stdout.write(require('fs').readFileSync('api.extraction.json'))"],
                 "sources": ["api.extraction.json"]}}))
@@ -532,7 +532,7 @@ fn a_saved_document_renders_without_running_extractors_and_failures_are_reported
     assert!(fs::read(&png).unwrap().starts_with(b"\x89PNG"));
     // A renderer that doesn't exist: the page reports failure instead of an image.
     fs::write(
-        repo.path().join(".projections/files.json"),
+        definition_file(repo.path().join(".projections/files/projection.json")),
         serde_json::to_vec(&json!({"id": "files", "extractor": "repository-map", "renderer": "missing"})).unwrap(),
     )
     .unwrap();
@@ -629,7 +629,7 @@ fn a_wide_card_widens_to_its_content_unless_the_width_is_given() {
     };
     let (repo, _, _) = repository();
     fs::write(
-        repo.path().join(".projections/stages.json"),
+        definition_file(repo.path().join(".projections/stages/projection.json")),
         serde_json::to_vec(&json!({"id": "stages", "title": "Stages", "renderer": "graph-horizontal",
             "extractor": {"command": ["node", "-e", "0"]}}))
         .unwrap(),
@@ -694,7 +694,7 @@ fn a_wide_card_widens_to_its_content_unless_the_width_is_given() {
     // Wider than the widest page even at its smallest readable text: its renderer is asked to fit it to that page.
     let (fitted, notes) = draw(200, &[]);
     assert!(
-        fitted == 4000 && notes.contains("at 20% of its size or less to fit 4000 px of width"),
+        fitted == 4000 && notes.contains("at 49% of its size or less to fit 4000 px of width"),
         "{fitted} px: {notes}"
     );
     // Opened on one stage of it, the image is framed on that stage and its neighbours at a readable size, the rest
@@ -721,6 +721,175 @@ fn a_wide_card_widens_to_its_content_unless_the_width_is_given() {
         stages.iter().all(|[left, right, _, _]| *left > 1 && *right < framed - 2),
         "no stage cut off at the image's edges: {stages:?}"
     );
+    // At `--scale 2` the largest page is barely wider than the image: what its renderer fits the content into still
+    // draws it too small to read.
+    let (_, notes) = draw(200, &["--scale", "2"]);
+    assert!(notes.contains("% of its size or less to fit 4000 px of width"), "{notes}");
+}
+
+/// A data table wider than its card scrolls sideways inside the renderer's frame, which a static image can't scroll: at a
+/// given `--width` too narrow for it, the warning names the columns the image hides; at the width the image fits, the
+/// table fits and nothing is said.
+#[test]
+fn a_table_that_scrolls_sideways_is_named_when_the_width_hides_its_columns() {
+    let Some(browser) = prerequisites("snapshot of a scrolling table") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    fs::write(
+        definition_file(repo.path().join(".projections/languages/projection.json")),
+        serde_json::to_vec(&json!({"id": "languages", "title": "Languages", "renderer": "code-statistics",
+            "extractor": {"command": ["node", "-e", "0"]}, "presentation": {"rendererOptions": {"chart": "table"}}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../renderers/code-statistics/test/fixtures");
+    let fixture = |name: &str| fixtures.join(name).to_string_lossy().into_owned();
+    let (before, after) = (fixture("gateway-before.json"), fixture("gateway-after.json"));
+    let output = tempfile::tempdir().unwrap();
+    let png = output.path().join("table.png").to_string_lossy().into_owned();
+    let draw = |extra: &[&str]| {
+        let _ = fs::remove_file(&png);
+        let args = [
+            &[
+                "compare",
+                "--before-extraction",
+                &before,
+                "--after-extraction",
+                &after,
+                "-p",
+                "languages",
+                "--png",
+                &png,
+            ][..],
+            extra,
+        ];
+        let drawn = cli(repo.path(), &browser, &args.concat());
+        succeeded(&drawn);
+        (
+            dimensions(&fs::read(&png).unwrap()).0,
+            String::from_utf8_lossy(&drawn.stderr).into_owned(),
+        )
+    };
+    let (narrow, notes) = draw(&["--width", "390"]);
+    assert!(
+        narrow == 390
+            && notes.contains("warning: The image cuts off part of the Languages projection (languages)")
+            && notes.contains("a table in it scrolls sideways, hiding its ")
+            && notes.contains("All lines"),
+        "{narrow} px: {notes}"
+    );
+    let (fitted, notes) = draw(&[]);
+    assert!(fitted == 1280 && !notes.contains("warning:"), "{fitted} px: {notes}");
+}
+
+/// A NestJS-shaped dependency-injection container of `count` providers in modules of 45, each class injecting the
+/// next two providers of its module: the size of a real application's container whose image once came out blank.
+fn container(count: usize) -> serde_json::Value {
+    let (mut entities, mut relationships) = (Vec::new(), Vec::new());
+    let module_of = |index: usize| format!("Feature{:02}Module", index / 45);
+    let name_of = |index: usize| format!("Feature{:02}Service{:03}", index / 45, index % 45);
+    let service_of = |index: usize| format!("service:{}:class:{}", module_of(index), name_of(index));
+    for index in 0..count {
+        let (module, name, service) = (module_of(index), name_of(index), service_of(index));
+        let registration = format!("{service}:registration");
+        let implementation = format!("implementation:{module}:class:{name}");
+        entities.push(json!({"id": service, "kind": "service", "label": name,
+            "data": {"token": format!("class:{name}"), "tokenKind": "class", "module": module, "exported": false}}));
+        entities.push(
+            json!({"id": registration, "kind": "registration", "label": format!("{name} ({module})"),
+            "data": {"lifetime": "singleton", "scope": "DEFAULT", "ordinal": 0, "registrationKind": "class", "module": module,
+                "exported": false, "role": "provider", "origin": "application", "implementation": name}}),
+        );
+        entities.push(json!({"id": implementation, "kind": "implementation", "label": name, "data": {"type": name}}));
+        relationships.push(json!({"id": format!("{registration}:binds"), "kind": "registration", "from": service, "to": registration}));
+        relationships
+            .push(json!({"id": format!("{registration}:implements"), "kind": "implements", "from": registration, "to": implementation}));
+        for (position, next) in [index + 1, index + 2].into_iter().enumerate() {
+            if next >= count || next / 45 != index / 45 {
+                continue;
+            }
+            relationships.push(
+                json!({"id": format!("{implementation}:dependsOn:constructor:{position}"), "kind": "dependsOn",
+                "from": implementation, "to": service_of(next), "label": name_of(next), "confidence": "authoritative",
+                "data": {"injection": "constructor", "optional": false, "collection": false, "parameter": name_of(next),
+                    "position": position, "token": format!("class:{}", name_of(next))}}),
+            );
+        }
+    }
+    json!({"protocolVersion": 0, "schema": "architecture/v0", "vocabularies": ["dependency-injection/v0"],
+        "entities": entities, "relationships": relationships})
+}
+
+/// How many levels a channel differs from the image's background for `drawn_rows` to count it as drawn: more than the
+/// stage's dot grid, less than a card's border or text.
+const DRAWN: u8 = 24;
+
+/// The share of the image's rows, from a twentieth of its height down to a tenth from its foot (clear of the legend and
+/// summary), that draw something other than its background (the colour most of its opaque pixels have).
+fn drawn_rows(png: &[u8]) -> f64 {
+    let (width, height, channels, bytes) = pixels(png);
+    drawn_share(width, height, channels, &bytes)
+}
+
+/// `drawn_rows` of a decoded image.
+fn drawn_share(width: u32, height: u32, channels: usize, bytes: &[u8]) -> f64 {
+    let at = |x: u32, y: u32| &bytes[(y * width + x) as usize * channels..][..channels];
+    let opaque = |pixel: &[u8]| channels < 4 || pixel[3] == 255;
+    let mut counts = std::collections::HashMap::<[u8; 3], usize>::new();
+    for y in (0..height).step_by(7) {
+        for x in (0..width).step_by(7) {
+            let pixel = at(x, y);
+            if opaque(pixel) {
+                *counts.entry([pixel[0], pixel[1], pixel[2]]).or_default() += 1;
+            }
+        }
+    }
+    let background = counts.into_iter().max_by_key(|(_, count)| *count).unwrap().0;
+    let body = height / 20..height - height / 10;
+    let rows = body.clone().len();
+    let drawn = body
+        .filter(|&y| {
+            (0..width).any(|x| {
+                let pixel = at(x, y);
+                opaque(pixel) && pixel.iter().zip(background).any(|(a, b)| a.abs_diff(b) > DRAWN)
+            })
+        })
+        .count();
+    drawn as f64 / rows as f64
+}
+
+/// A container too tall for the tallest snapshot draws its cards in the image's body, not only the card's edge and
+/// footer: Chrome showed a large renderer's frame only once it had rasterized all of it, which took seconds after the
+/// renderer acknowledged painting, and two captures of the empty stage in a row were saved.
+#[test]
+fn a_tall_container_draws_its_cards() {
+    let Some(browser) = prerequisites("snapshot of a tall container") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    fs::write(
+        definition_file(repo.path().join(".projections/container/projection.json")),
+        serde_json::to_vec(&json!({"id": "container", "title": "Container", "renderer": "dependency-injection",
+            "extractor": {"command": ["node", "-e", "0"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let output = tempfile::tempdir().unwrap();
+    let (document, png) = (output.path().join("container.json"), output.path().join("container.png"));
+    fs::write(&document, serde_json::to_vec(&container(270)).unwrap()).unwrap();
+    let (document, png) = (document.to_string_lossy(), png.to_string_lossy());
+    let drawn = cli(
+        repo.path(),
+        &browser,
+        &["show", "--from", &document, "-p", "container", "--png", &png],
+    );
+    succeeded(&drawn);
+    let image = fs::read(&*png).unwrap();
+    let (_, height) = dimensions(&image);
+    assert!(height > 2000, "{height} px tall");
+    let share = drawn_rows(&image);
+    assert!(share > 0.5, "only {:.0}% of the image's rows draw anything", share * 100.0);
 }
 
 /// A GitHub Actions workflow whose jobs all run on a runner whose name, `runner` characters long, widens their cards: a
@@ -752,10 +921,16 @@ fn workflow(runner: usize, steps: u32) -> serde_json::Value {
     json!({"protocolVersion": 0, "schema": "dag/v0", "entities": entities, "relationships": relationships})
 }
 
+/// The fewest pixels a card's fill spans on each side, across and down: the smallest card any of these images draws is
+/// tens of pixels on each side. A region of the fill's colour thinner than that is a blend at an edge, not a card: a wide
+/// capture scaled down to 4000 px blends the image frame's light foot with its bottom border into one row, which at
+/// some scales comes out the cards' fill exactly, across the whole image, and was counted as a card cut off (#722).
+const CARD_FILL_SIDE: u32 = 16;
+
 /// The cards a GitHub Actions image draws for its trigger and jobs, by the fill they share (the commonest colour a
-/// little off the stage's background): each one's fill box, `[left, right, top, bottom]` in pixels, and whether the
-/// card is whole across: just beyond its fill on both sides its border, which ends above the card, then the stage's
-/// background. A card cut off at the image's edge lacks the background, and one cut off at side by side's rule between
+/// little off the stage's background), each at least `CARD_FILL_SIDE` on a side: each one's fill box,
+/// `[left, right, top, bottom]` in pixels, and whether the card is whole across: just beyond its fill on both sides its
+/// border, which ends above the card, then the stage's background. A card cut off at the image's edge lacks the background, and one cut off at side by side's rule between
 /// panes meets the rule, which runs on above it.
 fn cards(png: &[u8]) -> Vec<([u32; 4], bool)> {
     let (width, height, channels, bytes) = pixels(png);
@@ -797,7 +972,7 @@ fn cards(png: &[u8]) -> Vec<([u32; 4], bool)> {
                 }
             }
         }
-        if area < 500 {
+        if area < 500 || bounds[1] - bounds[0] + 1 < CARD_FILL_SIDE || bounds[3] - bounds[2] + 1 < CARD_FILL_SIDE {
             continue;
         }
         // A quarter of the way down, clear of the arrows that meet a card halfway.
@@ -816,6 +991,42 @@ fn cards(png: &[u8]) -> Vec<([u32; 4], bool)> {
     found
 }
 
+/// A strip of the card fill's colour one pixel tall along the image's bottom edge, as the card frame's anti-aliased
+/// bottom row can come out scaled down, is no card: the image's two cards are found, whole, and nothing else.
+#[test]
+fn a_strip_of_the_fill_colour_along_the_image_edge_is_no_card() {
+    let (width, height) = (700u32, 100u32);
+    let (background, fill, border) = ([240u8, 240, 240], [250u8, 250, 250], [100u8, 100, 100]);
+    let mut pixels = vec![0u8; (width * height * 4) as usize];
+    let mut paint = |x: u32, y: u32, colour: [u8; 3]| {
+        let at = ((y * width + x) * 4) as usize;
+        pixels[at..at + 3].copy_from_slice(&colour);
+        pixels[at + 3] = 255;
+    };
+    for y in 0..height {
+        for x in 0..width {
+            paint(x, y, background);
+        }
+    }
+    for left in [20, 200] {
+        for y in 19..=60 {
+            for x in left - 1..=left + 80 {
+                let inside = (left..left + 80).contains(&x) && (20..60).contains(&y);
+                paint(x, y, if inside { fill } else { border });
+            }
+        }
+    }
+    for x in 2..width - 2 {
+        paint(x, height - 1, fill);
+    }
+    let mut png = Vec::new();
+    let mut encoder = png::Encoder::new(&mut png, width, height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.write_header().unwrap().write_image_data(&pixels).unwrap();
+    every_card_whole(&png, 2, "two cards over an edge strip");
+}
+
 /// Asserts the image draws `count` cards (`cards`), each one whole.
 fn every_card_whole(png: &[u8], count: usize, context: &str) {
     let cards = cards(png);
@@ -828,7 +1039,7 @@ fn every_card_whole(png: &[u8], count: usize, context: &str) {
 /// The `jobs` projection, a GitHub Actions workflow's jobs, in `repo`.
 fn jobs_projection(repo: &Path) {
     fs::write(
-        repo.join(".projections/jobs.json"),
+        definition_file(repo.join(".projections/jobs/projection.json")),
         serde_json::to_vec(&json!({"id": "jobs", "title": "Jobs", "renderer": "github-actions",
             "extractor": {"command": ["node", "-e", "0"]}}))
         .unwrap(),
@@ -860,6 +1071,7 @@ fn a_workflow_wider_than_the_image_widens_to_show_every_job() {
         let png = fs::read(&png).unwrap();
         (dimensions(&png).0, png, String::from_utf8_lossy(&drawn.stderr).into_owned())
     };
+    // Everything, not the Changes scope, which lays out only the changed job and what its changes connect.
     let compare = [
         "compare",
         "--before-extraction",
@@ -868,6 +1080,8 @@ fn a_workflow_wider_than_the_image_widens_to_show_every_job() {
         &after,
         "-p",
         "jobs",
+        "--focus",
+        "all",
     ];
     let side_by_side = [&compare[..], &["--mode", "side-by-side"]].concat();
     for (args, count) in [
@@ -942,6 +1156,9 @@ fn a_workflow_taller_than_its_frame_widens_to_its_own_width() {
             &side("after"),
             "-p",
             "jobs",
+            // Every job, not the Changes scope's few.
+            "--focus",
+            "all",
             "--png",
             &png,
         ];
@@ -978,7 +1195,7 @@ fn a_workflow_taller_than_its_frame_widens_to_its_own_width() {
 /// members before and after a package is added at its end: `before.json` and `after.json`.
 fn added_at_the_end_of_a_path(repo: &Path, output: &Path) {
     fs::write(
-        repo.join(".projections/deps.json"),
+        definition_file(repo.join(".projections/deps/projection.json")),
         serde_json::to_vec(&json!({"id": "deps", "renderer": "dependencies",
             "extractor": {"command": ["node", "-e", "process.stdout.write('{}')"]}}))
         .unwrap(),
@@ -1049,7 +1266,7 @@ fn a_diff_opened_on_a_change_widens_to_show_what_its_edge_cuts_off() {
 /// `before.json` and `after.json`.
 fn upgraded_behind_project_references(repo: &Path, output: &Path) {
     fs::write(
-        repo.join(".projections/refs.json"),
+        definition_file(repo.join(".projections/refs/projection.json")),
         serde_json::to_vec(&json!({"id": "refs", "renderer": "dependencies",
             "extractor": {"command": ["node", "-e", "process.stdout.write('{}')"]}}))
         .unwrap(),
@@ -1207,7 +1424,7 @@ fn a_back_edge_below_its_cards_is_not_content_cut_off() {
     };
     let (repo, _, _) = repository();
     fs::write(
-        repo.path().join(".projections/cycle.json"),
+        definition_file(repo.path().join(".projections/cycle/projection.json")),
         serde_json::to_vec(&json!({"id": "cycle", "renderer": "graph",
             "extractor": {"command": ["node", "-e", "process.stdout.write('{}')"]}}))
         .unwrap(),
@@ -1288,8 +1505,9 @@ const LATE_RESIZE: &str = "(() => { let seen = innerHeight, until = 0, late = fa
      window.ResizeObserver = class extends Observer { constructor(callback) { super((entries, self) => defer(() => callback(entries, self))) } } })();";
 
 /// `compare --png` of a no-change comparison of a 40-step chain, taller than the tallest snapshot, drawn by the
-/// built-in graph renderer with `scripts` run before it: the image's width, height and pixels, and what the CLI noted.
-fn slow_graph_comparison(scripts: &[&str]) -> (u32, u32, usize, Vec<u8>, String) {
+/// built-in graph renderer with `scripts` run before it, and `options` added: the image's width, height and pixels,
+/// and what the CLI noted.
+fn slow_graph_comparison(scripts: &[&str], options: &[&str]) -> (u32, u32, usize, Vec<u8>, String, std::process::ExitStatus) {
     let browser = prerequisites("snapshot of a slowly redrawn graph").expect("checked by the caller");
     let (repo, _, _) = repository();
     let path = repo.path();
@@ -1303,7 +1521,7 @@ fn slow_graph_comparison(scripts: &[&str]) -> (u32, u32, usize, Vec<u8>, String)
     fs::write(bundle.join("index.html"), html.replacen("<head>", &format!("<head>{injected}"), 1)).unwrap();
     fs::copy(assets().join("renderers/graph/renderer.json"), bundle.join("renderer.json")).unwrap();
     fs::write(
-        path.join(".projections/chain.json"),
+        definition_file(path.join(".projections/chain/projection.json")),
         // The chain compared with itself: All, since the Changes scope of a comparison without changes draws no chain.
         serde_json::to_vec(&json!({"id": "chain", "renderer": {"bundle": ".projections/chain/ui"},
             "extractor": {"command": ["node", "-e", "process.stdout.write('{}')"]},
@@ -1330,23 +1548,19 @@ fn slow_graph_comparison(scripts: &[&str]) -> (u32, u32, usize, Vec<u8>, String)
     )
     .unwrap();
     let png = file("compared.png");
-    let drawn = cli(
-        path,
-        &browser,
-        &[
-            "compare",
-            "--before-extraction",
-            &extraction,
-            "--after-extraction",
-            &extraction,
-            "-p",
-            "chain",
-            "--trust",
-            "--png",
-            &png,
-        ],
-    );
-    succeeded(&drawn);
+    let arguments = [
+        "compare",
+        "--before-extraction",
+        &extraction,
+        "--after-extraction",
+        &extraction,
+        "-p",
+        "chain",
+        "--trust",
+        "--png",
+        &png,
+    ];
+    let drawn = cli(path, &browser, &[&arguments[..], options].concat());
     let notes = String::from_utf8_lossy(&drawn.stderr).into_owned();
     let summary = String::from_utf8_lossy(&drawn.stdout);
     assert!(summary.contains("No changes"), "{summary}{notes}");
@@ -1355,7 +1569,7 @@ fn slow_graph_comparison(scripts: &[&str]) -> (u32, u32, usize, Vec<u8>, String)
         fs::copy(&png, kept).unwrap();
     }
     let (width, height, channels, data) = pixels(&fs::read(&png).unwrap());
-    (width, height, channels, data, notes)
+    (width, height, channels, data, notes, drawn.status)
 }
 
 /// How far down the image the graph's canvas reaches: the last row showing its background, the colour near the
@@ -1378,7 +1592,8 @@ fn a_card_grown_after_its_renderer_painted_shows_the_drawing_at_its_height() {
     if prerequisites("snapshot of a slowly redrawn graph").is_none() {
         return;
     }
-    let (width, height, channels, data, notes) = slow_graph_comparison(&[SLOW_REDRAW]);
+    let (width, height, channels, data, notes, status) = slow_graph_comparison(&[SLOW_REDRAW], &[]);
+    assert!(status.success(), "{notes}");
     assert_eq!(height, 4096, "{notes}");
     let reach = canvas_reach(width, height, channels, &data);
     assert!(
@@ -1397,12 +1612,44 @@ fn a_card_waits_for_a_paint_at_its_grown_height_after_one_at_the_height_before()
     if prerequisites("snapshot of a slowly redrawn graph").is_none() {
         return;
     }
-    let (width, height, channels, data, notes) = slow_graph_comparison(&[LATE_RESIZE]);
+    let (width, height, channels, data, notes, status) = slow_graph_comparison(&[LATE_RESIZE], &[]);
+    assert!(status.success(), "{notes}");
     let reach = canvas_reach(width, height, channels, &data);
     assert!(
         reach > height - 80,
         "the drawing ends {reach} px down a {width}x{height} image: {notes}"
     );
+}
+
+/// A script that blocks a renderer's frame for a minute once it grows past 1000 px, as a renderer laying a large graph
+/// out at its new size does for longer than the capture's `--timeout`: it never paints at that size, and its frame
+/// keeps showing what it drew at the height the page opened at.
+const STALLED_ONCE_GROWN: &str = "(() => { addEventListener('resize', () => { \
+     if (innerHeight > 1000) { const end = performance.now() + 60000; while (performance.now() < end); } }) })();";
+
+/// A renderer that hasn't painted at the page's size when `--timeout` runs out: the image shows what it had drawn by
+/// then, rather than nothing, and the CLI warns that it does, marks it incomplete and fails.
+#[test]
+fn a_capture_out_of_time_saves_what_the_renderer_had_drawn() {
+    if prerequisites("snapshot of a slowly redrawn graph").is_none() {
+        return;
+    }
+    let (width, height, channels, data, notes, status) = slow_graph_comparison(&[STALLED_ONCE_GROWN], &["--timeout", "10"]);
+    assert!(
+        notes.contains("warning: The renderer did not finish painting within 10 s (--timeout)")
+            && notes.contains("so the image shows only what it had drawn by then"),
+        "{notes}"
+    );
+    // Saved, but never as a complete capture: it says so where it says it wrote the image, and the command fails.
+    assert_eq!(status.code(), Some(1), "{notes}");
+    assert!(
+        notes.contains("compared.png (incomplete)")
+            && notes.contains("compared.png is not a complete capture: the renderer did not finish painting in time"),
+        "{notes}"
+    );
+    // The chain's first cards, as the renderer drew them before its frame grew.
+    let drawn = drawn_share(width, height, channels, &data);
+    assert!(drawn > 0.1, "{drawn:.2} of a {width}x{height} image's rows draw something: {notes}");
 }
 
 /// A package added at the end of a long path of workspace members: the Changes scope shows the whole path, wider than
@@ -1460,7 +1707,7 @@ fn focus_all_draws_what_the_changes_scope_hides() {
     let (repo, _, _) = repository();
     let output = tempfile::tempdir().unwrap();
     fs::write(
-        repo.path().join(".projections/services.json"),
+        definition_file(repo.path().join(".projections/services/projection.json")),
         serde_json::to_vec(&json!({"id": "services", "renderer": "graph",
             "extractor": {"command": ["node", "-e", "process.stdout.write('{}')"]}}))
         .unwrap(),
@@ -1537,8 +1784,8 @@ fn the_card_frame_is_transparent_outside_its_corners_unless_matted() {
 }
 
 /// A definition's custom renderer is served from its definition revision, under
-/// the same trust rule as `inspect`: one that differs from the default branch's
-/// needs --trust, even when it is checked out.
+/// the same trust rule as `inspect`: every custom renderer needs --trust, the
+/// default branch's included.
 #[test]
 fn custom_renderers_run_from_their_revision_and_others_need_trust() {
     let Some(browser) = prerequisites("snapshot custom renderers") else {
@@ -1563,7 +1810,7 @@ fn custom_renderers_run_from_their_revision_and_others_need_trust() {
     };
     bundle("#d00000");
     fs::write(
-        path.join(".projections/files.json"),
+        definition_file(path.join(".projections/files/projection.json")),
         serde_json::to_vec(&json!({"id": "files", "extractor": "repository-map", "renderer": {"bundle": "ui"}})).unwrap(),
     )
     .unwrap();
@@ -1588,7 +1835,10 @@ fn custom_renderers_run_from_their_revision_and_others_need_trust() {
         succeeded(&result);
         (fs::read(file(name)).unwrap(), String::from_utf8_lossy(&result.stderr).into_owned())
     };
-    let (own, notes) = run("custom.png", &["show", &custom, "-p", "files"]);
+    // The default branch's own renderer is repository code too.
+    let (_, notes) = run("merged-withheld.png", &["show", &custom, "-p", "files"]);
+    assert!(notes.contains("needs --trust"), "{notes}");
+    let (own, notes) = run("custom.png", &["show", &custom, "-p", "files", "--trust"]);
     assert!(!notes.contains("note:"), "{notes}");
     let (withheld, notes) = run("withheld.png", &["show", &side, "-p", "files"]);
     assert!(notes.contains("needs --trust"), "{notes}");
@@ -1643,9 +1893,9 @@ fn exported(page: &Path) -> (Option<String>, Vec<String>) {
     (custom, names)
 }
 
-/// `--html` holds a custom renderer under the same trust rule as `--png`: the default branch's runs without --trust;
-/// one that differs is left out without it, with a note, for the built-in renderer of its schema, and held with it;
-/// and `--definition-revision` picks the renderer of the definition that applied. Writing a page runs no browser.
+/// `--html` holds a custom renderer under the same trust rule as `--png`: without --trust it is left out, with a note,
+/// for the built-in renderer of its schema, the default branch's included, and held with it; and
+/// `--definition-revision` picks the renderer of the definition that applied. Writing a page runs no browser.
 #[test]
 fn html_pages_hold_custom_renderers_under_the_trust_rule() {
     if !assets().join("renderers/index.json").is_file() {
@@ -1665,7 +1915,7 @@ fn html_pages_hold_custom_renderers_under_the_trust_rule() {
     };
     bundle("merged");
     fs::write(
-        path.join(".projections/files.json"),
+        definition_file(path.join(".projections/files/projection.json")),
         serde_json::to_vec(&json!({"id": "files", "extractor": "repository-map", "renderer": {"bundle": "ui"}})).unwrap(),
     )
     .unwrap();
@@ -1699,8 +1949,11 @@ fn html_pages_hold_custom_renderers_under_the_trust_rule() {
             .is_some_and(|html| html.contains(&format!("content=\"{version}\"")))
     };
     let ((custom, _), notes) = export("merged.html", &["show", &merged, "-p", "files"]);
+    assert!(notes.contains("needs --trust"), "{notes}");
+    assert!(custom.is_none(), "the default branch's renderer needs --trust too");
+    let ((custom, _), notes) = export("merged-trusted.html", &["show", &merged, "-p", "files", "--trust"]);
     assert!(!notes.contains("note:"), "{notes}");
-    assert!(marked(&custom, "merged"), "the default branch's renderer runs without --trust");
+    assert!(marked(&custom, "merged"));
     let ((custom, builtins), notes) = export("withheld.html", &["show", &changed, "-p", "files"]);
     assert!(notes.contains("needs --trust"), "{notes}");
     assert!(custom.is_none(), "a changed renderer is left out without --trust");
@@ -1744,7 +1997,11 @@ fn a_saved_document_draws_its_custom_renderer_without_its_revision() {
     };
     bundle(&path.join(".projections/files/ui"));
     let definition = json!({"id": "files", "extractor": "repository-map", "renderer": {"bundle": ".projections/files/ui"}});
-    fs::write(path.join(".projections/files.json"), serde_json::to_vec(&definition).unwrap()).unwrap();
+    fs::write(
+        definition_file(path.join(".projections/files/projection.json")),
+        serde_json::to_vec(&definition).unwrap(),
+    )
+    .unwrap();
     git(path, &["add", "--all"]);
     git(path, &["commit", "--quiet", "-m", "custom renderer"]);
     let output = tempfile::tempdir().unwrap();
@@ -1773,7 +2030,7 @@ fn a_saved_document_draws_its_custom_renderer_without_its_revision() {
     git(replay.path(), &["commit", "--quiet", "--allow-empty", "-m", "start"]);
     bundle(&replay.path().join(".projections/files/ui"));
     fs::write(
-        replay.path().join(".projections/files.json"),
+        definition_file(replay.path().join(".projections/files/projection.json")),
         serde_json::to_vec(&definition).unwrap(),
     )
     .unwrap();
@@ -2119,7 +2376,7 @@ fn dependency_repository() -> (tempfile::TempDir, String, String) {
     git(path, &["init", "--quiet", "--template="]);
     fs::create_dir_all(path.join(".projections")).unwrap();
     fs::write(
-        path.join(".projections/deps.json"),
+        definition_file(path.join(".projections/deps/projection.json")),
         serde_json::to_vec(&json!({"id": "deps", "renderer": "dependencies",
             // The extraction is data each revision has, not the extractor's own code, so it isn't in `sources`.
             "extractor": {"command": ["node", "-e", READ_REVISION_EXTRACTION]}}))
@@ -2250,4 +2507,10 @@ fn adopt_judges_a_schema_change_by_what_its_picture_draws() {
     );
     assert!(skipped["drawn"]["changes"].as_u64().unwrap() > 200, "{adopted}");
     assert!(stderr.contains("skipped #9 for prisma-schema: its picture draws "), "{stderr}");
+}
+
+/// A definition file's path, its projection's folder created.
+fn definition_file(path: std::path::PathBuf) -> std::path::PathBuf {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    path
 }

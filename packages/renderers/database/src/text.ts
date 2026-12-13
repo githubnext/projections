@@ -9,8 +9,8 @@
  * its own (`Breakable`), so the browser's lines are the same.
  */
 import {wrapText} from './wrap.js'
-
-import {smallestTextPx} from './constants.js'
+import {smallestTextPx, textMetrics, chromeEstimate, estimateAdvance, estimateFont, pillStackGap} from './constants.js'
+export {textMetrics} from './constants.js'
 
 /**
  * What a text is: a card's name, its kind label (`enum`, `view`), a column's name or type, a key's text or name, an
@@ -49,44 +49,12 @@ export interface TextChrome {
   smallestText: number
 }
 
-export const defaultChrome: TextChrome = {
-  edge: 1,
-  headerPad: 12,
-  headerGap: 12,
-  headerIcon: 22,
-  statusIcon: 15.6,
-  statusGap: 8,
-  rowPadLeft: 8,
-  rowPadRight: 12,
-  rowGap: 8,
-  marker: 21,
-  glyph: 16,
-  pillPad: 16,
-  valueGap: 4,
-  smallestText: smallestTextPx,
-}
-
-/** Line heights and paddings that size rows and headers (styles.css). */
-export const textMetrics = {
-  /** A row's text line and its vertical padding: one line is a 32px row, each further line adds one more. */
-  line: 16,
-  rowPad: 8,
-  /** A one-line header, and a wrapped header's name line and padding (the kind and status get a line of their own). */
-  header: 38,
-  headerLine: 18,
-  headerPad: 8,
-  /**
-   * Room a card keeps spare beyond what its text measures, and a row or header that holds its parts side by side, so a
-   * rounding difference between measuring and painting never wraps them. Lines the layout breaks text into keep none:
-   * each is drawn as a line of its own.
-   */
-  slack: 2,
-} as const
+export const defaultChrome: TextChrome = {edge: 1, ...chromeEstimate, smallestText: smallestTextPx}
 
 /** An estimate for when no fonts can be measured (tests, server rendering): monospace data, sans labels. */
 export const estimateText: MeasureText = (role, text) => {
-  const size = role === 'name' || role === 'column' ? 14 : 12
-  return text.length * size * (role === 'kind' || role === 'status' ? 0.6 : 0.62)
+  const size = role === 'name' || role === 'column' ? estimateFont.large : estimateFont.small
+  return text.length * size * (role === 'kind' || role === 'status' ? estimateAdvance.words : estimateAdvance.names)
 }
 
 export {segments, subsegments, words, wrapCut, wrapText} from './wrap.js'
@@ -234,7 +202,7 @@ export function createTextSizer(
               ? // Old and new names as stacked pills, then the kind and status.
                 2 * headerPad +
                 headerLine +
-                [text.rename, text.label].reduce((sum, name) => sum + line * lines('type', name, room['header-pill']) + 4, 0)
+                [text.rename, text.label].reduce((sum, name) => sum + line * lines('type', name, room['header-pill']) + pillStackGap, 0)
               : 2 * headerPad + headerLine * (lines('name', text.label, room.header) + 1),
           ),
         )
@@ -255,7 +223,7 @@ export function createTextSizer(
                 2 * rowPad +
                 line +
                 [row.before, row.after].reduce(
-                  (sum, value) => (value === undefined ? sum : sum + line * lines('type', value, room.pill) + 4),
+                  (sum, value) => (value === undefined ? sum : sum + line * lines('type', value, room.pill) + pillStackGap),
                   0,
                 )
               )

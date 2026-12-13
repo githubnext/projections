@@ -20,13 +20,13 @@ the default comparator knows nothing about your domain, it can only match by ID,
 flag what changed, and order steps by graph structure. A custom comparator adds
 the domain knowledge only your team has.
 
-Custom comparators are written as **comparator files**
-(`<name>.comparator.yaml`): YAML declarations and [CEL](https://cel.dev)
-expressions layered over the default comparator, interpreted by Projections
-inside a sandbox. Below are real examples from this repository showing what they
-unlock. Each pair of screenshots compares the exact same extractions twice—once
-with the default comparator and once with a custom one—rendered by the same
-built-in renderer (generated via
+Custom comparators are written as **comparator files** (`comparator.yaml` in a
+projection's folder, or `<name>.comparator.yaml`): YAML declarations and
+[CEL](https://cel.dev) expressions layered over the default comparator,
+interpreted by Projections inside a sandbox. Below are real examples from this
+repository showing what they unlock. Each pair of screenshots compares the exact
+same extractions twice—once with the default comparator and once with a custom
+one—rendered by the same built-in renderer (generated via
 [`tools/scripts/comparator-examples.mjs`](../../tools/scripts/comparator-examples.mjs)).
 
 ## Domain verdicts: runtime security policies
@@ -107,7 +107,10 @@ facts extracted from the compiler. Each rule emits a finding with a severity
 level, rule name, and reason, and `findings.classify` from the standard library
 picks the most severe one. Every change is classified as **Breaking**,
 **Additive**, or **Compatible** with an explanation; the api renderer puts
-breaking changes at the top and totals each level in the summary bar:
+breaking changes at the top and totals each level in the summary bar. It ships
+with the CLI as a built-in comparator, named by its ID
+(`"comparator": "api-compatibility"`), and `projections explore` proposes every
+Go, .NET, TypeScript and Rust public-API projection with it:
 
 ![The same change with the API compatibility comparator: the summary bar reads 6 breaking changes, 9 additive changes and 1 compatible change, and each change carries its level and reason, breaking changes first](../images/comparators/api-compatibility.png)
 
@@ -247,17 +250,23 @@ when test durations cross their threshold.
 
 ### Comparator files
 
-A custom comparator is a single YAML file, `<name>.comparator.yaml`, referenced
-in the projection definition by path (optionally with `options`):
+A custom comparator is a single YAML file, usually `comparator.yaml` in the
+projection's folder (any file named `<name>.comparator.yaml` works too),
+referenced in the projection definition by its path from the project (optionally
+with `options`):
 
 ```json
-"comparator": ".github/projections/api.comparator.yaml"
-"comparator": {"file": ".github/projections/api.comparator.yaml", "options": {}}
+"comparator": ".github/projections/api/comparator.yaml"
+"comparator": {"file": ".github/projections/api/comparator.yaml", "options": {}}
 ```
 
 A string or an object containing `file` selects a custom comparator, while an
-object without `file` configures the default comparator. There's nothing to
-compile, install, or configure for a runtime—Projections interprets the file
+object without `file` configures the default comparator. A built-in comparator's
+ID (`"comparator": "api-compatibility"`, or
+`{"builtin": "api-compatibility", "options": {}}`) names a comparator file that
+ships with the CLI instead, the way `"renderer": "api"` names a built-in
+renderer; it runs exactly like a repository's comparator file. There's nothing
+to compile, install, or configure for a runtime—Projections interprets the file
 directly wherever comparisons are viewed.
 
 CEL expressions are type-checked on load against declared schemas, reporting any
@@ -267,7 +276,7 @@ follow
 [Write a custom comparator](order-of-changes.md#write-a-custom-comparator) for a
 walkthrough, or read [Custom comparators](../design/declarative-comparators.md)
 for the full reference. Keep tests right next to the comparator in a
-`*.comparator.test.yaml` file
+`comparator.test.yaml` file (`X.comparator.test.yaml` for `X.comparator.yaml`)
 ([Test a custom comparator](order-of-changes.md#test-a-custom-comparator)), and
 `projections check` will run them automatically.
 
@@ -304,8 +313,9 @@ something unchanged when its data differs. See
   fixtures mode all support custom comparators, and the **Comparator** selector
   lets you try any comparator file in the repository against scenarios.
 - **Self-hosted views:** Apps built with the
-  [Projections host](../../packages/host/core/README.md) run comparator files in
-  a browser Web Worker using `createRulesRuntime` from
+  [Projections host](../../packages/host/core/README.md) (which isn't published
+  yet, so they build inside a checkout of this repository) run comparator files
+  in a browser Web Worker using `createRulesRuntime` from
   `@githubnext/projections-comparator-runtime`.
 
 A **hosted view** that compares CI artifacts' extractions runs custom

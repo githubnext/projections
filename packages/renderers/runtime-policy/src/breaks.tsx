@@ -4,9 +4,10 @@ import {identifier, keyed} from '@githubnext/projections-renderer-sdk/presentati
 
 /**
  * Where a long code value may wrap: after a path separator or punctuation (`/`, `.`, `-`, `=`, `,`, `:`) that ends a
- * part, so a leading `/` (`/home`) or a run like `/.` stays with what follows.
+ * part, so a leading `/` (`/home`) or a run like `/.` stays with what follows; but never after the `.` inside a number
+ * or address (`127.0.0.1`, `3.11`), which is part of one value, as the kit's `textBreaks` keeps it.
  */
-const separator = /(?<=[^/.\-=,:][/.\-=,:])(?=.)/u
+const separator = /(?<=[^/.\-=,:][/.\-=,:])(?!(?<=\p{N}\.)\p{N})(?=.)/u
 
 /**
  * Code, with a break opportunity after each separator, so a path or label selector wraps at its parts

@@ -78,6 +78,24 @@ Here's why each setting matters:
 The Action automatically runs every projection defined in your repository, so
 adopting more projections later requires no CI changes.
 
+## The commands
+
+The Action is a set of commands, each its own action in this repository, like
+`actions/cache/restore` and `actions/cache/save`. Each runs in a job with only
+the permissions it needs:
+
+| `uses:`                             | Command | What it does                                                                                                                                                                           | Permissions                                              |
+| ----------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `githubnext/projections@v0`         | project | Projects the commit the job checked out, and only that commit, and uploads the artifact (plus, optionally, its attestation, SARIF, snapshots and the job summary). Reads no other ref. | `contents: read`                                         |
+| `githubnext/projections/publish@v0` | publish | Commits the snapshots a run rendered: [Publishing snapshots](#publishing-snapshots).                                                                                                   | `contents: write`                                        |
+| `githubnext/projections/compare@v0` | compare | Compares a pull request run's artifact with the base branch's and draws what changed. Never extracts or touches Git.                                                                   | `actions: read`, `contents: read`, `pull-requests: read` |
+| `githubnext/projections/comment@v0` | comment | Keeps one pull request comment with the comparison.                                                                                                                                    | `pull-requests: write`                                   |
+
+Most repositories need only the project step, and, for pull request comments,
+[the pull request workflow](#pull-request-comments), which wires compare,
+publish and comment together in one `uses:` line. Their inputs and outputs are
+in the [GitHub Action reference](https://github.com/githubnext/projections/blob/main/docs/reference/github-action.md).
+
 ## Where it goes
 
 Build, test, lint, project: projecting is one more thing CI does to the commit
@@ -220,9 +238,9 @@ the CLI, so rerunning it gives the same result whether or not any other run has
 finished. It uploads one document per projection along with a
 `projections.artifact.json` manifest as an Actions artifact named `projections`
 (see the [artifact contract](https://github.com/githubnext/projections/blob/main/docs/contracts/saved-documents.md#ci-artifacts)). The
-summary (and, with `comment: true`, the comment) lists each projection of that
-commit with its status and verification, and gives the commands that
-[compare it](#comparing-a-pull-request) with `projections compare --ci`.
+summary lists each projection of that commit with its status and verification,
+and gives the commands that [compare it](#comparing-a-pull-request) with
+`projections compare --ci`.
 
 Before running anything, the Action downloads the matching CLI binary for the
 runner's OS and architecture from GitHub Releases and verifies both its
@@ -238,15 +256,15 @@ release.
 |---|---|---|
 | `trust` | `false` | Pass `--trust`, so extractors that run repository code run. See below. |
 | `summary` | `true` | Write what was projected, each projection's status and its verification results to the job summary. |
-| `comment` | `false` | Also post the summary as one pull request comment, updated on each run. Like the summary, it reports only this run's projections. Needs `pull-requests: write`. |
+| `comment` | `false` | Deprecated: [the pull request workflow](#pull-request-comments) replaces it. |
 | `retention-days` | repository default | How long GitHub keeps the artifact. |
+| `artifact-profile` | none | A JSON file of the limits a destination of the artifact accepts (an [artifact profile](https://github.com/githubnext/projections/blob/main/docs/contracts/saved-documents.md#limits-and-profiles)). The artifact is checked against it before it's uploaded, and the step fails, naming what exceeds which limit, rather than publish one that destination would reject. |
 | `attest` | `false` | Attest the artifact's manifest with [GitHub artifact attestations](#attesting-the-artifact). Needs `id-token: write` and `attestations: write`. |
 | `fail-on-error` | `false` | Fail the job when a projection fails (`error`). By default failures are reported per projection, in the summary and as annotations, and the job succeeds. A projection that's [not produced](#not-produced) never fails the job. |
-| `enforce` | `true` | Fail the job when a projection's [structural rules](https://github.com/githubnext/projections/blob/main/docs/guides/structural-verification.md#enforce-it-in-ci) fail. Each verification is in the artifact beside its extraction, and its violations are annotations either way (or code scanning alerts, with `sarif`). |
+| `enforce` | `true` | Fail the job when a projection's [structural rules](https://github.com/githubnext/projections/blob/main/docs/guides/structural-verification.md#enforce-it-in-ci) fail. Each verification is in the artifact with its extraction, and its violations are annotations either way (or code scanning alerts, with `sarif`). |
 | `sarif` | `false` | Upload the structural verification to [code scanning](https://github.com/githubnext/projections/blob/main/docs/guides/structural-verification.md#sarif-and-code-scanning) instead of annotating its violations. Needs `security-events: write`, and in a private repository `actions: read` and GitHub Code Security. Skipped from forks' pull requests. |
 | `snapshots` | none | Projection IDs to render as PNG [snapshots](#snapshots), light and dark. |
-| `snapshots-commit`, `snapshots-path` | `false`, `.github/projections/snapshots` | On pushes to the default branch, commit the snapshots for embedding in a README. Needs `contents: write`. |
-| `snapshots-branch` | none | On pull requests from this repository, commit the snapshots to this dedicated branch so the comment shows them. Needs `contents: write`. |
+| `snapshots-commit`, `snapshots-path`, `snapshots-commit-message`, `snapshots-branch` | | Deprecated: the [publish command](#publishing-snapshots) replaces them. |
 | `version` | the Action's version | A CLI release such as `v0.1.0`, a major version such as `v0` (its newest stable release), or `latest`. |
 | `build-from-source` | `false` | Build the CLI from the Action's source instead (needs Rust), for testing unreleased versions. |
 | `working-directory`, `artifact-name`, `hosted-url`, `token`, `cli-repository` | | Less common settings, documented in `action.yml`. |
@@ -273,13 +291,13 @@ wasn't produced.
 ## Permissions
 
 On its own, the step only needs `contents: read`—uploading an artifact needs no
-extra permission. Add `pull-requests: write` only if you enable `comment: true`,
-and `contents: write` only for `snapshots-commit` or `snapshots-branch`. When
+extra permission. Commenting on pull requests is
+[the pull request workflow's](#pull-request-comments) job, and committing
+snapshots the [publish command's](#publishing-snapshots), each in a job of its
+own with only the permission it needs (see [The commands](#the-commands)). When
 editing an existing workflow, scope `permissions:` to that specific job rather
 than the entire workflow. If you enable `trust: true`, keep the job restricted
-to read-only permissions and no secrets (see [Trust](#trust)). Pull requests
-from forks never receive a writable token, so they won't get a PR comment,
-though their job summary and artifact are still generated.
+to read-only permissions and no secrets (see [Trust](#trust)).
 
 ### Attesting the artifact
 
@@ -325,25 +343,49 @@ the job's container as root. Turn it on only where the container is itself the
 isolation. GitHub-hosted runners without a container don't need it.
 
 ```yaml
-permissions:
-  contents: write       # snapshots-commit and snapshots-branch
-  pull-requests: write  # comment
-# …
+- uses: githubnext/projections@v0
+  with:
+    snapshots: architecture, files
+```
+
+## Publishing snapshots
+
+The step itself never writes to your repository: committing the snapshots is the
+job of the **publish** command, `githubnext/projections/publish@v0`, in a job of
+its own after the one that projects. It downloads the `projections-snapshots`
+artifact of the same run and commits the images through the GitHub API, so it's
+the only job that needs `contents: write`:
+
+```yaml
+jobs:
+  projections:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: githubnext/projections@v0
         with:
           snapshots: architecture, files
-          snapshots-commit: true                # pushes to the default branch
-          snapshots-branch: projections-snapshots # pull request comments
-          comment: true
+  publish:
+    needs: projections
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: githubnext/projections/publish@v0
 ```
 
-**Embedding in a README.** With `snapshots-commit: true`, pushes to the default
-branch commit any changed images to `snapshots-path` (by default
-`.github/projections/snapshots`) through the GitHub API, similar to the original
-repo-visualizer Action's `should_push`. Unchanged images don't create empty
-commits, nothing is pushed if the branch moved in the meantime, and commits made
-with `GITHUB_TOKEN` won't trigger recursive workflows. Embed them with a picture
-element so they adapt to the reader's theme:
+**Embedding in a README.** On pushes to the default branch, publish commits any
+changed images to `path` (by default `.github/projections/snapshots`), similar
+to the original repo-visualizer Action's `should_push`. Unchanged images don't
+create empty commits, nothing is pushed if the branch moved in the meantime, and
+commits made with `GITHUB_TOKEN` won't trigger recursive workflows. Set `branch`
+to commit them to a dedicated branch instead of the default branch. Embed them
+with a picture element so they adapt to the reader's theme:
 
 ```html
 <picture>
@@ -358,16 +400,28 @@ element so they adapt to the reader's theme:
 </picture>
 ```
 
-**Showing in pull request comments.** Because GitHub comments can't render
-Actions artifacts inline, setting `snapshots-branch` commits an in-repo pull
-request's images under `pull/<number>/` on a dedicated orphan branch (created
-automatically if missing, and never your base or head branch). The comment then
-embeds theme-aware thumbnails of the merge commit, pinned to the snapshot
-branch's commit. Readers need read access to the repository, just as they do for
-the code. Fork pull requests receive a read-only token, and without
-`snapshots-branch` nothing is committed—in both cases, the comment links to the
-snapshots artifact instead. The branch accumulates commits as images change, and
-you can delete it anytime to start fresh.
+**A pull request's snapshots.** With `branch` set, publish commits an in-repo
+pull request's images under `pull/<number>/` on that dedicated branch (created
+automatically if missing, and never your default, base or head branch), and
+outputs their commit-pinned URLs as `images`. Readers need read access to the
+repository, just as they do for the code. A pull request run from a fork gets a
+read-only token, so publish commits nothing for it. Run from a `workflow_run`
+event, publish commits only the snapshots of the one pull request GitHub
+associates with the triggering run, which needs `pull-requests: read` too. The
+branch accumulates commits as images change, and you can delete it anytime to
+start fresh.
+
+Its inputs and outputs are in the
+[GitHub Action reference](https://github.com/githubnext/projections/blob/main/docs/reference/github-action.md#publish).
+
+**Migrating from `snapshots-commit` and `snapshots-branch`.** Earlier versions
+committed the snapshots from the step itself, with `snapshots-commit` (and
+`snapshots-path` and `snapshots-commit-message`) and `snapshots-branch`. They
+still work in this release, with a warning naming the job that replaces them,
+and will be removed in the next: move them to a publish job as above, where
+`snapshots-path` becomes `path`, `snapshots-commit-message` becomes `message`
+and `snapshots-branch` becomes `branch`, and drop `contents: write` from the job
+that projects.
 
 ## Reviewing the results
 
@@ -382,8 +436,7 @@ report.
   (extracted, [not produced](#not-produced) or failed) with its verification
   results. Failed projections show diagnostics and appear as workflow
   annotations. The summary ends with the `projections compare --ci` commands
-  that compare the commit. With `comment: true`, that same summary (plus any
-  snapshots) is posted and updated as a single pull request comment.
+  that compare the commit.
 - **On your machine:** `projections compare --ci` compares CI's extractions of
   two commits, as [Comparing a pull request](#comparing-a-pull-request) shows,
   and says when CI hasn't produced one of them yet.
@@ -398,6 +451,15 @@ report.
   manifest. Set `hosted-url` to that service's origin (for example,
   `https://projections.example`), and both the job summary and pull request
   comment will link straight to its view of the pull request or commit.
+  Projections doesn't provide such a service;
+  [viewing saved documents outside the CLI](https://github.com/githubnext/projections/blob/main/docs/guides/embedding.md#viewing-saved-documents-outside-the-cli)
+  covers what is supported today.
+- **On the pull request:** [the pull request workflow](#pull-request-comments)
+  compares a pull request run's artifact with its base branch's and keeps one
+  comment with images of what changed.
+- **As Mermaid:** the comparison is a JSON document, so a short script can draw
+  it as a Mermaid diagram for a pull request comment or a README:
+  [Draw a comparison as Mermaid](https://github.com/githubnext/projections/blob/main/docs/guides/mermaid.md).
 - **Without CI:** [`projections pr <number>`](https://github.com/githubnext/projections/blob/main/docs/runner/pull-requests.md)
   compares a pull request's merge base with its head on your machine, from Git
   objects, without trusting the pull request's code. It's a local tool and
@@ -434,6 +496,14 @@ head, and uses the one whose artifact's manifest names that merge commit. The
 job summary prints these commands with the commits filled in. CI's extractions
 are available for as long as GitHub keeps their artifacts (`retention-days`).
 
+When what produced the two sides differs besides the code (a changed
+[configuration file](https://github.com/githubnext/projections/blob/main/docs/contracts/definitions.md#configuration) such as an
+OpenRewrite recipe, or another release of the extractor), the comparison leads
+with it: "The extractor's configuration changed (`rewrite.yml`): these 52
+changes may come from it rather than from the code." It reads that from the two
+extractions alone, so nothing is extracted again. The job summary names the
+configuration files each extraction recorded.
+
 Comparing two extractions that separate runs produced, even on different
 machines, is sound because noisy values are declared: an extraction marks values
 that vary between runs or machines, such as timings or counts,
@@ -456,11 +526,33 @@ with one of these reasons:
 - The run projected it with another definition.
 - No run of the Projections workflow ran for that commit: its triggers, such as
   a `paths` filter, skipped it.
+- A run of a workflow file that uses the Action at that commit ran for it, but
+  `--ci` didn't count it as the Projections workflow: the file isn't on the
+  default branch yet, doesn't use the Action there, or `ciWorkflows` doesn't
+  name it. The notice names the run and suggests merging the file or naming it
+  with `--ci-workflow`.
 - No run of the Projections workflow has published an artifact for that commit.
 
 If the side can't be extracted locally either (its build output exists only in
 CI, say), the error leads with that reason. Rerun the comparison once CI has
 produced it.
+
+## Pull request comments
+
+To show reviewers what a pull request changes on the pull request itself, add a
+second workflow, on `workflow_run`, that calls the pull request workflow,
+`githubnext/projections/.github/workflows/pull-request.yml@v0`. It compares the
+pull request run's artifact with the base branch's, commits images of what
+changed and keeps one comment, each in a job with only the permission it needs,
+and never checks out or extracts the pull request.
+[Pull request comments](https://github.com/githubnext/projections/blob/main/docs/setup/pull-request-comments.md) shows the workflow and what
+each job does, and [Draw a comparison as Mermaid](https://github.com/githubnext/projections/blob/main/docs/guides/mermaid.md) posts a
+Mermaid diagram instead.
+
+**Migrating from `comment: true`.** The step's `comment` input posted the run's
+own summary as a comment. It still works in this release, with a warning, and
+will be removed in the next: add that workflow instead, and drop
+`pull-requests: write` from the job that projects.
 
 ## Trust
 

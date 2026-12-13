@@ -1,4 +1,5 @@
 import {myers} from './myers.js'
+import {defaultBudget, defaultMaxDistance} from './constants.js'
 
 /** One line of text and the terminator that ended it (`''` for a final line without one). */
 export interface Line {
@@ -23,9 +24,6 @@ export interface DiffLimits {
   /** Upper bound on the edit distance searched. */
   maxDistance?: number
 }
-
-const defaultBudget = 40_000_000
-const defaultMaxDistance = 2_000
 
 /** Splits text into lines, keeping each line's terminator. A trailing terminator ends the last line rather than starting an empty one. */
 export function splitLines(text: string): Line[] {
@@ -103,15 +101,13 @@ export function diffLines(beforeText: string, afterText: string, limits: DiffLim
     ...Array.from(middleA, (_, index): DiffOp => ({kind: 'delete', old: index})),
     ...Array.from(middleB, (_, index): DiffOp => ({kind: 'insert', new: index})),
   ]
-  for (const op of middle) {
-    ops.push(
-      op.kind === 'equal'
-        ? {kind: 'equal', old: op.old + start, new: op.new + start}
-        : op.kind === 'delete'
-          ? {kind: 'delete', old: op.old + start}
-          : {kind: 'insert', new: op.new + start},
-    )
+  // The middle's operations, at their places in the whole text.
+  const shifted = (op: DiffOp): DiffOp => {
+    if (op.kind === 'equal') return {kind: 'equal', old: op.old + start, new: op.new + start}
+    if (op.kind === 'delete') return {kind: 'delete', old: op.old + start}
+    return {kind: 'insert', new: op.new + start}
   }
+  for (const op of middle) ops.push(shifted(op))
   for (let index = 0; index < a.length - endA; index++) ops.push({kind: 'equal', old: endA + index, new: endB + index})
   return {before, after, ops: orderRuns(ops), minimal}
 }

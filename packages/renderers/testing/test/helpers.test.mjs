@@ -3,9 +3,9 @@ import {mkdtempSync, mkdirSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {test} from 'node:test'
-import {allChecks, checkTitles, runChecks} from '../dist/src/index.js'
+import {allChecks, checkTitles, ProbeUnanswered, runChecks, selectedChecks} from '../dist/src/index.js'
 import {checkFailures, connectInspector, samples, scenarioKeys} from '../dist/playwright/index.js'
-import {StageRecord, bounded} from '../dist/playwright/bounded.js'
+import {StageRecord, bounded, stageLiveness} from '../dist/playwright/bounded.js'
 
 const noop = () => undefined
 
@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 48)
+  assert.equal(allChecks.length, 54)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -134,6 +134,46 @@ test('checks share a presentation they only read, and load it again once one act
   const acted = fakeDriver(['diff'], {drawn: ['a']})
   await runChecks(acted.driver, subject, {checks: ['affordances', 'identifiers']})
   assert.equal(diffLoads(acted.loads).length, 2)
+})
+
+test("checks that each read a settled view once share its load, and a read that fails is left to the check's own", async () => {
+  const checks = ['text-breaks', 'kind-lines', 'content-top', 'stage-insets']
+  const viewLoads = loads => loads.filter(load => load.comparisonMode === 'diff')
+  const separately = []
+  for (const id of checks) {
+    const {driver} = fakeDriver(['diff'])
+    separately.push(...(await runChecks(driver, subject, {checks: [id]})))
+  }
+  const shared = fakeDriver(['diff'])
+  const failing = new Set(['kindLines'])
+  const measure = shared.driver.measure
+  const measured = []
+  shared.driver.measure = async call => {
+    measured.push(call)
+    if (failing.delete(call)) throw new Error('Not answered')
+    return measure(call)
+  }
+  const together = await runChecks(shared.driver, subject, {checks})
+  const findings = results => results.map(({durationMs: _, ...result}) => result)
+  assert.deepEqual(findings(together), findings(separately))
+  // text-breaks loads the diff at full and phone width and takes every settled read of each, and the other checks read
+  // theirs from those loads, except kind-lines at full width: taking it along failed there, so it loads that view again
+  // and measures it itself.
+  assert.equal(viewLoads(shared.loads).length, 3)
+  assert.equal(measured.filter(call => call === 'kindLines').length, 3)
+  // A run takes along only the reads of the checks it runs.
+  const focused = fakeDriver(['diff'])
+  const focusedMeasure = focused.driver.measure
+  const reads = new Set()
+  focused.driver.measure = async call => {
+    reads.add(call)
+    return focusedMeasure(call)
+  }
+  await runChecks(focused.driver, subject, {checks: ['kind-lines']})
+  assert.deepEqual(
+    [...reads].filter(call => ['textBreaks', 'subjectIcons', 'labelLines', 'contentTop', 'stageInsets'].includes(call)),
+    [],
+  )
 })
 
 test('a shared presentation is loaded before a check waits on it, and a reload that fails answers nothing', async () => {
@@ -876,7 +916,7 @@ test('region-insets fails text of several lines against a change region, once pe
   assert.equal(failing.status, 'fail')
   // Two regions alike, at full and phone width, are one line.
   assert.deepEqual(failing.details, [
-    'In the diff, li.pk-relationship.pk-region[data-entity-id="a"]\'s lines of text are drawn 3px from its left edge: pad a region that holds several lines (the kit\'s `RelationshipItem` does) (4 like it)',
+    'In the diff, li.pk-relationship.pk-region[data-entity-id="a"]\'s lines of text are drawn 3px from its left edge: pad a region or row that holds several lines, or set its text as a label (the kit\'s `pk-label` and `RelationshipItem` do) (4 like it)',
   ])
 })
 
@@ -949,6 +989,14 @@ test('text-breaks allows a break before an opening bracket, never inside one or 
   assert.equal(breaksWord('s', ')', '', 'n'), true)
   // categ|orize: inside the name.
   assert.equal(breaksWord('g', 'o', 'r', 'e'), true)
+  // Base64|Encoder: after a digit, a capital a lowercase letter follows starts a word; "4C8|P" and "4|C8P" are inside one
+  // code.
+  assert.equal(breaksWord('4', 'E', 'n', '6'), false)
+  assert.equal(breaksWord('8', 'P', ' ', 'C'), true)
+  assert.equal(breaksWord('4', 'C', '8', '"'), true)
+  // '3.|11': after the dot inside a version; Foo.|Bar, after a dot between words, is fine.
+  assert.equal(breaksWord('.', '1', '1', '3'), true)
+  assert.equal(breaksWord('.', 'B', 'a', 'o'), false)
 })
 
 test('text-breaks, kind-lines and label-lines read every view, counting like findings once', async () => {
@@ -1008,6 +1056,61 @@ test('text-breaks, kind-lines and label-lines read every view, counting like fin
   )
   assert.equal(labels.status, 'fail')
   assert.match(labels.details[0], /draws the name "handled by" 39px below the first line of its value "OrderCancelled DomainEventHandler"/u)
+})
+
+test("wrap-before-cut's break opportunities are the kit's, and a middle cut is read on both sides", async () => {
+  const {breakOpportunities, couldWrap, hashCut} = await import('../dist/src/measure/text-cuts/shared.js')
+  // As the kit's `textBreaks` (its wrap tests): an acronym's end and a word after digits, no break inside a version's
+  // number or before a closing bracket.
+  assert.deepEqual(breakOpportunities('HTTPServer'), [4])
+  assert.deepEqual(breakOpportunities('Base64Encoder'), [6])
+  assert.deepEqual(breakOpportunities('v2Beta'), [2])
+  assert.deepEqual(breakOpportunities('IClock'), [])
+  assert.deepEqual(breakOpportunities("'3.11'"), [])
+  assert.deepEqual(breakOpportunities('f(a_)'), [1])
+  // None inside an opaque hash, though it mixes cases (the kit's hash rule); a short run is a camelCase word.
+  assert.deepEqual(breakOpportunities('aAbB'.repeat(16)), [])
+  assert.deepEqual(breakOpportunities(`digest: ${'aAbB'.repeat(16)}`), [8])
+  assert.deepEqual(breakOpportunities('aAbB'), [1, 3])
+  // A middle cut (`cutKeepingEnd`) could wrap where its end could, though its start is one word.
+  assert.equal(couldWrap('Refresh…missing episodes'), true)
+  assert.equal(couldWrap('Supercalifragilistic…'), false)
+  // A hash cut at its stable start (the kit's hash rule, in SVG) is cut on purpose, though its first digits in mixed
+  // case read as a camelCase name; so is one in brackets. A shorter or longer cut, or one in a word, is not.
+  const shown = 'aAbB'.repeat(3)
+  assert.equal(hashCut(`${shown}…`), true)
+  assert.equal(hashCut(`[${shown}…`), true)
+  assert.equal(hashCut('aAbB…'), false)
+  assert.equal(hashCut(`${shown}aA…`), false)
+  assert.equal(hashCut(`x${shown}…`), false)
+})
+
+test('wrap-before-cut reads every view and says how to wrap a cut title', async () => {
+  const cutDriver = cuts => ({
+    async load() {
+      return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff', 'animated']}}
+    },
+    async measure(call) {
+      return call === 'textCuts' ? cuts : undefined
+    },
+    sleep: () => Promise.resolve(),
+  })
+  const [clean] = await runChecks(cutDriver([]), subject, {checks: ['wrap-before-cut']})
+  assert.equal(clean.status, 'pass', clean.details.join('\n'))
+  const [cut] = await runChecks(
+    cutDriver([
+      {element: 'g.graph-node[data-entity-id="refresh"]', text: 'Refresh upcoming and miss…', lines: 1},
+      {element: 'g.graph-node[data-entity-id="db"]', text: 'Optimize the…', lines: 2},
+    ]),
+    subject,
+    {checks: ['wrap-before-cut']},
+  )
+  assert.equal(cut.status, 'fail')
+  assert.match(
+    cut.details[0],
+    /^In the diff: g\.graph-node\[data-entity-id="refresh"\] cuts "Refresh upcoming and miss…" on one line, though it could wrap between its words/u,
+  )
+  assert.match(cut.details[1], /cuts "Optimize the…" on its 2 lines, though it could wrap onto 3/u)
 })
 
 test("subject-icons reads every view, and the probe's subjects are the SDK's", async () => {
@@ -1224,6 +1327,61 @@ test('a stage request the page never answers fails, naming it, the scenario and 
     error =>
       /didn't answer measure\(settle\) for graph\/npm-express-5 within 0\.05 s/u.test(error.message) &&
       /status ready, renderer graph, diff, progress 1, painted 1, asked for 1217px; it last answered state/u.test(error.message),
+  )
+})
+
+test('an unanswered stage request says what the page and its renderer frame are doing then', async () => {
+  const record = new StageRecord()
+  await assert.rejects(
+    bounded(record, 'seek(0.72)', new Promise(noop), 50, async () => 'the stage page paints'),
+    error => /didn't answer seek\(0\.72\) within 0\.05 s: .* Now: the stage page paints\.$/u.test(error.message),
+  )
+  await assert.rejects(
+    bounded(record, 'seek(0.72)', new Promise(noop), 50, async () => {
+      throw new Error('page closed')
+    }),
+    error => /Asking the page what it is doing failed: Error: page closed\.$/u.test(error.message),
+  )
+  // A request answered while the page is being asked still failed: it timed out first.
+  let answer
+  const late = new Promise(resolve => {
+    answer = resolve
+  })
+  await assert.rejects(
+    bounded(record, 'seek(0.72)', late, 50, async () => {
+      answer({status: 'ready', progress: 0.72, errors: []})
+      await new Promise(resolve => {
+        setTimeout(resolve, 20)
+      })
+      return 'the stage page paints'
+    }),
+    error => /didn't answer seek\(0\.72\) within 0\.05 s: .* Now: the stage page paints\.$/u.test(error.message),
+  )
+})
+
+test('stage liveness tells a progress the renderer never applied from a page that stopped running', async () => {
+  // A page whose answers are `host` and `frame`, each a value, or undefined for one that never comes.
+  const page = (host, frame) => ({
+    evaluate: async () => host ?? new Promise(noop),
+    frameLocator: () => ({locator: () => ({evaluate: async () => (frame === undefined ? new Promise(noop) : frame)})}),
+  })
+  assert.equal(
+    await stageLiveness(page({progress: 0.72, rendered: 0.73}, '0.73'), 20),
+    "the stage page paints, at progress 0.72, its renderer having acknowledged 0.73; its renderer's frame paints, showing progress 0.73",
+  )
+  assert.equal(
+    await stageLiveness(page(undefined, undefined), 20),
+    "the stage page ran no animation frame within 0.02 s; its renderer's frame ran no animation frame within 0.02 s",
+  )
+  const closed = {
+    evaluate: async () => {
+      throw new Error('Target page, context or browser has been closed')
+    },
+    frameLocator: () => ({locator: () => ({evaluate: async () => null})}),
+  }
+  assert.equal(
+    await stageLiveness(closed, 20),
+    "the stage page couldn't be asked (Target page, context or browser has been closed); its renderer's frame paints, showing no progress",
   )
 })
 
@@ -1511,6 +1669,11 @@ test('drawn-reported fails a renderer that painted without saying what it draws,
   const silent = await run(changed, undefined)
   assert.equal(silent.status, 'fail')
   assert.match(silent.details[0], /acknowledged painting without saying what it draws/u)
+  // A bundle built with an SDK before renderers said what they draw is the likely cause; rebuilding it is the fix.
+  assert.match(
+    silent.details[0],
+    /built with a renderer SDK before 0\.4\.0, which didn't send it: rebuild the bundle against the current SDK/u,
+  )
   assert.equal((await run(changed, undefined, ['animated'])).status, 'fail')
   // A view that aggregates can rightly draw no change for a comparison that has some.
   assert.equal((await run(changed, {items: 3, changes: 0})).status, 'pass')
@@ -1518,4 +1681,320 @@ test('drawn-reported fails a renderer that painted without saying what it draws,
   assert.equal((await run({mode: 'extraction', extraction: one}, {items: 1, changes: 1})).status, 'pass')
   assert.equal((await run({mode: 'extraction', extraction: one}, {items: 0, changes: 0})).status, 'pass')
   assert.equal((await run({mode: 'extraction', extraction: one}, undefined)).status, 'fail')
+})
+
+test('extraction-status presents the After alone and names status room it reserves', async () => {
+  const roomDriver = room => {
+    const loaded = []
+    return {
+      loaded,
+      load: async loadedSubject => {
+        loaded.push(loadedSubject.mode)
+        return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
+      },
+      measure: async call => (call === 'statusRoom' ? room : undefined),
+      sleep: () => Promise.resolve(),
+    }
+  }
+  const clean = roomDriver([])
+  assert.equal((await runChecks(clean, subject, {checks: ['extraction-status']}))[0].status, 'pass')
+  assert.ok(clean.loaded.slice(1).every(mode => mode === 'extraction'))
+  const reserved = roomDriver(['li.pk-entity-card[data-entity-id="a"] (1230×18px)', 'li.pk-entity-card[data-entity-id="b"] (1230×18px)'])
+  const [failing] = await runChecks(reserved, subject, {checks: ['extraction-status']})
+  assert.equal(failing.status, 'fail')
+  assert.equal(failing.details.length, 2)
+  assert.match(
+    failing.details[0],
+    /^At full width, in a single extraction, li\.pk-entity-card\[data-entity-id="a"\] .* reserves room for a change status .* \(2 like it\)$/u,
+  )
+  assert.match(failing.details[1], /^At 390px/u)
+})
+
+test('card-insets passes equal insets and names a card with more room at its foot, in the extraction and the diff', async () => {
+  const loaded = []
+  const insetDriver = (cards, comparisonModes = ['diff']) => ({
+    load: async (loadedSubject, {comparisonMode, width}) => {
+      loaded.push(`${loadedSubject.mode} ${comparisonMode ?? '-'} ${width ?? 'full'}`)
+      return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes}}
+    },
+    measure: async call => (call === 'cardInsets' ? cards : undefined),
+    sleep: () => Promise.resolve(),
+  })
+  const even = [{card: 'li.pk-entity-card[data-entity-id="a"]', top: 8, bottom: 8.5}]
+  assert.equal((await runChecks(insetDriver(even), subject, {checks: ['card-insets']}))[0].status, 'pass')
+  // A comparison's cards are measured alone (its After) and in the diff, where a view's own notes appear.
+  assert.deepEqual(loaded.slice(-4), ['extraction - full', 'extraction - 390', 'comparison diff full', 'comparison diff 390'])
+  // A renderer without a diff is measured in its extraction alone.
+  loaded.length = 0
+  assert.equal((await runChecks(insetDriver(even, ['animated']), subject, {checks: ['card-insets']}))[0].status, 'pass')
+  assert.ok(loaded.every(entry => !entry.includes('diff')))
+  const footed = [
+    {card: 'li.pk-entity-card[data-entity-id="a"]', top: 8, bottom: 38},
+    {card: 'li.pk-entity-card[data-entity-id="b"]', top: 8, bottom: 38},
+  ]
+  const [failing] = await runChecks(insetDriver(footed), subject, {checks: ['card-insets']})
+  assert.equal(failing.status, 'fail')
+  assert.equal(failing.details.length, 4)
+  assert.match(
+    failing.details[0],
+    /^At full width, li\.pk-entity-card\[data-entity-id="a"\]'s content is 8px below its top edge but 38px above its bottom .* \(2 like it\)$/u,
+  )
+  assert.match(failing.details[2], /^At full width in the diff, /u)
+})
+
+test('header-counts holds a counted header to the rows it lists in the diff and each pane, and skips without one', async () => {
+  const countDriver = headers => {
+    const loaded = []
+    return {
+      loaded,
+      load: async (_, options) => {
+        loaded.push(options.pane ?? options.comparisonMode ?? 'extraction')
+        return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff', 'side-by-side']}}
+      },
+      measure: async call => (call === 'headerCounts' ? headers(loaded.at(-1)) : undefined),
+      sleep: () => Promise.resolve(),
+    }
+  }
+  const section = (count, listed) => ({element: 'section.pk-group', title: 'Declarations', count, label: String(count), listed})
+  const matching = countDriver(() => [section(6, 6)])
+  assert.equal((await runChecks(matching, subject, {checks: ['header-counts']}))[0].status, 'pass')
+  assert.deepEqual(matching.loaded.slice(1), ['diff', 'before', 'after'])
+  // The diff lists both revisions' rows while the header counts After's.
+  const [failing] = await runChecks(
+    countDriver(where => [section(4, where === 'diff' ? 6 : 4)]),
+    subject,
+    {checks: ['header-counts']},
+  )
+  assert.equal(failing.status, 'fail')
+  assert.deepEqual(failing.details.length, 1)
+  assert.match(failing.details[0], /^In the diff, "Declarations" \(section\.pk-group\) counts 4 but visibly lists 6: /u)
+  const [mislabelled] = await runChecks(
+    countDriver(() => [{...section(6, 6), label: '4'}]),
+    subject,
+    {checks: ['header-counts']},
+  )
+  assert.match(mislabelled.details[0], /declares a count of 6 but its label reads "4"/u)
+  assert.equal(
+    (
+      await runChecks(
+        countDriver(() => []),
+        subject,
+        {checks: ['header-counts']},
+      )
+    )[0].status,
+    'skip',
+  )
+  // A renderer that counts nothing in the diff isn't loaded again for its panes.
+  const none = countDriver(() => [])
+  await runChecks(none, subject, {checks: ['header-counts']})
+  assert.deepEqual(none.loaded.slice(1), ['diff'])
+  // A list cut short reads "1 of 2", of the items it names, each one the documents have, its rows among them.
+  const cut = {...section(1, 1), label: '1 of 2', total: 2, source: ['a', 'b'], listedIds: ['a']}
+  assert.equal(
+    (
+      await runChecks(
+        countDriver(() => [cut]),
+        subject,
+        {checks: ['header-counts']},
+      )
+    )[0].status,
+    'pass',
+  )
+  const [wrong] = await runChecks(
+    countDriver(() => [{...cut, label: '1', total: 3, source: ['a', 'b', 'ghost'], listedIds: ['a', 'stray']}]),
+    subject,
+    {checks: ['header-counts']},
+  )
+  assert.equal(wrong.status, 'fail')
+  const details = wrong.details.join('\n')
+  assert.match(details, /neither document has: ghost/u)
+  assert.match(details, /not among the items it is cut from: stray/u)
+  assert.match(details, /declares a count of "1 of 3" but its label reads "1"/u)
+})
+
+test('scope-hidden fails an item drawn beyond the Changes scope that the renderer does not report, and passes once it does', async () => {
+  // b is unchanged, between two changes, a lone row a list keeps drawn; the Changes scope here shows only the changes.
+  const ids = ['a', 'b', 'c']
+  const comparison = {
+    mode: 'comparison',
+    before: extraction(['b']),
+    after: extraction(ids),
+    comparison: {
+      protocolVersion: 0,
+      changes: ['a', 'c'].map(id => ({id, collection: 'entities', before: [], after: [id], status: 'added', correspondence: 'exact'})),
+      steps: [{changes: ['a', 'c']}],
+    },
+  }
+  const scopeDriver = reported => {
+    const filters = []
+    return {
+      filters,
+      load: async (_, options) => {
+        filters.push(options.filter)
+        return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff'], changesScope: true}}
+      },
+      state: async () => ({status: 'ready', ...(reported ? {scopeContext: reported} : {})}),
+      measure: async call => (call === 'entities' ? ids : undefined),
+      sleep: () => Promise.resolve(),
+    }
+  }
+  const silent = scopeDriver(undefined)
+  const [failing] = await runChecks(silent, comparison, {checks: ['scope-hidden']})
+  assert.equal(failing.status, 'fail')
+  assert.match(failing.details[0], /^In the diff, in the Changes scope, the renderer draws 1 item .* hidden: b\./u)
+  assert.equal(silent.filters.at(-1).changesOnly, true)
+  assert.equal((await runChecks(scopeDriver(['b']), comparison, {checks: ['scope-hidden']}))[0].status, 'pass')
+  assert.equal(
+    (await runChecks(scopeDriver(undefined), {mode: 'extraction', extraction: subject.after}, {checks: ['scope-hidden']}))[0].status,
+    'skip',
+  )
+})
+
+test('a measurement the renderer document never answers leaves its check inconclusive, not failed', async () => {
+  const {driver} = fakeDriver(['diff'])
+  const unanswered = {
+    ...driver,
+    measure: call => Promise.reject(new ProbeUnanswered(call, 10_000)),
+  }
+  const events = []
+  const [result] = await runChecks(unanswered, subject, {
+    checks: ['stage-overflow'],
+    onStart: id => events.push(`start ${id}`),
+    onLoaded: ms => events.push(`loaded ${typeof ms}`),
+  })
+  assert.equal(result.status, 'inconclusive')
+  assert.match(result.details[0], /didn't answer \S+ within 10 s/u)
+  // A copy of the error from another bundle is told by its name.
+  const copied = Object.assign(new Error("The check probe didn't answer settle"), {name: 'ProbeUnanswered'})
+  const [another] = await runChecks({...driver, measure: () => Promise.reject(copied)}, subject, {checks: ['stage-overflow']})
+  assert.equal(another.status, 'inconclusive')
+  assert.deepEqual(events, ['loaded number', 'start stage-overflow'])
+})
+
+test('neutral-endpoints lists a unit drawn in a form both revisions share as exempt, with its reason, and fails any other', async () => {
+  const sample = (paint, unionForm) => ({
+    key: 'b',
+    id: 'b',
+    box: [0, 0, 10, 10],
+    opacity: 1,
+    paint,
+    text: 'b',
+    parts: [],
+    categories: {},
+    ...(unionForm ? {unionForm} : {}),
+  })
+  // The comparison draws b taller at its endpoints than an unchanged comparison does.
+  const endpointDriver = unionForm => {
+    let unchanged = false
+    return {
+      async load(loaded) {
+        unchanged = loaded.comparison !== subject.comparison
+        return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['animated']}}
+      },
+      async compare() {
+        return {protocolVersion: 0, changes: [], steps: []}
+      },
+      async measure(call) {
+        return call === 'samples' ? [sample(unchanged ? 'rect:short' : 'rect:tall', unionForm)] : undefined
+      },
+      sleep: () => Promise.resolve(),
+    }
+  }
+  const [exempt] = await runChecks(endpointDriver('rows of both revisions'), subject, {checks: ['neutral-endpoints']})
+  assert.equal(exempt.status, 'pass', exempt.details.join('\n'))
+  assert.match(exempt.details[0], /^Exempt \(union form: rows of both revisions\) "b" at Before \(progress 0\): /u)
+  const [emphasized] = await runChecks(endpointDriver(undefined), subject, {checks: ['neutral-endpoints']})
+  assert.equal(emphasized.status, 'fail')
+  assert.match(emphasized.details[0], /"b" is emphasized/u)
+})
+
+test("a built-in renderer's own craft isn't checked against a definition, unless the run names it", () => {
+  // `projections check` of a definition that names a built-in renderer: code-font is the built-in harness's to run.
+  assert.ok(!selectedChecks({builtInRenderer: true}).includes('code-font'))
+  assert.equal(selectedChecks({builtInRenderer: true}).length, allChecks.length - 1)
+  assert.deepEqual(selectedChecks({}), allChecks)
+  // The harness names it, and so does `projections check --only code-font`.
+  assert.deepEqual(selectedChecks({builtInRenderer: true, checks: ['code-font']}), ['code-font'])
+})
+
+test('stage-frame names an edge around the stage, a nested scroller and a tall item revealed past its start', async () => {
+  const frameDriver = ({framing = [], scrollers = [], target = null, tall = true, top = 12, selectedFraming = framing}) => {
+    const selections = []
+    return {
+      selections,
+      load: async () => ({status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}),
+      measure: async call => {
+        if (call === 'stageFrame') return {framing: selections.at(-1) ? selectedFraming : framing, scrollers}
+        if (call === 'revealTarget') return target && {id: target, tall}
+        if (call === 'revealed') return {top, allowance: 12}
+        return undefined
+      },
+      select: id => void selections.push(id),
+      sleep: () => Promise.resolve(),
+    }
+  }
+  const [clean] = await runChecks(frameDriver({}), subject, {checks: ['stage-frame']})
+  assert.equal(clean.status, 'pass')
+  const framed = frameDriver({
+    framing: ['main.view (its border, 0px and 0px from the frame’s sides)'],
+    scrollers: ['div.panel (650px tall, scrolling 4000px)'],
+  })
+  const [boxed] = await runChecks(framed, subject, {checks: ['stage-frame']})
+  assert.equal(boxed.status, 'fail')
+  assert.match(boxed.details[0], /^At rest, main\.view .* draws an edge along both sides of the frame/u)
+  assert.match(boxed.details[1], /^At rest, div\.panel .* scrolls vertically inside the document/u)
+  // Revealed from its start: passes, and the selection is cleared again.
+  const fits = frameDriver({target: 'grant:a', top: 12})
+  assert.equal((await runChecks(fits, subject, {checks: ['stage-frame']}))[0].status, 'pass')
+  assert.deepEqual(fits.selections, ['grant:a', null])
+  // Centred, with its start above the frame: only its sides would show.
+  const [centred] = await runChecks(frameDriver({target: 'grant:a', top: -807}), subject, {checks: ['stage-frame']})
+  assert.equal(centred.status, 'fail')
+  assert.match(
+    centred.details[0],
+    /selecting "grant:a" \(taller than the frame\) from the host leaves its start -807px from the frame top/u,
+  )
+  // A unit that fits is still selected, so a stage-wide ring drawn only on selection fails, wherever it was revealed.
+  const ringed = frameDriver({
+    target: 'card:a',
+    tall: false,
+    top: 400,
+    selectedFraming: ['body (its outline, 0px and 0px from the frame’s sides)'],
+  })
+  const [selected] = await runChecks(ringed, subject, {checks: ['stage-frame']})
+  assert.equal(selected.status, 'fail')
+  assert.equal(selected.details.length, 1)
+  assert.match(selected.details[0], /^With "card:a" selected, body .* draws an edge along both sides of the frame/u)
+})
+
+test('ring probes measure each state and settle once after clearing the final selection', async () => {
+  const {driver} = fakeDriver(['diff'], {drawn: ['a'], capabilities: {hover: true}})
+  const calls = []
+  const measure = driver.measure
+  let hovered
+  driver.hover = id => {
+    hovered = id
+    calls.push(['hover', id])
+  }
+  driver.select = id => calls.push(['select', id])
+  driver.measure = async (call, args) => {
+    if (call === 'hovered') return [hovered]
+    if (['ringNeutral', 'rings', 'ringFocus', 'settle'].includes(call)) calls.push([call, args])
+    return measure(call, args)
+  }
+
+  const [result] = await runChecks(driver, subject, {checks: ['rings']})
+  assert.equal(result.status, 'pass')
+  assert.deepEqual(calls, [
+    ['ringNeutral', 'a'],
+    ['hover', 'a'],
+    ['rings', {id: 'a', state: 'hover'}],
+    ['hover', null],
+    ['ringFocus', 'a'],
+    ['ringNeutral', 'a'],
+    ['select', 'a'],
+    ['rings', {id: 'a', state: 'selected'}],
+    ['select', null],
+    ['settle', undefined],
+  ])
 })

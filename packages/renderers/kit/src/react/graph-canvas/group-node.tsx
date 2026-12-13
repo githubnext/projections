@@ -8,6 +8,7 @@ import {CardIcon} from './card-icon.js'
 import {cardIconRoom, hasIcon} from '../../card-icons.js'
 import type {Drawing} from './drawing.js'
 import {surfaceMark} from '../../surfaces.js'
+import {isDrawn} from '../../policy/emphasis.js'
 
 /** `holdsChanges`: changes are drawn inside it, so it is drawn neutral (see `boundariesHoldingChanges`). */
 export function GroupNode({node, drawing, holdsChanges = false}: {node: TransitionNode; drawing: Drawing; holdsChanges?: boolean}) {
@@ -44,7 +45,7 @@ export function GroupNode({node, drawing, holdsChanges = false}: {node: Transiti
         rx="8"
         style={{fill: 'none', strokeDasharray: '1.5 3', strokeLinecap: 'round'}}
       />
-      {emphasis > 0.01 && (
+      {isDrawn(emphasis) && (
         <rect
           className={`node-emphasis ${classifyChange(node)}`}
           data-projections-edge=""

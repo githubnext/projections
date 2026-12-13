@@ -7,6 +7,7 @@ import {unmet} from '../../lib/needs.ts'
 import {parseProblems, tail} from '../../lib/problems.ts'
 import {run, type Command} from '../../lib/repo.ts'
 import {UsageError} from './change-set.ts'
+import {generatorTailLines, staleFilesListed} from '../../constants.ts'
 
 const describeCommands = (commands: readonly Command[]) => commands.map(command => command.argv.join(' ')).join(' && ')
 
@@ -75,8 +76,8 @@ export async function checkGenerator(root: string, generator: Generator): Promis
         return {
           name: generator.name,
           status: 'stale',
-          detail: tail(ran.output, 4).join(' | '),
-          files: [...new Set([...stale, ...files])].slice(0, 10),
+          detail: tail(ran.output, generatorTailLines).join(' | '),
+          files: [...new Set([...stale, ...files])].slice(0, staleFilesListed),
           fix,
         }
       }
@@ -87,7 +88,7 @@ export async function checkGenerator(root: string, generator: Generator): Promis
   try {
     for (const command of generator.generate) {
       const ran = await run(root, command)
-      if (ran.exitCode !== 0) return {name: generator.name, status: 'error', detail: tail(ran.output, 4).join(' | ')}
+      if (ran.exitCode !== 0) return {name: generator.name, status: 'error', detail: tail(ran.output, generatorTailLines).join(' | ')}
     }
     // Committed outputs are formatted like every other file, so compare formatted output.
     const formattable = outputFiles(root, generator).filter(path => /\.(?:[cm]?[jt]sx?|json|jsonc|ya?ml|css|html|toml)$/u.test(path))

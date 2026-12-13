@@ -34,6 +34,11 @@ pub(super) enum SweepStatus {
 }
 
 impl SweepStatus {
+    /// Whether the sweep finished every cell.
+    pub(super) fn is_completed(&self) -> bool {
+        matches!(self, Self::Completed)
+    }
+
     fn name(&self) -> &'static str {
         match self {
             Self::Running => "running",
@@ -58,7 +63,9 @@ pub(super) struct SweepRun {
     pub(super) changes: Vec<Value>,
     /// The same changes, for bookmarking them.
     pub(super) swept: Vec<crate::sweep::Change>,
-    rows: Vec<Value>,
+    pub(super) rows: Vec<Value>,
+    /// The candidates left out, as `explore --sweep` leaves them out ([`crate::explore::cap`]).
+    not_swept: Vec<Value>,
     pub(super) cells: Vec<Value>,
     /// Each changed cell's comparison, by `projection|before|after`, for its thumbnail.
     pub(super) comparisons: HashMap<String, Arc<Value>>,
@@ -68,7 +75,7 @@ pub(super) struct SweepRun {
 impl SweepRun {
     pub(super) fn value(&self) -> Value {
         json!({"id": self.id, "status": self.status.name(), "error": self.status.error(), "changes": self.changes,
-            "projections": self.rows, "cells": self.cells})
+            "projections": self.rows, "notSwept": self.not_swept, "cells": self.cells})
     }
 }
 
@@ -142,6 +149,7 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
             changes: Vec::new(),
             swept: Vec::new(),
             rows: Vec::new(),
+            not_swept: Vec::new(),
             cells: Vec::new(),
             comparisons: HashMap::new(),
             cancel: cancel.clone(),
@@ -163,16 +171,32 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
         };
         let result = (|| -> anyhow::Result<()> {
             let root = runner.repository_root()?;
-            let projections = match requested {
-                Some(ids) => ids,
+            // A candidate explore already knows can't run yet isn't extracted, unless requested by name.
+            // Needs and adoption as they are now, not as an explore session's snapshot found them: a need met since (an
+            // install run) no longer blocks. A swept candidate's row carries its needs, which a failure may come from.
+            let current = crate::explore::candidates(&runner, &root)?;
+            let (projections, unmet) = match requested {
+                Some(ids) => (ids, Vec::new()),
                 None => {
-                    let candidates = match &candidates {
-                        Some(candidates) => candidates.clone(),
-                        None => crate::explore::candidates(&runner, &root)?,
-                    };
-                    crate::sweep::projections(&runner, &candidates)?
+                    let candidates = candidates.as_ref().unwrap_or(&current);
+                    let (mut projections, unmet) = crate::sweep::needs::split(&current, crate::sweep::projections(&runner, candidates)?);
+                    // Of each extractor's per-project candidates that can run, those the recent changes touched most,
+                    // as `explore --sweep` tries them: a workspace's many crates are proposed, not all swept.
+                    if last > 0 {
+                        let runnable: Vec<Value> = candidates
+                            .iter()
+                            .filter(|candidate| !unmet.iter().any(|row| row["projection"] == candidate["id"]))
+                            .cloned()
+                            .collect();
+                        let pool = crate::sweep::sample::pool(&runner, &root, last, None)?;
+                        let capped = crate::explore::cap::select(&runnable, &pool.project_files());
+                        projections.retain(|id| !capped.ids().contains(&id.as_str()));
+                        update(&|sweep| sweep.not_swept = capped.not_swept.clone());
+                    }
+                    (projections, unmet)
                 }
             };
+            update(&|sweep| sweep.rows.extend(unmet.iter().cloned()));
             let mut changes = if last == 0 {
                 Vec::new()
             } else {
@@ -212,11 +236,14 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
                     changes,
                     cache: &cache,
                     concurrency: crate::sweep::DEFAULT_CONCURRENCY,
-                    stop_on_timeouts: false,
+                    stop_early: false,
                     reuse: None,
                     sampling: None,
                 },
-                &|row| update(&|sweep| sweep.rows.push(row.clone())),
+                &|row| {
+                    let row = crate::sweep::needs::annotate(&current, row);
+                    update(&|sweep| sweep.rows.push(row.clone()))
+                },
                 &|cell| {
                     let key = crate::sweep::cell_key(&cell.value);
                     update(&|sweep| {
@@ -335,10 +362,18 @@ pub(super) async fn sweep_thumbnail(state: &Arc<ServiceState>, query: Option<&st
         let _rendering = rendering;
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
         let rendered = runtime.block_on(async {
-            match crate::snapshot::render_with(request(Some(crate::snapshot::Mode::Diff)), &browsers).await {
+            // A thumbnail is cached and shown as the comparison's picture, so one the renderer ran out of time on fails.
+            let complete = |rendered: crate::snapshot::Snapshot| match rendered.incomplete {
+                Some(reason) => Err(anyhow::anyhow!(reason)),
+                None => Ok(rendered),
+            };
+            match crate::snapshot::render_with(request(Some(crate::snapshot::Mode::Diff)), &browsers)
+                .await
+                .and_then(complete)
+            {
                 Ok(rendered) => Ok(rendered),
                 Err(error) if stopped.load(Ordering::SeqCst) => Err(error),
-                Err(_) => crate::snapshot::render_with(request(None), &browsers).await,
+                Err(_) => crate::snapshot::render_with(request(None), &browsers).await.and_then(complete),
             }
         })?;
         let bytes = Arc::new(rendered.png);

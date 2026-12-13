@@ -29,7 +29,7 @@ final class Composition {
 
     record Bean(String name, String definitionName, BeanDefinition definition, boolean proxied) {}
 
-    record Dependency(String bean, String point, String injection, String parameter, Integer position, String requestedType,
+    record Dependency(String bean, String point, String injection, String parameter, String requestedType,
             String qualifier, boolean optional, boolean collection, boolean lazy, List<String> targets, String confidence) {}
 
     Composition(RecordingBeanFactory factory, Class<?> application, Extractor.Options options) {
@@ -96,7 +96,6 @@ final class Composition {
                     Map<String, Object> data = new LinkedHashMap<>();
                     data.put("injection", dependency.injection());
                     if (dependency.parameter() != null) data.put("parameter", dependency.parameter());
-                    if (dependency.position() != null) data.put("position", dependency.position());
                     data.put("requestedType", dependency.requestedType());
                     if (dependency.qualifier() != null) data.put("qualifier", dependency.qualifier());
                     data.put("optional", dependency.optional());

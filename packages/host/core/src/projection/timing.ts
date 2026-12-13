@@ -1,10 +1,6 @@
 import type {ProjectionController} from './types.js'
-
-/** Default travel time per step at 1× speed, for renderers that declare no `pace`. */
-export const stepDurationMs = 1500
-
-/** The shortest default playback travel, so a comparison with few steps still reads. */
-export const minimumDurationMs = 4500
+import {stepDurationMs, minimumDurationMs} from '../constants.js'
+export {stepDurationMs, minimumDurationMs} from '../constants.js'
 
 /**
  * The default playback travel at 1× speed for a comparison with `steps`

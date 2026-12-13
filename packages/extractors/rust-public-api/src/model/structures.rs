@@ -48,7 +48,7 @@ impl Builder<'_> {
         self.entity(id, kind, name, signature, contract, item);
         self.contains(d.parent, id);
         self.fields(id, &fields)?;
-        self.impls(id, name, value)
+        self.impls(id, &item["id"], value)
     }
 
     pub(super) fn enumeration(&mut self, d: &Declaration) -> Result<()> {
@@ -71,7 +71,7 @@ impl Builder<'_> {
                 self.variant(id, variant)?;
             }
         }
-        self.impls(id, name, value)
+        self.impls(id, &item["id"], value)
     }
 
     fn fields(&mut self, parent: &str, fields: &[Option<String>]) -> Result<()> {

@@ -14,7 +14,7 @@ definitions into [`packages/schemas/schemas/definition/v0.json`](../../../packag
 | `title` | string |  | At least 1 character. |
 | `description` | string |  | At least 1 character. |
 | `extractor` | string or object | Yes |  |
-| `comparator` | [`comparatorFile`](#comparatorfile) or object or object |  | How changes are matched, explained and ordered. A string or an object with `file` names a custom comparator file (`<name>.comparator.yaml`); an object without `file` is the default comparator, with its options. Omitted, the default comparator with no options. |
+| `comparator` | [`builtinComparator`](#builtincomparator) or [`comparatorFile`](#comparatorfile) or object or object or object |  | How changes are matched, explained and ordered. A built-in comparator's ID (`api-compatibility`) or an object with `builtin` names a comparator that ships with the CLI; a path or an object with `file` names a custom comparator file (`comparator.yaml` or `<name>.comparator.yaml`); an object with neither is the default comparator, with its options. Omitted, the default comparator with no options. |
 | `renderer` | [`renderer`](#renderer) | Yes |  |
 | `inputs` | [`data`](extraction.md#data) |  |  |
 | `correspondence` | map of array of string |  |  |
@@ -26,10 +26,12 @@ definitions into [`packages/schemas/schemas/definition/v0.json`](../../../packag
 | `execution.network` | boolean |  |  |
 | `execution.reproducibility` | [`reproducibility`](#reproducibility) |  |  |
 | `execution.determinism` | [`determinism`](#determinism) |  |  |
-| `execution.scope` | array of string |  | Files and directories the extractor reads, not globs, relative to the definition's project: `.` is the project itself, and leading `../` segments widen a nested project's scope beyond it. Optional and enforced where reads are mediated; the default is the whole repository, or a nested project's own directory. At least 1 item. At most 100 items. |
+| `execution.scope` | array of string |  | Files, directories and globs the extractor reads, relative to the definition’s project, such as `["package.json", "adapters/*/package.json", "**/build.gradle.kts"]`: `*` within a path segment, `**` across them, and a directory (or one a glob matches) holds everything in it. Each revision’s own files resolve the globs, so a matching file or directory added later is in scope. `.` is the project itself, and leading `../` segments widen a nested project’s scope beyond it. Optional and enforced where reads are mediated; the default is the whole repository, or a nested project’s own directory. At least 1 item. At most 100 items. |
 | `execution.buildOutputs` | array of string |  | Globs, relative to the definition's project, naming files an earlier build step produces rather than files the repository tracks, such as `target/rewrite/datatables/**/*.csv`. Extracted in place, they're read from disk even when Git ignores them; elsewhere they're only there when the environment's prepare steps produce them. When a glob matches no file, the extraction fails as unavailable instead of describing a revision without them. At least 1 item. At most 50 items. Items are unique. |
 | `execution.prepare` | array of string |  | The IDs of the environment's prepare steps the extractor needs before it reads another revision, run in the environment's order; `[]` runs none (the runner may still install a commit's Node packages). Omitted, every step runs. A step it names that a revision's environment doesn't declare is passed over. At most 50 items. Items are unique. |
-| `relevance` | array of string |  | Globs, relative to the definition's project, naming the files whose changes may change what it shows, such as `["db/schema.rb", "config/routes.rb"]`: `*` within a path segment, `**` across them, and a directory holds everything in it. Leading `../` segments reach beyond a nested project. Soft hints, never a boundary: they never limit what the extractor reads, an extraction never fails because they are wrong, and CI never skips extracting because of them. A sweep (`projections explore --sweep`) samples the changes that touch them, and a few that touch none of them, so a hint that misses files the projection reads shows. `execution.scope`, when set, is what the extractor reads, so a sweep samples by it instead. Omitted, a built-in extractor's default for its inputs applies (`projections extractor list --json` shows each one's `relevance`), and a custom extractor may read any file. Extractions, comparisons and their definition digest ignore it. At least 1 item. At most 100 items. Items are unique. |
+| `relevance` | array of string |  | Globs, relative to the definition's project, naming the files whose changes may change what it shows, such as `["db/schema.rb", "config/routes.rb"]`: `*` within a path segment, `**` across them, and a directory holds everything in it. Leading `../` segments reach beyond a nested project. Soft hints, never a boundary: they never limit what the extractor reads, an extraction never fails because they are wrong, and CI never skips extracting because of them. A sweep (`projections explore --sweep`) samples the changes that touch them, and a few that touch none of them, so a hint that misses files the projection reads shows. They steer a sweep even when `execution.scope` is set: the scope is what the extractor may read, these are where its changes usually come from, and the changes sampled outside them are drawn from those the scope can see. Omitted, a projection with a scope is sampled by its scope, a built-in extractor's default for its inputs applies (`projections extractor list --json` shows each one's `relevance`), and a custom extractor may read any file. Extractions, comparisons and their definition digest ignore it. At least 1 item. At most 100 items. Items are unique. |
+| `configuration` | [`configuration`](#configuration) |  |  |
+| `tokens` | [`tokens`](#tokens) |  |  |
 | `presentation` | [`presentation`](#presentation) |  |  |
 
 No other properties are allowed.
@@ -73,9 +75,15 @@ No other properties are allowed.
 
 ### `comparatorFile`
 
-A comparator file (`<name>.comparator.yaml` or `.comparator.yml`), relative to the definition's project: the custom comparator, run sandboxed over the default comparator.
+A comparator file (`comparator.yaml` in the projection's folder, `.github/projections/<id>/comparator.yaml`, or any `<name>.comparator.yaml`; or `.yml`), relative to the definition's project: the custom comparator, run sandboxed over the default comparator.
 
 Type: [`path`](#path) and string.
+
+### `builtinComparator`
+
+A comparator that ships with the CLI, named by its ID as a built-in renderer is: `api-compatibility` classifies public-API changes as breaking, additive or compatible for review (never a CI gate).
+
+Type: `"api-compatibility"`.
 
 ### `renderer`
 
@@ -90,6 +98,17 @@ Type: `"hermetic"` or `"pinned-toolchain"` or `"local"` or `"unknown"` or `"exte
 How reproducible the extraction is, like a test's, declared and never enforced: `pure`, a function of the revision's files (cached by tree, and a rerun must match); `environmental`, the files plus the toolchain and dependencies (cached only within one environment; the default for custom extractors); `observed`, live or varying data such as timings or coverage (never reused silently).
 
 Type: `"pure"` or `"environmental"` or `"observed"`.
+
+### `projectionNoun`
+
+What the projection tracks, in the words for one and for any other count, such as `{"singular": "workflow", "plural": "workflows"}`. Viewers and the CLI scope a comparison without changes to it, as written: "No workflow changes". It replaces the default noun of a built-in extractor that has one; without either they name the projection's title: "No changes tracked by “CI”".
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `singular` | string | Yes | Pattern `\S`. At least 1 character. At most 64 characters. |
+| `plural` | string | Yes | Pattern `\S`. At least 1 character. At most 64 characters. |
+
+No other properties are allowed.
 
 ### `kindPresentation`
 
@@ -121,7 +140,25 @@ Initial host and renderer settings for viewers, and how a sweep ranks the projec
 | `mode` | `"animated"` or `"side-by-side"` or `"swipe"` or `"diff"` |  | Initial comparison mode; hosts use it only when the renderer supports it. |
 | `durationMs` | integer |  | Playback duration from before to after at 1× speed, in milliseconds. Omitted, it scales with the number of steps. At least 500. At most 120000. |
 | `rendererOptions` | map of string or number or boolean |  | Initial values of the renderer's declared controls, keyed by control ID. Hosts ignore unknown IDs and invalid values, with a notice. At most 32 properties. |
+| `noun` | [`projectionNoun`](#projectionnoun) |  |  |
 | `kinds` | [`kinds`](#kinds) |  |  |
 | `versionAttributes` | array of string |  | The data attributes of entities and relationships that hold only versions, such as `["version"]` for a dependency graph. When a sweep (`projections explore --sweep`) ranks projections, a change that only moved the versions in these attributes counts as version-only, not as a change. Omitted, no change is version-only. Extractions, comparisons and pictures ignore it. At least 1 item. At most 16 items. Items are unique. |
 
 No other properties are allowed.
+
+### `tokens`
+
+How the extractor estimates tokens, when it does (docs/guides/token-estimates.md): which estimator version, never an implicit latest, and which family. The SDKs' token helpers read it from the request's definition, and it's part of the definition digest, so changing it reads as a definition change.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `estimator` | string | Yes | The token estimator version, such as `"1"`. A version never changes, so estimates made with it reproduce in every release; upgrading is changing it here. Pattern `^[1-9][0-9]*$`. |
+| `family` | string |  | The tokenizer family to estimate for, such as `claude` or `o200k`. Omitted, the version's default, `typical`. Pattern `^[a-z][a-z0-9-]*$`. |
+
+No other properties are allowed.
+
+### `configuration`
+
+Globs, relative to the definition's project, naming the repository files that configure what the extractor produces rather than being what it describes, such as an OpenRewrite recipe (`rewrite.yml`) or a `tsconfig.json`: `*` within a path segment, `**` across them. Each extraction records the SHA-256 of every file they match at its revision (`provenance.configuration`), so a comparison whose two sides' configuration differs says so: its changes may come from the configuration rather than the code. Added to a built-in extractor's own (`projections extractor list --json` shows each one's `configuration`). Never limits what the extractor reads, and extractions, comparisons and the definition digest ignore it.
+
+Type: array of string. At least 1 item. At most 32 items. Items are unique.

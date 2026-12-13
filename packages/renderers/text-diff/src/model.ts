@@ -1,5 +1,6 @@
 import type {Entity, Extraction} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from '@githubnext/projections-renderer-kit'
+export {lineLimit} from './constants.js'
 
 export type TextPresentation = 'prose' | 'formatted'
 export type TextDiffLayout = 'split' | 'unified'
@@ -10,9 +11,6 @@ export interface Output {
   text: string
   presentation: TextPresentation
 }
-
-/** Rows rendered per output; longer texts show a notice. */
-export const lineLimit = 2000
 
 /** Reads one output entity, rejecting anything that isn't `kind: 'output'` with string `data.text`. */
 export function readOutput(entity: Entity): Output {

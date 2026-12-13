@@ -1,0 +1,275 @@
+{
+  "version": 0,
+  "description": "The token estimator's shared answers: the Rust crate (packages/tokens), the reference, and the TypeScript, Python and Go extractor SDKs that port it each estimate every case's `text` with its `estimator` version (for `family`, or the version's default) and must give `expected`, or fail with `error`. Short cases also pin the pre-tokenizer's `pieces`, each [text, [[table, length], …]]. A version never changes, so neither do its cases' answers: a new version adds cases. The cases are written here; `expected`, `pieces` and `error` are the crate's answers, written by `cargo run -p projections-tokens --example conformance -- --write` (tools/scripts/tokens/calibrate.py runs it for a new version).",
+  "cases": [
+    {
+      "id": "empty",
+      "text": "",
+      "estimator": "1",
+      "expected": {"estimate":0,"estimator":"1","family":"typical","high":0,"low":0},
+      "pieces": []
+    },
+    {
+      "id": "one-word",
+      "text": "Hello",
+      "estimator": "1",
+      "expected": {"estimate":2,"estimator":"1","family":"typical","high":5,"low":1},
+      "pieces": [["Hello",[["capitalized",5]]]]
+    },
+    {
+      "id": "prose",
+      "text": "The quick brown fox jumps over the lazy dog. Then it rests in the shade, waiting for the evening breeze.",
+      "estimator": "1",
+      "expected": {"estimate":31,"estimator":"1","family":"typical","high":50,"low":21}
+    },
+    {
+      "id": "identifiers",
+      "text": "parseConfig snake_case HTTPServer getHTTPResponse __init__ XMLHttpRequest",
+      "estimator": "1",
+      "expected": {"estimate":23,"estimator":"1","family":"typical","high":41,"low":14},
+      "pieces": [["parse",[["common",1]]],["Config",[["common",1]]],[" snake",[["lower",5]]],["_case",[["prefix",1],["common",1]]],[" HTTPServer",[["upper",4],["capitalized",6]]],[" get",[["common",1]]],["HTTPResponse",[["upper",4],["capitalized",8]]],[" __",[["punct",2]]],["init",[["common",1]]],["__",[["punct",2]]],[" XMLHttp",[["upper",3],["capitalized",4]]],["Request",[["common",1]]]]
+    },
+    {
+      "id": "digits",
+      "text": "Call 555-0100 before 2026-12-08 or pay $1,234,567.89 (3.14159).",
+      "estimator": "1",
+      "expected": {"estimate":39,"estimator":"1","family":"typical","high":51,"low":29},
+      "pieces": [["Call",[["common",1]]],[" ",[["spaces",1]]],["555",[["digits",3]]],["-",[["punct",1]]],["0100",[["digits",4]]],[" before",[["common",1]]],[" ",[["spaces",1]]],["2026",[["digits",4]]],["-",[["punct",1]]],["12",[["digits",2]]],["-",[["punct",1]]],["08",[["digits",2]]],[" or",[["lower",2]]],[" pay",[["common",1]]],[" $",[["punct",1]]],["1",[["digits",1]]],[",",[["punct",1]]],["234",[["digits",3]]],[",",[["punct",1]]],["567",[["digits",3]]],[".",[["punct",1]]],["89",[["digits",2]]],[" (",[["punct",1]]],["3",[["digits",1]]],[".",[["punct",1]]],["14159",[["digits",5]]],[").",[["punct",2]]]]
+    },
+    {
+      "id": "whitespace",
+      "text": "line one\n\n\n    indented\tcolumn  \r\n  trailing   ",
+      "estimator": "1",
+      "expected": {"estimate":15,"estimator":"1","family":"typical","high":20,"low":11},
+      "pieces": [["line",[["common",1]]],[" one",[["common",1]]],["\n\n\n",[["newlines",3]]],["   ",[["spaces",3]]],[" indented",[["lower",8]]],["\tcolumn",[["prefix",1],["common",1]]],["  \r\n",[["newlines",4]]],[" ",[["spaces",1]]],[" trailing",[["lower",8]]],["   ",[["spaces",3]]]]
+    },
+    {
+      "id": "punctuation",
+      "text": "a => b; x != y && (z || w)... !!! ??? <<<>>> {{#each}} --flag=--value",
+      "estimator": "1",
+      "expected": {"estimate":29,"estimator":"1","family":"typical","high":43,"low":21},
+      "pieces": [["a",[["lower",1]]],[" =>",[["punct",2]]],[" b",[["lower",1]]],[";",[["punct",1]]],[" x",[["lower",1]]],[" !=",[["punct",2]]],[" y",[["lower",1]]],[" &&",[["punct",2]]],[" (",[["punct",1]]],["z",[["lower",1]]],[" ||",[["punct",2]]],[" w",[["lower",1]]],[")...",[["punct",4]]],[" !!!",[["punct",3]]],[" ???",[["punct",3]]],[" <<<>>>",[["punct",6]]],[" {{#",[["punct",3]]],["each",[["common",1]]],["}}",[["punct",2]]],[" --",[["punct",2]]],["flag",[["common",1]]],["=--",[["punct",3]]],["value",[["common",1]]]]
+    },
+    {
+      "id": "rust",
+      "text": "fn main() {\n    let total: u64 = items.iter().map(|x| x.cost).sum();\n    println!(\"{total}\");\n}\n",
+      "estimator": "1",
+      "expected": {"estimate":39,"estimator":"1","family":"typical","high":57,"low":26}
+    },
+    {
+      "id": "typescript",
+      "text": "export async function load(path: string): Promise<Config> {\n  const text = await readFile(path, 'utf8')\n  return JSON.parse(text) as Config\n}\n",
+      "estimator": "1",
+      "expected": {"estimate":44,"estimator":"1","family":"typical","high":61,"low":32}
+    },
+    {
+      "id": "python",
+      "text": "def estimate(text: str, family: str | None = None) -> dict:\n    \"\"\"Estimate the tokens in text.\"\"\"\n    return {\"estimate\": len(text) // 4}\n",
+      "estimator": "1",
+      "expected": {"estimate":47,"estimator":"1","family":"typical","high":67,"low":34}
+    },
+    {
+      "id": "json",
+      "text": "{\n  \"name\": \"search\",\n  \"description\": \"Search the web and return the top results.\",\n  \"parameters\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"query\": {\n        \"type\": \"string\",\n        \"description\": \"What to search for\"\n      },\n      \"limit\": {\n        \"type\": \"integer\",\n        \"minimum\": 1,\n        \"maximum\": 50\n      }\n    },\n    \"required\": [\n      \"query\"\n    ]\n  }\n}",
+      "estimator": "1",
+      "expected": {"estimate":127,"estimator":"1","family":"typical","high":168,"low":96}
+    },
+    {
+      "id": "yaml",
+      "text": "name: build\non:\n  pull_request:\n    branches: [main]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: npm ci && npm test\n",
+      "estimator": "1",
+      "expected": {"estimate":61,"estimator":"1","family":"typical","high":83,"low":45}
+    },
+    {
+      "id": "markdown",
+      "text": "# Getting started\n\nInstall the CLI, then run **`projections view`** in your repository:\n\n- [Setup](SETUP.md)\n- [Contracts](docs/contracts.md)\n\n> Note: it needs Node 26.\n",
+      "estimator": "1",
+      "expected": {"estimate":57,"estimator":"1","family":"typical","high":81,"low":40}
+    },
+    {
+      "id": "chinese",
+      "text": "这个工具会读取仓库中的每个文件，并生成一份结构化的摘要。",
+      "estimator": "1",
+      "expected": {"estimate":22,"estimator":"1","family":"typical","high":32,"low":14},
+      "pieces": [["这个工具会读取仓库中的每个文件，并生成一份结构化的摘要。",[["cjk",28]]]]
+    },
+    {
+      "id": "japanese",
+      "text": "このツールはリポジトリ内のすべてのファイルを読み取り、構造化された要約を作成します。",
+      "estimator": "1",
+      "expected": {"estimate":32,"estimator":"1","family":"typical","high":48,"low":21},
+      "pieces": [["このツールはリポジトリ内のすべてのファイルを読み取り、構造化された要約を作成します。",[["cjk",42]]]]
+    },
+    {
+      "id": "korean",
+      "text": "이 도구는 저장소의 모든 파일을 읽고 구조화된 요약을 만듭니다.",
+      "estimator": "1",
+      "expected": {"estimate":25,"estimator":"1","family":"typical","high":42,"low":15},
+      "pieces": [["이",[["cjk",1]]],[" 도구는",[["cjk",3]]],[" 저장소의",[["cjk",4]]],[" 모든",[["cjk",2]]],[" 파일을",[["cjk",3]]],[" 읽고",[["cjk",2]]],[" 구조화된",[["cjk",4]]],[" 요약을",[["cjk",3]]],[" 만듭니다",[["cjk",4]]],[".",[["punct",1]]]]
+    },
+    {
+      "id": "cyrillic",
+      "text": "Этот инструмент читает каждый файл в репозитории.",
+      "estimator": "1",
+      "expected": {"estimate":15,"estimator":"1","family":"typical","high":23,"low":10},
+      "pieces": [["Этот",[["cyrillic",4]]],[" инструмент",[["cyrillic",10]]],[" читает",[["cyrillic",6]]],[" каждый",[["cyrillic",6]]],[" файл",[["cyrillic",4]]],[" в",[["cyrillic",1]]],[" репозитории",[["cyrillic",11]]],[".",[["punct",1]]]]
+    },
+    {
+      "id": "accented",
+      "text": "École naïve: la façade où ÜBER-Straße и Ελλάδα",
+      "estimator": "1",
+      "expected": {"estimate":22,"estimator":"1","family":"typical","high":32,"low":16},
+      "pieces": [["École",[["latin",5]]],[" naïve",[["latin",5]]],[":",[["punct",1]]],[" la",[["lower",2]]],[" façade",[["latin",6]]],[" où",[["latin",2]]],[" Ü",[["latin",1]]],["BER",[["upper",3]]],["-Straße",[["prefix",1],["latin",6]]],[" и",[["cyrillic",1]]],[" Ελλάδα",[["greek",6]]]]
+    },
+    {
+      "id": "arabic-and-devanagari",
+      "text": "تقرأ هذه الأداة كل ملف — यह उपकरण हर फ़ाइल पढ़ता है",
+      "estimator": "1",
+      "expected": {"estimate":21,"estimator":"1","family":"typical","high":40,"low":12},
+      "pieces": [["تقرأ",[["arabic",4]]],[" هذه",[["arabic",3]]],[" الأداة",[["arabic",6]]],[" كل",[["arabic",2]]],[" ملف",[["arabic",3]]],[" —",[["punct",1]]],[" यह",[["devanagari",2]]],[" उपकरण",[["devanagari",5]]],[" हर",[["devanagari",2]]],[" फ़ाइल",[["devanagari",5]]],[" पढ़ता",[["devanagari",5]]],[" है",[["devanagari",2]]]]
+    },
+    {
+      "id": "emoji",
+      "text": "Shipped 🚀🎉 thanks 🙏 👨‍👩‍👧‍👦 🇯🇵 1️⃣ 👋🏽 ❤️",
+      "estimator": "1",
+      "expected": {"estimate":47,"estimator":"1","family":"typical","high":79,"low":28},
+      "pieces": [["Shipped",[["capitalized",7]]],[" 🚀🎉",[["emoji",2]]],[" thanks",[["lower",6]]],[" 🙏",[["emoji",1]]],[" 👨‍👩‍👧‍👦",[["emoji",7]]],[" 🇯🇵",[["emoji",2]]],[" ",[["spaces",1]]],["1",[["digits",1]]],["️⃣",[["emoji",2]]],[" 👋🏽",[["emoji",2]]],[" ❤️",[["emoji",2]]]]
+    },
+    {
+      "id": "attached-spaces",
+      "text": " leading, trailing \t (paren  [bracket x  \n  y 42 🚀 日本",
+      "estimator": "1",
+      "expected": {"estimate":23,"estimator":"1","family":"typical","high":33,"low":17},
+      "pieces": [[" leading",[["common",1]]],[",",[["punct",1]]],[" trailing",[["lower",8]]],[" \t",[["spaces",2]]],[" (",[["punct",1]]],["paren",[["lower",5]]],[" ",[["spaces",1]]],[" [",[["punct",1]]],["bracket",[["lower",7]]],[" x",[["lower",1]]],["  \n",[["newlines",3]]],[" ",[["spaces",1]]],[" y",[["lower",1]]],[" ",[["spaces",1]]],["42",[["digits",2]]],[" 🚀",[["emoji",1]]],[" 日本",[["cjk",2]]]]
+    },
+    {
+      "id": "unusual-code-points",
+      "text": "a b　c‍d ef 𠀀𠀁 𝐀 → été ﻿z",
+      "estimator": "1",
+      "expected": {"estimate":18,"estimator":"1","family":"typical","high":27,"low":13},
+      "pieces": [["a",[["lower",1]]],[" b",[["prefix",1],["lower",1]]],["　c",[["prefix",1],["lower",1]]],["‍",[["emoji",1]]],["d",[["lower",1]]],[" ",[["newlines",1]]],["e",[["lower",1]]],["f",[["prefix",1],["lower",1]]],[" 𠀀𠀁",[["cjk",2]]],[" 𝐀",[["other",1]]],[" →",[["punct",1]]],[" été",[["latin",3]]],[" ﻿",[["punct",1]]],["z",[["lower",1]]]]
+    },
+    {
+      "id": "long-runs",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 9999999999999999999999999999999999999999 ================================================================================                                                  \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ 日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日 😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "estimator": "1",
+      "expected": {"estimate":204,"estimator":"1","family":"typical","high":276,"low":154}
+    },
+    {
+      "id": "many-uppercase-pairs",
+      "text": " AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB AB",
+      "estimator": "1",
+      "family": "o200k",
+      "expected": {"estimate":500,"estimator":"1","family":"o200k","high":543,"low":449}
+    },
+    {
+      "id": "odia",
+      "text": " ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ ଓଡ଼ିଆ",
+      "estimator": "1",
+      "expected": {"estimate":6835,"estimator":"1","family":"typical","high":10514,"low":4418}
+    },
+    {
+      "id": "long-line-breaks",
+      "text": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n",
+      "estimator": "1",
+      "family": "o200k",
+      "expected": {"estimate":662,"estimator":"1","family":"o200k","high":719,"low":595}
+    },
+    {
+      "id": "unmeasured-script",
+      "text": "ꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮꓮ",
+      "estimator": "1",
+      "expected": {"estimate":2734,"estimator":"1","family":"typical","high":4206,"low":1767}
+    },
+    {
+      "id": "common-words",
+      "text": "the public static void main(String[] args) return",
+      "estimator": "1",
+      "expected": {"estimate":12,"estimator":"1","family":"typical","high":17,"low":8},
+      "pieces": [["the",[["common",1]]],[" public",[["common",1]]],[" static",[["common",1]]],[" void",[["common",1]]],[" main",[["common",1]]],["(String",[["prefix",1],["common",1]]],["[]",[["punct",2]]],[" args",[["common",1]]],[")",[["punct",1]]],[" return",[["common",1]]]]
+    },
+    {
+      "id": "ukrainian",
+      "text": "Їжак і ґанок, а не ёж",
+      "estimator": "1",
+      "expected": {"estimate":10,"estimator":"1","family":"typical","high":11,"low":8},
+      "pieces": [["Їжак",[["cyrillic-extended",4]]],[" і",[["cyrillic-extended",1]]],[" ґанок",[["cyrillic-extended",5]]],[",",[["punct",1]]],[" а",[["cyrillic",1]]],[" не",[["cyrillic",2]]],[" ёж",[["cyrillic",2]]]]
+    },
+    {
+      "id": "vietnamese",
+      "text": "Tiếng Việt có dấu",
+      "estimator": "1",
+      "expected": {"estimate":8,"estimator":"1","family":"typical","high":11,"low":6},
+      "pieces": [["Tiếng",[["latin-extended",5]]],[" Việt",[["latin-extended",4]]],[" có",[["latin",2]]],[" dấu",[["latin-extended",3]]]]
+    },
+    {
+      "id": "indic",
+      "text": "नमस्ते தமிழ் ಕನ್ನಡ",
+      "estimator": "1",
+      "expected": {"estimate":11,"estimator":"1","family":"typical","high":25,"low":4},
+      "pieces": [["नमस्ते",[["devanagari",6]]],[" தமிழ்",[["tamil",5]]],[" ಕನ್ನಡ",[["kannada",5]]]]
+    },
+    {
+      "id": "thai",
+      "text": "ภาษาไทยไม่มีช่องว่าง",
+      "estimator": "1",
+      "expected": {"estimate":11,"estimator":"1","family":"typical","high":21,"low":6},
+      "pieces": [["ภาษาไทยไม่มีช่องว่าง",[["thai",20]]]]
+    },
+    {
+      "id": "tabs",
+      "text": "\tif (x) {\n\t\treturn y;\n\t}\n",
+      "estimator": "1",
+      "expected": {"estimate":14,"estimator":"1","family":"typical","high":18,"low":9},
+      "pieces": [["\tif",[["prefix",1],["lower",2]]],[" (",[["punct",1]]],["x",[["lower",1]]],[")",[["punct",1]]],[" {\n",[["punct",1],["breaks",1]]],["\t",[["spaces",1]]],["\treturn",[["prefix",1],["common",1]]],[" y",[["lower",1]]],[";\n",[["punct",1],["breaks",1]]],["\t",[["spaces",1]]],["}\n",[["punct",1],["breaks",1]]]]
+    },
+    {
+      "id": "prose-typical",
+      "text": "The quick brown fox jumps over the lazy dog. Then it rests in the shade, waiting for the evening breeze.",
+      "estimator": "1",
+      "family": "typical",
+      "expected": {"estimate":31,"estimator":"1","family":"typical","high":50,"low":21}
+    },
+    {
+      "id": "prose-o200k",
+      "text": "The quick brown fox jumps over the lazy dog. Then it rests in the shade, waiting for the evening breeze.",
+      "estimator": "1",
+      "family": "o200k",
+      "expected": {"estimate":25,"estimator":"1","family":"o200k","high":28,"low":22}
+    },
+    {
+      "id": "prose-cl100k",
+      "text": "The quick brown fox jumps over the lazy dog. Then it rests in the shade, waiting for the evening breeze.",
+      "estimator": "1",
+      "family": "cl100k",
+      "expected": {"estimate":28,"estimator":"1","family":"cl100k","high":31,"low":25}
+    },
+    {
+      "id": "prose-claude",
+      "text": "The quick brown fox jumps over the lazy dog. Then it rests in the shade, waiting for the evening breeze.",
+      "estimator": "1",
+      "family": "claude",
+      "expected": {"estimate":44,"estimator":"1","family":"claude","high":50,"low":40}
+    },
+    {
+      "id": "prose-gemini",
+      "text": "The quick brown fox jumps over the lazy dog. Then it rests in the shade, waiting for the evening breeze.",
+      "estimator": "1",
+      "family": "gemini",
+      "expected": {"estimate":24,"estimator":"1","family":"gemini","high":26,"low":21}
+    },
+    {
+      "id": "unknown-family",
+      "text": "hello",
+      "estimator": "1",
+      "family": "gpt2",
+      "error": "unknown token family \"gpt2\" in estimator 1; expected one of cl100k, claude, gemini, o200k, typical"
+    },
+    {
+      "id": "unknown-estimator",
+      "text": "hello",
+      "estimator": "0",
+      "error": "unknown token estimator \"0\"; expected one of 1"
+    }
+  ]
+}

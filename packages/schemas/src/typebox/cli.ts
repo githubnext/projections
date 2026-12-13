@@ -195,6 +195,12 @@ const ExtractorProperties = {
     description:
       "Its default relevance hints for its template's inputs: globs, relative to the project, naming the files whose changes may change what it shows. A definition without `relevance` gets these for its own inputs; empty when any file may.",
   }),
+  configuration: Type.Optional(
+    Type.Array(Type.String(), {
+      description:
+        "Its own configuration globs for its template's inputs: relative to the project, naming repository files that shape what it produces without being what it describes, such as an OpenRewrite recipe. Each extraction records their digests with those of its definition's `configuration`; empty when it reads none.",
+    }),
+  ),
   timeoutMs: Type.Integer({
     minimum: 1,
     maximum: MaxTimeoutMs,
@@ -239,7 +245,15 @@ export const CliValidationSchema = define(
       }),
       scenarios: Type.Optional(annotated(Count, {description: 'The scenarios, for `projections.scenarios`.'})),
       reproduced: Type.Optional(
-        Type.Literal(false, {description: "A comparison by a custom comparator, which wasn't recomputed without `--comparator`."}),
+        Type.Literal(false, {
+          description:
+            "A comparison its comparator wasn't rerun to reproduce, only checked against its extractions: a custom comparator's without `--comparator`, or another CLI version's default or built-in comparator's.",
+        }),
+      ),
+      notices: Type.Optional(
+        Type.Array(Type.String(), {
+          description: "A comparison not reproduced: its notices, which say why when another CLI version's comparator made it.",
+        }),
       ),
     },
     {description: 'A valid saved extraction, comparison or scenarios document (`projections validate --json`).'},

@@ -1,6 +1,6 @@
 //! Why a swept extraction failed, in the extractor's own words, and what it said around that.
 
-use crate::runtime::error_line;
+use crate::runtime::{error_line, located_line};
 use serde_json::Value;
 
 /// Lines of what the extractor said shown under the summary line's `reason`, at most [`CONTEXT_LINES`]: the details
@@ -12,6 +12,25 @@ pub(super) fn context<'a>(cell: &'a Value, reason: &str) -> Vec<&'a str> {
         Some(at) if at + 1 < lines.len() => lines[at + 1..].iter().take(CONTEXT_LINES).copied().collect(),
         Some(at) => lines[at.saturating_sub(CONTEXT_LINES)..at].to_vec(),
         None => lines[lines.len().saturating_sub(CONTEXT_LINES)..].to_vec(),
+    }
+}
+
+/// Why a swept extraction failed, chosen when it failed from all of its `stderr`: the extractor's own report of its
+/// failure, with what the runner knows about the run; else, when it `exited` unsuccessfully, the line [`failure_reason`]
+/// picks, with what the runner knows unless that is the runner's own reason (`error`), which says it already; else a
+/// timeout, cancellation or output limit, `error` itself.
+pub(super) fn chosen(failure: &anyhow::Error, exited: bool, error: &Value, stderr: &str) -> String {
+    if let Some(reported) = crate::runtime::reported_failure(failure) {
+        return reported;
+    }
+    if !exited {
+        return error.as_str().unwrap_or_default().to_owned();
+    }
+    let reason = failure_reason(&serde_json::json!({"error": error, "stderr": stderr}));
+    if *error == reason.as_str() {
+        reason
+    } else {
+        crate::runtime::with_circumstances(failure, reason)
     }
 }
 
@@ -36,7 +55,7 @@ fn said(cell: &Value) -> Vec<&str> {
 
 /// Why a swept cell failed, in the extractor's own words when it said any: its first error line (`error CS0246: …`,
 /// `System.InvalidOperationException: …`, `… : error NU1101: …`), skipping one that only introduces the next; else the
-/// runner's reason when it says more than how the extractor exited (the extractor's own report comes first); else the
+/// first line naming a file and line with a message ([`located_line`]); else the runner's reason when it says more than how the extractor exited (the extractor's own report comes first); else the
 /// last line it said. The first error is the cause; later lines are its consequences, advice or links. A cell's
 /// `reason`, chosen this way from the whole stderr when it failed, wins over its kept end.
 pub fn failure_reason(cell: &Value) -> String {
@@ -48,6 +67,10 @@ pub fn failure_reason(cell: &Value) -> String {
     let errors: Vec<&str> = lines.iter().copied().filter(|line| error_line(line)).collect();
     if let Some(error) = errors.iter().find(|line| !line.ends_with(':')).or(errors.first()) {
         return (*error).to_owned();
+    }
+    // A compiler's first located error (`src/a.ts:924: TS2353: …`) rather than the end of a nested explanation.
+    if let Some(located) = lines.iter().find(|line| located_line(line)) {
+        return (*located).to_owned();
     }
     let runner = cell["error"].as_str();
     runner

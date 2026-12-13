@@ -2,7 +2,7 @@ import type {ComponentProps, ComponentType, Dispatch, SetStateAction} from 'reac
 import type {ComparisonPair, LoadingStatusProps} from '@githubnext/projections-host'
 import type {InspectorInvalidDefinition, InspectorJob} from '../types.js'
 import {FailureCard, InvalidDefinitions} from './cards.js'
-import {ComparisonFailure, EmptyState, ErrorBanner, PlainMessage, presenceBanner, PresentedView} from './page.js'
+import {ComparisonFailure, EmptyState, ErrorBanner, PlainMessage, presenceBanner, PresentedView, selectionDetails} from './page.js'
 import {shownPresence} from './projection-status.js'
 import {refName, type RowState} from './revisions.js'
 
@@ -61,7 +61,7 @@ export interface InspectorBodyProps {
   /** Whether there is anything to compare. */
   chosen: boolean
   Loading: ComponentType<LoadingStatusProps>
-  presented: Omit<ComponentProps<typeof PresentedView>, 'subject' | 'pair' | 'document' | 'bare' | 'banner'>
+  presented: Omit<ComponentProps<typeof PresentedView>, 'subject' | 'pair' | 'document' | 'bare' | 'banner' | 'details' | 'evidence'>
   empty: ComponentProps<typeof EmptyState>
 }
 
@@ -104,7 +104,17 @@ export function InspectorBody(props: InspectorBodyProps) {
         <Loading className="ph-computing" label="Computing the comparison in this browser…" />
       )}
       {status !== 'failed' && pair.subject && document ? (
-        <PresentedView {...presented} subject={pair.subject} pair={pair} document={document} bare={bare} banner={banner} />
+        <PresentedView
+          {...presented}
+          subject={pair.subject}
+          pair={pair}
+          document={document}
+          bare={bare}
+          banner={banner}
+          details={selectionDetails(viewer)}
+          // The viewer's page names no files (`mentionsPath`): its card leaves where in the code to the agent.
+          evidence={!viewer}
+        />
       ) : (
         (!chosen || (status !== 'computing' && status !== 'failed')) && <EmptyState {...empty} />
       )}

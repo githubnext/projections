@@ -1,6 +1,7 @@
 // The hue families of the theme's change and accent colors, and the hued paints of an element (probe call `accents`).
 import type {AccentFamily} from '../../types.js'
 import {normalizeColors, px} from '../paint.js'
+import {leastChroma, hueTolerance} from '../../constants.js'
 
 type Rgba = [number, number, number, number]
 /** One hued paint: its family and the property that paints it. */
@@ -9,9 +10,6 @@ export interface Paint {
   property: string
 }
 const families: readonly AccentFamily[] = ['added', 'removed', 'modified', 'moved', 'accent']
-/** Least chroma (0–255, scaled by alpha) a color needs to read as a hue rather than a neutral. */
-const leastChroma = 10
-const hueTolerance = 30
 
 function rgba(color: string): Rgba | undefined {
   const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})?$/iu.exec(color.trim())
@@ -39,7 +37,12 @@ function hue(color: Rgba): number | undefined {
     min = Math.min(r, g, b)
   const chroma = max - min
   if (chroma * a < leastChroma) return undefined
-  const h = max === r ? ((g - b) / chroma) % 6 : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4
+  // The hue's sector (six of them, of 60 degrees) and where in it, from whichever channel is largest.
+  const sector = () => {
+    if (max === r) return ((g - b) / chroma) % 6
+    return max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4
+  }
+  const h = sector()
   return (h * 60 + 360) % 360
 }
 

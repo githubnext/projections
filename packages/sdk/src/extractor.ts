@@ -13,6 +13,10 @@ import {readFile} from 'node:fs/promises'
 export {DEFAULT_SCHEMA, PROTOCOL_VERSION, extraction, result} from './extractor/result.ts'
 export type {ExtractionFields, Items} from './extractor/result.ts'
 export {Request, readRequest, request} from './extractor/request.ts'
+export {MAX_WARNINGS, fail, warn} from './extractor/report.ts'
+export type {Diagnostic} from './extractor/report.ts'
+export {TOKEN_ESTIMATORS, estimateTokens} from './extractor/tokens.ts'
+export type {TokenEstimate, TokenSettings} from './extractor/tokens.ts'
 export type {ExtractorRequest} from '@githubnext/projections-schemas'
 
 /** A generated value's basis: named parts, each a nonempty string of at most 256 UTF-8 bytes. */

@@ -68,11 +68,37 @@ export interface Runner {
   tools: (signal?: AbortSignal) => Promise<ToolDescription[]>
   /** Calls an agent tool (`tools/call`); aborting `signal` cancels it in the backend. */
   callTool: (name: string, args: Record<string, unknown>, signal?: AbortSignal) => Promise<ToolResult>
+  /**
+   * A tool's input with what it omits taken from the view a host shows (`tools/defaults`): the CLI's one defaults pass,
+   * the host naming its surface in `view` and what its notes say when it shows none (`absent`).
+   */
+  toolDefaults: (
+    name: string,
+    args: Record<string, unknown>,
+    view: unknown,
+    absent: ToolAbsent,
+  ) => Promise<{input: Record<string, unknown>; note?: string}>
   /** The backend's notifications, such as `changes` (`{generation, changes, complete}`). */
   onNotification: (listener: (method: string, params: unknown) => void) => () => void
   readonly exited: Promise<number | null>
   /** Closes the backend's standard input, which stops it; it is killed if it hasn't exited after a few seconds. */
   stop: () => void
+}
+
+/** What a host's tool notes say when it shows no view: why there's no projection to take, and why revisions are suggested. */
+export interface ToolAbsent {
+  missing: string
+  suggested: string
+}
+
+/** Validates a `tools/defaults` result. */
+export function parseToolDefaults(value: unknown): {input: Record<string, unknown>; note?: string} {
+  if (!isRecord(value) || !isRecord(value.input)) throw new Error('projections serve answered tools/defaults without an input')
+  return {input: value.input, ...(typeof value.note === 'string' ? {note: value.note} : {})}
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** Validates `initialize`'s result. */
@@ -206,6 +232,8 @@ export async function startRunner({
       tools: async signal => parseTools((await client.call('tools/list', undefined, signal)).result),
       callTool: async (name, toolArguments, signal) =>
         parseToolResult((await client.call('tools/call', {name, arguments: toolArguments}, signal)).result),
+      toolDefaults: async (name, toolArguments, view, absent) =>
+        parseToolDefaults((await client.call('tools/defaults', {name, arguments: toolArguments, view: view ?? null, absent})).result),
     }
   } catch (error) {
     stop()

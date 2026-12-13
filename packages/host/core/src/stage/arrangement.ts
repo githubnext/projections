@@ -1,4 +1,6 @@
 import {useEffect, useState} from 'react'
+import {arrangementHysteresis, paneGeometry} from '../constants.js'
+export {arrangementHysteresis, paneGeometry} from '../constants.js'
 
 /** The size of an element's content box, as it resizes. */
 export function useSize(element: {current: HTMLElement | null}): {width: number; height: number} {
@@ -21,15 +23,6 @@ export function useSize(element: {current: HTMLElement | null}): {width: number;
 
 /** How side by side places its two held panes: left and right, or stacked (before above after). */
 export type PaneArrangement = 'columns' | 'stacked'
-
-/** The other arrangement must fit the content this much larger before a stage switches to it, so it never flickers. */
-export const arrangementHysteresis = 1.15
-/**
- * The geometry `ProjectionStage` lays its panes out with (CSS px): label band, gaps and the stacked connector gutter.
- * `columnGap` is the gutter between left and right panes whose edge has no rule between them (`PaneEdge.between`);
- * with one, they meet at that 1px rule instead (`ruleGap`).
- */
-export const paneGeometry = {band: 28, columnGap: 16, ruleGap: 1, rowGap: 20, gutter: 18}
 
 /**
  * The arrangement of side by side's two panes that fits content of shape `aspect` (width / height, as a renderer

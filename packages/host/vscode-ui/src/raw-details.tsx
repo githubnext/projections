@@ -35,6 +35,7 @@ export function RawDetails({
       beforeLabel={beforeLabel}
       afterLabel={afterLabel}
       selection={p.selection}
+      rendererDetails={p.rendererDetails}
       onSelectTarget={target => {
         p.selectTarget(target)
       }}

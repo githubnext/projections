@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.projections.githubnext.com/rules/v0.json",
   "title": "Projections structural rules",
-  "description": "Structural rules for one projection, in `<id>.rules.yaml` beside its definition: named selectors and tables, and rules that judge one extraction, each with its recorded exceptions. The projection step enforces them, and `projections enforce` runs them locally. See docs/contracts/structural-rules.md.",
+  "description": "Structural rules for one projection, in `rules.yaml` in the projection folder, beside its definition (`.github/projections/<id>/rules.yaml`; the deprecated flat layout reads `<id>.rules.yaml`): named selectors and tables, and rules that judge one extraction, each with its recorded exceptions. The projection step enforces them, and `projections enforce` runs them locally. See docs/contracts/structural-rules.md.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "rules"],
@@ -21,6 +21,26 @@
       "properties": {
         "extractor": {"type": "string", "minLength": 1, "pattern": "\\S"},
         "version": {"type": "string", "minLength": 1, "pattern": "\\S"}
+      }
+    },
+    "tokens": {
+      "description": "The token estimator `tokens()` estimates with: a version (which never changes, so neither do the file's estimates) and optionally a family, the version's default (`typical`) when omitted. Without it, an expression that calls `tokens()` doesn't load.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["estimator"],
+      "properties": {
+        "estimator": {
+          "description": "The token estimator version, such as `1`.",
+          "oneOf": [
+            {"type": "string", "pattern": "^[1-9][0-9]*$"},
+            {"type": "integer", "minimum": 1}
+          ]
+        },
+        "family": {
+          "description": "The tokenizer family, such as `claude` or `o200k`.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        }
       }
     },
     "selectors": {

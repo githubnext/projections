@@ -5,20 +5,10 @@ import {compareIds} from './model.js'
 import {columnGap, nodeSpacing} from './placement.js'
 import {cyclePorts, type CycleRouting, type Frame} from './cycle-frame.js'
 import type {ElkInput} from './elk-input.js'
+import {loopHalf, loopSpacing, loopClearance, loopInset} from '../constants.js'
 
-/** How far a card's first self-loop's ends lie either side of its middle. */
-const loopHalf = 8
 /** How far a card's first self-loop reaches out from it before it turns back: room for its arrowhead's lead-in. */
 const loopReach = arrowHeadReach + 3
-/**
- * How far apart a card's self-loops are: each further one's ends lie this much further either side of the middle and it
- * reaches this much further out, so its stubs, arrowhead and arc stay clear of the loops inside it.
- */
-const loopSpacing = 6
-/** Space a self-loop keeps from a neighbouring card. */
-const loopClearance = 10
-/** How far a self-loop's ends stay from its card's corners. */
-const loopInset = 4
 
 /** How far `count` nested self-loops reach past their card's face. */
 const loopsReach = (count: number) => loopReach + loopHalf + 2 * (count - 1) * loopSpacing

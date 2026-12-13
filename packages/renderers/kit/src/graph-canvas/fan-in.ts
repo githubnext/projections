@@ -3,11 +3,8 @@ import {portInset} from '../routes/ports.js'
 import type {ComparisonModel} from '../model.js'
 import {classifyChange} from '../emphasis.js'
 import {blockMinimum} from '../layout/blocks.js'
-
-/** The least room between two ports on a hub's in face, so each arrowhead stands apart from the next. */
-export const hubPortSpacing = 12
-/** The most a hub grows, as a multiple of its width: past that its ports close up again. */
-export const hubGrowth = 4
+import {hubPortSpacing, hubGrowth} from '../constants.js'
+export {hubPortSpacing, hubGrowth} from '../constants.js'
 
 /**
  * Each card's width with room on its in face (the top, in a vertical graph) for a port per relationship into it from

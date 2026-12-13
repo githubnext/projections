@@ -21,8 +21,11 @@ https://github.com/githubnext/projections/releases/download/v<version>/githubnex
 If you can't download release assets, add the repository as a Git submodule,
 build and pack the package there (docs/guides/develop-a-renderer.md, "Install
 @githubnext/projections-sdk") and set PROJECTIONS_RENDERER_PACKAGES to the
-directory holding the tarball; it takes precedence. A development build from a
-clone (npm run tools -- install there) instead uses the tarball packed there,
+directory holding the tarball; it takes precedence. There a development build
+takes githubnext-projections-sdk-<its own version>.tgz when the directory has it
+(the rolling main build ships it so, a name per build, which an earlier build's
+lockfile can't mistake), else the package version's. A development build from a
+clone (npm run tools -- install there) uses the tarball packed there,
 dist/dogfood/githubnext-projections-sdk.tgz. Either way the file: specifier is
 relative to the renderer package: a tarball outside the repository is copied
 into the package's vendor/ first, so the renderer installs from any clone, such
@@ -30,4 +33,7 @@ as in CI. Commit the copy. projections doctor warns about a file: path that is
 absolute or leads out of the repository. A development build copied out of its
 clone has neither, and no release has its version's package: init stops before
 writing anything and asks for npm pack --workspace packages/sdk in that clone
-and PROJECTIONS_RENDERER_PACKAGES.
+and PROJECTIONS_RENDERER_PACKAGES. When a renderer's SDK isn't this CLI's, check
+and doctor name the matching tarball to copy into its vendor/ and install: the
+one in PROJECTIONS_RENDERER_PACKAGES, else one shipped in a packages directory
+beside the projections executable, else the release's, else the clone's pack.

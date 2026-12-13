@@ -114,6 +114,10 @@ Build the bundle before the tests. The checks:
   chip or tag), all the way round, and the band behind its status words share
   one change hue: never a tinted band on a neutral edge, or a stripe beside the
   edge for one.
+- `card-insets` and `extraction-status`: In one extraction and the diff, at full
+  and phone width, kit cards are inset alike top and bottom within 2 px (above
+  any status band), and one extraction shows no `data-change-footer`.
+- `header-counts`, `scope-hidden`: counts match the rows drawn.
 - `quiet-endpoints`: In animated mode, at both endpoints, with the default
   highlighting, no entity shows status text.
 - `content-top`: The renderer draws no header of its own (the host owns title,
@@ -123,17 +127,18 @@ Build the bundle before the tests. The checks:
   `stage-inset`, else 12 px, or its `stage-inset-top` where that is more), at
   full and phone width.
 - `stage-insets`: The cards, panels and tables a renderer stands on its stage
-  (outermost elements with a border on all four sides or a filled surface that
-  isn't the stage) sit evenly in the frame: the space between their union and
-  the frame's top, left and right, and the end of the content, is the same
-  within 1 px, at full and phone width; where the host overlays the frame's top
+  (outermost elements bordered on all four sides, or filled other than the
+  stage) sit evenly in the frame: the space between their union and the frame's
+  top, left and right, and the end of the content, is the same within 1 px at
+  full and phone width; where the host overlays the frame's top
   (`stage-inset-top`), the top is the larger of that and the other sides' inset.
   Pad the content root by the stage padding on all four sides (the kit's
   `ContentView` or class `pk-stage`, else
-  `var(--projections-stage-inset, 12px)`) and give the outer cards no margins.
-  Skipped for a renderer that centres a fitted drawing (a zoomable canvas,
-  `data-zoom`, or a kit renderer that fills its frame) and for one that stands
-  no cards on its stage.
+  `var(--projections-stage-inset, 12px)`) and give the outer cards no margins. A
+  card in a grid reaches its grid's last column track, empty or not. Skipped for
+  a fitted drawing (a zoomable canvas, `data-zoom`, or a kit renderer that fills
+  its frame) and where no cards stand on the stage.
+- `stage-frame`: Nothing frames or scrolls inside the stage.
 - `opens-fitted`: A renderer whose canvas zooms (a scroll container marked
   `data-zoom`) opens fitted in a frame of fixed size (full width by 650 px, and
   390 by 700 px, as a tab or a phone shows it): in the diff and its first
@@ -177,10 +182,10 @@ Build the bundle before the tests. The checks:
   stand on it in `color-surface-raised`.
 - `type-scale`: Text uses a font-size token (or 11 px, the floor; never
   smaller), the theme's text or monospace family, and a font-weight token.
-- `spacing`: Padding, margins and gaps are on the space scale (or a 1–2 px
-  hairline; auto margins and percentages are layout, not spacing); corner radii
-  are radius tokens, one less a 1–2 px border, or fully rounded; border widths
-  are border-width tokens.
+- `spacing`: Padding, margins and gaps between hard edges (borders, fills,
+  icons) are on the space scale or a 1–2 px hairline (auto and % are layout);
+  text has no hard edge, so spacing beside it may be any length. Radii and
+  border widths are tokens (a radius may be one less a border, or a pill).
 - `nested-accents`: Change and accent colors never nest: an element whose
   background or border (an SVG shape's fill or outline) is a change hue or the
   accent contains, or has drawn over it inside its shape, no other element
@@ -197,12 +202,12 @@ Build the bundle before the tests. The checks:
   inside it) whose painted contents reach a corner draws its edge over them: as
   the kit's frame (`pk-frame`, or a `Group`, which draws its border again above
   its contents), or as an outline its contents sit under. Where a fill's curve
-  meets the edge's, whichever is painted last dilutes the other's antialiased
-  pixels, so an edge painted first is thinner around the curve than along its
-  sides. Its sides hold too: in a rounded frame its rows draw (a data table's),
-  every row across it draws the edge where the others do, and no bordered box
-  inside a frame runs its border against the frame's. Checked in the primary
-  view, in light and dark.
+  meets the edge's, the one painted last dilutes the other's antialiasing. Its
+  sides hold too: in a rounded frame its rows draw (a data table's), every row
+  draws the edge where the others do, no bordered box inside it runs its border
+  against the frame's, and its text keeps off its sides as drawn (a word cut
+  short, to its cut; a line past a scroll edge flush with the frame's, exempt).
+  Checked in the primary view, in light and dark.
 - `region-insets`: A change region (marked `data-change`, filled and edged all
   round, as the kit's `pk-region`) whose text runs to several lines keeps room
   from its edge: at least 2 px above and below its lines, and 4 px before them.
@@ -227,15 +232,15 @@ Build the bundle before the tests. The checks:
   pixel) and the SDK's even icons. Measured on painted HTML boxes centred within
   a pixel in their nearest painted ancestor up to 48 px across, with up to 16 px
   either side; a collapsed table rule counts half to each cell.
-- `text-breaks`: A line breaks only between words: after a space or one of
-  `, . _ / - :`, before a `(`, `[` or `<` that opens an argument list, index or
-  generic, or before a capital that starts a word inside a camelCase name
-  (`order|Service`). A word longer than its line is cut with an ellipsis
-  instead. Read on each pair of lines of a value an SVG drawing wraps itself
-  (marked `data-projections-wrap`, the SDK's `wrapAttribute`), and on HTML
-  identifiers as the browser wraps them (the kit's `BreakableText` puts a break
-  opportunity where a line may break). Checked in the extraction or diff at full
-  and phone width, and at both ends of a progress mode.
+- `text-breaks`: A line breaks only between words (after a space or one of
+  `, . _ / - :`, before an opening `(`, `[` or `<` or a camelCase capital); a
+  longer word, or a hash, is cut with an ellipsis. Read on SVG lines marked
+  `data-projections-wrap` and HTML identifiers, in the extraction or diff at
+  full and phone width, and at both ends of a progress mode.
+- `wrap-before-cut`: Text wraps between its words before it is cut: fails HTML
+  text cut on one line and SVG text cut on fewer than 3 lines (the kit's
+  `titleLines`) though it could break. Status bands, a card's kind line and a
+  `densityCut` with its title pass. Checked where `text-breaks` is.
 - `kind-lines`: A card's kind label (`data-projections-kind`) outranks its note
   (`data-projections-kind-note`): the note gives way first, and a kind still too
   long is cut at its end, never at its start. Checked where `text-breaks` is.
@@ -340,9 +345,12 @@ guide, though a renderer may have good reason to break them.
   (`timestamp with time zone`), a command (`bundle exec rails server`) or an
   expression (`name in (api, web)`) is not prose. A document's own text, quoted
   as written (`pre`, or text that keeps its spaces, as a text diff's lines do),
-  is left out. Set code in monospace (`Code`, `Identifier`,
-  `Text variant="code"`, or a component's `font="code"`), and labels, prose,
-  counts and descriptions in the UI font.
+  is left out, as is text whose font its renderer declared (a kit component's
+  `font`, marked `data-projections-font`). Set code in monospace (`Code`,
+  `Identifier`, `Text variant="code"`, or a component's `font="code"`), and
+  labels, prose, counts and descriptions in the UI font. The rule is the SDK's
+  `codeIn` and `readsAsProse`. A definition naming a built-in renderer skips
+  `code-font` (`ownCraftChecks`); the built-in's harness runs it instead.
 
 The styling checks (`palette`, `type-scale`, `spacing`) measure the diff and,
 with a progress mode, progress 0.5, at full and phone width (`palette` in light

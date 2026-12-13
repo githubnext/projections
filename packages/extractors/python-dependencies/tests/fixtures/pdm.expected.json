@@ -334,6 +334,7 @@
       "confidence": "authoritative",
       "data": {
         "path": ".",
+        "requiresPython": ">=3.10",
         "version": "0.9.0"
       },
       "evidence": [

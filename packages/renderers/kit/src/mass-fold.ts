@@ -1,12 +1,13 @@
 // Mass changes: a dozen or more sibling items removed (or added) together, folded into one card that counts them
 // ("48 tables removed") and opens in place, so a comparison that drops a whole schema stays one readable frame.
 import type {Extraction} from '@githubnext/projections-schemas'
-import type {ComparisonModel, ModelStep} from './model.js'
-import type {Side} from './scope-parts.js'
+import type {ComparisonModel} from './model.js'
 import {containmentOf, foldGroups, siblingGroups} from './mass-fold/groups.js'
+import {foldedModel} from './mass-fold/folded.js'
 import {foldRelationships} from './mass-fold/links.js'
 import type {MassFolded, MassFoldOptions} from './mass-fold/model.js'
 
+export {foldMassSteps} from './mass-fold/steps.js'
 export {isMassFold, massFoldLabel, massFoldMinimum, massFoldPrefix} from './mass-fold/model.js'
 export type {MassFold, MassFolded, MassFoldOptions, MassStatus} from './mass-fold/model.js'
 
@@ -27,57 +28,5 @@ export function foldMassChanges<X extends Extraction>(model: ComparisonModel<X>,
   const folding = foldGroups(model, tree, siblingGroups(model, tree, options.byNeighbours), options)
   if (!folding.folds.size) return none
   const kept = foldRelationships(model, folding)
-  const entities = [...model.entities.filter(row => !folding.hidden.has(row.id)), ...folding.rows]
-  const relationships = [...kept, ...folding.links]
-  const extraction = (side: Side): X => {
-    const items = <T extends {id: string}>(list: readonly Partial<Record<Side, T>>[]) => list.flatMap(row => (row[side] ? [row[side]] : []))
-    return {...model[side], entities: items(entities), relationships: items(relationships)}
-  }
-  const entityRow = (side: Side) =>
-    new Map([
-      ...[...model.entityRow[side]].filter(([, row]) => !folding.hidden.has(row)),
-      ...folding.rows.filter(row => row[side]).map(row => [row.id, row.id] as const),
-    ])
-  const folded = {folds: folding.folds, folded: folding.hidden, stands: folding.stands}
-  return {
-    model: {
-      ...model,
-      before: extraction('before'),
-      after: extraction('after'),
-      entities,
-      relationships,
-      entityRow: {before: entityRow('before'), after: entityRow('after')},
-      steps: foldMassSteps(model.steps, folded),
-      ...(model.reverseSteps ? {reverseSteps: foldMassSteps(model.reverseSteps, folded)} : {}),
-    },
-    ...folded,
-  }
-}
-
-/**
- * Steps (a model's, or a schedule) with a fold's cards and links in place of what they stand for: each in the first
- * step that changes any of it, and in no other. A step left with nothing keeps its place, so timing doesn't move.
- */
-export function foldMassSteps<S extends ModelStep>(steps: readonly S[], folding: Pick<MassFolded, 'folds' | 'folded' | 'stands'>): S[] {
-  if (!folding.stands.size) return [...steps]
-  const placed = new Set<string>()
-  const standsFor = new Map<string, string[]>()
-  for (const [id, rows] of folding.stands) for (const row of rows) standsFor.set(row, [...(standsFor.get(row) ?? []), id])
-  const isEntity = (id: string) => folding.folds.has(id)
-  return steps.map(step => {
-    const added: string[] = []
-    for (const id of [...step.entities, ...step.relationships]) {
-      for (const fold of standsFor.get(id) ?? []) {
-        if (placed.has(fold)) continue
-        placed.add(fold)
-        added.push(fold)
-      }
-    }
-    const keep = (id: string) => !folding.folded.has(id)
-    return {
-      ...step,
-      entities: [...step.entities.filter(keep), ...added.filter(isEntity)],
-      relationships: [...step.relationships.filter(keep), ...added.filter(id => !isEntity(id))],
-    }
-  })
+  return foldedModel(model, folding, kept)
 }

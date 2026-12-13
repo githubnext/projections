@@ -366,6 +366,49 @@ fn classpath_files_are_named_without_where_the_build_or_caches_put_them() {
     );
 }
 
+/// The helper's DependencyPoints, compiled and run with the user's JDK (no Spring): a parameter is identified by the type
+/// it requests and its occurrence among the parameters requesting it, never its position, so one inserted before the
+/// others is the only new dependency and every other keeps its identity; an overloaded injection method's parameters
+/// are told apart by its parameter types; and a name reflection made up (`arg0`) is no name.
+#[test]
+fn a_parameter_inserted_before_the_others_shifts_no_dependencys_identity() {
+    use std::process::Command;
+    let java_home = std::env::var("JAVA_HOME").ok().filter(|home| !home.is_empty());
+    let jdk = |tool: &str| jdk_tool(java_home.as_deref(), tool, std::env::consts::EXE_SUFFIX);
+    let run = |command: &mut Command| {
+        let output = command
+            .output()
+            .unwrap_or_else(|error| panic!("A JDK (17 or newer) is required to check the Spring helper: {error}"));
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let output = std::env::temp_dir().join(format!("projections-spring-di-points-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&output);
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    run(Command::new(jdk("javac"))
+        .args(["--release", RELEASE, "-d"])
+        .arg(&output)
+        .arg(manifest.join("helper/projections/spring/DependencyPoints.java"))
+        .arg(manifest.join("tests/DependencyPointsCheck.java")));
+    let printed = run(Command::new(jdk("java"))
+        .arg("-cp")
+        .arg(&output)
+        .arg("projections.spring.DependencyPointsCheck"));
+    let _ = fs::remove_dir_all(&output);
+    assert_eq!(
+        printed.lines().collect::<Vec<_>>(),
+        [
+            "Repository Gateway Repository#2 java.util.List<Gateway>",
+            "Audit Repository Gateway Repository#2 java.util.List<Gateway>",
+            "configure(java.lang.String,Repository)",
+            "configure(Repository)",
+            "start",
+            "null",
+            "true false",
+        ]
+    );
+}
+
 /// The error a build that fails the way `stdout` and `stderr` say gives.
 fn failed_build(build: &'static str, stdout: &'static str, stderr: &'static str) -> String {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))

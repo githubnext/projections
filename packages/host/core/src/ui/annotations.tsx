@@ -17,9 +17,45 @@ export function annotationName(mark: Pick<AnnotationMark, 'count' | 'label'>, ro
   return `${mark.label ?? (mark.count !== undefined && mark.count !== 0 ? `${mark.count} ${mark.count === 1 ? 'annotation' : 'annotations'}` : 'Annotation')} on ${rowLabel}`
 }
 
+/** A diamond marker's turned square, by tone: the same fills and edges as a round marker's, on the square, not the button. */
+const diamondSurfaces: Record<string, string> = {
+  neutral: 'pj:border-border pj:bg-muted',
+  attention: 'pj:border-transparent pj:bg-lens',
+  done: 'pj:border-transparent pj:bg-muted',
+  subtle: 'pj:border-dashed pj:border-input pj:bg-background',
+}
+
+/** A diamond marker's count, by tone, on its turned square. */
+const diamondInks: Record<string, string> = {
+  neutral: 'pj:text-muted-foreground',
+  attention: 'pj:text-lens-foreground',
+  done: 'pj:text-muted-foreground',
+  subtle: 'pj:text-muted-foreground',
+}
+
+const markerBase =
+  'ph-annotation pj:inline-flex pj:shrink-0 pj:items-center pj:justify-center pj:align-middle pj:text-[11px] pj:font-semibold pj:leading-none pj:tabular-nums pj:transition-colors pj:focus-visible:outline-hidden pj:focus-visible:ring-1 pj:focus-visible:ring-ring'
+
 /**
- * A small badge showing that an embedder annotated a presented row (for example with comments): the count, or a
- * dot. Activating it reports the activation to the embedder; the host draws no annotation content itself.
+ * How a marker is drawn by its shape: a pill for `round` (the default), or for `diamond` (a structural rule violation)
+ * a square box, at least 28px and growing with its count, holding a square turned 45° 4px inside it, as the renderer's
+ * badges draw it.
+ */
+function markerParts(mark: AnnotationMark): {button: string; square?: string} {
+  const tone = mark.tone ?? 'neutral'
+  if (mark.shape !== 'diamond') {
+    return {button: cn(markerBase, 'pj:h-5 pj:min-w-5 pj:rounded-full pj:border pj:px-1.5', tones[tone])}
+  }
+  return {
+    button: cn(markerBase, 'pj:relative pj:isolate pj:aspect-square pj:min-w-7 pj:px-[5px] pj:hover:brightness-110', diamondInks[tone]),
+    square: cn('pj:absolute pj:inset-1 pj:-z-1 pj:rotate-45 pj:rounded-[3px] pj:border', diamondSurfaces[tone]),
+  }
+}
+
+/**
+ * A small badge showing that an embedder annotated a presented row (for example with comments), or that it breaks a
+ * structural rule (a diamond): the count, or a dot. Activating it reports the activation to the embedder; the host
+ * draws no annotation content itself.
  */
 export function AnnotationMarker({
   mark,
@@ -32,16 +68,14 @@ export function AnnotationMarker({
   onActivate: (rowId: string) => void
   className?: string
 }) {
+  const parts = markerParts(mark)
   return (
     <button
       type="button"
-      className={cn(
-        'ph-annotation pj:inline-flex pj:h-5 pj:min-w-5 pj:shrink-0 pj:items-center pj:justify-center pj:rounded-full pj:border pj:px-1.5 pj:align-middle pj:text-[11px] pj:font-semibold pj:leading-none pj:tabular-nums pj:transition-colors pj:focus-visible:outline-hidden pj:focus-visible:ring-1 pj:focus-visible:ring-ring',
-        tones[mark.tone ?? 'neutral'],
-        className,
-      )}
+      className={cn(parts.button, className)}
       data-annotation-id={mark.id}
       data-tone={mark.tone ?? 'neutral'}
+      data-shape={mark.shape ?? 'round'}
       aria-label={annotationName(mark, rowLabel)}
       title={annotationName(mark, rowLabel)}
       onClick={event => {
@@ -49,6 +83,7 @@ export function AnnotationMarker({
         onActivate(mark.id)
       }}
     >
+      {parts.square && <span aria-hidden="true" className={parts.square} />}
       {mark.count !== undefined && mark.count !== 0 ? (
         mark.count
       ) : (

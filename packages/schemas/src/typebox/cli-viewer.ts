@@ -45,6 +45,9 @@ export const CliViewSchema = define(
             title: Type.String(),
             choice: Passed('How the revisions were chosen.'),
             compared: Type.String(),
+            description: Passed(
+              'What is shown, described once for every surface: the choice, both sides, the definition applied (GET /api/view).',
+            ),
             before: Nullable(Side),
             after: Side,
             scenario: Passed('The scenario shown, for fixtures.'),
@@ -105,6 +108,12 @@ export const CliScreenshotSchema = define(
             width: Count,
             height: Count,
             notices: Type.Array(Type.String()),
+            complete: Type.Optional(
+              Type.Boolean({
+                description:
+                  'False when the renderer did not finish painting in time: the image shows only what it had drawn, and the command fails.',
+              }),
+            ),
             bytes: Count,
             defaults: Type.Optional(Type.String({description: 'Which of the projection and revisions came from what the viewer shows.'})),
           },

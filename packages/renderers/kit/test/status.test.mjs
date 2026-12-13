@@ -100,3 +100,25 @@ test("each held pane marks only its side's changes: Before removals and changes,
   // Outside a pane (the diff, a transition) every change is its own.
   assert.equal(paneChange('removed', undefined), 'removed')
 })
+
+test('a single extraction reserves no room for change status: no card footer band, no group status cell', async () => {
+  const {Comparing, EntityCard, Group} = await import('../dist/react.js')
+  const row = {id: 'a', status: 'unchanged'}
+  const card = comparing =>
+    renderToStaticMarkup(
+      createElement(
+        Comparing,
+        {value: comparing},
+        createElement('ul', null, createElement(EntityCard, {id: 'a', label: 'A', onSelect: () => undefined, change: row})),
+      ),
+    )
+  const group = comparing =>
+    renderToStaticMarkup(createElement(Comparing, {value: comparing}, createElement(Group, {title: 'G', change: row}, 'body')))
+  // In a comparison the band and cell are reserved even while unchanged, so status appearing never moves anything.
+  assert.match(card(true), /pk-entity-card-foot/u)
+  assert.match(group(true), /pk-group-status/u)
+  // An extraction has no status to show: its cards end at their content.
+  assert.doesNotMatch(card(false), /pk-entity-card-foot|data-change-footer/u)
+  assert.doesNotMatch(card(false), /pk-frame/u)
+  assert.doesNotMatch(group(false), /pk-group-status/u)
+})

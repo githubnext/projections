@@ -25,6 +25,7 @@ const events = [
   {type: 'scope', context: ['web']},
   {type: 'scope', context: []},
   {type: 'drawn', items: 40, changes: 6},
+  {type: 'details', id: 'a', sections: [{items: [{type: 'line', text: 'One'}]}]},
   {type: 'error', message: 'oops'},
   {type: 'rejected'},
   {type: 'reinit'},
@@ -112,6 +113,17 @@ test('a renderer that acknowledges a paint without saying what it draws breaks t
     paneStateOf(send(next, {type: 'drawn', items: 2, changes: 0}, {type: 'rendered', progress: 1, init: {...first}})).undrawn,
     undefined,
   )
+})
+
+test("the pane keeps its renderer's last details, of whichever item, until a new document", () => {
+  const send = (state, ...sent) => sent.reduce((current, event) => paneLifecycle.transition(current, event).state, state)
+  const ready = send(loadingLifecycle, {type: 'ready', capabilities}, {type: 'revealed'})
+  const sections = [{title: 'Covers', items: [{type: 'line', text: 'One', change: 'added'}]}]
+  const described = send(ready, {type: 'details', id: 'a', sections})
+  assert.deepEqual(paneStateOf(described).details, {id: 'a', sections})
+  // Another item's replace them, none included.
+  assert.deepEqual(paneStateOf(send(described, {type: 'details', id: 'b', sections: []})).details, {id: 'b', sections: []})
+  assert.equal(paneStateOf(send(described, {type: 'reinit'})).details, undefined)
 })
 
 test('a report repeating what the pane knows, in a new copy, keeps its state', () => {

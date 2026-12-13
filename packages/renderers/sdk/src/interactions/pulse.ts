@@ -1,7 +1,7 @@
 // The brief pulse on an item selected in another pane or view.
 import {pulseAttribute} from './attributes.js'
+import {pulseMs} from '../constants.js'
 
-const pulseMs = 900
 const pulseStyle = `@keyframes projections-pulse {
   0% { filter: drop-shadow(0 0 0 var(--projections-color-focus, #0969da)); }
   35% { filter: drop-shadow(0 0 6px var(--projections-color-focus, #0969da)); }

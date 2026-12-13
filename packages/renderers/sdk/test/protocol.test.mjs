@@ -8,6 +8,7 @@ import {
   isComparisonReview,
   parseComparisonModes,
   parseHostMessage,
+  parseDeclaredNouns,
   parseRendererManifest,
   supportedComparisonModes,
   parseRendererMessage,
@@ -230,6 +231,26 @@ test('parseHostMessage validates structure and envelope', () => {
     parseHostMessage(envelope({...init, projection: {...init.projection, kinds: 'red'}}), channel).projection,
     init.projection,
   )
+  // The definition's noun (`presentation.noun`) passes when both its words do, and is dropped otherwise.
+  const noun = {singular: 'workflow', plural: 'workflows'}
+  assert.deepEqual(parseHostMessage(envelope({...init, projection: {...init.projection, noun}}), channel).projection, {
+    ...init.projection,
+    noun,
+  })
+  // Its limit is in characters, as the definition schema's: 64 astral characters are 128 UTF-16 units.
+  const astral = {singular: '𝒲'.repeat(64), plural: '𝒲'.repeat(64)}
+  assert.deepEqual(parseHostMessage(envelope({...init, projection: {...init.projection, noun: astral}}), channel).projection.noun, astral)
+  for (const malformed of [
+    {singular: 'workflow'},
+    {singular: ' ', plural: 'workflows'},
+    'workflow',
+    {singular: 'w'.repeat(65), plural: 'w'},
+  ]) {
+    assert.deepEqual(
+      parseHostMessage(envelope({...init, projection: {...init.projection, noun: malformed}}), channel).projection,
+      init.projection,
+    )
+  }
 
   // A focus for the opening view: changes or everything, one item, fitted whatever its text size.
   const focused = {...init, focus: {on: 'changes', id: 'service:api', fit: true}}
@@ -320,6 +341,26 @@ test('renderer fragments round-trip and reject short or missing channels', () =>
   assert.equal(readRendererFragment(''), undefined)
 })
 
+test('a manifest declares nouns by kind or by collection and kind, each a noun or false', () => {
+  const nouns = {
+    service: {singular: 'service', plural: 'services'},
+    'entities:index': {singular: 'index', plural: 'indexes', summary: false},
+    'relationships:contains': false,
+  }
+  const manifest = {format: 'projections.renderer', version: 0, name: 'basic', title: 'Basic', handles: [], nouns}
+  assert.deepEqual(parseRendererManifest(manifest).nouns, nouns)
+  assert.deepEqual(parseDeclaredNouns(nouns), nouns)
+  assert.equal(parseDeclaredNouns([]), undefined)
+  // Words are at most 64 characters counted as code points, as the manifest schema counts them.
+  assert.ok(parseDeclaredNouns({star: {singular: '🧭'.repeat(64), plural: '🧭'.repeat(64)}}))
+  assert.equal(parseDeclaredNouns({star: {singular: '🧭'.repeat(65), plural: 'stars'}}), undefined)
+  // A kind named `__proto__` is an entry like any other, never the result's prototype.
+  const proto = parseRendererManifest(
+    JSON.parse('{"format": "projections.renderer", "version": 0, "name": "p", "title": "P", "handles": [], "nouns": {"__proto__": false}}'),
+  ).nouns
+  assert.deepEqual(Object.entries(proto), [['__proto__', false]])
+})
+
 test('parseRendererManifest validates bundle manifests', () => {
   const manifest = {format: 'projections.renderer', version: 0, name: 'basic', title: 'Basic', handles: ['graph', 'dag']}
   assert.deepEqual(parseRendererManifest(manifest), manifest)
@@ -341,6 +382,13 @@ test('parseRendererManifest validates bundle manifests', () => {
     {...manifest, handles: 'graph'},
     {...manifest, handles: ['Graph']},
     {...manifest, handles: Array.from({length: 101}, (_, i) => `h${i}`)},
+    {...manifest, nouns: {service: {singular: 'service'}}},
+    {...manifest, nouns: {service: {singular: 'service', plural: ' '}}},
+    {...manifest, nouns: {service: {singular: 'service', plural: 'services', summary: true}}},
+    {...manifest, nouns: {service: {singular: 'service', plural: 'services', article: 'a'}}},
+    {...manifest, nouns: {service: true}},
+    {...manifest, nouns: {'': false}},
+    {...manifest, nouns: Object.fromEntries(Array.from({length: 257}, (_, i) => [`k${i}`, false]))},
   ]) {
     assert.throws(() => parseRendererManifest(invalid), Error, JSON.stringify(invalid)?.slice(0, 80))
   }
@@ -817,6 +865,66 @@ test('a drawn report says how much a picture draws, never more changes than item
   assert.deepEqual(floored, {type: 'drawn', items: 0, changes: 0})
 })
 
+test("a renderer's details of a selection are validated strictly, skip unknown item types, and the client fits them", () => {
+  const sections = [
+    {title: 'Covers', items: [{type: 'line', text: 'Asks before `git push`', change: 'modified', before: 'Asks first'}]},
+    {
+      items: [
+        {type: 'passage', text: 'Judges the reply', before: 'Judged the reply'},
+        {type: 'field', label: 'Model', value: 'gpt-5', font: 'code', change: 'modified', before: 'gpt-4'},
+        {type: 'chart', points: [1, 2]},
+      ],
+    },
+  ]
+  assert.deepEqual(parseRendererMessage(envelope({type: 'details', id: 'rule:a', sections}), channel), {
+    type: 'details',
+    id: 'rule:a',
+    sections: [sections[0], {items: sections[1].items.slice(0, 2)}],
+  })
+  assert.deepEqual(parseRendererMessage(envelope({type: 'details', id: 'rule:a', sections: []}), channel), {
+    type: 'details',
+    id: 'rule:a',
+    sections: [],
+  })
+  const item = extra => ({type: 'details', id: 'rule:a', sections: [{items: [{type: 'line', text: 'x', ...extra}]}]})
+  for (const message of [
+    {type: 'details', id: '', sections: []},
+    {type: 'details', sections: []},
+    {type: 'details', id: 'a', sections: [], extra: 1},
+    {type: 'details', id: 'a', sections: [{title: '  ', items: []}]},
+    {type: 'details', id: 'a', sections: Array.from({length: 17}, () => ({items: []}))},
+    {type: 'details', id: 'a', sections: [{items: [{type: 'field', label: '', value: 'x'}]}]},
+    {type: 'details', id: 'a', sections: [{items: [{type: 'field', label: 'L', value: 'x', font: 'serif'}]}]},
+    {type: 'details', id: 'a', sections: [{items: [{type: 7}]}]},
+    item({change: 'moved'}),
+    // A line's old wording comes only with a rewording.
+    item({before: 'y'}),
+    item({change: 'added', before: 'y'}),
+    item({note: 'n'}),
+    item({text: 'x'.repeat(4097)}),
+  ]) {
+    assert.equal(parseRendererMessage(envelope(message), channel), undefined, JSON.stringify(message).slice(0, 120))
+  }
+
+  const fake = fakeWindow()
+  const client = connectRenderer({}, {capabilities: {changeHighlighting: 'none'}, window: fake.view})
+  const long = 'word '.repeat(2000)
+  client.details({
+    id: 'rule:a',
+    sections: Array.from({length: 20}, (_, index) => ({
+      title: `Section ${index} ${'x'.repeat(100)}`,
+      items: Array.from({length: 250}, () => ({type: 'passage', text: long})),
+    })),
+  })
+  const [, fitted] = fake.posted.map(({data}) => data)
+  assert.ok(JSON.stringify(fitted).length <= 64 * 1024, 'it fits one message')
+  const parsed = parseRendererMessage(fitted, channel)
+  assert.equal(parsed?.type, 'details')
+  assert.ok(parsed.sections.length >= 1 && parsed.sections.length <= 16)
+  assert.ok(parsed.sections[0].title.endsWith('…') && parsed.sections[0].title.length === 80)
+  assert.ok(parsed.sections[0].items[0].text.endsWith('…') && parsed.sections[0].items[0].text.length === 4096)
+})
+
 test('connectRenderer targets any origin only when the host origin is opaque', () => {
   const fake = fakeWindow(rendererFragment(channel, 'null'))
   const received = []
@@ -877,6 +985,8 @@ test('annotation reports and annotations marks validate strictly', () => {
       {id: 'c', tone: 'done'},
       {id: 'd', tone: 'neutral'},
       {id: 'e', tone: 'subtle'},
+      {id: 'f', tone: 'attention', shape: 'diamond'},
+      {id: 'g', shape: 'round'},
     ],
     [{id: 'a', label: 'x'.repeat(rendererLimits.annotationLabel)}],
     Array.from({length: rendererLimits.annotations}, (_, index) => ({id: `i${index}`})),
@@ -904,6 +1014,7 @@ test('annotation reports and annotations marks validate strictly', () => {
     [{id: 'a', label: 2}],
     [{id: 'a', tone: 'danger'}],
     [{id: 'a', tone: null}],
+    [{id: 'a', shape: 'star'}],
     [{id: 'a', author: 'mona'}],
     [{id: 'a', body: 'Looks wrong'}],
     Array.from({length: rendererLimits.annotations + 1}, (_, index) => ({id: `i${index}`})),
@@ -1425,6 +1536,57 @@ test('badges at one corner of one item sit side by side, kept inside a clipped i
   // Cut off at the right: both pull back inside, still apart.
   const [first, second] = badgePositions([spot(743, 5), spot(743, 5)])
   assert.deepEqual([first.left, second.left], [704, 728])
+})
+
+test("an annotation badge's point is measured however small it gets as a renderer zooms out, unless clipped away", async () => {
+  const {visibleMark, visibleRect} = await import('../dist/interactions/geometry.js')
+  const view = {innerWidth: 800, innerHeight: 600, getComputedStyle: () => ({overflowX: 'visible', overflowY: 'visible'})}
+  const mark = (left, top, size, laidOut = true) => ({
+    ownerDocument: {documentElement: {}},
+    parentElement: null,
+    getClientRects: () => (laidOut ? [{}] : []),
+    getBoundingClientRect: () => ({left, top, right: left + size, bottom: top + size, width: size, height: size}),
+  })
+  // A 2px point at a quarter scale is half a pixel: too small for an item, still where the badge goes.
+  assert.equal(visibleRect(view, mark(100, 200, 0.5)), null)
+  assert.deepEqual(visibleMark(view, mark(100, 200, 0.5)), {x: 100, y: 200, width: 0.5, height: 0.5})
+  assert.equal(visibleMark(view, mark(900, 200, 0.5)), null)
+  assert.equal(visibleMark(view, mark(100, 200, 0.5, false)), null)
+})
+
+test("a rewired relationship's badge goes on the route whose point shows, its host anchor on the first route", async () => {
+  const {annotatedRects} = await import('../dist/interactions/entities.js')
+  const view = {innerWidth: 800, innerHeight: 600, getComputedStyle: () => ({overflowX: 'visible', overflowY: 'visible'})}
+  const box = (left, top, size) => ({left, top, right: left + size, bottom: top + size, width: size, height: size})
+  const node = (rect, extra = {}) => ({
+    ownerDocument: {documentElement: {}},
+    parentElement: null,
+    getClientRects: () => [{}],
+    getBoundingClientRect: () => rect,
+    ...extra,
+  })
+  const route = (shaft, point) => {
+    const marks = []
+    const element = node(shaft, {
+      getAttribute: name => (name === 'data-entity-id' ? 'a->b' : null),
+      querySelectorAll: () => marks,
+    })
+    marks.push(node(point, {closest: () => element}))
+    return element
+  }
+  // The first route's shaft shows, its point is scrolled out of view; the second shows both.
+  const routes = [route(box(100, 100, 300), box(900, 100, 2)), route(box(100, 300, 200), box(250, 350, 2))]
+  const entities = {root: {querySelectorAll: () => routes}, attribute: 'data-entity-id', excluded: () => false}
+  const {anchors, badges} = annotatedRects(
+    entities,
+    view,
+    () => true,
+    () => true,
+    new Map(),
+  )
+  assert.deepEqual(anchors.get('a->b'), {x: 100, y: 100, width: 300, height: 300})
+  // The badge takes its corner and clipping from the route its point is in.
+  assert.deepEqual(badges.get('a->b'), {rect: {x: 250, y: 350, width: 2, height: 2}, element: routes[1]})
 })
 
 test('a read-only view marks the document root, from init and environment alike, and only from them', async () => {

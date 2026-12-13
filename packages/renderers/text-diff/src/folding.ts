@@ -1,10 +1,10 @@
+import {contextLines} from './constants.js'
+export {contextLines} from './constants.js'
+
 /** Digits needed for the largest line number of a text, for a stable gutter width. */
 export function digits(count: number): number {
   return Math.max(1, String(Math.max(1, count)).length)
 }
-
-/** Unchanged lines kept around each change; longer unchanged runs fold into a gap. */
-export const contextLines = 3
 
 /** A run of rows to show, a folded run of unchanged rows, or the fold of an opened run, which comes before its rows. */
 export interface Segment {

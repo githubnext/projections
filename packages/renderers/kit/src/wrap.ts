@@ -1,3 +1,8 @@
+import {layoutEpsilon} from './constants.js'
+import {cutToken, outsideHashes} from './hash.js'
+
+export {isOpaqueHash} from './hash.js'
+
 /**
  * Balanced wrapping for rows of items (pills, chips, tags): as few lines as
  * greedy wrapping needs at the available width, then lines as close to the
@@ -25,7 +30,7 @@ export function greedyWrap(widths: readonly number[], gap: number, limit: number
   let used = 0
   widths.forEach((width, index) => {
     const next = line.length ? used + gap + width : width
-    if (line.length && next > limit + 1e-6) {
+    if (line.length && next > limit + layoutEpsilon) {
       lines.push(line)
       line = [index]
       used = width
@@ -44,7 +49,7 @@ const describe = (lines: number[][], widths: readonly number[], gap: number): Ba
 })
 
 const topHeavy = (lineWidths: readonly number[]) =>
-  lineWidths.every((width, index) => index === 0 || lineWidths[index - 1]! >= width - 1e-6)
+  lineWidths.every((width, index) => index === 0 || lineWidths[index - 1]! >= width - layoutEpsilon)
 
 /**
  * Wraps `widths` (each item's width, in order) into as few lines as greedy
@@ -66,7 +71,7 @@ export function balancedWrap(widths: readonly number[], gap: number, available: 
   for (let start = 0; start < widths.length; start++) {
     for (let end = start + 1; end <= widths.length; end++) {
       const width = lineWidth(widths, start, end, gap)
-      if (width >= widest - 1e-6 && width <= Math.max(available, widest) + 1e-6) candidates.add(width)
+      if (width >= widest - layoutEpsilon && width <= Math.max(available, widest) + layoutEpsilon) candidates.add(width)
     }
   }
   // Greedy line count only falls as the limit grows: binary search for the smallest candidate that keeps `count` lines.
@@ -96,20 +101,20 @@ function breakSets(widths: readonly number[], gap: number, count: number, limit:
     if (!b) return true
     const [aMax, aSpread] = score(a),
       [bMax, bSpread] = score(b)
-    return aMax < bMax - 1e-6 || (Math.abs(aMax - bMax) <= 1e-6 && aSpread < bSpread - 1e-6)
+    return aMax < bMax - layoutEpsilon || (Math.abs(aMax - bMax) <= layoutEpsilon && aSpread < bSpread - layoutEpsilon)
   }
   const visit = (start: number, lines: number[][]) => {
     if (lines.length === count - 1) {
       if (start >= widths.length) return
       const last = Array.from({length: widths.length - start}, (_, index) => start + index)
       const wrap = describe([...lines, last], widths, gap)
-      if (wrap.widths.some(width => width > limit + 1e-6 && wrap.lines[wrap.widths.indexOf(width)]!.length > 1)) return
+      if (wrap.widths.some(width => width > limit + layoutEpsilon && wrap.lines[wrap.widths.indexOf(width)]!.length > 1)) return
       if (topHeavy(wrap.widths) && better(wrap, heavy)) heavy = wrap
       if (better(wrap, any)) any = wrap
       return
     }
     for (let end = start + 1; end <= widths.length - (count - 1 - lines.length); end++) {
-      if (lineWidth(widths, start, end, gap) > limit + 1e-6 && end - start > 1) break
+      if (lineWidth(widths, start, end, gap) > limit + layoutEpsilon && end - start > 1) break
       visit(end, [...lines, Array.from({length: end - start}, (_, index) => start + index)])
     }
   }
@@ -121,9 +126,13 @@ function breakSets(widths: readonly number[], gap: number, count: number, limit:
 
 /** Characters a line may break after: separators inside identifiers and values, and spaces. */
 const separators = /[_./\-,:\s]/u
-const lowerOrDigit = /[\p{Ll}\p{N}]/u
+const digit = /\p{N}/u
 const lowerLetter = /\p{Ll}/u
 const upper = /\p{Lu}/u
+/** A decimal point or a version's dot between two digits (`3.11`), as three characters. */
+const numberPoint = /^\p{N}\.\p{N}$/u
+/** Two capitals, as an acronym ends. */
+const acronymEnd = /^\p{Lu}{2}$/u
 /** A bracket opening an argument list, index or generic, and what it opens after: a name or a closing bracket. */
 const opening = /[([<]/u
 const opened = /[\p{L}\p{N}$)\]>]/u
@@ -131,12 +140,34 @@ const closing = /[)\]]/u
 const whitespace = /\s/u
 
 /**
- * Where `text` may break across lines, as indices a new line may start at, in order: after a space or one of
- * `, . _ / - :` (after a run of them, so `::` and `__` stay whole, and never right before a closing `)` or `]`), before
- * a capital that starts a word inside a camelCase or PascalCase identifier (`order|Service`, `HTTP|Server`, but
- * `IClock` whole), and before a `(`, `[` or `<` that opens an argument list, index or generic after a name
- * (`categorize|(transactions)`, `List|<Order>`, `items|[0]`). Nowhere else: a line never breaks inside a word, and a
- * bracket stays with what it holds. The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
+ * Whether the capital at `index` of `text` starts a word inside a camelCase or PascalCase name: after a lowercase
+ * letter (`order|Service`); after a digit only where a lowercase letter follows it (`Base64|Encoder`, `v2|Beta`), since
+ * a capital between digits is part of one code (`4C8P`, `UTF8`, `X509`); or as the last capital of an acronym of two or
+ * more before a word (`HTTP|Server`, but `IClock` whole).
+ */
+function startsCamelWord(text: string, index: number): boolean {
+  const previous = text.charAt(index - 1)
+  const acronym = acronymEnd.test(text.slice(Math.max(0, index - 2), index))
+  const wordFollows = lowerLetter.test(text.charAt(index + 1))
+  return upper.test(text.charAt(index)) && (lowerLetter.test(previous) || ((digit.test(previous) || acronym) && wordFollows))
+}
+
+/**
+ * Whether `index` of `text` falls just after the `.` inside a number or version (`3.|11`, `1.2.|3`): the dot is part of
+ * one value there, not a separator between words, so a line never breaks after it.
+ */
+function insideNumber(text: string, index: number): boolean {
+  return numberPoint.test(text.slice(Math.max(0, index - 2), index + 1))
+}
+
+/**
+ * Where `text` may break across lines, as indices a new line may start at, in order: after a space or line break,
+ * whatever follows it; after one of `, . _ / - :` (after a run of them, so `::` and `__` stay whole, never right
+ * before a closing `)` or `]`, and never after the `.` inside a number or version such as `3.11`, `insideNumber`); before a capital that starts a word inside a camelCase or PascalCase identifier
+ * (`order|Service`, `HTTP|Server`, `Base64|Encoder`, but `IClock` and a code such as `4C8P` whole), and before a
+ * `(`, `[` or `<` that opens an argument list, index or generic after a name (`categorize|(transactions)`,
+ * `List|<Order>`, `items|[0]`). Nowhere else: a line never breaks inside a word or an opaque hash (`hashRuns`, so
+ * `aAbB…` is one hash, not a camelCase name), and a bracket stays with what it holds. The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
  */
 export function textBreaks(text: string): number[] {
   const breaks: number[] = []
@@ -145,15 +176,19 @@ export function textBreaks(text: string): number[] {
       current = text.charAt(index)
     // After a separator, but not one right before a closing bracket (`f(a_)` stays whole); after a space or line break,
     // which ends a line anyway, a closing bracket may still start the next.
-    const afterSeparator = separators.test(previous) && !separators.test(current) && !(closing.test(current) && !whitespace.test(previous))
+    const afterSeparator =
+      separators.test(previous) &&
+      !separators.test(current) &&
+      !(closing.test(current) && !whitespace.test(previous)) &&
+      !insideNumber(text, index)
+    // After a space or line break, whatever follows (`a --flag`): a line may start with a separator there.
+    const afterSpace = whitespace.test(previous) && !whitespace.test(current)
     const opens = opening.test(current) && opened.test(previous)
-    // A capital after a lowercase letter or digit, or the last capital of an acronym of two or more before a word
-    // (`HTTP|Server`, but `IClock` whole).
-    const acronym = upper.test(previous) && upper.test(text.charAt(index - 2)) && lowerLetter.test(text.charAt(index + 1))
-    const camel = upper.test(current) && (lowerOrDigit.test(previous) || acronym)
-    if (afterSeparator || camel || opens) breaks.push(index)
+    const camel = startsCamelWord(text, index)
+    if (afterSeparator || afterSpace || camel || opens) breaks.push(index)
   }
-  return breaks
+  // An opaque hash breaks nowhere inside (the hash rule).
+  return breaks.filter(outsideHashes(text))
 }
 
 /** `text` split at its break opportunities (`textBreaks`): joined, the segments are `text`. Empty text is no segments. */
@@ -184,16 +219,14 @@ export function wrapText(text: string, limit: number): string[] {
   let start = 0
   // The next break to look at: each line resumes where the last stopped, so every break is visited about once.
   let next = 0
-  while (text.slice(start).trimEnd().length > room) {
-    // The last break whose line, less the spaces it ends in, fits.
-    let cut = -1
-    for (let at = breaks[next]; at !== undefined; at = breaks[next]) {
-      if (at > start && text.slice(start, at).trimEnd().length > room) break
-      if (at > start) cut = at
-      next++
-    }
+  // Where the text ends less the spaces it ends in: what is left of it from `start`, without slicing it each line.
+  const end = text.trimEnd().length
+  while (end - start > room) {
+    const line = lineEnd(text, breaks, start, room, next)
+    const cut = line.cut
+    next = line.next
     if (cut < 0) {
-      lines.push(`${text.slice(start, start + Math.max(1, room - 1))}…`)
+      lines.push(cutToken(text, breaks, start, room))
       return lines
     }
     lines.push(text.slice(start, cut))
@@ -201,6 +234,38 @@ export function wrapText(text: string, limit: number): string[] {
   }
   lines.push(text.slice(start))
   return lines
+}
+
+/**
+ * Where a line from `start` ends: the last break whose line, less the spaces it ends in, fits `room`, and the last
+ * between tokens where one does (the token rule, `betweenTokens`); -1 where none fits. `next` is the first break not yet
+ * looked at, returned past the one chosen, so each line resumes where the last stopped.
+ */
+function lineEnd(text: string, breaks: readonly number[], start: number, room: number, from: number): {cut: number; next: number} {
+  let cut = -1,
+    token = -1,
+    afterToken = from,
+    next = from
+  for (let at = breaks[next]; at !== undefined; at = breaks[next]) {
+    if (at > start && text.slice(start, at).trimEnd().length > room) break
+    if (at > start) cut = at
+    if (at > start && betweenTokens(text, at)) {
+      token = at
+      afterToken = next + 1
+    }
+    next++
+  }
+  return token > 0 ? {cut: token, next: afterToken} : {cut, next}
+}
+
+/**
+ * The token rule: whether a break at `index` falls between tokens (after a space or line break), not inside one (after
+ * a separator, before a camelCase capital or an opening bracket). A line breaks between tokens where one fits, so
+ * `function: WithInfoValidatorFunction` moves its type to the next line whole; it breaks inside a token only where the
+ * token alone is longer than the rest of the line can hold, as `BreakableText` breaks HTML text (`pk-token`).
+ */
+export function betweenTokens(text: string, index: number): boolean {
+  return whitespace.test(text.charAt(index - 1))
 }
 
 /** Whether `wrapText` cut `text` short to make `lines`: joining them no longer gives the text back. */

@@ -1,11 +1,5 @@
-/** How long animated playback holds at each comparison step end, at 1× speed. */
-export const stepHoldMs = 1200
-/** How long looping playback holds at each endpoint before it reverses, at 1× speed. */
-export const endpointHoldMs = 600
-/** Holds never get shorter than this, whatever the speed, so they stay perceptible. */
-export const minimumHoldMs = 250
-
-const epsilon = 1e-6
+import {minimumHoldMs, playbackStopEpsilon} from './constants.js'
+export {stepHoldMs, endpointHoldMs, minimumHoldMs} from './constants.js'
 
 /** A hold scaled by the playback speed, but never shorter than `minimumHoldMs`. */
 export function holdDuration(holdMs: number, speed: number): number {
@@ -44,12 +38,12 @@ export interface PlaybackStep extends PlaybackState {
 }
 
 const interior = (stops: readonly number[]) =>
-  [...new Set(stops.filter(stop => stop > epsilon && stop < 1 - epsilon))].toSorted((a, b) => a - b)
+  [...new Set(stops.filter(stop => stop > playbackStopEpsilon && stop < 1 - playbackStopEpsilon))].toSorted((a, b) => a - b)
 
 /** The next stop strictly beyond `progress` in `direction`: a step end, else the endpoint. */
 function nextStop(progress: number, direction: 1 | -1, stops: readonly number[]): number {
-  if (direction === 1) return stops.find(stop => stop > progress + epsilon) ?? 1
-  for (let index = stops.length - 1; index >= 0; index--) if (stops[index]! < progress - epsilon) return stops[index]!
+  if (direction === 1) return stops.find(stop => stop > progress + playbackStopEpsilon) ?? 1
+  for (let index = stops.length - 1; index >= 0; index--) if (stops[index]! < progress - playbackStopEpsilon) return stops[index]!
   return 0
 }
 
@@ -58,8 +52,8 @@ function nextStop(progress: number, direction: 1 | -1, stops: readonly number[])
  * endpoint when looping.
  */
 export function atStop(progress: number, plan: Pick<PlaybackPlan, 'stops' | 'loop'>): boolean {
-  if (plan.loop && (progress <= epsilon || progress >= 1 - epsilon)) return true
-  return interior(plan.stops).some(stop => Math.abs(stop - progress) <= epsilon)
+  if (plan.loop && (progress <= playbackStopEpsilon || progress >= 1 - playbackStopEpsilon)) return true
+  return interior(plan.stops).some(stop => Math.abs(stop - progress) <= playbackStopEpsilon)
 }
 
 /**
@@ -67,7 +61,7 @@ export function atStop(progress: number, plan: Pick<PlaybackPlan, 'stops' | 'loo
  * step buttons do: playback waits half that stop's hold before moving on.
  */
 export function startPlayback(progress: number, direction: 1 | -1, plan: PlaybackPlan): PlaybackState {
-  const endpoint = progress <= epsilon || progress >= 1 - epsilon
+  const endpoint = progress <= playbackStopEpsilon || progress >= 1 - playbackStopEpsilon
   const hold = !atStop(progress, plan) ? 0 : endpoint ? plan.endpointHoldMs : plan.stepHoldMs
   return {progress, direction, holdMs: hold / 2}
 }
@@ -175,7 +169,7 @@ export function timelinePosition(progress: number, timeline: PlaybackTimeline): 
   let elapsed = Math.max(0, timeline.endpointHoldMs) / 2
   let previous = 0
   for (const stop of interior(timeline.stops)) {
-    if (Math.abs(progress - stop) <= epsilon) return (elapsed + (stop - previous) * travelMs + hold / 2) / total
+    if (Math.abs(progress - stop) <= playbackStopEpsilon) return (elapsed + (stop - previous) * travelMs + hold / 2) / total
     if (progress < stop) break
     elapsed += (stop - previous) * travelMs + hold
     previous = stop
@@ -210,7 +204,7 @@ export function playbackTurn(timeline: PlaybackTimeline, direction: 1 | -1, fram
     const progress = presentationProgress(direction === 1 ? fraction : 1 - fraction, timeline)
     const durationMs = Math.min(step, turnMs - at)
     const last = frames.at(-1)
-    if (last && Math.abs(last.progress - progress) <= epsilon) last.durationMs += durationMs
+    if (last && Math.abs(last.progress - progress) <= playbackStopEpsilon) last.durationMs += durationMs
     else frames.push({progress, durationMs})
   }
   return frames
@@ -277,12 +271,14 @@ export function stepStops(stepEnds: readonly number[], timeline?: PlaybackTimeli
     stops.push({position, from: Math.max(0, position - half), to: Math.min(1, position + half)})
   }
   stops.push({position: 1, from: 1, to: 1})
-  return stops.filter((stop, index) => index === 0 || stop.position - stops[index - 1]!.position > epsilon)
+  return stops.filter((stop, index) => index === 0 || stop.position - stops[index - 1]!.position > playbackStopEpsilon)
 }
 
 /** The next (`direction` 1) or previous (-1) stop from a slider position, or `undefined` at that end. */
 export function adjacentStop(stops: readonly StepStop[], position: number, direction: 1 | -1): number | undefined {
-  if (direction === 1) return stops.find(stop => stop.from > position + epsilon)?.position
-  for (let index = stops.length - 1; index >= 0; index--) if (stops[index]!.to < position - epsilon) return stops[index]!.position
+  if (direction === 1) return stops.find(stop => stop.from > position + playbackStopEpsilon)?.position
+  for (let index = stops.length - 1; index >= 0; index--) {
+    if (stops[index]!.to < position - playbackStopEpsilon) return stops[index]!.position
+  }
   return undefined
 }

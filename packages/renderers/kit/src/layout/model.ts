@@ -4,11 +4,10 @@ import type {Spline} from '../splines.js'
 import type {Alignment} from './alignment.js'
 import type {LayoutBlock} from './blocks.js'
 import type {LayoutWrap} from './wraps.js'
+import {cardFooterHeight} from '../constants.js'
+export {cardWidth, cardFooterHeight} from '../constants.js'
 
-/** Code-unit order, the same order the Engine uses for IDs. */
-export function compareIds(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
-}
+export {compareIds} from '@githubnext/projections-renderer-sdk/order'
 /** A relationship to lay out (see `layoutGraph`). One with an endpoint missing from the nodes is left out. */
 export interface LayoutEdge {
   /** Unique among the edges: the key of its route in `GraphLayout.routes`. */
@@ -178,10 +177,6 @@ export interface LayoutNode {
   width?: number | undefined
 }
 
-/** The width of a card laid out without one of its own; `GraphCanvas` sizes cards to their text (`graphCardWidth`). */
-export const cardWidth = 200
-/** The band at the bottom of every card in a comparison reserved for its change status, so status never resizes a card. */
-export const cardFooterHeight = 18
 /**
  * A card's height: its text (one line for a file, a kind line and a label otherwise) and, unless `footer` is false
  * (one revision, which has no change status), the status footer under it.

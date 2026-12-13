@@ -22,6 +22,18 @@ export function apiKind(term: string): {declaration: string; term: string; visib
   return {declaration: term === 'namespace' ? 'module' : term, term, visibility: 'public'}
 }
 
+/**
+ * A constant's value, as TypeScript writes it (`"1.2.3"`, `42`), when its type is a string or number literal, as a
+ * `const` initialized with one is: the api/v0 `value` fact, so a release that only moves a version constant can be told
+ * apart (`presentation.versionAttributes`). None for any other type, an enum member's included.
+ */
+export function literalValue(value: ts.Type): string | undefined {
+  if (value.flags & ts.TypeFlags.EnumLiteral) return undefined
+  if (value.isStringLiteral()) return JSON.stringify(value.value)
+  if (value.isNumberLiteral()) return String(value.value)
+  return undefined
+}
+
 /** The primitive a constituent is, or a literal widens to; enum literals are not widened. */
 function primitive(value: ts.Type): string | undefined {
   const flags = value.flags

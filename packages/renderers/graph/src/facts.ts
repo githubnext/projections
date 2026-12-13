@@ -32,13 +32,18 @@ export interface CardFacts {
 function sizeFormats(model: ComparisonModel, field: string, locale: string | undefined) {
   const plain = compactNumbers([], locale)
   const changed = new Map<string, (value: number) => string>()
+  // By value too, for a card the canvas draws for items that changed alike (a group of identical changes): it holds
+  // their values, under an ID of its own. One format tells every changed value apart, so no pair's change reads as none.
+  const changedValues = new Set<number>()
   for (const {before, after} of model.entities) {
     const values = [before && numberValue(before, field), after && numberValue(after, field)]
     if (!before || !after || values[0] === undefined || values[1] === undefined || values[0] === values[1]) continue
     const format = compactNumbers([values[0], values[1]], locale)
     changed.set(before.id, format).set(after.id, format)
+    changedValues.add(values[0]).add(values[1])
   }
-  return (entity: Entity) => changed.get(entity.id) ?? plain
+  const anyChanged = compactNumbers([...changedValues], locale)
+  return (entity: Entity, value: number) => changed.get(entity.id) ?? (changedValues.has(value) ? anyChanged : plain)
 }
 
 /** The card fact control values (pointers or `none`) a document's cards are drawn with. */
@@ -76,7 +81,11 @@ export function cardFacts(model: ComparisonModel, options: CardFactOptions): Car
     if (entry.category.key.startsWith('card:')) cardItems.push({label: entry.category.label, ...entry.swatch})
   }
   // The title names what colors the cards (a field's name verbatim); relationship kinds are lines, which say what they are.
-  const title = colorBy ? (field ?? 'Kind') : options.kinds.length ? 'Relationships' : 'Cards'
+  const legendTitle = () => {
+    if (colorBy) return field ?? 'Kind'
+    return options.kinds.length ? 'Relationships' : 'Cards'
+  }
+  const title = legendTitle()
   // What the number on each card is has no swatch: it is said in words.
   const sizeItems: LegendItem[] = sizeField === undefined ? [] : [{label: `Number on each card: ${sizeField}`}]
   const items = [...cardItems, ...edgeItems, ...sizeItems]
@@ -97,7 +106,7 @@ export function cardFacts(model: ComparisonModel, options: CardFactOptions): Car
       : {
           detail: (entity: Entity) => {
             const value = numberValue(entity, sizeField)
-            return value === undefined ? undefined : compact(entity)(value)
+            return value === undefined ? undefined : compact(entity, value)(value)
           },
         }),
     ...(colorBy && palette
@@ -106,7 +115,11 @@ export function cardFacts(model: ComparisonModel, options: CardFactOptions): Car
             const value = colorValue(entity, colorBy)
             if (value === undefined) return undefined
             // The kind is already in the card's name; a boolean's value names its field.
-            const label = !field ? '' : typeof entity.data?.[field] === 'boolean' ? value : `${field}: ${value}`
+            const accentLabel = () => {
+              if (!field) return ''
+              return typeof entity.data?.[field] === 'boolean' ? value : `${field}: ${value}`
+            }
+            const label = accentLabel()
             return {paint: palette.paintOf(`card:${value}`), label, category: value}
           },
         }

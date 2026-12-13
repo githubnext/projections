@@ -3,25 +3,29 @@
 use anyhow::{Context, Result, ensure};
 use serde_json::{Map, Value, json};
 
+use super::tokens;
 use super::{
-    FieldError, default_comparator_options, fields, identifier, object, parse,
+    FieldError,
+    builtin::{builtin_alternative, normalized_builtin},
+    default_comparator_options, fields, identifier, object, parse,
     presentation::presentation_defaults,
-    relevance_hints, text,
+    project_glob_fields, text,
     values::{repository_path, reproducibility, safe_positive_integer, strings},
 };
 
 /// Where custom comparators are documented, for messages about the forms they replaced.
 pub const COMPARATOR_DOCS: &str = concat!(crate::docs_base!(), "docs/guides/comparators.md");
 
-/// A comparator file's path: relative to the project, ending in `.comparator.yaml`
-/// or `.comparator.yml`.
+/// A comparator file's path: relative to the project, named `comparator.yaml`
+/// or ending in `.comparator.yaml` (or `.yml`).
 fn comparator_file<'a>(value: &'a Value, label: &str) -> Result<&'a str> {
     let path = repository_path(value, label)?;
     if !projections_comparator_runtime::is_comparator_file(path) {
         return Err(FieldError {
             pointer: format!("/{}", label.replace('.', "/")),
             message: format!(
-                "{label} must name a comparator file, ending in `.comparator.yaml` or `.comparator.yml` (for example `{}`). See {COMPARATOR_DOCS}",
+                "{label} must name {}a comparator file: `comparator.yaml` in the projection's folder, or a name ending in `.comparator.yaml` or `.comparator.yml` (for example `{}`). See {COMPARATOR_DOCS}",
+                builtin_alternative(label),
                 suggested_comparator_file(path)
             ),
         }
@@ -97,6 +101,8 @@ pub fn validate_definition(value: &Value) -> Result<Value> {
             "correspondence",
             "execution",
             "relevance",
+            "configuration",
+            "tokens",
             "presentation",
         ],
         "Projection definition",
@@ -124,9 +130,8 @@ pub fn validate_definition(value: &Value) -> Result<Value> {
     if let Some(execution) = value.get("execution") {
         result["execution"] = normalized_execution(execution)?;
     }
-    if let Some(relevance) = value.get("relevance") {
-        result["relevance"] = relevance_hints(relevance)?;
-    }
+    project_glob_fields(value, &mut result)?;
+    tokens::normalize(value, &mut result)?;
     if let Some(presentation) = value.get("presentation") {
         result["presentation"] = presentation_defaults(presentation)?;
     }
@@ -175,9 +180,15 @@ fn normalized_extractor(value: &Value) -> Result<Value> {
     })
 }
 
-/// A definition's `comparator`: a string or an object with `file` is a custom
-/// comparator; an object without `file` is the default comparator.
+/// A definition's `comparator`: a built-in comparator's ID or an object with
+/// `builtin` names a built-in comparator; any other string or an object with
+/// `file` is a custom comparator; an object with neither is the default comparator.
 fn normalized_comparator(comparator: &Value) -> Result<Value> {
+    normalized_builtin(comparator)?.map_or_else(|| normalized_file_or_default(comparator), Ok)
+}
+
+/// A definition's `comparator` that names no built-in comparator: a comparator file, or the default comparator.
+fn normalized_file_or_default(comparator: &Value) -> Result<Value> {
     Ok(if comparator.is_string() {
         json!({"file": comparator_file(comparator, "comparator")?})
     } else {
@@ -329,9 +340,12 @@ pub fn build_outputs(value: &Value) -> Result<Value> {
     Ok(value.clone())
 }
 
-/// A scope: 1–100 files or directories relative to the project, `/`-separated,
-/// normalized without a trailing slash, sorted and unique. `.` is the project
-/// itself, and leading `..` segments widen it beyond a nested project.
+/// A scope: 1–100 files, directories or globs relative to the project,
+/// `/`-separated, normalized without a trailing slash, sorted and unique. `.` is
+/// the project itself, and leading `..` segments widen it beyond a nested
+/// project. A glob (`*` and `?` within a segment, `**` across them, `[…]` and
+/// `{a,b}`) names what it matches in each revision
+/// ([`crate::runtime::scope`]).
 pub fn scope(value: &Value) -> Result<Value> {
     let paths = value.as_array().context("execution.scope must be an array of project paths")?;
     ensure!((1..=100).contains(&paths.len()), "execution.scope lists 1-100 paths");
@@ -347,9 +361,9 @@ pub fn scope(value: &Value) -> Result<Value> {
             !path.is_empty()
                 && path.len() <= 1024
                 && !path.starts_with('/')
-                && !path.contains(['\\', '\0', '*', '?', '['])
+                && crate::runtime::scope::valid(path)
                 && (path == "." || super::values::project_relative(path)),
-            "execution.scope paths are files or directories relative to the project (`.` is the project; `../` leaves it), not globs: {path}"
+            "execution.scope paths are files, directories or valid globs relative to the project (`.` is the project; `../` leaves it): {path}"
         );
         normalized.insert(path.to_owned());
     }

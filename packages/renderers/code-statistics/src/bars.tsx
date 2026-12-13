@@ -1,8 +1,9 @@
-import {ChangeStatus, useSelectControl} from '@githubnext/projections-renderer-kit/react'
+import {BreakableText, ChangeStatus, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import {DiffValue, StatNote} from './diff.js'
 import {Bar, Delta} from './marks.js'
 import type {RowPresentation} from './presentation.js'
 import type {Series} from './series.js'
+import {isInteractive} from './presence.js'
 
 /** One row's label, bar and value. */
 function BarRow({item, scale, p}: {item: Series; scale: number; p: RowPresentation}) {
@@ -13,8 +14,12 @@ function BarRow({item, scale, p}: {item: Series; scale: number; p: RowPresentati
     <>
       <span className="stat-label-cell">
         <span className="stat-label pk-diff-text" title={labelText(item)}>
-          {item.previousLabel && <del className="stat-was-label">{item.previousLabel}</del>}
-          {item.label}
+          {item.previousLabel && (
+            <del className="stat-was-label">
+              <BreakableText text={item.previousLabel} />
+            </del>
+          )}
+          <BreakableText text={item.label} />
         </span>
         <StatNote text={p.note(item)} changes={p.noteChanges(item)} />
       </span>
@@ -59,7 +64,7 @@ export function BarsChart({shown, scale, p}: {shown: readonly Series[]; scale: n
             className={`stat-slot ${item.size < 1 ? 'collapsing' : ''}`}
             data-statistics-id={item.id}
             style={{gridTemplateRows: `${item.size}fr`, opacity: item.presence}}
-            aria-hidden={item.presence < 0.02}
+            aria-hidden={!isInteractive(item.presence)}
           >
             <div className="stat-slot-inner">
               <div
@@ -72,7 +77,7 @@ export function BarsChart({shown, scale, p}: {shown: readonly Series[]; scale: n
                     type="button"
                     className="stat-hit"
                     aria-label={`Inspect ${description}`}
-                    tabIndex={item.presence < 0.02 ? -1 : 0}
+                    tabIndex={isInteractive(item.presence) ? 0 : -1}
                     onClick={() => onSelect(item.id)}
                     {...selectControl(selectedId === item.id)}
                   >

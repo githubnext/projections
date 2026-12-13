@@ -107,11 +107,11 @@ edge to edge. Resize handles lie in the gutters and show a line on hover.
     extractor can be another projection's or a built-in one (extracting both
     sides again); the comparator the default one with its ordering (by
     dependents or a `data.*` field, inline), another projection's comparator
-    file or any comparator file (`*.comparator.yaml`) in the repository
-    (comparing again in the browser, without extracting); the renderer a
-    built-in renderer or another projection's custom one (rendering again).
-    Renderers that can't present the extractor's schema are listed but disabled
-    with the reason ("Expects `database/v0`; this extractor emits
+    file or any comparator file (`comparator.yaml` or `*.comparator.yaml`) in
+    the repository (comparing again in the browser, without extracting); the
+    renderer a built-in renderer or another projection's custom one (rendering
+    again). Renderers that can't present the extractor's schema are listed but
+    disabled with the reason ("Expects `database/v0`; this extractor emits
     `architecture/v0`"). The definition file stays the source of truth: a
     changed part is marked **changed from definition** with **Reset**, and
     **Save to definition…** shows the definition file's diff and copies its JSON
@@ -139,10 +139,11 @@ edge to edge. Resize handles lie in the gutters and show a line on hover.
 - **Details** (the right card, like an editor's secondary side bar: toggled from
   the title bar and with ⌥⌘B / Ctrl+Alt+B, resizable, its visibility and width
   remembered; closed by default, and a sheet over the view below 1012 px): the
-  raw details of the selection for authors, the host's `RawDetails` block: its
-  identity, kind and change, and each side's item with its confidence, all its
-  `data` and its evidence. It stays open and follows the selection (Escape in it
-  clears the selection).
+  renderer's own details of the selection first, where it gives any (its
+  `details`, `RendererDetailSections`), then the raw details for authors, the
+  host's `RawDetails` block: its identity, kind and change, and each side's item
+  with its confidence, all its `data` and its evidence. It stays open and
+  follows the selection (Escape in it clears the selection).
 - **Panel** (a card under the view: resizable, collapsible): Diagnostics (with a
   count), Raw output, Extraction, Changes and Provenance; Checks in fixtures
   mode. It opens on Diagnostics when an extraction outside the pair fails.
@@ -162,10 +163,10 @@ stops the running one. Execution authorization is fixed by the runner at
 startup: started with `--trust` (in VS Code, a trusted workspace), the Inspector
 runs the repository's projection code (and an override's) without asking again.
 Without it, a projection whose extractor runs repository code shows the trust
-step as the main view (a custom renderer that differs from the default branch's
-is withheld too; the built-in renderer for its schema draws instead): what would
-run (the extractor's command, in mono) and how to trust it; saved artifacts and
-built-in extractors work without it. Browser payloads cannot grant trust.
+step as the main view (a custom renderer is withheld too; the built-in renderer
+for its schema draws instead): what would run (the extractor's command, in mono)
+and how to trust it; saved artifacts and built-in extractors work without it.
+Browser payloads cannot grant trust.
 
 ### Keyboard
 

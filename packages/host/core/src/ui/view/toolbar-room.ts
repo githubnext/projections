@@ -1,6 +1,4 @@
-/** The expanded filter field's width (`pj:w-56`) and the button it replaces. */
-const filterFieldWidth = 224
-const filterButtonWidth = 32
+import {filterFieldWidth, filterButtonWidth} from '../../constants.js'
 
 /** The room a centred row's end half has beyond the actions in it: the half's width less theirs. */
 function endRoom(toolbar: HTMLElement): number {

@@ -66,6 +66,14 @@ const MaxBasisParts = 16
 
 MaxBasisParts is the most named parts one basis may have.
 
+### `MaxWarnings`
+
+```go
+const MaxWarnings = 20
+```
+
+MaxWarnings is the most warnings one extraction reports; the rest are dropped.
+
 ### `Present`
 
 ```go
@@ -112,6 +120,35 @@ func CompareUTF16(a string, b string) int
 CompareUTF16 orders a and b by their UTF-16 code units, JavaScript's string order and the Engine's order of IDs.
 It differs from Go's byte order only between characters above U+FFFF and those from U+E000 to U+FFFF.
 
+### `EstimateTokens`
+
+```go
+func EstimateTokens(text string, settings TokenSettings) (TokenEstimate, error)
+```
+
+EstimateTokens estimates how many tokens a language model counts in text, with the estimator version (and family)
+settings name: the estimate, the range a real count is expected to fall in, and the version and family that made
+it. The version is never implicit, so an estimate is the same in every release; `Request.EstimateTokens` takes it
+from the definition's `tokens`.
+
+### `Fail`
+
+```go
+func Fail(summary string, first *Diagnostic) error
+```
+
+Fail is the error for an extractor that failed for summary, the first error being first (nil when it found none
+to name). Return it from the extract function: `Main` writes it as the failure report, so the runner names that
+error rather than a line of stderr.
+
+### `FailureReport`
+
+```go
+func FailureReport(failed *Failed, request *Request) []byte
+```
+
+FailureReport is the failure report for failed, with the warnings request reported (request may be nil).
+
 ### `Generate`
 
 ```go
@@ -137,9 +174,10 @@ unreadable snapshot is empty, and a damaged line is skipped, so its value is gen
 func Main(extract func(*Request) (Extraction, error))
 ```
 
-Main runs an extractor: it reads the request on stdin, calls extract, adds what the subject checks found
-(`Request.Finish`) and writes the extraction to stdout. When any of it fails it writes "error: " and the
-message to stderr, with nothing on stdout, and exits with status 1. Call it from your main function:
+Main runs an extractor: it reads the request on stdin, calls extract, adds what the subject checks found and the
+warnings it reported (`Request.Finish`) and writes the extraction to stdout. When any of it fails it writes "error: "
+and the message to stderr and exits with status 1; when the error is a `Failed` (`Fail`), it first writes the
+failure report to stdout, so the runner names its first error. Call it from your main function:
 
 ```go
 func main() { extractor.Main(extract) }
@@ -192,6 +230,14 @@ func SHA256(text []byte) string
 ```
 
 SHA256 is "sha256:" and the lowercase hex SHA-256 of text.
+
+### `TokenEstimators`
+
+```go
+func TokenEstimators() []string
+```
+
+TokenEstimators lists the token estimator versions this SDK ships, oldest first.
 
 ### `Verbatim`
 
@@ -252,6 +298,24 @@ type Confidence string
 
 Confidence is how an item is known.
 
+### `Diagnostic`
+
+```go
+type Diagnostic struct
+```
+
+Diagnostic is a message about the examined revision, located where the extractor knows where: the file (relative
+to the project, /-separated), the line and column (from 1) in it, and the tool's code for it (TS2353, CS0246).
+
+| Member | Signature | Description |
+|---|---|---|
+| `Code` | `Code string` | Code is the tool's code for the message, if it has one. |
+| `Column` | `Column int` | Column is the column in Line, from 1; 0 when unknown. |
+| `Line` | `Line int` | Line is the line in Path, from 1; 0 when unknown. |
+| `Message` | `Message string` | Message says what is wrong; it may not be empty. |
+| `Path` | `Path string` | Path is the file, relative to the project, if the message names one. |
+| `String` | `func (Diagnostic) String() string` | String is the diagnostic as one line: "src/app.go:12 E1: message", as much of its location and code as it has. |
+
 ### `Entity`
 
 ```go
@@ -306,6 +370,22 @@ write it with `Result` or `Write`, which check it and sort its items in the Engi
 | `UnmarshalJSON` | `func (*Extraction) UnmarshalJSON(text []byte) error` | UnmarshalJSON reads an extraction, such as an upstream one in a request, ignoring its protocolVersion. Numbers in its data and metadata are json.Number, so an integer beyond float64's precision is kept as written. |
 | `Vocabularies` | `Vocabularies []string` | Vocabularies are typed conventions the extraction follows over its schema, such as dependency-injection/v0. |
 | `Volatile` | `Volatile []Volatile` | Volatile declares data that may vary between runs at the same revision, and how much. |
+| `Warnings` | `Warnings []Diagnostic` | Warnings are what the extractor reported about the revision without failing (`Request.Warn`), written beside the extraction; the runner takes them off before it reads it. `Request.Finish` fills them in. |
+
+### `Failed`
+
+```go
+type Failed struct
+```
+
+Failed is an extractor's failure as it reports it: a summary of what went wrong and the first error it found,
+located when it knows where. Return one with `Fail`; `Main` writes it as the failure report.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Error` | `func (*Failed) Error() string` | Error is the summary, then its first error. |
+| `First` | `First *Diagnostic` |  |
+| `Summary` | `Summary string` |  |
 
 ### `FileList`
 
@@ -447,6 +527,7 @@ extractors usually read. Its fields are the protocol's; the accessors answer for
 | `Checkout` | `func (*Request) Checkout() (string, bool)` | Checkout is the project's directory where its dependencies (node_modules, a virtualenv, a module cache) are installed, and whether there is one. |
 | `DecodeInputs` | `func (*Request) DecodeInputs(v any) error` | DecodeInputs decodes the definition's inputs into v, a pointer to a struct or map, as encoding/json does. |
 | `Definition` | `func (*Request) Definition() map[string]any` | Definition is the projection's definition, never nil. |
+| `EstimateTokens` | `func (*Request) EstimateTokens(text string, family string) (TokenEstimate, error)` | EstimateTokens estimates how many tokens a language model counts in text, with the estimator version and family the definition's `tokens` names (a nonempty family overrides its family). A definition without `tokens` is an error: the version is never implicit, so an extraction's estimates are the same in every release. |
 | `Files` | `func (*Request) Files() ([]string, error)` | Files is the project's files in the examined revision: project-relative, /-separated and in byte order, only those in Repository.Scope when it declares one. They are the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), and the build output the definition declares (Repository.BuildOutputs), even where Git ignores it. The runner lists them before any prepare step runs (Repository.Files), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. Without the runner's list, a checkout is listed as Git lists it and a copy (materialized, which has no .git) whole. List the revision's files with this rather than walking the root or running git ls-files yourself, which fails in a copy. |
 | `Finish` | `func (*Request) Finish(e Extraction) (Extraction, error)` | Finish is e with what the extractor found of its subject through `Request.SubjectExists` and `Request.SubjectMatches`: the anchors it lacks added to MissingInputs and, when it checked any and e doesn't report its Presence itself, Presence: `Absent` when none exists, else `Present`. It fails when none exists but e has items, as an absent subject has none. `Main` calls it, as the Rust SDK's serve calls Context::finish; call it yourself before `Result` when you don't use Main. |
 | `Generations` | `Generations *GenerationSnapshot` | Generations is the generation store's snapshot, when it holds values to reuse; see `LoadGenerations`. |
@@ -462,6 +543,7 @@ extractors usually read. Its fields are the protocol's; the accessors answer for
 | `SubjectMatches` | `func (*Request) SubjectMatches(pattern string) (bool, error)` | SubjectMatches is `Request.SubjectExists` for a glob anchor: whether pattern (* within a folder, ** across folders, ? one character) matches one of the project's `Request.Files`. One that matches none is recorded as a missing input. |
 | `Trusted` | `func (*Request) Trusted() bool` | Trusted is whether the run is trusted (--trust): call it before running repository code or ecosystem tools. |
 | `Upstream` | `Upstream map[string]Extraction` | Upstream holds the upstream built-in extractions the definition names, by name; nil, which reads as empty, when it names none. |
+| `Warn` | `func (*Request) Warn(warning Diagnostic) error` | Warn reports warning about the examined revision without failing: `Request.Finish` puts it beside the extraction, among its warnings, which the runner records with the saved extraction's limitations, and it is written to stderr. At most `MaxWarnings` are kept. |
 
 ### `Revision`
 
@@ -477,6 +559,35 @@ Revision is the examined revision: a commit, or the working tree.
 | `Dirty` | `Dirty bool` | Dirty is whether the working tree differs from Commit. |
 | `Kind` | `Kind string` | Kind is commit or working-tree. |
 | `Ref` | `Ref string` | Ref is the revision as it was named, such as HEAD or a branch. |
+
+### `TokenEstimate`
+
+```go
+type TokenEstimate struct
+```
+
+TokenEstimate is an estimate, the range a real count is expected to fall in, and what made it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Estimate` | `Estimate int64` |  |
+| `Estimator` | `Estimator string` | Estimator is the estimator's version. |
+| `Family` | `Family string` | Family is the family it estimated for. |
+| `High` | `High int64` |  |
+| `Low` | `Low int64` |  |
+
+### `TokenSettings`
+
+```go
+type TokenSettings struct
+```
+
+TokenSettings names the estimator version to estimate with, and which of its families (its default when empty).
+
+| Member | Signature | Description |
+|---|---|---|
+| `Estimator` | `Estimator string` |  |
+| `Family` | `Family string` |  |
 
 ### `Tolerance`
 

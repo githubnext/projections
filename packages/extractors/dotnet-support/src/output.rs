@@ -174,14 +174,14 @@ pub(crate) fn errors_first(output: &str) -> Option<String> {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Kind {
+pub(crate) enum Kind {
     Error,
     Warning,
     Other,
 }
 
 /// Whether a line reports an error, a warning or neither, by the first marker it has.
-fn kind(line: &str) -> Kind {
+pub(crate) fn kind(line: &str) -> Kind {
     match (marker(line, "error"), marker(line, "warning")) {
         (Some(error), Some(warning)) if warning < error => Kind::Warning,
         (Some(_), _) => Kind::Error,
@@ -192,7 +192,7 @@ fn kind(line: &str) -> Kind {
 
 /// Where `word` marks a diagnostic in `line`: at its start or after a `:`, then
 /// an optional code (`CS0103`, `NU1301`, `MSB4018`) and a `:`.
-fn marker(line: &str, word: &str) -> Option<usize> {
+pub(crate) fn marker(line: &str, word: &str) -> Option<usize> {
     let mut from = 0;
     while let Some(found) = line[from..].find(word) {
         let at = from + found;

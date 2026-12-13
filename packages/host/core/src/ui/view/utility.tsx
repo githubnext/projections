@@ -5,17 +5,12 @@ import {utilityInset, utilitySide} from '../../stage/utility.js'
 import type {ViewKind} from '../blocks.js'
 import {Playback} from '../playback.js'
 import {glassSupported, overlaySurface} from './glass.js'
-
-/** The utility area's playback bar's height, CSS px: a 40px row (the 32px lens and its ring) inside a 1px edge. */
-export const utilityBarHeight = 42
-/** The widest the playback bar grows, CSS px: wider, a slider is harder to scrub, not easier. */
-const widest = 560
-/** Below this room, CSS px, the bar keeps the play button and the slider and moves the steps and percent into its overflow. */
-const compactBelow = 440
+import {utilityBarHeight, utilityBarWidest, utilityBarCompactBelow} from '../../constants.js'
+export {utilityBarHeight} from '../../constants.js'
 
 /**
  * The playback slider in the stage's utility area (`ProjectionViewProps.utilityArea`): the toolbar's playback group in
- * a bar as wide as it needs, up to `widest` and at most the `room` the stage leaves it (the bar's edge included).
+ * a bar as wide as it needs, up to `utilityBarWidest` and at most the `room` the stage leaves it (the bar's edge included).
  */
 export function UtilityPlayback({
   projection: p,
@@ -30,7 +25,7 @@ export function UtilityPlayback({
   always: boolean
   room: number | undefined
 }) {
-  const width = Math.max(0, Math.floor(Math.min(widest, (room ?? widest + 2) - 2)))
+  const width = Math.max(0, Math.floor(Math.min(utilityBarWidest, (room ?? utilityBarWidest + 2) - 2)))
   return (
     <div
       data-toolbar-region="playback"
@@ -42,7 +37,7 @@ export function UtilityPlayback({
         beforeLabel={beforeLabel}
         afterLabel={afterLabel}
         always={always}
-        compact={width < compactBelow}
+        compact={width < utilityBarCompactBelow}
         sliderMin={64}
         className="pj:flex-1"
       />

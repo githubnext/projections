@@ -21,16 +21,15 @@ import {
 import {documentOrder, scenarioOf, subjectWords, type Scenario} from './model.js'
 import {eagerScenarios, NestedStage} from './stage.js'
 import type {accepts} from './accepts.js'
+import {contentScenarios, contentSets, descriptionLimit} from './constants.js'
+import {declaredNouns} from './declared-nouns.js'
+export {contentScenarios, contentSets} from './constants.js'
 
 type Row = EntityChange<Entity>
 type Props = RendererProps<typeof accepts>
 
 export const options: ViewOptions = {
-  nouns: {
-    scenarios: {singular: 'scenario set', plural: 'scenario sets'},
-    scenario: {singular: 'scenario', plural: 'scenarios'},
-    contains: false,
-  },
+  nouns: declaredNouns,
 }
 
 /** A document's group, its scenarios in the document's order (a removed one after the one it followed), in runs by group. */
@@ -79,10 +78,6 @@ function runs(rows: Row[], title: string | undefined) {
   return result
 }
 
-/** In a content-sized frame, how many scenario sets are drawn, and how many scenarios of each. */
-export const contentSets = 2
-export const contentScenarios = 12
-
 /**
  * The scenarios a content-sized frame (an image, the renderer checks) of a large gallery draws: those of its first
  * `contentSets` scenario sets as laid out, both revisions' scenarios merged, the first `contentScenarios` of each.
@@ -127,13 +122,18 @@ export function GalleryView(props: Props) {
   }
   const card = (row: Row) => {
     // In the diff, a modified scenario shows the revision chosen for it, its after revision unless the person asks.
-    const side = diff ? (row.after ? (row.before && sides[row.id] === 'before' ? 'before' : 'after') : 'before') : undefined
+    const diffSide = () => {
+      if (!row.after) return 'before'
+      return row.before && sides[row.id] === 'before' ? 'before' : 'after'
+    }
+    const side = diff ? diffSide() : undefined
     // An unchanged scenario keeps one entity throughout, so its frame never reloads as the comparison plays.
-    const entity = side
-      ? row[side]!
-      : row.status === 'unchanged'
-        ? (row.after ?? row.before)!
-        : current(row, timeline.local(row.id, progress))
+    const shownEntity = () => {
+      if (side) return row[side]!
+      if (row.status === 'unchanged') return (row.after ?? row.before)!
+      return current(row, timeline.local(row.id, progress))
+    }
+    const entity = shownEntity()
     const scenario = scenarioOf(entity)
     const changed = comparing && row.status !== 'unchanged'
     return (
@@ -200,6 +200,7 @@ export function GalleryView(props: Props) {
                   }
                 : {})}
               holdsChanges={sectionRuns.some(run => run.rows.some(row => nestedComparison(scenarioOf((row.after ?? row.before)!))))}
+              flush
             >
               {keyed(sectionRuns, run => run.group ?? '').map(([key, {group, rows}]) => (
                 <section key={key} className="gl-run" aria-label={group ?? entity?.label ?? 'Scenarios'}>
@@ -214,9 +215,6 @@ export function GalleryView(props: Props) {
     </ContentView>
   )
 }
-
-/** Most characters of a changed description the diff shows on each side; its title has both whole. */
-const descriptionLimit = 120
 
 /**
  * What the scenario is: its description, then its renderer, subject and comparator. In the diff, a description that

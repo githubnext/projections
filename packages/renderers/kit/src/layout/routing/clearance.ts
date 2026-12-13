@@ -1,11 +1,8 @@
 // The cards routes keep clear of, indexed by where they are.
 import {sampleSpline, type Spline} from '../../splines.js'
 import type {RouteBox} from './context.js'
-
-/** Room kept between a direct S and any card it passes. */
-export const routeClearance = 8
-/** The side of the square cells cards are indexed in, in layout units: about a card's width. */
-const cellSize = 256
+import {routeClearance, routingCellSize} from '../../constants.js'
+export {routeClearance} from '../../constants.js'
 
 type Bounds = readonly [left: number, right: number, top: number, bottom: number]
 
@@ -33,7 +30,7 @@ export function clearance(
     }),
   )
   const cells = new Map<number, string[]>()
-  const range = (low: number, high: number) => [Math.floor(low / cellSize), Math.floor(high / cellSize)] as const
+  const range = (low: number, high: number) => [Math.floor(low / routingCellSize), Math.floor(high / routingCellSize)] as const
   const key = (column: number, row: number) => (column + 0x100000) * 0x200000 + (row + 0x100000)
   for (const [id, [left, right, top, bottom]] of bounds) {
     const [c0, c1] = range(left, right),

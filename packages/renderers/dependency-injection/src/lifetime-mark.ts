@@ -1,5 +1,6 @@
 import {halfWidth, kindBaseline, labelBaseline} from './geometry.js'
 import type {Lifetime} from './model.js'
+import {blockCount, blockEpsilon, blockLimit, lifetimeMarkMetrics} from './constants.js'
 
 /**
  * The lifetime mark: a small icon inset from the card's left side, beside the kind and name lines, of rounded blocks
@@ -8,12 +9,10 @@ import type {Lifetime} from './model.js'
  * block for an implementation no registration resolves. `x` is its centre from the card's centre, `width` its width;
  * it runs from the kind line's cap height (`capHeight` above its baseline) to the name's baseline.
  */
-export const lifetimeMark = {x: -halfWidth + 14, width: 7, gap: 2.5, radius: 2, capHeight: 9}
+const {inset: markInset, ...markShape} = lifetimeMarkMetrics
+export const lifetimeMark = {x: -halfWidth + markInset, ...markShape}
 /** The lifetime mark's top and bottom on a card with one kind line and one name line, from the card's top. */
 export const markSpan = {top: kindBaseline - lifetimeMark.capHeight, bottom: labelBaseline}
-
-/** How many blocks a lifetime's mark stacks. */
-const blockCount: Record<Lifetime, number> = {singleton: 1, scoped: 2, transient: 4, unknown: 1}
 
 /** A mark's blocks as a repeating pattern: each `block` tall, one starting every `period`, from the mark's top. */
 export interface LifetimePattern {
@@ -39,9 +38,9 @@ export function morphPattern(from: LifetimePattern, to: LifetimePattern, local: 
 export function lifetimeBlocks(pattern: LifetimePattern, length: number): {y: number; height: number}[] {
   const blocks: {y: number; height: number}[] = []
   if (pattern.period <= 0) return blocks
-  for (let y = 0; y < length - 0.01 && blocks.length < 16; y += pattern.period) {
+  for (let y = 0; y < length - blockEpsilon && blocks.length < blockLimit; y += pattern.period) {
     const height = Math.min(pattern.block, length - y)
-    if (height > 0.01) blocks.push({y, height})
+    if (height > blockEpsilon) blocks.push({y, height})
   }
   return blocks
 }

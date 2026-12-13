@@ -7,6 +7,7 @@ import {
   regenerated,
   variedBeyond,
   variedWithinTolerance,
+  proseWordDiff,
   wordDiff,
 } from '../dist/presentation.js'
 import {defaultThemeTokens, iconNames, iconToken, isIconValue} from '../dist/protocol.js'
@@ -73,6 +74,34 @@ test('a word diff keeps shared words and marks the rest', () => {
     {text: ' orders.', op: 'same'},
   ])
   assert.equal(wordDiff('x '.repeat(3000), 'y'), undefined)
+})
+
+test('a prose word diff compares each code span whole and in its font, and reads backticks as Prose does', () => {
+  assert.deepEqual(proseWordDiff('Run `gh pr edit --body-file` once.', 'Run `gh pr edit --body` twice.'), [
+    {text: 'Run ', op: 'same', code: false},
+    {text: 'gh pr edit --body-file', op: 'removed', code: true},
+    {text: ' once', op: 'removed', code: false},
+    {text: 'gh pr edit --body', op: 'added', code: true, spaced: true},
+    {text: ' twice', op: 'added', code: false},
+    {text: '.', op: 'same', code: false},
+  ])
+  // Changes a space apart are one change, and the new words are spaced from the old.
+  assert.deepEqual(proseWordDiff('Asks before editing a pull request', 'Asks before running it'), [
+    {text: 'Asks before ', op: 'same', code: false},
+    {text: 'editing a pull request', op: 'removed', code: false},
+    {text: 'running it', op: 'added', code: false, spaced: true},
+  ])
+  // Code that became words is a change, though its letters match.
+  assert.deepEqual(
+    proseWordDiff('Run `foo` now', 'Run foo now').filter(run => run.op !== 'same'),
+    [
+      {text: 'foo', op: 'removed', code: true},
+      {text: 'foo', op: 'added', code: false, spaced: true},
+    ],
+  )
+  // An unclosed backtick is a literal one, a word like any other.
+  assert.ok(proseWordDiff('Type ` here', 'Type ` there').every(run => !run.code))
+  assert.equal(proseWordDiff('x '.repeat(3000), 'y'), undefined)
 })
 
 test('the generated icon is in the vocabulary with a default image', () => {

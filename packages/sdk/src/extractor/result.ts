@@ -3,6 +3,7 @@
 import type {Entity, Extraction, Relationship} from '@githubnext/projections-schemas'
 import {article, described, isObject, quoted} from './messages.ts'
 import {withSubject} from './subject.ts'
+import {warnings} from './report.ts'
 
 /** The extractor protocol's version, of requests and extractions. */
 export const PROTOCOL_VERSION = 0
@@ -99,16 +100,20 @@ export function extraction(fields: ExtractionFields = {}): Extraction {
 let written = false
 
 /**
- * Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON. Call it once, with everything. A value
+ * Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON, with the warnings `warn()` reported
+ * beside it. Call it once, with everything. A value
  * JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
  */
 export function result(fields: ExtractionFields = {}): Extraction {
   if (written) throw new Error("result() already wrote this extractor's extraction; call it once, with everything")
   const document = extraction(fields)
   const lists = new Set<unknown>([document.entities, document.relationships])
+  // The warnings `warn()` reported travel beside the extraction; the runner takes them off before reading it.
+  const warned = warnings()
+  const output = warned.length ? {...document, warnings: warned} : document
   let item: unknown
-  const text = JSON.stringify(document, function (this: unknown, _key: string, value: unknown) {
-    if (this === document) item = undefined
+  const text = JSON.stringify(output, function (this: unknown, _key: string, value: unknown) {
+    if (this === output) item = undefined
     else if (lists.has(this)) item = (value as {id: unknown}).id
     if ((typeof value === 'number' && !Number.isFinite(value)) || typeof value === 'bigint' || typeof value === 'function') {
       throw new TypeError(

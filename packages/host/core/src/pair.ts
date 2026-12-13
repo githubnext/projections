@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
-import {customComparator, type ExtractionDocument, type ProjectionEngine} from '@githubnext/projections-schemas'
+import {rulesComparator, type ExtractionDocument, type ProjectionEngine} from '@githubnext/projections-schemas'
 import {ComparisonError, computeComparison, type ComparatorSource, type ComputedComparison, type RulesRuntime} from './compare.js'
 import {
   builtinRendererDocuments,
@@ -179,7 +179,11 @@ export function useComparisonPair(options: ComparisonPairOptions): ComparisonPai
     const run = async () => {
       const savedResult = callbacks.current.saved?.(beforeDocument, afterDocument)
       if (savedResult) {
-        const kept: ComputedComparison = {...savedResult, review: await engine.review(savedResult.comparison)}
+        const kept: ComputedComparison = {
+          ...savedResult,
+          review: await engine.review(savedResult.comparison),
+          attribution: await engine.attribute(beforeDocument, afterDocument),
+        }
         if (abort.signal.aborted) return
         setComputed({inputs, outcome: {status: 'compared', before: beforeDocument, after: afterDocument, result: kept}})
         callbacks.current.onComparison?.({...kept, before: beforeDocument, after: afterDocument})
@@ -187,7 +191,7 @@ export function useComparisonPair(options: ComparisonPairOptions): ComparisonPai
       }
       const declared = afterDocument.provenance.definition.comparator
       let comparator: ComparatorSource = {kind: 'default'}
-      const custom = customComparator(declared)?.file
+      const custom = rulesComparator(declared)?.id
       // Only a comparable pair needs its comparator; computeComparison reports any other.
       if (custom && (await engine.pair(beforeDocument, afterDocument)).pairing === 'same') {
         const {loadComparator} = callbacks.current
@@ -243,6 +247,7 @@ export function useComparisonPair(options: ComparisonPairOptions): ComparisonPai
               after: outcome.after.extraction,
               comparison: outcome.result.comparison,
               review: outcome.result.review,
+              ...(outcome.result.attribution ? {attribution: outcome.result.attribution} : {}),
             }
           : undefined,
     [outcome],

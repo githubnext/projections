@@ -4,9 +4,7 @@ import type {ProjectionController} from '../projection.js'
 import {utilityInset, utilitySide} from '../stage/utility.js'
 import {useWholePixels} from '../stage/whole-pixels.js'
 import {useRunningIndicator} from '../use-running.js'
-
-/** The gap between the chip and an overlay above it at the stage's top right, CSS px. */
-const gap = 8
+import {updatingChipGap} from '../constants.js'
 
 /**
  * "Updating…" over the stage's top right while the host extracts or compares again with the last drawing still shown
@@ -55,7 +53,7 @@ function Chip({reducedMotion}: {reducedMotion: boolean}) {
       let top = own.top
       for (const cover of covers) {
         if (cover.top < bottom && cover.bottom > top) {
-          top = cover.bottom + gap
+          top = cover.bottom + updatingChipGap
           bottom = top + own.height
         }
       }

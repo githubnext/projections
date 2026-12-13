@@ -1,6 +1,7 @@
 // The projection as a function of its state and the embedder's options: `read` derives the whole controller, and
 // `settle` the state changes a render implies (a new subject starts over; a renderer's declared controls take the
 // definition's defaults). Both are pure, so React may render and discard a read; only `commit` keeps what one used.
+import {noChangesWords} from '@githubnext/projections-renderer-sdk/presentation'
 import {isControlValue, type AnnotationMark, type SummaryItem} from '@githubnext/projections-renderer-sdk/protocol'
 import type {RendererFrame} from '../frame.js'
 import {type ComparisonMode, type Side, twoPaneMode} from '../modes.js'
@@ -9,6 +10,7 @@ import {type PaneState, loadingPane} from '../pane.js'
 import {endpointHoldMs, holdDuration, stepHoldMs, type Holds} from '../playback.js'
 import {viewPresence} from '../presence.js'
 import {summaryFigures} from '../summary.js'
+import {selectionDetails} from '../details/renderer.js'
 import {mergeMarks, placeAnnotations} from '../targets/annotations.js'
 import {resolveTarget, rowTargets, type ProjectionSelection, type ProjectionTarget, type TargetAnnotation} from '../targets/target.js'
 import {themeStyle} from '../theme.js'
@@ -215,6 +217,8 @@ export function createDerive(primitives: ProjectionPrimitives) {
   const presenceOf = memo(viewPresence)
   const selectionFor = memo(selectionOf)
   const pathsOf = memo(selectedPaths)
+  const nounOf = byValue<NonNullable<ProjectionOptions['presentation']>['noun']>()
+  const noChangesOf = memo((title: string, noun: NonNullable<ProjectionOptions['presentation']>['noun']) => noChangesWords({title, noun}))
 
   function read(base: ProjectionState, options: ProjectionOptions): Read {
     const state = settled(base, options, basics)
@@ -280,8 +284,13 @@ export function createDerive(primitives: ProjectionPrimitives) {
       request('selectedId', id)
     }
     const resolve = (target: ProjectionTarget) => resolveTarget(subject, rows, target)
+    // Asks for the selection's details, which open again though the selection is the same (`useDetailCard`).
+    const revealDetails = () => {
+      if (selectable) interact({type: 'revealed'})
+    }
     const activateAnnotation = (rowId: string) => {
       selectRow(rowId)
+      revealDetails()
       // A marker only the verification drew selects its row, whose details list the rules it breaks; it isn't the embedder's.
       if (verified.byRow.has(rowId) && !placed.byRow.has(rowId)) return
       const row = rows.find(candidate => candidate.id === rowId)
@@ -294,6 +303,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
       subject,
       comparing,
       projection,
+      noChanges: noChangesOf(projection.title, nounOf(options.presentation?.noun)),
       rows,
       visibleRows,
       selectedRow: selectedId === null ? undefined : rows.find(row => row.id === selectedId),
@@ -345,6 +355,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
       selectedId,
       selection,
       hoveredId: selectable ? interaction.hoveredId : null,
+      detailsRequests: interaction.reveals,
       annotationMarks,
       annotationsFor: rowId => placed.byRow.get(rowId) ?? [],
       unplacedAnnotations: placed.unplaced,
@@ -357,6 +368,8 @@ export function createDerive(primitives: ProjectionPrimitives) {
       controls,
       controlValues,
       legend: twoPaneMode(mode) ? (panes.after.legend ?? panes.before.legend) : panes.main.legend,
+      // In two panes, After's alone, as the protocol says: Before's may describe its own revision, or arrive first.
+      rendererDetails: selectionDetails(twoPaneMode(mode) ? panes.after.details : panes.main.details, selectedId),
       seek,
       seekProgress: next => seek(toPosition(unit(next))),
       play: next => playback().play(next),
@@ -389,6 +402,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
       },
       resolveTarget: resolve,
       activateAnnotation,
+      revealDetails,
       anchorFor: (rowId, side) =>
         anchorOf(interaction.anchors, primitives.frames, selection, rowId === undefined ? selectedId : rowId, side),
       hover: id => {

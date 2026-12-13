@@ -142,6 +142,28 @@ handshake by sending `ready`.
   absent revision) sends `{items: 0, changes: 0}`. Hosts before it (Projections
   0.3.6 and earlier) drop it as an unknown message, so a renderer can send it to
   any host.
+- `details` gives the renderer's own presentation of a selected item, for the
+  host's details of it (its detail card and docked details) instead of the
+  item's raw `data`: `id`, the selection ID it describes, and `sections`
+  `[{title?, items}]`, each item a `passage {text, before?}` (protocol prose; a
+  `before` that differs is Before's wording, which hosts show as a word diff), a
+  `line {text, change?, before?}` (consecutive lines are one list; `change` is
+  `added`, `removed` or `modified`, and only a modified line has `before`, its
+  old wording) or a `field {label, value, font?, change?, before?}` (a named
+  value, `font` `text` or `code`). At most `rendererLimits.detailsSections`
+  sections of `detailsItems` items, titles and labels up to `detailsLabel`
+  characters and text up to `textLength`. Hosts drop an item of a `type` they
+  don't know, keeping the rest; anything else invalid refuses the message. Each
+  report replaces the last, and a new document clears it; hosts show it only
+  while its `id` is selected (in two-pane modes, the after pane's), lead their
+  details with it in their own design, and keep the raw fields a disclosure
+  away. No sections says the renderer has nothing of its own for the item, and
+  the host shows its own details. Send it for the selection whenever the
+  selection, the document or the options change what it says; the SDK's
+  `client.details` cuts text to its limits and drops items past what fits one
+  message, and kit renderers send it from `details` in their mount options.
+  Hosts before it (Projections 0.3.6 and earlier) drop it as an unknown message,
+  so a renderer can send it to any host.
 - `height` reports the content height in `px`.
 - `steps` reports `ends` (increasing progress stops where the host can pause)
   and optional `slots` (the number of step slots the presentation spans, used to

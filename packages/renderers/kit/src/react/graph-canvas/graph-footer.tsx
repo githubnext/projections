@@ -1,14 +1,19 @@
 // The graph's footer strip: the focused item's label or caption, and the menu of shared dependencies.
+import {useLayoutEffect, useRef, useState, type RefObject} from 'react'
 import type {TransitionEdge, TransitionNode} from '../../graph-transition.js'
+import {useStageInsetBottom} from '../shell/frame.js'
 import {displayed} from './cards.js'
 
 /**
- * The footer strip takes a row when it has something to say: the focused item's label or the shared dependencies.
- * A renderer that can focus items (it passes GraphCanvas `focus`, if only as `undefined`) has the strip from the start,
- * so focusing never changes the drawing's room and its fit. Until something is focused, the strip is blank and paints
- * nothing (`data-blank`): the stage shows through it. In a view where nothing can be selected
- * (`RendererEnvironment.selectable`), the strip is never drawn, in every pane alike. Whenever it isn't drawn, its
- * status stays mounted, visually hidden, so a focus is still announced.
+ * The footer strip floats over the stage's foot, above what the host overlays there (`stage-inset-bottom`), as the
+ * host's own overlays do: the stage and its dot grid run under it to the frame's bottom edge, and the drawing scrolls
+ * under it. The drawing keeps clear of it as it does of them (`onRoom`, which `LaidOutGraph` pads the drawing's foot by).
+ * It takes room when it has something to say: the focused item's label or the shared dependencies. A renderer that can
+ * focus items (it passes GraphCanvas `focus`, if only as `undefined`) has the strip from the start, so focusing never
+ * changes the drawing's room and its fit. Until something is focused, the strip is blank and paints nothing
+ * (`data-blank`): the stage shows through it, and the pointer reaches the drawing under it. In a view where nothing can
+ * be selected (`RendererEnvironment.selectable`), the strip is never drawn, in every pane alike. Whenever it isn't
+ * drawn, its status stays mounted, visually hidden, so a focus is still announced.
  */
 export function GraphFooter(props: {
   caption: string
@@ -22,12 +27,18 @@ export function GraphFooter(props: {
   sharedOpen: boolean
   setSharedOpen: (open: boolean | ((open: boolean) => boolean)) => void
   onSelect: (id: string) => void
+  /** Told how far the strip reaches up from the stage's bottom edge, CSS px, whenever it changes; 0 while it isn't drawn. */
+  onRoom: (room: number) => void
 }) {
-  const {caption, strip, shared, nodeById, sharedOpen, setSharedOpen, onSelect} = props
+  const {caption, strip, shared, nodeById, sharedOpen, setSharedOpen, onSelect, onRoom} = props
   const drawn = strip === 'reserved' || (strip === 'needed' && (caption !== '' || shared.length > 0))
+  const element = useRef<HTMLDivElement>(null)
+  useStripRoom(element, drawn, onRoom)
+  const text = useRef<HTMLSpanElement>(null)
+  const truncated = useTruncated(text, caption)
   return (
-    <div className={drawn ? 'graph-footer' : 'sr-only'} {...(!caption && shared.length === 0 ? {'data-blank': ''} : {})}>
-      <span role="status" {...(caption ? {title: caption} : {})}>
+    <div ref={element} className={drawn ? 'graph-footer' : 'sr-only'} {...(!caption && shared.length === 0 ? {'data-blank': ''} : {})}>
+      <span ref={text} role="status" {...(caption ? {title: caption} : {})} {...(truncated ? {'data-truncated': ''} : {})}>
         {caption}
       </span>
       {shared.length > 0 && (
@@ -58,4 +69,47 @@ export function GraphFooter(props: {
       )}
     </div>
   )
+}
+
+/**
+ * Measures how far the strip (`element`) reaches up from the bottom edge of the stage it floats over (its parent) while
+ * it is `drawn`, and tells `onRoom`; 0 while it isn't drawn. It is measured again whenever the strip, the stage (which a
+ * notice under it shortens) or the frame resizes, and when the host's `stage-inset-bottom`, which places it, changes.
+ */
+function useStripRoom(element: RefObject<HTMLDivElement | null>, drawn: boolean, onRoom: (room: number) => void): void {
+  const insetBottom = useStageInsetBottom()
+  useLayoutEffect(() => {
+    const strip = element.current
+    const stage = strip?.parentElement
+    if (!drawn || !strip || !stage) {
+      onRoom(0)
+      return undefined
+    }
+    const measure = () => onRoom(Math.max(0, Math.ceil(stage.getBoundingClientRect().bottom - strip.getBoundingClientRect().top)))
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(strip)
+    observer.observe(stage)
+    observer.observe(strip.ownerDocument.documentElement)
+    return () => observer.disconnect()
+  }, [element, drawn, onRoom, insetBottom])
+}
+
+/**
+ * Whether the caption (`element`, showing `caption`) is cut short by its ellipsis, measured again whenever it resizes:
+ * a truncated caption takes the pointer, so its title shows the whole of it on hover.
+ */
+function useTruncated(element: RefObject<HTMLSpanElement | null>, caption: string): boolean {
+  // Measured with the caption it was measured for, so a new or cleared caption is never taken for a cut one.
+  const [measured, setMeasured] = useState<{caption: string; cut: boolean}>()
+  useLayoutEffect(() => {
+    const text = element.current
+    if (!text || !caption) return undefined
+    const measure = () => setMeasured({caption, cut: text.scrollWidth > text.clientWidth})
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(text)
+    return () => observer.disconnect()
+  }, [element, caption])
+  return caption !== '' && measured?.caption === caption && measured.cut
 }

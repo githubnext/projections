@@ -80,16 +80,6 @@ export function snapshotSettings(search: string): SnapshotSettings {
 }
 
 /**
- * The rule for the scope a snapshot opens a comparison on, as `useProjection` options: `--focus all` (`scope: 'all'`)
- * turns the Changes scope off, so a renderer that lays out only what that scope shows draws everything, as the focus
- * alone (which only frames what is drawn) can't; otherwise the scope a comparison opens on (the definition's
- * `presentation.changesOnly`, else Changes).
- */
-export function snapshotScope(settings: Pick<SnapshotSettings, 'scope'>): {changesOnly?: false} {
-  return settings.scope === 'all' ? {changesOnly: false} : {}
-}
-
-/**
  * The same-origin custom renderer prefix from a `GET /api/renderers` response,
  * `/custom-renderers/<capability>/`, or undefined when the server serves none.
  */

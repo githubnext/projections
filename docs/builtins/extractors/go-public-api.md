@@ -13,7 +13,7 @@ importers and whether any change breaks compatibility.
 - Drawn by default with: [`api`](../renderers/api.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
-- Default timeout: 4 minutes (`execution.timeoutMs` 240000)
+- Default timeout: 10 minutes (`execution.timeoutMs` 600000)
 - Suggested when the repository has: `go.mod`, `**/go.mod`
 
 <!-- end generated: facts -->
@@ -28,9 +28,9 @@ Pairing it with the [`api-compatibility`](#classify-changes-as-breaking)
 comparator file classifies each change using the Go team's `apidiff` rules.
 
 Extraction requires `--trust` (see [What it reads](#what-it-reads)). Packages
-under `internal/` and `main` packages cannot be imported, so they are excluded
-from the public API. For TypeScript use
-[`typescript-public-api`](typescript-public-api.md), for Rust use
+under `internal/`, `main` packages and directories that hold only `_test.go`
+files cannot be imported, so they are excluded from the public API. For
+TypeScript use [`typescript-public-api`](typescript-public-api.md), for Rust use
 [`rust-public-api`](rust-public-api.md), and for .NET use
 [`dotnet-public-api`](dotnet-public-api.md).
 
@@ -79,25 +79,29 @@ tries per extractor tries them first.
 - **A small standard-library helper** shipped as source with Projections and
   executed with `go run` (or a prebuilt binary at `goHelperPath`), so nothing
   needs to be downloaded to run it.
-- **Your module cache, and Projections' build cache.** Go never downloads
-  another toolchain (`GOTOOLCHAIN=local`) and uses the module cache configured
-  in your Go environment. It builds into a
-  [build cache Projections keeps](../../runner/caches.md#toolchain-caches) to a
-  size budget (2 GiB by default), not your own `~/.cache/go-build`, so a sweep
-  doesn't grow your cache by gigabytes. Because extractors only see environment
-  variables you grant, include `HOME` (plus any custom `GOPATH`, `GOMODCACHE`,
-  or `GOFLAGS`) in `execution.environment`; `projections explore` and `adopt`
-  grant `HOME`, `GOPATH`, `GOMODCACHE` and `GOCACHE` (which Projections' own
-  build cache replaces). In offline environments, module dependencies must
-  already be cached or vendored. When `go.mod` needs a newer Go than the one on
+- **Projections' module and build caches.** Go never downloads another toolchain
+  (`GOTOOLCHAIN=local`). It downloads modules into a
+  [module cache Projections keeps](../../runner/caches.md#toolchain-caches) to a
+  size budget (4 GiB by default), copying those your own module cache already
+  holds rather than fetching them again, and builds into a build cache it keeps
+  to 2 GiB, not your own `~/go/pkg/mod` and `~/.cache/go-build`, so a sweep
+  doesn't grow your caches by gigabytes. A `GOMODCACHE` you set and grant is
+  used as it is instead. Because extractors only see environment variables you
+  grant, include `HOME` (plus any custom `GOPATH`, `GOMODCACHE`, or `GOFLAGS`)
+  in `execution.environment`; `projections explore` and `adopt` grant `HOME`,
+  `GOPATH`, `GOMODCACHE` and `GOCACHE` (which Projections' own build cache
+  replaces). In offline environments, module dependencies must already be in
+  your module cache or vendored. When `go.mod` needs a newer Go than the one on
   `PATH`, the error names the version: install it, or set `GOTOOLCHAIN=auto` and
   grant `GOTOOLCHAIN` so Go may switch to it. Go's temporary build directories
   (`go-build*`) go in a private `GOTMPDIR` that is removed when the extraction
   ends, even on timeout.
 
-The four-minute default covers most first runs. A large module on a cold build
-cache and a small machine can take longer: set `execution.timeoutMs` (up to
-3600000, an hour) to give it more.
+The ten-minute default is sized for a first run: a large root module
+type-checked with an empty Go build cache on a 2-vCPU runner (the slowest seen
+took about 7 minutes; warm runs take seconds to a minute). A larger one can take
+longer still: set `execution.timeoutMs` (up to 3600000, an hour) to give it
+more.
 
 Source locations are always relative to the repository root, including for a
 module below it. A revision without the module's `go.mod` (before it was added)
@@ -146,11 +150,11 @@ The summary bar tallies declarations and deltas (for example,
 
 ### Classify changes as breaking
 
-By default, the comparator only reports _that_ a declaration changed. To see
-whether a change breaks importers, use the `api-compatibility` comparator file
-shipped with Projections. Copy
-[`api-compatibility.comparator.yaml`](../../../packages/comparators/api-compatibility/api-compatibility.comparator.yaml)
-into your repository and reference it in your definition:
+The default comparator only reports _that_ a declaration changed. To see whether
+a change breaks importers, name the built-in
+[`api-compatibility`](../../../packages/comparators/api-compatibility/README.md)
+comparator, which ships with the CLI. `projections explore` proposes this
+extractor with it, so an adopted definition already names it:
 
 ```json
 {
@@ -158,7 +162,7 @@ into your repository and reference it in your definition:
   "title": "Public API",
   "extractor": "go-public-api",
   "renderer": "api",
-  "comparator": ".github/projections/api-compatibility.comparator.yaml",
+  "comparator": "api-compatibility",
   "execution": { "timeoutMs": 300000, "environment": ["HOME"] }
 }
 ```
@@ -196,6 +200,7 @@ full rule list.
 
 ```json
 {
+  "comparator": "api-compatibility",
   "execution": {
     "environment": [
       "HOME",
@@ -209,6 +214,11 @@ full rule list.
   },
   "extractor": "go-public-api",
   "id": "go-public-api",
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": "Go public API"
 }
@@ -261,8 +271,9 @@ surface you need to review:
 
 Try the lighter options first: `patterns` scopes the API to the packages you
 publish. To adjust what counts as breaking (for example, in a `v0` module), copy
-`api-compatibility.comparator.yaml` and edit its rules. To change the visual
-layout, keep this extractor and write a custom renderer.
+`api-compatibility.comparator.yaml` into the repository, edit its rules and name
+its path as the comparator. To change the visual layout, keep this extractor and
+write a custom renderer.
 
 **In VS Code**, open the Projections view, choose **+ New Projection…**, and
 select **Write a custom extractor, renderer or comparator** › **Custom

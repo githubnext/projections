@@ -10,7 +10,8 @@ import {crossingMorphs} from './crossing.js'
 import {diffFrame} from './diff-frame.js'
 import {transitionFrame} from './frame.js'
 import {stageLayout} from './layouts.js'
-import {layerBands} from './bands.js'
+import {bandsLayers, layerBands} from './bands.js'
+import {holdUnion} from './held-union.js'
 import {transitionTiming, type Ends} from './timing.js'
 
 /**
@@ -54,8 +55,9 @@ export async function createGraphTransition(
    * routes ELK made for the layout it shows.
    */
   let union = model.mode === 'comparison' ? await layout(every, undefined, undefined, true) : undefined
-  // Cards in a layer of the union (an extraction's own layout) share its depth in every layout (see `layerBands`).
-  const bands = layerBands(union ?? (await layout(active, 0)), orientation)
+  // Cards in a layer of the union (an extraction's own layout) share its depth in every layout but the diff's (see
+  // `layerBands` and `bandsLayers`).
+  const bands = bandsLayers(options) ? layerBands(union ?? (await layout(active, 0)), orientation) : new Map<string, number>()
   if (bands.size) {
     layout = stageLayout(model, entities, timing, options, bands)
     if (union) union = await layout(every, undefined, undefined, true)
@@ -106,14 +108,41 @@ export async function createGraphTransition(
       drawn.set(`${change.id}:before`, own).set(`${change.id}:after`, own)
     }
   }
-  const events = moves.map((move, index) => ({
-    ...move,
-    before: stages[index]!,
-    after: stages[index + 1]!,
-    redraw: crossingMorphs(stages[index]!, stages[index + 1]!, ends, axis, drawn),
-  }))
-
-  const frame = transitionFrame({entities, timing, stages, events, axis})
+  // Which routes each move redraws, once per pair of layouts: the held union's checks and the transition share them.
+  const redraws = new Map<GraphLayout, Map<GraphLayout, ReadonlySet<string>>>()
+  const redrawn = (before: GraphLayout, after: GraphLayout) => {
+    const known = redraws.get(before)?.get(after)
+    if (known) return known
+    const found = crossingMorphs(before, after, ends, axis, drawn)
+    redraws.set(before, (redraws.get(before) ?? new Map<GraphLayout, ReadonlySet<string>>()).set(after, found))
+    return found
+  }
+  const frameOf = (laid: readonly GraphLayout[]) =>
+    transitionFrame({
+      entities,
+      timing,
+      stages: laid,
+      events: moves.map((move, index) => ({
+        ...move,
+        before: laid[index]!,
+        after: laid[index + 1]!,
+        redraw: redrawn(laid[index]!, laid[index + 1]!),
+      })),
+      axis,
+    })
+  // Between the first step and the last, the union is held with no card moved one way that the last step moves back.
+  // How each route looks, as its layout bundles it: its change, then how the renderer draws it (`options.drawn`).
+  const looks = new Map<string, string>()
+  for (const {change, old, next, same} of edgeAliases) {
+    const look = (moment: number) => `${classifyChange(change)}|${options.drawn?.(timing.displayed(change, moment)) ?? ''}`
+    if (same && next) looks.set(change.id, look(1))
+    else {
+      if (old) looks.set(`${change.id}:before`, look(0))
+      if (next) looks.set(`${change.id}:after`, look(1))
+    }
+  }
+  if (union) holdUnion(stages, union, ends, axis, moves, looks, frameOf)
+  const frame = frameOf(stages)
   const diff = union ? diffFrame(union, entities, edgeAliases) : frame(1)
   return Object.assign(frame, {layouts: stages.filter((stage, index) => stages.indexOf(stage) === index), diff})
 }

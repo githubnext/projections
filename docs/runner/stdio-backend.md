@@ -123,7 +123,10 @@ service tests validate these responses against it
   `{"sequence", "builds"}`, describing each custom renderer build with
   `projection`, `phase` (`building`, `built`, `failed`, or `untrusted`), `error`
   (first error line or startup failure reason), `script` (`watch` or `build`),
-  `package`, `located` (whether the error names a file and position), `run`
+  `package`, `located` (whether the error names a file and position), `started`
+  (whether its script started: a build that fails without starting, such as one
+  whose dependencies aren't installed, had nothing to build with, and the
+  viewer's page says nothing of it while the renderer has a bundle), `run`
   (incremented per script start), `running`, `exit` (last exit code), and
   `lines` (output after sequence `N`, retaining the last 2000 lines). Passing
   `wait` long-polls until new output arrives after `N` or 20 seconds elapse.
@@ -139,12 +142,14 @@ service tests validate these responses against it
   `{"generation", "changes", "complete"}` immediately if the current generation
   differs from `N`, or waits up to 20 seconds for a change. `changes` reports
   what moved since `N`: `definitions`, `working-tree` (files reported by
-  `git status` that extractors read), and `extractor:<id>`, `renderer:<id>`,
+  `git status` that extractors read), `default-branch` (its tip moved, as a
+  fetch or a commit in another worktree moves it, which renames Branch changes;
+  no result is out of date), and `extractor:<id>`, `renderer:<id>`,
   `comparator:<id>`, `rules:<id>` or `scenarios:<id>` for a definition's
   declared files (`sources`, extractor command files, comparator file, renderer
-  bundle and dev server record, its `<id>.rules.yaml`, or renderer
-  `scenarios.json`). `complete` is false if `N` is older than the 64 retained
-  generations. `tree` holds the latest working-tree Git tree hash (matching
+  bundle and dev server record, its `rules.yaml`, or renderer `scenarios.json`).
+  `complete` is false if `N` is older than the 64 retained generations. `tree`
+  holds the latest working-tree Git tree hash (matching
   `provenance.execution.tree`) when available so clients can tell which
   displayed extractions are stale. Changes are debounced until files are quiet
   for 120 ms (up to 2 s max) so multi-step editor saves appear as one clean
@@ -160,7 +165,12 @@ service tests validate these responses against it
   `scopeVerified` is true. Definitions declaring `execution.buildOutputs` also
   include `buildOutputs`, the `{path, sha256}` of each file they match on disk
   now: an extraction that read them in place (`source: "local-in-place"`) is up
-  to date only while its `provenance.execution.buildOutputs` matches. Note that
+  to date only while its `provenance.execution.buildOutputs` matches.
+  Definitions with
+  [configuration files](../contracts/definitions.md#configuration) also include
+  `configuration`, the `{path, sha256}` of each file they match now: a
+  working-tree extraction that recorded them is up to date only while its
+  `provenance.configuration.files` matches, whatever its scope. Note that
   in-place toolchain extractions can also depend on other ignored files (such as
   installed dependencies) not reflected in this identity.
 - `GET /api/revisions?limit=N` returns `{"revisions": [...]}` for a revision
@@ -173,9 +183,12 @@ service tests validate these responses against it
   `{"head": {"commit", "branch", "dirty"}, "defaultBranch", "mergeBase", "bookmarks", "tags", "branches", "suggestions", "default"}`.
   `tags` (up to 20, newest first) and `branches` (up to 30, sorted by last
   commit, with `current`) have the shape `{"name", "commit", "date"}`.
-  `defaultBranch` comes from `origin` (falling back to `main` or `master`), and
-  `mergeBase` is the merge base with it whenever `HEAD` is on another branch.
-  `suggestions` lists candidate pairs
+  `defaultBranch` is `origin/HEAD`'s branch, the local branch of that name when
+  there is one, else the remote one; without `origin/HEAD`, the first of `main`,
+  `master`, `origin/main` and `origin/master`. Every surface uses this one
+  policy (trust's stricter `origin/HEAD`-only rule is separate). `mergeBase` is
+  the merge base with it whenever `HEAD` is on another branch. `suggestions`
+  lists candidate pairs
   `{"before"?, "after", "label", "source", "bookmark"?, "identical", "backwards"?, "error"?}`
   in default-selection priority: bookmarks from `.projections-bookmarks.json`,
   merge base → working tree on a feature branch, previous tag → `HEAD` (or
@@ -185,8 +198,38 @@ service tests validate these responses against it
   here, since that would require running the extractor). `backwards` flags pairs
   where After is older than Before (such as an ancestor commit, or a commit
   after the working tree). `default` selects the first suggestion that has
-  changes, resolves, and isn't backwards, falling back to `HEAD` (or the working
-  tree) alone.
+  changes, resolves, and isn't backwards, falling back to `HEAD` alone, or, in a
+  repository without commits, the working tree alone (`source: "now"`).
+- `GET /api/view` (repository mode) describes what a view shows, once for every
+  surface: the viewer's header, `current_view` and the other agent tools,
+  screenshots and VS Code's projection tabs render it rather than naming
+  revisions themselves. Its query names what to describe (`choice`, or `before`
+  and `after`, with `title` for a pull request's; neither for the choice a host
+  opens on), `projection`, `definitionRevision`, `scenario`, `hold` (the pair
+  asked for stays as it is rather than the choice resolving again) and `pinned`
+  (a host's pin, which the title mentions; it holds the pair too), and two
+  inputs for what differs between hosts on purpose: `opening`, the choice a host
+  opens on (`review`, the default: what the repository suggests reviewing, as
+  `default` above; `local-edits`: Branch changes when ahead, else Uncommitted
+  changes with edits, else Current state), and `verbosity` (`full`, the default:
+  `Branch changes · main → your files · 3 commits`; `compact`:
+  `Branch changes`). It returns the choice (`id`, `name`, `detail`, `text`,
+  `icon`, `title`, `meaning`, `fact`, `automatic`), `requested` when the choice
+  asked for doesn't apply here (with its `reason`; the rest describes the
+  opening choice), the `pair`, both sides (`ref`, `kind`, `name`, `detail`,
+  `text`, `icon`, `title`, `commit`, `subject`, `date`), `base` (the default
+  branch, its commit, `mergeBase` when `HEAD` is on another branch, and
+  `headMergeBase`, the common ancestor with `HEAD` even when it is detached,
+  which is where a detached commit's changes start), `head`, `uncommitted`
+  counts, `commits` between the sides, `single`, `backwards`, `pinned`, the
+  `definition` applied as a tagged `source` (`working-tree`, `revision`,
+  `document` or `scenario`) with the projection's uncommitted `edits` (`edited`
+  or `new`), their `editsKey` and whether they are `applied`, the comparison
+  `modes` in the order hosts offer them, and `text`, the one-line label. With
+  `choices=true` it also lists every choice the repository offers, each
+  `available` or with its `reason`. Once the default branch has moved on past
+  the merge base, Branch changes names the merge base rather than the branch:
+  `merge base with main (1a2b3c4d) → your files · 3 commits`.
 - `POST /api/definition` (repository mode) accepts
   `{"projectionId", "parts", "dryRun"?, "digest"?}` to update a working-tree
   definition's `extractor`, `comparator`, or `renderer` (pass `null` to remove
@@ -207,8 +250,8 @@ service tests validate these responses against it
   should run for the projection at `REV` (default `working-tree`): either
   `{"default": true}` (pointing to `engine/default-comparator.wasm`) or
   `{"rules": "<base64 comparator file>", "digest": "sha256:<comparator digest>"}`.
-  Pass `?rules=PATH&ref=REV` to fetch any `*.comparator.yaml` file at that
-  revision the same way so the Inspector can test it.
+  Pass `?rules=PATH&ref=REV` to fetch any comparator file at that revision the
+  same way so the Inspector can test it.
 - `GET /api/comparator-tests` (repository mode) parses the working tree's
   comparator test files without running them; see
   [Comparator tests](#comparator-tests).
@@ -300,12 +343,12 @@ using a shared definition revision, then run the comparator fetched from
 browser-safe types are exported from `@githubnext/projections-inspector`.
 
 Jobs surface raw stdout and stderr, normalized extractions or comparisons, and
-engine diagnostics (`TRUST_REQUIRED`, `RUNNER_ERROR`, or Engine codes). One job
-executes at a time across all connected views (panels and projection tabs), with
-up to 16 running or queued; the four most recent finished results stay in memory
-without persisting raw output. `--document FILE` loads a validated offline
-document and disables repository execution completely. `--png` runs the same
-in-process service for a single document and opens its chrome-free
+engine diagnostics (`TRUST_REQUIRED`, `INVALID_DEFINITION`, `RUNNER_ERROR`, or
+Engine codes). One job executes at a time across all connected views (panels and
+projection tabs), with up to 16 running or queued; the four most recent finished
+results stay in memory without persisting raw output. `--document FILE` loads a
+validated offline document and disables repository execution completely. `--png`
+runs the same in-process service for a single document and opens its chrome-free
 `?view=snapshot&theme=…&frame=…[&matte=…][&mode=…][&progress=…]` page, which
 sets `<html data-projections-snapshot="ready">` once every pane finishes
 painting (or `"failed"` with `data-projections-snapshot-error`).
@@ -406,8 +449,8 @@ directly.
 
 ## Comparator tests
 
-Tests for a custom comparator live right beside it—`X.comparator.test.yaml` for
-`X.comparator.yaml` (see the
+Tests for a custom comparator live right beside it—`comparator.test.yaml` for
+`comparator.yaml`, `X.comparator.test.yaml` for `X.comparator.yaml` (see the
 [comparator test format](../contracts/comparisons.md#comparator-tests)).
 `projections check` runs them automatically as its `comparator-tests` step for
 every projection using a custom comparator, right after the comparison and
@@ -468,17 +511,17 @@ dedicated test-change notification.
 
 ```json
 {"jsonrpc": "2.0", "id": 7, "method": "request", "params": {"method": "POST", "path": "/api/comparator-tests/run",
-  "body": {"path": ".github/projections/deps/deps.comparator.test.yaml", "cases": ["core leads"]}}}
+  "body": {"path": ".github/projections/deps/comparator.test.yaml", "cases": ["core leads"]}}}
 ```
 
 ```json
 {"jsonrpc": "2.0", "id": 7, "result": {"status": 200, "contentType": "application/json; charset=utf-8", "body": {"results": [{
-  "path": ".github/projections/deps/deps.comparator.test.yaml", "comparator": ".github/projections/deps/deps.comparator.yaml",
+  "path": ".github/projections/deps/comparator.test.yaml", "comparator": ".github/projections/deps/comparator.yaml",
   "projection": "deps", "cases": [{"id": "core leads", "name": "core leads", "status": "fail", "durationMs": 41,
-    "location": {"path": ".github/projections/deps/deps.comparator.test.yaml", "line": 4, "column": 11},
+    "location": {"path": ".github/projections/deps/comparator.test.yaml", "line": 4, "column": 11},
     "message": "`package:@acme/core` (step 2) is not in a step before `package:@acme/docs` (step 1)",
     "failures": [{"expectation": "/cases/0/expect/order/1",
       "message": "`package:@acme/core` (step 2) is not in a step before `package:@acme/docs` (step 1)",
-      "location": {"path": ".github/projections/deps/deps.comparator.test.yaml", "line": 8, "column": 34},
+      "location": {"path": ".github/projections/deps/comparator.test.yaml", "line": 8, "column": 34},
       "expected": ["package:@acme/core", "package:@acme/docs"], "actual": [2, 1]}]}]}]}}}
 ```

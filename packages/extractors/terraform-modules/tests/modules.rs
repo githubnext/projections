@@ -122,7 +122,7 @@ fn a_module_library_is_its_modules_declarations_and_their_references() {
     let policy = entity(&head, "modules/flow-log:data.aws_iam_policy_document.write");
     assert_eq!(policy["kind"], "data-source");
     assert_eq!(
-        policy["data"]["values"]["statement.resources"],
+        policy["data"]["values"]["statement[0].resources"],
         r#"["${aws_cloudwatch_log_group.this.arn}:*"]"#
     );
     assert_eq!(entity(&head, "var.azs")["kind"], "variable");
@@ -214,7 +214,7 @@ fn secrets_written_out_are_replaced_and_references_are_kept() {
     assert_eq!(database["data"]["values"]["password"], "(sensitive value)");
     assert_eq!(database["data"]["values"]["username"], "var.admin_password");
     // A tag's key names it; it isn't a key.
-    assert_eq!(database["data"]["values"]["tag.key"], r#""Name""#);
+    assert_eq!(database["data"]["values"]["tag[0].key"], r#""Name""#);
     let password = &entity(&extraction, "var.admin_password")["data"]["values"];
     assert_eq!(password["default"], "(sensitive value)");
     assert_eq!(password["type"], "string");

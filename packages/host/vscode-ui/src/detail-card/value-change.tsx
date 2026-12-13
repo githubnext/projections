@@ -3,18 +3,20 @@ const short = (text: string) => (text.length > 160 ? `${text.slice(0, 157)}…` 
 /**
  * A value that changed, in the renderer kit's `ValueChange` vocabulary: the old value struck through in a removed
  * pill, an arrow, then the new value in an added pill; assistive technology reads "was …, now …". A missing side shows
- * only the other pill; an unchanged value (one extraction) is plain.
+ * only the other pill; an unchanged value (one extraction) is plain. Values are code (the monospace font) unless `code`
+ * is false.
  */
-export function ValueChange({before, after}: {before?: string | undefined; after?: string | undefined}) {
+export function ValueChange({before, after, code = true}: {before?: string | undefined; after?: string | undefined; code?: boolean}) {
+  const font = code ? undefined : 'text'
   if (before !== undefined && before === after) {
     return (
-      <span className="phv-value" title={after}>
+      <span className="phv-value" data-font={font} title={after}>
         {short(after)}
       </span>
     )
   }
   return (
-    <span className="phv-value-change">
+    <span className="phv-value-change" data-font={font}>
       {before !== undefined && (
         <del className="phv-value-pill" data-change="removed" title={before}>
           <span className="phv-visually-hidden">was </span>

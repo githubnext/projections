@@ -31,15 +31,21 @@ func (f *flows) recordParams(files []*ast.File, info *types.Info) {
 }
 
 // holdArgs records what a call to a module function passes to its kept parameters. A wrapper call's one handler
-// argument (`auth(listItems)`, see handlerArg) is drawn as the route's handler already, so it isn't held again; a
-// variadic parameter isn't followed.
+// argument (`auth(listItems)`, see handlerArg) is drawn as the route's handler already, so it isn't held again, unless
+// the call returns several results; a variadic parameter isn't followed.
 func (r *routes) holdArgs(call *ast.CallExpr) {
 	callee := r.f.moduleCallee(r.info, call)
 	if callee == nil {
 		return
 	}
 	signature := callee.Origin().Type().(*types.Signature)
-	wrapped := r.handlerArg(call)
+	// A call with one result is read as a wrapper where it is a handler (`auth(list)`: list handles, auth wraps it), so
+	// its handler argument is drawn already. One with several results never is one (`view, admin := build(next)`): what
+	// it returns serves with what it was passed, so the argument is held like any other.
+	var wrapped ast.Expr
+	if signature.Results().Len() <= 1 {
+		wrapped = r.handlerArg(call)
+	}
 	for i, arg := range call.Args {
 		if i >= signature.Params().Len() || signature.Variadic() && i == signature.Params().Len()-1 {
 			return

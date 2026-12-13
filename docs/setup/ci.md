@@ -229,13 +229,11 @@ and gives the commands that [compare it](#comparing-a-pull-request) with
 Before running anything, the Action downloads the matching CLI binary for the
 runner's OS and architecture from GitHub Releases and verifies both its
 `.sha256` digest and its build provenance attestation, with no token
-([where the CLI comes from](#where-the-cli-comes-from)). By default, it picks
-the CLI release matching the Action's version tag: `@v0.7.0` installs v0.7.0,
-and `@v0` installs the release that `v0` currently points to, the newest stable
-v0 release, without jumping to v1. Each stable release advances its major tag
-(`v0`), while pinning a commit SHA, branch, or `@latest` installs the latest
-release, resolved once from where `github.com/<repository>/releases/latest`
-redirects.
+([where the CLI comes from](action-cli.md)). By default, it picks the CLI
+release matching the Action's version tag: `@v0.7.0` installs v0.7.0, and `@v0`
+the release `v0` points to, without jumping to v1. Each stable release advances
+its major tag (`v0`), while pinning a commit SHA, branch, or `@latest` installs
+the latest release.
 
 <!-- prettier-ignore -->
 | Input | Default | Meaning |
@@ -253,16 +251,8 @@ redirects.
 | `snapshots-commit`, `snapshots-path`, `snapshots-commit-message`, `snapshots-branch` | | Deprecated: the [publish command](#publishing-snapshots) replaces them. |
 | `version` | the Action's version | A CLI release such as `v0.1.0`, a major version such as `v0` (its newest stable release), or `latest`. |
 | `build-from-source` | `false` | Build the CLI from the Action's source instead (needs Rust), for testing unreleased versions. |
-| `cli-path` | none | Use a CLI an earlier step installed and verified instead, [where the job can't reach github.com](#where-the-cli-comes-from). |
+| `cli-path` | none | Use a CLI an earlier step installed and verified instead, [where the job can't reach github.com](action-cli.md). |
 | `working-directory`, `artifact-name`, `hosted-url`, `token`, `cli-repository` | | Less common settings, documented in `action.yml`. |
-
-### Where the CLI comes from
-
-The Action installs the CLI from the public release on github.com, with no token
-on any host and no GitHub API request, and verifies its attestation bundle
-locally. [Where the Action's CLI comes from](action-cli.md) explains the
-verification, which releases it installs, and `cli-path` for a job that can't
-reach github.com.
 
 ### Not produced
 

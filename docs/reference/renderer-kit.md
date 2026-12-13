@@ -4981,8 +4981,9 @@ stepZoom(current: number, factor: number, fit: number): number
 ```
 
 The zoom a step from `current` by `factor` (a zoom control's or the wheel's) lands on: within the zoom range
-(`clampZoom`), but never the other way from the step, so zooming out from a zoom held below the fit (`heldZoom`) keeps
-it rather than enlarging the drawing to the fit, and zooming in never shrinks it.
+(`clampZoom`), but never the other way from the step. Below the fit, where only a held scale puts it (`heldZoom`),
+zooming in steps towards the fit by `factor` and zooming out keeps the zoom, rather than either enlarging the drawing
+to the fit at once.
 
 ### `sTurn`
 

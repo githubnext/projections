@@ -166,12 +166,13 @@ no longer works; rebuild it from the Go SDK.
 
 ## Extending it with your conventions
 
-The built-in is a composition of the Go SDK's public
+The built-in is composable: it is composed from the Go SDK's public
 [`requestflows`](../../../packages/extractors/sdk-go/requestflows/README.md)
-package. When your code follows a convention the built-in can't know, such as
+components. When your code follows a convention the built-in can't know, such as
 tools dispatched by a constant, or a capability decided by which predicate lists
-a name, write it as a pass of your own and run the built-in with it as a custom
-extractor. See
+a name, write it as a pass of your own and assemble it with the built-in's
+components in a small typed program, run as a custom extractor, without forking
+the built-in. See
 [Extending](../../../packages/extractors/go-request-flows/README.md#extending).
 
 ## What a comparison shows

@@ -3,9 +3,9 @@
 //! Runs a program of the Go SDK module (`packages/extractors/sdk-go`, or a
 //! compatible prebuilt one) with the project's own Go toolchain. The module
 //! uses only the Go standard library, so building it needs neither network
-//! access nor a module cache. A decomposed built-in is a command of its own
+//! access nor a module cache. A composable built-in is a command of its own
 //! (`cmd/<id>`) that reads the extractor request on stdin, as an extension of
-//! it does ([`run_program`]); the built-ins not yet decomposed share the legacy
+//! it does ([`run_program`]); the built-ins not yet composable share the legacy
 //! helper (`internal/helper`), whose modes turn the loaded packages into one
 //! JSON document ([`run_helper`]).
 
@@ -23,7 +23,7 @@ pub use relevance::package_sources;
 /// Where installed distributions keep the Go SDK module's source.
 pub const HELPER_ASSET: &str = "helpers/go";
 
-/// The legacy helper's package in the Go SDK module, for the built-ins not yet decomposed.
+/// The legacy helper's package in the Go SDK module, for the built-ins not yet composable.
 pub const LEGACY_HELPER: &str = "./internal/helper";
 
 /// The oldest toolchain that builds the Go SDK module; matches its `go.mod`.

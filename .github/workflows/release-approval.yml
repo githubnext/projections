@@ -4,7 +4,9 @@ name: Release approval
 # release's assets attested, so neither a release nor its attestations exist without that approval. GitHub creates an
 # environment a job names that doesn't exist, without protection, so the check fails closed first: the environment
 # must exist, require a reviewer and let only v*.*.* tags deploy. Once approved, it drafts the release with its notes,
-# which dist's announce job publishes with the assets (create-release = false). See docs/maintainers/releasing.md.
+# which dist's announce job publishes with the assets (create-release = false). Before any is attested, the checksum
+# files dist writes are rewritten in sha256sum's format in their artifacts, which announce attaches. See
+# docs/maintainers/releasing.md.
 on:
   workflow_call:
     inputs:
@@ -61,9 +63,83 @@ jobs:
             "$scratch/policies.json" > /dev/null \
             || fail "Only $TAGS tags may deploy to the $ENVIRONMENT environment, but its deployment policies are $(jq -c '[.branch_policies[]? | {name, type}]' "$scratch/policies.json")."
           echo "$ENVIRONMENT requires a reviewer, and only $TAGS tags may deploy to it."
+  # dist (0.34.0) marks each checksum line binary and leaves a blank line after the last, which `shasum --check` reports
+  # as improperly formatted: each archive's .sha256, in its build's artifact, and sha256.sum, in the global one.
+  local-checksums:
+    name: Checksum files (${{ join(matrix.targets, ', ') }})
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(inputs.plan).ci.github.artifacts_matrix.include }}
+    env:
+      ARTIFACT: artifacts-build-local-${{ join(matrix.targets, '_') }}
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .node-version
+            tools/scripts/release-checksums.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: artifact
+      - name: Rewrite the checksum files in sha256sum's format
+        shell: bash
+        run: node tools/scripts/release-checksums.mjs artifact
+      # The same artifact, in its place: announce attaches what it holds.
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: artifact/
+          if-no-files-found: error
+          overwrite: true
+  global-checksums:
+    name: Checksum files (global)
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      ARTIFACT: artifacts-build-global
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .node-version
+            tools/scripts/release-checksums.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: artifact
+      - name: Rewrite the checksum files in sha256sum's format
+        shell: bash
+        run: node tools/scripts/release-checksums.mjs artifact
+      # The same artifact, in its place: announce attaches what it holds.
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: artifact/
+          if-no-files-found: error
+          overwrite: true
   approve:
     name: Approve and attest
-    needs: check
+    needs: [check, local-checksums, global-checksums]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     # Required reviewers on this environment are the release's human approval.

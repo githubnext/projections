@@ -141,6 +141,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     labelLines,
     compactIds,
     props.kindLine,
+    props.kindLabel,
     props.detail,
     props.prose,
     props.describeStatus,

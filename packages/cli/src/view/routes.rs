@@ -28,12 +28,6 @@ fn page(nonce: &str) -> String {
     )
 }
 const SCRIPT: &str = "import {mountViewer} from './mount.js'\nmountViewer(document.getElementById('root'))\n";
-/// What any request without the token gets, the bare port's included: what the viewer is and how to get its link,
-/// never the link itself. Only the person's own agent or terminal has the token; a page that redirected the bare port
-/// to it would hand it to anything on the machine that can reach the port.
-const NEEDS_LINK: &str = include_str!("needs-link.html");
-/// The policy of the page above: no script, no requests.
-const NEEDS_LINK_CSP: &str = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
 const MAX_BODY_BYTES: usize = 256 * 1024;
 /// The service's routes a viewer page reads: never a write.
 const READS: &[&str] = &[
@@ -54,7 +48,7 @@ const READS: &[&str] = &[
 
 type Failure = (StatusCode, String);
 
-fn text(status: StatusCode, body: &str) -> Response {
+pub(super) fn text(status: StatusCode, body: &str) -> Response {
     let mut response = (status, body.to_owned()).into_response();
     let headers = response.headers_mut();
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
@@ -98,13 +92,7 @@ pub(super) async fn route(State(shared): State<Arc<Shared>>, request: Request) -
     let rest = path.strip_prefix('/').unwrap_or_default();
     let (token, rest) = rest.split_once('/').unwrap_or((rest, ""));
     if !bool::from(token.as_bytes().ct_eq(shared.token.as_bytes())) {
-        shared.seen.without_token();
-        if request.method() == Method::GET {
-            let mut response = bytes_response(NEEDS_LINK.as_bytes().to_vec(), "text/html; charset=utf-8", Some(NEEDS_LINK_CSP));
-            *response.status_mut() = StatusCode::NOT_FOUND;
-            return response;
-        }
-        return text(StatusCode::NOT_FOUND, "Not found");
+        return super::proof::without_token(&shared, &request);
     }
     // The page's script and styles are relative to the tokened directory: a page requested without its trailing
     // slash would resolve them outside it, without the token, and never run.

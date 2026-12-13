@@ -397,6 +397,25 @@ async fn the_bare_port_says_how_to_get_the_link_without_giving_it() {
 }
 
 #[tokio::test]
+async fn the_viewer_proves_it_holds_its_token_without_giving_it() {
+    let fixture = Fixture::new().await;
+    let url = fixture.viewer.url().to_owned();
+    let token = url.trim_end_matches('/').rsplit('/').next().unwrap().to_owned();
+    // A reconnecting page asks without the token, and checks the answer with the token it has.
+    let nonce = "0123456789abcdef0123456789abcdef";
+    let answer = raw_answer(&url, &format!("/proof?nonce={nonce}"), None).await;
+    let body = answer.rsplit("\r\n\r\n").next().unwrap().trim();
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    assert_eq!(Some(body), projections_cli::view::address::proof(&token, nonce).as_deref());
+    assert!(!answer.contains(&token), "the proof never gives the token");
+    // A nonce it won't sign, and another host, get nothing.
+    assert_eq!(raw(&url, "/proof?nonce=abc", None).await, 400);
+    assert_eq!(raw(&url, "/proof", None).await, 400);
+    assert_eq!(raw(&url, &format!("/proof?nonce={nonce}"), Some("attacker.example")).await, 403);
+    fixture.close().await;
+}
+
+#[tokio::test]
 async fn current_view_names_the_definition_the_viewer_applies_and_modes_in_host_order() {
     let fixture = Fixture::starting(false, Some("HEAD"), |_| {}).await;
     // A local edit the viewer deliberately doesn't apply.
@@ -421,11 +440,11 @@ async fn current_view_names_the_definition_the_viewer_applies_and_modes_in_host_
         .unwrap();
     let text = read["content"][0]["text"].as_str().unwrap();
     assert!(
-        text.contains("\nDefinition applied: HEAD's: the definition's uncommitted edits are not applied.\n"),
+        text.contains("\n> Definition applied: HEAD's: the definition's uncommitted edits are not applied.\n"),
         "{text}"
     );
     assert!(!text.contains("with any uncommitted edits"), "{text}");
-    assert!(text.contains("\nMode: Diff (of Diff, Animated, Swipe).\n"), "{text}");
+    assert!(text.contains("\n> Mode: Diff (of Diff, Animated, Swipe).\n"), "{text}");
     assert!(
         text.contains("\nShowing: Last commit (previous commit → last commit). Before "),
         "{text}"
@@ -592,7 +611,7 @@ async fn show_resolves_choices_and_pages_follow_and_report() {
         .json()
         .unwrap();
     let text = read["content"][0]["text"].as_str().unwrap();
-    assert!(text.contains(&format!("\nNotice: {notice}\n")), "{text}");
+    assert!(text.contains(&format!("\n> Notice: {notice}\n")), "{text}");
     // A page that hasn't caught up never undoes the agent's change.
     let stale = json!({"page": "p2", "generation": 1, "selection": null});
     fixture.request("POST", "view/report", Some(&stale)).await;

@@ -143,25 +143,30 @@ pub async fn live(root: &Path, limit: Duration) -> Option<Record> {
     None
 }
 
-/// Whether the viewer answers at its URL, as the process its record names.
+/// Whether the viewer answers at its URL, as the process its record names (`names_process`).
 async fn answers(record: &Record, limit: Duration) -> bool {
     match super::client::request(record.endpoint(), "GET", "control/state", None, limit).await {
-        Ok(response) if response.status == 200 => response
-            .json()
-            .is_ok_and(|state| state["pid"].as_u64().is_none_or(|pid| pid == u64::from(record.pid))),
+        Ok(response) if response.status == 200 => response.json().is_ok_and(|state| names_process(&state, record.pid)),
         _ => false,
     }
 }
 
-/// Whether the process `pid` is running.
+/// Whether a viewer's state names the process `pid`: a server that doesn't say which process it is (another program,
+/// or another user's server at the port a stale record names) isn't the recorded viewer.
+fn names_process(state: &serde_json::Value, pid: u32) -> bool {
+    state["pid"].as_u64() == Some(u64::from(pid))
+}
+
+/// Whether the process `pid` is running as this user. One running as another user (EPERM) isn't this user's viewer,
+/// whatever its record says: a stale record's pid can name another user's process.
 pub fn process_alive(pid: u32) -> bool {
     #[cfg(unix)]
     {
         let Ok(pid) = libc::pid_t::try_from(pid) else {
             return false;
         };
-        // Signal 0 checks without signalling; EPERM means it runs as another user.
-        pid > 0 && (unsafe { libc::kill(pid, 0) } == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM))
+        // Signal 0 checks without signalling; EPERM means it runs as another user, so it isn't ours.
+        pid > 0 && unsafe { libc::kill(pid, 0) } == 0
     }
     #[cfg(windows)]
     {
@@ -227,6 +232,20 @@ mod tests {
         let pid = child.id();
         child.wait().unwrap();
         assert!(!process_alive(pid), "a process that exited");
+        // Another user's process (init, as anyone but root) isn't this user's viewer.
+        #[cfg(unix)]
+        if unsafe { libc::geteuid() } != 0 {
+            assert!(!process_alive(1), "another user's process");
+        }
+    }
+
+    #[test]
+    fn only_a_state_naming_the_recorded_process_is_its_viewer() {
+        assert!(names_process(&json!({"pid": 7}), 7));
+        assert!(!names_process(&json!({"pid": 8}), 7));
+        // A server that says no process (another program, or another user's at a stale record's port) isn't it.
+        assert!(!names_process(&json!({}), 7));
+        assert!(!names_process(&json!({"pid": "7"}), 7));
     }
 
     #[test]

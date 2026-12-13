@@ -55,7 +55,13 @@ local users and against web pages that can hit loopback without reading
 responses (no CORS, plus the `Host` check). The only thing that changes is how
 long a leaked link (from a browser's history, a log or a screenshot) stays
 valid: no longer than the viewer that started within a day of the token's making
-runs, which `--rotate` cuts short.
+runs, which `--rotate` cuts short. A page that lost its server doesn't send its
+token to whatever answers at its URL next: it first asks for a proof
+(`GET /proof?nonce=N`, the one request the viewer answers without its token),
+HMAC-SHA256 of a fresh 128-bit nonce keyed by the token, and polls with the
+token only once that proof checks out. A process that takes the port while the
+viewer is stopped can't make the proof, so it never sees the token, and the next
+viewer can still serve the link the pages hold.
 
 **The link shows the viewer; only the control key drives it.** The agents'
 control endpoints (`TOKEN/control/…`: showing a projection, the tools, refresh,
@@ -73,14 +79,19 @@ doesn't remove the record (and with it the key) of one that still runs. The
 page's own `POST`s (`view/report`, `view/choose`, extraction jobs) must say they
 are JSON (`Content-Type: application/json`), as the page's requests do: a web
 page elsewhere can send `text/plain` or a form to loopback without a preflight,
-but not JSON. `current_view` heads what the page reported as data from the page,
-not instructions, since anything holding the link can report as a page does.
+but not JSON. `current_view` quotes what the page reported between a heading
+that calls it data from the page, not instructions, and a closing line, each
+reported line prefixed with `> ` and broken at every line end it holds, since
+anything holding the link can report as a page does and no reported text can end
+the quote.
 
 `projections view show --open` doesn't put the link on any process's command
 line, where other users can read it (`/proc` on Linux, `ps` elsewhere): it
 writes an owner-only page in the per-user cache (`views/<digest>.open.html`)
 that sends the browser on to the link without a referrer, and opens that file
-instead.
+instead. The page holds the token, so the viewer removes its launch pages once a
+page connects, and when it stops; `view stop --rotate` removes those of the
+token it forgets.
 
 **The bare port explains itself and leaks nothing.** Any request whose path
 doesn't start with the token (the bare port, a typo, or a pre-rotation link)
@@ -123,8 +134,10 @@ tracks the active server's URL, token, control key, PID, and whether `--trust`
 is enabled (and is read only if it is a regular file owned by the current user
 and unreadable by others, like the address file) so subcommands and
 `projections mcp` can find it. Because a stale record can survive a crash or
-reboot, we only trust it if the PID is alive and `control/state` at that URL
-confirms the same PID; otherwise it is cleaned up and replaced.
+reboot, we only trust it if the PID is alive as the current user (a process of
+another user's isn't ours) and `control/state` at that URL names that same PID
+(a server that names none isn't the viewer); otherwise it is cleaned up and
+replaced.
 
 `projections view stop` shuts down the running viewer via `control/stop`, giving
 in-flight requests two seconds before closing them so open long-polls never hang

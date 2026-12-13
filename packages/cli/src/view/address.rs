@@ -75,6 +75,42 @@ pub fn token_for(kept: Option<&Address>, replacing: Option<(u16, &str)>, port: u
     }
 }
 
+/// What a viewer's proof (`GET /proof?nonce=…`) signs before the nonce, so the proof is good for nothing else.
+pub const PROOF_CONTEXT: &str = "projections-viewer-proof\n";
+/// The shortest and longest nonce a proof is made for, in hex digits: at least 128 bits, so one isn't guessed ahead.
+pub const PROOF_NONCE_DIGITS: std::ops::RangeInclusive<usize> = 32..=128;
+
+/// The viewer's proof that it holds `token`, for a page reconnecting to its URL (`GET /proof?nonce=N`, which needs no
+/// token): HMAC-SHA256 keyed by the token over [`PROOF_CONTEXT`] and the page's nonce, in hex. A page sends its token
+/// only to a server whose proof matches, so a process that took the port after the viewer stopped never gets it. `None`
+/// for a nonce that isn't [`PROOF_NONCE_DIGITS`] hex digits.
+pub fn proof(token: &str, nonce: &str) -> Option<String> {
+    let hex = PROOF_NONCE_DIGITS.contains(&nonce.len()) && nonce.bytes().all(|byte| byte.is_ascii_hexdigit());
+    hex.then(|| hex_bytes(&hmac_sha256(token.as_bytes(), format!("{PROOF_CONTEXT}{nonce}").as_bytes())))
+}
+
+/// HMAC-SHA256 (RFC 2104) of `message` keyed by `key`.
+fn hmac_sha256(key: &[u8], message: &[u8]) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    const BLOCK: usize = 64;
+    const INNER: u8 = 0x36;
+    const OUTER: u8 = 0x5c;
+    let mut block = [0u8; BLOCK];
+    if key.len() > BLOCK {
+        block[..32].copy_from_slice(&Sha256::digest(key));
+    } else {
+        block[..key.len()].copy_from_slice(key);
+    }
+    let pad = |with: u8| block.map(|byte| byte ^ with);
+    let inner = Sha256::new().chain_update(pad(INNER)).chain_update(message).finalize();
+    Sha256::new().chain_update(pad(OUTER)).chain_update(inner).finalize().into()
+}
+
+/// Bytes in lowercase hex.
+fn hex_bytes(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 /// Now, in seconds since the Unix epoch, as [`Address::issued`] counts.
 pub fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs())
@@ -143,6 +179,33 @@ pub(super) fn private_file(file: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_proof_is_the_tokens_hmac_of_the_nonce() {
+        // RFC 4231, test case 2.
+        assert_eq!(
+            hex_bytes(&hmac_sha256(b"Jefe", b"what do ya want for nothing?")),
+            "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
+        );
+        // A key longer than the block is hashed first (RFC 4231, test case 6).
+        assert_eq!(
+            hex_bytes(&hmac_sha256(
+                &[0xaa; 131],
+                b"Test Using Larger Than Block-Size Key - Hash Key First"
+            )),
+            "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54"
+        );
+        // The page's check (`host/inspector`'s viewer proof test) expects this value for the same token and nonce.
+        let nonce = "0123456789abcdef0123456789abcdef";
+        assert_eq!(
+            proof("ab12", nonce).as_deref(),
+            Some("cd93c26d7535683215295eaeb9b2b69fed1e4244412cc11b8b4ddc94c4dc7b10")
+        );
+        assert_ne!(proof("ab12", nonce), proof("ab13", nonce));
+        for nonce in ["", "abc", &"g".repeat(32), &"a".repeat(129)] {
+            assert_eq!(proof("ab12", nonce), None, "{nonce}");
+        }
+    }
 
     #[test]
     fn addresses_round_trip_and_reject_other_documents() {

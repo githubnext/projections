@@ -271,6 +271,10 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
             }
             None => println!("No viewer is running for this repository."),
         }
+        // Its launch pages hold the token being forgotten.
+        if rotate && let Some(kept) = address::read(root) {
+            crate::view::launch::forget_cached(&kept.token);
+        }
         if rotate && address::forget(root) {
             println!("Forgot its link: the next viewer has a new one, and earlier links no longer work.");
         }

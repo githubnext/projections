@@ -19,9 +19,11 @@ pub mod address;
 pub mod client;
 pub mod documents;
 mod guard;
+pub mod launch;
 pub mod modes;
 mod named;
 mod pages;
+mod proof;
 pub mod registry;
 mod routes;
 mod seen;
@@ -439,9 +441,12 @@ fn shown_projections(shared: &Shared) -> Vec<String> {
     projections
 }
 
-/// Stops the server, whether or not its shutdown is being awaited yet.
+/// Stops the server, whether or not its shutdown is being awaited yet, and removes its launch pages
+/// ([`launch::forget`]): a page that never connected has no viewer to reach.
 fn stop(shared: &Shared) {
-    shared.closing.send_replace(true);
+    if !shared.closing.send_replace(true) {
+        launch::forget_cached(&shared.token);
+    }
 }
 
 /// A service route's JSON answer, or the message it refused with.

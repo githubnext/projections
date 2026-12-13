@@ -12,6 +12,7 @@ import {createActor} from '@githubnext/projections-machine'
 import type {InspectorHandle} from '../control.js'
 import {mountInspector, type MountedInspector} from '../mount.js'
 import type {InspectorHost} from '../host.js'
+import {serverProves} from './proof.js'
 import {InspectorRequestError, requestErrorMessage, type InspectorTransport} from '../transport.js'
 import {apply} from './apply.js'
 import {viewerConnection, type Answer} from './lifecycle.js'
@@ -159,9 +160,15 @@ export function mountViewer(element: HTMLElement, options: MountViewerOptions = 
           .catch(noop)
           .finally(() => send({type: 'posted'})),
       // One long poll per page: the state, and the build phase with it (browsers allow few connections per host).
-      poll: async ({since, build, delayMs}, {send, signal}) => {
+      poll: async ({since, build, delayMs, verify}, {send, signal}) => {
         if (delayMs) await sleep(delayMs, signal)
         if (signal.aborted) return
+        // Reconnecting over its own fetches, the page sends its token only to a server that proves it holds it; a host
+        // relaying its requests (`transport`) knows its server.
+        if (verify && !options.transport && !(await serverProves(base, signal))) {
+          if (!signal.aborted) send({type: 'failed'})
+          return
+        }
         const query = new URLSearchParams({
           ...(capture ? {} : {page}),
           ...named,

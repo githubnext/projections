@@ -64,7 +64,7 @@ test('the first state that shows a projection mounts the Inspector, once; an ans
   )
   const same = run(shown.state, {type: 'answered', answer: answer(3, {build: {version: 1, phase: 'building'}})})
   assert.deepEqual(same.effects, [{type: 'build'}])
-  assert.deepEqual(viewerConnection.activities(same.state), [{type: 'poll', key: 'poll:4', since: 3, build: 1, delayMs: 0}])
+  assert.deepEqual(viewerConnection.activities(same.state), [{type: 'poll', key: 'poll:4', since: 3, build: 1, delayMs: 0, verify: false}])
 })
 
 test("a server that stops answering stops the page, which asks again every 2 s, takes no reports, and resumes reporting when it's back", () => {
@@ -72,7 +72,7 @@ test("a server that stops answering stops the page, which asks again every 2 s, 
   const stopped = run(live, {type: 'failed'}, report('b'))
   assert.deepEqual(stopped.effects, [{type: 'stop'}])
   assert.deepEqual(viewerConnection.activities(stopped.state), [
-    {type: 'poll', key: 'poll:2', since: undefined, build: undefined, delayMs: retryMs},
+    {type: 'poll', key: 'poll:2', since: undefined, build: undefined, delayMs: retryMs, verify: true},
   ])
   const resumed = run(stopped.state, {type: 'failed'}, {type: 'answered', answer: answer(1)}, report('a'))
   assert.equal(resumed.effects[0].type, 'resume')

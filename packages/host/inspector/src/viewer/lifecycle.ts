@@ -70,7 +70,8 @@ export type ConnectionEffect =
 
 /**
  * A long poll: past `since` (at once without one), after `delayMs`; or the report in flight, which a page that stops
- * abandons.
+ * abandons. A stopped page's poll first has the server at its URL prove it holds the page's token (`verify`, see
+ * `serverProves`), since another process may have taken the port.
  */
 export type ConnectionActivity =
   | {
@@ -79,6 +80,7 @@ export type ConnectionActivity =
       readonly since: number | undefined
       readonly build: number | undefined
       readonly delayMs: number
+      readonly verify: boolean
     }
   | {readonly type: 'post'; readonly key: string; readonly body: unknown}
 
@@ -152,7 +154,7 @@ export const viewerConnection = defineMachine<Connection, ConnectionEvent, Conne
         unmounted: ended,
       },
       activities: ({asks, since, build, outbox}) => [
-        {type: 'poll', key: `poll:${asks}`, since, build: build?.version, delayMs: 0},
+        {type: 'poll', key: `poll:${asks}`, since, build: build?.version, delayMs: 0, verify: false},
         ...(outbox.sending ? [{type: 'post', key: `post:${outbox.sending.seq}`, body: outbox.sending.body} as const] : []),
       ],
     },
@@ -166,7 +168,7 @@ export const viewerConnection = defineMachine<Connection, ConnectionEvent, Conne
         unmounted: ended,
       },
       activities: connection => [
-        {type: 'poll', key: `poll:${connection.asks}`, since: undefined, build: connection.build?.version, delayMs: retryMs},
+        {type: 'poll', key: `poll:${connection.asks}`, since: undefined, build: connection.build?.version, delayMs: retryMs, verify: true},
       ],
     },
     replaced: {on: {answered: ignore, failed: ignore, report: ignore, posted: ignore, unmounted: ended}},

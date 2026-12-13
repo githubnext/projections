@@ -37,30 +37,41 @@ Running the helper requires `--trust`.
   `go run -mod=mod . <mode> -dir <module directory> <patterns...>` from the
   helper module, so building the helper needs no network access or module cache.
 
-Go uses **your existing module cache**: the `GOMODCACHE` granted through
-`execution.environment`, otherwise the one `go env GOMODCACHE` reports for your
-own Go configuration, so dependencies you already downloaded are not fetched
-again. It builds into **Projections' own build cache**, which the runner gives
-every extractor in `GOCACHE` (replacing a granted one), keeps across extractions
-and sweeps, and trims to a size budget (see
+Go downloads into **Projections' own module cache** and builds into its **own
+build cache**, which the runner gives every extractor in `GOMODCACHE` and
+`GOCACHE`, keeps across extractions and sweeps, and trims to size budgets (see
 [toolchain caches](../../../docs/runner/caches.md#toolchain-caches)), so a sweep
-never grows your own `~/.cache/go-build`. Run by hand without the runner, it
-uses your own build cache as `go env GOCACHE` reports it, or a private one when
-Go reports none (`GOCACHE=off`). Like every extractor, a Go extractor sees only
-the variables the definition grants, so grant the ones your configuration lives
-in, typically `HOME` (or `USERPROFILE`, `LOCALAPPDATA` and `APPDATA` on
-Windows), and any of `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `GOPATH` and `GOENV`
-you set. They are used only to ask Go where the caches are, never passed to the
-build. It runs with a private `GOPATH` and `GOTOOLCHAIN=local` (Go never
-downloads another toolchain). The project's own module dependencies are the
-project's concern: `go list` resolves them as the repository's Go would. To use
-the CI's module cache or vendoring, or to allow toolchain switching, grant any
-of `GOMODCACHE`, `GOPATH`, `GOFLAGS`, `GOPROXY`, `GOTOOLCHAIN` (or other Go
-variables) through `execution.environment`; granted `GOFLAGS` never change how
-the helper is built. Without network access, the project's own dependencies must
-already be vendored or present in the module cache. When the module cache can't
-be determined (for example, with neither `HOME` nor `GOPATH` granted), the
-helper fails and asks for `GOMODCACHE`.
+never grows your own `~/go/pkg/mod` or `~/.cache/go-build`. The module cache is
+given what yours holds first: the files of the module versions `go.sum` (and a
+workspace's `go.work.sum` and members' `go.sum`) names that the module cache
+`go env GOMODCACHE` reports for your own Go configuration holds, and the
+checksum database records Go cached, are hard-linked or copied into it (copied
+when Go may rewrite them in place), so dependencies you already downloaded are
+not fetched or verified again, and everything else (`GOPROXY`, `GOPRIVATE`,
+`GONOPROXY`, `GONOSUMDB`, `GOSUMDB`, `GOFLAGS`) is left as it was. A prebuilt
+helper (`goHelperPath`) gets the same, and when Go may switch toolchains
+(`GOTOOLCHAIN` other than `local`), so does the toolchain `go.mod` asks for. The
+helper marks the module versions it loads, so a trim keeps them longest. A
+`GOMODCACHE` you set and grant through `execution.environment` replaces
+Projections' module cache and is used as it is (the runner lists the caches it
+set in `PROJECTIONS_TOOLCHAIN_CACHES`). Run by hand without the runner, it uses
+that granted `GOMODCACHE` or your own module cache, and your own build cache as
+`go env GOCACHE` reports it, or a private one when Go reports none
+(`GOCACHE=off`). Like every extractor, a Go extractor sees only the variables
+the definition grants, so grant the ones your configuration lives in, typically
+`HOME` (or `USERPROFILE`, `LOCALAPPDATA` and `APPDATA` on Windows), and any of
+`XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `GOPATH` and `GOENV` you set. They are used
+only to ask Go where the caches are, never passed to the build. It runs with a
+private `GOPATH` and `GOTOOLCHAIN=local` (Go never downloads another toolchain).
+The project's own module dependencies are the project's concern: `go list`
+resolves them as the repository's Go would. To use the CI's module cache or
+vendoring, or to allow toolchain switching, grant any of `GOMODCACHE`, `GOPATH`,
+`GOFLAGS`, `GOPROXY`, `GOTOOLCHAIN` (or other Go variables) through
+`execution.environment`; granted `GOFLAGS` never change how the helper is built.
+Without network access, the project's own dependencies must already be vendored
+or present in the module cache. When the module cache can't be determined (for
+example, with neither `HOME` nor `GOPATH` granted), the helper fails and asks
+for `GOMODCACHE`.
 
 ## Helper
 

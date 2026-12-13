@@ -205,7 +205,7 @@ test("a formatted output's command label is a code identifier heading before its
     )[1]
   assert.match(
     header('report'),
-    /^<h2 class="pk-group-title pk-type-heading" id="[^"]+"><button type="button" class="pk-group-label pk-label pk-diff-text" data-projections-identifier="" title="report" aria-pressed="false"><span class="pk-breakable">report<\/span><\/button><\/h2><span class="pk-change-status pk-group-status" data-change-footer="" data-projections-surface="status"><span class="pk-status-text"[^>]*><span class="pk-status-part modified"/u,
+    /^<h2 class="pk-group-title pk-type-heading" id="[^"]+"><span class="pk-group-name"><button type="button" class="pk-group-label pk-label pk-diff-text" data-projections-identifier="" title="report" aria-pressed="false"><span class="pk-breakable">report<\/span><\/button><\/span><\/h2><span class="pk-change-status pk-group-status" data-change-footer="" data-projections-surface="status"><span class="pk-status-text"[^>]*><span class="pk-status-part modified"/u,
   )
   assert.match(header('new'), /title="new"/u)
   assert.doesNotMatch(header('new'), /data-projections-identifier/u)
@@ -223,7 +223,9 @@ test('a removed output is marked removed, so its title is struck through; an unc
   const labelled = open('gone').match(/aria-labelledby="([^"]+)"/u)[1]
   assert.match(
     markup,
-    new RegExp(`<h2 class="pk-group-title pk-type-heading" id="${labelled}"><button[^>]*><span class="pk-breakable">gone</span></button>`),
+    new RegExp(
+      `<h2 class="pk-group-title pk-type-heading" id="${labelled}"><span class="pk-group-name"><button[^>]*><span class="pk-breakable">gone</span></button>`,
+    ),
   )
   // A single extraction draws no status and no marks.
   const single = render(props(extractionModel(before), 1, {comparing: false}))

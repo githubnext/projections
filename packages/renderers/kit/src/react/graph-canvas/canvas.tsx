@@ -4,7 +4,7 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {statusParts} from '../../emphasis.js'
 import {createGraphTransition} from '../../graph-transition/create.js'
-import type {GraphTransition, TransitionNode} from '../../graph-transition.js'
+import type {GraphTransition} from '../../graph-transition.js'
 import {cardWidthRange, entityKindLine, graphCardWidth} from '../../card-text.js'
 import {hasIcon} from '../../card-icons.js'
 import {usePaintGate} from '../shell/frame.js'
@@ -27,6 +27,7 @@ import {useNeighbourGroups} from './neighbour-groups.js'
 import {useIdenticalGroups} from './identical-groups.js'
 import {isMassFold} from '../../mass-fold.js'
 import {isIdenticalGroup} from '../../change-groups/model.js'
+import {statusNode, useSettledCallbacks} from './settled-callbacks.js'
 
 /**
  * The room a row's card keeps at the right of its kind line for its expander, when it has one (see `EntityCard`): on
@@ -37,11 +38,6 @@ function expanderRoom(props: GraphCanvasProps, row: EntityChange<Entity>): numbe
     ((props.synthetic?.(row.id) ?? false) || isMassFold(row.id) || isIdenticalGroup(row.id)) &&
     props.syntheticAction?.((row.after ?? row.before)!)?.expanded !== undefined
   return expands ? expanderMetrics.size + 4 : 0
-}
-
-/** A row as the node a renderer's `describeStatus` reads: its change, wherever it is drawn. */
-function statusNode(row: EntityChange<Entity>): TransitionNode {
-  return {...row, x: 0, y: 0, width: 0, height: 0, group: false, opacity: 1, local: 1}
 }
 
 /**
@@ -73,13 +69,21 @@ interface Laid {
  * host-driven change emphasis. A dozen or more sibling cards removed (or added)
  * together fold into one card that counts them and opens in place
  * (`foldMassChanges`), as do the Changes scope's neighbour groups
- * (`useNeighbourGroups`), and in the Changes scope, identical changes (`useIdenticalGroups`).
+ * (`useNeighbourGroups`), and in the Changes scope, identical changes (`useIdenticalGroups`). Its presentation
+ * callbacks are held by what they return (`useSettledCallbacks`), so a renderer may pass new functions on every render:
+ * only a callback that returns something else lays the graph out again.
  */
 export function GraphCanvas(props: GraphCanvasProps) {
-  return <Canvas {...useIdenticalGroups(useMassFolds(useNeighbourGroups(props)))} />
+  const latest = useIdenticalGroups(useMassFolds(useNeighbourGroups(props)))
+  return <Canvas props={useSettledCallbacks(latest)} latest={latest} />
 }
 
-function Canvas(props: GraphCanvasProps) {
+/**
+ * Lays out and sizes the cards from `props`, whose callbacks are settled (`useSettledCallbacks`), and draws them with
+ * `latest`, the callbacks as the renderer last passed them: what a callback returns for something the settling doesn't
+ * ask about, such as a boundary's status, is drawn as it is now.
+ */
+function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasProps}) {
   const {model, schedule, comparing, visibleIds} = props
   // Under the Changes scope the model is a view of the whole one, which a renderer's own `source` (its input model) is
   // in All: Changes and All are views of one document, so the drawing stays while the other is laid out, and moves to it.
@@ -124,7 +128,25 @@ function Canvas(props: GraphCanvasProps) {
     .filter(row => props.compact?.(row) ?? false)
     .map(row => row.id)
     .join('\n')
-  const textInputs = [diff, model, fields, textScale, badges, icon, comparing, orientation, labelLines, compactIds]
+  // The settled text callbacks too: each is a new function only when it returns something else (`useSettledCallbacks`).
+  const textInputs = [
+    diff,
+    model,
+    fields,
+    textScale,
+    badges,
+    icon,
+    comparing,
+    orientation,
+    labelLines,
+    compactIds,
+    props.kindLine,
+    props.detail,
+    props.prose,
+    props.describeStatus,
+    props.synthetic,
+    props.syntheticAction,
+  ]
   const [text, setText] = useState({inputs: textInputs, props})
   if (!sameItems(text.inputs, textInputs)) setText({inputs: textInputs, props})
   const badgeWidth = useMemo(() => badgeCardWidth(model.entities, badges, textScale), [model, badges, textScale])
@@ -257,7 +279,7 @@ function Canvas(props: GraphCanvasProps) {
       ? {
           key: last?.document === document ? last.key : (last?.key ?? 0) + 1,
           document,
-          props,
+          props: latest,
           transition,
           orientation,
           cap,

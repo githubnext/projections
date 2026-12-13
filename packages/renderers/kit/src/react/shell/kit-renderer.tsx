@@ -227,7 +227,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       return (
         <FrameFill value={fill}>
           <StatePane>
-            <NoChanges noun={options.subjectNoun} />
+            <NoChanges projection={init.projection} />
           </StatePane>
         </FrameFill>
       )

@@ -374,12 +374,20 @@ async fn compare_saved(directory: &Path, args: &Compare, before_file: &Path) -> 
         comparator.as_ref().map(|(bytes, _)| bytes.as_slice()),
         comparator.as_ref().map(|(_, file)| file.as_str()),
     )?;
-    // Each side by its file, not as the working tree or a revision this command never read.
+    // Each side by its file, not as the working tree or a revision this command never read: the text names the files as
+    // given, and the document only their names, as a saved document holds no path of the machine that made it.
     let after_file = args.after_extraction.as_deref().context("Missing after extraction")?;
     let was = render::saved_side(&render::shown_path(before_file), &value["before"]);
     let now = render::saved_side(&render::shown_path(after_file), &value["after"]);
+    let (was_named, now_named) = (
+        render::saved_side(&render::file_name(before_file), &value["before"]),
+        render::saved_side(&render::file_name(after_file), &value["after"]),
+    );
     let mut notices = artifact::notices(&value);
-    notices.insert(0, format!("Compared saved extractions: before is {was}, after is {now}."));
+    notices.insert(
+        0,
+        format!("Compared saved extractions: before is {was_named}, after is {now_named}."),
+    );
     artifact::set_notices(&mut value, &notices);
     // Its attribution notices, as `compare <range>` says them beside a JSON document; the rest name the files.
     let said = artifact::ordered_notices(&value, &[], artifact::MAX_NOTICES);

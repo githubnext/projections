@@ -24,6 +24,7 @@ import {
   Identifier,
   Notice,
   Prose,
+  Replacement,
   type RendererProps,
   useDrawnItem,
   useScopeKept,
@@ -72,14 +73,21 @@ function Identity({ids, labels}: {ids: string[]; labels: string[]}) {
   return (
     <code className="semantic-id" {...identifier}>
       {ids.length > 1 && ids[0] !== ids[1] ? (
-        <>
-          <del>
-            <BreakableText text={ids[0] ?? ''} />
-          </del>
-          <span aria-hidden="true"> → </span>
-          <span className="sr-only"> now </span>
-          <BreakableText text={ids[1] ?? ''} />
-        </>
+        // The kit's replacement in text: `old → new` where they fit, the new one under the old (↳) where not.
+        <Replacement
+          text
+          was={
+            <del>
+              <BreakableText text={ids[0] ?? ''} />
+            </del>
+          }
+          now={
+            <span>
+              <span className="sr-only"> now </span>
+              <BreakableText text={ids[1] ?? ''} />
+            </span>
+          }
+        />
       ) : (
         <BreakableText text={ids.at(-1) ?? ''} />
       )}

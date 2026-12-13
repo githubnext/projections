@@ -54,17 +54,12 @@ test('a version change names the part that moved', () => {
     after: {id: 'p', kind: 'package', label: 'p', data: {version: after}},
   })
   assert.deepEqual(
-    versionStatus(change('4.21.2', '5.1.0'), {bump: true})?.map(part => part.label),
+    versionStatus(change('4.21.2', '5.1.0'))?.map(part => part.label),
     ['Major upgrade'],
   )
   assert.deepEqual(
-    versionStatus(change('1.2.4', '1.2.3'), {bump: true})?.map(part => part.label),
+    versionStatus(change('1.2.4', '1.2.3'))?.map(part => part.label),
     ['Patch downgrade'],
-  )
-  assert.deepEqual(
-    versionStatus(change('4.21.2', '5.1.0'))?.map(part => part.label),
-    ['Upgraded'],
-    'other modes keep the direction only',
   )
 })
 
@@ -306,6 +301,24 @@ test("a DAG's summary bar counts its precedes relationships as dependencies, not
   )
   const one = summaryItems({mode: 'extraction', extraction: {...extraction, relationships: [precedes('build', 'test')]}}, declaredNouns)
   assert.equal(summaryCountText(one[1].count, one[1].noun), '1 dependency')
+})
+
+test('the graph and DAG count the containment and memberships they draw as edges', () => {
+  const extraction = {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [
+      {id: 'a', kind: 'module', label: 'a'},
+      {id: 'b', kind: 'module', label: 'b'},
+    ],
+    relationships: [{id: 'a>b', kind: 'contains', from: 'a', to: 'b'}],
+  }
+  // Architecture and infrastructure draw containment as boundaries and leave it out in their \`nounsOf\`.
+  const items = summaryItems({mode: 'extraction', extraction}, declaredNouns)
+  assert.deepEqual(
+    items.map(item => summaryCountText(item.count, item.noun)),
+    ['2 modules', '1 containment link'],
+  )
 })
 
 test("a package's card shows what changed beside its version, but not what only restates it", () => {

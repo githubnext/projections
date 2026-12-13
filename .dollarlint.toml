@@ -58,6 +58,9 @@ exclude = [
   # same way; packages/schemas' tests read it back against that module.
   "packages/schemas/fixtures/artifact-contract.json",
   "packages/schemas/fixtures/verifications.json",
+  # One view as both agent adapters read it, the shared input of packages/cli/src/tools/replay.rs and the VS Code
+  # extension's agent-views test, which check every field of it.
+  "packages/cli/tests/fixtures/agent-views.json",
   # The polyglot example's sample application data, in the example's own format.
   "examples/polyglot/services.json",
 ]
@@ -279,6 +282,10 @@ file = ".change-hues.yaml"
 schema = "./packages/schemas/internal/change-hues.json"
 
 [[schemas.associations]]
+file = ".built-ins.yaml"
+schema = "./packages/schemas/internal/built-ins.json"
+
+[[schemas.associations]]
 file = ".silent-failures.yaml"
 schema = "./packages/schemas/internal/silent-failures.json"
 
@@ -349,3 +356,7 @@ schema = "./packages/schemas/internal/token-corpus.json"
 [[schemas.associations]]
 file = "packages/schemas/fixtures/missing-input-notices.json"
 schema = "./packages/schemas/internal/missing-input-notices.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/no-changes-wording.json"
+schema = "./packages/schemas/internal/no-changes-wording.json"

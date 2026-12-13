@@ -81,7 +81,7 @@ impl Runner {
             "projection":{"id":id,"title":definition["title"].as_str().unwrap_or(id),"renderer":definition["renderer"]},
             "extraction":extraction,"digest":digest,"provenance":{"revision":examined.repository,
             "extractor":{"id":artifact::extractor_id(definition),"version":super::cache_key::identity_version(definition)},
-            "definition":definition,"definitionDigest":definition_digest,
+            "definition":artifact::recorded_definition(definition),"definitionDigest":definition_digest,
             "reproducibility":if self.isolation.is_some(){"pinned-toolchain"}else{"local"},
             "toolchain":if let Some((engine,image))=&self.isolation{json!({"containerEngine":engine,"containerImage":image})}else{json!({"projections":crate::VERSION})},
             "limitations":limitations}});
@@ -91,9 +91,10 @@ impl Runner {
         }
         if let Some(path) = supplied {
             document["provenance"]["reproducibility"] = json!("unknown");
+            // By its name alone: a saved document holds no path of the machine that made it.
             document["provenance"]["limitations"] = json!([format!(
                 "Supplied as extractor output in {}; no extractor ran, so the revision names only the definition's.",
-                path.display()
+                crate::render::file_name(path)
             )]);
         }
         for limitation in examined.skipped_limitations(super::effective_scope(definition).as_deref()) {

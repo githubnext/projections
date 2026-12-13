@@ -122,3 +122,72 @@ test('a matrix straight in a group keeps its inset from the edge', async ({page:
     ]),
   )
 })
+
+test('long headings across the top wrap, so the grid fits its frame; past three lines they end in an ellipsis, whole in their tooltip', async ({
+  page: target,
+}) => {
+  // At the full width a still image is checked at; a phone's frame may scroll sideways, as a wide grid does, by design.
+  await target.setViewportSize({width: 1280, height: 800})
+  await target.setContent(await matrixPage())
+  await target.addScriptTag({path: probeScript})
+  const first = 'global.rel.tunnels.api.region0.internal.cluster.example.visualstudio.com'
+  /** The first system's heading as drawn: its lines shown, whether more are hidden, its tooltip and its accessible text. */
+  const drawn = () =>
+    target
+      .locator('.pk-matrix-grid thead th')
+      .nth(1)
+      .evaluate(cell => {
+        const text = cell.querySelector('.pk-matrix-heading > span')
+        const clamp = cell.querySelector('.pk-line-limit')
+        const line = Number.parseFloat(getComputedStyle(text ?? cell).lineHeight)
+        const shown = clamp ? clamp.clientHeight : (text?.getBoundingClientRect().height ?? 0)
+        return {
+          lines: Math.round(shown / line),
+          hidden: clamp ? clamp.scrollHeight > clamp.clientHeight + 1 : false,
+          title: (clamp ?? text)?.getAttribute('title') ?? null,
+          text: cell.textContent,
+        }
+      })
+  for (const [limits, expected] of [
+    // The default: three lines, the rest hidden behind an ellipsis, the whole name its tooltip and its text.
+    [{}, {lines: 3, hidden: true, title: first, text: first}],
+    // No limit: every line shown, and no tooltip.
+    [{headingLines: null}, {hidden: false, title: null, text: first}],
+    // The column's own limit over the grid's.
+    [
+      {headingLines: null, columnLines: 1},
+      {lines: 1, hidden: true, title: first, text: first},
+    ],
+  ] satisfies [Record<string, number | null>, Record<string, unknown>][]) {
+    await target.evaluate(shown => globalThis.showSystems(shown), limits)
+    await target.evaluate(() => document.fonts.ready)
+    await expect.poll(drawn, JSON.stringify(limits)).toEqual(expect.objectContaining(expected))
+    // The grid fits its frame: nothing scrolls sideways.
+    expect(await target.evaluate(() => document.documentElement.scrollWidth <= innerWidth), JSON.stringify(limits)).toBe(true)
+    // A heading breaks only where the kit's line-break rule does: after a dot, never inside a word.
+    const midWord = await target.locator('.pk-matrix-grid thead .pk-matrix-heading').evaluateAll(headings =>
+      headings.flatMap(heading => {
+        const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT)
+        const found: string[] = []
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.textContent ?? ''
+          for (let index = 1; index < text.length; index++) {
+            const range = document.createRange()
+            range.setStart(node, index - 1)
+            range.setEnd(node, index + 1)
+            const lines = new Set([...range.getClientRects()].filter(rect => rect.width > 0).map(rect => Math.round(rect.top)))
+            if (lines.size > 1 && /\w/u.test(text[index - 1] ?? '') && /\w/u.test(text[index] ?? '')) found.push(text)
+          }
+        }
+        return found
+      }),
+    )
+    expect(midWord, JSON.stringify(limits)).toEqual([])
+    for (const check of ['covered', 'clipping', 'insets', 'labels']) {
+      expect(await probe(target, check), `${check} ${JSON.stringify(limits)}`).toEqual([])
+    }
+  }
+  // With no limit, the first heading takes more than three lines.
+  await target.evaluate(() => globalThis.showSystems({headingLines: null}))
+  await expect.poll(async () => (await drawn()).lines).toBeGreaterThan(3)
+})

@@ -220,7 +220,7 @@ test('in a view where nothing can be selected, there is no focus strip and a cli
 })
 
 test('both panes of side by side give the drawing the same room, selectable or not', async ({page}) => {
-  // The room under the strip (the drawing's scroller) and the strip, in a frame the host sizes, as side by side does.
+  // The drawing's scroller and the strip floating over its foot, in a frame the host sizes, as side by side does.
   const room = async (pane: 'before' | 'after', selectable: boolean) => {
     const tab = await page.context().newPage()
     const renderer = await openRenderer(tab, {
@@ -247,7 +247,8 @@ test('both panes of side by side give the drawing the same room, selectable or n
   expect(readOnly.before).toEqual(readOnly.after)
   expect(selectable.after.strip).toBeGreaterThan(0)
   expect(readOnly.after.strip).toBe(0)
-  expect(readOnly.after.drawing).toBe(selectable.after.drawing + selectable.after.strip)
+  // The strip floats over the stage rather than taking a row under it: the scroller fills the frame either way.
+  expect(readOnly.after.drawing).toBe(selectable.after.drawing)
 })
 
 test('one revision shows each pending action beside its type', async ({page}) => {

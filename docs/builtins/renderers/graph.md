@@ -414,8 +414,8 @@ cards already in the bar. Each presentation then appends its own summary facts:
   (`18 major upgrades · 6 minor upgrades · 4 patch upgrades · 1 patch downgrade`),
   notes non-orderable or renamed packages (`2 packages changed otherwise`), and
   highlights direct dependency changes (`3 direct dependencies changed`). Cards
-  label version changes as **Upgraded** or **Downgraded**, and Diff mode names
-  the exact bump (**Major upgrade**, **Patch downgrade**).
+  name the exact bump of a version change in every mode (**Major upgrade**,
+  **Patch downgrade**).
 
 Selecting any card or arrow highlights it across every pane and in the host's
 table, where the details panel shows the change and any comparator summary.

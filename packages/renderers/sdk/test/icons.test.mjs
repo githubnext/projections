@@ -172,10 +172,9 @@ test('outside a frame, each variant of a drawn icon masks as icons.css draws it'
     outline: `var(--projections-icon-ring, ${iconRingValue})`,
   }
   const bareDefaults = Object.fromEntries(
-    [...css.matchAll(/--projections-icon-bare: var\(--projections-icon-([a-z-]+)-bare, (url\("[^"]*"\))\);/gu)].map(([, name, value]) => [
-      name,
-      value,
-    ]),
+    [...css.matchAll(/--projections-icon-bare: var\(\s*--projections-icon-([a-z-]+)-bare,\s*url\(['"]([^'"]*)['"]\)\s*\);/gu)].map(
+      ([, name, value]) => [name, `url("${value}")`],
+    ),
   )
   // icons.css's bare glyphs are the SDK's, one for each drawn icon.
   assert.deepEqual(bareDefaults, {...bareIconValues})

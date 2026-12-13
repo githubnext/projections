@@ -4,6 +4,9 @@
 /// `version` holds (`^5.1.0`, `>=24`, `~> 1.0`, `v1.2.3` in a `go.mod` `require`).
 const REQUIRES: &str = "requires";
 
+/// One relationship kind's field and the phrase it reads in, `(kind, field, phrase)`.
+pub type FieldPhrase = (&'static str, &'static str, &'static str);
+
 /// The phrases a built-in extractor's relationships read in, `(kind, field, phrase)` per extractor: the default
 /// `presentation.kinds.<kind>.fields.<field>.phrase` of a definition that names the extractor and declares none, so a
 /// diff card reads a changed field as the card it comes from, the phrase and the change: `@acme/web requires ^5.1.0 →
@@ -11,7 +14,7 @@ const REQUIRES: &str = "requires";
 /// version a lockfile resolved (`resolved`) has none. Extractors not listed, and kinds and fields not named, have
 /// none: Cargo's, NuGet's, Swift's and Xcode's dependencies carry no requirement, and a card names their fields as
 /// written.
-pub const FIELD_PHRASES: &[(&str, &[(&str, &str, &str)])] = &[
+pub const FIELD_PHRASES: &[(&str, &[FieldPhrase])] = &[
     // npm, pnpm, Yarn and Bun: the range a manifest declares in each dependency field.
     (
         "workspace-dependencies",
@@ -53,7 +56,7 @@ pub const FIELD_PHRASES: &[(&str, &[(&str, &str, &str)])] = &[
 
 /// The default field phrases of the built-in extractor `id`, `(kind, field, phrase)` ([`FIELD_PHRASES`]); empty when it
 /// has none.
-pub fn field_phrases(id: &str) -> &'static [(&'static str, &'static str, &'static str)] {
+pub fn field_phrases(id: &str) -> &'static [FieldPhrase] {
     FIELD_PHRASES
         .iter()
         .find(|(extractor, _)| *extractor == id)

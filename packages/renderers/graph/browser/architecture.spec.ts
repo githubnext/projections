@@ -117,6 +117,31 @@ test("one arrow labelled for two relationships keeps each one's identity, and of
   await expect(label).toHaveAttribute('data-projections-filtered')
 })
 
+test("a merged arrow's words take their change hue in their step as it plays, and are muted at the ends", async ({page}) => {
+  // Both of the front end's relationships to the API become conditional (modified), in one step.
+  const renderer = await openRenderer(page, {
+    renderer: 'architecture',
+    before: fixture('aspire-frontend-before'),
+    after: fixture('aspire-frontend-after'),
+    progress: 0,
+  })
+  const key = 'references:src%2FTodo.AppHost%3Awebfrontend:src%2FTodo.AppHost%3Awebapi'
+  const words = renderer.frame.locator(`[data-edge-label-of="${key}"] tspan:not(.pk-edge-label-muted)`)
+  const hued = new Set<number>()
+  await renderer.scrub(
+    Array.from({length: 21}, (_, index) => index / 20),
+    async progress => {
+      const fills = await words.evaluateAll(spans => spans.map(span => span.getAttribute('style') ?? ''))
+      if (fills.some(fill => fill.includes('color-mix'))) hued.add(progress)
+    },
+  )
+  expect(hued.size).toBeGreaterThan(0)
+  expect(hued.has(0) || hued.has(1), 'the ends are neutral').toBe(false)
+  // With highlighting off, the words stay muted throughout.
+  await renderer.seek(0.7, {highlighting: 'off'})
+  expect(await words.evaluateAll(spans => spans.filter(span => (span.getAttribute('style') ?? '').includes('color-mix')).length)).toBe(0)
+})
+
 test('module containment is a boundary around its resources, not arrows', async ({page}) => {
   const {before, after} = architectureModules()
   const renderer = await openRenderer(page, {renderer: 'architecture', before, after, progress: 0})

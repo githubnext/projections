@@ -119,9 +119,10 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const blockOf = new Map(frame.blocks.flatMap(block => block.members.map(id => [id, block] as const)))
   // Edge labels (`kindsAmbiguous`): each pair two kinds of relationship join is drawn as one route, with one label.
   const labelled = useMemo(() => ambiguousPairs(props.model), [props.model])
-  // Labels take change hues only in the diff: animated, their arrows' emphasis says what changed, and is gone at the ends.
+  // In a comparison, each kind's words take their change hue as strongly as their own relationships are highlighted:
+  // in their step as it plays, none at the ends (where arrows are neutral) or with highlighting off.
   const frameBox = {x: bounds.minX, y: bounds.minY, width: bounds.width, height: bounds.height}
-  const labelContext = {comparing: diff, model: props.model, borders, frame: frameBox}
+  const labelContext = {comparing, model: props.model, borders, frame: frameBox}
   // While animated, a label with no room at either end is left out throughout (the diff is one layout).
   const hidden = labelled && !diff ? transitionHidden(transition, {...labelContext, drawing: draw, labelsIn}) : undefined
   const labels = labelLinks(drawnLinks(edges, nodeById, draw, labelsIn, borders, blockOf), {

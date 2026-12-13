@@ -8,6 +8,7 @@ use serde_json::Value;
 use std::io::Read as _;
 use std::path::Path;
 
+mod configuration;
 mod contexts;
 
 /// The most of one file read for evidence of a host.
@@ -85,8 +86,27 @@ pub(super) fn candidates(
     let mut found = super::per_file(descriptor, "project", &projects, authored);
     // Each reads its project's directory, which a sweep's pre-signal counts the changes to.
     for candidate in &mut found {
-        let file = candidate["basis"]["file"].as_str().unwrap_or_default();
-        candidate["basis"]["project"] = serde_json::json!(file.rsplit_once('/').map_or("", |(directory, _)| directory));
+        let file = candidate["basis"]["file"].as_str().unwrap_or_default().to_owned();
+        let project = directory(&file).to_owned();
+        candidate["basis"]["project"] = serde_json::json!(project);
+        // The configuration it requires just to build its host, with placeholders, reviewed in the definition.
+        if descriptor["id"] == "dotnet-di" {
+            let required = configuration::required(root, &file, files);
+            if !required.keys.is_empty() {
+                candidate["definition"]["inputs"]["appConfiguration"] = serde_json::json!(required.keys);
+            }
+            // A key read through a section whose name is computed can't be given a placeholder here.
+            if !required.unresolved.is_empty() {
+                let need = serde_json::json!({"kind": "configuration", "message": format!(
+                    "add inputs.appConfiguration for the keys read through a configuration section whose name is computed: {}",
+                    required.unresolved.join(", ")
+                )});
+                match candidate["needs"].as_array_mut() {
+                    Some(needs) => needs.push(need),
+                    None => candidate["needs"] = serde_json::json!([need]),
+                }
+            }
+        }
     }
     Some(found)
 }
@@ -259,6 +279,39 @@ mod tests {
                 "dotnet-public-api-app-csproj",
                 "dotnet-public-api-c-app-csproj"
             ]
+        );
+    }
+
+    #[test]
+    fn dotnet_di_proposes_placeholders_for_the_configuration_its_host_requires() {
+        let (root, files) = repository(&[
+            ("src/WebApp/WebApp.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />"),
+            (
+                "src/WebApp/Program.cs",
+                "var builder = WebApplication.CreateBuilder(args);\nbuilder.AddApplicationServices();",
+            ),
+            (
+                "src/WebApp/Extensions/Extensions.cs",
+                "var identityUrl = configuration.GetRequiredValue(\"IdentityUrl\");\nvar callBackUrl = configuration.GetRequiredValue(\"CallBackUrl\");",
+            ),
+            ("src/WebApp/obj/Generated.cs", "configuration.GetRequiredValue(\"BuildOutput\");"),
+            ("src/Other/Other.cs", "configuration.GetRequiredValue(\"ElsewhereUrl\");"),
+            // A nested project is its own, and a host setting is the extractor's to supply.
+            ("src/WebApp/Tools/Tools.csproj", "<Project />"),
+            ("src/WebApp/Tools/Seed.cs", "configuration.GetRequiredValue(\"SeedUrl\");"),
+            (
+                "src/WebApp/Hosting.cs",
+                r#"var environment = builder.Configuration["environment"] ?? throw new X();
+var retries = builder.Configuration.GetValue<System.Int32?>("Retries") ?? throw new X();
+var enabled = builder.Configuration.GetValue<global::System.Boolean ?>("Enabled") ?? throw new X();
+var ratio = builder.Configuration.GetValue<Single?>("Ratio") ?? throw new X();"#,
+            ),
+        ]);
+        let matched = vec![("**/Program.cs", &files[1])];
+        let di = candidates(root.path(), &descriptor("dotnet-di"), &matched, &files, &[]).unwrap();
+        assert_eq!(
+            di[0]["definition"]["inputs"]["appConfiguration"],
+            json!({"CallBackUrl": "placeholder", "IdentityUrl": "placeholder", "Retries": "0", "Enabled": "false", "Ratio": "0"})
         );
     }
 

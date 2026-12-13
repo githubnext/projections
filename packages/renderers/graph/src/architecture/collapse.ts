@@ -3,7 +3,7 @@
 import type {Entity, Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
-import {compareIds, isChanged, kindNoun, moduleGroups, type ComparisonModel} from '@githubnext/projections-renderer-kit'
+import {compareIds, isChanged, moduleGroups, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 import {besideFirstReach, foldCards, kindFolds, type KindFold} from './folds.js'
 import {collapseLimit} from './limits.js'
 import {containersOf, restMembers, unionGraph} from './union.js'
@@ -82,7 +82,7 @@ export function architectureView(
   expansion: Expansion,
   pinned: ReadonlySet<string>,
   limit = collapseLimit(model.mode),
-  noun: (kind: string) => SummaryNoun = kind => kindNoun(kind),
+  noun: (kind: string) => SummaryNoun | undefined = () => undefined,
   locale?: string,
   listed: ReadonlySet<string> = new Set(),
 ): ArchitectureView {

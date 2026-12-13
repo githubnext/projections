@@ -2,7 +2,7 @@
 // points and columns the outside systems their flows reach. A comparison lists the entry points whose reach changed
 // and folds the rest.
 import {useEffect, useMemo, useState} from 'react'
-import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
+import type {RendererControl, SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import {
   ContentView,
   Fold,
@@ -15,7 +15,7 @@ import {
   ValueChange,
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
-import {countText} from '@githubnext/projections-renderer-kit'
+import {kindCountText} from '@githubnext/projections-renderer-kit'
 import {reachRowLimit} from '../constants.js'
 import {comparisonSide} from '@githubnext/projections-renderer-sdk/crossover'
 import {reachOnSide, reachTable, type ReachCell, type ReachRow, type ReachTable, type Side} from './reach.js'
@@ -55,12 +55,12 @@ export function ReachView({
           const shown = opened ? rows : first
           const rest = rows.length - first.length
           return (
-            <Group key={kind} title={words.plural} meta={countText(rows.length, words.singular, words.plural, locale)}>
+            <Group key={kind} title={words?.plural ?? kind} meta={kindCountText(rows.length, kind, words, locale)}>
               {shown.length > 0 && (
                 <MatrixGrid
-                  label={`What each of the ${words.plural} reaches`}
+                  label={`What each ${words?.singular ?? kind} reaches`}
                   rows={{
-                    name: words.singular,
+                    name: words?.singular ?? kind,
                     font: 'code',
                     values: shown.map(row => ({key: row.id, id: row.id, label: row.label, change: row.change})),
                   }}
@@ -74,9 +74,10 @@ export function ReachView({
               {rest > 0 && (
                 <Fold
                   count={rest}
-                  noun={words.plural}
-                  // One revision's rest isn't unchanged: it is more of the same.
-                  label={comparing ? undefined : countText(rest, `more ${words.singular}`, `more ${words.plural}`, locale)}
+                  {...(words ? {noun: words.plural} : {kind})}
+                  // One revision's rest isn't unchanged: it is more of the same, in the kind's declared words or as
+                  // written, as the kit counts it (`kindCountText`).
+                  label={comparing ? undefined : moreText(rest, kind, words, locale)}
                   open={opened}
                   onToggle={toggle}
                 />
@@ -125,6 +126,12 @@ function cellOf(rows: readonly ReachRow[], key: string, column: string | undefin
     ...(writes === true ? {content: <span className="pk-label">{reachWord(true)}</span>} : {}),
     ...(id === undefined ? {} : {id}),
   }
+}
+
+/** `95 more tools` in a kind's declared words; else the kind as written, as the kit counts it: `tool (95) more`. */
+function moreText(count: number, kind: string, words: SummaryNoun | undefined, locale: string | undefined): string {
+  if (!words) return `${kindCountText(count, kind, undefined, locale)} more`
+  return kindCountText(count, kind, {singular: `more ${words.singular}`, plural: `more ${words.plural}`}, locale)
 }
 
 function toggled(set: ReadonlySet<string>, key: string): ReadonlySet<string> {

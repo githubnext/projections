@@ -1,5 +1,5 @@
 import {useMemo, useState} from 'react'
-import {boundaryNouns, countText, entityKindLine, type SummaryNouns} from '@githubnext/projections-renderer-kit'
+import {boundaryNouns, countText, entityKindLine, kindCountText, type SummaryNouns} from '@githubnext/projections-renderer-kit'
 import {useKindNoun, type GraphAnchor, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {defineControls, type SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
@@ -203,8 +203,8 @@ export function ArchitectureRenderer(props: RendererProps) {
   const syntheticAction = (entity: Entity) => {
     const fold = view.folds.get(entity.id)
     if (fold) {
-      const words = noun(fold.kind)
-      return {label: `${fold.open ? 'Hide' : 'Show'} ${countText(fold.count, words.singular, words.plural, locale)}`, expanded: fold.open}
+      const counted = kindCountText(fold.count, fold.kind, noun(fold.kind), locale)
+      return {label: `${fold.open ? 'Hide' : 'Show'} ${counted}`, expanded: fold.open}
     }
     const card = view.cards.get(entity.id)
     if (!card) return undefined

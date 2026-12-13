@@ -436,7 +436,7 @@ test("the reach view lists what each entry point reaches, a comparison's changed
   await expect(heading).toHaveCount(1)
   await heading.click()
   await expect.poll(async () => (await renderer.state()).selection).toBe('tool:list_orders_2')
-  const unchanged = frame.getByRole('button', {name: '23 unchanged tools'})
+  const unchanged = frame.getByRole('button', {name: 'tool (23) unchanged'})
   await expect(unchanged).toHaveCount(1)
   await unchanged.click()
   await expect(frame.locator('table.pk-matrix-grid tbody tr')).toHaveCount(25)
@@ -454,7 +454,7 @@ test("one revision's reach view lists the first dozen entry points of each kind,
   await expect.poll(async () => (await renderer.state()).controls.map(control => control.id)).toContain('view')
   await renderer.setOptions({view: 'reach'})
   const frame = renderer.frame
-  const routes = frame.locator('table.pk-matrix-grid[aria-label="What each of the routes reaches"] tbody tr')
+  const routes = frame.locator('table.pk-matrix-grid[aria-label="What each route reaches"] tbody tr')
   await expect(routes).toHaveCount(12)
   // Six background loops are under the limit: no fold.
   await expect(frame.getByRole('button', {name: /background/u})).toHaveCount(0)

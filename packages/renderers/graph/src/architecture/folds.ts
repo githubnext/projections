@@ -3,7 +3,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
-import {compareIds, countText, type ComparisonModel} from '@githubnext/projections-renderer-kit'
+import {compareIds, kindCountText, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 import {kindFoldMinimum, listedKindFoldMinimum} from './limits.js'
 
 export const foldPrefix = 'kind-fold:'
@@ -59,7 +59,7 @@ export function kindFolds(
 export function foldCards(
   kinds: readonly (readonly [string, readonly string[]])[],
   opened: (key: string) => boolean,
-  noun: (kind: string) => SummaryNoun,
+  noun: (kind: string) => SummaryNoun | undefined,
   locale?: string,
 ): KindFolds {
   const folds = new Map<string, KindFold>()
@@ -68,8 +68,8 @@ export function foldCards(
   for (const [kind, ids] of kinds) {
     const card = foldKey(kind)
     const open = opened(card)
-    const words = noun(kind)
-    const counted = countText(ids.length, words.singular, words.plural, locale)
+    // In the kind's declared words, else the kind as written (`kindCountText`).
+    const counted = kindCountText(ids.length, kind, noun(kind), locale)
     folds.set(card, {kind, count: ids.length, open})
     if (!open) for (const id of ids) members.set(id, card)
     cards.push({

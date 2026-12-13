@@ -1475,9 +1475,9 @@ cutText(text: string, room: number): string
 declaredKindLabels(model: { after?: undefined | { vocabularies?: Array<string> | undefined }; before?: undefined | { vocabularies?: Array<string> | undefined } }): (kind: string) => string | undefined
 ```
 
-A relationship kind's label as the vocabularies a comparison's extractions declare name it (`relationshipKinds` of
-`vocabularies` in `@githubnext/projections-schemas`), in plain words (`waits for`); `undefined` when none does. Never
-words made from the kind's identifier.
+A relationship kind's label as the vocabularies a comparison's extractions declare name it (the `relationshipKinds`
+of each declared vocabulary), in plain words (`waits for`); `undefined` when none does. Never words made from the
+kind's identifier.
 
 ### `declaredKindNoun`
 
@@ -2000,6 +2000,7 @@ What a label must keep clear of (`placeEdgeLabels`).
 | Member | Signature | Description |
 |---|---|---|
 | `cards` | `cards: Array<LabelBox>` | Cards' boxes: a label keeps `edgeLabelMetrics.gap` from each. |
+| `frame` | `frame?: LabelBox` | The drawing's bounds: a pill lies wholly inside them, so the view never cuts it off; with no room there, none. |
 | `hidden` | `hidden?: ReadonlySet<string>` | Labels, by key, left out throughout a transition (`endpointHidden`), so a label doesn't appear and vanish as room opens and closes while cards reflow. |
 | `lines` | `lines: ReadonlyMap<string, Spline>` | Every drawn relationship's route, by key: a label covers no line but its own. |
 | `measure` | `measure?: TextMeasure` | Measures the pill's text (`canvasTextMeasure`); the kit's estimate by default. |

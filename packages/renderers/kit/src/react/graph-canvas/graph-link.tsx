@@ -217,7 +217,12 @@ export function GraphLink({
           height={pill.height}
           opacity={0}
           aria-hidden="true"
-          onClick={() => inspect(edge)}
+          // A control, as the line's hit target is: opening the list of its relationships selects none of them.
+          data-projections-action=""
+          onClick={event => {
+            event.preventDefault()
+            inspect(edge)
+          }}
           onPointerEnter={() => onPointer?.(true)}
           onPointerLeave={() => onPointer?.(false)}
         />

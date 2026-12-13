@@ -98,6 +98,8 @@ test("one arrow labelled for two relationships keeps each one's identity, and of
   const pill = await label.boundingBox()
   if (!pill) throw new Error('The pill has no box')
   await page.mouse.click(pill.x + pill.width * 0.9, pill.y + pill.height / 2)
+  // Opening the list selects nothing until a relationship is chosen from it.
+  expect((await renderer.state()).selection ?? null).toBeNull()
   const picker = renderer.frame.getByRole('list', {name: 'Relationships drawn as one arrow'})
   await expect(picker.getByRole('button')).toHaveCount(2)
   await picker.getByRole('button').nth(1).click()

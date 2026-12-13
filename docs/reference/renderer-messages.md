@@ -935,6 +935,18 @@ The host's presentation context: theme, motion preference, locale and frame role
 | `sizing` | `sizing?: "content" \| "fill"` | How the host sizes the frame. `content`: it gives the frame the height the renderer reports (`height`, within `rendererLimits`), so content fitted to the frame need only fit its width, from the first paint on, rather than the height the frame has before the host answers. `fill`: it sizes the frame itself, as a tab or pane does, and content fits both dimensions. Absent from hosts that don't say: fit both dimensions. |
 | `theme` | `theme: RendererTheme` | The host's theme tokens and color mode. |
 
+### `RendererField`
+
+```ts
+interface RendererField
+```
+
+How the definition presents one data field of a kind's items (see `RendererKind.fields`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `phrase` | `phrase?: string` | The words joining a relationship's source to this field's change, such as `requires`. |
+
 ### `RendererFocus`
 
 ```ts
@@ -973,6 +985,7 @@ How the definition presents one extraction kind (see `RendererProjection.kinds`)
 | Member | Signature | Description |
 |---|---|---|
 | `color` | `color?: "amber" \| "blue" \| "citron" \| "cyan" \| "danger" \| "emerald" \| "green" \| "indigo" \| "info" \| "lime" \| "neutral" \| "orange" \| "pink" \| "purple" \| "red" \| "rose" \| "sky" \| "success" \| "teal" \| "violet" \| "warning"` | The kind's color: a meaning or a categorical hue, which renderers paint with theme tokens. |
+| `fields` | `fields?: Record<string, RendererField>` | How its items' data fields read, keyed by field name (`presentation.kinds.<kind>.fields`): a relationship field's `phrase`, such as `{version: {phrase: 'requires'}}`, joins the card it comes from to the field's change on the card it points to, exactly as declared: `@acme/web requires ^5.1.0 → ^5.2.0`. |
 | `noun` | `noun?: { plural: string; singular: string }` | The kind's noun for counts, for example `{singular: 'service', plural: 'services'}`. |
 
 ### `RendererLegend`
@@ -1082,7 +1095,7 @@ The projection a renderer presents, as `init` names it.
 | Member | Signature | Description |
 |---|---|---|
 | `id` | `id: string` | The projection definition's ID, stable across documents of the same projection. |
-| `kinds` | `kinds?: Record<string, RendererKind>` | How the definition presents extraction kinds (`presentation.kinds`), keyed by kind: a color for renderers that color items by kind (a meaning or a categorical hue, painted with theme tokens) and the summary bar's noun. Hosts send it when the definition sets it; renderers ignore kinds they don't draw. |
+| `kinds` | `kinds?: Record<string, RendererKind>` | How the definition presents extraction kinds (`presentation.kinds`), keyed by kind: a color for renderers that color items by kind (a meaning or a categorical hue, painted with theme tokens), the summary bar's noun and how its data fields read. Hosts send it when the definition sets it; renderers ignore kinds they don't draw. |
 | `noun` | `noun?: { plural: string; singular: string }` | What the projection tracks (`presentation.noun`), when the definition declares it: the words a comparison without changes says (`noChangesWords`), "No workflow changes". Hosts send it when the definition sets it. |
 | `renderer` | `renderer: string` | The definition's renderer: its renderer name (for example `graph-horizontal`), or the bundle path of a custom renderer. A bundle that handles several names uses it to choose a variant. |
 | `title` | `title: string` | The definition's title, for headings and accessible names. |

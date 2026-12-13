@@ -110,6 +110,16 @@ What the projection tracks, in the words for one and for any other count, such a
 
 No other properties are allowed.
 
+### `fieldPresentation`
+
+How viewers present one data field of the kind's items.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `phrase` | string |  | The words that join the item a relationship comes from to this field's change, on the card the relationship points to, exactly as written: `requires` reads `@acme/web requires ^5.1.0 → ^5.2.0`. Without one the card says the field by name, led by where it comes from: `← @acme/web version`. Pattern `\S`. At least 1 character. At most 64 characters. |
+
+No other properties are allowed.
+
 ### `kindPresentation`
 
 How viewers present one extraction kind.
@@ -120,12 +130,13 @@ How viewers present one extraction kind.
 | `noun` | object |  | The words for one item and for any other count, such as `{"singular": "hidden key", "plural": "hidden keys"}`: counts and folds say them, and a graph card's kind line says the singular, exactly as written, before the renderer's own word for the kind. |
 | `noun.singular` | string | Yes | Pattern `\S`. At least 1 character. At most 64 characters. |
 | `noun.plural` | string | Yes | Pattern `\S`. At least 1 character. At most 64 characters. |
+| `fields` | map of [`fieldPresentation`](#fieldpresentation) |  | How viewers present the data fields of its items, keyed by field name, such as `{"version": {"phrase": "requires"}}` for a dependency's version range. At most 16 properties. |
 
 No other properties are allowed.
 
 ### `kinds`
 
-How viewers present extraction kinds, keyed by kind: a color for renderers that color items by kind, and the summary bar's noun. A kind's key also names the flag of that name (`data.flags`) where a renderer draws flags.
+How viewers present extraction kinds, keyed by kind: a color for renderers that color items by kind, the summary bar's noun, and how its data fields read. A kind's key also names the flag of that name (`data.flags`) where a renderer draws flags.
 
 Type: map of [`kindPresentation`](#kindpresentation). At most 64 properties.
 

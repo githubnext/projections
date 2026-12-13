@@ -225,6 +225,8 @@ test('parseHostMessage validates structure and envelope', () => {
     // A field's phrase passes as declared; a blank or overlong one, or a field without one, is dropped.
     dependencies: {fields: {version: {phrase: 'requires'}, resolved: {}, range: {phrase: ' '}, pin: {phrase: '𝑥'.repeat(65)}}},
     'depends-on': {fields: {version: {phrase: '𝑥'.repeat(64)}}},
+    // Parsed from JSON, as a host's message is: a field named `__proto__` is an own field like any other.
+    proto: JSON.parse('{"fields": {"__proto__": {"phrase": "requires"}}}'),
   }
   assert.deepEqual(parseHostMessage(envelope({...init, projection: {...init.projection, kinds}}), channel).projection, {
     ...init.projection,
@@ -233,8 +235,11 @@ test('parseHostMessage validates structure and envelope', () => {
       hidden: kinds.hidden,
       dependencies: {fields: {version: {phrase: 'requires'}}},
       'depends-on': kinds['depends-on'],
+      proto: {fields: JSON.parse('{"__proto__": {"phrase": "requires"}}')},
     },
   })
+  const proto = parseHostMessage(envelope({...init, projection: {...init.projection, kinds}}), channel).projection.kinds.proto.fields
+  assert.ok(Object.hasOwn(proto, '__proto__'))
   assert.deepEqual(
     parseHostMessage(envelope({...init, projection: {...init.projection, kinds: 'red'}}), channel).projection,
     init.projection,

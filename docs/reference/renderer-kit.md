@@ -1460,6 +1460,15 @@ cutText(text: string, room: number): string
 
 `text` cut to at most `room` characters: whole when it fits, else its start and an ellipsis.
 
+### `declaredFieldPhrase`
+
+```ts
+declaredFieldPhrase(kind: string, field: string, kinds?: RendererProjection["kinds"]): string | undefined
+```
+
+The phrase the definition declares for a kind's data field (`presentation.kinds.<kind>.fields.<field>.phrase`), such
+as `requires` for a dependency's `version`, exactly as declared; `undefined` when it declares none. Never derived.
+
 ### `declaredKindNoun`
 
 ```ts
@@ -2190,6 +2199,7 @@ One field change as text, for drawing inline (see `ValueChange` and GraphCanvas 
 | `key` | `key: string` | The field's name, or a leaf's path within an object field (`hardwareProfile.vmSize`, `ingress[0].from_port`). |
 | `members` | `members?: ListMembers` | A list's change as the members it gained and lost (see `listMembers`), each as written: drawn as those members rather than the two lists whole, where one changed item hides among the rest. |
 | `of` | `of?: Array<string>` | The items whose change the line shows, when they aren't the card it is drawn on: a relationship into the card (see `GraphCanvasProps.changedRelationshipFields`). Its values are marked as theirs (the SDK's `changedValueOf`). |
+| `phrase` | `phrase?: string` | The declared words joining `key` to the change (`requires`), exactly as declared: the line then reads as one sentence, `key` the card a relationship comes from, `@acme/web requires ^5.1.0 → ^5.2.0` (see `relationshipFieldLines`). |
 | `prose` | `prose?: true` | `key` is in plain words (`test tokens`), drawn as human text rather than as the field's identifier. |
 | `summary` | `summary?: true` | The line only says something changed, in words (`key`, such as `2 other fields changed`), without values: for changes too bulky for a card, which the host's details show. |
 
@@ -2230,8 +2240,8 @@ A line's values by how its field changed (`fieldStatus`): the one value an added
 fieldLineWords(line: FieldLine): string
 ```
 
-A line's change in words, for an accessible name: `version 1.6 to 1.7`, `aliases localLink added` or
-`indirect true removed`; a summary line is its words alone.
+A line's change in words, for an accessible name: `version 1.6 to 1.7`, `aliases localLink added`,
+`indirect true removed` or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone.
 
 ### `fieldStatus`
 
@@ -4239,13 +4249,16 @@ entity.
 ### `relationshipFieldLines`
 
 ```ts
-relationshipFieldLines(model: Pick<ComparisonModel, "entities" | "entityRow" | "relationships">, pick?: (row: EntityChange<Relationship>) => Array<FieldLine> | undefined): Map<string, Array<FieldLine>>
+relationshipFieldLines(model: Pick<ComparisonModel, "entities" | "entityRow" | "relationships">, pick?: (row: EntityChange<Relationship>) => Array<FieldLine> | undefined, phrase?: (kind: string, field: string) => string | undefined): Map<string, Array<FieldLine>>
 ```
 
 Each card's lines for the modified relationships into it, by the card's row: what changed in each relationship
-(`relationshipLines`, or `pick`'s lines), its key led by the card it comes from (`← checkout version`) and marked as
-the relationship's (`FieldLine.of`). A relationship whose ends moved to other rows is drawn as its old and new routes
-instead (an end renamed within its row hasn't moved), and one into a card the model doesn't draw has none.
+(`relationshipLines`, or `pick`'s lines), marked as the relationship's (`FieldLine.of`) and led by the card it comes
+from. A field whose relationship kind declares a phrase for it (`phrase`, the definition's
+`presentation.kinds.<kind>.fields.<field>.phrase`) reads as that card, the phrase and the change on one line
+(`@acme/web requires ^5.1.0 → ^5.2.0`, `FieldLine.phrase`); any other keeps its name after the card it comes from
+(`← checkout version`). A relationship whose ends moved to other rows is drawn as its old and new routes instead (an
+end renamed within its row hasn't moved), and one into a card the model doesn't draw has none.
 
 ### `relationshipLines`
 
@@ -6329,6 +6342,16 @@ Props of `DataTable`.
 | `sort` | `sort?: TableSort` | The sort; the rows' own order when `null` or absent. |
 | `tone` | `tone?: (item: T) => Tone` | A row's tone (`Tone`), from the version it shows: `quiet` mutes a lesser row's text, `flag` sets a flagged row's text semibold. A changed cell's value change keeps its own colors. |
 
+### `DefinedFieldPhrases`
+
+```ts
+DefinedFieldPhrases(props: ProviderProps<(kind: string, field: string) => string | undefined>): ReactNode
+```
+
+The phrases the definition declares for its kinds' data fields (`presentation.kinds.<kind>.fields.<field>.phrase`,
+`declaredFieldPhrase`): `undefined` for a field it declares none for, and outside a kit renderer. The graph canvas
+reads a relationship's changed field with it on the card the relationship points to (`relationshipFieldLines`).
+
 ### `DefinedKindNouns`
 
 ```ts
@@ -6644,7 +6667,7 @@ and lays out again only when that changes.
 | `anchor` | `anchor?: GraphAnchor \| undefined` | What the next view of the same document (`source`) keeps in place, when the person changed the view by activating a card, such as a summary card that expands its group: see `GraphAnchor`. Pass a new object for each activation. |
 | `badges` | `badges?: ((entity: Entity) => Array<CardBadge> \| undefined) \| undefined` | Short facts drawn as badges in rows under a card's text, such as a data field's values: the card grows a row for each row of badges either revision needs. They crossfade with the card's own step when they change; in the diff, badges a modified card gained or lost are marked added or removed. A badge is code, in monospace (`network`), or `{text, prose: true}` for human words, in sans (`property tests`). |
 | `changedFields` | `changedFields?: ((row: EntityChange<Entity>) => Array<FieldLine> \| undefined) \| undefined` | Diff mode's field changes of a modified entity, drawn inline on its card (the name, then the old value struck through and the new one), which grows to hold them: at most three, then a count of the rest. Values are shown verbatim and whole (see `diffCardText`). |
-| `changedRelationshipFields` | `changedRelationshipFields?: ((row: EntityChange<Relationship>) => Array<FieldLine> \| undefined) \| false \| undefined` | Diff mode's field changes of a modified relationship (a dependency's version range, a call's weight), drawn on the card it points to after that card's own, each led by the card it comes from (`← checkout version`): by default every data field that changed (`relationshipLines`). A relationship whose ends changed is drawn as its old and new routes instead. `false` draws none, for a renderer that shows them another way. |
+| `changedRelationshipFields` | `changedRelationshipFields?: ((row: EntityChange<Relationship>) => Array<FieldLine> \| undefined) \| false \| undefined` | Diff mode's field changes of a modified relationship (a dependency's version range, a call's weight), drawn on the card it points to after that card's own, each led by the card it comes from: in the phrase the definition declares for the field (`presentation.kinds.<kind>.fields.<field>.phrase`, `@acme/web requires ^5.1.0 → ^5.2.0`), else by the field's name (`← checkout version`). By default every data field that changed (`relationshipLines`). A relationship whose ends changed is drawn as its old and new routes instead. `false` draws none, for a renderer that shows them another way. |
 | `colorMode` | `colorMode: ColorMode` | The host theme's color mode, for colors a renderer computes itself (see `categoryPalette`). |
 | `compact` | `compact?: ((row: EntityChange<Entity>) => boolean) \| undefined` | Cards drawn compact (see `compactCard`): one quiet line, the card's icon, its label in the text font and its expander, without a kind line or a status footer. For a card that stands for items with no change of their own, such as a group of unchanged neighbours (`ScopeView.groups`), which can have no status to show. Asked of the row a card is drawn from, so a card fading out of a view that no longer has it is drawn as it was in the view it leaves. |
 | `comparing` | `comparing: boolean` | Whether this is a comparison (`init.mode === 'comparison'`). |

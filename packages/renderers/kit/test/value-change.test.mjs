@@ -225,6 +225,20 @@ test('a relationship field without a declared phrase keeps its name after the ca
     ])
   }
   assert.deepEqual(relationshipFieldLines(rangeUpdate('@acme/web')).get('query')?.[0]?.key, '← @acme/web version')
+  // A data field named `data.version` is its own field, not `version`; `data.kind` is the data field `kind`.
+  const asked = []
+  const named = (_kind, field) => {
+    asked.push(field)
+    return undefined
+  }
+  const model = rangeUpdate('@acme/web')
+  const withData = () => [
+    {key: 'data.version', before: '1', after: '2'},
+    {key: 'data.kind', before: 'a', after: 'b'},
+    {key: 'kind', before: 'x', after: 'y'},
+  ]
+  relationshipFieldLines(model, withData, named)
+  assert.deepEqual(asked, ['data.version', 'kind'])
 })
 
 test("a phrased field's long source wraps at its breaks, its phrase in words and its change whole after it", () => {

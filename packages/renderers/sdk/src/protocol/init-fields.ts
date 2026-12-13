@@ -26,16 +26,17 @@ export function parseKinds(value: unknown): Record<string, RendererKind> | undef
 /** A kind's field presentation, keeping only fields with a well-formed phrase (see `RendererKind.fields`). */
 function parseFields(value: unknown): Record<string, RendererField> | undefined {
   if (!record(value)) return undefined
-  const fields: Record<string, RendererField> = {}
+  const fields: [string, RendererField][] = []
   for (const [field, entry] of Object.entries(value).slice(0, protocolLimits.kindFields)) {
     if (!field || Array.from(field).length > protocolLimits.kindField || !record(entry)) continue
     const {phrase} = entry
     // As the definition schema counts it: code points, not UTF-16 units.
     if (typeof phrase === 'string' && phrase.trim().length > 0 && Array.from(phrase).length <= protocolLimits.fieldPhrase) {
-      fields[field] = {phrase}
+      fields.push([field, {phrase}])
     }
   }
-  return Object.keys(fields).length ? fields : undefined
+  // Own entries whatever their names, `__proto__` included, which an assignment would take as the prototype.
+  return fields.length ? Object.fromEntries(fields) : undefined
 }
 
 /**

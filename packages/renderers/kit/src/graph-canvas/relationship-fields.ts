@@ -6,11 +6,12 @@ import type {FieldLine} from '../diff/lines.js'
 import {relationshipLines} from '../diff/relationship-lines.js'
 
 /**
- * A relationship's data field named by a line's key (`relationshipLines`): the key, or after `data.` for one named like
- * the relationship's own label or kind; `undefined` for its own label and kind, which aren't data fields.
+ * A relationship's data field named by a line's key (`relationshipLines`): the key, or `label` and `kind` after `data.`
+ * (a data field named like the relationship's own label or kind, `data.kind`); `undefined` for its own label and kind,
+ * which aren't data fields. Any other key is a data field's name as written, `data.version` included.
  */
 function dataField(key: string): string | undefined {
-  if (key.startsWith('data.')) return key.slice('data.'.length)
+  if (key === 'data.label' || key === 'data.kind') return key.slice('data.'.length)
   return key === 'label' || key === 'kind' ? undefined : key
 }
 

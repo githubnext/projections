@@ -530,3 +530,31 @@ test("the reach view's fold of one entry point says its declared singular", asyn
   await renderer.setOptions({view: 'reach'})
   await expect(renderer.frame.getByRole('button', {name: '1 unchanged route', exact: true})).toHaveCount(1)
 })
+
+test("a card's kind line says the definition's declared singular, else the renderer's word, else the kind as written", async ({page}) => {
+  const node = (id: string, kind: string) => ({id, kind, label: id})
+  const calls = (from: string, to: string) => ({id: `calls:${from}:${to}`, kind: 'calls', from, to})
+  const document = schemaExtraction(
+    'architecture/v0',
+    [node('list-orders', 'tool'), node('nightly', 'background'), node('GET /orders', 'route'), node('lookup', 'function')],
+    [calls('list-orders', 'lookup'), calls('nightly', 'lookup'), calls('GET /orders', 'lookup')],
+  )
+  // The definition declares words for a kind of its own and for one the renderer already has a word for.
+  const projection = {
+    id: 'flows',
+    title: 'Flows',
+    kinds: {
+      tool: {noun: {singular: 'MCP tool', plural: 'MCP tools'}},
+      route: {noun: {singular: 'Endpoint', plural: 'Endpoints'}},
+    },
+  }
+  const renderer = await openRenderer(page, {renderer: 'architecture', projection, extraction: document})
+  const kind = (id: string) => renderer.frame.locator(`.graph-node[data-entity-id="${id}"] .node-kind`).first()
+  // Declared: exactly as declared, before the renderer's own word ("Route").
+  await expect(kind('list-orders')).toHaveText('MCP tool')
+  await expect(kind('GET /orders')).toHaveText('Endpoint')
+  // Undeclared and unknown to the renderer: as written, never derived.
+  await expect(kind('nightly')).toHaveText('background')
+  // Undeclared, known to the renderer: its word, unchanged.
+  await expect(kind('lookup')).toHaveText('Function')
+})

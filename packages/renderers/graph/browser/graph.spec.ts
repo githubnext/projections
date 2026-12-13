@@ -238,7 +238,9 @@ test('node names are monospace identifiers that stay inside their cards; kinds s
 test('a wide fan-out wraps into a block whose relationships enter and leave its tray as one', async ({page}) => {
   const {before, after} = wideFanOut()
   for (const request of [{extraction: after}, {before, after, progress: 1}, {before, after, comparisonMode: 'diff' as const}]) {
-    const renderer = await openRenderer(page, {renderer: 'graph', ...request})
+    // A custom projection declares its words for its kinds, which the trays count in.
+    const projection = {id: 'tools', title: 'Tools', kinds: {tool: {noun: {singular: 'tool', plural: 'tools'}}}}
+    const renderer = await openRenderer(page, {renderer: 'graph', projection, ...request})
     // In screen pixels: whether a card is in a tray is the same at any zoom.
     const drawn = await renderer.frame.locator('svg.graph').evaluate(svg => {
       const box = (element: Element | null) => {

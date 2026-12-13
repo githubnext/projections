@@ -110,6 +110,7 @@ export function dependencyNouns(model: ComparisonModel): Record<string, {singula
   if (kinds.has('target-framework')) nouns['target-framework'] = noun('target framework', 'target frameworks')
   if (kinds.has('target')) nouns.target = noun('target', 'targets')
   if (kinds.has('product')) nouns.product = noun('product', 'products')
+  if (kinds.has('project-reference')) nouns['project-reference'] = noun('project reference', 'project references')
   for (const kind of ['package', 'external-package']) {
     if (kinds.has(kind) && (nouns[kind] === undefined || nouns[kind] === false)) nouns[kind] = drawnKindNouns.package
   }

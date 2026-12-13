@@ -180,3 +180,4 @@ console.log(
 output('skip', 'false')
 output('number', number)
 output('directory', inputs)
+output('cli-path', cli)

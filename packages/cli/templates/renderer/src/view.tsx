@@ -15,8 +15,10 @@ export const options: ViewOptions = {
   scope: {layout: 'subset'},
   // The host draws a summary bar along the bottom: a count of each kind, with its changes in a comparison. Name your
   // kinds in your domain's words (`false` leaves one out), and add facts the counts can't say, computed from the
-  // document: `facts: ({model}) => [{type: 'fact', id: 'breaking', icon: 'breaking', count, noun, ids}]`.
-  // nouns: {service: {singular: 'service', plural: 'services'}},
+  // document: `facts: ({model}) => [{type: 'fact', id: 'breaking', icon: 'breaking', count, noun, ids}]`. The kit's
+  // folds count cards in these words too ("14 unchanged services"); a kind without them reads as written,
+  // "service (14) unchanged".
+  nouns: {service: {singular: 'service', plural: 'services'}},
 }
 
 /**

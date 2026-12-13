@@ -22,17 +22,14 @@ import {documentOrder, scenarioOf, subjectWords, type Scenario} from './model.js
 import {eagerScenarios, NestedStage} from './stage.js'
 import type {accepts} from './accepts.js'
 import {contentScenarios, contentSets, descriptionLimit} from './constants.js'
+import {declaredNouns} from './declared-nouns.js'
 export {contentScenarios, contentSets} from './constants.js'
 
 type Row = EntityChange<Entity>
 type Props = RendererProps<typeof accepts>
 
 export const options: ViewOptions = {
-  nouns: {
-    scenarios: {singular: 'scenario set', plural: 'scenario sets'},
-    scenario: {singular: 'scenario', plural: 'scenarios'},
-    contains: false,
-  },
+  nouns: declaredNouns,
 }
 
 /** A document's group, its scenarios in the document's order (a removed one after the one it followed), in runs by group. */

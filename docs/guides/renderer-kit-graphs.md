@@ -189,11 +189,16 @@ its loop.
 container, or at the top level, whose container stays. The card takes their kind
 and status, so it is drawn in the removed style, and counts them with the
 definition's noun (`presentation.kinds.<kind>.noun`, else the renderer's
-`nouns`, else the host's words): "48 tables removed". A renderer that draws
-cards under kinds of its own, other than the kinds the summary bar counts (the
-dependency graph draws an npm workspace's `external-package`s as packages),
-provides its words for them around the canvas with `KindNouns`, built from the
-frame's (`useKindNoun`). It stands for the cards, the parts they contain and
+`nouns`): "48 tables removed". With neither, it writes the kind exactly as
+extracted with the count after it, "table (48) removed": the kit never derives a
+plural from a kind's name (`kindCountText`). A renderer that draws cards under
+kinds of its own, other than the kinds the summary bar counts (the dependency
+graph draws an npm workspace's `external-package`s as packages), provides its
+words for them around the canvas with `KindNouns`, built from the frame's
+(`useKindNoun`, which gives `undefined` for a kind nothing declares words for).
+The Changes scope's folds and neighbour groups ("3 unchanged packages", else
+"package (3) unchanged") and a sibling block's tray ("11 tools", else "tool
+(11)") count the same way. It stands for the cards, the parts they contain and
 their relationships: a relationship to a card that stays is drawn once from the
 fold for each other end, kind and direction, and the fold and its links join the
 first step that changes any of them. Additions fold the same way. The card keeps
@@ -206,11 +211,12 @@ the card. Activating the card, or one of its links, opens its cards in place;
 the card stays, labeled "Hide 48 removed tables", as the way to fold them again,
 until the document changes. `CardGrid` folds its `EntityCard`s the same way, and
 folds a run of a dozen or more unchanged cards with nothing between them into a
-`Fold` band across the grid ("14 unchanged services"), except under the Changes
-scope, which shows its unchanged cards as context. A grid reads each card's
-status and kind from its `change` row, and a card a fold takes keeps its place,
-hidden. A single revision folds nothing. `Fold` takes an `id` and the IDs it
-`presents` for a fold the host can find its items on.
+`Fold` band across the grid ("14 unchanged services", else "service (14)
+unchanged": `Fold` takes the plural `noun`, or the `kind` as written), except
+under the Changes scope, which shows its unchanged cards as context. A grid
+reads each card's status and kind from its `change` row, and a card a fold takes
+keeps its place, hidden. A single revision folds nothing. `Fold` takes an `id`
+and the IDs it `presents` for a fold the host can find its items on.
 
 A renderer that lays out its own model, as the database renderer does, folds the
 same way with `useMassFolds(props)`: it returns the props to draw (`model` and

@@ -205,7 +205,9 @@ adopt.
    candidate once it has finished (`status` `ready`; `trust` when it runs
    repository code and needs `--trust`: ask before passing it; or `timedOut`
    when its extraction timed out on 3 consecutive revisions, so the sweep
-   skipped the rest and says how many in `skipped`); and the last, `summary`,
+   skipped the rest and says how many in `skipped`; one that failed the same
+   way on 3 consecutive revisions has the rest skipped too, each skipped cell
+   saying why); and the last, `summary`,
    is the whole result, as `--json` prints it, with ready rows best first. A
    timed-out projection isn't quiet: it showed nothing because it never
    finished, so raise its `execution.timeoutMs` or leave it out. Each ready
@@ -1042,7 +1044,12 @@ Fix what fails, redraw and check again before showing the person.
 ## Comparator
 
 Leave `comparator` out of the definition unless the default comparison
-misses what a change means. Configure the default one first for order:
+misses what a change means, or a built-in comparator fits: a public-API
+projection (`go-public-api`, `dotnet-public-api`, `typescript-public-api`,
+`rust-public-api`, with the `api` renderer) names `"comparator":
+"api-compatibility"`, which ships with the CLI and classifies each change as
+breaking, additive or compatible for review (never as a CI gate); explore
+proposes it, so keep it when adopting. Configure the default one first for order:
 `{"comparator": {"options": {"order": {"by": "dependents", "direction": "descending"}}}}`.
 Write a custom one when the domain knows something about change that the
 extraction can't say alone, because only the comparator sees both revisions:

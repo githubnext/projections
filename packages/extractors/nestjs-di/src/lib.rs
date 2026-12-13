@@ -58,11 +58,19 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     } else {
         directories
     };
-    directories
-        .iter()
-        .flat_map(|directory| under(directory, &["**/*.ts", "**/package.json", "**/tsconfig*.json"]))
-        .collect()
+    directories.iter().flat_map(|directory| under(directory, SOURCES)).collect()
 }
+
+/// The files of an application that can change its container: its TypeScript sources (`.ts`, `.tsx`, `.mts`, `.cts`),
+/// manifests and tsconfigs.
+const SOURCES: &[&str] = &[
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts",
+    "**/package.json",
+    "**/tsconfig*.json",
+];
 
 /// The directory of the application whose source `file` is: the one holding the last `src` directory on its path
 /// (`server` for `server/src/workers/api.ts`, the project for `src/main.ts`), as a NestJS application keeps its
@@ -158,8 +166,7 @@ mod tests {
 
     #[test]
     fn its_relevance_is_the_whole_application_its_root_module_reaches() {
-        let sources =
-            |directory: &str| projections_extractor_sdk::relevance::under(directory, &["**/*.ts", "**/package.json", "**/tsconfig*.json"]);
+        let sources = |directory: &str| projections_extractor_sdk::relevance::under(directory, SOURCES);
         assert_eq!(relevance(&json!({})), sources("."));
         assert_eq!(relevance(&json!({"entry": "src/main.ts"})), sources("."));
         assert_eq!(relevance(&json!({"entry": "apps/api/src/main.ts"})), sources("apps/api"));

@@ -108,6 +108,7 @@ Every input is optional.
 | `run-id` | `${{ github.event.workflow_run.id }}` | The pull request's Projections run to compare. The default, on a workflow_run event, is the run that triggered this one. |
 | `artifact-name` | `projections` | The artifact the Projections Action uploads in both runs (its artifact-name). |
 | `comparison-artifact-name` | `projections-comparison` | The name to upload the comparison under. |
+| `html` | `false` | Also export each projection the pull request changes as a self-contained interactive viewer, <id>.html, drawn as the images are, and upload them as the <comparison-artifact-name>-html artifact. 'true' exports them. |
 | `retention-days` | `0` | Days to keep the comparison artifact (0 uses the repository default). |
 | `token` | `${{ github.token }}` | Token that reads the runs, their artifacts and the pull request (actions read) and installs the CLI. |
 
@@ -119,6 +120,11 @@ Every input is optional.
 | `number` | The pull request's number. |
 | `directory` | The comparison directory (comparison.json, snapshots.json and the images). |
 | `notable` | 'true' when the pull request affects a projection, or the base wasn't projected yet. |
+| `html` | With html, a JSON array of the viewers exported, [{id, path}], each path relative to html-directory and to the html artifact. |
+| `html-directory` | With html, the directory holding the viewers. |
+| `html-artifact-id` | With html, ID of the uploaded viewers' artifact. |
+| `html-artifact-url` | With html, URL of the uploaded viewers' artifact. |
+| `cli-path` | The Projections CLI the comparison installed, for later steps of the job. |
 | `artifact-id` | ID of the uploaded comparison artifact. |
 | `artifact-url` | URL of the uploaded comparison artifact. |
 

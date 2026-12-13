@@ -254,18 +254,18 @@ try {
     assert.ok(first.extraction.entities.some(entity => entity.id === 'go:example.com/ledger.Ledger'))
     assert.equal(first.extraction.metadata.ecosystem, 'go')
     const helpers = await cached()
-    for (const name of ['main.go', 'api.go']) {
+    for (const name of ['internal/helper/main.go', 'internal/helper/api.go', 'cmd/go-request-flows/main.go']) {
       assert.deepEqual(
         await readFile(path.join(helpers, 'go', name)),
-        await readFile(path.join(source, 'packages/extractors/go-support/helper', name)),
+        await readFile(path.join(source, 'packages/extractors/sdk-go', name)),
       )
     }
     // An altered cached helper is detected and replaced before it runs.
-    await writeFile(path.join(helpers, 'go/main.go'), 'package main\nfunc main() { panic("altered") }\n')
+    await writeFile(path.join(helpers, 'go/internal/helper/main.go'), 'package main\nfunc main() { panic("altered") }\n')
     assert.equal(goRun().digest, first.digest)
     assert.deepEqual(
-      await readFile(path.join(helpers, 'go/main.go')),
-      await readFile(path.join(source, 'packages/extractors/go-support/helper/main.go')),
+      await readFile(path.join(helpers, 'go/internal/helper/main.go')),
+      await readFile(path.join(source, 'packages/extractors/sdk-go/internal/helper/main.go')),
     )
     proved.go = true
   }

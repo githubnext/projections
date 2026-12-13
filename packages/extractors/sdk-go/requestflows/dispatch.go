@@ -29,7 +29,7 @@ func (s fieldSubject) matcher(a *Analysis) (func(Test) bool, error) {
 }
 
 // ByField picks the tests of a struct field, wherever its value is tested: typeName as Analysis.Type names it
-// (`internal/sandbox.ClientToolCall`), and field its name (`ToolName`).
+// (`internal/rpc.Request`), and field its name (`Method`).
 func ByField(typeName, field string) Subject { return fieldSubject{typeName, field} }
 
 type matching func(Test) bool

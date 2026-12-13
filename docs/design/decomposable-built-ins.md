@@ -44,12 +44,12 @@ Here is an example. A large Go service registers its HTTP routes in the normal
 way, so `go-request-flows` draws them. Its agent tools are different: each tool
 is a string constant, and what a tool can do is decided by which predicate's
 `switch` lists that constant (a read-only predicate, a predicate for writes that
-must not repeat, a predicate for effects with receipts), and by a
-`switch call.ToolName` that dispatches it. A pull request that moves one
-constant from the read-only list to the two write lists changes what that tool
-can do, and that's exactly what a reviewer needs to see. No call changed,
-though, so a call-graph extractor can't tell, and no list of function names in
-an input could describe the convention well.
+must not repeat, a predicate for effects with receipts), and by a `switch` on
+the call's name that dispatches it. A pull request that moves one constant from
+the read-only list to the two write lists changes what that tool can do, and
+that's exactly what a reviewer needs to see. No call changed, though, so a
+call-graph extractor can't tell, and no list of function names in an input could
+describe the convention well.
 
 Before this rule, the team had two choices:
 
@@ -362,9 +362,9 @@ Expressing this needs two facts the core doesn't have yet:
 
 - **Branch conditions.** For each `if` and `case`, the conjunction of what its
   condition tests (`len(path) == 2`, `path[0] == "projects"`, a call to a
-  predicate such as `remoteAttemptTool(call.ToolName)`) and what the branch
-  calls. A subject must be able to be an index expression (`path[0]`, whose
-  `Expression` gains an index step), and a test can be a comparison of `len(x)`.
+  predicate such as `isMutation(req.Method)`) and what the branch calls. A
+  subject must be able to be an index expression (`path[0]`, whose `Expression`
+  gains an index step), and a test can be a comparison of `len(x)`.
 - **Slice-argument flow.** For each call, which caller expression each argument
   is (`path[2:]` is the caller's `path` from index 2), so a pass can carry the
   segments a dispatcher matched into the one it hands the rest of the path to.

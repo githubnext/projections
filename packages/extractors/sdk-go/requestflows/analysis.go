@@ -97,7 +97,7 @@ func (a *Analysis) Function(name string) (*types.Func, error) {
 		name, a.f.program.Module)
 }
 
-// Type is the named type the module declares by name, relative to the module (`internal/sandbox.ClientToolCall`) or
+// Type is the named type the module declares by name, relative to the module (`internal/rpc.Request`) or
 // by its full import path.
 func (a *Analysis) Type(name string) (*types.Named, error) {
 	dot := strings.LastIndex(name, ".")
@@ -114,7 +114,7 @@ func (a *Analysis) Type(name string) (*types.Named, error) {
 			}
 		}
 	}
-	return nil, fmt.Errorf("the module declares no type %s: name it relative to the module %s, as internal/sandbox.ClientToolCall, "+
+	return nil, fmt.Errorf("the module declares no type %s: name it relative to the module %s, as internal/rpc.Request, "+
 		"in a package the patterns match", name, a.f.program.Module)
 }
 

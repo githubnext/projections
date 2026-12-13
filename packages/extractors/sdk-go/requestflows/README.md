@@ -40,20 +40,20 @@ own `go` command ([`goprogram`](../goprogram)) and returns an `Analysis`:
   function uses directly and through any chain of calls.
 - `Function(name)`, `Type(name)` and `Field(type, field)` find what a convention
   names, relative to the module (`internal/flags.(*Flags).Enabled`,
-  `internal/sandbox.ClientToolCall`), with an error that says how to name it.
+  `internal/rpc.Request`), with an error that says how to name it.
 - `Facts()`, the convention facts that teams encode conventions in, gathered in
   the same pass over the syntax:
   - `Tests`: each constant a `switch` case or an `==` test compares an
     expression against (`switch name { case a, b: }`, `return x == a || x == b`,
-    `switch { case call.ToolName == a: }`), with what the guarded code calls.
-    The tested expression is a structural `Expression` (the variable it starts
-    from, the fields it selects, its type), so a convention matches the
-    `ToolName` field itself, not how it is spelled.
+    `switch { case req.Method == a: }`), with what the guarded code calls. The
+    tested expression is a structural `Expression` (the variable it starts from,
+    the fields it selects, its type), so a convention matches the `Method` field
+    itself, not how it is spelled.
   - `Members`: the constant keys of map, slice and array literals, and the table
     that holds them.
   - `Assignments`: struct fields given a constant or a function.
   - `Guards`: branches that run when a module predicate holds
-    (`if remoteAttemptTool(call.ToolName) { … }`), with the predicate's argument
+    (`if isMutation(req.Method) { … }`), with the predicate's argument
     structurally and the guarded calls.
   - `Goroutines`: the functions the module starts concurrently (`go` statements,
     errgroup's `Go`, sync.WaitGroup's `Go`).
@@ -84,16 +84,15 @@ fails with an error naming it.
 Conventions most teams have are a pass each:
 
 - `Dispatch(ns, subject)` adds an entry point for each constant a dispatcher
-  compares a subject against:
-  `ByField("internal/sandbox.ClientToolCall", "ToolName")` for a field, or
-  `Matching(rule)` for a rule of your own.
+  compares a subject against: `ByField("internal/rpc.Request", "Method")` for a
+  field, or `Matching(rule)` for a rule of your own.
 - `Background(ns)` adds an entry point for each goroutine the module starts.
 - `BoundaryReach(classify)` (opt-in, after `reach`) draws, for each entry point,
   a `reaches` relationship to each kind of boundary it reaches through any chain
   of calls: a `Boundary` (a system, and whether it writes) your `Classify`
   function names for a call, or a sink the core recognizes. The path that
   explains it is data declared volatile, so only the kinds an entry point
-  reaches are changes; a comparison then shows "tool `connectors` reaches
+  reaches are changes; a comparison then shows "tool `publish` reaches
   `GitHub write`" as an added relationship.
 
   Its output is stable API that views read:

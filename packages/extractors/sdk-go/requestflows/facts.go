@@ -19,9 +19,9 @@ type Value struct {
 }
 
 // Expression is an expression a fact is about, structurally: the variable it starts from and the fields selected
-// from it (`call.ToolName` is the parameter `call` and its field ToolName), so a convention matches what it means
-// rather than how it is spelled. Path is the trailing field selections of any expression (`calls[i].ToolName` selects
-// ToolName); Root is the variable a chain of selections starts from, when it starts from one (a local, a parameter or
+// from it (`req.Method` is the parameter `req` and its field Method), so a convention matches what it means
+// rather than how it is spelled. Path is the trailing field selections of any expression (`reqs[i].Method` selects
+// Method); Root is the variable a chain of selections starts from, when it starts from one (a local, a parameter or
 // a package-level variable), else nil. Text is how it is written, for display only.
 type Expression struct {
 	Root *types.Var
@@ -43,7 +43,7 @@ func (e Expression) Field() *types.Var {
 type Test struct {
 	// Func is the declared function the test is in.
 	Func *types.Func
-	// Subject is the tested expression (`name`, `call.ToolName`), and Values the constants it is tested against, in
+	// Subject is the tested expression (`name`, `req.Method`), and Values the constants it is tested against, in
 	// source order.
 	Subject Expression
 	Values  []Value
@@ -78,8 +78,8 @@ type Assignment struct {
 	Position token.Position
 }
 
-// Guard is a branch that runs when a module predicate holds: `if remoteAttemptTool(call.ToolName) { … }`, also as one
-// of the terms an `&&` joins. A convention whose predicates list names (a tool's capability) reads which names reach
+// Guard is a branch that runs when a module predicate holds: `if isMutation(req.Method) { … }`, also as one
+// of the terms an `&&` joins. A convention whose predicates list names (a method's capability) reads which names reach
 // the guarded calls.
 type Guard struct {
 	// Func is the declared function the branch is in, and Predicate the module function its condition calls.

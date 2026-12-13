@@ -18,7 +18,7 @@ const (
 	RoleMiddleware = "middleware"
 )
 
-// Namespace is the ID prefix of a kind of item a convention adds (`tool` for `tool:connectors`), so its items never
+// Namespace is the ID prefix of a kind of item a convention adds (`tool` for `tool:search`), so its items never
 // collide with the built-in's or another convention's. The built-in's own prefixes (Reserved) are refused.
 type Namespace string
 
@@ -40,7 +40,7 @@ func (n Namespace) Check() error {
 	return nil
 }
 
-// ID is the ID of key in the namespace: `tool:connectors`.
+// ID is the ID of key in the namespace: `tool:search`.
 func (n Namespace) ID(key string) string { return string(n) + ":" + key }
 
 // Step is one thing an entry point runs: a module function in a role.

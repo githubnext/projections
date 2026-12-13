@@ -110,9 +110,9 @@ func ExampleFacts_TestsIn() {
 
 // A namespace keeps a convention's items apart from the built-in's.
 func ExampleNamespace_Check() {
-	fmt.Println(requestflows.Namespace("tool").ID("connectors"))
+	fmt.Println(requestflows.Namespace("tool").ID("search"))
 	fmt.Println(requestflows.Namespace("route").Check())
 	// Output:
-	// tool:connectors
+	// tool:search
 	// namespace "route" is the built-in's own; name the convention's items in a namespace of their own
 }

@@ -57,6 +57,19 @@ own `go` command ([`goprogram`](../goprogram)) and returns an `Analysis`:
     structurally and the guarded calls.
   - `Goroutines`: the functions the module starts concurrently (`go` statements,
     errgroup's `Go`, sync.WaitGroup's `Go`).
+  - `Branches`: each `if` body and `switch` case, with the conditions it runs
+    under read structurally (comparisons with constants, of a value, an element
+    at a constant index such as `path[0]`, or a length such as `len(path)`,
+    joined by `||`; anything else is an opaque term with the functions it
+    calls), the branch it is inside (`Chain`), the other cases of its switch,
+    the earlier branches that return before it (`Unless`), and what it calls.
+  - `Calls`: each call of a module function, with the innermost branch it is in,
+    the returning branches before it, and its arguments that are a variable or a
+    slice of one from a constant index (`path[2:]`), mapped to the callee's
+    parameters.
+  - `Records`: each struct literal in a table
+    (`[]Route{{Method: "GET", Path: "/stores/{store}"}}`), with the constant or
+    function each field is given.
 
 Visitors given to `Analyze` see each package's syntax too, for facts of an
 extension's own.
@@ -106,6 +119,22 @@ Conventions most teams have are a pass each:
   a read is a `call`. Read whether it writes from `data.write`. The built-in
   alone (`Default`) draws none: its `metadata.reaches` lists, for each route,
   the systems it reaches.
+
+- `BoundaryReachFor(classifyFor)` is `BoundaryReach` with a `Classify` for each
+  entry point, for calls that depend on what the entry point is.
+  `Facts.ForMethod("GET").Classify(classify)` is the usual one for a route of
+  one method: it skips the calls its handler makes only for other methods (in an
+  `if r.Method == …` branch or a `switch r.Method` case for others, or after a
+  branch for `GET` that returns).
+
+Hand-written path dispatch, a handler that splits the request path into segments
+and tests them, has a utility of its own:
+`Analysis.PathRoutes(PathDispatch{Func, Variable, Prefix})` reads its routes
+from `Branches` and `Calls`. A branch that matches segments and hands none on is
+a route (`/shop/stores/{}`), and one that passes the segments or a slice of them
+(`h.orders(w, r, path[2:])`) teaches the function it calls the segments matched
+so far. `PathRoute.Runs` is what a route runs, narrowed by a method scope's
+`Runs` for one method's entry point.
 
 ## Writing a pass
 

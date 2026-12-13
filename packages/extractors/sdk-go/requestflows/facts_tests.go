@@ -4,6 +4,7 @@ package requestflows
 
 import (
 	"go/ast"
+	"go/constant"
 	"go/token"
 	"go/types"
 )
@@ -30,10 +31,27 @@ func (v *factVisitor) expression(expr ast.Expr) Expression {
 		out.Path = append([]*types.Var{field}, out.Path...)
 		expr = unparen(selector.X)
 	}
+	if index, ok := expr.(*ast.IndexExpr); ok && len(out.Path) == 0 {
+		// `path[0]`: an element of a variable at a constant index.
+		if at, ok := constantInt(v.info, index.Index); ok {
+			out.Indexed, out.Index = true, at
+			expr = unparen(index.X)
+		}
+	}
 	if ident, ok := expr.(*ast.Ident); ok {
 		out.Root, _ = v.info.Uses[ident].(*types.Var)
 	}
 	return out
+}
+
+// constantInt is the value of a constant integer expression.
+func constantInt(info *types.Info, expr ast.Expr) (int, bool) {
+	tv, ok := info.Types[expr]
+	if !ok || tv.Value == nil || tv.Value.Kind() != constant.Int {
+		return 0, false
+	}
+	value, exact := constant.Int64Val(tv.Value)
+	return int(value), exact
 }
 
 // switchStmt records each case of a switch on a value, and each case of a tagless switch made of == tests.

@@ -4,6 +4,7 @@ package requestflows
 
 import (
 	"go/ast"
+	"go/token"
 	"go/types"
 )
 
@@ -86,6 +87,7 @@ func (v *factVisitor) composite(lit *ast.CompositeLit, table types.Object) {
 			if kv, ok := element.(*ast.KeyValueExpr); ok {
 				element = kv.Value
 			}
+			v.record(element, table)
 			if value, ok := v.value(element); ok && value.Func == nil {
 				v.facts.Members = append(v.facts.Members, Member{Func: v.fn, Table: table, Key: value, Position: v.position(element)})
 			}
@@ -109,6 +111,51 @@ func (v *factVisitor) composite(lit *ast.CompositeLit, table types.Object) {
 			}
 		}
 	}
+}
+
+// record records a table's element that is a struct literal (`{Method: "GET", Path: "/items"}`, or `&Route{…}`) as a
+// Record of the fields given a constant or function.
+func (v *factVisitor) record(element ast.Expr, table types.Object) {
+	element = unparen(element)
+	if unary, ok := element.(*ast.UnaryExpr); ok && unary.Op == token.AND {
+		element = unparen(unary.X)
+	}
+	lit, ok := element.(*ast.CompositeLit)
+	if !ok {
+		return
+	}
+	tv, ok := v.info.Types[lit]
+	if !ok {
+		return
+	}
+	rowType := tv.Type
+	if pointer, ok := rowType.Underlying().(*types.Pointer); ok {
+		// An elided `[]*Route{{…}}` element is typed *Route.
+		rowType = pointer.Elem()
+	}
+	structure, ok := rowType.Underlying().(*types.Struct)
+	if !ok {
+		return
+	}
+	record := Record{Func: v.fn, Table: table, Type: rowType, Position: v.position(lit)}
+	for i, element := range lit.Elts {
+		field, value := (*types.Var)(nil), element
+		if kv, ok := element.(*ast.KeyValueExpr); ok {
+			if name, ok := kv.Key.(*ast.Ident); ok {
+				field = fieldNamed(structure, name.Name)
+			}
+			value = kv.Value
+		} else if i < structure.NumFields() {
+			field = structure.Field(i)
+		}
+		if field == nil {
+			continue
+		}
+		if value, ok := v.value(value); ok {
+			record.Fields = append(record.Fields, RecordField{Field: field, Value: value})
+		}
+	}
+	v.facts.Records = append(v.facts.Records, record)
 }
 
 // seen reports whether lit was recorded already, and marks it.

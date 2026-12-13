@@ -330,12 +330,12 @@ core instead of each inventing one.
    `repository-map`, `command-output`, `renderer-scenarios` and `gallery` come
    last because they have little to extend.
 
-### Next API gap: branch conditions and slice arguments
+### Path dispatch and method scopes (landed)
 
 The `go-request-flows` pilot expressed a large Go service's tools, events,
 commands, background loops and systems in passes of a few lines each. One
-convention it couldn't express is hand-written path dispatch: routes that a
-handler serves by testing path segments rather than by registering them.
+convention it couldn't express at first is hand-written path dispatch: routes
+that a handler serves by testing path segments rather than by registering them.
 
 ```go
 func (h *Handler) shop(w http.ResponseWriter, r *http.Request) {
@@ -355,22 +355,48 @@ func (h *Handler) orders(w http.ResponseWriter, r *http.Request, store string, p
 }
 ```
 
-Each branch is a route: `/shop/stores/{}` and `/shop/stores/{}/orders/…`, and
-`orders` refines the second with the segments it tests in the slice it was
-given. Expressing this needs two facts the core doesn't have yet:
+Each branch is a route: `/shop/stores/{}`, and `orders` refines
+`/shop/stores/{}/orders/…` with the segments it tests in the slice it was given.
+`requestflows` now has the facts this needs, and utilities built on them:
 
-- **Branch conditions.** For each `if` and `case`, the conjunction of what its
-  condition tests (`len(path) == 2`, `path[0] == "stores"`, a call to a
-  predicate such as `isMutation(req.Method)`) and what the branch calls. A
-  subject must be able to be an index expression (`path[0]`, whose `Expression`
-  gains an index step), and a test can be a comparison of `len(x)`.
-- **Slice-argument flow.** For each call, which caller expression each argument
-  is (`path[2:]` is the caller's `path` from index 2), so a pass can carry the
-  segments a dispatcher matched into the one it hands the rest of the path to.
+- **Branches.** Each `if` body and `case` with its conditions read structurally
+  (comparisons with constants of a value, an element at a constant index such as
+  `path[0]`, or a length; `||` alternatives; anything else an opaque term with
+  the functions it calls), the branch it's inside, its sibling cases and the
+  earlier branches that return before it.
+- **Calls.** Each call of a module function with its branch and the arguments
+  that are a variable or a slice of one (`path[2:]` is the caller's `path` from
+  index 2), mapped to the callee's parameters.
+- **Records.** Each struct literal in a table, field by field, so a table of
+  public routes names its rows.
+- **`Analysis.PathRoutes`** reads a path dispatcher's routes, following the
+  segments it hands on through any number of dispatchers.
+- **`Facts.ForMethod`** scopes reach to one request method, and
+  `BoundaryReachFor` gives each entry point its own `Classify`, so a `GET` route
+  doesn't take on what its handler does only for `PUT`.
 
-With those, the convention is a pass that walks from the handler, joins the
-segments each branch matches to its inherited prefix, and adds a route entry
-point running what the branch calls. A predicate-guarded branch, a case that
-runs only when a predicate lists the tool, uses the same branch facts. That's
-the remaining difference between the pilot's convention pass and the service's
-own extractor for its tools.
+On the service, a convention pass of about 120 lines on top of these finds every
+API route the service's own 580-line route extractor finds, several under more
+exact names.
+
+### Next API gap: functions injected as fields
+
+Reach follows calls. One convention it can't see is a function injected into a
+struct field and handed on rather than called:
+
+```go
+type Service struct {
+	audit func(ctx context.Context, event string) error // set to the audit log at startup
+}
+
+func (s *Service) queue() *jobs.Queue {
+	return jobs.NewQueue(s.db).OnDone(s.audit) // the queue calls it later
+}
+```
+
+The module never calls `s.audit`, so nothing reaches the audit log through
+`queue`, though every job the queue finishes writes it. Expressing this needs a
+fact for a function-typed field or parameter handed to another function as an
+argument (`Calls` records variables, not field selections), and the
+`Assignments` that say what the field holds, so a pass can count handing
+`s.audit` on as reaching what it's assigned to.

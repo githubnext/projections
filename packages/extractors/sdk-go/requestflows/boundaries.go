@@ -72,9 +72,20 @@ type Classify func(caller, callee *types.Func) (Verdict, Boundary)
 // volatile, so more or fewer paths to a boundary already reached never count as a change; only the kinds an entry
 // point reaches do. A nil classify follows every call.
 func BoundaryReach(classify Classify) Pass {
+	return BoundaryReachFor(func(*Entry) Classify { return classify })
+}
+
+// BoundaryReachFor is BoundaryReach with a classify for each entry point, for a convention whose calls depend on what
+// the entry point is: a GET route skips the calls a handler makes only for PUT (see Facts.Calls and Branch). A nil
+// classify for an entry point, or a nil classifyFor, follows every call.
+func BoundaryReachFor(classifyFor func(entry *Entry) Classify) Pass {
 	return Pass{Name: PassBoundaryReach, Run: func(flow *Flow) error {
 		core := flow.f
 		for _, entry := range flow.entries {
+			var classify Classify
+			if classifyFor != nil {
+				classify = classifyFor(entry)
+			}
 			type visit struct {
 				facts *fnFacts
 				path  []string

@@ -38,6 +38,7 @@ func (f *Facts) visit(program *goprogram.Program, pkg *types.Package, files []*a
 				}
 				v.fn = fn
 				v.walk(decl.Body)
+				v.branchWalk(decl.Body, place{parent: -1})
 			case *ast.GenDecl:
 				v.fn = nil
 				v.walk(decl)

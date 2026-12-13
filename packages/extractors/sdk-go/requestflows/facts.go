@@ -26,13 +26,16 @@ type Value struct {
 type Expression struct {
 	Root *types.Var
 	Path []*types.Var
-	Type types.Type
-	Text string
+	// Indexed is whether the expression is an element of its root at a constant Index (`path[0]`).
+	Indexed bool
+	Index   int
+	Type    types.Type
+	Text    string
 }
 
 // Field is the last field the expression selects, or nil for an expression that doesn't end in a field selection.
 func (e Expression) Field() *types.Var {
-	if len(e.Path) == 0 {
+	if len(e.Path) == 0 || e.Indexed {
 		return nil
 	}
 	return e.Path[len(e.Path)-1]
@@ -115,6 +118,34 @@ var spawners = map[string]bool{
 	"(*sync.WaitGroup).Go":                      true,
 }
 
+// Record is one element of a table that is a struct literal: a row such as `{Method: "GET", Path: "/items", Target:
+// "/internal/items"}`, with the fields given a constant or function, in source order.
+type Record struct {
+	// Func is the declared function the table is in (nil for a package-level table), and Table the variable or field
+	// holding it, when it is held by one. Type is the row's struct type, whether the table holds it or a pointer to it.
+	Func     *types.Func
+	Table    types.Object
+	Type     types.Type
+	Fields   []RecordField
+	Position token.Position
+}
+
+// RecordField is one field of a Record and its value.
+type RecordField struct {
+	Field *types.Var
+	Value Value
+}
+
+// Value is the value the record gives field.
+func (r Record) Value(field *types.Var) (Value, bool) {
+	for _, given := range r.Fields {
+		if given.Field == field {
+			return given.Value, true
+		}
+	}
+	return Value{}, false
+}
+
 // Facts are a module's convention facts, in the order its packages were loaded and, within a package, source order.
 type Facts struct {
 	Tests       []Test
@@ -122,6 +153,9 @@ type Facts struct {
 	Assignments []Assignment
 	Goroutines  []Goroutine
 	Guards      []Guard
+	Branches    []Branch
+	Calls       []Call
+	Records     []Record
 }
 
 // TestsIn are the tests in fn.

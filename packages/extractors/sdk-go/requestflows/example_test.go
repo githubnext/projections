@@ -14,13 +14,16 @@ import (
 var service = filepath.Join("testdata", "tools")
 
 // printItems prints the IDs of the items the passes draw over the example module that contain one of words.
-func printItems(passes requestflows.Passes, words ...string) {
-	analysis, err := requestflows.Analyze(service, []string{"./..."})
+func printItems(passes requestflows.Passes, words ...string) { printItemsIn(service, passes, words...) }
+
+// printItemsIn prints the items of the module in dir that passes draw whose IDs contain one of words.
+func printItemsIn(dir string, passes requestflows.Passes, words ...string) {
+	analysis, err := requestflows.Analyze(dir, []string{"./..."})
 	if err != nil {
 		fmt.Println(err)
 		return
 	}
-	extraction, err := requestflows.Run(analysis, service, requestflows.Options{}, passes)
+	extraction, err := requestflows.Run(analysis, dir, requestflows.Options{}, passes)
 	if err != nil {
 		fmt.Println(err)
 		return

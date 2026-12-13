@@ -441,6 +441,9 @@ report.
 - **On the pull request:** [the pull request workflow](#pull-request-comments)
   compares a pull request run's artifact with its base branch's and keeps one
   comment with images of what changed.
+- **As Mermaid:** the comparison is a JSON document, so a short script can draw
+  it as a Mermaid diagram for a pull request comment or a README:
+  [Draw a comparison as Mermaid](../guides/mermaid.md).
 - **Without CI:** [`projections pr <number>`](../runner/pull-requests.md)
   compares a pull request's merge base with its head on your machine, from Git
   objects, without trusting the pull request's code. It's a local tool and
@@ -527,7 +530,8 @@ pull request run's artifact with the base branch's, commits images of what
 changed and keeps one comment, each in a job with only the permission it needs,
 and never checks out or extracts the pull request.
 [Pull request comments](pull-request-comments.md) shows the workflow and what
-each job does.
+each job does, and [Draw a comparison as Mermaid](../guides/mermaid.md) posts a
+Mermaid diagram instead.
 
 **Migrating from `comment: true`.** The step's `comment` input posted the run's
 own summary as a comment. It still works in this release, with a warning, and

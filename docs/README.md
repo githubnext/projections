@@ -21,7 +21,9 @@ to the next page you're likely to need.
    extension.
 4. Read the [how-it-works guide](guides/how-it-works.md) to see how projections,
    extractors, comparators, and renderers fit together and how to customize each
-   one.
+   one. If you'd rather draw what changed yourself, as a Mermaid diagram in a
+   pull request comment say, see
+   [draw a comparison as Mermaid](guides/mermaid.md).
 5. Check [support and compatibility](guides/support.md) and the
    [security architecture](guides/security.md) for supported platforms and
    execution boundaries.

@@ -2774,6 +2774,29 @@ hasIcon(row: { after?: Entity | undefined; before?: Entity | undefined }, icon?:
 
 Whether a row shows an icon in either revision, so its kind line keeps room for one at every progress.
 
+### `HeldScale`
+
+```ts
+interface HeldScale
+```
+
+A drawn scale a stage keeps across a change of its content (`StageZoomOptions.hold`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `below` | `below?: boolean` | Whether a scale below the new content's fit is kept too, rather than raised to it. |
+| `key` | `key: unknown` | What the scale is held for: a new key holds it again, once. |
+| `scale` | `scale: number` | The drawn scale to keep, CSS px per content unit. |
+
+### `heldZoom`
+
+```ts
+heldZoom(value: number, fit: number, below?: boolean): number
+```
+
+The zoom that draws a held scale (`value`, a multiple of `fit`): within the zoom range (`clampZoom`), except that
+one held `below` the fit stays there, so the cards keep their size when the content shrinks below the view.
+
 ### `IconName`
 
 ```ts
@@ -4888,7 +4911,7 @@ Where `useStageZoom` opens the view; by default fitted, or at the text floor whe
 | Member | Signature | Description |
 |---|---|---|
 | `floor` | `floor?: number` | The scale at which the smallest text reaches `openingFloorPx` (see `useOpeningFloor`): content whose fit is smaller opens at it instead and scrolls. Measure it over everything the stage frames (both endpoints of a transition), so it never changes while scrubbing. |
-| `hold` | `hold?: { key: unknown; scale: number }` | A drawn scale (CSS px per content unit) to keep: whenever `key` changes, the zoom becomes the multiple of the fit that draws at `scale` (within the zoom range), as though the person had zoomed there, so a view that changes its content's size, and with it the fit, keeps its zoom. |
+| `hold` | `hold?: HeldScale` | A drawn scale (CSS px per content unit) to keep: whenever `key` changes, the zoom becomes the multiple of the fit that draws at `scale` (within the zoom range), as though the person had zoomed there, so a view that changes its content's size, and with it the fit, keeps its zoom. `below` keeps a scale below the new fit too (see `heldZoom`). |
 | `opening` | `opening?: { centred?: boolean; start: ScrollStart; zoom: number }` | An opening view chosen by the caller instead, for example on a focus (see `RendererFocus`): its zoom multiple of the fit (clamped to the zoom range) and where it starts. Like the default, it holds until the person zooms or pans. `centred`: the start already keeps clear of a stage cover (centring a focus in the room the cover leaves, say), so it isn't moved clear of one as a reading start is. |
 | `start` | `start?: ScrollStart` | Where content that overflows the opening view starts (default the top left; see `ScrollStart`). |
 
@@ -5075,6 +5098,17 @@ How one scheduled step uses its window.
 | `move` | `move: Window` | Where the layout moves. |
 | `rewire` | `rewire: Window` | Crossfade for relationships rewired between surviving entities. |
 | `step` | `step: ScheduledStep` | The scheduled step these windows divide. |
+
+### `stepZoom`
+
+```ts
+stepZoom(current: number, factor: number, fit: number): number
+```
+
+The zoom a step from `current` by `factor` (a zoom control's or the wheel's) lands on: within the zoom range
+(`clampZoom`), but never the other way from the step. Below the fit, where only a held scale puts it (`heldZoom`),
+zooming in steps towards the fit by `factor` and zooming out keeps the zoom, rather than either enlarging the drawing
+to the fit at once.
 
 ### `sTurn`
 
@@ -6469,7 +6503,7 @@ use `Facts` and `Fact`; for values in words (a description), `valueFont="text"`,
 ### `Fold`
 
 ```ts
-Fold({ count, noun, kind, open, onToggle, as: Element, columns, className, id, presents }: { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; onToggle: () => void; open?: boolean | undefined; presents?: Array<string> | undefined } & { kind: string; noun?: undefined } | { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; onToggle: () => void; open?: boolean | undefined; presents?: Array<string> | undefined } & { kind?: undefined; noun: string }): Element
+Fold({ count, noun, kind, open, onToggle, as: Element, columns, className, id, presents, label: said }: { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; label?: string | undefined; onToggle: () => void; open?: boolean | undefined; presents?: Array<string> | undefined } & { kind: string; noun?: undefined } | { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; label?: string | undefined; onToggle: () => void; open?: boolean | undefined; presents?: Array<string> | undefined } & { kind?: undefined; noun: string }): Element
 ```
 
 A fold: "12 unchanged declarations", a button that opens the run in place; `open`, "Hide 12 unchanged declarations"
@@ -6905,6 +6939,7 @@ One value along a `MatrixGrid` axis.
 |---|---|---|
 | `change` | `change?: ChangeClassification \| undefined` | The value's own change: it arrives or leaves along with its row or column. |
 | `headingLines` | `headingLines?: null \| number` | A column's heading's most lines, over the grid's (`MatrixGrid`'s `headingLines`); `null` for no limit. Read of the values headings run across, as `DataTableColumn.headingLines` is of a table's columns. |
+| `id` | `id?: string \| undefined` | The ID of the item the heading names, when it is one (a reach grid's entry point): the heading is marked with it (`data-entity-id`), so the host's filter and annotations find it, and with the grid's `onSelect` it is a unit the host can select, as a cell with an `id` is. |
 | `key` | `key: string` | Stable key: unique along its axis. |
 | `label` | `label?: ReactNode` | What the heading says; the key when left out. |
 

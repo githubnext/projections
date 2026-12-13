@@ -1,10 +1,13 @@
-// A change of view of the same document (a group expanded or collapsed): the cards move from where they were to
-// where the new layout puts them, while what only one view draws fades.
+// A change of view of the same document (a group expanded or collapsed, or a new scope): the cards move from where they
+// were to where the new layout puts them, while what only one view draws fades: out of or into the fold that stands
+// for it, where it has one, and with the cards it joins, for a relationship.
 import type {Point} from '../edge-arrows.js'
-import type {GraphFrame, TransitionEdge, TransitionNode} from '../graph-transition.js'
-import {interpolate, morphRoute} from '../graph-transition/morph.js'
+import type {GraphFrame, TransitionBlock, TransitionEdge, TransitionNode} from '../graph-transition.js'
+import {interpolate, morphRoute, smoothJoins} from '../graph-transition/morph.js'
 import {smoothstep} from '../motion.js'
 import {isShown} from '../policy/emphasis.js'
+import {followEndpoints, type Spline} from '../splines.js'
+import {viewChangeArrives, viewChangeLeft, viewChangeOpening, viewChangeRewired} from '../constants.js'
 export {viewChangeMs} from '../constants.js'
 
 /** A frame moved by `offset`, in layout units. */
@@ -20,35 +23,158 @@ export function shiftFrame(frame: GraphFrame, offset: Point): GraphFrame {
   }
 }
 
+/** A card's place: its centre and size, layout units. */
+interface Box extends Point {
+  width: number
+  height: number
+}
+
+const noFolds: ReadonlyMap<string, string> = new Map()
+
 const within = (mix: number, start: number, end: number) => smoothstep(Math.min(1, Math.max(0, (mix - start) / (end - start))))
 
+/** How far (0 to 1) a card opening out of a fold has faded in, `mix` of the way through; one folding into it is `1 - mix`. */
+export const openingPresence = (mix: number) => within(mix, viewChangeOpening.start, viewChangeOpening.end)
+
+const between = (a: Box, b: Box, mix: number): Box => ({
+  x: interpolate(a.x, b.x, mix),
+  y: interpolate(a.y, b.y, mix),
+  width: interpolate(a.width, b.width, mix),
+  height: interpolate(a.height, b.height, mix),
+})
+
 /**
- * The frame `mix` (0 to 1, eased) of the way from `from` to `to`: a card in both moves and resizes, one only `to` draws
- * fades in over the second half, and one only `from` draws fades out over the first, where it was. A relationship in
- * both morphs its route with its cards; the others fade with the cards that bring or take them.
+ * A point drawn against a card at `was`, carried with the card to `now`: moved as its centre moves, and the part of it
+ * within the card's extent scaled with the card's size, so a route's end on the card's face stays on it.
  */
-export function morphFrames(from: GraphFrame, to: GraphFrame, mix: number): GraphFrame {
+function carry(point: Point, was: Box, now: Box): Point {
+  const axis = (value: number, centre: number, size: number, moved: number, resized: number) => {
+    const offset = value - centre
+    const half = size / 2
+    const inside = Math.min(half, Math.max(-half, offset))
+    const scale = size > 0 ? resized / size : 1
+    return moved + inside * scale + (offset - inside)
+  }
+  return {x: axis(point.x, was.x, was.width, now.x, now.width), y: axis(point.y, was.y, was.height, now.y, now.height)}
+}
+
+/**
+ * A route laid out between two cards where they were (`was`), drawn between them where they are now (`now`): its ends
+ * carried with their cards (`carry`), the source's stub and the target's lead-in moving wholly with them and the rest
+ * between them by its distance along the route (`followEndpoints`), its joins kept smooth.
+ */
+export function followRoute(points: Spline, was: {from: Box; to: Box}, now: {from: Box; to: Box}): Spline {
+  const first = points[0],
+    last = points.at(-1)
+  if (!first || !last) return points
+  const start = carry(first, was.from, now.from),
+    end = carry(last, was.to, now.to)
+  return smoothJoins(followEndpoints(points, {x: start.x - first.x, y: start.y - first.y}, {x: end.x - last.x, y: end.y - last.y}))
+}
+
+/**
+ * The frame `mix` (0 to 1) of the way from `from` to `to`, every part on that one clock:
+ *
+ * - A card both draw moves and resizes.
+ * - A card only `to` draws fades in where it goes, over the second half; one only `from` draws fades out where it was,
+ *   over the first. Either is drawn under the cards both draw.
+ * - A card that a fold stands for (`folds`, a card's ID to its fold card's, in either view) opens out of the fold's card
+ *   when only `to` draws it and `from` draws the fold, moving and growing from the fold's place to its own as it fades
+ *   in; when only `from` draws it and `to` draws the fold it folds back into the fold's card, the same frames backwards.
+ * - A relationship both draw morphs its route with its cards. One only one view draws keeps its route, carried with its
+ *   cards wherever they are now (see `followRoute`), and fades with the card that brings or takes it, or, between two
+ *   cards both views draw, at the end it arrives or the start it leaves.
+ */
+export function morphFrames(from: GraphFrame, to: GraphFrame, mix: number, folds: ReadonlyMap<string, string> = noFolds): GraphFrame {
   if (mix >= 1) return to
   const before = new Map(from.nodes.map(node => [node.id, node]))
-  const after = new Set(to.nodes.map(node => node.id))
-  const arriving = within(mix, 0.45, 1),
-    leaving = 1 - within(mix, 0, 0.45)
-  const nodes: TransitionNode[] = [
+  const after = new Map(to.nodes.map(node => [node.id, node]))
+  const arriving = within(mix, viewChangeArrives, 1),
+    leaving = 1 - within(mix, 0, viewChangeLeft)
+  // Where a fold's card is now: moving, if both views draw it, else where the one that does draws it.
+  const foldNow = (id: string): Box | undefined => {
+    const was = before.get(id),
+      will = after.get(id)
+    if (was && will) return between(was, will, mix)
+    return was ?? will
+  }
+  const opening = (id: string) => {
+    const fold = folds.get(id)
+    return fold !== undefined && before.has(fold) ? foldNow(fold) : undefined
+  }
+  const closing = (id: string) => {
+    const fold = folds.get(id)
+    return fold !== undefined && after.has(fold) ? foldNow(fold) : undefined
+  }
+  const moving: TransitionNode[] = [
     ...to.nodes.map(node => {
       const was = before.get(node.id)
-      if (!was) return {...node, opacity: node.opacity * arriving}
-      return {
-        ...node,
-        x: interpolate(was.x, node.x, mix),
-        y: interpolate(was.y, node.y, mix),
-        width: interpolate(was.width, node.width, mix),
-        height: interpolate(was.height, node.height, mix),
-        opacity: interpolate(was.opacity, node.opacity, mix),
-      }
+      if (was) return {...node, ...between(was, node, mix), opacity: interpolate(was.opacity, node.opacity, mix)}
+      const fold = opening(node.id)
+      if (fold) return {...node, ...between(fold, node, mix), opacity: node.opacity * openingPresence(mix)}
+      return {...node, opacity: node.opacity * arriving}
     }),
-    ...from.nodes.filter(node => !after.has(node.id)).map(node => ({...node, opacity: node.opacity * leaving})),
+    ...from.nodes
+      .filter(node => !after.has(node.id))
+      .map(node => {
+        const fold = closing(node.id)
+        if (fold) return {...node, ...between(node, fold, mix), opacity: node.opacity * openingPresence(1 - mix)}
+        return {...node, opacity: node.opacity * leaving}
+      }),
   ].filter(node => isShown(node.opacity))
-  const drawn = new Set(nodes.map(node => node.id))
+  const persists = (id: string) => before.has(id) && after.has(id)
+  // A card only one view draws passes under those both draw, in the drawing's order, so one opening out of a fold far
+  // from where it goes never covers a card the person is reading on its way.
+  const nodes = [...moving.filter(node => !persists(node.id)), ...moving.filter(node => persists(node.id))]
+  const drawn = new Map(nodes.map(node => [node.id, node]))
+  const blocksBefore = new Map(from.blocks.map(block => [block.key, block]))
+  const kept = new Set(to.blocks.map(block => block.key))
+  const placed = [
+    ...to.blocks.map(block => {
+      const old = blocksBefore.get(block.key)
+      if (!old) return {...block, opacity: block.opacity * arriving}
+      return {...block, ...between(old, block, mix), opacity: interpolate(old.opacity, block.opacity, mix)}
+    }),
+    ...from.blocks.filter(block => !kept.has(block.key)).map(block => ({...block, opacity: block.opacity * leaving})),
+  ]
+  const blocks = placed.filter(block => isShown(block.opacity))
+  // A relationship of a block's card ends on the block's tray (see `edgeEnd`): its route is carried with the tray.
+  const trays = (all: readonly TransitionBlock[]) => new Map(all.flatMap(block => block.members.map(id => [id, block] as const)))
+  const trayNow = new Map(blocks.map(block => [block.key, block])),
+    trayBefore = trays(from.blocks),
+    trayAfter = trays(to.blocks)
+  // How present a card is now, of how present it is in the view a relationship's route was laid out in.
+  const presence = (now: TransitionNode, laid: TransitionNode) => (laid.opacity > 0 ? Math.min(1, now.opacity / laid.opacity) : 1)
+  // A relationship only one view draws (`laid`, the cards there), carried with its cards and faded with them.
+  const follow = (
+    edge: TransitionEdge,
+    laid: ReadonlyMap<string, TransitionNode>,
+    laidTrays: ReadonlyMap<string, TransitionBlock>,
+    rewired: number,
+  ): TransitionEdge | undefined => {
+    const source = drawn.get(edge.fromId),
+      target = drawn.get(edge.toId),
+      wasSource = laid.get(edge.fromId),
+      wasTarget = laid.get(edge.toId)
+    if (!source || !target || !wasSource || !wasTarget) return undefined
+    const present =
+      persists(edge.fromId) && persists(edge.toId) ? rewired : Math.min(presence(source, wasSource), presence(target, wasTarget))
+    // An end on a tray where the route was laid is carried with the tray now, else with its card, and is as present as
+    // the tray is, of how present it was there: none once the tray is gone.
+    const end = (id: string, card: Box, wasCard: Box) => {
+      const tray = laidTrays.get(id)
+      if (!tray) return {was: wasCard, now: card, shown: 1}
+      const now = trayNow.get(tray.key)
+      return {was: tray, now: now ?? tray, shown: now && tray.opacity > 0 ? Math.min(1, now.opacity / tray.opacity) : 0}
+    }
+    const start = end(edge.fromId, source, wasSource),
+      finish = end(edge.toId, target, wasTarget)
+    return {
+      ...edge,
+      points: followRoute(edge.points, {from: start.was, to: finish.was}, {from: start.now, to: finish.now}),
+      opacity: edge.opacity * present * Math.min(start.shown, finish.shown),
+    }
+  }
   const edgesBefore = new Map(from.edges.map(edge => [edge.key, edge]))
   const edgesAfter = new Set(to.edges.map(edge => edge.key))
   const edges: TransitionEdge[] = [
@@ -56,26 +182,11 @@ export function morphFrames(from: GraphFrame, to: GraphFrame, mix: number): Grap
       const was = edgesBefore.get(edge.key)
       return was !== undefined && was.points.length > 0 && edge.points.length > 0
         ? {...edge, points: morphRoute(was.points, edge.points, mix), opacity: interpolate(was.opacity, edge.opacity, mix)}
-        : {...edge, opacity: edge.opacity * within(mix, 0.6, 1)}
+        : follow(edge, after, trayAfter, within(mix, viewChangeRewired, 1))
     }),
-    ...from.edges.filter(edge => !edgesAfter.has(edge.key)).map(edge => ({...edge, opacity: edge.opacity * within(1 - mix, 0.6, 1)})),
-  ].filter(edge => isShown(edge.opacity) && drawn.has(edge.fromId) && drawn.has(edge.toId))
-  const was = new Map(from.blocks.map(block => [block.key, block]))
-  const kept = new Set(to.blocks.map(block => block.key))
-  const blocks = [
-    ...to.blocks.map(block => {
-      const old = was.get(block.key)
-      if (!old) return {...block, opacity: block.opacity * arriving}
-      return {
-        ...block,
-        x: interpolate(old.x, block.x, mix),
-        y: interpolate(old.y, block.y, mix),
-        width: interpolate(old.width, block.width, mix),
-        height: interpolate(old.height, block.height, mix),
-        opacity: interpolate(old.opacity, block.opacity, mix),
-      }
-    }),
-    ...from.blocks.filter(block => !kept.has(block.key)).map(block => ({...block, opacity: block.opacity * leaving})),
-  ].filter(block => isShown(block.opacity))
+    ...from.edges
+      .filter(edge => !edgesAfter.has(edge.key))
+      .map(edge => follow(edge, before, trayBefore, within(1 - mix, viewChangeRewired, 1))),
+  ].filter((edge): edge is TransitionEdge => edge !== undefined && isShown(edge.opacity))
   return {nodes, edges, junctions: [], blocks, width: to.width, height: to.height}
 }

@@ -21,6 +21,7 @@
     "packages/comparators/runtime/js",
     "examples/renderers/*",
     "examples/extractors",
+    "examples/mermaid",
     "tools/cli"
   ],
   "engines": {

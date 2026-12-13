@@ -160,11 +160,11 @@ test('a large architecture collapses unchanged boundaries, and its diff opens on
   // Joined links name the boundary, not the summary card's ID.
   await expect(frame.getByRole('button', {name: /^Inspect relationship extractors → sdk/u})).toHaveCount(1)
   await expect(frame.locator('[data-entity-id="extractors/extractor-01"]')).toHaveCount(0)
-  // Everything doesn't fit at the text floor, so the diff opens on its changes.
+  // Collapsed into compact cards, it fits at the text floor, so the diff opens on all of it with every change in view.
   const measured = await renderer.measure<{canvases: {zoom: number; changes: {count: number; inView: number}}[]}>('opening')
-  const [canvas] = measured.canvases
-  expect(canvas!.zoom).toBeGreaterThan(1)
-  expect(canvas!.changes.inView).toBeGreaterThan(0)
+  const changes = measured.canvases[0]?.changes
+  expect(changes?.count ?? 0).toBeGreaterThan(0)
+  expect(changes?.inView).toBe(changes?.count)
   // No changed card is cut by the frame's edges.
   const cut = await frame.locator('[data-projections-scroll="graph"]').evaluate(scroller => {
     const view = scroller.getBoundingClientRect()
@@ -401,4 +401,82 @@ test('in the diff, an Aspire card whose condition changed lists it once, not aga
   await expect(card('src/AppHost:dbserver [UseSqlServer]').locator('.node-subtitle')).toHaveCount(0)
   // A removed resource's condition is listed nowhere else.
   await expect(card('src/AppHost:dbserver [UsePostgreSQL]').locator('.node-subtitle')).toHaveText('when UsePostgreSQL')
+})
+
+test('a request flow folds its unchanged entry points by kind, and a fold card opens them in place', async ({page}) => {
+  const [before, after] = [fixture('request-flows-reach-before'), fixture('request-flows-reach-after')]
+  const renderer = await openRenderer(page, {renderer: 'architecture', before, after, comparisonMode: 'diff', height: 650})
+  const frame = renderer.frame
+  // The quiet routes are one card; the added route, and the tool that gained a reach, are drawn beside it.
+  const routes = frame.getByRole('button', {name: /^Show 40 route/u})
+  await expect(routes).toHaveCount(1)
+  await expect(frame.locator('[data-entity-id="route:POST /api/exports"]')).toHaveCount(1)
+  await expect(frame.locator('[data-entity-id="tool:list_orders_2"]')).toHaveCount(1)
+  await expect(frame.locator('[data-entity-id="route:GET /api/carts"]')).toHaveCount(0)
+  // The extraction's own boundary entities are cards like any other, never the view's.
+  await expect(frame.locator('[data-entity-id="boundary:payments:write"]')).toHaveCount(1)
+  await routes.dispatchEvent('click')
+  await expect(frame.locator('[data-entity-id="route:GET /api/carts"]')).toHaveCount(1)
+  await expect(frame.getByRole('button', {name: /^Hide 40 route/u})).toHaveAttribute('aria-expanded', 'true')
+})
+
+test("the reach view lists what each entry point reaches, a comparison's changed ones first and the rest folded", async ({page}) => {
+  const [before, after] = [fixture('request-flows-reach-before'), fixture('request-flows-reach-after')]
+  const renderer = await openRenderer(page, {renderer: 'architecture', before, after, height: 650})
+  await expect.poll(async () => (await renderer.state()).controls.map(control => control.id)).toContain('view')
+  await renderer.setOptions({view: 'reach'})
+  const frame = renderer.frame
+  const grids = frame.locator('table.pk-matrix-grid')
+  // One grid a kind with a change: the routes and the tools; the background jobs only fold.
+  await expect(grids).toHaveCount(2)
+  await expect(frame.locator('table.pk-matrix-grid tbody tr')).toHaveCount(2)
+  await expect(frame.locator('table.pk-matrix-grid [data-change="added"]')).not.toHaveCount(0)
+  // An entry point's heading is the entry point: the host finds it, and selecting it reports it.
+  const heading = frame.locator('th [data-entity-id="tool:list_orders_2"]')
+  await expect(heading).toHaveCount(1)
+  await heading.click()
+  await expect.poll(async () => (await renderer.state()).selection).toBe('tool:list_orders_2')
+  const unchanged = frame.getByRole('button', {name: 'tool (23) unchanged'})
+  await expect(unchanged).toHaveCount(1)
+  await unchanged.click()
+  await expect(frame.locator('table.pk-matrix-grid tbody tr')).toHaveCount(25)
+  // An architecture that says nothing of reach has no reach view to switch to.
+  const plain = await openRenderer(page, {
+    renderer: 'architecture',
+    before: fixture('large-architecture-before'),
+    after: fixture('large-architecture-after'),
+  })
+  await expect.poll(async () => (await plain.state()).controls.map(control => control.id)).not.toContain('view')
+})
+
+test("one revision's reach view lists the first dozen entry points of each kind, and folds the rest as more of them", async ({page}) => {
+  const renderer = await openRenderer(page, {renderer: 'architecture', extraction: fixture('request-flows-reach-after'), height: 650})
+  await expect.poll(async () => (await renderer.state()).controls.map(control => control.id)).toContain('view')
+  await renderer.setOptions({view: 'reach'})
+  const frame = renderer.frame
+  const routes = frame.locator('table.pk-matrix-grid[aria-label="What each route reaches"] tbody tr')
+  await expect(routes).toHaveCount(12)
+  // Six background loops are under the limit: no fold.
+  await expect(frame.getByRole('button', {name: /background/u})).toHaveCount(0)
+  const more = frame.getByRole('button', {name: '29 more routes'})
+  await expect(more).toHaveAttribute('aria-expanded', 'false')
+  await more.click()
+  await expect(routes).toHaveCount(41)
+  await expect(frame.getByRole('button', {name: 'Hide 29 more routes'})).toHaveAttribute('aria-expanded', 'true')
+})
+
+test('in the diff, a reach that starts to write says both: it called, it writes', async ({page}) => {
+  const before = fixture('request-flows-reach-before')
+  const after = {
+    ...before,
+    entities: before.entities.map(entity =>
+      entity.id === 'boundary:mail:call' ? {...entity, data: {...entity.data, write: true}} : entity,
+    ),
+  }
+  const renderer = await openRenderer(page, {renderer: 'architecture', before, after, comparisonMode: 'diff', height: 650})
+  await expect.poll(async () => (await renderer.state()).controls.map(control => control.id)).toContain('view')
+  await renderer.setOptions({view: 'reach'})
+  const changed = renderer.frame.locator('table.pk-matrix-grid [data-change="modified"] [data-projections-changed-value]')
+  await expect(changed.first()).toContainText('calls')
+  await expect(changed.first()).toContainText('writes')
 })

@@ -215,11 +215,56 @@ export const focusMargin = 24
 export const viewChangeMs = 420
 /** The least mix a view change's frame draws: its first frame is already under way, never exactly at its start. */
 export const firstFrameMix = 1e-6
+/** Where in a view change (0 to 1) a card only the old view draws has faded out, where it was. */
+export const viewChangeLeft = 0.45
+/** Where in a view change (0 to 1) a card only the new view draws starts to fade in, where it goes. */
+export const viewChangeArrives = 0.45
+/**
+ * The part of a view change (0 to 1) over which a card opening out of a fold fades in as it moves out of the fold's
+ * card. A card folding back into one fades out over the mirror of it (1 minus each end), so closing a fold draws the
+ * frames opening it does, backwards.
+ */
+export const viewChangeOpening = {start: 0.1, end: 0.7} as const
+/** Where in a view change (0 to 1) a relationship between two cards both views draw, that only one view has, has faded. */
+export const viewChangeRewired = 0.6
+/** How long the view rests after a scroll or resize before the cards in it are read again, ms. */
+export const cardsInViewSettleMs = 120
 
 // graph-transition/collisions.ts
 
 /** How far two boxes may overlap, in layout units, before they collide: touching faces don't. */
 export const collisionTolerance = 0.5
+
+// graph-transition/held-union.ts
+
+/**
+ * Frames read across each move into or out of the held union (plus one), to tell whether a card kept in it has a
+ * relationship drawn through a card.
+ */
+export const heldUnionSamples = 12
+/** How many times the held union drops the cards whose routes cross a card or run along another, and tries again. */
+export const heldUnionAttempts = 6
+/** The most cards the held union keeps between their ends: a few cards moving away and back, not a whole new layout. */
+export const heldUnionMost = 12
+/** How far inside a card's edges a route must reach to pass through it, layout units: touching its border doesn't. */
+export const heldCardInset = 2
+/** The least opacity at which a card or relationship counts as drawn, for the held union's check. */
+export const heldVisible = 0.5
+/** How near two routes' courses come, layout units, to run along one another (their strokes overlap). */
+export const heldLineApart = 3
+/** How far, layout units, a kept card's route may run along a route drawn differently: past it, one hides the other. */
+export const heldLineRun = 12
+/** How far apart, layout units, a route's points are read for the held union's checks: within `heldLineApart`. */
+export const heldTraceSpacing = 2
+/**
+ * The furthest a card may move, layout units, between two frames the held union's check reads: under the interior of
+ * the shortest card (a compact one's, less `heldCardInset` each side), so none passes a route between two unseen.
+ */
+export const heldSweepStep = 20
+/** The steepest a move's easing gets (`smootherstep`'s 1.875), as a multiple of its mean speed, rounded up. */
+export const heldEaseSlope = 2
+/** The most frames read across one move: a move whose cards travel further (over 1,200 units) isn't held at all. */
+export const heldSweepMost = 120
 
 // graph-transition/crossing.ts
 

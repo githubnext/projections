@@ -6,16 +6,22 @@ import {morphFrames, shiftFrame, viewChangeMs} from '../../graph-canvas/view-cha
 import type {Bounds} from './framing.js'
 import type {GraphAnchor} from './props.js'
 import {firstFrameMix} from '../../constants.js'
+import type {HeldScale} from '../../zoom.js'
+import {noCardsInView, useCardsInView} from './cards-in-view.js'
 
 /** The scope key while the host hasn't said what it shows. */
 export const provisional = 'provisional'
 
-/** What was drawn last: the transition and the frame it was at, where it was framed and at what scale. */
+/**
+ * What was drawn last: the transition and the frame it was at, where it was framed and at what scale, and the cards
+ * folds stood for (`folds`, see `foldsOf`).
+ */
 export interface Drawn {
   transition: GraphTransition
   target: GraphFrame
   bounds: Bounds
   scale: number
+  folds: ReadonlyMap<string, string>
 }
 
 /** A card's top left corner, layout units. */
@@ -34,11 +40,55 @@ export interface ViewChange {
 }
 
 /**
- * A new view of the same document laid out after the person activated a card (`anchor`, see `GraphAnchor`): keeps the
- * drawn scale (`hold`, for `useGraphZoom`), notes where the activated card was drawn (`change`, for
- * `useAnchoredScroll`), and returns the frames that move the cards there from the old view, which may reach outside
- * the new view's bounds while they move (`overflow`). Without an anchor, or for the first view, it returns `target`.
- * `last` is what the previous render drew.
+ * The cards a frame's folds stand for, each to its fold's card: the members of the Changes scope's neighbour groups
+ * (`ScopeView.groups`), and what a card drawn presents (`GraphCanvasProps.aliases`, a closed fold of mass changes, say).
+ * A view change opens them out of the fold, or folds them into it (see `morphFrames`).
+ */
+export function foldsOf(
+  frame: GraphFrame,
+  groups: ReadonlyMap<string, {members: readonly string[]}> | undefined,
+  aliases: ((id: string) => readonly string[] | undefined) | undefined,
+): ReadonlyMap<string, string> {
+  const folds = new Map<string, string>()
+  for (const [card, group] of groups ?? []) for (const member of group.members) folds.set(member, card)
+  if (aliases) for (const node of frame.nodes) for (const member of aliases(node.id) ?? []) folds.set(member, node.id)
+  return folds
+}
+
+/**
+ * The card a new scope keeps in place: the first of the cards in view (`inView`, best first, see `useCardsInView`) that
+ * both the frame drawn last and the new one draw, or none when none is. Before the view has been read (a scope chosen
+ * as soon as a layout is drawn), the first card both draw in reading order, changed ones first: where a view opens.
+ */
+export function keptCard(inView: readonly string[], previous: GraphFrame, target: GraphFrame): string | undefined {
+  const now = new Set(target.nodes.filter(node => !node.group).map(node => node.id))
+  const shared = previous.nodes.filter(node => !node.group && now.has(node.id))
+  if (!inView.length) {
+    const changed = (node: (typeof shared)[number]) => Number(node.status !== 'unchanged')
+    return shared.toSorted((a, b) => changed(b) - changed(a) || a.y - b.y || a.x - b.x)[0]?.id
+  }
+  const was = new Set(shared.map(node => node.id))
+  return inView.find(id => was.has(id))
+}
+
+/** A move from one view's frame to another's: the frame it starts from, the layout it ends on, how far along it is. */
+interface Morph {
+  from: GraphFrame
+  to: GraphTransition
+  mix: number
+  /** The cards folds stand for in either view (see `foldsOf`), which open out of and fold into them. */
+  folds: ReadonlyMap<string, string>
+}
+
+/**
+ * A new view of the same document laid out after the person activated a card (`anchor`, see `GraphAnchor`) or chose
+ * another scope: keeps the drawn scale (`hold`, for `useGraphZoom`), notes where the card that stays was drawn
+ * (`change`, for `useAnchoredScroll`), and returns the frames that move the cards there from the old view, which may
+ * reach outside the new view's bounds while they move (`overflow`). A new scope keeps in place the first card in view
+ * both scopes draw (see `keptCard`), changed ones first, so what the person was looking at stays where it was
+ * while the rest of the scope arrives or leaves around it, rather than the view moving to another part of the drawing.
+ * Without either, or for the first view, it returns `target`. `last` is what the previous render drew; `folds` are the
+ * cards the new view's folds stand for (see `foldsOf`). The cards in view are read from the drawing once it rests.
  */
 export function useViewChange(
   scrollerRef: RefObject<HTMLDivElement | null>,
@@ -48,45 +98,60 @@ export function useViewChange(
   target: GraphFrame,
   reducedMotion: boolean,
   scopeKey: string,
+  folds: ReadonlyMap<string, string>,
 ) {
+  // The cards in view as the person last saw it at rest, best first (see `useCardsInView`).
+  const [inView, setInView] = useState(noCardsInView)
   const [used, setUsed] = useState<GraphAnchor>()
-  const [held, setHeld] = useState<{key: unknown; scale: number}>()
+  const [held, setHeld] = useState<HeldScale>()
   const [change, setChange] = useState<ViewChange>()
   const [scope, setScope] = useState({key: scopeKey, rescoped: false})
-  const [morph, setMorph] = useState<{from: GraphFrame; to: GraphTransition; mix: number}>()
+  const [morph, setMorph] = useState<Morph>()
   // The frame drawn last: its target, or a step of the move to it.
-  const previous = last && (morph?.to === last.transition && morph.mix < 1 ? morphFrames(morph.from, last.target, morph.mix) : last.target)
+  const previous =
+    last && (morph?.to === last.transition && morph.mix < 1 ? morphFrames(morph.from, last.target, morph.mix, morph.folds) : last.target)
   const relaid = last !== undefined && previous !== undefined && last.transition !== transition
+  // The folds of both views: a card opens out of the old view's fold, or folds into the new one's.
+  const bothFolds = (drawn: Drawn) => (drawn.folds.size ? new Map([...drawn.folds, ...folds]) : folds)
+  // Moves from the old view with the card `from` was staying where `to` is now (both, for a new scope): that card stays
+  // put on screen while the rest move. Whether the card is in both frames.
+  const keep = (drawn: Drawn, was: GraphFrame, from: string, to: string) => {
+    const before = was.nodes.find(node => node.id === from)
+    const now = target.nodes.find(node => node.id === to)
+    if (!before || !now) return false
+    const start = corner(before),
+      end = corner(now)
+    setChange({to, at: {x: (start.x - drawn.bounds.minX) * drawn.scale, y: (start.y - drawn.bounds.minY) * drawn.scale}})
+    // The old view, moved so the card that stays is where it is now: it stays put while the rest move.
+    const shifted = shiftFrame(was, {x: end.x - start.x, y: end.y - start.y})
+    setMorph(reducedMotion ? undefined : {from: shifted, to: transition, mix: 0, folds: bothFolds(drawn)})
+    return true
+  }
   // Whether this new view moves from the activated card's place (below), which a new scope it brings keeps.
   let anchored = false
   if (relaid && anchor && anchor !== used) {
     setUsed(anchor)
-    setHeld({key: anchor, scale: last.scale})
-    const was = previous.nodes.find(node => node.id === anchor.from)
-    const now = target.nodes.find(node => node.id === anchor.to)
-    if (was && now) {
-      const from = corner(was),
-        to = corner(now)
-      setChange({to: anchor.to, at: {x: (from.x - last.bounds.minX) * last.scale, y: (from.y - last.bounds.minY) * last.scale}})
-      // The old view, moved so the activated card is where its replacement is: that card stays put while the rest move.
-      const start = shiftFrame(previous, {x: to.x - from.x, y: to.y - from.y})
-      setMorph(reducedMotion ? undefined : {from: start, to: transition, mix: 0})
-      anchored = true
-    }
+    setHeld({key: anchor, scale: last.scale, below: true})
+    anchored = keep(last, previous, anchor.from, anchor.to)
   }
   // A new scope lays the document out again: the cards move from the old layout to the new one, those it adds or leaves
-  // out fading in or out, rather than jumping. The layout arrives after the scope does (it's laid out in the
-  // background), so the change waits for it. A new scope the person brought by activating a card (a neighbour group
-  // opening, say) moves as that activation does, the card staying in its place.
+  // out fading in or out, rather than jumping, and the card in view both draw stays where it is. The layout arrives
+  // after the scope does (it's laid out in the background), so the change waits for it. A new scope the person brought
+  // by activating a card (a neighbour group opening, say) moves as that activation does, the card staying in its place.
   let scoped = scope.key === scopeKey ? scope : {key: scopeKey, rescoped: scope.key !== provisional}
   if (relaid && scoped.rescoped) {
     scoped = {...scoped, rescoped: false}
-    if (!reducedMotion && !anchored) setMorph({from: previous, to: transition, mix: 0})
+    const stays = anchored ? undefined : keptCard(inView, previous, target)
+    const kept = stays !== undefined && keep(last, previous, stays, stays)
+    // At the scale drawn, even below the new scope's fit, so the card that stays keeps its size too.
+    if (kept) setHeld({key: {scope: scopeKey}, scale: last.scale, below: true})
+    if (!reducedMotion && !anchored && !kept) setMorph({from: previous, to: transition, mix: 0, folds: bothFolds(last)})
   }
   if (scoped !== scope) setScope(scoped)
   const moving = morph?.to === transition && morph.mix < 1
-  const frame = moving ? morphFrames(morph.from, target, morph.mix) : target
+  const frame = moving ? morphFrames(morph.from, target, morph.mix, morph.folds) : target
   const moved = morph?.from
+  useCardsInView(scrollerRef, scopeKey, transition, target, moving, setInView)
   useEffect(() => {
     const view = scrollerRef.current?.ownerDocument.defaultView
     if (!moved || !view) return undefined

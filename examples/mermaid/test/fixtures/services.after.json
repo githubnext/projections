@@ -1,0 +1,13 @@
+{
+  "services": [
+    {"name": "web", "language": "TypeScript", "dependencies": ["api", "auth"]},
+    {"name": "admin", "language": "TypeScript", "dependencies": ["api"]},
+    {"name": "api", "language": "Go", "dependencies": ["auth", "search", "payments"]},
+    {"name": "auth", "language": "Go", "dependencies": []},
+    {"name": "search", "language": "Rust", "dependencies": []},
+    {"name": "payments", "language": "Go", "dependencies": []},
+    {"name": "notifications", "language": "Go", "dependencies": []},
+    {"name": "billing", "language": "Java", "dependencies": []},
+    {"name": "inventory", "language": "Kotlin", "dependencies": []}
+  ]
+}

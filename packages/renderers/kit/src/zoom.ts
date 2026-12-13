@@ -19,6 +19,38 @@ export function maxZoom(fit: number): number {
   return fit > 0 ? Math.max(zoomLimits.max, zoomLimits.readable / fit) : zoomLimits.max
 }
 
+/** A drawn scale a stage keeps across a change of its content (`StageZoomOptions.hold`). */
+export interface HeldScale {
+  /** What the scale is held for: a new key holds it again, once. */
+  key: unknown
+  /** The drawn scale to keep, CSS px per content unit. */
+  scale: number
+  /** Whether a scale below the new content's fit is kept too, rather than raised to it. */
+  below?: boolean
+}
+
+/**
+ * The zoom that draws a held scale (`value`, a multiple of `fit`): within the zoom range (`clampZoom`), except that
+ * one held `below` the fit stays there, so the cards keep their size when the content shrinks below the view.
+ */
+export function heldZoom(value: number, fit: number, below = false): number {
+  const zoom = clampZoom(value, fit)
+  return below ? Math.min(zoom, value) : zoom
+}
+
+/**
+ * The zoom a step from `current` by `factor` (a zoom control's or the wheel's) lands on: within the zoom range
+ * (`clampZoom`), but never the other way from the step. Below the fit, where only a held scale puts it (`heldZoom`),
+ * zooming in steps towards the fit by `factor` and zooming out keeps the zoom, rather than either enlarging the drawing
+ * to the fit at once.
+ */
+export function stepZoom(current: number, factor: number, fit: number): number {
+  const stepped = current * factor
+  if (current < 1 && stepped < 1) return factor < 1 ? current : stepped
+  const next = clampZoom(stepped, fit)
+  return factor < 1 ? Math.min(current, next) : Math.max(current, next)
+}
+
 /** `value` within 1 (fitted) and `maxZoom(fit)`, rounded to a millionth so stepping back lands exactly. */
 export function clampZoom(value: number, fit: number): number {
   return Math.round(Math.min(maxZoom(fit), Math.max(1, value)) * 1e6) / 1e6
@@ -86,9 +118,9 @@ export interface StageZoomOptions {
   /**
    * A drawn scale (CSS px per content unit) to keep: whenever `key` changes, the zoom becomes the multiple of the fit
    * that draws at `scale` (within the zoom range), as though the person had zoomed there, so a view that changes its
-   * content's size, and with it the fit, keeps its zoom.
+   * content's size, and with it the fit, keeps its zoom. `below` keeps a scale below the new fit too (see `heldZoom`).
    */
-  hold?: {key: unknown; scale: number}
+  hold?: HeldScale
 }
 
 /**

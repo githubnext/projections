@@ -231,13 +231,11 @@ and gives the commands that [compare it](#comparing-a-pull-request) with
 `projections compare --ci`.
 
 Before running anything, the Action downloads the matching CLI binary for the
-runner's OS and architecture from GitHub Releases and verifies both its
-`.sha256` digest and its build provenance attestation, with no token
+runner's OS and architecture from GitHub Releases and verifies its `.sha256`
+digest and its attestation, with no token
 ([where the CLI comes from](action-cli.md#where-it-comes-from)). By default, it
-picks the CLI release matching the Action's version tag: `@v0.7.0` installs
-v0.7.0, and `@v0` the release `v0` points to, without jumping to v1. Each stable
-release advances its major tag (`v0`), while pinning a commit SHA, branch, or
-`@latest` installs the latest release.
+installs the Action's version: `@v0.7.0` installs v0.7.0, and `@v0` the release
+`v0` points to. A commit SHA, branch, or `@latest` installs the latest release.
 
 <!-- prettier-ignore -->
 | Input | Default | Meaning |
@@ -255,7 +253,7 @@ release advances its major tag (`v0`), while pinning a commit SHA, branch, or
 | `snapshots-commit`, `snapshots-path`, `snapshots-commit-message`, `snapshots-branch` | | Deprecated: the [publish command](#publishing-snapshots) replaces them. |
 | `version` | the Action's version | A CLI release such as `v0.7.0`, a major version such as `v0` (on an Action at that tag), or `latest`, which trusts github.com's redirect to pick the version (never older than the Action's own): pin an exact tag for rollback resistance. |
 | `build-from-source` | `false` | Build the CLI from the Action's source instead (needs Rust), for testing unreleased versions. |
-| `cli-path` | none | Use a CLI an earlier step installed and verified instead, which the Action neither downloads nor verifies, and says so: for GitHub Enterprise Server that syncs actions with actions-sync (which copies no release assets), or a runner that can't reach `release-assets.githubusercontent.com` or Sigstore. See [a CLI the Action doesn't install](action-cli.md#a-cli-the-action-doesnt-install). |
+| `cli-path` | none | A CLI an earlier step installed and verified, which the Action neither downloads nor verifies: for GitHub Enterprise Server syncing actions with actions-sync (no release assets), or a runner that can't reach github.com's release assets or Sigstore ([more](action-cli.md#a-cli-the-action-doesnt-install)). |
 | `working-directory`, `artifact-name`, `hosted-url`, `token` | | Less common settings, documented in `action.yml`. |
 
 ### Not produced

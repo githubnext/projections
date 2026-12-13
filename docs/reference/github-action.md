@@ -19,10 +19,9 @@ Every input is optional.
 | Input | Default | Description |
 |---|---|---|
 | `trust` | `false` | Pass --trust, allowing extractors that run repository code (custom commands and toolchain-based built-ins). On pull requests this runs code from the pull request's head. Leave false unless every projection you need requires it and the workflow has no secrets or write permissions. |
-| `version` |  | CLI release to install: a release tag such as v0.1.0, a major version such as v0 (its newest stable release), or latest. Defaults to the action's own version tag (for @v0, v0's newest stable release), else latest. |
-| `cli-repository` | `githubnext/projections` | Repository whose releases publish the CLI. |
+| `version` |  | CLI release to install: a release tag such as v0.7.0, a major version such as v0 (only from an Action at that tag, where it's the Action's own release), or latest. Defaults to the Action's own version tag (for @v0, the release v0 points to), else latest. latest trusts github.com's releases/latest redirect to choose the release, never older than the Action's own; pin an exact tag where a rollback to an older signed release matters. |
 | `build-from-source` | `false` | Build the CLI from the action's source instead of installing a release (needs Rust; for testing unreleased versions). |
-| `cli-path` |  | Path of a Projections CLI an earlier step installed, to use instead of installing one, for example where the job can't reach github.com. The Action neither downloads nor verifies it, so verify it in that step (gh attestation verify --bundle with the release's <asset>.sigstore.json). Empty installs a verified release. |
+| `cli-path` |  | Path of a Projections CLI an earlier step installed, to use instead of installing one: on GitHub Enterprise Server that syncs actions with actions-sync (which copies no release assets), or a runner that can't reach github.com's release assets or Sigstore. The Action neither downloads nor verifies it, and says so in the log, so verify it in that step (gh attestation verify --bundle with the release's <asset>.sigstore.json). Empty installs a verified release. |
 | `working-directory` | `.` | The checkout to examine. |
 | `artifact-name` | `projections` | Actions artifact name. |
 | `retention-days` | `0` | Days to keep the artifact (0 uses the repository default). |

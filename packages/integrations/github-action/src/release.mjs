@@ -56,6 +56,9 @@ export function newestInMajor(releases, major) {
 /** Where the CLI's releases and their attestation bundles are published. */
 export const releaseHost = 'github.com'
 
+/** The repository whose releases publish the CLI: the only one the Action installs from. */
+export const projectionsRepository = 'githubnext/projections'
+
 /**
  * The release a major tag such as `v0` installs, read from the Action's own checkout with no API request: at
  * `uses: githubnext/projections@v0`, the checkout is the commit `v0` points to, the newest stable v0 release's, and
@@ -84,9 +87,6 @@ export function majorFromCheckout(major, action) {
  * https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/verify-attestations-offline
  */
 export const projectionsRepositoryId = '1457238537'
-
-/** The repository whose releases publish the CLI: the only one the Action installs from. */
-export const projectionsRepository = 'githubnext/projections'
 
 /** The workflow whose attestation the release's bundle holds: the approved job (release-approval.yml) signs every asset. */
 export const releaseSignerWorkflow = repository => `${repository}/.github/workflows/release-approval.yml`
@@ -161,26 +161,11 @@ export function attestationIdentityProblem(results, {repository, tag, repository
  */
 export const lastReleaseWithoutBundle = 'v0.6.0'
 
-// A release tag (`versionTag`), capturing its major, minor and patch numbers.
-const releaseVersion = /^v(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$/u
-/** A release tag's major, minor and patch numbers, or `undefined` when `tag` isn't a release tag. */
-const versionParts = tag =>
-  releaseVersion
-    .exec(tag ?? '')
-    ?.slice(1, 4)
-    .map(Number)
-
 /**
  * Whether release `tag` predates the attached attestation bundle: `lastReleaseWithoutBundle` or older, including that
  * release's prereleases. A tag that isn't a release tag doesn't.
  */
-export function predatesBundles(tag) {
-  const version = versionParts(tag)
-  const last = versionParts(lastReleaseWithoutBundle)
-  if (!version || !last) return false
-  const order = version.map((part, index) => part - (last[index] ?? 0)).find(difference => difference !== 0) ?? 0
-  return order <= 0
-}
+export const predatesBundles = tag => versionTag.test(tag ?? '') && compareTags(tag, lastReleaseWithoutBundle) <= 0
 
 /** The release asset holding `asset`'s attestation bundle, which the release workflow attaches beside it. */
 export const bundleAsset = asset => `${asset}.sigstore.json`
@@ -236,6 +221,7 @@ function comparePrereleases(a, b) {
 export function compareTags(a, b) {
   const parse = tag => /^v(\d+)\.(\d+)\.(\d+)(?:-(.+))?$/u.exec(tag)
   const [left, right] = [parse(a), parse(b)]
+  if (!left || !right) throw new Error(`Only release tags can be ordered, not ${left ? b : a}`)
   for (const index of [1, 2, 3]) {
     const difference = Number(left[index]) - Number(right[index])
     if (difference) return difference

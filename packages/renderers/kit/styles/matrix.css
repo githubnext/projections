@@ -30,6 +30,18 @@
   padding: 0 var(--projections-space-2);
   text-align: center;
 }
+/*
+ * A heading across the top wraps (`MatrixGrid`'s `headingLines`, `LineLimitedText`), so a long one never widens the
+ * grid past its frame; where the frame has room it stays on one line. Its words are a label while whole: trimmed to
+ * its capitals, outside any trimmed box, so its clamp, once cut, never cuts a glyph.
+ */
+.pk .pk-matrix-grid thead th:not(.pk-matrix-corner):has(> .pk-matrix-value > .pk-matrix-heading) {
+  white-space: normal;
+}
+.pk .pk-matrix-heading {
+  display: inline-flex;
+  min-width: 0;
+}
 .pk .pk-matrix-grid td {
   padding: 0;
   vertical-align: middle;

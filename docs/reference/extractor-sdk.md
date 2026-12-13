@@ -94,6 +94,15 @@ pub const MAX_WARNINGS: usize = 20
 
 The most warnings one extraction reports; the rest are dropped.
 
+### `TOOLCHAIN_CACHES`
+
+```rust
+pub const TOOLCHAIN_CACHES: &str = "PROJECTIONS_TOOLCHAIN_CACHES"
+```
+
+The variable in which the runner lists, comma-separated, the toolchain cache variables it pointed at caches
+Projections keeps (`GOCACHE,GOMODCACHE`), so an extractor can tell them from a cache the user set and granted.
+
 ## Functions
 
 ### `apart::announce_part`

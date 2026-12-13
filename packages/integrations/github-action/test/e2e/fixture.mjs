@@ -11,7 +11,7 @@
 //   node packages/integrations/github-action/test/e2e/fixture.mjs DIRECTORY
 //
 // Writes `repository`, `event` and `sha` (the merge commit) to GITHUB_OUTPUT (and prints them); verify.mjs checks
-// what the Action produced.
+// what the Action produced, and verify-publish.mjs what the publish command committed.
 import {execFileSync} from 'node:child_process'
 import {appendFileSync, mkdirSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
@@ -138,7 +138,15 @@ if (gitIn(repository, 'rev-list', '--all') !== sha || gitIn(repository, 'for-eac
 }
 
 const event = path.join(directory, 'event.json')
-writeFileSync(event, JSON.stringify({pull_request: {number: 1, base: {sha: base}, head: {sha: head}}}))
+// A pull request from the workflow's own repository, so the publish command may commit its snapshots.
+const own = process.env.GITHUB_REPOSITORY ?? 'octo-org/delivery'
+writeFileSync(
+  event,
+  JSON.stringify({
+    repository: {full_name: own, default_branch: 'main'},
+    pull_request: {number: 1, base: {sha: base, ref: 'main'}, head: {sha: head, ref: 'feature', repo: {full_name: own}}},
+  }),
+)
 for (const [name, value] of Object.entries({repository, event, sha})) {
   console.log(`${name}=${value}`)
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${value}\n`)

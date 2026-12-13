@@ -282,6 +282,10 @@ file = ".change-hues.yaml"
 schema = "./packages/schemas/internal/change-hues.json"
 
 [[schemas.associations]]
+file = ".built-ins.yaml"
+schema = "./packages/schemas/internal/built-ins.json"
+
+[[schemas.associations]]
 file = ".silent-failures.yaml"
 schema = "./packages/schemas/internal/silent-failures.json"
 
@@ -352,3 +356,7 @@ schema = "./packages/schemas/internal/token-corpus.json"
 [[schemas.associations]]
 file = "packages/schemas/fixtures/missing-input-notices.json"
 schema = "./packages/schemas/internal/missing-input-notices.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/no-changes-wording.json"
+schema = "./packages/schemas/internal/no-changes-wording.json"

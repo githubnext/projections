@@ -122,6 +122,16 @@
         "- unchanged (split) module a [m:a]",
         "Selected: nothing."
       ]
+    },
+    "unchanged": {
+      "view": {
+        "status": "ok",
+        "compared": true,
+        "rows": 2,
+        "changes": {"unchanged": 2},
+        "noChanges": "No workflow changes. Both revisions present the same items."
+      },
+      "lines": ["Changes: none of 2 items.", "No workflow changes. Both revisions present the same items.", "Selected: nothing."]
     }
   }
 }

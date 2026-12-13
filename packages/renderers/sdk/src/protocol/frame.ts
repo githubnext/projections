@@ -62,6 +62,11 @@ export interface RendererProjection {
    * send it when the definition sets it; renderers ignore kinds they don't draw.
    */
   kinds?: Record<string, RendererKind>
+  /**
+   * What the projection tracks (`presentation.noun`), when the definition declares it: the words a comparison without
+   * changes says (`noChangesWords`), "No workflow changes". Hosts send it when the definition sets it.
+   */
+  noun?: {singular: string; plural: string}
 }
 
 /** How the definition presents one extraction kind (see `RendererProjection.kinds`). */

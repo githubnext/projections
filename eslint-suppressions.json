@@ -3137,7 +3137,7 @@
   },
   "packages/renderers/graph/src/dependencies/versions.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/renderers/graph/src/facts/controls.ts": {
@@ -3806,11 +3806,6 @@
   "packages/renderers/kit/src/react/graph-canvas/group-node.tsx": {
     "constants/no-bare-numbers": {
       "count": 7
-    }
-  },
-  "packages/renderers/kit/src/react/graph-canvas/laid-out-graph.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
     }
   },
   "packages/renderers/kit/src/react/graph-canvas/subtitle.tsx": {
@@ -4511,7 +4506,7 @@
   },
   "packages/renderers/testing/src/measure/region-insets.ts": {
     "constants/no-bare-numbers": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/renderers/testing/src/measure/rings.ts": {

@@ -18,8 +18,11 @@ import {cutCardMargin, graphPadding, layoutEpsilon, pixelTolerance, strokeRoom} 
  * `useFraming`), so they line up with the host's column; and above it the host's `stage-inset-top`, where it sends
  * one, so the graph opens below what the host overlays on the frame's top. A host that says exactly what it overlays
  * (`stage-cover`) leaves the top to `useCoveredPadding`, which moves it down only where the fitted graph would reach.
+ * Below it, at least `strip` (how far the footer strip floating over the stage's foot reaches up from the stage's
+ * bottom edge, see `GraphFooter`) and `graphPadding` above that, so the drawing keeps clear of the strip as it is fitted,
+ * opened, focused and scrolled to its end.
  */
-export function useGraphPadding(): GraphPadding {
+export function useGraphPadding(strip = 0): GraphPadding {
   const x = useStageInset() ?? graphPadding
   const insetTop = useStageInsetTop()
   const insetBottom = useStageInsetBottom()
@@ -27,7 +30,8 @@ export function useGraphPadding(): GraphPadding {
   // only bands keeps clear of them.
   const covered = Boolean(useStageCover())
   const top = covered ? graphPadding : (insetTop ?? graphPadding)
-  const y = covered ? graphPadding : Math.max(graphPadding, insetBottom ?? 0)
+  const band = covered ? graphPadding : Math.max(graphPadding, insetBottom ?? 0)
+  const y = strip > 0 ? Math.max(band, strip + graphPadding) : band
   return useMemo(() => ({x, y, top}), [x, y, top])
 }
 
@@ -97,7 +101,8 @@ export function useFraming(transition: GraphTransition, diff: boolean) {
  * without an area fits everything whatever the floor. Zoom
  * enlarges it. All of it comes from the framing (every layout the transition passes through), so the scale only
  * changes with the frame, never while scrubbing. `hold` keeps a drawn scale across a new layout (see
- * `StageZoomOptions.hold`). Also reads the theme's border widths.
+ * `StageZoomOptions.hold`). `strip` is the room the footer strip takes at the stage's foot (`useGraphPadding`). Also
+ * reads the theme's border widths.
  */
 export function useGraphZoom(
   scroller: RefObject<HTMLDivElement | null>,
@@ -108,10 +113,11 @@ export function useGraphZoom(
   orientation: 'vertical' | 'horizontal' = 'vertical',
   drawn: readonly ContentBox[] = [],
   hold?: HeldScale,
+  strip = 0,
 ) {
   const {area, request} = focus
   const floor = useOpeningFloor(scroller, framing)
-  const padding = useCoveredPadding(scroller, bounds, useGraphPadding())
+  const padding = useCoveredPadding(scroller, bounds, useGraphPadding(strip))
   const flush = useStageInset() !== undefined
   // The scale drawn last: zoomed in, a content-sized stage grows to it (see `FitOptions.drawnScale`).
   const [drawnScale, setDrawnScale] = useState(0)
@@ -146,13 +152,14 @@ export function useGraphZoom(
       contentStart(shown.current.length ? shown.current : all, content, drawnPadding, 12, align, flush ? drawnPadding.x : 0)(view)
   }, [framing, content, orientation, drawnPadding, flush])
   const sized = useFrameSizing() === 'content'
-  // The bands the host's overlays take at the view's ends, which a focus is fitted and centred clear of.
+  // The bands the host's overlays take at the view's ends, and the footer strip at its foot, which a focus is fitted and
+  // centred clear of.
   const covered = Boolean(useStageCover()?.length)
   const insetTop = useStageInsetTop()
   const insetBottom = useStageInsetBottom()
   const bands = useMemo(
-    () => ({top: covered ? (insetTop ?? 0) : 0, bottom: covered ? (insetBottom ?? 0) : 0}),
-    [covered, insetTop, insetBottom],
+    () => ({top: covered ? (insetTop ?? 0) : 0, bottom: Math.max(covered ? (insetBottom ?? 0) : 0, strip)}),
+    [covered, insetTop, insetBottom, strip],
   )
   const opening = useMemo(
     () =>
@@ -203,7 +210,7 @@ function focusOpening({
   padding: GraphPadding
   /** The padding as drawn (`useScrolledPadding`), which the opening is placed in. */
   drawn: GraphPadding
-  /** The bands the host's overlays take at the view's top and bottom, CSS px (0 without a cover). */
+  /** The bands the host's overlays take at the view's top and bottom, CSS px (0 without a cover), the bottom at least the footer strip's. */
   bands: {top: number; bottom: number}
 }): {zoom: number; start: ScrollStart; centred: boolean} | undefined {
   if (!fit) return undefined

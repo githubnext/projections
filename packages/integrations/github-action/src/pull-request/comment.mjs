@@ -40,13 +40,14 @@ export function checkIndex(index) {
   const id = value => Number.isSafeInteger(value) && value > 0
   if (!id(index.head.run) || (index.base.run !== undefined && !id(index.base.run))) fail('a run ID is invalid')
   if (typeof index.base.ref !== 'string' || !index.base.ref) fail('no base branch')
-  if (index.base.pending !== undefined && index.base.pending !== true) fail('base.pending is invalid')
-  const {finished} = index.base
-  if (finished !== undefined && (!Array.isArray(finished) || finished.length > maxBaseRuns || !finished.every(id))) {
-    fail('base.finished is invalid')
+  // What a base that wasn't compared may add, each only as it should be.
+  const baseFields = {
+    pending: value => value === true,
+    finished: value => Array.isArray(value) && value.length <= maxBaseRuns && value.every(id),
+    moved: value => commitSha.test(String(value)) && Boolean(index.base.missing),
   }
-  if (index.base.moved !== undefined && (!commitSha.test(String(index.base.moved)) || !index.base.missing)) {
-    fail('base.moved is invalid')
+  for (const [field, valid] of Object.entries(baseFields)) {
+    if (index.base[field] !== undefined && !valid(index.base[field])) fail(`base.${field} is invalid`)
   }
   if (!Array.isArray(index.projections) || index.projections.length > maxIndexed) fail('no projections')
   for (const projection of index.projections) {

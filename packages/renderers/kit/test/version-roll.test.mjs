@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {versionColumns, versionRoll, versionRollFrame, versionRollWindows} from '../dist/index.js'
+import {versionColumns, versionRoll, versionRollFrame, versionRollRuns, versionRollWindows} from '../dist/index.js'
 
 /** Each column as `before/after`, a missing side as `_`. */
 const shown = columns => columns.map(column => `${column.before ?? '_'}/${column.after ?? '_'}`).join(' ')
@@ -159,6 +159,59 @@ test('a glyph never reaches past the wider version, even where a leading digit i
       for (const glyph of versionRollFrame(columns, progress)) {
         assert.ok(glyph.centre >= 0.5 && glyph.centre <= widest - 0.5, `${before} → ${after} at ${progress}: ${glyph.centre}`)
       }
+    }
+  }
+})
+
+test('the two runs are laid out as the plain text is, moving a character sideways only while room opens or closes', () => {
+  const text = run => run.map(glyph => glyph.text).join('')
+  // Nothing opens or closes: no character moves sideways, and the old run draws the held characters.
+  const swapped = versionColumns('5.107.2', '5.108.5')
+  for (const progress of steps) {
+    const {before, after, shift} = versionRollRuns(swapped, progress)
+    assert.deepEqual([text(before), text(after), shift], ['5.107.2', '5.108.5', 0])
+    assert.ok([...before, ...after].every(glyph => glyph.dx === 0))
+    assert.deepEqual(
+      before.map(glyph => glyph.role),
+      ['still', 'still', 'still', 'still', 'leaving', 'still', 'leaving'],
+    )
+    assert.ok(after.every(glyph => glyph.role !== 'still' && (glyph.role !== 'held' || glyph.opacity === 0)))
+  }
+  // A column opening: each character's place in the run plus its dx is its centre in the frame, and once the room has
+  // opened nothing is moved.
+  for (const [was, now] of [
+    ['1.9.4', '1.10.4'],
+    ['1.2.3', '1.2'],
+    ['9.10.0', '10.1.0'],
+  ]) {
+    const columns = versionColumns(was, now)
+    for (const progress of steps) {
+      const {before, shift} = versionRollRuns(columns, progress)
+      const frame = versionRollFrame(columns, progress)
+      // The run ends at the version's right end, moved right by `shift`.
+      const end = before.reduce((sum, glyph) => sum + glyph.dx + 1, 0)
+      // The runs leave out a column with no room; the frame's glyphs are by column.
+      const {room} = versionRollWindows(columns)
+      const mix = progress <= room.start ? 0 : Math.min(1, (progress - room.start) / (room.end - room.start))
+      const roomed = [...columns.entries()].filter(([, column]) => {
+        if (column.before === undefined) return mix > 0
+        return column.after !== undefined || mix < 1
+      })
+      let pen = 0
+      before.forEach((glyph, at) => {
+        const index = roomed[at][0]
+        pen += glyph.dx
+        const centre = end - (pen + 1 / 2) - shift
+        const expected = frame.find(item => item.key === String(index) || item.key === `${index}-before` || item.key === `${index}-after`)
+        // A column the frame draws nothing in yet (a part not started rolling into new room) has no centre to match.
+        if (expected) assert.ok(Math.abs(centre - expected.centre) < 1e-3, `${was} → ${now} at ${progress}, column ${index}`)
+        pen += 1
+      })
+    }
+    const {room} = versionRollWindows(columns)
+    for (const progress of [room.end, 1]) {
+      const {before, after, shift} = versionRollRuns(columns, progress)
+      assert.ok(shift === 0 && [...before, ...after].every(glyph => glyph.dx === 0), `${was} → ${now} at ${progress}`)
     }
   }
 })

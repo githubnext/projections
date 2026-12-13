@@ -178,6 +178,10 @@ export function rollRounded(value: number): number {
 }
 const rounded = rollRounded
 
+/** How far a new character still is below its baseline, and an old one has risen above it, at roll progress `mix`. */
+const arrivingRise = (mix: number) => rounded(versionRoll.rise * (1 - mix))
+const leavingRise = (mix: number) => rounded(-versionRoll.rise * mix)
+
 /**
  * The glyphs of a version change (`versionColumns`) at `progress` through the card's step, right-aligned as the card's
  * detail is (`versionRollWindows`): each part that changed rolls, its old characters rising out of their baseline as
@@ -188,6 +192,24 @@ const rounded = rollRounded
  * text draws them, at 1 the new one's. A pure function of `progress`, so scrubbing back draws the same frames.
  */
 export function versionRollFrame(columns: readonly VersionColumn[], progress: number): RolledGlyph[] {
+  const glyphs: RolledGlyph[] = []
+  for (const {index, column, mix, centre} of rollGeometry(columns, progress).toReversed()) {
+    if (!changes(column)) {
+      glyphs.push({key: String(index), text: column.before ?? '', centre, rise: 0, opacity: 1, role: 'still'})
+      continue
+    }
+    if (column.after !== undefined && mix > 0) {
+      glyphs.push({key: `${index}-after`, text: column.after, centre, rise: arrivingRise(mix), opacity: rounded(mix), role: 'arriving'})
+    }
+    if (column.before !== undefined && mix < 1) {
+      glyphs.push({key: `${index}-before`, text: column.before, centre, rise: leavingRise(mix), opacity: rounded(1 - mix), role: 'leaving'})
+    }
+  }
+  return glyphs.toReversed()
+}
+
+/** Each column at `progress`, left to right: how far its own part has rolled, and its centre from the right end. */
+function rollGeometry(columns: readonly VersionColumn[], progress: number) {
   const {parts, room} = versionRollWindows(columns)
   const mixOf = (part: number) => {
     const window = parts.get(part)
@@ -201,37 +223,64 @@ export function versionRollFrame(columns: readonly VersionColumn[], progress: nu
     columns.filter(column => column.after !== undefined).length,
   )
   const within = (centre: number) => Math.min(widest - 1 / 2, Math.max(1 / 2, centre))
-  const glyphs: RolledGlyph[] = []
+  const geometry: {index: number; column: VersionColumn; mix: number; width: number; centre: number}[] = []
   let offset = 0
   for (const [index, column] of [...columns.entries()].toReversed()) {
-    const mix = mixOf(column.part)
     const width = columnWidth(column, roomMix)
-    const centre = rounded(within(offset + width / 2))
+    geometry.push({index, column, mix: mixOf(column.part), width, centre: rounded(within(offset + width / 2))})
     offset += width
+  }
+  return geometry.toReversed()
+}
+
+/** One character of a rolled version's run (see `versionRollRuns`). */
+export interface RunGlyph {
+  /** The character: its revision's, or the other revision's where it has none, drawn transparent to keep the run's layout. */
+  text: string
+  /** `still`, `leaving` or `arriving` as in `RolledGlyph`; `held` for a character the run carries only for its layout. */
+  role: 'still' | 'leaving' | 'arriving' | 'held'
+  /** How opaque it is (0 for a `held` one). */
+  opacity: number
+  /** How far it moves sideways from where the run's text would put it, in character advances, before it is drawn. */
+  dx: number
+  /** How far it is from the baseline, in card units, as `RolledGlyph.rise`. */
+  rise: number
+}
+
+/**
+ * A version change at `progress` (`versionRollFrame`) as two runs of text, the old revision's characters and the new
+ * one's, each one character per column, so the browser lays both out exactly as it lays out the plain text: the
+ * characters that hold still are drawn by the old run, where the plain text draws them, whatever the font's advances,
+ * and the new run carries them transparent. A character moves from its place in the run only while room opens or
+ * closes (`dx`, in advances), and up or down as it rolls (`rise`); a column with no room isn't in the runs. `shift` is how far the whole run moves right, in
+ * advances, where the version's right end isn't its last character's (a last column opening or closing). Both runs
+ * line up character for character, as a monospace font draws them.
+ */
+export function versionRollRuns(
+  columns: readonly VersionColumn[],
+  progress: number,
+): {before: RunGlyph[]; after: RunGlyph[]; shift: number} {
+  const geometry = rollGeometry(columns, progress)
+  const total = geometry.reduce((sum, column) => sum + column.width, 0)
+  const before: RunGlyph[] = []
+  const after: RunGlyph[] = []
+  let pen = 0
+  // A column with no room (one not yet opened, or closed) draws nothing, so the runs leave it out: once room has opened
+  // or closed, no character is moved, and the runs are laid out as the plain text is.
+  for (const {column, mix, centre} of geometry.filter(item => item.width > 0)) {
+    // Where the glyph's centre goes, from the run's start, and how far that is from where the run would put it.
+    const dx = rounded(total - centre - 1 / 2 - pen)
+    pen += dx + 1
+    const glyph = (role: RunGlyph['role'], text: string, opacity: number, rise: number): RunGlyph => ({text, role, opacity, dx, rise})
     if (!changes(column)) {
-      glyphs.push({key: String(index), text: column.before ?? '', centre, rise: 0, opacity: 1, role: 'still'})
+      before.push(glyph('still', column.before ?? '', 1, 0))
+      after.push(glyph('held', column.before ?? '', 0, 0))
       continue
     }
-    if (column.after !== undefined && mix > 0) {
-      glyphs.push({
-        key: `${index}-after`,
-        text: column.after,
-        centre,
-        rise: rounded(versionRoll.rise * (1 - mix)),
-        opacity: rounded(mix),
-        role: 'arriving',
-      })
-    }
-    if (column.before !== undefined && mix < 1) {
-      glyphs.push({
-        key: `${index}-before`,
-        text: column.before,
-        centre,
-        rise: rounded(-versionRoll.rise * mix),
-        opacity: rounded(1 - mix),
-        role: 'leaving',
-      })
-    }
+    const was = column.before
+    const now = column.after
+    before.push(was === undefined ? glyph('held', now ?? '', 0, 0) : glyph('leaving', was, rounded(1 - mix), leavingRise(mix)))
+    after.push(now === undefined ? glyph('held', was ?? '', 0, 0) : glyph('arriving', now, rounded(mix), arrivingRise(mix)))
   }
-  return glyphs.toReversed()
+  return {before, after, shift: rounded(pen - total)}
 }

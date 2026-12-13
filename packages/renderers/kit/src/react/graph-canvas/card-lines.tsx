@@ -17,8 +17,8 @@ import {
 import {cardIconRoom, hasIcon} from '../../card-icons.js'
 import {KindLine} from './cards.js'
 import type {Drawing} from './drawing.js'
-import {relabelRise, minimumKind, minimumNote} from '../../constants.js'
-import {rollRounded, versionColumns, versionRollFrame, type VersionColumn} from '../../version-roll.js'
+import {relabelRise, minimumKind, minimumNote, versionRoll} from '../../constants.js'
+import {rollRounded, versionColumns, versionRollRuns, type VersionColumn} from '../../version-roll.js'
 
 /** What comes between a kind line and its note (see `KindLine`). */
 const noteSeparator = ' · '
@@ -228,25 +228,30 @@ function CardDetail({node, text, reducedMotion}: {node: TransitionNode; text: Ca
 }
 
 /**
- * A version change mid-roll (`versionRollFrame`), right-aligned at `x` on baseline `y`: each glyph on its own, centred
- * in its column, placed in character advances of the detail's monospace font (`ch`), so the glyphs that hold still sit
- * where the plain text draws them, whatever font the host gives it.
+ * A version change mid-roll (`versionRollRuns`), right-aligned at `x` on baseline `y`: the old characters' run, then
+ * the new ones', each laid out by the browser as the plain text is, so the characters that hold still sit exactly where
+ * it draws them in whatever monospace font the host gives the detail. A rolling character moves up or down by `dy`,
+ * and sideways by `dx` only while room opens or closes.
  */
 function VersionRoll({columns, progress, x, y}: {columns: readonly VersionColumn[]; progress: number; x: number; y: number}) {
+  const {before, after, shift} = versionRollRuns(columns, progress)
+  const style = shift ? {transform: `translateX(${rollRounded(shift * versionRoll.advance)}em)`} : undefined
   return (
     <g className="node-detail" {...identifier} data-version-roll="" transform={`translate(${x} ${y})`}>
-      {versionRollFrame(columns, progress).map(glyph => (
-        <text
-          key={glyph.key}
-          y={glyph.rise}
-          // In `ch`, the advance of the font the card draws its detail in (the theme's monospace font, or a host's own),
-          // so a glyph holding still sits exactly where the plain text draws it.
-          style={{transform: `translateX(${rollRounded(-glyph.centre)}ch)`}}
-          textAnchor="middle"
-          opacity={glyph.opacity}
-          data-version-glyph={glyph.role}
-        >
-          {glyph.text}
+      {[before, after].map((run, side) => (
+        <text key={side ? 'after' : 'before'} textAnchor="end" style={style} {...(side ? {'aria-hidden': true} : {})}>
+          {run.map((glyph, index) => (
+            <tspan
+              // A run's characters are its version's columns, which never reorder between frames.
+              key={`column-${String(index)}`}
+              dx={glyph.dx ? `${rollRounded(glyph.dx * versionRoll.advance)}em` : undefined}
+              dy={rollRounded(glyph.rise - (run[index - 1]?.rise ?? 0)) || undefined}
+              fillOpacity={glyph.opacity}
+              data-version-glyph={glyph.role}
+            >
+              {glyph.text}
+            </tspan>
+          ))}
         </text>
       ))}
     </g>

@@ -630,8 +630,17 @@ const glyphs = (frame: FrameLocator, id: string) =>
       const point = new DOMPoint(box.x + box.width / 2, box.y + box.height / 2).matrixTransform(text.getScreenCTM() ?? undefined)
       return {x: (surface?.right ?? 0) - point.x, y: point.y - (surface?.top ?? 0)}
     }
-    const roll = [...card.querySelectorAll<SVGTextElement>('[data-version-glyph]')]
-    if (roll.length) return roll.map(text => ({text: text.textContent, role: text.dataset.versionGlyph ?? '', ...centre(text, 0)}))
+    // A roll's runs: each character a tspan of its run's text; a `held` one only keeps the run's layout.
+    const runs = [...card.querySelectorAll<SVGTextElement>('[data-version-roll] text')]
+    if (runs.length) {
+      return runs.flatMap(run =>
+        [...run.querySelectorAll<SVGTSpanElement>('tspan')].flatMap((span, index) =>
+          span.dataset.versionGlyph === 'held'
+            ? []
+            : [{text: span.textContent, role: span.dataset.versionGlyph ?? '', ...centre(run, index)}],
+        ),
+      )
+    }
     const plain = [...card.querySelectorAll<SVGTextElement>('text.node-detail')].find(text => text.getAttribute('opacity') !== '0')
     if (!plain) return []
     const shown = plain.textContent
@@ -701,16 +710,22 @@ test('a changed version rolls part by part as progress moves, the same scrubbed 
   // 1.9.4 → 1.10.4: the minor opens a column, so the major slides left, never back, and the patch holds still.
   const widening = forward.map(frame => frame.widening)
   const majors = widening.map(frame => frame[0]?.x ?? 0)
-  expect(majors.every((x, index) => index === 0 || x >= (majors[index - 1] ?? x) - 0.01)).toBe(true)
+  // Chromium places each character of a run at a 1/64 px layout unit, so a run of six may differ from the plain text by
+  // up to six of those; a slide back would be far more.
+  const snapping = 6 / 64
+  expect(majors.every((x, index) => index === 0 || x >= (majors[index - 1] ?? x) - snapping)).toBe(true)
   const [first = [], last = []] = [widening[0], widening.at(-1)]
   expect(last.map(glyph => glyph.text).join('')).toBe('1.10.4')
   const advance = (first[1]?.x ?? 0) - (first[2]?.x ?? 0)
   expect(near((majors.at(-1) ?? 0) - (majors[0] ?? 0), advance, 1), 'the major moved one character left').toBe(true)
-  const patch = first.at(-1)
+  // The patch's 4: the last character the plain text draws, and the old run's last character mid-roll.
+  const patchOf = (frame: readonly Glyph[]) => frame.findLast(glyph => glyph.role === 'plain' || glyph.role === 'still')
+  const patch = patchOf(first)
   expect(
-    widening.every(
-      frame => frame.at(-1)?.text === '4' && near(frame.at(-1)?.x ?? 0, patch?.x ?? 0) && near(frame.at(-1)?.y ?? 0, patch?.y ?? 0),
-    ),
+    widening.every(frame => {
+      const four = patchOf(frame)
+      return four?.text === '4' && near(four.x, patch?.x ?? 0) && near(four.y, patch?.y ?? 0)
+    }),
   ).toBe(true)
   // `tight` rolls, and its leftmost glyph never reaches past where the longer version's does.
   const tights = forward.map(frame => frame.tight)

@@ -4494,6 +4494,22 @@ rowIcons(row: { after?: Entity | undefined; before?: Entity | undefined }, icon:
 
 A row's card icon in each revision, or undefined where it names none in `cardIconNames`.
 
+### `RunGlyph`
+
+```ts
+interface RunGlyph
+```
+
+One character of a rolled version's run (see `versionRollRuns`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `dx` | `dx: number` | How far it moves sideways from where the run's text would put it, in character advances, before it is drawn. |
+| `opacity` | `opacity: number` | How opaque it is (0 for a `held` one). |
+| `rise` | `rise: number` | How far it is from the baseline, in card units, as `RolledGlyph.rise`. |
+| `role` | `role: "arriving" \| "held" \| "leaving" \| "still"` | `still`, `leaving` or `arriving` as in `RolledGlyph`; `held` for a character the run carries only for its layout. |
+| `text` | `text: string` | The character: its revision's, or the other revision's where it has none, drawn transparent to keep the run's layout. |
+
 ### `sameValue`
 
 ```ts
@@ -5870,7 +5886,7 @@ which is drawn as a crossfade instead.
 ### `versionRoll`
 
 ```ts
-versionRoll: { rise: 10; rounding: 10000; span: number; stagger: 0.08 }
+versionRoll: { advance: 0.62; rise: 10; rounding: 10000; span: number; stagger: 0.08 }
 ```
 
 A changed version's roll on a card (`versionRollFrame`): each part that changed rolls like an odometer, its old
@@ -5889,6 +5905,20 @@ characters lost closes on the same clock, so the parts to their left slide rathe
 version is never wider than the wider of its two revisions. Columns that don't change hold perfectly still (they
 move sideways only while room opens or closes to their right). At 0 it is the old version's glyphs where the plain
 text draws them, at 1 the new one's. A pure function of `progress`, so scrubbing back draws the same frames.
+
+### `versionRollRuns`
+
+```ts
+versionRollRuns(columns: Array<VersionColumn>, progress: number): { after: Array<RunGlyph>; before: Array<RunGlyph>; shift: number }
+```
+
+A version change at `progress` (`versionRollFrame`) as two runs of text, the old revision's characters and the new
+one's, each one character per column, so the browser lays both out exactly as it lays out the plain text: the
+characters that hold still are drawn by the old run, where the plain text draws them, whatever the font's advances,
+and the new run carries them transparent. A character moves from its place in the run only while room opens or
+closes (`dx`, in advances), and up or down as it rolls (`rise`); a column with no room isn't in the runs. `shift` is how far the whole run moves right, in
+advances, where the version's right end isn't its last character's (a last column opening or closing). Both runs
+line up character for character, as a monospace font draws them.
 
 ### `versionRollWindows`
 

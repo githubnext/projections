@@ -531,6 +531,12 @@ export const minimumNote = 4
 export const versionRoll = {
   /** How far a digit travels as it rolls out above, or in from below, its baseline, in card units. */
   rise: 10,
+  /**
+   * The advance of one character of the card's monospace detail, in em, for the moves a rolled glyph makes only while
+   * room opens or closes (`versionRollRuns`' `dx`): Projector Mono's. A held glyph is laid out by the browser, so it sits
+   * where the plain text does in any font.
+   */
+  advance: 0.62,
   /** The share of the card's step one part's roll takes: two thirds of the first cut's 0.8, a roll 1.5 times as fast. */
   span: 0.8 / 1.5,
   /** How much later each changed part starts rolling than the one before it, as a share of the card's step. */

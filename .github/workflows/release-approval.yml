@@ -4,8 +4,8 @@ name: Release approval
 # release's assets attested, so neither a release nor its attestations exist without that approval. GitHub creates an
 # environment a job names that doesn't exist, without protection, so the check fails closed first: the environment
 # must exist, require a reviewer and let only v*.*.* tags deploy. Once approved, it drafts the release with its notes,
-# which dist's announce job publishes with the assets (create-release = false). Before any is attested, the checksum
-# files dist writes are rewritten in sha256sum's format in their artifacts, which announce attaches. See
+# which dist's announce job publishes with the assets (create-release = false). Before the approval attests the assets,
+# the checksum files dist writes are rewritten in sha256sum's format in their artifacts, which announce attaches. See
 # docs/maintainers/releasing.md.
 on:
   workflow_call:

@@ -2,7 +2,7 @@
 // rewritten as `sha256sum` writes them: `<hex>  <file>`, one line each, ending with one newline. cargo-dist 0.34.0
 // marks each file binary (`<hex> *<file>`) and leaves a blank line after the last, which `shasum -a 256 --check` reports
 // as an improperly formatted line. release-approval.yml rewrites each dist artifact's files and uploads them over it,
-// before they are attested and announce attaches them. docs/maintainers/releasing.md#cutting-a-release.
+// before the approval attests them and announce attaches them. docs/maintainers/releasing.md#cutting-a-release.
 //
 //   node tools/scripts/release-checksums.mjs DIR
 //       rewrites every *.sha256 and sha256.sum file directly in DIR, failing on a line that isn't a checksum

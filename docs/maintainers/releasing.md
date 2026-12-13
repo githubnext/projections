@@ -234,8 +234,8 @@ first release:
    verify downloads). Each `.sha256` file, and `sha256.sum`, which lists them
    all, is in `sha256sum`'s format, `<hex>  <file>` lines that
    `shasum -a 256 --check` reads without warnings: dist marks its lines binary
-   and leaves a blank line after the last, so before anything is attested,
-   release-approval's checksum jobs rewrite dist's files
+   and leaves a blank line after the last, so before the approval attests the
+   release's assets, release-approval's checksum jobs rewrite dist's files
    (`tools/scripts/release-checksums.mjs`) and upload them over its artifacts,
    which announce attaches. Notice that the CLI archive and `gh` asset names
    omit the version number so installers, `gh extension install`, and the Action

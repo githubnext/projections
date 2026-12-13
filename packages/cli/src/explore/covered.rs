@@ -141,14 +141,21 @@ mod tests {
     fn explore_lists_a_go_server_a_composed_projection_reads_as_not_proposed() {
         let directory = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(directory.path()).unwrap();
-        let output = std::process::Command::new("git")
-            .args(["init", "-q", "--template="])
-            .current_dir(&root)
-            .env("GIT_CONFIG_GLOBAL", "/dev/null")
-            .env("GIT_CONFIG_NOSYSTEM", "1")
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{output:?}");
+        // Projections reads definitions at the commit the working tree is based on, so the repository needs one.
+        for args in [
+            &["init", "-q", "--template="][..],
+            &["commit", "-q", "--allow-empty", "-m", "Start"],
+        ] {
+            let output = std::process::Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"])
+                .args(args)
+                .current_dir(&root)
+                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{output:?}");
+        }
         let definitions = crate::project::directories()[0].clone();
         for (file, text) in [
             ("server/go.mod", "module example.com/server\n\ngo 1.22\n".to_owned()),

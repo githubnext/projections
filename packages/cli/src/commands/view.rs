@@ -460,6 +460,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
     }
     match running {
         Some(record) if args.trust && !record.trust => {
+            // The port is briefly unbound during replacement; see #1040.
             stop_viewer(&root, &record).await?;
             eprintln!("Replacing the viewer running without trust.");
             replacing = record.address();

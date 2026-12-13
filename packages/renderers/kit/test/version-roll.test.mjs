@@ -147,3 +147,18 @@ test('room opens and closes with the roll, so parts that gain and lose a digit t
     assert.ok(Math.max(...glyphs.map(glyph => glyph.centre)) <= 5.5 + 1e-9)
   }
 })
+
+test('a glyph never reaches past the wider version, even where a leading digit is gained or lost', () => {
+  for (const [before, after, widest] of [
+    ['9.10.0', '10.1.0', 6],
+    ['10.1', '9.10', 4],
+    ['1.2', '1.2.3', 5],
+  ]) {
+    const columns = versionColumns(before, after)
+    for (const progress of steps) {
+      for (const glyph of versionRollFrame(columns, progress)) {
+        assert.ok(glyph.centre >= 0.5 && glyph.centre <= widest - 0.5, `${before} → ${after} at ${progress}: ${glyph.centre}`)
+      }
+    }
+  }
+})

@@ -5870,7 +5870,7 @@ which is drawn as a crossfade instead.
 ### `versionRoll`
 
 ```ts
-versionRoll: { advance: 0.62; rise: 10; rounding: 10000; span: number; stagger: 0.08 }
+versionRoll: { rise: 10; rounding: 10000; span: number; stagger: 0.08 }
 ```
 
 A changed version's roll on a card (`versionRollFrame`): each part that changed rolls like an odometer, its old

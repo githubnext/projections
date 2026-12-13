@@ -531,11 +531,6 @@ export const minimumNote = 4
 export const versionRoll = {
   /** How far a digit travels as it rolls out above, or in from below, its baseline, in card units. */
   rise: 10,
-  /**
-   * The advance of one character of the card's monospace detail, in em: Projector Mono's 0.62 em, so a rolled digit sits
-   * exactly where the plain text draws it.
-   */
-  advance: 0.62,
   /** The share of the card's step one part's roll takes: two thirds of the first cut's 0.8, a roll 1.5 times as fast. */
   span: 0.8 / 1.5,
   /** How much later each changed part starts rolling than the one before it, as a share of the card's step. */

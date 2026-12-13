@@ -194,12 +194,19 @@ export function versionRollFrame(columns: readonly VersionColumn[], progress: nu
     return window ? easeWithin(progress, window.start, window.end) : 0
   }
   const roomMix = easeWithin(progress, room.start, room.end)
+  // Full-size glyphs in a column narrower than a character would reach past the version's ends: each centre stays
+  // within the wider revision's, so the roll never leaves the room the card keeps for its detail.
+  const widest = Math.max(
+    columns.filter(column => column.before !== undefined).length,
+    columns.filter(column => column.after !== undefined).length,
+  )
+  const within = (centre: number) => Math.min(widest - 1 / 2, Math.max(1 / 2, centre))
   const glyphs: RolledGlyph[] = []
   let offset = 0
   for (const [index, column] of [...columns.entries()].toReversed()) {
     const mix = mixOf(column.part)
     const width = columnWidth(column, roomMix)
-    const centre = rounded(offset + width / 2)
+    const centre = rounded(within(offset + width / 2))
     offset += width
     if (!changes(column)) {
       glyphs.push({key: String(index), text: column.before ?? '', centre, rise: 0, opacity: 1, role: 'still'})

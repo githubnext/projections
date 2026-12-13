@@ -590,68 +590,71 @@ test('in a view where nothing can be selected, hovering or tapping a package dra
   await expect.poll(ring).not.toBe(resting)
 })
 
+/** A workspace that depends on each of `versions`' packages, at its version. */
+const lockfile = (versions: Record<string, string>): Extraction => ({
+  protocolVersion: 0,
+  schema: 'graph/v0',
+  entities: [
+    {id: 'workspace:app', kind: 'workspace-package', label: 'app', data: {workspaceMember: true}},
+    ...Object.entries(versions).map(([name, version]) => ({
+      id: `package:${name}`,
+      kind: 'external-package',
+      label: name,
+      data: {version},
+    })),
+  ],
+  relationships: Object.keys(versions).map(name => ({
+    id: `app>${name}`,
+    kind: 'dependencies',
+    label: '^1.0.0',
+    from: 'workspace:app',
+    to: `package:${name}`,
+  })),
+})
+
+interface Glyph {
+  text: string
+  role: string
+  x: number
+  y: number
+}
+/**
+ * A card's version as drawn: each glyph's text, its role in a roll (`plain` outside one) and its centre, in CSS
+ * pixels from the card's top right corner.
+ */
+const glyphs = (frame: FrameLocator, id: string) =>
+  frame.locator(`[data-entity-id="${id}"]`).evaluate((card): Glyph[] => {
+    const surface = card.querySelector('.node-surface')?.getBoundingClientRect()
+    const centre = (text: SVGTextContentElement, index: number) => {
+      const box = text.getExtentOfChar(index)
+      const point = new DOMPoint(box.x + box.width / 2, box.y + box.height / 2).matrixTransform(text.getScreenCTM() ?? undefined)
+      return {x: (surface?.right ?? 0) - point.x, y: point.y - (surface?.top ?? 0)}
+    }
+    const roll = [...card.querySelectorAll<SVGTextElement>('[data-version-glyph]')]
+    if (roll.length) return roll.map(text => ({text: text.textContent, role: text.dataset.versionGlyph ?? '', ...centre(text, 0)}))
+    const plain = [...card.querySelectorAll<SVGTextElement>('text.node-detail')].find(text => text.getAttribute('opacity') !== '0')
+    if (!plain) return []
+    const shown = plain.textContent
+    return Array.from({length: shown.length}, (_, index) => ({text: shown.charAt(index), role: 'plain', ...centre(plain, index)}))
+  })
+
 test('a changed version rolls part by part as progress moves, the same scrubbed either way, and only crossfades with reduced motion', async ({
   page,
 }) => {
-  const lockfile = (versions: Record<string, string>): Extraction => ({
-    protocolVersion: 0,
-    schema: 'graph/v0',
-    entities: [
-      {id: 'workspace:app', kind: 'workspace-package', label: 'app', data: {workspaceMember: true}},
-      ...Object.entries(versions).map(([name, version]) => ({
-        id: `package:${name}`,
-        kind: 'external-package',
-        label: name,
-        data: {version},
-      })),
-    ],
-    relationships: Object.keys(versions).map(name => ({
-      id: `app>${name}`,
-      kind: 'dependencies',
-      label: '^1.0.0',
-      from: 'workspace:app',
-      to: `package:${name}`,
-    })),
-  })
   // `tight` gains and loses characters; its card is only as wide as its longer version needs, which the roll never
   // exceeds, as its room opens and closes together.
   const was = lockfile({'react-query': '5.107.2', widening: '1.9.4', tight: '14.2.35'})
   const now = lockfile({'react-query': '5.108.5', widening: '1.10.4', tight: '15.0.0-rc.1'})
   const renderer = await openRenderer(page, {renderer: 'dependencies', before: was, after: now, progress: 0})
-  interface Glyph {
-    text: string
-    role: string
-    x: number
-    y: number
-  }
-  /**
-   * A card's version as drawn: each glyph's text, its role in a roll (`plain` outside one) and its centre, in CSS
-   * pixels from the card's top right corner.
-   */
-  const glyphs = (id: string) =>
-    renderer.frame.locator(`[data-entity-id="${id}"]`).evaluate((card): Glyph[] => {
-      const surface = card.querySelector('.node-surface')?.getBoundingClientRect()
-      const centre = (text: SVGTextContentElement, index: number) => {
-        const box = text.getExtentOfChar(index)
-        const point = new DOMPoint(box.x + box.width / 2, box.y + box.height / 2).matrixTransform(text.getScreenCTM() ?? undefined)
-        return {x: (surface?.right ?? 0) - point.x, y: point.y - (surface?.top ?? 0)}
-      }
-      const roll = [...card.querySelectorAll<SVGTextElement>('[data-version-glyph]')]
-      if (roll.length) return roll.map(text => ({text: text.textContent, role: text.dataset.versionGlyph ?? '', ...centre(text, 0)}))
-      const plain = [...card.querySelectorAll<SVGTextElement>('text.node-detail')].find(text => text.getAttribute('opacity') !== '0')
-      if (!plain) return []
-      const shown = plain.textContent
-      return Array.from({length: shown.length}, (_, index) => ({text: shown.charAt(index), role: 'plain', ...centre(plain, index)}))
-    })
   const steps = Array.from({length: 51}, (_, index) => index / 50)
   const scrub = async (progresses: number[]) => {
     const frames: {query: Glyph[]; widening: Glyph[]; tight: Glyph[]}[] = []
     for (const progress of progresses) {
       await renderer.seek(progress)
       frames.push({
-        query: await glyphs('package:react-query'),
-        widening: await glyphs('package:widening'),
-        tight: await glyphs('package:tight'),
+        query: await glyphs(renderer.frame, 'package:react-query'),
+        widening: await glyphs(renderer.frame, 'package:widening'),
+        tight: await glyphs(renderer.frame, 'package:tight'),
       })
     }
     return frames
@@ -720,4 +723,23 @@ test('a changed version rolls part by part as progress moves, the same scrubbed 
     await still.seek(progress)
     await expect(still.frame.locator('[data-version-roll]')).toHaveCount(0)
   }
+})
+
+test('a rolled version holds its still digits where the plain text draws them in a host’s own monospace font', async ({page}) => {
+  const was = lockfile({'react-query': '5.107.2'})
+  const now = lockfile({'react-query': '5.108.5'})
+  const tokens = {'font-family-mono': "'Courier New', 'DejaVu Sans Mono', monospace"}
+  const renderer = await openRenderer(page, {renderer: 'dependencies', before: was, after: now, progress: 0, tokens})
+  const plain = await glyphs(renderer.frame, 'package:react-query')
+  let rolled = 0
+  for (let step = 1; step < 50; step++) {
+    await renderer.seek(step / 50)
+    const frame = await glyphs(renderer.frame, 'package:react-query')
+    for (const glyph of frame.filter(item => item.role === 'still')) {
+      rolled++
+      const at = plain.find(item => item.text === glyph.text && Math.abs(item.x - glyph.x) <= 0.5)
+      expect(at, `${glyph.text} at ${step / 50} where the plain text draws it`).toBeDefined()
+    }
+  }
+  expect(rolled, 'the version rolled').toBeGreaterThan(0)
 })

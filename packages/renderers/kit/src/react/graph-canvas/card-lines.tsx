@@ -17,7 +17,7 @@ import {
 import {cardIconRoom, hasIcon} from '../../card-icons.js'
 import {KindLine} from './cards.js'
 import type {Drawing} from './drawing.js'
-import {relabelRise, minimumKind, minimumNote, versionRoll} from '../../constants.js'
+import {relabelRise, minimumKind, minimumNote} from '../../constants.js'
 import {rollRounded, versionColumns, versionRollFrame, type VersionColumn} from '../../version-roll.js'
 
 /** What comes between a kind line and its note (see `KindLine`). */
@@ -229,8 +229,8 @@ function CardDetail({node, text, reducedMotion}: {node: TransitionNode; text: Ca
 
 /**
  * A version change mid-roll (`versionRollFrame`), right-aligned at `x` on baseline `y`: each glyph on its own, centred
- * in its column, placed in em at the monospace advance (`versionRoll.advance`) so the glyphs that hold still sit where
- * the plain text draws them.
+ * in its column, placed in character advances of the detail's monospace font (`ch`), so the glyphs that hold still sit
+ * where the plain text draws them, whatever font the host gives it.
  */
 function VersionRoll({columns, progress, x, y}: {columns: readonly VersionColumn[]; progress: number; x: number; y: number}) {
   return (
@@ -238,8 +238,10 @@ function VersionRoll({columns, progress, x, y}: {columns: readonly VersionColumn
       {versionRollFrame(columns, progress).map(glyph => (
         <text
           key={glyph.key}
-          x={`${rollRounded(-glyph.centre * versionRoll.advance)}em`}
           y={glyph.rise}
+          // In `ch`, the advance of the font the card draws its detail in (the theme's monospace font, or a host's own),
+          // so a glyph holding still sits exactly where the plain text draws it.
+          style={{transform: `translateX(${rollRounded(-glyph.centre)}ch)`}}
           textAnchor="middle"
           opacity={glyph.opacity}
           data-version-glyph={glyph.role}

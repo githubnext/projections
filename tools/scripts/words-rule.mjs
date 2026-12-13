@@ -91,8 +91,8 @@ const noDerivedPlurals = {
 /** Methods that raise a string's case. */
 const raisers = new Set(['toUpperCase', 'toLocaleUpperCase'])
 
-/** `node` without the optional chain around it. */
-const unchained = node => (node?.type === 'ChainExpression' ? node.expression : node)
+/** `node` without the optional chains and non-null assertions around it (`text[0]!`, `text?.[0]`). */
+const unchained = node => (node?.type === 'ChainExpression' || node?.type === 'TSNonNullExpression' ? unchained(node.expression) : node)
 
 /** Whether a call names a method (`text.charAt(0)`), with these literal arguments. */
 const isMethodCall = (node, names, args) =>
@@ -109,8 +109,12 @@ const isFirstCharacter = node => {
   return isMethodCall(value, new Set(['charAt', 'at']), [0]) || isMethodCall(value, new Set(['slice', 'substring', 'substr']), [0, 1])
 }
 
-/** Whether a regular expression literal matches a word's start: `/^./`, `/\b\w/g`. */
-const matchesWordStart = node => node?.type === 'Literal' && node.regex !== undefined && /^\^|\\b/u.test(node.regex.pattern)
+/**
+ * Whether a regular expression literal selects one character at a word's start: `/^./`, `/^\w/`, `/\b[a-z]/g`. A pattern
+ * that goes on past it (`/^.*$/`, the whole value) raises more than a first letter.
+ */
+const matchesWordStart = node =>
+  node?.type === 'Literal' && node.regex !== undefined && /^(?:\^|\\b)(?:\.|\\w|\\p\{[^}]*\}|\[[^\]]*\])$/u.test(node.regex.pattern)
 
 /** @type {import('eslint').Rule.RuleModule} */
 const noDerivedCasing = {

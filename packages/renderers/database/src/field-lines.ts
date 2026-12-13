@@ -35,7 +35,9 @@ export function otherFields(before: Entity, after: Entity, said: readonly string
       // The entity's own label, kind and confidence aren't fields here; a `data` field of one of those names is.
       .filter(change => change.source === 'data' && !said.includes(change.key))
       .map(change => {
-        const line = {key: `field-${change.key}`, word: `${fieldLabel(change.key)} ${fieldChangeWords[change.status]}`}
+        const label = fieldLabel(change.key)
+        const changed = fieldChangeWords[change.status]
+        const line = {key: `field-${change.key}`, word: `${label.start} ${changed}`, phrase: `${label.phrase} ${changed}`}
         if (change.status === 'added') return {...line, after: fieldValue(change.after)}
         if (change.status === 'removed') return {...line, before: fieldValue(change.before)}
         // Values that read alike though they differ (`null` and `"null"`) are told apart as JSON.

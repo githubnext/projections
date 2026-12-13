@@ -49,12 +49,16 @@ tester.run('words/no-derived-casing', wordsPlugin.rules['no-derived-casing'], {
     // A first character read for anything else.
     'const initial = name[0]',
     "const words = text.replace(/^-+/u, '')",
+    // A whole value raised, through a pattern that matches all of it.
+    'const shout = text.replace(/^.*$/u, value => value.toUpperCase())',
   ],
   invalid: [
     {code: 'const label = `${words.charAt(0).toUpperCase()}${words.slice(1)}`', errors: [{messageId: 'raised'}]},
     {code: "const label = `${status[0]?.toUpperCase() ?? ''}${status.slice(1)}`", errors: [{messageId: 'raised'}]},
     {code: 'const label = text.at(0).toLocaleUpperCase() + text.slice(1)', errors: [{messageId: 'raised'}]},
     {code: 'const label = text.slice(0, 1).toUpperCase() + text.slice(1)', errors: [{messageId: 'raised'}]},
+    // Through a non-null assertion, in TypeScript.
+    {code: 'const label = `${words[0]!.toUpperCase()}${words.slice(1)}`', errors: [{messageId: 'raised'}]},
     {code: 'const label = text.replace(/^./u, letter => letter.toUpperCase())', errors: [{messageId: 'raised'}]},
     {code: 'const label = text.replaceAll(/\\b\\w/gu, letter => letter.toUpperCase())', errors: [{messageId: 'raised'}]},
   ],

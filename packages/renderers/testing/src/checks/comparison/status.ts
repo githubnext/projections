@@ -5,6 +5,9 @@ import {Skip, progressModes, limit, samples, label, type Checks} from '../suppor
 import type {CheckDriver} from '../catalog.js'
 import {changedEntities, pick} from './support.js'
 
+/** A change's status as its words start a status line, written out: an unchanged item that has a change was renamed. */
+const statusStarts = {added: 'Added', removed: 'Removed', modified: 'Modified', renamed: 'Renamed', unchanged: 'Renamed'} as const
+
 export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
   async 'stable-layout'(driver, subject, {modes}) {
     if (subject.mode !== 'comparison') throw new Skip('Single extractions show no change status.')
@@ -154,7 +157,7 @@ function statusOf(subject: Extract<StageSubject, {mode: 'comparison'}>, ids?: Re
   const result = new Map<string, string>()
   for (const change of changedEntities(subject.comparison)) {
     if (ids && ![change.id, ...change.before, ...change.after].some(id => ids.has(id))) continue
-    const word = change.status === 'unchanged' ? 'Renamed' : change.status[0]!.toUpperCase() + change.status.slice(1)
+    const word = statusStarts[change.status]
     result.set(change.id, word)
   }
   return result

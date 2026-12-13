@@ -5932,7 +5932,7 @@ empty line.
 ### `zoomControls`
 
 ```ts
-zoomControls: readonly [{ group: "zoom"; icon: "zoom-out"; id: "zoom-out"; label: "Zoom out"; type: "action" }, { group: "zoom"; icon: "fit"; id: "zoom-fit"; label: "Fit to view"; type: "action" }, { group: "zoom"; icon: "zoom-in"; id: "zoom-in"; label: "Zoom in"; type: "action" }]
+zoomControls: readonly [{ group: "zoom"; groupLabel: "Zoom"; icon: "zoom-out"; id: "zoom-out"; label: "Zoom out"; type: "action" }, { group: "zoom"; groupLabel: "Zoom"; icon: "fit"; id: "zoom-fit"; label: "Fit to view"; type: "action" }, { group: "zoom"; groupLabel: "Zoom"; icon: "zoom-in"; id: "zoom-in"; label: "Zoom in"; type: "action" }]
 ```
 
 Zoom actions the host draws for a scalable stage (see `useStageZoom`); pass
@@ -6632,7 +6632,7 @@ only a callback that returns something else lays the graph out again.
 ### `graphCanvasControls`
 
 ```ts
-graphCanvasControls: readonly [{ group: "zoom"; icon: "zoom-out"; id: "zoom-out"; label: "Zoom out"; type: "action" }, { group: "zoom"; icon: "fit"; id: "zoom-fit"; label: "Fit to view"; type: "action" }, { group: "zoom"; icon: "zoom-in"; id: "zoom-in"; label: "Zoom in"; type: "action" }]
+graphCanvasControls: readonly [{ group: "zoom"; groupLabel: "Zoom"; icon: "zoom-out"; id: "zoom-out"; label: "Zoom out"; type: "action" }, { group: "zoom"; groupLabel: "Zoom"; icon: "fit"; id: "zoom-fit"; label: "Fit to view"; type: "action" }, { group: "zoom"; groupLabel: "Zoom"; icon: "zoom-in"; id: "zoom-in"; label: "Zoom in"; type: "action" }]
 ```
 
 Zoom actions the host draws for a `GraphCanvas` (the kit's `zoomControls`);

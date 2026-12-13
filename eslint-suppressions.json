@@ -588,7 +588,7 @@
   },
   "packages/host/core/src/details/change.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
@@ -798,9 +798,6 @@
     }
   },
   "packages/host/core/src/projection/settings-store.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
     },
@@ -857,7 +854,7 @@
   },
   "packages/host/core/src/settings/renderer-options.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/host/core/src/stage.tsx": {
@@ -2017,10 +2014,10 @@
   },
   "packages/integrations/vscode/src/configuration-model.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
+      "count": 2
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 3
+      "count": 2
     },
     "no-nested-ternary": {
       "count": 2
@@ -2651,9 +2648,6 @@
     }
   },
   "packages/renderers/api/src/compatibility.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
     }
@@ -4035,11 +4029,6 @@
       "count": 1
     }
   },
-  "packages/renderers/sdk/src/kind-nouns.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "packages/renderers/sdk/src/presentation/context.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -4147,7 +4136,7 @@
   },
   "packages/renderers/sdk/src/statistics.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/renderers/sdk/src/steps.ts": {
@@ -4258,7 +4247,7 @@
   },
   "packages/renderers/testing/src/checks/comparison/status.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
+      "count": 2
     },
     "constants/no-bare-numbers": {
       "count": 6
@@ -4319,7 +4308,7 @@
   },
   "packages/renderers/testing/src/checks/interaction.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/renderers/testing/src/checks/labels.ts": {

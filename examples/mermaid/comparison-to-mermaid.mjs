@@ -20,29 +20,44 @@ const byId = items => items.map(item => [item.id, item])
 const entities = new Map([...byId(before.entities), ...byId(after.entities)])
 const relationships = new Map([...byId(before.relationships), ...byId(after.relationships)])
 const earlier = new Map([...byId(before.entities), ...byId(before.relationships)])
+const labels = new Map([...entities].map(([id, entity]) => [id, entity.label]))
 
-// Changed items by ID. Expected variation isn't a change; a rename, split or merge shows as modified, under its new IDs.
-const [changed, replaced] = [new Map(), new Set()]
+// Changed items by ID. Expected variation isn't a change; a rename, split or merge shows as modified, under its new
+// IDs, and what it replaced is gone: a relationship to an old ID leads to its successor.
+const [changed, successors] = [new Map(), new Map()]
 for (const change of document.comparison.changes) {
   if (change.status === 'unchanged' && change.correspondence === 'exact') continue
   const status = change.status === 'unchanged' ? 'modified' : change.status
   const old = change.before.length === 1 ? earlier.get(change.before[0]) : undefined
   for (const id of change.status === 'removed' ? change.before : change.after) changed.set(id, {status, old})
-  if (change.status !== 'removed') for (const id of change.before) replaced.add(id)
+  if (change.status === 'removed') continue
+  for (const gone of change.before.filter(id => !change.after.includes(id))) {
+    successors.set(gone, change.after[0])
+    entities.delete(gone)
+    relationships.delete(gone)
+  }
 }
+const current = id => successors.get(id) ?? id
+const ends = ({from, to}) => [current(from), current(to)]
 
-// Changed entities, then the entities next to each changed item (a relationship's ends, an entity's neighbours),
-// one from each item in turn so a busy one doesn't crowd out the rest. Each appears once.
-const links = [...relationships.values()]
-function next(id) {
-  const relationship = relationships.get(id)
-  if (relationship) return [relationship.from, relationship.to]
-  return links.flatMap(({from, to}) => [from === id ? to : [], to === id ? from : []]).flat()
+// Changed entities first, then the entities next to each changed item (a relationship's ends, an entity's
+// neighbours), one from each item in turn so a busy one doesn't crowd out the rest, until the limit. Each appears once.
+const neighbours = new Map()
+function neighbour(id, next) {
+  if (!neighbours.has(id)) neighbours.set(id, [])
+  neighbours.get(id).push(next)
 }
-const changedEntities = [...changed.keys()].filter(id => entities.has(id))
-const nearby = [...changed.keys()].map(next)
-const turns = Array.from({length: Math.max(0, ...nearby.map(list => list.length))}, (_, turn) => nearby.map(list => list[turn] ?? []))
-const wanted = new Set([...changedEntities, ...turns.flat(2)])
+for (const relationship of relationships.values()) {
+  const [from, to] = ends(relationship)
+  neighbour(from, to)
+  neighbour(to, from)
+}
+const wanted = new Set([...changed.keys()].filter(id => entities.has(id)))
+const nearby = [...changed.keys()].map(id => (relationships.has(id) ? ends(relationships.get(id)) : (neighbours.get(id) ?? [])))
+const longest = Math.max(0, ...nearby.map(list => list.length))
+for (let turn = 0; turn < longest && wanted.size < maxNodes; turn++) {
+  for (const list of nearby) if (turn < list.length && wanted.size < maxNodes) wanted.add(list[turn])
+}
 const nodes = new Map([...wanted].slice(0, maxNodes).map((id, index) => [id, `n${index}`]))
 
 /** Text as Mermaid shows it literally inside quotes: its entity codes for the characters it would read otherwise. */
@@ -51,32 +66,42 @@ function shown(value) {
   if (typeof value === 'string') return value
   return JSON.stringify(value) ?? 'none'
 }
+/** Each field that differs between two sets of fields, old → new. */
+function differences(old, now) {
+  const keys = new Set([...Object.keys(old), ...Object.keys(now)])
+  return [...keys]
+    .filter(key => JSON.stringify(old[key]) !== JSON.stringify(now[key]))
+    .map(key => `${key}: ${shown(old[key])} → ${shown(now[key])}`)
+}
+/** The fields of an item besides its label and data, a relationship's ends by label. */
+const fields = item => ({kind: item.kind, confidence: item.confidence, from: labels.get(item.from), to: labels.get(item.to)})
 /** An item's text: its label as declared, then each field a modification changed, old → new. */
 function describe(item, old) {
   if (!old) return [item.label].filter(Boolean)
-  const keys = new Set([...Object.keys(old.data ?? {}), ...Object.keys(item.data ?? {})])
-  const fields = [...keys].filter(key => JSON.stringify(old.data?.[key]) !== JSON.stringify(item.data?.[key]))
   const label = old.label === item.label ? item.label : `${shown(old.label)} → ${shown(item.label)}`
-  return [label, ...fields.map(key => `${key}: ${shown(old.data?.[key])} → ${shown(item.data?.[key])}`)].filter(Boolean)
+  return [label, ...differences(fields(old), fields(item)), ...differences(old.data ?? {}, item.data ?? {})].filter(Boolean)
 }
 const text = (id, item) => describe(item, changed.get(id)?.old).map(escape).join('<br/>')
 const status = id => changed.get(id)?.status ?? 'unchanged'
 
 const lines = ['flowchart LR']
 for (const [id, node] of nodes) lines.push(`  ${node}["${text(id, entities.get(id))}"]:::${status(id)}`)
-const hidden = changedEntities.filter(id => !nodes.has(id)).length
-const unchanged = [...entities.keys()].filter(id => !changed.has(id) && !replaced.has(id) && !nodes.has(id)).length
-if (unchanged > 0) lines.push(`  rest["${unchanged} unchanged"]:::folded`)
-if (hidden > 0) lines.push(`  more["${hidden} more changed"]:::folded`)
 const [edges, styles] = [[], []]
+let hidden = [...changed.keys()].filter(id => entities.has(id) && !nodes.has(id)).length
 for (const [id, relationship] of relationships) {
-  const [from, to] = [nodes.get(relationship.from), nodes.get(relationship.to)]
-  if (!from || !to) continue
+  const [from, to] = ends(relationship).map(end => nodes.get(end))
+  if (!from || !to) {
+    if (changed.has(id)) hidden++
+    continue
+  }
   const arrow = arrows[status(id)]
   if (arrow.colour) styles.push(`  linkStyle ${edges.length} stroke:${arrow.colour}`)
   const label = text(id, relationship)
   edges.push(label ? `  ${from} ${arrow.open} "${label}" ${arrow.close} ${to}` : `  ${from} ${arrow.plain} ${to}`)
 }
+const unchanged = [...entities.keys()].filter(id => !changed.has(id) && !nodes.has(id)).length
+if (unchanged > 0) lines.push(`  rest["${unchanged} unchanged"]:::folded`)
+if (hidden > 0) lines.push(`  more["${hidden} more changed"]:::folded`)
 console.log(
   [
     ...lines,

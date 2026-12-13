@@ -12,12 +12,19 @@ const draw = input => execFileSync(process.execPath, [script], {input: JSON.stri
 const block = language => guide.match(new RegExp(`^\`{3,}${language}\\n([\\s\\S]*?)^\`{3,}$`, 'mu'))?.[1]
 
 /** A comparison of two extractions with these entities and relationships, and these changes. */
-function comparison({before = [], after = [], links = [], changes = []}) {
-  const extraction = entities => ({schema: 'graph/v0', entities, relationships: links})
+function comparison({
+  before = [],
+  after = [],
+  links = [],
+  changes = [],
+  relationships = {before: links, after: links},
+  entities = {before, after},
+}) {
+  const extraction = side => ({schema: 'graph/v0', entities: entities[side], relationships: relationships[side]})
   return {
     format: 'projections.comparison',
-    before: {extraction: extraction(before)},
-    after: {extraction: extraction(after)},
+    before: {extraction: extraction('before')},
+    after: {extraction: extraction('after')},
     comparison: {changes},
   }
 }
@@ -72,6 +79,70 @@ test('skips expected variation and shows a rename as modified', () => {
   // The variation isn't drawn, and the old ID isn't counted again among the unchanged.
   assert.doesNotMatch(output, /steady/u)
   assert.match(output, /rest\["1 unchanged"\]:::folded/u)
+})
+
+test('a renamed relationship is one arrow, and one to a renamed entity leads to its successor', () => {
+  const [a, b, c] = [entity('a'), entity('b'), entity('c')]
+  const output = draw(
+    comparison({
+      before: [a, b, entity('old', 'Old')],
+      after: [a, b, entity('new', 'New')],
+      links: [],
+      changes: [
+        {id: 'new', before: ['old'], after: ['new'], status: 'unchanged', correspondence: 'declared'},
+        {id: 'a=>b', before: ['a->b'], after: ['a=>b'], status: 'unchanged', correspondence: 'declared'},
+        {id: 'c->old', before: ['c->old'], after: [], status: 'removed'},
+      ],
+      relationships: {before: [link('a', 'b'), link('c', 'old')], after: [{...link('a', 'b'), id: 'a=>b'}]},
+      entities: {before: [a, b, c, entity('old', 'Old')], after: [a, b, c, entity('new', 'New')]},
+    }),
+  )
+  assert.equal(output.match(/ --> /gu)?.length, 1)
+  assert.doesNotMatch(output, /"Old"/u)
+  assert.match(output, /n\d+ -\.-> n0/u)
+})
+
+test('a modification lists a changed kind and a retargeted end', () => {
+  const [a, b, c] = [entity('a'), entity('b'), entity('c')]
+  const output = draw(
+    comparison({
+      changes: [
+        {id: 'a', before: ['a'], after: ['a'], status: 'modified', correspondence: 'exact'},
+        {id: 'link', before: ['link'], after: ['link'], status: 'modified', correspondence: 'exact'},
+      ],
+      relationships: {before: [{...link('a', 'b'), id: 'link'}], after: [{...link('a', 'c'), id: 'link'}]},
+      entities: {before: [a, b, c], after: [{...a, kind: 'service'}, b, c]},
+    }),
+  )
+  assert.match(output, /"a<br\/>kind: node → service"\]:::modified/u)
+  assert.match(output, /-- "to: b → c" -->/u)
+})
+
+test('counts a changed relationship it couldn’t draw, and stays quick with a busy hub', () => {
+  const ends = Array.from({length: 26}, (_, index) => entity(`e${index}`))
+  const pairs = Array.from({length: 13}, (_, index) => ({...link(`e${index * 2}`, `e${index * 2 + 1}`), id: `r${index}`}))
+  const output = draw(
+    comparison({
+      changes: pairs.map(({id}) => ({id, before: [], after: [id], status: 'added'})),
+      relationships: {before: [], after: pairs},
+      entities: {before: ends, after: ends},
+    }),
+  )
+  assert.equal(output.match(/ ==> /gu)?.length, 11)
+  assert.match(output, /more\["2 more changed"\]:::folded/u)
+
+  const leaves = Array.from({length: 5000}, (_, index) => entity(`leaf${index}`))
+  const spokes = leaves.map(leaf => link('hub', leaf.id))
+  const start = performance.now()
+  const busy = draw(
+    comparison({
+      changes: [...leaves, ...spokes].map(({id}) => ({id, before: [], after: [id], status: 'added'})),
+      relationships: {before: [], after: spokes},
+      entities: {before: [entity('hub')], after: [entity('hub'), ...leaves]},
+    }),
+  )
+  assert.ok(performance.now() - start < 5000)
+  assert.match(busy, /more\["9976 more changed"\]:::folded/u)
 })
 
 test('refuses a document that isn’t a comparison', () => {

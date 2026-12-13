@@ -402,16 +402,19 @@ async fn the_viewer_proves_it_holds_its_token_without_giving_it() {
     let url = fixture.viewer.url().to_owned();
     let token = url.trim_end_matches('/').rsplit('/').next().unwrap().to_owned();
     // A reconnecting page asks without the token, and checks the answer with the token it has.
-    let nonce = "0123456789abcdef0123456789abcdef";
-    let answer = raw_answer(&url, &format!("/proof?nonce={nonce}"), None).await;
+    let challenge = projections_cli::view::address::new_challenge();
+    let answer = raw_answer(&url, &format!("/proof?challenge={challenge}"), None).await;
     let body = answer.rsplit("\r\n\r\n").next().unwrap().trim();
     assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
-    assert_eq!(Some(body), projections_cli::view::address::proof(&token, nonce).as_deref());
+    assert_eq!(Some(body), projections_cli::view::address::proof(&token, &challenge).as_deref());
     assert!(!answer.contains(&token), "the proof never gives the token");
-    // A nonce it won't sign, and another host, get nothing.
-    assert_eq!(raw(&url, "/proof?nonce=abc", None).await, 400);
+    // A challenge it won't sign, and another host, get nothing.
+    assert_eq!(raw(&url, "/proof?challenge=abc", None).await, 400);
     assert_eq!(raw(&url, "/proof", None).await, 400);
-    assert_eq!(raw(&url, &format!("/proof?nonce={nonce}"), Some("attacker.example")).await, 403);
+    assert_eq!(
+        raw(&url, &format!("/proof?challenge={challenge}"), Some("attacker.example")).await,
+        403
+    );
     fixture.close().await;
 }
 

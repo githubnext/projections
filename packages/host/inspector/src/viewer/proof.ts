@@ -1,21 +1,20 @@
-// A viewer page that lost its server checks that the server now at its URL holds its token before it sends the token
-// there: another process may have taken the port after the viewer stopped. The server proves it with HMAC-SHA256 of a
-// fresh nonce keyed by the token (`projections view`'s `GET /proof`), which the page checks with the token it has.
+// A viewer page sends its token only to a server that proves it holds it: another process may have taken the port
+// since the page last heard from the viewer (it stopped, or the page was suspended). The server proves it with
+// HMAC-SHA256 of a fresh challenge keyed by the token (`projections view`'s `GET /proof`), which the page checks with
+// the token it has, before every request that carries the token.
+import {hmacSha256} from './sha256.js'
+import {challengeBytes, hexRadix} from './constants/proof.js'
 
-/** What the proof signs before the nonce, as the viewer signs it, so a proof is good for nothing else. */
+/** What the proof signs before the challenge, as the viewer signs it, so a proof is good for nothing else. */
 export const proofContext = 'projections-viewer-proof\n'
 
-/** How many random bytes a nonce has: 128 bits, so a proof can't be fetched ahead for it. */
-export const proofNonceBytes = 16
-
 /** Bytes as lowercase hex. */
-const hex = (bytes: Uint8Array) => [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('')
+const hex = (bytes: Uint8Array) => [...bytes].map(byte => byte.toString(hexRadix).padStart(2, '0')).join('')
 
-/** The proof a server holding `token` gives for `nonce`: HMAC-SHA256 keyed by the token over the context and the nonce. */
-export async function proofOf(token: string, nonce: string): Promise<string> {
+/** The proof a server holding `token` gives for `challenge`: HMAC-SHA256 keyed by the token over the context and it. */
+export function proofOf(token: string, challenge: string): string {
   const encoder = new TextEncoder()
-  const key = await crypto.subtle.importKey('raw', encoder.encode(token), {name: 'HMAC', hash: 'SHA-256'}, false, ['sign'])
-  return hex(new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(`${proofContext}${nonce}`))))
+  return hex(hmacSha256(encoder.encode(token), encoder.encode(`${proofContext}${challenge}`)))
 }
 
 /**
@@ -25,16 +24,16 @@ export async function proofOf(token: string, nonce: string): Promise<string> {
 export async function serverProves(base: URL, signal?: AbortSignal, request: typeof fetch = fetch): Promise<boolean> {
   const token = base.pathname.split('/').find(part => part !== '')
   if (token === undefined) return false
-  const nonce = hex(crypto.getRandomValues(new Uint8Array(proofNonceBytes)))
+  const challenge = hex(crypto.getRandomValues(new Uint8Array(challengeBytes)))
   try {
-    const response = await request(new URL(`/proof?nonce=${nonce}`, base.origin), {
+    const response = await request(new URL(`/proof?challenge=${challenge}`, base.origin), {
       ...(signal ? {signal} : {}),
       cache: 'no-store',
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
     })
     if (!response.ok) return false
-    return (await response.text()).trim() === (await proofOf(token, nonce))
+    return (await response.text()).trim() === proofOf(token, challenge)
   } catch {
     return false
   }

@@ -1,13 +1,15 @@
 // A reconnecting viewer page's proof check (`viewer/proof.ts`): it sends its token only to a server that proves, with
-// the token's HMAC of a fresh nonce, that it holds it.
+// the token's HMAC of a fresh challenge, that it holds it.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {createHash, createHmac, randomBytes} from 'node:crypto'
 import {proofOf, serverProves} from '../dist/ui/viewer/proof.js'
+import {hmacSha256, sha256} from '../dist/ui/viewer/sha256.js'
 
 const base = new URL('http://127.0.0.1:4100/ab12/')
 
-test("a proof is the token's HMAC of the nonce, as the viewer makes it", async () => {
-  // The same token and nonce as the CLI's `a_proof_is_the_tokens_hmac_of_the_nonce`.
+test("a proof is the token's HMAC of the challenge, as the viewer makes it", async () => {
+  // The same token and challenge as the CLI's `a_proof_is_the_tokens_hmac_of_the_challenge`.
   assert.equal(
     await proofOf('ab12', '0123456789abcdef0123456789abcdef'),
     'cd93c26d7535683215295eaeb9b2b69fed1e4244412cc11b8b4ddc94c4dc7b10',
@@ -18,18 +20,18 @@ test('only a server that proves it holds the token passes, and the token is neve
   const asked = []
   const server = answer => async (url, init) => {
     asked.push({url: String(url), init})
-    const nonce = new URL(url).searchParams.get('nonce')
-    return new Response(await answer(nonce), {status: 200})
+    const challenge = new URL(url).searchParams.get('challenge')
+    return new Response(await answer(challenge), {status: 200})
   }
   assert.equal(
     await serverProves(
       base,
       undefined,
-      server(nonce => proofOf('ab12', nonce)),
+      server(challenge => proofOf('ab12', challenge)),
     ),
     true,
   )
-  // Another process at the port: no proof, a proof for another token, or one replayed for another nonce.
+  // Another process at the port: no proof, a proof for another token, or one replayed for another challenge.
   assert.equal(
     await serverProves(
       base,
@@ -42,7 +44,7 @@ test('only a server that proves it holds the token passes, and the token is neve
     await serverProves(
       base,
       undefined,
-      server(nonce => proofOf('ab13', nonce)),
+      server(challenge => proofOf('ab13', challenge)),
     ),
     false,
   )
@@ -66,6 +68,20 @@ test('only a server that proves it holds the token passes, and the token is neve
     assert.equal(new URL(url).pathname, '/proof')
     assert.equal(init.referrerPolicy, 'no-referrer')
   }
-  // Each ask has its own nonce.
-  assert.equal(new Set(asked.map(({url}) => new URL(url).searchParams.get('nonce'))).size, asked.length)
+  // Each ask has its own challenge.
+  assert.equal(new Set(asked.map(({url}) => new URL(url).searchParams.get('challenge'))).size, asked.length)
+})
+
+test('the page hashes as SHA-256 and HMAC-SHA256 do, without WebCrypto, which plain-http frames lack', () => {
+  for (const length of [0, 1, 55, 56, 63, 64, 65, 200]) {
+    const message = randomBytes(length)
+    assert.equal(Buffer.from(sha256(message)).toString('hex'), createHash('sha256').update(message).digest('hex'), `${length} bytes`)
+    for (const key of [randomBytes(4), randomBytes(64), randomBytes(131)]) {
+      assert.equal(
+        Buffer.from(hmacSha256(key, message)).toString('hex'),
+        createHmac('sha256', key).update(message).digest('hex'),
+        `${length} bytes, a ${key.length}-byte key`,
+      )
+    }
+  }
 })

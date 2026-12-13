@@ -143,8 +143,16 @@ pub async fn live(root: &Path, limit: Duration) -> Option<Record> {
     None
 }
 
-/// Whether the viewer answers at its URL, as the process its record names (`names_process`).
+/// Whether the viewer answers at its URL, as the process its record names (`names_process`). The server there first
+/// proves it holds the record's token (`client::proves`), so neither the token nor the control key goes to a process
+/// that took the port, whatever pid it claims.
 async fn answers(record: &Record, limit: Duration) -> bool {
+    let Some((_, token)) = record.address() else {
+        return false;
+    };
+    if !super::client::proves(&record.url, &token, limit).await {
+        return false;
+    }
     match super::client::request(record.endpoint(), "GET", "control/state", None, limit).await {
         Ok(response) if response.status == 200 => response.json().is_ok_and(|state| names_process(&state, record.pid)),
         _ => false,

@@ -1,4 +1,4 @@
-//! What the viewer answers a request without its token: its proof that it holds the token (`GET /proof?nonce=N`,
+//! What the viewer answers a request without its token: its proof that it holds the token (`GET /proof?challenge=C`,
 //! [`super::address::proof`]), for a page that lost its server and checks the one now at its URL before sending the
 //! token there; and otherwise a page saying how to get the link, never the link itself.
 
@@ -22,18 +22,18 @@ const NEEDS_LINK: &str = include_str!("needs-link.html");
 /// The policy of the page above: no script, no requests.
 const NEEDS_LINK_CSP: &str = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
 
-/// The answer to a request for the proof, for the viewer holding `token`: the proof for its nonce, or 400 for a nonce
+/// The answer to a request for the proof, for the viewer holding `token`: the proof for its challenge, or 400 for one
 /// it won't sign. `None` for any other request.
 pub(super) fn answer(token: &str, request: &Request) -> Option<Response> {
     if request.uri().path() != PROOF_PATH || request.method() != Method::GET {
         return None;
     }
-    let nonce = super::pages::query_map(request.uri().query().unwrap_or_default())
-        .remove("nonce")
+    let challenge = super::pages::query_map(request.uri().query().unwrap_or_default())
+        .remove("challenge")
         .unwrap_or_default();
-    Some(match super::address::proof(token, &nonce) {
+    Some(match super::address::proof(token, &challenge) {
         Some(signed) => text(StatusCode::OK, &signed),
-        None => text(StatusCode::BAD_REQUEST, "A proof needs a nonce of 32 to 128 hex digits"),
+        None => text(StatusCode::BAD_REQUEST, "A proof needs a challenge of 32 to 128 hex digits"),
     })
 }
 

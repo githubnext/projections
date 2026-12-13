@@ -13,6 +13,7 @@ import type {InspectorHandle} from '../control.js'
 import {mountInspector, type MountedInspector} from '../mount.js'
 import type {InspectorHost} from '../host.js'
 import {serverProves} from './proof.js'
+import {notProven} from './constants/proof.js'
 import {InspectorRequestError, requestErrorMessage, type InspectorTransport} from '../transport.js'
 import {apply} from './apply.js'
 import {viewerConnection, type Answer} from './lifecycle.js'
@@ -39,11 +40,18 @@ const sleep = (ms: number, signal: AbortSignal) =>
     )
   })
 
-/** The transport to the viewer's server: plain `fetch` under its base. */
+/**
+ * The transport to the viewer's server: plain `fetch` under its base, each request sent only once the server at the
+ * base's origin proves it holds the token the base carries (`serverProves`), since another process may have taken
+ * the port since the page last heard from the viewer. A host relaying the page's requests (`transport`) knows its server.
+ */
 function fetchTransport(base: URL, at: (path: string) => URL): InspectorTransport {
   return {
     origin: base.origin,
     async request({method, path, body, signal, responseType}) {
+      if (!(await serverProves(base, signal))) {
+        throw new InspectorRequestError("The server at the viewer's address doesn't prove it is the viewer", notProven)
+      }
       const response = await fetch(at(path), {
         method,
         cache: 'no-store',
@@ -85,6 +93,7 @@ function reportBody(
 
 /** Mounts the viewer into `element`, served by `projections view` (or relayed to it by the host's `transport`). */
 export function mountViewer(element: HTMLElement, options: MountViewerOptions = {}): MountedViewer {
+  const launch = new URLSearchParams(location.search).get('launch')
   const base = new URL(options.base ?? new URL('./', document.baseURI))
   const at = (path: string) => new URL(path.replace(/^\//u, ''), base)
   const transport = options.transport ?? fetchTransport(base, at)
@@ -160,18 +169,14 @@ export function mountViewer(element: HTMLElement, options: MountViewerOptions = 
           .catch(noop)
           .finally(() => send({type: 'posted'})),
       // One long poll per page: the state, and the build phase with it (browsers allow few connections per host).
-      poll: async ({since, build, delayMs, verify}, {send, signal}) => {
+      poll: async ({since, build, delayMs}, {send, signal}) => {
         if (delayMs) await sleep(delayMs, signal)
         if (signal.aborted) return
-        // Reconnecting over its own fetches, the page sends its token only to a server that proves it holds it; a host
-        // relaying its requests (`transport`) knows its server.
-        if (verify && !options.transport && !(await serverProves(base, signal))) {
-          if (!signal.aborted) send({type: 'failed'})
-          return
-        }
         const query = new URLSearchParams({
           ...(capture ? {} : {page}),
           ...named,
+          // The launch page that opened this page, which the viewer removes once the page arrives (it holds the token).
+          ...(launch ? {launch} : {}),
           ...(since === undefined ? {} : {since: String(since)}),
           ...(build === undefined ? {} : {build: String(build)}),
         })

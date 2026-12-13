@@ -40,9 +40,9 @@ pub(super) async fn page_state(shared: &Arc<Shared>, view: &NamedView, query: &H
                 }
             }
         }
-        // A new page reached the viewer: the launch page that may have sent it has done its job, and holds the token.
-        if arrived {
-            super::launch::forget_cached(&shared.token);
+        // A new page reached the viewer: the launch page that sent it, if one did, has done its job and holds the token.
+        if arrived && let Some(launch) = query.get(super::launch::LAUNCH_PARAMETER) {
+            super::launch::acknowledge_cached(launch, &shared.token);
         }
         shared.touch();
     };

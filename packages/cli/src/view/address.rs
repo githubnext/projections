@@ -75,18 +75,23 @@ pub fn token_for(kept: Option<&Address>, replacing: Option<(u16, &str)>, port: u
     }
 }
 
-/// What a viewer's proof (`GET /proof?nonce=…`) signs before the nonce, so the proof is good for nothing else.
+/// What a viewer's proof (`GET /proof?challenge=…`) signs before the challenge, so the proof is good for nothing else.
 pub const PROOF_CONTEXT: &str = "projections-viewer-proof\n";
-/// The shortest and longest nonce a proof is made for, in hex digits: at least 128 bits, so one isn't guessed ahead.
-pub const PROOF_NONCE_DIGITS: std::ops::RangeInclusive<usize> = 32..=128;
+/// The shortest and longest challenge a proof is made for, in hex digits: at least 128 bits, so one isn't guessed ahead.
+pub const PROOF_CHALLENGE_DIGITS: std::ops::RangeInclusive<usize> = 32..=128;
 
-/// The viewer's proof that it holds `token`, for a page reconnecting to its URL (`GET /proof?nonce=N`, which needs no
-/// token): HMAC-SHA256 keyed by the token over [`PROOF_CONTEXT`] and the page's nonce, in hex. A page sends its token
-/// only to a server whose proof matches, so a process that took the port after the viewer stopped never gets it. `None`
-/// for a nonce that isn't [`PROOF_NONCE_DIGITS`] hex digits.
-pub fn proof(token: &str, nonce: &str) -> Option<String> {
-    let hex = PROOF_NONCE_DIGITS.contains(&nonce.len()) && nonce.bytes().all(|byte| byte.is_ascii_hexdigit());
-    hex.then(|| hex_bytes(&hmac_sha256(token.as_bytes(), format!("{PROOF_CONTEXT}{nonce}").as_bytes())))
+/// The viewer's proof that it holds `token`, for a page or CLI about to send it the token (`GET /proof?challenge=C`,
+/// which needs no token): HMAC-SHA256 keyed by the token over [`PROOF_CONTEXT`] and the asker's challenge, in hex. The
+/// token goes only to a server whose proof matches, so a process that took the port after the viewer stopped never
+/// gets it. `None` for a challenge that isn't [`PROOF_CHALLENGE_DIGITS`] hex digits.
+pub fn proof(token: &str, challenge: &str) -> Option<String> {
+    let hex = PROOF_CHALLENGE_DIGITS.contains(&challenge.len()) && challenge.bytes().all(|byte| byte.is_ascii_hexdigit());
+    hex.then(|| hex_bytes(&hmac_sha256(token.as_bytes(), format!("{PROOF_CONTEXT}{challenge}").as_bytes())))
+}
+
+/// A fresh challenge for [`proof`]: random, the fewest digits it takes.
+pub fn new_challenge() -> String {
+    new_token()[..*PROOF_CHALLENGE_DIGITS.start()].to_owned()
 }
 
 /// HMAC-SHA256 (RFC 2104) of `message` keyed by `key`.
@@ -181,7 +186,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_proof_is_the_tokens_hmac_of_the_nonce() {
+    fn a_proof_is_the_tokens_hmac_of_the_challenge() {
         // RFC 4231, test case 2.
         assert_eq!(
             hex_bytes(&hmac_sha256(b"Jefe", b"what do ya want for nothing?")),
@@ -195,16 +200,28 @@ mod tests {
             )),
             "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54"
         );
-        // The page's check (`host/inspector`'s viewer proof test) expects this value for the same token and nonce.
-        let nonce = "0123456789abcdef0123456789abcdef";
+        // The page's check (`host/inspector`'s viewer proof test) expects this value for the same token and challenge.
+        let fixed = "0123456789abcdef0123456789abcdef";
         assert_eq!(
-            proof("ab12", nonce).as_deref(),
-            Some("cd93c26d7535683215295eaeb9b2b69fed1e4244412cc11b8b4ddc94c4dc7b10")
+            hex_bytes(&hmac_sha256(b"ab12", format!("{PROOF_CONTEXT}{fixed}").as_bytes())),
+            "cd93c26d7535683215295eaeb9b2b69fed1e4244412cc11b8b4ddc94c4dc7b10"
         );
-        assert_ne!(proof("ab12", nonce), proof("ab13", nonce));
-        for nonce in ["", "abc", &"g".repeat(32), &"a".repeat(129)] {
-            assert_eq!(proof("ab12", nonce), None, "{nonce}");
+        let challenge = new_challenge();
+        assert_eq!(
+            proof("ab12", &challenge),
+            Some(hex_bytes(&hmac_sha256(b"ab12", format!("{PROOF_CONTEXT}{challenge}").as_bytes())))
+        );
+        assert_ne!(proof("ab12", &challenge), proof("ab13", &challenge));
+        assert_ne!(
+            proof("ab12", &challenge),
+            proof("ab12", &new_challenge()),
+            "each challenge has its own proof"
+        );
+        // Too short, too long or not hex: no proof.
+        for length in [0, 3, 129] {
+            assert_eq!(proof("ab12", &challenge.repeat(5)[..length]), None, "{length}");
         }
+        assert_eq!(proof("ab12", &challenge.replace(|_: char| true, "g")), None);
     }
 
     #[test]

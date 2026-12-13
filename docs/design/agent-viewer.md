@@ -250,13 +250,14 @@ the canvas adapter; both host core's `parseThemeSeed` (accepting only colors
 lives purely in the URL — never in server state or on disk — so another window
 on the same viewer keeps its own theme. Per page, a seed overrides the app
 theme, which overrides the default, and any omitted mode falls back to the
-page's own. Two presets ship built in: `--theme chatgpt` (ChatGPT and Codex
-desktop apps) and `--theme claude` (Claude Code's Preview pane), tuned in both
+page's own. Three presets ship built in: `--theme chatgpt` (ChatGPT and Codex
+desktop apps), `--theme claude` (Claude Code's Preview pane), tuned in both
 light and dark modes to match neighboring panes (Files, Terminal) in surface,
 rules, text, and link blue (with the 6 px pane backdrop belonging to the app's
-chrome). Like the Copilot canvas, seeds apply their `border` verbatim on rules
-and card edges even below 3:1, while semantic connectors hold 3:1 via
-`color-connector`. See
+chrome), and `--theme t3code` (T3 Code's in-app browser), sampled from T3 Code's
+default theme in both modes. Like the Copilot canvas, seeds apply their `border`
+verbatim on rules and card edges even below 3:1, while semantic connectors hold
+3:1 via `color-connector`. See
 [the agent tools docs](../runner/agent-tools.md#a-theme-seed-for-another-apps-browser-pane)
 for the seed format and how agents discover their host app's colors.
 

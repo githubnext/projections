@@ -144,6 +144,11 @@ separate inspector to start.
   link. The link stays the same when the viewer restarts. Whether
   `.claude/launch.json` is committed or ignored is the repository's choice; ask
   before committing it.
+- **In T3 Code's in-app browser**, open the page with
+  `projections view show --theme t3code` (over MCP, add the `?theme=` that
+  command prints to the URL) and navigate the browser to the full link it
+  prints. It follows T3 Code's light or dark appearance by itself; don't ask
+  the person which T3 Code theme they use.
 - **In your own app's browser pane** (a custom harness showing the page beside
   you), when the page's default whites and greys don't match the app around it,
   give it the app's colors: `projections view show --theme SEED` (inline JSON

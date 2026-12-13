@@ -14,6 +14,8 @@ import {harnessInspector} from '@githubnext/projections-renderer-harness/playwri
 declare global {
   /** Drives the renderer frame's animation frames by hand (see `controlFrames`). */
   var frameClock: {manual: (on: boolean) => void; step: (ms: number) => void} | undefined
+  /** What the drawing committed while a scope was laid out (the busy-scope test). */
+  var scopeStates: {scope: string | null; busy: boolean; viewBox: string | null}[] | undefined
 }
 
 /** One animation frame, ms. */
@@ -118,6 +120,18 @@ async function settle(frame: Frame): Promise<void> {
 const viewBox = (frame: Frame) => frame.locator('svg.graph').getAttribute('viewBox')
 
 /**
+ * Resolves once the renderer draws `payload`'s scope laid out. The host's filter isn't awaited by anything (and in diff
+ * mode a seek waits only for the host's next frames), while a new scope's layout arrives from the background: until it
+ * does, the graph draws the old layout and is busy. Reading the view before then reads the old scope as the one at rest.
+ */
+async function scopeDrawn(frame: Frame, payload: FilterPayload): Promise<void> {
+  const shell = frame.locator('.pk')
+  if (payload.changesOnly) await expect(shell, 'the Changes scope is drawn').toHaveAttribute('data-scope', 'changes')
+  else await expect(shell, 'the All scope is drawn').not.toHaveAttribute('data-scope', 'changes')
+  await expect(frame.locator('.graph-scroll'), 'the scope is laid out').not.toHaveAttribute('aria-busy', 'true')
+}
+
+/**
  * The frames of one scope switch, starting with the one before it, the clock stepped by hand: once the view rests, or
  * at once (`rested` false), as a person who scrolls and picks a scope straight away.
  */
@@ -210,6 +224,7 @@ for (const scenario of [
     await stage.seek(1)
     const frame = await (await page.locator('#stage-frame iframe').elementHandle()).contentFrame()
     if (!frame) throw new Error('no renderer frame')
+    await scopeDrawn(frame, changes)
     for (const [name, payload] of [
       ['Changes to All', all],
       ['All to Changes', changes],
@@ -238,6 +253,7 @@ test('with reduced motion, switching between Changes and All lands at once, keep
   await stage.seek(1)
   const frame = await (await page.locator('#stage-frame iframe').elementHandle()).contentFrame()
   if (!frame) throw new Error('no renderer frame')
+  await scopeDrawn(frame, changes)
   for (const [name, payload] of [
     ['Changes to All', all],
     ['All to Changes', changes],
@@ -265,10 +281,11 @@ test('from All fitted to the view, switching to Changes keeps the card in view i
   })
   await stage.filter(all)
   await stage.seek(1)
-  // Fitted, All draws its cards smaller than the Changes scope's fit would.
-  await stage.action('zoom-fit')
   const frame = await (await page.locator('#stage-frame iframe').elementHandle()).contentFrame()
   if (!frame) throw new Error('no renderer frame')
+  await scopeDrawn(frame, all)
+  // Fitted, All draws its cards smaller than the Changes scope's fit would.
+  await stage.action('zoom-fit')
   const frames = await switchScope(page, frame, changes)
   const {jumps, still} = problems(frames)
   expect(jumps, 'elements in view that jump').toEqual([])
@@ -298,6 +315,7 @@ test('a scope picked straight after scrolling keeps the card scrolled to, not on
   await stage.seek(1)
   const frame = await (await page.locator('#stage-frame iframe').elementHandle()).contentFrame()
   if (!frame) throw new Error('no renderer frame')
+  await scopeDrawn(frame, changes)
   await switchScope(page, frame, all)
   await settle(frame)
   // A changed card out of view, scrolled to the view's centre, and the Changes scope asked for at once.
@@ -317,4 +335,45 @@ test('a scope picked straight after scrolling keeps the card scrolled to, not on
   expect(scrolledTo, 'a changed card out of view to scroll to').not.toBeNull()
   const {still} = problems(await switchScope(page, frame, changes, false))
   expect(still, 'the card scrolled to stays put').toContain(`card ${scrolledTo}`)
+})
+
+test('until a new scope is laid out, the graph drawing the old layout is busy, and the new layout arrives not busy', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'chromium-desktop', 'Reads the drawing at every change: one engine and size is enough.')
+  const size = page.viewportSize()
+  const stage = await openStage(page, harnessInspector(), {
+    scenario: 'graph/service-platform',
+    comparisonMode: 'diff',
+    ...(size ? {width: size.width, height: size.height} : {}),
+  })
+  const frame = await (await page.locator('#stage-frame iframe').elementHandle()).contentFrame()
+  if (!frame) throw new Error('no renderer frame')
+  await scopeDrawn(frame, all)
+  // Every state the drawing commits while the Changes scope is sent and laid out: its scope, whether it is busy, its layout.
+  await frame.evaluate(() => {
+    const state = () => ({
+      scope: document.querySelector('.pk')?.getAttribute('data-scope') ?? null,
+      busy: document.querySelector('.graph-scroll')?.getAttribute('aria-busy') === 'true',
+      viewBox: document.querySelector('svg.graph')?.getAttribute('viewBox') ?? null,
+    })
+    const states = [state()]
+    globalThis.scopeStates = states
+    new MutationObserver(() => {
+      states.push(state())
+    }).observe(document.body, {subtree: true, attributes: true, childList: true})
+  })
+  await stage.filter(changes)
+  await scopeDrawn(frame, changes)
+  const states = await frame.evaluate(() => globalThis.scopeStates ?? [])
+  const [opening] = states
+  const old = states.filter(state => state.scope === 'changes' && state.viewBox === opening?.viewBox)
+  expect(old.length, 'the old layout is drawn while the Changes scope is laid out').toBeGreaterThan(0)
+  expect(
+    old.every(state => state.busy),
+    'the old layout is drawn busy',
+  ).toBe(true)
+  const laid = states.find(state => state.viewBox !== opening?.viewBox)
+  expect(laid?.scope, 'the new layout is the Changes scope').toBe('changes')
+  expect(laid?.busy, 'the new layout is not busy').toBe(false)
 })

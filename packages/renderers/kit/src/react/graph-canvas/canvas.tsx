@@ -313,6 +313,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
       badgeGrowth={shown.badgeGrowth}
       subtitleGrowth={shown.subtitleGrowth}
       stale={shown.stale}
+      busy={!ready}
     />
   ) : (
     <div className="graph-container">

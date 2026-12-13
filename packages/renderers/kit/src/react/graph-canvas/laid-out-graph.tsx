@@ -145,6 +145,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
           {...(request?.id === undefined ? {} : {[opensFocusAttribute]: ''})}
           role="region"
           aria-label="Scrollable graph"
+          aria-busy={props.busy ? 'true' : undefined}
           tabIndex={0}
           ref={scroller}
           data-zoom={zoom}

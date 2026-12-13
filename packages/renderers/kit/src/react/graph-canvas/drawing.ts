@@ -28,6 +28,11 @@ export type LaidOutGraphProps = GraphCanvasProps & {
    * whose items the layout may not place yet. The view keeps the focus it opened on until its own layout arrives.
    */
   stale?: boolean
+  /**
+   * Whether the canvas is laying out props newer than the drawing's (a new scope, say): the graph is marked busy
+   * (`aria-busy`) until their layout is drawn.
+   */
+  busy?: boolean
 }
 
 export interface Drawing {

@@ -187,7 +187,10 @@ pub(super) fn default_document(input: &mut Value, view: &super::ViewDefaults, el
         input["savedDocument"] = json!(document);
         input["savedBundle"] = json!(view.document_bundle);
         notes.retain(|note| !note.starts_with("Revision"));
-        notes.push("Document: the saved document the viewer shows; nothing is extracted.".to_owned());
+        notes.push(format!(
+            "Document: the saved document {} shows; nothing is extracted.",
+            view.named()
+        ));
     }
 }
 
@@ -197,11 +200,11 @@ pub(super) fn default_scenario(input: &mut Value, same: Option<&super::ViewDefau
     if input["scenario"].is_string() {
         return true;
     }
-    let shown = same.and_then(|view| view.scenario.as_deref());
+    let shown = same.and_then(|view| Some((view.scenario.as_deref()?, view.named())));
     match shown {
-        Some(scenario) if !input["before"].is_string() && !input["after"].is_string() => {
+        Some((scenario, named)) if !input["before"].is_string() && !input["after"].is_string() => {
             input["scenario"] = json!(scenario);
-            notes.push(format!("Scenario: {scenario}, the one the viewer shows."));
+            notes.push(format!("Scenario: {scenario}, the one {named} shows."));
             true
         }
         _ => false,

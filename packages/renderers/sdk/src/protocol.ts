@@ -12,17 +12,25 @@ export {
 export {
   badgeDiscValue,
   badgeIconNames,
+  defaultIconVariant,
+  iconGlyphScale,
   iconMaskStyle,
   iconNames,
+  iconRingValue,
   iconToken,
   iconTokenLength,
+  iconVariants,
+  iconVariantsOf,
   isIconName,
   isIconValue,
   isSubjectIconName,
+  isVariantIconName,
+  resolveIconVariant,
   subjectIconNames,
   svgIconValue,
+  variantIconNames,
 } from './icons.js'
-export type {IconName, IconTokenName, SubjectIconName} from './icons.js'
+export type {IconName, IconTokenName, IconVariant, SubjectIconName} from './icons.js'
 export type {ColorTokenName, FontSizeStep, FontWeightStep, RadiusStep, SpaceStep, ThemeTokenName} from './tokens.js'
 export {
   rendererProtocolVersion,

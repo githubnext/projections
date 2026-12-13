@@ -4,11 +4,18 @@ import {readFileSync} from 'node:fs'
 import {
   badgeDiscValue,
   badgeIconNames,
+  defaultIconVariant,
   defaultThemeTokens,
+  iconGlyphScale,
   iconMaskStyle,
   iconNames,
+  iconRingValue,
   iconToken,
+  iconVariants,
+  iconVariantsOf,
   isIconValue,
+  resolveIconVariant,
+  variantIconNames,
   parseHostMessage,
   resolveThemeTokens,
   svgIconValue,
@@ -110,6 +117,86 @@ test('outside a frame, an icon masks as icons.css draws it: a badge is its disc 
     Object.keys(iconMaskStyle('breaking')).filter(key => key.startsWith('mask')),
     ['maskImage', 'maskSize', 'maskRepeat', 'maskPosition', 'maskComposite'],
   )
+})
+
+test('every drawn icon has all three variants, filled by default, and every other icon only its glyph', () => {
+  assert.deepEqual([...iconVariants], ['filled', 'outline', 'bare'])
+  assert.deepEqual([...badgeIconNames], [...variantIconNames])
+  const tokens = defaultThemeTokens('light')
+  for (const name of iconNames) {
+    if (variantIconNames.includes(name)) {
+      assert.deepEqual([...iconVariantsOf(name)], [...iconVariants], name)
+      assert.equal(defaultIconVariant(name), 'filled', name)
+      // Each variant is drawn from the one glyph, the icon's own token, drawn for its disc at the badge's stroke.
+      assert.match(svgOf(tokens[iconToken(name)]), /stroke-width="2\.75"/u, name)
+      for (const variant of iconVariants) assert.equal(resolveIconVariant(name, variant), variant, `${name} ${variant}`)
+    } else {
+      assert.deepEqual([...iconVariantsOf(name)], ['bare'], name)
+      for (const variant of [undefined, ...iconVariants]) {
+        assert.equal(resolveIconVariant(name, variant), 'bare', `${name} ${variant}`)
+        assert.equal(iconGlyphScale(name, variant), 1, `${name} ${variant}`)
+      }
+    }
+  }
+})
+
+test("an outline ring is drawn at the outline icons' stroke, its outer edge on the disc's, and scales the glyph to that stroke", () => {
+  const ring = svgOf(iconRingValue)
+  const stroke = Number(/stroke-width="([\d.]+)"/u.exec(ring)?.[1])
+  const radius = Number(/<circle cx="12" cy="12" r="([\d.]+)"\/>/u.exec(ring)?.[1])
+  const disc = Number(/r="([\d.]+)"/u.exec(svgOf(badgeDiscValue))?.[1])
+  // The outline icons' stroke, as every Lucide icon is drawn.
+  assert.match(svgOf(defaultThemeTokens('light')[iconToken('info')]), new RegExp(`stroke-width="${stroke}"`, 'u'))
+  assert.equal(radius + stroke / 2, disc)
+  assert.equal(iconGlyphScale('added', 'outline'), stroke / 2.75)
+  assert.equal(iconGlyphScale('added', 'filled'), 1)
+  assert.equal(iconGlyphScale('added'), 1)
+  assert.ok(isIconValue(iconRingValue))
+})
+
+test('outside a frame, each variant of a drawn icon masks as icons.css draws it', () => {
+  const empty = 'linear-gradient(transparent, transparent)'
+  const ruleOf = selector => {
+    const start = css.indexOf(`${selector} {`)
+    assert.notEqual(start, -1, selector)
+    return css.slice(start, css.indexOf('}', start))
+  }
+  const variable = (rule, name) => new RegExp(`--projections-icon-variant-${name}: ([^;]+);`, 'u').exec(rule)?.[1]
+  const defaults = /:is\([^)]*\)\s*\{[^}]*\}/u.exec(css)?.[0] ?? ''
+  const rules = {filled: defaults, outline: ruleOf("[data-icon-variant='outline']"), bare: ruleOf("[data-icon-variant='bare']")}
+  // The ring icons.css defaults to is the SDK's.
+  assert.equal(`url("${/--projections-icon-ring-default: url\('([^']*)'\)/u.exec(css)?.[1]}")`, iconRingValue)
+  const frames = {
+    filled: `var(--projections-icon-badge, ${badgeDiscValue})`,
+    outline: `var(--projections-icon-ring, ${iconRingValue})`,
+  }
+  for (const name of variantIconNames) {
+    for (const variant of iconVariants) {
+      const style = iconMaskStyle(name, variant)
+      const glyph = `var(--projections-icon-${name}, ${empty})`
+      const frame = frames[variant]
+      assert.equal(style.maskImage, frame ? `${glyph}, ${frame}` : glyph, `${name} ${variant}`)
+      assert.equal(style.WebkitMaskImage, style.maskImage, `${name} ${variant}`)
+      // The glyph layer's size, and the composition, are icons.css's for the variant.
+      const [glyphSize] = style.maskSize.split(', ')
+      assert.equal(glyphSize, variable(rules[variant], 'size'), `${name} ${variant}`)
+      assert.equal(style.WebkitMaskSize, style.maskSize, `${name} ${variant}`)
+      if (frame) {
+        assert.equal(style.maskComposite, variable(rules[variant], 'composite'), `${name} ${variant}`)
+        assert.equal(style.WebkitMaskComposite, variable(rules[variant], 'webkit-composite'), `${name} ${variant}`)
+      } else {
+        assert.equal(variable(rules[variant], 'frame'), empty)
+      }
+    }
+    // No variant is the default, filled; a variant the icon has is always that variant.
+    assert.deepEqual(iconMaskStyle(name), iconMaskStyle(name, 'filled'), name)
+  }
+  // The outline glyph's size is its scale (`iconGlyphScale`), as icons.css writes it.
+  assert.equal(variable(rules.outline, 'size'), `calc(100% * ${iconGlyphScale('added', 'outline') * 2.75} / 2.75)`)
+  // Every other icon is its glyph whatever variant is asked for.
+  for (const name of iconNames.filter(candidate => !variantIconNames.includes(candidate))) {
+    for (const variant of iconVariants) assert.deepEqual(iconMaskStyle(name, variant), iconMaskStyle(name), `${name} ${variant}`)
+  }
 })
 
 test('icon token values are percent-encoded SVG data URLs; anything else is rejected', () => {

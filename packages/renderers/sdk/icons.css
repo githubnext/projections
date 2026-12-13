@@ -4,7 +4,8 @@
  * SVG image) as a mask in `currentColor`, 1em square, so it takes the size and
  * color of the text beside it. Mark it `aria-hidden="true"` and always pair it
  * with the word it stands for. Override `--projections-icon-<name>` to change a
- * shape, or set `--projections-icon` on one element.
+ * shape, or set `--projections-icon` on one element. A drawn icon takes
+ * `data-icon-variant="filled|outline|bare"` (below).
  */
 [data-icon] {
   display: inline-block;
@@ -20,12 +21,19 @@
   mask: var(--projections-icon) center / contain no-repeat;
 }
 /*
- * The change kinds, the planned actions and `breaking` beside them (`badgeIconNames`) are badges: a solid disc with the
- * glyph cut out. Every other icon, a note after a change's status included, is an outline glyph. The glyph token is
- * one mask layer and the disc (`--projections-icon-badge`, a circle by default) another; excluding one from the other
- * keeps both vectors, so the badge is as crisp as any icon. The glyphs are the SDK's (`badgeIconNames` in icons.ts): one
- * stroke in the badge's 24-unit box, each glyph's ink box centred on the disc (`redeploy`'s ring concentric with it); a
- * host overriding these tokens keeps to that.
+ * The icons Projections draws (`variantIconNames`: the change kinds, the planned actions and `breaking` beside them)
+ * come in three variants (`iconVariants`), chosen with `data-icon-variant` beside `data-icon`:
+ *
+ * - filled, the default: a badge, a solid disc with the glyph cut out;
+ * - `outline`: the glyph inside a ring, both at the outline icons' stroke (the glyph scaled from 2.75 to 2.25);
+ * - `bare`: the glyph alone, at the bare stroke (`bareIconStrokeWidth`; scaled from 2.75 when it differs).
+ *
+ * Every other icon, a note after a change's status included, has one form, its glyph alone, whatever its variant. The
+ * glyph token is one mask layer and the variant's frame another: the disc (`--projections-icon-badge`, a circle by
+ * default) excluded, the ring (`--projections-icon-ring`) added, or nothing. Mask layers keep every variant a vector,
+ * as crisp as any icon. The glyphs are the SDK's (`variantIconNames` in icons.ts): one stroke in the badge's 24-unit
+ * box, each glyph's ink box centred on the disc (`redeploy`'s ring concentric with it); a host overriding these tokens
+ * keeps to that.
  */
 :is(
   [data-icon='added'],
@@ -44,14 +52,32 @@
   [data-icon='breaking']
 ) {
   --projections-icon-badge-default: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2211%22%2F%3E%3C%2Fsvg%3E');
+  --projections-icon-ring-default: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229.875%22%2F%3E%3C%2Fsvg%3E');
+  --projections-icon-variant-size: contain;
+  --projections-icon-variant-frame: var(--projections-icon-badge, var(--projections-icon-badge-default));
+  --projections-icon-variant-composite: exclude;
+  --projections-icon-variant-webkit-composite: xor;
   -webkit-mask:
-    var(--projections-icon) center / contain no-repeat,
-    var(--projections-icon-badge, var(--projections-icon-badge-default)) center / contain no-repeat;
-  -webkit-mask-composite: xor;
+    var(--projections-icon) center / var(--projections-icon-variant-size) no-repeat,
+    var(--projections-icon-variant-frame) center / contain no-repeat;
+  -webkit-mask-composite: var(--projections-icon-variant-webkit-composite);
   mask:
-    var(--projections-icon) center / contain no-repeat,
-    var(--projections-icon-badge, var(--projections-icon-badge-default)) center / contain no-repeat;
-  mask-composite: exclude;
+    var(--projections-icon) center / var(--projections-icon-variant-size) no-repeat,
+    var(--projections-icon-variant-frame) center / contain no-repeat;
+  mask-composite: var(--projections-icon-variant-composite);
+}
+/* After the default above, so a variant overrides it on the same element. */
+[data-icon-variant='outline'] {
+  --projections-icon-variant-size: calc(100% * 2.25 / 2.75);
+  --projections-icon-variant-frame: var(--projections-icon-ring, var(--projections-icon-ring-default));
+  --projections-icon-variant-composite: add;
+  --projections-icon-variant-webkit-composite: source-over;
+}
+[data-icon-variant='bare'] {
+  --projections-icon-variant-size: contain;
+  --projections-icon-variant-frame: linear-gradient(transparent, transparent);
+  --projections-icon-variant-composite: add;
+  --projections-icon-variant-webkit-composite: source-over;
 }
 [data-icon='added'] {
   --projections-icon: var(--projections-icon-added);

@@ -1,26 +1,32 @@
 import {useLayoutEffect, useState} from 'react'
-import type {IconName} from '@githubnext/projections-renderer-sdk/protocol'
+import {iconGlyphScale, resolveIconVariant, type IconName, type IconVariant} from '@githubnext/projections-renderer-sdk/protocol'
 
 /**
  * An icon from the host's icon vocabulary (the SDK's `iconNames`): a
  * `data-icon` element the SDK's `icons.css` draws as a mask of the theme token
- * `--projections-icon-<name>` in `currentColor`, 1em square. It is hidden from
- * assistive technology: always put the word it stands for beside it.
+ * `--projections-icon-<name>` in `currentColor`, 1em square. A drawn icon (the
+ * SDK's `variantIconNames`) is drawn in `variant` (`filled`, `outline` or
+ * `bare`; by default its own, `filled`); any other icon has one form. It is
+ * hidden from assistive technology: always put the word it stands for beside it.
  */
-export function Icon({name, className}: {name: IconName; className?: string}) {
-  return <span className={`pk-icon${className ? ` ${className}` : ''}`} data-icon={name} aria-hidden="true" />
+export function Icon({name, variant, className}: {name: IconName; variant?: IconVariant; className?: string}) {
+  return <span className={`pk-icon${className ? ` ${className}` : ''}`} data-icon={name} data-icon-variant={variant} aria-hidden="true" />
 }
 
-/** The image layers `icons.css` masks an icon with, resolved in the document: its glyph, then its badge disc if it is a badge. */
+/**
+ * The image layers `icons.css` masks an icon with, resolved in the document: its glyph, then its variant's frame if
+ * it has one (a filled icon's disc or an outline icon's ring).
+ */
 const resolvedLayers = new Map<string, string[]>()
-function iconLayers(name: IconName): string[] {
+function iconLayers(name: IconName, variant: IconVariant | undefined): string[] {
   if (typeof document === 'undefined' || !(document.body as HTMLElement | null)) return []
   // Tokens change only when the host's environment does, which rewrites the root's style.
-  const key = `${name}\n${document.documentElement.getAttribute('style') ?? ''}`
+  const key = `${name}\n${variant ?? ''}\n${document.documentElement.getAttribute('style') ?? ''}`
   const cached = resolvedLayers.get(key)
   if (cached) return cached
   const probe = document.createElement('span')
   probe.setAttribute('data-icon', name)
+  if (variant) probe.setAttribute('data-icon-variant', variant)
   probe.setAttribute('aria-hidden', 'true')
   probe.style.cssText = 'position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none'
   document.body.append(probe)
@@ -41,48 +47,72 @@ function iconLayers(name: IconName): string[] {
  * under an SVG mask of the icon's images, which the SDK's `icons.css`
  * resolves from the theme tokens), so it follows every transform the
  * drawing is under: CSS masks inside a `foreignObject` don't in WebKit. A
- * badge is its disc with the glyph cut out.
+ * drawn icon is drawn in `variant` as `Icon` draws it: filled, its disc with the
+ * glyph cut out; outline, the glyph in its ring; bare, the glyph alone.
  */
-export function SvgIcon({name, x, y, size, className}: {name: IconName; x: number; y: number; size: number; className?: string}) {
+export function SvgIcon({
+  name,
+  variant,
+  x,
+  y,
+  size,
+  className,
+}: {
+  name: IconName
+  variant?: IconVariant
+  x: number
+  y: number
+  size: number
+  className?: string
+}) {
   const [layers, setLayers] = useState<string[]>([])
   // The tokens change only with the host's environment, which rewrites the root's style.
   const environment = typeof document === 'undefined' ? '' : (document.documentElement.getAttribute('style') ?? '')
   useLayoutEffect(() => {
-    const resolved = iconLayers(name)
+    const resolved = iconLayers(name, variant)
     setLayers(current => (current.join('\n') === resolved.join('\n') ? current : resolved))
-  }, [name, environment])
-  const [glyph, disc] = layers
-  // Definitions in the icon's own box units, so every icon of a name shares one id and frames stay deterministic.
-  const id = `pk-icon-${name}`
-  const image = (href: string, white: boolean) => (
+  }, [name, variant, environment])
+  const [glyph, frame] = layers
+  const drawn = resolveIconVariant(name, variant)
+  // A variant at another stroke than the badge's draws its glyph scaled about the centre.
+  const scale = iconGlyphScale(name, variant)
+  const inset = (1 - scale) / 2
+  // Definitions in the icon's own box units, so every icon of a name and variant shares one id and frames stay deterministic.
+  const id = `pk-icon-${name}-${drawn}`
+  const image = (href: string, white: boolean, scaled = false) => (
     <image
       href={href}
-      x="0"
-      y="0"
-      width="1"
-      height="1"
+      x={scaled ? inset : 0}
+      y={scaled ? inset : 0}
+      width={scaled ? scale : 1}
+      height={scaled ? scale : 1}
       preserveAspectRatio="xMidYMid meet"
       {...(white ? {filter: 'url(#pk-icon-white)'} : {})}
     />
   )
   return (
-    <g className={`pk-svg-icon${className ? ` ${className}` : ''}`} data-icon={name} aria-hidden="true">
+    <g className={`pk-svg-icon${className ? ` ${className}` : ''}`} data-icon={name} data-icon-variant={variant} aria-hidden="true">
       {glyph && (
         <>
           <defs>
-            {/* Images are black shapes on transparent: white where the icon paints, black where a badge's glyph cuts out. */}
+            {/* Images are black shapes on transparent: white where the icon paints, black where a filled glyph cuts out. */}
             <filter id="pk-icon-white" x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
               <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0" />
             </filter>
             <mask id={id} maskUnits="objectBoundingBox" maskContentUnits="objectBoundingBox" x="0" y="0" width="1" height="1">
-              {disc ? (
+              {frame && drawn === 'filled' && (
                 <>
-                  {image(disc, true)}
+                  {image(frame, true)}
                   {image(glyph, false)}
                 </>
-              ) : (
-                image(glyph, true)
               )}
+              {frame && drawn === 'outline' && (
+                <>
+                  {image(frame, true)}
+                  {image(glyph, true, true)}
+                </>
+              )}
+              {!frame && image(glyph, true, true)}
             </mask>
           </defs>
           <rect x={x} y={y} width={size} height={size} fill="currentColor" stroke="none" mask={`url(#${id})`} />

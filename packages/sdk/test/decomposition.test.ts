@@ -82,6 +82,7 @@ test('conformance checks preservation, endpoints, structure and determinism', as
       ],
       relationships: [{id: 'uses:route:a->widget:b', kind: 'uses', from: 'route:a', to: 'widget:b'}],
     })
+
   const result = await compose({builtIn: base, extend})
   assert.deepEqual(result.added, ['uses:route:a->widget:b', 'widget:b'])
   assert.equal(result.extraction.entities.length, 2)
@@ -120,4 +121,33 @@ test('conformance checks preservation, endpoints, structure and determinism', as
     }),
     /changed built-in item/u,
   )
+})
+
+test('a library and an additive convention compose through the public primitives', async () => {
+  type Facts = {readonly widgets: readonly string[]}
+  const defaults = new Passes<Facts, string>([
+    {name: 'routes', run: flow => void flow.entry({id: 'route:home', kind: 'route', label: 'Home'}, [])},
+    {
+      name: 'reach',
+      run(flow) {
+        flow.sealEntries()
+        for (const entry of flow.entries()) {
+          if (entry.kind === 'widget') flow.graph.connect({kind: 'links', from: entry.id, to: 'route:home'})
+        }
+      },
+    },
+  ])
+  const widgets: Pass<Facts, string> = {
+    name: 'widgets',
+    run(flow) {
+      for (const name of flow.analysis.widgets) flow.addEntry('widget', name, name, {}, [name])
+    },
+  }
+  const run = async (passes: Passes<Facts, string>) => {
+    const flow = new Flow<Facts, string>({widgets: ['alpha']}, ['route'])
+    await passes.run(flow)
+    return extraction({entities: flow.graph.entities(), relationships: flow.graph.relationships(), metadata: flow.metadata})
+  }
+  const result = await compose({builtIn: () => run(defaults), extend: () => run(defaults.before('reach', widgets))})
+  assert.deepEqual(result.added, ['links:widget:alpha->route:home', 'widget:alpha'])
 })

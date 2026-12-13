@@ -15,6 +15,8 @@ export const rulesDeadlineMs = 10_000
 
 /** The sizes the icon gallery draws each icon at: the text sizes, then one large size. */
 export const iconSizes = [14, 16, 24, 64] as const
+/** The sizes the icon variants story draws each variant at, CSS px: text sizes, then one large size. */
+export const variantSizes = [12, 16, 32] as const
 /** An SVG card's status line in the gallery: room past the status's width, the line's height and its baseline. */
 export const cardStatusLine = {padding: 16, height: 20, baseline: 14} as const
 /**

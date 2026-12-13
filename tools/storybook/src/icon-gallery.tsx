@@ -9,10 +9,11 @@ import {
   type SummaryFigure,
 } from '@githubnext/projections-host'
 import {svgStatusWidth, type ChangeClassification, type StatusPart} from '@githubnext/projections-renderer-kit'
-import {Icon, SvgChangeStatus} from '@githubnext/projections-renderer-kit/react'
+import {Icon, SvgChangeStatus, SvgIcon} from '@githubnext/projections-renderer-kit/react'
+import {iconVariants, variantIconNames} from '@githubnext/projections-renderer-sdk/protocol'
 import type {IconEntry, IconGroup} from './icon-vocabulary.js'
 import {IconStyles} from './icon-styles.js'
-import {cardStatusLine, galleryColumns, iconSizes} from './constants.js'
+import {cardStatusLine, galleryColumns, iconSizes, variantSizes} from './constants.js'
 
 const noop = () => undefined
 
@@ -205,6 +206,73 @@ export function IconGallery({groups, panels, SummaryBar}: {groups: IconGroup[]; 
                   {groups.map(group => (
                     <IconTable key={group.title} group={group} SummaryBar={SummaryBar} />
                   ))}
+                </section>,
+              )}
+            </Fragment>
+          ))}
+        </div>
+      </RootIconTokens>
+    </IconStyles>
+  )
+}
+
+/**
+ * Every icon the SDK draws in variants (`variantIconNames`), in each variant (`iconVariants`: filled, outline and
+ * bare), by the kit's `Icon` (a CSS mask) at each of `variantSizes` and by its `SvgIcon` (an SVG mask), in each
+ * panel's theme. Generated from the SDK's lists, so an icon added without its variants shows here as missing.
+ */
+export function IconVariantGallery({panels}: {panels: IconPanel[]}) {
+  const svgSize = variantSizes.at(-1)!
+  return (
+    <IconStyles>
+      <RootIconTokens theme={panels[0]!.theme}>
+        <div className="sb-icon-panels">
+          {panels.map(panel => (
+            <Fragment key={panel.id}>
+              {panel.frame(
+                <section className="sb-icon-panel" style={themeStyle(panel.theme) as CSSProperties} data-icon-panel={panel.id}>
+                  <h2>{panel.title}</h2>
+                  <table className="sb-icon-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Icon</th>
+                        {iconVariants.map(variant => (
+                          <th key={variant} scope="colgroup" colSpan={variantSizes.length + 1}>
+                            {variant}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {variantIconNames.map(name => (
+                        <tr key={name} data-gallery-icon={name}>
+                          <th scope="row">
+                            <code>{name}</code>
+                          </th>
+                          {iconVariants.map(variant => (
+                            <Fragment key={variant}>
+                              {variantSizes.map(size => (
+                                <td key={size} className="sb-icon-size" data-gallery-variant={variant} data-gallery-size={size}>
+                                  <Kit>
+                                    <span style={{fontSize: size}}>
+                                      <Icon name={name} variant={variant} />
+                                    </span>
+                                  </Kit>
+                                </td>
+                              ))}
+                              <td data-gallery-variant={variant} data-gallery-size="svg">
+                                <Kit>
+                                  <svg className="sb-icon-card" width={svgSize} height={svgSize} aria-hidden="true">
+                                    <SvgIcon name={name} variant={variant} x={0} y={0} size={svgSize} />
+                                  </svg>
+                                </Kit>
+                              </td>
+                            </Fragment>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </section>,
               )}
             </Fragment>

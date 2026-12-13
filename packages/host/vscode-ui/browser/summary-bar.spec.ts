@@ -66,15 +66,16 @@ for (const theme of ['dark-modern', 'light-modern', 'dark-high-contrast'] as con
       'data-sentence',
       / · 18 major upgrades · 6 minor upgrades · 4 patch upgrades · 5 direct dependencies changed$/u,
     )
-    // A badge icon (`upgraded`, a change kind) keeps its disc in the bar, the glyph cut out of it, as in the renderer.
-    const badge = await bar(page)
+    // A drawn icon (`upgraded`, a change kind) is bare in the bar, its glyph alone at the weight of the words beside it,
+    // while a card's status keeps its filled badge (`summaryFactIconVariant`).
+    const icon = await bar(page)
       .locator('[data-summary-fact] [data-icon="upgraded"]')
       .first()
       .evaluate(element => {
         const style = getComputedStyle(element)
-        return {layers: style.maskImage.split('url(').length - 1, composite: [...new Set(style.maskComposite.split(/,\s*/u))]}
+        return {layers: style.maskImage.split('url(').length - 1, variant: element.getAttribute('data-icon-variant')}
       })
-    expect(badge).toEqual({layers: 2, composite: ['exclude']})
+    expect(icon).toEqual({layers: 1, variant: 'bare'})
   })
 }
 

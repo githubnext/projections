@@ -336,9 +336,10 @@ export const glassFill = 70
 
 /**
  * The variant every summary bar (the default UI's and the VS Code UI's) draws a fact's icon in (the SDK's
- * `iconVariants`): `undefined` draws each icon in its own (`defaultIconVariant`: a change kind's badge filled).
+ * `iconVariants`): bare, the glyph alone, so a fact reads at the weight of the counts and words beside it, while a
+ * card's status keeps its filled badge. An icon without variants is its glyph whatever this asks for.
  */
-export const summaryFactIconVariant: IconVariant | undefined = undefined
+export const summaryFactIconVariant: IconVariant | undefined = 'bare'
 /** The foot's height with only the summary's row, CSS px: the bar's 28px (no rule above it) and the foot's edge above and below. */
 export const summaryFootHeight = 30
 

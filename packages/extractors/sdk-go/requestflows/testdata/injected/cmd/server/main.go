@@ -17,5 +17,6 @@ func main() {
 		return audit.Write(ctx, db, event)
 	}})
 	http.Handle("/jobs", service)
+	http.HandleFunc("/report", service.Report)
 	log.Fatal(http.ListenAndServe(":8080", nil))
 }

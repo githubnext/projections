@@ -26,3 +26,8 @@ func (s *Service) queue() *jobs.Queue { return jobs.NewQueue().OnDone(s.audit) }
 func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.queue().Enqueue(r.Context(), r.URL.Path)
 }
+
+// Report runs a report now, handing the audit hook over in the run's options.
+func (s *Service) Report(w http.ResponseWriter, r *http.Request) {
+	jobs.Run(r.Context(), "report", jobs.Options{OnDone: s.audit})
+}

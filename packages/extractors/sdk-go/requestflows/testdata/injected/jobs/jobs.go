@@ -21,3 +21,11 @@ func (q *Queue) OnDone(done func(ctx context.Context, event string) error) *Queu
 func (q *Queue) Enqueue(ctx context.Context, name string) {
 	go func() { _ = q.done(context.Background(), name) }()
 }
+
+// Options configure one run.
+type Options struct {
+	OnDone func(ctx context.Context, event string) error
+}
+
+// Run runs a job now and reports it.
+func Run(ctx context.Context, name string, options Options) { _ = options.OnDone(ctx, name) }

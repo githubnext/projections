@@ -141,7 +141,11 @@ function toggled(set: ReadonlySet<string>, key: string): ReadonlySet<string> {
   return next
 }
 
-/** The reach table of a document, or undefined when it says nothing of reach (see `reachTable`). */
+/**
+ * The reach table of a document, or undefined when it says nothing of reach (see `reachTable`). Pass the whole model
+ * (`RendererProps.scope.all` when there is one): a scope's model holds only the items it lays out, so a revision whose
+ * `reaches` are all unchanged would have none and fall back to its `metadata.reaches`.
+ */
 export function useReachTable(model: RendererProps['model']): ReachTable | undefined {
   return useMemo(() => reachTable(model), [model])
 }

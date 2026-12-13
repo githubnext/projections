@@ -125,7 +125,9 @@ export function ArchitectureRenderer(props: RendererProps) {
   const shown = kinds.length > 1 ? String(props.controls.relationships ?? 'all') : 'all'
   const drawn = useMemo(() => withRelationships(model, shown), [model, shown])
   const noun = useKindNoun()
-  const reach = useReachTable(model)
+  // What each entry point reaches is a fact of the whole document, not of the items the Changes scope lays out: the
+  // reach view reads every item (`scope.all`), and a comparison lists the entry points whose reach changed.
+  const reach = useReachTable(props.scope?.all ?? model)
   // What the reach view lists, the overview folds sooner (`listedKindFoldMinimum`).
   const listed = useMemo(() => new Set(reach ? [boundaryKind] : []), [reach])
   const view = useMemo(

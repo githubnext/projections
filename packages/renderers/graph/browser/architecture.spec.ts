@@ -480,3 +480,30 @@ test('in the diff, a reach that starts to write says both: it called, it writes'
   await expect(changed.first()).toContainText('calls')
   await expect(changed.first()).toContainText('writes')
 })
+
+test('in the Changes scope, the reach view reads the whole document, so unchanged reaches never read as lost', async ({page}) => {
+  // As a pass lists them, the tool's systems in metadata too, by its sinks' names: what a revision whose reaches the
+  // scope leaves out would read instead.
+  const listed = (document: Extraction): Extraction => {
+    const reaches: unknown = document.metadata?.reaches
+    const routes = typeof reaches === 'object' && reaches !== null ? reaches : {}
+    return {...document, metadata: {...document.metadata, reaches: {...routes, 'tool:list_orders_2': ['Mail service']}}}
+  }
+  const [before, after] = [listed(fixture('request-flows-reach-before')), listed(fixture('request-flows-reach-after'))]
+  const renderer = await openRenderer(page, {
+    renderer: 'architecture',
+    before,
+    after,
+    comparisonMode: 'diff',
+    height: 650,
+    filter: {query: '', changesOnly: true, ids: null},
+  })
+  await expect.poll(async () => (await renderer.state()).controls.map(control => control.id)).toContain('view')
+  await renderer.setOptions({view: 'reach'})
+  const frame = renderer.frame
+  // The scope lays out only the new reaches; the tool's unchanged ones are still unchanged, not removed.
+  const tool = frame.locator('table.pk-matrix-grid tr', {has: frame.locator('[data-entity-id="tool:list_orders_2"]')})
+  await expect(tool.locator('[data-change="added"]')).toHaveCount(1)
+  await expect(tool.locator('[data-change="removed"]')).toHaveCount(0)
+  await expect(frame.locator('table.pk-matrix-grid [data-change="removed"]')).toHaveCount(0)
+})

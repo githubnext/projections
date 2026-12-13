@@ -1,8 +1,10 @@
+import {fileURLToPath} from 'node:url'
 import {defineConfig, type UserConfig} from 'tsdown'
 
 // `@githubnext/projections-sdk` is this monorepo's internal renderer workspaces bundled into one package: the SDK
 // (`./renderer`, `./renderer/react`, `./vite`), the kit (`./kit`, framework-free, and `./kit/react`), renderer testing
-// (`./testing`), the document types (`./schemas`) and the extractor helpers (`./extractor`).
+// (`./testing`), the document types (`./schemas`), the extractor helpers (`./extractor`) and the built-in extractors'
+// libraries (`./extractors/*`).
 // `./renderer` and `./kit` import no React, so a renderer without React installs and builds without it.
 // Internal `@githubnext/projections-*` workspaces are bundled, JavaScript and declarations alike, so nothing published
 // names them. Third-party packages stay dependencies, so a renderer's own bundle attributes them in its notices
@@ -16,6 +18,14 @@ const layoutEngine = '#layout-engine'
 // Third-party data vendored into the SDK (`vendor/linguist`) stays a file of its own beside its license and
 // `vendor.json`, so renderer builds attribute it.
 const vendored = /[\\/]vendor[\\/]linguist[\\/]languages\.js$/u
+// The built-in extractors' libraries (`./extractors/*`) and the TypeScript helper's sources they bundle call the examined
+// project's own compiler, loaded at run time, through this module, as the helper bundle does; they never import
+// `typescript` itself.
+const helperSources = fileURLToPath(new URL('../extractors/typescript-support/src/', import.meta.url))
+const extractorLibraries = fileURLToPath(new URL('src/extractors/', import.meta.url))
+const repositoryCompiler = `${helperSources}compiler.ts`
+// Their declarations still name `typescript`'s types: an optional peer, for the types alone.
+const compilerTypes = 'typescript'
 
 const shared = {
   format: 'esm',
@@ -45,6 +55,7 @@ export default defineConfig([
       extractor: 'src/extractor.ts',
       decomposition: 'src/decomposition.ts',
       'decomposition-testing': 'src/decomposition-testing.ts',
+      'extractors/effect-di': 'src/extractors/effect-di.ts',
     },
     outDir: 'dist',
     clean: true,
@@ -72,10 +83,21 @@ export default defineConfig([
     deps: {
       alwaysBundle: [internal],
       neverBundle: [...peers, ...dependencies, /^react\//u, /^react-dom\//u, /^elkjs\//u, /^node:/u, layoutEngine],
-      onlyImport: [...peers, ...dependencies, /^node:/u, layoutEngine, '../vendor/linguist/languages.js'],
+      onlyImport: [...peers, ...dependencies, /^node:/u, layoutEngine, '../vendor/linguist/languages.js', compilerTypes],
       dts: {alwaysBundle: [internal]},
     },
     plugins: [
+      {
+        name: 'projections-repository-compiler',
+        // Before tsdown makes `typescript`, a peer, external.
+        resolveId: {
+          order: 'pre',
+          handler(source, importer) {
+            if (source !== 'typescript' || importer === undefined || importer.endsWith('.d.ts')) return null
+            return importer.startsWith(helperSources) || importer.startsWith(extractorLibraries) ? repositoryCompiler : null
+          },
+        },
+      },
       {
         name: 'projections-vendored-data',
         resolveId(source, importer) {

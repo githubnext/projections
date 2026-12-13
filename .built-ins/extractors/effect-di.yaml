@@ -1,2 +1,7 @@
-decomposed: {}
-pending: [extractors/effect-di]
+decomposed:
+  library: ['@githubnext/projections-sdk/extractors/effect-di', '@githubnext/projections-sdk/decomposition']
+  entry: [packages/extractors/effect-di/src/lib.rs, packages/extractors/effect-di/src/effect.ts]
+  runtime: packages/extractors/typescript-support
+  composition: defaults
+  conformance: packages/sdk/test/effect-di.test.ts
+pending: []

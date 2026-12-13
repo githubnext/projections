@@ -1,82 +1,14 @@
 import assert from 'node:assert/strict'
-import {randomUUID} from 'node:crypto'
-import {rmSync} from 'node:fs'
-import {cp, mkdir, readFile, writeFile} from 'node:fs/promises'
-import {createRequire} from 'node:module'
-import path from 'node:path'
+import {readFile, writeFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {test} from 'node:test'
 import type {Extraction} from '../src/types.ts'
-import {collectTypeScript, HelperFailure, installToolchain} from './support.ts'
+import {effect4Checkout, mixedCheckout, effectRequest, unsupportedCheckout} from './effect-runs.ts'
+import {collectTypeScript, HelperFailure} from './support.ts'
 
 const byText = (a: unknown, b: unknown): number => JSON.stringify(a).localeCompare(JSON.stringify(b))
 
-const checkout = fileURLToPath(new URL('../../../../', import.meta.url))
-const require = createRequire(import.meta.url)
-/** The installed Effect majors, by the workspace package that holds each. */
-const effects = {3: 'effect', 4: 'effect4'} as const
-
-/** What an installed Effect's declarations need: its manifest and `.d.ts` files, not its runtime or sources. */
-const declarationsOnly = (directory: string) => (source: string) => {
-  const relative = path.relative(directory, source).split(path.sep)
-  if (relative[0] === 'src' || relative[0] === 'ai-docs') return false
-  return !/\.(?:js|map|md)$/u.test(source)
-}
-
-/**
- * A repository checkout with TypeScript and each Effect installed where `installs` says (`node_modules/effect` for the
- * root project), as the project's package manager would, so a fixture imports `effect` and resolves that major.
- */
-async function checkoutWith(installs: Record<string, keyof typeof effects | Record<string, string>>): Promise<string> {
-  const root = fileURLToPath(new URL(`./fixtures/.checkout-${randomUUID()}/`, import.meta.url))
-  process.once('exit', () => rmSync(root, {recursive: true, force: true}))
-  await installToolchain(root)
-  for (const [at, effect] of Object.entries(installs)) {
-    const target = path.join(root, at)
-    if (typeof effect === 'object') {
-      await mkdir(target, {recursive: true})
-      for (const [name, text] of Object.entries(effect)) await writeFile(path.join(target, name), text)
-      continue
-    }
-    const source = path.dirname(require.resolve(`${effects[effect]}/package.json`))
-    await cp(source, target, {recursive: true, filter: declarationsOnly(source)})
-  }
-  return root
-}
-
-let effect4: Promise<string> | undefined
-/** A checkout whose `effect` is Effect 4. */
-const effect4Checkout = (): Promise<string> => (effect4 ??= checkoutWith({'node_modules/effect': 4}))
-
-function extract(fixture: string, files: string[], installed = checkout) {
-  const root = fileURLToPath(new URL(`./fixtures/${fixture}/`, import.meta.url))
-  const definition = {
-    id: 'services',
-    extractor: 'effect-di',
-    renderer: 'dependency-injection',
-    inputs: {tsconfig: 'tsconfig.json'},
-  }
-  return collectTypeScript({
-    extractor: 'effect-di',
-    files: [...files, 'tsconfig.json'],
-    checkout: installed,
-    input: {
-      protocolVersion: 0,
-      projection: {id: definition.id, definition},
-      repository: {
-        root,
-        mode: 'materialized',
-        revision: {
-          kind: 'commit',
-          commit: 'fixture',
-          ref: 'HEAD',
-          dirty: false,
-        },
-      },
-      capabilities: {trusted: false, network: false},
-    },
-  })
-}
+const extract = (fixture: string, files: string[], installed?: string) => collectTypeScript(effectRequest(fixture, files, installed))
 
 /** Each registration as `site: service <- implementation (lifetime[, resource scope])`, and each dependency likewise. */
 function wiring(extraction: Extraction) {
@@ -297,7 +229,7 @@ test('The same wiring written for Effect 3 and Effect 4 has the same identities'
 })
 
 test('Each project of a solution reads the Effect major it resolves', async () => {
-  const mixed = await checkoutWith({'node_modules/effect': 3, '4/node_modules/effect': 4})
+  const mixed = await mixedCheckout()
   const extraction = await extract('effect-parity', ['3/app.ts', '3/tsconfig.json', '4/app.ts', '4/tsconfig.json'], mixed)
   assert.equal(extraction.warnings, undefined)
   // Both projects declare the same tags, so they are the same services, provided at a site in each.
@@ -312,12 +244,7 @@ test('Each project of a solution reads the Effect major it resolves', async () =
 })
 
 test('A project that resolves an Effect major effect-di does not read fails, naming the version it resolves', async () => {
-  const unsupported = await checkoutWith({
-    'node_modules/effect': {
-      'package.json': JSON.stringify({name: 'effect', version: '2.4.19', types: 'index.d.ts'}),
-      'index.d.ts': 'export declare const Layer: unknown\n',
-    },
-  })
+  const unsupported = await unsupportedCheckout()
   await assert.rejects(extract('effect-unsupported', ['app.ts'], unsupported), (error: unknown) => {
     assert.ok(error instanceof HelperFailure)
     assert.deepEqual(error.report?.failure, {

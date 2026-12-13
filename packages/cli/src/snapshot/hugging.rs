@@ -11,7 +11,7 @@ use std::time::Instant;
 use anyhow::Result;
 use serde_json::{Value, json};
 
-use super::{Browser, Capture, MAX_PIXELS, evaluate_string, navigate, raster, wait_ready};
+use super::{Browser, Capture, MAX_PIXELS, drawn, evaluate_string, navigate, raster, wait_ready};
 
 /// The tallest viewport a card grows to, in CSS pixels: what `--height` allows, and at most `MAX_PIXELS` device pixels.
 pub(super) fn tallest(scale: f64) -> u32 {
@@ -211,6 +211,7 @@ pub(super) fn open(browser: &mut Browser, session: &str, options: &mut Capture, 
     for opening in 1..=OPENINGS {
         navigate(browser, session, &options.url, deadline)?;
         wait_ready(browser, session, options, deadline)?;
+        opened_on(browser, session, options, deadline)?;
         let opened = options.height;
         let cropped = fit(browser, session, options, opening < OPENINGS, deadline)?;
         if options.height == opened {
@@ -218,6 +219,19 @@ pub(super) fn open(browser: &mut Browser, session: &str, options: &mut Capture, 
         }
     }
     unreachable!("the last opening doesn't grow")
+}
+
+/// Whether the image is framed on the item `--entity` names (`Capture::framed`): only when the renderer said it opened
+/// on it (`drawn::focused`). One that says the ID names nothing it draws opened as it would without it, which the
+/// capture warns of (`Capture::missed`).
+fn opened_on(browser: &mut Browser, session: &str, options: &mut Capture, deadline: Instant) -> Result<()> {
+    if options.entity.is_none() {
+        return Ok(());
+    }
+    let focused = drawn::focused(browser, session, deadline)?;
+    options.framed = focused == Some(true);
+    options.missed = focused == Some(false);
+    Ok(())
 }
 
 /// Asks the page for a hugging card, when `hug`.

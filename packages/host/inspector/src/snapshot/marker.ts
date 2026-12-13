@@ -9,7 +9,8 @@ export const quiet = 250
  * `SnapshotSettings.turnFrameMs`) when it was asked for. Ready, it names the page's `viewport` (`WIDTHxHEIGHT`, CSS px)
  * its frames were painted for, so a capture that resized the page waits for the marker of its new size rather than
  * taking the one from before; and how much the picture draws (`snapshotDrawn`) when its renderer says, as
- * `{"items", "changes"}` in `data-projections-snapshot-drawn`.
+ * `{"items", "changes"}` in `data-projections-snapshot-drawn`, with `"focused"` when the renderers say whether they
+ * opened on the item the snapshot's `--entity` names.
  */
 export function markSnapshot(
   state: 'ready' | 'failed' | undefined,
@@ -21,7 +22,7 @@ export function markSnapshot(
   const data = document.documentElement.dataset
   if (state === 'ready' && viewport) data.projectionsSnapshotViewport = viewport
   else delete data.projectionsSnapshotViewport
-  if (drawn) data.projectionsSnapshotDrawn = JSON.stringify({items: drawn.items, changes: drawn.changes})
+  if (drawn) data.projectionsSnapshotDrawn = JSON.stringify({items: drawn.items, changes: drawn.changes, focused: drawn.focused})
   else delete data.projectionsSnapshotDrawn
   if (turn) data.projectionsSnapshotTurn = JSON.stringify(turn)
   else delete data.projectionsSnapshotTurn

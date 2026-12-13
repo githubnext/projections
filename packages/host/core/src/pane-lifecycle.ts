@@ -133,7 +133,11 @@ const reports = {
     const {scopeContext: _context, ...rest} = state.reports
     return reporting(state, rest)
   },
-  drawn: (state: Reporting, event: DrawnSize) => reporting(state, {...state.reports, drawn: {items: event.items, changes: event.changes}}),
+  drawn: (state: Reporting, event: DrawnSize) => {
+    const counts = {items: event.items, changes: event.changes}
+    const drawn = event.focused === undefined ? counts : {...counts, focused: event.focused}
+    return reporting(state, {...state.reports, drawn})
+  },
   details: (state: Reporting, event: RendererDetails) =>
     reporting(state, {...state.reports, details: {id: event.id, sections: event.sections}}),
   error: (state: Reporting, event: {message: string}) =>

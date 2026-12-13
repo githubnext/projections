@@ -109,7 +109,8 @@ export interface RendererClient {
    * Tells the host how much the renderer draws now (`DrawnSize`): what it lays out after its folds and the Changes
    * scope, and how much of that is drawn as a change. Required: call it for every document before acknowledging its
    * first paint (`rendered`), and again whenever it changes; a picture that draws nothing says `{items: 0, changes: 0}`.
-   * Counts are rounded to whole numbers, none negative, with no more `changes` than `items`.
+   * Counts are rounded to whole numbers, none negative, with no more `changes` than `items`. Opened on an item
+   * (`RendererFocus.id`), say whether the picture draws it (`focused`).
    */
   drawn: (size: DrawnSize) => void
   /**

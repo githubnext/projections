@@ -115,8 +115,9 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   }
   useAnchoredScroll(scroller, change, transition, target, bounds, scale, keep)
   // Opened on one item, until the person moves the view, only what the view shows whole is drawn, and the relationships
-  // between what it draws: a line whose other end is out of view is just a line.
-  const item = request?.id
+  // between what it draws: a line whose other end is out of view is just a line. An ID the graph doesn't present
+  // (`GraphCap.around` unset) opens it as it would without one.
+  const item = cap.around
   const onItem = item !== undefined && !moved
   const view = useOpenedView(scroller, onItem, bounds, scale)
   const inView = shownIn({nodes, edges, junctions: frame.junctions}, view, scale, item)

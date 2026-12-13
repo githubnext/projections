@@ -40,7 +40,17 @@ pub(super) fn shoot(browser: &mut Browser, session: &str, options: &mut Capture)
         png,
         settled,
         cropped,
-        warnings: warnings.into_iter().chain(cut).collect(),
+        warnings: missed(options).into_iter().chain(warnings).chain(cut).collect(),
         incomplete: None,
     })
+}
+
+/// The warning for an `--entity` whose ID the renderer said names nothing it draws (`Capture::missed`): the image opens
+/// as it would without it, so a mistyped ID isn't taken for a picture of the item.
+fn missed(options: &Capture) -> Option<String> {
+    let entity = options.entity.as_deref().filter(|_| options.missed)?;
+    Some(format!(
+        "--entity {entity} names nothing {} draws, so the image opens as it would without it",
+        options.projection
+    ))
 }

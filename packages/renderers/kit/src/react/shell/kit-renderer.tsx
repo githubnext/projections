@@ -39,7 +39,7 @@ import {
   usePaintAcknowledgement,
   useStepsReport,
 } from './reports.js'
-import {focusContainers, focusedIds, focusRequest} from '../../focus.js'
+import {focusContainers, focusedIds, focusFound, focusRequest} from '../../focus.js'
 import {showsNoChanges} from '../../scope.js'
 import type {ComparisonModel} from '../../model.js'
 import {partOwners} from '../../scope-filter.js'
@@ -109,7 +109,6 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   )
   const reportLegend = useLegendReport(client)
   const reportSteps = useStepsReport(client)
-  const reportDrawn = useDrawnReport(client, init)
   // The renderer's words for its kinds: computed from the whole document when it gives `nounsOf`, so the summary bar's
   // words don't depend on whether the picture is drawn (`NoChanges`) or what the Changes scope shows.
   const documentNouns = useMemo((): SummaryNouns | undefined => {
@@ -188,6 +187,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     [resolved, focus],
   )
   useOpeningReveal(root, focused, resolved, containers)
+  const reportDrawn = useDrawnReport(client, init, focusFound(resolved, focus, containers))
 
   const presence = useMemo(
     () =>

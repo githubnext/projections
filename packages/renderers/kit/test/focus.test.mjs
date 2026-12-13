@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {focusArea} from '../dist/graph-canvas/focus.js'
 import {createModel, focusContainers} from '../dist/index.js'
+import {focusFound} from '../dist/focus.js'
 
 // A dependency path laid out left to right, root to the added package `new`, which depends on `leaf`: the Changes scope
 // shows the whole path as the context that pulls the change in.
@@ -102,4 +103,10 @@ test('an item the picture may not draw on its own opens on what holds it, neares
   })
   assert.deepEqual(focusContainers(evals, 'expect:merge/one/a'), ['stimulus:merge/one', 'eval:merge', 'area:merge'])
   assert.deepEqual(focusContainers(evals, 'tool:other'), [])
+  // The picture opens on an entity, a relationship or what a row contains; not on an ID that names nothing.
+  const found = id => focusFound(evals, {id}, focusContainers(evals, id))
+  assert.equal(found('tool:other'), true)
+  assert.equal(found('uses'), true)
+  assert.equal(found('does-not-exist'), false)
+  assert.equal(focusFound(evals, {on: 'changes'}, undefined), undefined)
 })

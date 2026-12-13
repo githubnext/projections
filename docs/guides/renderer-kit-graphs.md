@@ -136,21 +136,17 @@ while, a delayed status message appears; when step order changes, the previous
 layout stays on screen until the next one is ready. Framing is computed across
 all layouts so the view never zooms while scrubbing.
 
-In the DOM, cards carry `data-entity-id`, while links carry `data-entity-id`
-(the relationship ID), `data-edge-key`, `data-from`, `data-to`, and `data-end`
-(the arrow tip in SVG units). The scroll container carries
-`data-projections-scroll="graph"` and `data-zoom`. Users zoom with the
-host-drawn `graphCanvasControls` actions (`zoom-in`, `zoom-out`, `zoom-fit`) or
-Ctrl/⌘-wheel and pinch inside the frame, and pan by scrolling. For a single DAG
-extraction of `job`s, each complete shared-prerequisite stage routes through a
-single join/split junction node in the ELK graph with a menu to inspect each
-dependency. Up to `graphEntityLimit` (500) entities are rendered; past that the
-canvas keeps changes, then the most connected entities and the relationships
-among them, and its `Notice` says what it left out. Opened on one item (the
-host's `focus.id`, as `--entity` sends), it lays out that item and the entities
-nearest it instead (up to 40, nothing it doesn't reach), centres on the item,
-and, until the person zooms or pans, draws only the cards wholly in view and the
-relationships whose two ends it draws; its notice counts the entities it draws.
+Cards carry `data-entity-id`; links carry it too (the relationship ID), with
+`data-edge-key`, `data-from`, `data-to` and `data-end` (the arrow tip in SVG
+units); the scroll container carries `data-projections-scroll="graph"` and
+`data-zoom`. People zoom with `graphCanvasControls` (`zoom-in`, `zoom-out`,
+`zoom-fit`), Ctrl/⌘-wheel or pinch, and pan by scrolling. A DAG of `job`s routes
+each shared-prerequisite stage through one junction with a menu of its
+dependencies. Past `graphEntityLimit` (500) entities, the changes then the most
+connected are drawn, and a `Notice` says what was left out. Opened on an item it
+presents (`focus.id`, as `--entity` sends), it lays out the item and up to 40
+entities nearest it, centred on it, and until zoomed or panned draws only the
+cards wholly in view and the lines between them.
 
 **Graph layout.** Calling
 `layoutGraph(nodes, edges, {orientation, compound, junctions, hints})` runs

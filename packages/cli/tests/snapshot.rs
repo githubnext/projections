@@ -683,6 +683,16 @@ fn a_wide_card_widens_to_its_content_unless_the_width_is_given() {
         kept == 1280 && notes.contains("warning: The image cuts off part of the Stages projection (stages)"),
         "{kept} px: {notes}"
     );
+    // Opened on a stage, it is framed on it and says nothing of the rest. An ID that names nothing (a typo) frames
+    // nothing: the image keeps the warning it gives without one, and says the ID names nothing it draws.
+    let (_, notes) = draw(14, &["--width", "1280", "--entity", "s7"]);
+    assert!(!notes.contains("warning:"), "{notes}");
+    let (_, notes) = draw(14, &["--width", "1280", "--entity", "does-not-exist"]);
+    assert!(
+        notes.contains("warning: The image cuts off part of the Stages projection (stages)")
+            && notes.contains("warning: --entity does-not-exist names nothing the Stages projection (stages) draws"),
+        "{notes}"
+    );
     // Wider than the widest image: scaled down to fit it, too small to read.
     let (scaled, notes) = draw(60, &[]);
     assert!(

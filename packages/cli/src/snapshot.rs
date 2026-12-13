@@ -348,7 +348,9 @@ async fn prepare(request: Request) -> Result<Prepared> {
         grow: request.grow,
         fit_width: request.fit_width,
         focusable: hugging::unfocused(&request.focus),
-        framed: request.focus.entity.is_some(),
+        entity: request.focus.entity.clone(),
+        framed: false,
+        missed: false,
         snapshot: true,
         timeout: request.timeout,
         cancel: request.cancel,
@@ -388,11 +390,17 @@ struct Capture {
     fit_width: bool,
     /// Whether a card the tallest snapshot cuts off may suggest `--focus changes` (see `hugging::unfocused`).
     focusable: bool,
-    /// Whether the request opens the image on one item (`--entity`): its renderer frames that item and what it connects
-    /// to at a readable size and cuts the rest off on purpose, so the image is neither widened (`width::widen`) nor
-    /// grown (`hugging::fit`) to the whole content, says nothing of what it cuts off, and nothing suggests `--entity`
-    /// again (`hugging::Cropped::notice`).
+    /// The item the request opens the image on (`--entity`), when it names one.
+    entity: Option<String>,
+    /// Whether the renderer opened on that item, as it reported once the page was ready (`hugging::open`, the
+    /// renderer's `drawn` report saying `focused`): it frames the item and what it connects to at a readable size and
+    /// cuts the rest off on purpose, so the image is neither widened (`width::widen`) nor grown (`hugging::fit`) to the
+    /// whole content, says nothing of what it cuts off, and nothing suggests `--entity` again
+    /// (`hugging::Cropped::notice`). A renderer that doesn't say, or says it draws nothing the ID names, gets the
+    /// capture's usual rules and warnings.
     framed: bool,
+    /// Whether the renderer said it draws nothing the requested item's ID names, which the capture warns of.
+    missed: bool,
     /// Whether the page marks its snapshot readiness (`data-projections-snapshot`, see `readiness`), which a capture
     /// that sees it lapse waits for again; the viewer's own page marks its readiness another way (see `page`).
     snapshot: bool,

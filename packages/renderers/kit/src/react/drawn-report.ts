@@ -84,12 +84,13 @@ export function useDrawnGroup({id, change, mark, holdsChanges}: DrawnUnit & {id?
 /**
  * The shell's side of `useDrawnPart`: the total of every part, sent to the host once the parts reporting together have
  * reported (in a microtask, before the paint they are acknowledged with), again for every new document (the host clears
- * what it knew), and otherwise only when it changes. A document no part has reported for sends nothing: the renderer
+ * what it knew), and otherwise only when it changes. Opened on an item (`RendererFocus.id`), it says whether the picture
+ * draws it (`focused`, see `focusFound`). A document no part has reported for sends nothing: the renderer
  * then breaks the contract that it says what it draws with every paint, which its host shows and the `drawn-reported`
  * check fails, so a renderer reports whatever it lays out beyond the kit's components. Once one has, losing its last
  * part sends an empty size rather than leaving the last one standing.
  */
-export function useDrawnReport(client: RendererClient | undefined, init: InitPayload | undefined): DrawnReporter {
+export function useDrawnReport(client: RendererClient | undefined, init: InitPayload | undefined, focused?: boolean): DrawnReporter {
   const parts = useRef(new Map<string, DrawnSize>())
   const sent = useRef<{
     client: RendererClient
@@ -97,20 +98,21 @@ export function useDrawnReport(client: RendererClient | undefined, init: InitPay
     key: string
   }>(undefined)
   const pending = useRef(false)
-  const latest = useRef({client, init})
+  const latest = useRef({client, init, focused})
   useLayoutEffect(() => {
-    latest.current = {client, init}
+    latest.current = {client, init, focused}
   })
   const flush = useCallback(() => {
     pending.current = false
-    const {client: current, init: document} = latest.current
+    const {client: current, init: document, focused: opened} = latest.current
     if (!current) return
     const last = sent.current
     const reported = last?.client === current && last.init === document
     // With no part left, a document that reported says it now draws nothing; one that never reported stays silent.
     if (!parts.current.size && !reported) return
-    const total = totalDrawn(parts.current.values())
-    const key = `${total.items}/${total.changes}`
+    const counts = totalDrawn(parts.current.values())
+    const total = opened === undefined ? counts : {...counts, focused: opened}
+    const key = `${total.items}/${total.changes}/${String(opened)}`
     if (reported && last.key === key) return
     sent.current = {client: current, init: document, key}
     current.drawn(total)
@@ -120,8 +122,9 @@ export function useDrawnReport(client: RendererClient | undefined, init: InitPay
     pending.current = true
     queueMicrotask(flush)
   }, [flush])
-  // A new document (or client): what was drawn is sent again, the host having cleared it.
-  useLayoutEffect(() => schedule(), [schedule, client, init])
+  // A new document (or client): what was drawn is sent again, the host having cleared it; and whether it opened on the
+  // item the host's focus names, once that is known.
+  useLayoutEffect(() => schedule(), [schedule, client, init, focused])
   return useMemo<DrawnReporter>(
     () => (part, size) => {
       if (size) parts.current.set(part, size)

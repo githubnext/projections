@@ -6,7 +6,7 @@ import type {GraphFrame} from '../graph-transition.js'
 import {followEndpoints} from '../splines.js'
 import {heldUnionAttempts, heldUnionMost} from '../constants.js'
 import {heldCrossings, heldRoutesCross, heldRoutesOverlap, heldSamples, type MoveWindow} from './held-crossings.js'
-import {heldLinesAllowed, heldLinesClash, heldLinesDrawn, heldRoutes} from './held-routes.js'
+import {heldLinesClash, heldLinesDrawn, heldLinesSettled, heldRoutes, mergeLines} from './held-routes.js'
 import {linesTravel} from './held-lines.js'
 import {moveCollides} from './collisions.js'
 import {directRoute, smoothJoins} from './morph.js'
@@ -189,10 +189,12 @@ function keepRoutes(
       return linesTravel(from, to, near, looks, unmorphed)
     })
     if (!samples) return
-    // What a held route already runs along unheld, at both ends and through the moves, is no new overlap.
-    const allowed = heldLinesAllowed(first, last, frame(stages), kept, samples, looks)
-    const drawing = heldLinesDrawn(frame(trial), kept, samples, looks, allowed)
-    const crossing = new Set([...drawing.crossing, ...heldLinesClash(routed, kept, looks, drawing, allowed)])
+    // What a held route already runs along unheld is no new overlap: at rest, where the router laid it out, and, while a
+    // move passes routes by, during the moves. The hold itself stands still: only what it runs along at rest is let be.
+    const settled = heldLinesSettled(first, last, kept, looks)
+    const passing = mergeLines(settled, ...heldLinesDrawn(frame(stages), kept, samples, looks).along)
+    const drawing = heldLinesDrawn(frame(trial), kept, samples, looks, passing)
+    const crossing = new Set([...drawing.crossing, ...heldLinesClash(routed, kept, looks, drawing, settled)])
     if (!crossing.size) {
       stages.splice(0, stages.length, ...trial)
       return

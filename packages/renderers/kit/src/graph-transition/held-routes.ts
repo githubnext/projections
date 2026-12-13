@@ -108,16 +108,10 @@ export interface HeldDrawing {
   cards: Set<string>
   /** The routes drawn at any of the frames read, by key. */
   routes: Set<string>
-  /** Each of the routes asked about, by key, with the routes drawn differently it runs along at any of them. */
-  along: Map<string, Set<string>>
+  /** At each of them, each of the routes asked about, by key, with the routes drawn differently it runs along then. */
+  along: Map<string, Set<string>>[]
   /** The routes among those asked about drawn through a card, or along a route `allowed` doesn't let them, at any of them. */
   crossing: Set<string>
-}
-
-/** Adds the routes each key runs along (`more`) to those already known (`known`). */
-function addLines(known: Map<string, Set<string>>, more: ReadonlyMap<string, ReadonlySet<string>>): Map<string, Set<string>> {
-  for (const [key, others] of more) known.set(key, new Set([...(known.get(key) ?? []), ...others]))
-  return known
 }
 
 /**
@@ -135,7 +129,7 @@ export function heldLinesDrawn(
   looks: ReadonlyMap<string, string>,
   allowed: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
 ): HeldDrawing {
-  const drawing: HeldDrawing = {cards: new Set(), routes: new Set(), along: new Map(), crossing: new Set()}
+  const drawing: HeldDrawing = {cards: new Set(), routes: new Set(), along: [], crossing: new Set()}
   for (const progress of samples) {
     const drawn = frame(progress)
     for (const node of drawn.nodes) drawing.cards.add(node.id)
@@ -147,32 +141,28 @@ export function heldLinesDrawn(
       shown.set(edge.key, edge.points)
       if (keys.has(edge.key) && passedThrough(sampleSpline(edge.points), cards).length) drawing.crossing.add(edge.key)
     }
-    addLines(
-      drawing.along,
-      linesAlong(
-        shown,
-        [...keys].filter(key => shown.has(key)),
-        looks,
-      ),
+    const along = linesAlong(
+      shown,
+      [...keys].filter(key => shown.has(key)),
+      looks,
     )
-  }
-  for (const [key, others] of drawing.along) {
-    if ([...others].some(other => !allowed.get(key)?.has(other))) drawing.crossing.add(key)
+    drawing.along.push(along)
+    for (const [key, others] of along) if ([...others].some(other => !allowed.get(key)?.has(other))) drawing.crossing.add(key)
   }
   return drawing
 }
 
 /**
  * The routes among `keys` that the held union (`held`) draws through a card, or along a route drawn differently
- * (`looks`, see `routesAlong`) that `allowed` doesn't let it, counting only the cards and routes it shows (`drawing`):
- * it stands still while held. Boundaries are left out.
+ * (`looks`, see `routesAlong`) other than one it runs along at rest (`settled`, see `heldLinesSettled`), counting only
+ * the cards and routes it shows (`drawing`): it stands still while held. Boundaries are left out.
  */
 export function heldLinesClash(
   held: GraphLayout,
   keys: ReadonlySet<string>,
   looks: ReadonlyMap<string, string>,
   drawing: Pick<HeldDrawing, 'cards' | 'routes'>,
-  allowed?: ReadonlyMap<string, ReadonlySet<string>>,
+  settled?: ReadonlyMap<string, ReadonlySet<string>>,
 ): Set<string> {
   const cards = [...held.points]
     .filter(([id]) => !held.groups.has(id) && drawing.cards.has(id))
@@ -180,7 +170,7 @@ export function heldLinesClash(
       const size = held.sizes.get(id)
       return size ? [{id, ...point, ...size}] : []
     })
-  const found = routesAlong(held.routes, keys, looks, drawing.routes, allowed)
+  const found = routesAlong(held.routes, keys, looks, drawing.routes, settled)
   for (const key of keys) {
     const route = held.routes.get(key)
     if (route && passedThrough(sampleSpline(route), cards).length) found.add(key)
@@ -188,20 +178,22 @@ export function heldLinesClash(
   return found
 }
 
+/** The routes each key runs along in any of `found` (see `linesAlong`), together. */
+export function mergeLines(...found: readonly ReadonlyMap<string, ReadonlySet<string>>[]): Map<string, Set<string>> {
+  const merged = new Map<string, Set<string>>()
+  for (const lines of found) for (const [key, others] of lines) merged.set(key, new Set([...(merged.get(key) ?? []), ...others]))
+  return merged
+}
+
 /**
- * The routes each of `keys` already runs along as the transition draws it without holding it: in `before` and `after`,
- * as the router laid them out, and at any of `samples` of `unheld` (see `heldLinesDrawn`). Drawing one held may run along
- * those, which shows nothing new.
+ * The routes each of `keys` already runs along at rest, in `before` and `after`, as the router laid them out: drawing
+ * one held along those shows nothing those layouts don't.
  */
-export function heldLinesAllowed(
+export function heldLinesSettled(
   before: GraphLayout,
   after: GraphLayout,
-  unheld: (progress: number) => GraphFrame,
   keys: ReadonlySet<string>,
-  samples: readonly number[],
   looks: ReadonlyMap<string, string>,
 ): Map<string, Set<string>> {
-  const allowed = new Map<string, Set<string>>()
-  for (const layout of [before, after]) addLines(allowed, linesAlong(layout.routes, keys, looks))
-  return addLines(allowed, heldLinesDrawn(unheld, keys, samples, looks).along)
+  return mergeLines(linesAlong(before.routes, keys, looks), linesAlong(after.routes, keys, looks))
 }

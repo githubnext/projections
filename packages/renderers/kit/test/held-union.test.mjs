@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {comparisonModel, createGraphTransition, scheduleSteps} from '../dist/index.js'
 import {heldUnion} from '../dist/graph-transition/held-union.js'
 import {heldCrossings, heldRoutesCross, heldRoutesOverlap, heldSamples} from '../dist/graph-transition/held-crossings.js'
-import {heldLinesDrawn} from '../dist/graph-transition/held-routes.js'
+import {heldLinesClash, heldLinesDrawn} from '../dist/graph-transition/held-routes.js'
 import {linesTravel} from '../dist/graph-transition/held-lines.js'
 import {sampleSpline} from '../dist/splines.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
@@ -404,8 +404,8 @@ test('a held route that a route drawn differently, from other cards, passes alon
   // One drawn alike may share its course, as a trunk does.
   assert.deepEqual([...heldLinesDrawn(frame, new Set(['held']), samples, looks('unchanged')).crossing], [])
   // Nor one the transition already draws along it without holding it.
-  const allowed = new Map([['held', new Set(['passing'])]])
-  assert.deepEqual([...heldLinesDrawn(frame, new Set(['held']), samples, looks('added'), allowed).crossing], [])
+  const along = new Map([['held', new Set(['passing'])]])
+  assert.deepEqual([...heldLinesDrawn(frame, new Set(['held']), samples, looks('added'), along).crossing], [])
   // Away from the middle it never meets it.
   assert.deepEqual([...heldLinesDrawn(frame, new Set(['held']), [0, 0.25, 0.75, 1], looks('added')).crossing], [])
 })
@@ -442,4 +442,29 @@ test('a move is read closely enough that a route passing along a held one is nev
   assert.deepEqual([...heldLinesDrawn(frame, new Set(['kept']), coarse, looks).crossing], [], 'the cards alone miss it')
   const close = heldSamples([before, held], moves, held, (from, to) => linesTravel(from, to, [{route: line(7), look: 'unchanged'}], looks))
   assert.deepEqual([...heldLinesDrawn(frame, new Set(['kept']), close, looks).crossing], ['kept'])
+})
+
+test('the held union, standing still, may run a held route along another only where it runs at rest', () => {
+  const line = y => [
+    {x: 0, y},
+    {x: 40, y},
+    {x: 80, y},
+    {x: 120, y},
+  ]
+  const held = {
+    ...layout({}),
+    routes: new Map([
+      ['kept', line(0)],
+      ['other', line(1)],
+    ]),
+  }
+  const looks = new Map([
+    ['kept', 'unchanged'],
+    ['other', 'removed'],
+  ])
+  const drawing = {cards: new Set(), routes: new Set(['kept', 'other'])}
+  assert.deepEqual([...heldLinesClash(held, new Set(['kept']), looks, drawing)], ['kept'])
+  assert.deepEqual([...heldLinesClash(held, new Set(['kept']), looks, drawing, new Map([['kept', new Set(['other'])]]))], [])
+  // Not drawn while the union is held: nothing to hide.
+  assert.deepEqual([...heldLinesClash(held, new Set(['kept']), looks, {...drawing, routes: new Set(['kept'])})], [])
 })

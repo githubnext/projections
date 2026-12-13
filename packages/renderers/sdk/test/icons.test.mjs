@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {
   badgeDiscValue,
   badgeIconNames,
+  bareIconValues,
   defaultIconVariant,
   defaultThemeTokens,
   iconGlyphScale,
@@ -170,10 +171,20 @@ test('outside a frame, each variant of a drawn icon masks as icons.css draws it'
     filled: `var(--projections-icon-badge, ${badgeDiscValue})`,
     outline: `var(--projections-icon-ring, ${iconRingValue})`,
   }
+  const bareDefaults = Object.fromEntries(
+    [...css.matchAll(/--projections-icon-bare: var\(--projections-icon-([a-z-]+)-bare, (url\("[^"]*"\))\);/gu)].map(([, name, value]) => [
+      name,
+      value,
+    ]),
+  )
+  // icons.css's bare glyphs are the SDK's, one for each drawn icon.
+  assert.deepEqual(bareDefaults, {...bareIconValues})
+  assert.equal(variable(rules.bare, 'glyph'), 'var(--projections-icon-bare)')
   for (const name of variantIconNames) {
     for (const variant of iconVariants) {
       const style = iconMaskStyle(name, variant)
-      const glyph = `var(--projections-icon-${name}, ${empty})`
+      const glyph =
+        variant === 'bare' ? `var(--projections-icon-${name}-bare, ${bareIconValues[name]})` : `var(--projections-icon-${name}, ${empty})`
       const frame = frames[variant]
       assert.equal(style.maskImage, frame ? `${glyph}, ${frame}` : glyph, `${name} ${variant}`)
       assert.equal(style.WebkitMaskImage, style.maskImage, `${name} ${variant}`)
@@ -196,6 +207,29 @@ test('outside a frame, each variant of a drawn icon masks as icons.css draws it'
   // Every other icon is its glyph whatever variant is asked for.
   for (const name of iconNames.filter(candidate => !variantIconNames.includes(candidate))) {
     for (const variant of iconVariants) assert.deepEqual(iconMaskStyle(name, variant), iconMaskStyle(name), `${name} ${variant}`)
+  }
+})
+
+test("each drawn icon's bare glyph is drawn on the outline icons' grid, at their stroke, inside their padding", () => {
+  const lucide = svgOf(defaultThemeTokens('light')[iconToken('warning')])
+  const head = svg => svg.slice(0, svg.indexOf('>'))
+  for (const name of variantIconNames) {
+    const svg = svgOf(bareIconValues[name])
+    assert.ok(isIconValue(bareIconValues[name]), name)
+    // The same box, stroke, caps and joins as a Lucide icon's, and nothing filled or transformed.
+    assert.equal(head(svg), head(lucide), name)
+    assert.doesNotMatch(svg, /transform|fill="#000"/u, name)
+    // Its points stay on Lucide's live area, 2 in from the 24-unit box's edges, as Lucide's own do.
+    const absolute = [...svg.matchAll(/ d="([^"]+)"/gu)].flatMap(([, d]) =>
+      [...d.matchAll(/([MLC])([^MLCSAHVZmlcsahvz]*)/gu)].flatMap(([, , values]) =>
+        values
+          .trim()
+          .split(/[\s,]+/u)
+          .filter(Boolean)
+          .map(Number),
+      ),
+    )
+    for (const value of absolute) assert.ok(value >= 2 && value <= 22, `${name} ${value}`)
   }
 })
 

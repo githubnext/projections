@@ -47,7 +47,6 @@ import {
   arrowRight,
   badgeBox,
   badgeDiscRadius,
-  bareIconStrokeWidth,
   hexRadix,
   outlineIconStrokeWidth,
   upwardTurns,
@@ -260,7 +259,8 @@ const badges = [
  *
  * - `filled`: a badge, a solid disc with the glyph cut out of it, so it reads as a mark rather than text;
  * - `outline`: the glyph inside an unfilled ring, both at the outline icons' stroke (`outlineIconStrokeWidth`);
- * - `bare`: the glyph alone, at `bareIconStrokeWidth`.
+ * - `bare`: the glyph alone, drawn again on the outline icons' grid (`bareIconValues`) so that it matches them, as
+ *   Lucide draws its icons: the same stroke, padding and optical size.
  *
  * Every other icon has one form, its glyph alone, which is `bare`.
  */
@@ -279,7 +279,7 @@ export const variantIconNames: readonly IconName[] = badges
 type VariantIconName = (typeof badges)[number]
 
 /** Whether an icon is drawn in every variant (`variantIconNames`). */
-export function isVariantIconName(name: string): boolean {
+export function isVariantIconName(name: string): name is VariantIconName {
   return (variantIconNames as readonly string[]).includes(name)
 }
 
@@ -300,32 +300,20 @@ export function resolveIconVariant(name: string, variant?: IconVariant): IconVar
 }
 
 /**
- * The icons drawn as badges by default (`defaultIconVariant` is `filled`): every drawn icon (`variantIconNames`). A
- * note asks for an outline icon of its own, never a change kind's.
+ * The icons drawn as badges by default, a solid disc with the glyph cut out of it so they read as marks rather than
+ * text (`defaultIconVariant` is `filled`): every drawn icon (`variantIconNames`). Every other icon is an outline glyph.
+ * A note asks for an outline icon of its own, never a change kind's.
  */
 export const badgeIconNames: readonly IconName[] = variantIconNames.filter(name => defaultIconVariant(name) === 'filled')
 
-/** The stroke each variant draws a drawn icon's glyph at, in the badge's 24-unit box. */
-const variantStrokeWidths: Record<IconVariant, number> = {
-  filled: badgeStrokeWidth,
-  outline: outlineIconStrokeWidth,
-  bare: bareIconStrokeWidth,
-}
-
 /**
- * How much icon `name` in `variant` (by default its own) scales its glyph from its token's size, about the centre: a
- * drawn icon's glyph is drawn once, at `badgeStrokeWidth`, so a variant at another stroke draws it scaled to that
- * stroke (its ring, if it has one, drawn at that stroke too). 1 for any other icon.
+ * How much icon `name` in `variant` (by default its own) scales its glyph from its token's size, about the centre: the
+ * outline variant draws its badge's glyph, drawn at `badgeStrokeWidth`, scaled to `outlineIconStrokeWidth` inside its
+ * ring. 1 for every other variant and every other icon: a badge's glyph is its token's size, and a bare glyph its own.
  */
 export function iconGlyphScale(name: string, variant?: IconVariant): number {
-  if (!isVariantIconName(name)) return 1
-  return variantStrokeWidths[resolveIconVariant(name, variant)] / badgeStrokeWidth
-}
-
-/** The mask size of a variant's glyph layer, as icons.css writes it: the whole box, or the box scaled (`iconGlyphScale`). */
-function glyphMaskSize(variant: IconVariant): string {
-  const stroke = variantStrokeWidths[variant]
-  return stroke === badgeStrokeWidth ? 'contain' : `calc(100% * ${stroke} / ${badgeStrokeWidth})`
+  if (!isVariantIconName(name) || resolveIconVariant(name, variant) !== 'outline') return 1
+  return outlineIconStrokeWidth / badgeStrokeWidth
 }
 
 const centre = badgeBox / 2
@@ -342,6 +330,65 @@ export const badgeDiscValue = svgIconValue(
 export const iconRingValue = svgIconValue(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${badgeBox} ${badgeBox}" fill="none" stroke="#000" stroke-width="${outlineIconStrokeWidth}"><circle cx="${centre}" cy="${centre}" r="${badgeDiscRadius - outlineIconStrokeWidth / 2}"/></svg>`,
 )
+
+/**
+ * Each drawn icon's bare glyph: its badge's glyph drawn again on the outline icons' grid, Lucide's 24 units with
+ * about 2 of padding, at their stroke (`outlineIconStrokeWidth`), round caps and joins, so a bare glyph beside a Lucide
+ * icon matches it in stroke, size and weight rather than being the badge's smaller, heavier glyph. Where Lucide has
+ * the same drawing it is Lucide's own (ISC license): `added` its plus, `removed` its minus, the arrows its arrows,
+ * `changed` its move-vertical, `redeploy` its rotate-cw (whose head ends the ring, where Lucide's padding leaves it room,
+ * rather than at twelve), `import` its arrow-down-to-line, `read` its eye and `blocked` the slash of its ban. The rest
+ * are the badge's drawings fitted to a Lucide neighbour's box: `modified` to equal's, `renamed` to text-cursor's,
+ * `replace` to ellipsis-vertical's (three dashes where it has dots) and `breaking`'s crack to activity's height.
+ */
+const bareGlyphs: Record<VariantIconName, readonly string[]> = {
+  added: ['M5 12h14', 'M12 5v14'],
+  removed: ['M5 12h14'],
+  modified: ['M5 13.25C7.5 7.75 10 7.75 12 12S16.5 16.25 19 10.75'],
+  renamed: ['M7 2h10', 'M12 2v20', 'M7 22h10'],
+  moved: ['M5 12h14', 'm12 5 7 7-7 7'],
+  upgraded: ['m5 12 7-7 7 7', 'M12 19V5'],
+  downgraded: ['M12 5v14', 'm19 12-7 7-7-7'],
+  changed: ['M12 2v20', 'm8 18 4 4 4-4', 'm8 6 4-4 4 4'],
+  replace: ['M12 3.75v2.5', 'M12 10.75v2.5', 'M12 17.75v2.5'],
+  redeploy: ['M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8', 'M21 3v5h-5'],
+  import: ['M12 17V3', 'm6 11 6 6 6-6', 'M19 21H5'],
+  read: [
+    'M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0',
+    'M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+  ],
+  blocked: ['M4.929 4.929 19.071 19.071'],
+  breaking: ['M13.75 2L7.75 7.5L17 10.5L7 13.5L16.25 16.5L10.25 22'],
+}
+
+/** A bare glyph's paths as an icon image, drawn as the outline icons are. */
+function bareIconValue(name: VariantIconName): string {
+  return svgIconValue(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${badgeBox} ${badgeBox}" fill="none" stroke="#000" stroke-width="${outlineIconStrokeWidth}" stroke-linecap="round" stroke-linejoin="round">${bareGlyphs[name].map(d => `<path d="${d}"/>`).join('')}</svg>`,
+  )
+}
+
+/**
+ * Each drawn icon's bare glyph as an icon image: its badge's glyph drawn again on the outline icons' grid, at their
+ * stroke (`outlineIconStrokeWidth`), padding and optical size, Lucide's own drawing where Lucide has one. The default
+ * of `--projections-icon-<name>-bare`, which a host sets to draw its own, as it sets the disc and the ring.
+ */
+export const bareIconValues: Readonly<Record<VariantIconName, string>> = {
+  added: bareIconValue('added'),
+  removed: bareIconValue('removed'),
+  modified: bareIconValue('modified'),
+  renamed: bareIconValue('renamed'),
+  moved: bareIconValue('moved'),
+  upgraded: bareIconValue('upgraded'),
+  downgraded: bareIconValue('downgraded'),
+  changed: bareIconValue('changed'),
+  replace: bareIconValue('replace'),
+  redeploy: bareIconValue('redeploy'),
+  import: bareIconValue('import'),
+  read: bareIconValue('read'),
+  blocked: bareIconValue('blocked'),
+  breaking: bareIconValue('breaking'),
+}
 
 /** Mask properties, unprefixed and WebKit's, for a style object. */
 function maskStyle(image: string, size: string, composite?: {standard: string; webkit: string}): Record<string, string> {
@@ -364,7 +411,8 @@ function maskStyle(image: string, size: string, composite?: {standard: string; w
  * icons.css draws it in a frame, in `variant` (`iconVariants`; by default the icon's own, `defaultIconVariant`): its
  * token (`--projections-icon-<name>`, defined on the element or an ancestor) and, for a drawn icon
  * (`variantIconNames`), filled with the disc (`--projections-icon-badge`, a circle by default) with the glyph cut out,
- * outline inside the ring (`--projections-icon-ring`) or bare. An icon without variants is its glyph whatever
+ * outline inside the ring (`--projections-icon-ring`), or bare, its own glyph (`--projections-icon-<name>-bare`, by
+ * default `bareIconValues`). An icon without variants is its glyph whatever
  * `variant` asks for. Camel-cased CSS properties for a style object; give the element a size and a `currentColor`
  * background. A name the theme lacks draws nothing.
  */
@@ -377,12 +425,13 @@ export function iconMaskStyle(name: string, variant?: IconVariant): Record<strin
     return maskStyle(`${glyph}, var(--projections-icon-badge, ${badgeDiscValue})`, 'contain', {standard: 'exclude', webkit: 'xor'})
   }
   if (drawn === 'outline') {
-    return maskStyle(`${glyph}, var(--projections-icon-ring, ${iconRingValue})`, `${glyphMaskSize(drawn)}, contain`, {
+    const size = `calc(100% * ${outlineIconStrokeWidth} / ${badgeStrokeWidth})`
+    return maskStyle(`${glyph}, var(--projections-icon-ring, ${iconRingValue})`, `${size}, contain`, {
       standard: 'add',
       webkit: 'source-over',
     })
   }
-  return maskStyle(glyph, glyphMaskSize(drawn))
+  return maskStyle(`var(--projections-icon-${name}-bare, ${bareIconValues[name]})`, 'contain')
 }
 
 /** The arrow turned a whole number of quarter turns clockwise about the disc's centre, so every arrow is the same shape. */
@@ -497,12 +546,11 @@ const lucideIcons: Record<Exclude<IconName, PartIconName | VariantIconName>, Ico
 }
 
 const isPartIcon = (name: IconName): name is PartIconName => name in partIconSvgs
-const isVariantIcon = (name: IconName): name is VariantIconName => variantIconNames.includes(name)
 
 /** An icon's default token value: a part icon's SVG, a badge's glyph, or a Lucide icon. */
 function defaultIconValue(name: IconName): string {
   if (isPartIcon(name)) return svgIconValue(partIconSvgs[name])
-  return isVariantIcon(name) ? badgeGlyph(name) : lucide(lucideIcons[name])
+  return isVariantIconName(name) ? badgeGlyph(name) : lucide(lucideIcons[name])
 }
 
 /** The default value of every icon token: the badge glyphs, Lucide icons and the part icons, the same in light and dark. */

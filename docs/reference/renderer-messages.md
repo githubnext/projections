@@ -106,11 +106,19 @@ A badge's disc by default (`--projections-icon-badge`): a solid circle filling t
 badgeIconNames: Array<"added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload">
 ```
 
-The icons drawn as badges, a solid disc with the glyph cut out of it, so they read as marks rather than text: the
-change kinds (`added` to `moved`, and a version's `upgraded`, `downgraded` or `changed`), the planned actions
-(`replace` to `blocked`) and `breaking`, which sits beside them in a change's status. Every other icon is an
-outline glyph: severity, compatibility levels, the policy and coverage notes a comparator adds after a change's
-status, and `varied`. A note asks for an outline icon of its own, never a change kind's.
+The icons drawn as badges by default, a solid disc with the glyph cut out of it so they read as marks rather than
+text (`defaultIconVariant` is `filled`): every drawn icon (`variantIconNames`). Every other icon is an outline glyph.
+A note asks for an outline icon of its own, never a change kind's.
+
+### `bareIconValues`
+
+```ts
+bareIconValues: Readonly<Record<"added" | "blocked" | "breaking" | "changed" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "upgraded", string>>
+```
+
+Each drawn icon's bare glyph as an icon image: its badge's glyph drawn again on the outline icons' grid, at their
+stroke (`outlineIconStrokeWidth`), padding and optical size, Lucide's own drawing where Lucide has one. The default
+of `--projections-icon-<name>-bare`, which a host sets to draw its own, as it sets the disc and the ring.
 
 ### `ColorMode`
 
@@ -220,6 +228,14 @@ defaultComparisonModes: Array<"animated" | "diff" | "side-by-side" | "swipe">
 ```
 
 The modes a renderer supports when it declares none: every progress-driven mode.
+
+### `defaultIconVariant`
+
+```ts
+defaultIconVariant(name: string): "bare" | "filled" | "outline"
+```
+
+The variant an icon is drawn in when none is asked for: `filled` for a drawn icon (`variantIconNames`), else `bare`.
 
 ### `defaultThemeTokens`
 
@@ -449,17 +465,30 @@ Every message a host sends a renderer, without its envelope (`HostEnvelope`), as
 `connectRenderer` hands each to the matching `RendererHandlers` member; a renderer receives `init` first and again
 whenever the document changes, and every other message may arrive at any time after it.
 
+### `iconGlyphScale`
+
+```ts
+iconGlyphScale(name: string, variant?: "bare" | "filled" | "outline"): number
+```
+
+How much icon `name` in `variant` (by default its own) scales its glyph from its token's size, about the centre: the
+outline variant draws its badge's glyph, drawn at `badgeStrokeWidth`, scaled to `outlineIconStrokeWidth` inside its
+ring. 1 for every other variant and every other icon: a badge's glyph is its token's size, and a bare glyph its own.
+
 ### `iconMaskStyle`
 
 ```ts
-iconMaskStyle(name: string): Record<string, string>
+iconMaskStyle(name: string, variant?: "bare" | "filled" | "outline"): Record<string, string>
 ```
 
 The mask that draws icon `name` where the SDK's icons.css doesn't apply, such as a host's own UI, exactly as
-icons.css draws it in a frame: its token (`--projections-icon-<name>`, defined on the element or an ancestor) and,
-for a badge (`badgeIconNames`), the disc (`--projections-icon-badge`, a circle by default) with the glyph cut out.
-Camel-cased CSS properties for a style object; give the element a size and a `currentColor` background. A name the
-theme lacks draws nothing.
+icons.css draws it in a frame, in `variant` (`iconVariants`; by default the icon's own, `defaultIconVariant`): its
+token (`--projections-icon-<name>`, defined on the element or an ancestor) and, for a drawn icon
+(`variantIconNames`), filled with the disc (`--projections-icon-badge`, a circle by default) with the glyph cut out,
+outline inside the ring (`--projections-icon-ring`), or bare, its own glyph (`--projections-icon-<name>-bare`, by
+default `bareIconValues`). An icon without variants is its glyph whatever
+`variant` asks for. Camel-cased CSS properties for a style object; give the element a size and a `currentColor`
+background. A name the theme lacks draws nothing.
 
 ### `IconName`
 
@@ -514,6 +543,19 @@ never carries meaning alone: it always accompanies its word.
   three; strokes converge on it (extract), two dots sit either side of a
   dashed divider (compare), and strokes leave it (render).
 
+The change kinds, the version changes, the planned actions and `breaking`
+are drawn by Projections in three variants (`iconVariants`, `variantIconNames`):
+filled (a badge, by default), outline (in a ring) and bare (the glyph alone).
+
+### `iconRingValue`
+
+```ts
+iconRingValue: string
+```
+
+An outline variant's ring by default (`--projections-icon-ring`), as in icons.css: a circle at the outline icons'
+stroke (`outlineIconStrokeWidth`), its outer edge on the badge's disc's.
+
 ### `iconToken`
 
 ```ts
@@ -537,6 +579,37 @@ type IconTokenName = "icon-added" | "icon-additive" | "icon-agent" | "icon-appli
 ```
 
 The theme token that holds an icon's image, `icon-<name>` (`iconToken`).
+
+### `IconVariant`
+
+```ts
+type IconVariant = "bare" | "filled" | "outline"
+```
+
+A way to draw a drawn icon (`iconVariants`): filled, outline or bare.
+
+### `iconVariants`
+
+```ts
+iconVariants: readonly ["filled", "outline", "bare"]
+```
+
+How an icon Projections draws itself (`variantIconNames`) is drawn, each from the same glyph:
+
+- `filled`: a badge, a solid disc with the glyph cut out of it, so it reads as a mark rather than text;
+- `outline`: the glyph inside an unfilled ring, both at the outline icons' stroke (`outlineIconStrokeWidth`);
+- `bare`: the glyph alone, drawn again on the outline icons' grid (`bareIconValues`) so that it matches them, as
+  Lucide draws its icons: the same stroke, padding and optical size.
+
+Every other icon has one form, its glyph alone, which is `bare`.
+
+### `iconVariantsOf`
+
+```ts
+iconVariantsOf(name: string): Array<"bare" | "filled" | "outline">
+```
+
+The variants an icon can be drawn in: all of them for a drawn icon (`variantIconNames`), else only `bare`.
 
 ### `InitPayload`
 
@@ -615,6 +688,14 @@ isSubjectIconName(value: unknown): value is "application" | "bytecode" | "comman
 ```
 
 Whether a value names a subject icon (`subjectIconNames`).
+
+### `isVariantIconName`
+
+```ts
+isVariantIconName(name: string): name is "added" | "blocked" | "breaking" | "changed" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "upgraded"
+```
+
+Whether an icon is drawn in every variant (`variantIconNames`).
 
 ### `LegendItem`
 
@@ -1151,6 +1232,14 @@ them to renderer CSS as `--projections-<name>`.
 | `tokens` | `tokens: Record<string, string>` | Token values by name, at most `rendererLimits.themeTokens`, each at most `rendererLimits.tokenLength` characters; `icon-*` tokens hold icon values (`isIconValue`). Read them through `resolveThemeTokens`, which fills in defaults. |
 | `version` | `version?: number` | The token set the host follows (`themeTokenSetVersion`). Missing tokens fall back to that set's defaults. |
 
+### `resolveIconVariant`
+
+```ts
+resolveIconVariant(name: string, variant?: "bare" | "filled" | "outline"): "bare" | "filled" | "outline"
+```
+
+The variant icon `name` is drawn in when `variant` is asked for: that variant if the icon has it, else its default.
+
 ### `resolveThemeTokens`
 
 ```ts
@@ -1357,3 +1446,15 @@ tokenVar(name: ThemeTokenName): string
 ```
 
 `var(--projections-<name>)`: a theme token as a CSS value, for the rare inline style.
+
+### `variantIconNames`
+
+```ts
+variantIconNames: Array<"added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload">
+```
+
+The icons Projections draws itself, each in every variant (`iconVariants`): the change kinds (`added` to `moved`,
+and a version's `upgraded`, `downgraded` or `changed`), the planned actions (`replace` to `blocked`) and
+`breaking`, which sits beside them in a change's status. Each glyph is drawn for its disc at one stroke, so it fits
+the disc and the ring alike. Every other icon (severity, compatibility levels, the notes a comparator adds after a
+change's status, `varied`, the subjects and the projection parts) has one form, its glyph alone.

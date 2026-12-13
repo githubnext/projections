@@ -7456,13 +7456,15 @@ Props of `HttpRoute`.
 ### `Icon`
 
 ```ts
-Icon({ name, className }: { className?: string; name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" }): Element
+Icon({ name, variant, className }: { className?: string; name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"; variant?: "bare" | "filled" | "outline" }): Element
 ```
 
 An icon from the host's icon vocabulary (the SDK's `iconNames`): a
 `data-icon` element the SDK's `icons.css` draws as a mask of the theme token
-`--projections-icon-<name>` in `currentColor`, 1em square. It is hidden from
-assistive technology: always put the word it stands for beside it.
+`--projections-icon-<name>` in `currentColor`, 1em square. A drawn icon (the
+SDK's `variantIconNames`) is drawn in `variant` (`filled`, `outline` or
+`bare`; by default its own, `filled`); any other icon has one form. It is
+hidden from assistive technology: always put the word it stands for beside it.
 
 ### `Identifier`
 
@@ -8005,7 +8007,7 @@ row's `tspan`s (spacing between them with `dx` is centred with them). Lay its te
 ### `SvgIcon`
 
 ```ts
-SvgIcon({ name, x, y, size, className }: { className?: string; name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"; size: number; x: number; y: number }): Element
+SvgIcon({ name, variant, x, y, size, className }: { className?: string; name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"; size: number; variant?: "bare" | "filled" | "outline"; x: number; y: number }): Element
 ```
 
 An icon inside SVG: a `size` square whose top-left corner is at `x`, `y`,
@@ -8013,7 +8015,8 @@ drawn in the SVG's `color`. It is SVG throughout (a rect in `currentColor`
 under an SVG mask of the icon's images, which the SDK's `icons.css`
 resolves from the theme tokens), so it follows every transform the
 drawing is under: CSS masks inside a `foreignObject` don't in WebKit. A
-badge is its disc with the glyph cut out.
+drawn icon is drawn in `variant` as `Icon` draws it: filled, its disc with the
+glyph cut out; outline, the glyph in its ring; bare, the glyph alone.
 
 ### `SvgValueChange`
 

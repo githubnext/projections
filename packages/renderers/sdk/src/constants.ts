@@ -32,16 +32,10 @@ export const iconTokenLength = 4096
 export const badgeStrokeWidth = 2.75
 /**
  * The stroke of the outline icons (the default UI's Lucide icons, the circle of `info` or `additive` among them), in
- * their 24-unit box. A drawn icon's outline variant draws its glyph and its ring at this stroke, so a ringed glyph
- * has the weight of the outline icons beside it.
+ * their 24-unit box. A drawn icon's outline variant draws its glyph and its ring at this stroke, and its bare variant
+ * its own glyph (`bareGlyphs` in icons.ts), so either has the weight of the outline icons beside it.
  */
 export const outlineIconStrokeWidth = 2.25
-/**
- * The stroke a drawn icon's bare variant draws its glyph at, in the badge's 24-unit box: the glyph is scaled from
- * `badgeStrokeWidth` to it. Its own stroke by default, the same glyph as in its badge; `outlineIconStrokeWidth`
- * would match the outline icons and text beside it, at a smaller glyph.
- */
-export const bareIconStrokeWidth = badgeStrokeWidth
 /** The radius of a badge's disc, about the centre of its 24-unit box; an outline variant's ring has its outer edge here. */
 export const badgeDiscRadius = 11
 

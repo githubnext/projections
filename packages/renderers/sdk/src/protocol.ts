@@ -12,6 +12,7 @@ export {
 export {
   badgeDiscValue,
   badgeIconNames,
+  bareIconValues,
   defaultIconVariant,
   iconGlyphScale,
   iconMaskStyle,

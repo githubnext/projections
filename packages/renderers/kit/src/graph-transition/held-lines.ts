@@ -1,6 +1,5 @@
 // How the held union's routes run along one another: each route's course read once, by cell.
 import type {Point} from '../edge-arrows.js'
-import type {GraphLayout} from '../layout.js'
 import {sampleSpline, type Spline} from '../splines.js'
 import {heldLineApart, heldLineRun, heldTraceSpacing} from '../constants.js'
 
@@ -58,21 +57,21 @@ function plot(grid: LineGrid, key: string, look: string, route: Spline, cells?: 
 }
 
 /**
- * The routes among `keys` that run along a route drawn differently in `layout` (`looks`, each route's look by its key)
- * for more than `heldLineRun`, as each other route's own run: whichever is painted last would hide the other, as the
- * union's own routes, laid out on tracks apart, never do. Routes drawn alike may share a course (a trunk), and routes
- * that only meet or cross run along one another briefly. Only the routes that reach near one of `keys` (and are in
- * `among`, when given) are looked at, point by point.
+ * Each of the routes among `keys` that runs along a route drawn differently among `routes` (by key; `looks`, each
+ * route's look by its key) for more than `heldLineRun`, as each other route's own run, with the routes it runs along:
+ * whichever is painted last would hide the other, as the union's own routes, laid out on tracks apart, never do. Routes
+ * drawn alike may share a course (a trunk), and routes that only meet or cross run along one another briefly. Only the
+ * routes that reach near one of `keys` (and are in `among`, when given) are looked at, point by point.
  */
-export function routesAlong(
-  layout: GraphLayout,
+export function linesAlong(
+  routes: ReadonlyMap<string, Spline>,
   keys: Iterable<string>,
   looks: ReadonlyMap<string, string>,
   among?: ReadonlySet<string>,
-): Set<string> {
-  const found = new Set<string>()
+): Map<string, Set<string>> {
+  const found = new Map<string, Set<string>>()
   const kept = [...keys].flatMap(key => {
-    const route = layout.routes.get(key)
+    const route = routes.get(key)
     if (!route) return []
     const {points} = trace(route)
     return points.length ? [{key, points}] : []
@@ -87,7 +86,7 @@ export function routesAlong(
     }
   }
   const grid: LineGrid = new Map()
-  for (const [key, route] of layout.routes) if (!among || among.has(key)) plot(grid, key, looks.get(key) ?? '', route, reach)
+  for (const [key, route] of routes) if (!among || among.has(key)) plot(grid, key, looks.get(key) ?? '', route, reach)
   // The routes drawn otherwise than `key` (`look`) that a point lies along.
   const along = (key: string, look: string, point: Point) => {
     const near = new Set<string>()
@@ -111,11 +110,28 @@ export function routesAlong(
       const next = new Map<string, number>()
       for (const other of along(key, looks.get(key) ?? '', point)) next.set(other, (runs.get(other) ?? 0) + 1)
       runs = next
-      if ([...runs.values()].some(run => run * heldTraceSpacing > heldLineRun)) {
-        found.add(key)
-        break
+      for (const [other, run] of runs) {
+        if (run * heldTraceSpacing > heldLineRun) found.set(key, (found.get(key) ?? new Set<string>()).add(other))
       }
     }
+  }
+  return found
+}
+
+/**
+ * The routes among `keys` that run along a route drawn differently (see `linesAlong`), other than one `allowed` lets it
+ * (the routes each may run along, by key).
+ */
+export function routesAlong(
+  routes: ReadonlyMap<string, Spline>,
+  keys: Iterable<string>,
+  looks: ReadonlyMap<string, string>,
+  among?: ReadonlySet<string>,
+  allowed?: ReadonlyMap<string, ReadonlySet<string>>,
+): Set<string> {
+  const found = new Set<string>()
+  for (const [key, others] of linesAlong(routes, keys, looks, among)) {
+    if ([...others].some(other => !allowed?.get(key)?.has(other))) found.add(key)
   }
   return found
 }

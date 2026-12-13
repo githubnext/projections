@@ -6,7 +6,7 @@ import type {GraphFrame} from '../graph-transition.js'
 import {followEndpoints} from '../splines.js'
 import {heldUnionAttempts, heldUnionMost} from '../constants.js'
 import {heldCrossings, heldRoutesCross, heldRoutesOverlap, heldSamples, type MoveWindow} from './held-crossings.js'
-import {heldLinesClash, heldLinesDrawn, heldRoutes} from './held-routes.js'
+import {heldLinesAllowed, heldLinesClash, heldLinesDrawn, heldRoutes} from './held-routes.js'
 import {moveCollides} from './collisions.js'
 import {directRoute, smoothJoins} from './morph.js'
 import type {Ends} from './timing.js'
@@ -169,8 +169,10 @@ function keepRoutes(
     const trial = replaced(stages, held, routed)
     const samples = heldSamples(trial, moves, routed)
     if (!samples) return
-    const drawing = heldLinesDrawn(frame(trial), kept, samples)
-    const crossing = new Set([...drawing.crossing, ...heldLinesClash(routed, kept, looks, drawing)])
+    // What a held route already runs along unheld, at both ends and through the moves, is no new overlap.
+    const allowed = heldLinesAllowed(first, last, frame(stages), kept, samples, looks)
+    const drawing = heldLinesDrawn(frame(trial), kept, samples, looks, allowed)
+    const crossing = new Set([...drawing.crossing, ...heldLinesClash(routed, kept, looks, drawing, allowed)])
     if (!crossing.size) {
       stages.splice(0, stages.length, ...trial)
       return

@@ -5,7 +5,7 @@ import type {GraphFrame} from '../graph-transition.js'
 import {sampleSpline, type Spline} from '../splines.js'
 import {heldVisible, pixelTolerance} from '../constants.js'
 import {passedThrough} from './held-crossings.js'
-import {routesAlong} from './held-lines.js'
+import {linesAlong, routesAlong} from './held-lines.js'
 import {samePoint} from '../tolerance.js'
 import type {Ends} from './timing.js'
 
@@ -108,45 +108,71 @@ export interface HeldDrawing {
   cards: Set<string>
   /** The routes drawn at any of the frames read, by key. */
   routes: Set<string>
-  /** The routes among those asked about drawn through a card at any of them, by key. */
+  /** Each of the routes asked about, by key, with the routes drawn differently it runs along at any of them. */
+  along: Map<string, Set<string>>
+  /** The routes among those asked about drawn through a card, or along a route `allowed` doesn't let them, at any of them. */
   crossing: Set<string>
+}
+
+/** Adds the routes each key runs along (`more`) to those already known (`known`). */
+function addLines(known: Map<string, Set<string>>, more: ReadonlyMap<string, ReadonlySet<string>>): Map<string, Set<string>> {
+  for (const [key, others] of more) known.set(key, new Set([...(known.get(key) ?? []), ...others]))
+  return known
 }
 
 /**
  * What `frame` draws at any of the progress values `samples` (across each move into and out of the held union, see
- * `heldSamples`), and which of the relationships among `keys` (by route key) it draws through a card then. Cards and
- * relationships fade in or out once each, so whatever is drawn while the union is held is drawn at one end of the hold:
- * these are every card and route the held union shows.
+ * `heldSamples`), and which of the relationships among `keys` (by route key) it draws through a card then, or along a
+ * route drawn differently (`looks`, see `linesAlong`) that `allowed` doesn't let it: a route moving past a held one can
+ * lie along it mid-move, though the two share no card and lie apart in every layout. Cards and relationships fade in or
+ * out once each, so whatever is drawn while the union is held is drawn at one end of the hold: these are every card and
+ * route the held union shows.
  */
 export function heldLinesDrawn(
   frame: (progress: number) => GraphFrame,
   keys: ReadonlySet<string>,
   samples: readonly number[],
+  looks: ReadonlyMap<string, string>,
+  allowed: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
 ): HeldDrawing {
-  const drawing: HeldDrawing = {cards: new Set(), routes: new Set(), crossing: new Set()}
+  const drawing: HeldDrawing = {cards: new Set(), routes: new Set(), along: new Map(), crossing: new Set()}
   for (const progress of samples) {
     const drawn = frame(progress)
     for (const node of drawn.nodes) drawing.cards.add(node.id)
     const cards = drawn.nodes.filter(node => !node.group && node.opacity > heldVisible)
+    const shown = new Map<string, Spline>()
     for (const edge of drawn.edges) {
       drawing.routes.add(edge.key)
-      if (!keys.has(edge.key) || edge.containment || edge.opacity <= heldVisible) continue
-      if (passedThrough(sampleSpline(edge.points), cards).length) drawing.crossing.add(edge.key)
+      if (edge.containment || edge.opacity <= heldVisible) continue
+      shown.set(edge.key, edge.points)
+      if (keys.has(edge.key) && passedThrough(sampleSpline(edge.points), cards).length) drawing.crossing.add(edge.key)
     }
+    addLines(
+      drawing.along,
+      linesAlong(
+        shown,
+        [...keys].filter(key => shown.has(key)),
+        looks,
+      ),
+    )
+  }
+  for (const [key, others] of drawing.along) {
+    if ([...others].some(other => !allowed.get(key)?.has(other))) drawing.crossing.add(key)
   }
   return drawing
 }
 
 /**
  * The routes among `keys` that the held union (`held`) draws through a card, or along a route drawn differently
- * (`looks`, see `routesAlong`), counting only the cards and routes it shows (`drawing`): it stands still while held.
- * Boundaries are left out.
+ * (`looks`, see `routesAlong`) that `allowed` doesn't let it, counting only the cards and routes it shows (`drawing`):
+ * it stands still while held. Boundaries are left out.
  */
 export function heldLinesClash(
   held: GraphLayout,
   keys: ReadonlySet<string>,
   looks: ReadonlyMap<string, string>,
   drawing: Pick<HeldDrawing, 'cards' | 'routes'>,
+  allowed?: ReadonlyMap<string, ReadonlySet<string>>,
 ): Set<string> {
   const cards = [...held.points]
     .filter(([id]) => !held.groups.has(id) && drawing.cards.has(id))
@@ -154,10 +180,28 @@ export function heldLinesClash(
       const size = held.sizes.get(id)
       return size ? [{id, ...point, ...size}] : []
     })
-  const found = routesAlong(held, keys, looks, drawing.routes)
+  const found = routesAlong(held.routes, keys, looks, drawing.routes, allowed)
   for (const key of keys) {
     const route = held.routes.get(key)
     if (route && passedThrough(sampleSpline(route), cards).length) found.add(key)
   }
   return found
+}
+
+/**
+ * The routes each of `keys` already runs along as the transition draws it without holding it: in `before` and `after`,
+ * as the router laid them out, and at any of `samples` of `unheld` (see `heldLinesDrawn`). Drawing one held may run along
+ * those, which shows nothing new.
+ */
+export function heldLinesAllowed(
+  before: GraphLayout,
+  after: GraphLayout,
+  unheld: (progress: number) => GraphFrame,
+  keys: ReadonlySet<string>,
+  samples: readonly number[],
+  looks: ReadonlyMap<string, string>,
+): Map<string, Set<string>> {
+  const allowed = new Map<string, Set<string>>()
+  for (const layout of [before, after]) addLines(allowed, linesAlong(layout.routes, keys, looks))
+  return addLines(allowed, heldLinesDrawn(unheld, keys, samples, looks).along)
 }

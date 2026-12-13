@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {comparisonModel, createGraphTransition, scheduleSteps} from '../dist/index.js'
 import {heldUnion} from '../dist/graph-transition/held-union.js'
 import {heldCrossings, heldRoutesCross, heldRoutesOverlap, heldSamples} from '../dist/graph-transition/held-crossings.js'
+import {heldLinesDrawn} from '../dist/graph-transition/held-routes.js'
 import {sampleSpline} from '../dist/splines.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
 
@@ -378,3 +379,32 @@ for (const [name, sides, orientations, keys] of [
     })
   }
 }
+
+test('a held route that a route drawn differently, from other cards, passes along mid-move is found', () => {
+  const line = (y, from = 0, to = 120) => [
+    {x: from, y},
+    {x: from + (to - from) / 3, y},
+    {x: from + ((to - from) * 2) / 3, y},
+    {x: to, y},
+  ]
+  const edge = (key, fromId, toId, points) => ({key, fromId, toId, opacity: 1, containment: false, points})
+  // The held route stands still; another, between two other cards, sweeps across it and lies along it at the move's middle.
+  const frame = progress => ({
+    nodes: [],
+    edges: [edge('held', 'a', 'b', line(0)), edge('passing', 'c', 'd', line(60 - 120 * progress, -20, 140))],
+  })
+  const looks = passing =>
+    new Map([
+      ['held', 'unchanged'],
+      ['passing', passing],
+    ])
+  const samples = [0, 0.25, 0.5, 0.75, 1]
+  assert.deepEqual([...heldLinesDrawn(frame, new Set(['held']), samples, looks('added')).crossing], ['held'])
+  // One drawn alike may share its course, as a trunk does.
+  assert.deepEqual([...heldLinesDrawn(frame, new Set(['held']), samples, looks('unchanged')).crossing], [])
+  // Nor one the transition already draws along it without holding it.
+  const allowed = new Map([['held', new Set(['passing'])]])
+  assert.deepEqual([...heldLinesDrawn(frame, new Set(['held']), samples, looks('added'), allowed).crossing], [])
+  // Away from the middle it never meets it.
+  assert.deepEqual([...heldLinesDrawn(frame, new Set(['held']), [0, 0.25, 0.75, 1], looks('added')).crossing], [])
+})

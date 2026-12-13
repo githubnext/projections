@@ -142,5 +142,5 @@ export function heldRoutesOverlap(
     const ids = edge ? [edge.from, edge.to].filter(id => moved.has(id)) : []
     if (ids.length) own.set(key, ids)
   }
-  return new Set([...routesAlong(held, own.keys(), looks)].flatMap(key => own.get(key) ?? []))
+  return new Set([...routesAlong(held.routes, own.keys(), looks)].flatMap(key => own.get(key) ?? []))
 }

@@ -2,7 +2,7 @@
 //! restored for it with the repository's own `dotnet`.
 
 use anyhow::{Context as _, Result, bail, ensure};
-use paths::{joined, labels, located, normalized};
+use paths::{joined, labels, located, normalized, unrooted};
 use projections_extractor_dotnet_support::Dotnet;
 use projections_extractor_sdk::{
     Context, Descriptor, Scratch, Trust, array, extraction, key, object, path, read_json, relationship, strings, text, unique_relationships,
@@ -284,6 +284,8 @@ fn restored(cx: &Context, d: &Value) -> Result<(Vec<Project>, Vec<String>)> {
             assets: model,
         });
     }
+    // What MSBuild and NuGet said names the checkout's files by their absolute paths.
+    let skipped: Vec<String> = skipped.iter().map(|reason| unrooted(cx, reason)).collect();
     ensure!(
         !assets.is_empty() || skipped.is_empty(),
         "No project could be restored. {} Install the workloads they need (dotnet workload restore), extract Windows-only projects on Windows, grant the restore access to the feeds, grant the environment variables that set the properties their build passes, or list the projects to restore in inputs.projects",

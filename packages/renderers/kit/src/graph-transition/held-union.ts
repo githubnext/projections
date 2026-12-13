@@ -108,7 +108,10 @@ export function holdUnion(
     const moved = new Set([...held.points].filter(([id, point]) => union.points.get(id) !== point).map(([id]) => id))
     const still = new Set([...heldRoutesCross(held, moved, ends), ...heldRoutesOverlap(held, moved, ends, looks)])
     const trial = stages.map((stage, index) => (index > 0 && index < stages.length - 1 && stage === union ? held : stage))
-    const crossing = still.size ? still : heldCrossings(frame(trial), moved, heldSamples(trial, moves, held))
+    const samples = heldSamples(trial, moves, held)
+    // Moves too long to read closely enough: the union stays as it is.
+    if (!samples) return
+    const crossing = still.size ? still : heldCrossings(frame(trial), moved, samples)
     if (!crossing.size) {
       stages.splice(0, stages.length, ...trial)
       return

@@ -128,20 +128,25 @@ test('a kept card whose own route back to it bends through it is found', () => {
 })
 
 test('a card that sweeps past a route between two frames of a move is still found', () => {
-  // A 50-unit card moving 2,000 units across a route that stands still: at a fixed dozen frames it is never on it.
-  const [before, held] = [layout({card: {x: 0, y: 2040}}), layout({card: {x: 0, y: 40}})]
+  // A 50-unit card moving 1,000 units across a route that stands still: at a fixed dozen frames it is never on it.
+  const [before, held] = [layout({card: {x: 0, y: 1040}}), layout({card: {x: 0, y: 40}})]
   const route = [
-    {x: -100, y: 2000},
-    {x: -30, y: 2000},
-    {x: 30, y: 2000},
-    {x: 100, y: 2000},
+    {x: -100, y: 1000},
+    {x: -30, y: 1000},
+    {x: 30, y: 1000},
+    {x: 100, y: 1000},
   ]
   const frame = progress => ({
-    nodes: [{id: 'card', x: 0, y: 2040 - 2000 * progress, width: 50, height: 50, opacity: 1, group: false}],
+    nodes: [{id: 'card', x: 0, y: 1040 - 1000 * progress, width: 50, height: 50, opacity: 1, group: false}],
     edges: [{key: 'line', fromId: 'a', toId: 'b', opacity: 1, containment: false, points: route}],
   })
   const samples = heldSamples([before, held], [{time: 0.5, radius: 0.5}], held)
   assert.deepEqual([...heldCrossings(frame, new Set(['card']), samples)], ['card'])
+})
+
+test('a move too long to read closely enough holds no union at all', () => {
+  const [before, held] = [layout({card: {x: 0, y: 0}}), layout({card: {x: 0, y: 4000}})]
+  assert.equal(heldSamples([before, held], [{time: 0.5, radius: 0.5}], held), undefined)
 })
 
 test('a kept card whose route would run along one drawn differently is found; one drawn alike may share its course', () => {

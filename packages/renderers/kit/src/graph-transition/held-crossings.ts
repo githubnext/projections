@@ -93,10 +93,11 @@ function passedThrough<T extends Box & {id: string}>(points: readonly Point[], c
  * The progress values at which the held union's moves are read: across each move into or out of a stage that holds it
  * (`held`, by index into `stages`), both ends included, close enough together that no card moves further than
  * `heldSweepStep` from one to the next, however its move eases (`heldEaseSlope`), so none can pass a route unseen
- * between two; at least `heldUnionSamples` and at most `heldSweepMost` a move. While it is held it stands still, which
+ * between two; at least `heldUnionSamples` a move. Undefined when a move would need more than `heldSweepMost`: its cards
+ * travel too far to read closely enough, so the union is not held. While it is held it stands still, which
  * `heldRoutesCross` checks whatever is visible when.
  */
-export function heldSamples(stages: readonly GraphLayout[], moves: readonly MoveWindow[], held: GraphLayout): number[] {
+export function heldSamples(stages: readonly GraphLayout[], moves: readonly MoveWindow[], held: GraphLayout): number[] | undefined {
   const samples: number[] = []
   for (const [index, move] of moves.entries()) {
     const [from, to] = [stages[index], stages[index + 1]]
@@ -106,7 +107,8 @@ export function heldSamples(stages: readonly GraphLayout[], moves: readonly Move
       const next = to.points.get(id)
       if (next) furthest = Math.max(furthest, Math.hypot(next.x - point.x, next.y - point.y))
     }
-    const count = Math.min(heldSweepMost, Math.max(heldUnionSamples, Math.ceil((furthest * heldEaseSlope) / heldSweepStep)))
+    const count = Math.max(heldUnionSamples, Math.ceil((furthest * heldEaseSlope) / heldSweepStep))
+    if (count > heldSweepMost) return undefined
     const start = move.time - move.radius,
       end = move.time + move.radius
     for (let step = 0; step <= count; step++) samples.push(start + ((end - start) * step) / count)

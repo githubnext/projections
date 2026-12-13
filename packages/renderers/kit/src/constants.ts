@@ -249,7 +249,7 @@ export const heldTraceSpacing = 2
 export const heldSweepStep = 20
 /** The steepest a move's easing gets (`smootherstep`'s 1.875), as a multiple of its mean speed, rounded up. */
 export const heldEaseSlope = 2
-/** The most frames read across one move, whatever its cards' travel: a move of over 1,200 units is read more coarsely. */
+/** The most frames read across one move: a move whose cards travel further (over 1,200 units) isn't held at all. */
 export const heldSweepMost = 120
 
 // graph-transition/crossing.ts

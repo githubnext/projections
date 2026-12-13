@@ -45,8 +45,12 @@ export class FrameLifecycle {
     this.readyTimer = this.startReadyTimer()
   }
 
+  /** Whether the frame has started opening its renderer's document another way (`rearm`). */
+  reopening = false
+
   /** The frame is opening its renderer's document another way: the renderer gets the full ready timeout again. */
   rearm(): void {
+    this.reopening = true
     this.view.clearTimeout(this.unansweredTimer)
     this.view.clearTimeout(this.readyTimer)
     this.readyTimer = this.startReadyTimer()

@@ -123,7 +123,7 @@ mod tests {
         acknowledge(&base, "../x", &token);
         acknowledge(
             &base,
-            &again.file_name().unwrap().to_string_lossy().trim_end_matches(SUFFIX),
+            again.file_name().unwrap().to_string_lossy().trim_end_matches(SUFFIX),
             "other",
         );
         assert!(again.exists());

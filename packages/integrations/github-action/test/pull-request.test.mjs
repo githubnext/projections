@@ -16,6 +16,7 @@ import {
   customComparator,
   comparisonIndex,
   manifestProblem,
+  maxBaseRuns,
   mergeParents,
   notable,
   planFile,
@@ -443,6 +444,13 @@ test('nothing changed deletes the comment; a base not projected yet says so; ske
     () => checkIndex(comparison([], {base: {revision: sha('a'), ref: 'main', missing: 'x', finished: [1, '2 @x']}})),
     /base\.finished is invalid/u,
   )
+  // Every finished run a page of base runs can hold, re-runs included, and no more.
+  const finished = count => ({
+    base: {revision: sha('a'), ref: 'main', missing: 'x', finished: Array.from({length: count}, (_, i) => i + 1)},
+  })
+  assert.deepEqual(checkIndex(comparison([], finished(4))).base.finished, [1, 2, 3, 4])
+  assert.deepEqual(checkIndex(comparison([], finished(maxBaseRuns))).base.finished.length, maxBaseRuns)
+  assert.throws(() => checkIndex(comparison([], finished(maxBaseRuns + 1))), /base\.finished is invalid/u)
   assert.throws(
     () => checkIndex(comparison([], {base: {revision: sha('a'), ref: 'main', missing: 'x', moved: 'main'}})),
     /base\.moved is invalid/u,

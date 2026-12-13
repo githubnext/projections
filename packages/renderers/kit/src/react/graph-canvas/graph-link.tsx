@@ -118,6 +118,7 @@ export function RaisedLink({link, drawing, hot}: {link: DrawnLink; drawing: Draw
       className={`graph-link-raised${linkRecedes(link, drawing) ? ' receded' : ''}${synthetic && hot ? ' hot' : ''}`}
       opacity={link.edge.opacity}
       data-edge-key={link.edge.key}
+      data-merged-into={link.mergedInto}
       {...surfaceMark('route')}
       {...(synthetic ? {} : {'data-projections-ring-with': link.edge.id})}
     >
@@ -248,9 +249,11 @@ export function Arrowheads({
   const {props, receded} = drawing
   return (
     <g className="graph-arrowheads" aria-hidden="true" {...surfaceMark('route')}>
-      {links.map(({edge, arrow, paint}) => (
+      {/* A relationship an edge label's arrow draws comes after the arrow's own head, so its ring is drawn over it. */}
+      {[...links.filter(link => !link.mergedInto), ...links.filter(link => link.mergedInto)].map(({edge, arrow, paint, mergedInto}) => (
         <g
           key={edge.key}
+          data-merged-into={mergedInto}
           className={`graph-link-head${props.focus && (receded(edge.fromId) || receded(edge.toId)) ? ' receded' : ''}${hot.has(edge.key) ? ' hot' : ''}`}
           opacity={edge.opacity}
           data-edge-key={edge.key}

@@ -408,6 +408,11 @@
   border-radius: var(--projections-radius-lg);
   box-shadow: var(--projections-shadow-lg);
 }
+/* The relationships of an edge label's arrow open from the footer's right edge, where the list is anchored. */
+.picked-routes .shared-routes-list {
+  right: 0;
+  left: auto;
+}
 .shared-routes-list button {
   width: 100%;
   justify-content: flex-start;
@@ -522,6 +527,18 @@
  * Edge labels (`EdgeLabelLayer`): a pill on the stage's color, so the line breaks around it, its text muted, or in its
  * relationship's change hue on that neutral backing (change hues never stack on another strong color).
  */
+/*
+ * A relationship an edge label's arrow draws (`data-merged-into`) paints nothing of its own over the arrow, so the
+ * arrow is painted once; ringed (hovered, selected or focused), its line and head are drawn, over the arrow.
+ */
+:is(.graph-link, .graph-link-raised, .graph-link-head)[data-merged-into]:not(
+    [data-projections-ring-hover],
+    [data-projections-ring-selected],
+    [data-projections-ring-focus]
+  )
+  :is(.graph-edge, .graph-arrowhead) {
+  visibility: hidden;
+}
 .pk-edge-labels {
   /* Decoration over the lines: the pointer reaches the relationship under a label. */
   pointer-events: none;

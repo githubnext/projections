@@ -9,6 +9,8 @@ import {
   type PlacedEdgeLabel,
 } from '../../graph-canvas/edge-label-placement.js'
 import {cardBox, drawnEdge, edgeEnd} from '../../graph-canvas/edges.js'
+import {crossedCards} from '../../surfaces.js'
+import {obstacleOpacity} from '../../constants.js'
 import {cardBorderOutset, type BorderWidths} from '../../border.js'
 import {interpolateSpline, type Spline} from '../../splines.js'
 import type {GraphTransition, TransitionBlock, TransitionNode} from '../../graph-transition.js'
@@ -75,7 +77,11 @@ function weightedRoute(routes: readonly {points: Spline; weight: number}[]): Spl
   return route
 }
 
-/** A label's relationships drawn as one arrow: the carrier on their route, and the others on it too, under it. */
+/**
+ * A label's relationships drawn as one arrow: the carrier on their route, and the others on it too, under it. None when
+ * that route would cross a card their own routes go round (routes round opposite sides of a card average through it):
+ * they keep their own routes, as a label with no room does.
+ */
 function mergedLinks(label: EdgeLabel, byKey: ReadonlyMap<string, DrawnLink>, context: LabelContext): DrawnLink[] {
   const {nodeById, blockOf} = context
   const link = byKey.get(label.key)
@@ -84,6 +90,10 @@ function mergedLinks(label: EdgeLabel, byKey: ReadonlyMap<string, DrawnLink>, co
   const members = label.members.flatMap(member => byKey.get(member) ?? [])
   const points = weightedRoute(members.map(member => ({points: member.edge.points, weight: member.edge.opacity})))
   if (!link || !from || !to || !points) return []
+  const crossed = new Set(members.flatMap(member => member.crosses))
+  const obstacles = context.nodes.filter(node => !node.group && node.opacity > obstacleOpacity)
+  const crosses = crossedCards(points, obstacles, [from.id, to.id])
+  if (crosses.some(card => !crossed.has(card))) return []
   const ends = [edgeEnd(from, blockOf.get(from.id)), edgeEnd(to, blockOf.get(to.id))] as const
   const arrow = drawnEdge({points}, ...ends, cardBorderOutset(context.borders))
   // The arrow is as present as its most present relationship, so one leaving never fades one that stays, and as
@@ -98,6 +108,7 @@ function mergedLinks(label: EdgeLabel, byKey: ReadonlyMap<string, DrawnLink>, co
     // Its tooltip and accessible name name every relationship it draws.
     name: members.map(member => member.name).join('; '),
     arrow,
+    crosses,
     members: members.map(member => ({id: member.edge.id, name: member.name})),
   }
   // Each other relationship keeps its own element on the route, so its selection, hover and annotations find it.
@@ -158,6 +169,12 @@ export function labelLinks(links: readonly DrawnLink[], context: LabelContext): 
   for (;;) {
     const merging = labels.filter(label => !unmerged.has(label.key))
     const groups = merging.map(label => mergedLinks(label, byKey, context))
+    // A label that can't be drawn as one arrow keeps its relationships' own routes, as one with no room does.
+    const apart = merging.filter((_, index) => (groups[index] ?? []).length === 0)
+    if (apart.length) {
+      for (const label of apart) unmerged.add(label.key)
+      continue
+    }
     // The relationships drawn as one arrow, which their own routes give way to.
     const replaced = new Set(groups.flat().map(link => link.edge.key))
     const merged = groups.flat()

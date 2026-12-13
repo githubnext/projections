@@ -160,6 +160,7 @@ test('two relationships drawn as one arrow keep their own routes when its label 
       emphasis: 0,
       change: 'modified',
       paint: {},
+      crosses: [],
     }
   }
   const links = [link('r', 'references', 95), {...link('w', 'waits-for', 105), emphasis: 0.5, paint: {stroke: 'wait'}}]
@@ -191,4 +192,14 @@ test('two relationships drawn as one arrow keep their own routes when its label 
     ['r'],
   )
   assert.deepEqual(apart.links, links)
+  // Routes round opposite sides of a card between them would average through it: they keep their own.
+  const between = node('between', 225)
+  const around = [link('r', 'references', 30), link('w', 'waits-for', 170)]
+  const cards = [web, api, between]
+  const kept = labelLinks(around, {...canvas, nodes: cards, nodeById: new Map(cards.map(each => [each.id, each]))})
+  assert.deepEqual(kept.links, around)
+  assert.deepEqual(
+    kept.hidden.map(left => left.key),
+    ['r'],
+  )
 })

@@ -74,7 +74,7 @@ export function GraphFooter(props: {
         </div>
       )}
       {picked && (
-        <div className="shared-routes">
+        <div className="shared-routes picked-routes">
           <ul className="shared-routes-list" aria-label="Relationships drawn as one arrow">
             {picked.map(member => (
               <li key={member.id}>

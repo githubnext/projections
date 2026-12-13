@@ -1,7 +1,8 @@
 // The comment command's sticky comment, and the checks it makes of the index the compare command wrote before it
 // trusts any of it. Repository text is escaped; the body fits GitHub's limit. No dependencies.
 import {commentLimit, commitSha, htmlText, markdownCode, markdownText, projectionId} from '../lib.mjs'
-import {htmlName, imageName, maxBaseRuns, maxChangeText, maxNoteText, maxNotes, themes} from './lib.mjs'
+import {invalidBaseField} from './base-state.mjs'
+import {htmlName, imageName, maxChangeText, maxNoteText, maxNotes, themes} from './lib.mjs'
 
 /** Starts the sticky comment, so a later run finds and updates it; the Action's own `comment` input uses another. */
 export const comparisonMarker = '<!-- projections:pull-request-comparison -->'
@@ -40,15 +41,8 @@ export function checkIndex(index) {
   const id = value => Number.isSafeInteger(value) && value > 0
   if (!id(index.head.run) || (index.base.run !== undefined && !id(index.base.run))) fail('a run ID is invalid')
   if (typeof index.base.ref !== 'string' || !index.base.ref) fail('no base branch')
-  // What a base that wasn't compared may add, each only as it should be.
-  const baseFields = {
-    pending: value => value === true,
-    finished: value => Array.isArray(value) && value.length <= maxBaseRuns && value.every(id),
-    moved: value => commitSha.test(String(value)) && Boolean(index.base.missing),
-  }
-  for (const [field, valid] of Object.entries(baseFields)) {
-    if (index.base[field] !== undefined && !valid(index.base[field])) fail(`base.${field} is invalid`)
-  }
+  const invalid = invalidBaseField(index.base)
+  if (invalid) fail(`base.${invalid} is invalid`)
   if (!Array.isArray(index.projections) || index.projections.length > maxIndexed) fail('no projections')
   for (const projection of index.projections) {
     if (!projectionId.test(projection?.id ?? '')) fail('a projection ID is invalid')

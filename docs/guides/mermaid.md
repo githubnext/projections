@@ -372,15 +372,19 @@ step with each push, with the renderers' images.
 
 - **Nothing folds or moves.** There's no Changes or All scope, no selection, no
   side-by-side, swipe or staged animation: just the one picture.
-- **Large changes get hard to read.** The node limit keeps the text bounded, but
-  dozens of nodes and crossing arrows are still hard to follow, and the
+- **Large changes get hard to read.** The node limit bounds how many nodes there
+  are, but dozens of nodes and crossing arrows are still hard to follow, and the
   neighbours of one busy item can take most of it. Lower `maxNodes` for a
   tighter picture, or draw only what you need.
 - **Graphs only.** The script reads entities and relationships; a treemap,
   metrics, an API or a database schema needs its own drawing, or the renderer.
 - **Field changes are text.** A modified item lists each changed field's old and
   new value as plain text, without the formatting a renderer gives a version,
-  size or duration.
+  size or duration. A merge names the items it merged, by label and ID, but not
+  their fields.
+- **Comments have a size limit.** GitHub refuses a comment body over its maximum
+  length, and long labels or data values on 24 nodes can reach it: shorten them
+  in the script, or lower `maxNodes`.
 
 The interactive view is always there for the same document:
 `projections view show --document services.comparison.json --open` opens it in

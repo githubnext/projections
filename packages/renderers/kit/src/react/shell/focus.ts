@@ -3,7 +3,7 @@ import {useCallback, useEffect, useMemo, useState, type RefObject} from 'react'
 import type {FilterPayload} from '@githubnext/projections-renderer-sdk/protocol'
 import {afterPaint} from '@githubnext/projections-renderer-sdk/client'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
-import {placedAttribute} from '../../focus.js'
+import {opensFocusAttribute, placedAttribute} from '../../focus.js'
 import {layoutFilter} from '../../scope-filter.js'
 
 /**
@@ -26,20 +26,32 @@ export function useHostFilter(message: FilterPayload | undefined): FilterPayload
  * Whether the picture draws the item a focus request names (`id`), as its renderer tells its host
  * (`DrawnSize.focused`): an element of it (`data-entity-id`), or of a fold that presents it (`data-entity-aliases`), or
  * of one of `containers` (`focusContainers`), which the opening view opens on instead, is shown in the page under
- * `root` (`shows`). It reads what was drawn, after every cap, scope and filter a renderer applies, rather than what the
- * model holds.
+ * `root` (`shows`) where the view opens on it (`opensOn`). It reads what was drawn, after every cap, scope and filter a
+ * renderer applies, rather than what the model holds. Undefined when it is drawn only where the view may not show it.
  */
 export function drawsFocus(
   root: ParentNode | null,
   id: string,
   containers: readonly string[],
   shows: (element: Element) => boolean = shown,
-): boolean {
+): boolean | undefined {
   if (!root) return false
   const wanted = new Set([id, ...containers])
-  return [...root.querySelectorAll('[data-entity-id]')].some(
+  const drawn = [...root.querySelectorAll('[data-entity-id]')].filter(
     item => (wanted.has(item.getAttribute('data-entity-id') ?? '') || aliasesOf(item).some(alias => wanted.has(alias))) && shows(item),
   )
+  if (drawn.some(opensOn)) return true
+  // Drawn only where a renderer places its own view without opening it on the item: maybe out of view, so unsaid.
+  return drawn.length ? undefined : false
+}
+
+/**
+ * Whether the view opens on an element drawn for the focused item: one the shell reveals (outside any container that
+ * places its own view, `placedAttribute`), or one in a container whose renderer opens on the item (`opensFocusAttribute`).
+ */
+function opensOn(element: Element): boolean {
+  const placed = element.closest(`[${placedAttribute}]`)
+  return !placed || placed.hasAttribute(opensFocusAttribute)
 }
 
 /**

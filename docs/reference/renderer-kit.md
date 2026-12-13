@@ -3800,6 +3800,16 @@ The zoom multiple a stage fitted at `fit` opens at, given the scale `floor` at w
 `openingFloorPx` (see `useOpeningFloor`; 0 when unknown): 1 (fitted) when the fit draws text at least that large,
 else the multiple that brings it there.
 
+### `opensFocusAttribute`
+
+```ts
+opensFocusAttribute: "data-projections-opens-focus"
+```
+
+Marks such a container (`placedAttribute`) whose renderer opens its view on the item the host's focus names
+(`RendererFocus.id`), as the graph canvas does: what it draws of the item counts as opened on (`drawsFocus`). An
+item drawn in a placed container without it may lie out of view, so the picture doesn't say it opened on it.
+
 ### `orderAttributes`
 
 ```ts

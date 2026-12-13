@@ -105,7 +105,12 @@ test('an item the picture may not draw on its own opens on what holds it, neares
   assert.deepEqual(focusContainers(evals, 'tool:other'), [])
   // The picture opens on an item it draws, or one a fold or a container it draws presents; not on an ID it draws
   // nothing of (mistyped, or left out by a cap or the Changes scope).
-  const element = (id, aliases) => ({getAttribute: name => (name === 'data-entity-id' ? id : (aliases ?? null))})
+  const element = (id, aliases, placed = null) => ({
+    getAttribute: name => (name === 'data-entity-id' ? id : (aliases ?? null)),
+    closest: () => placed,
+  })
+  // A container that places its own view, opening on the focused item or not.
+  const placedBy = opens => ({hasAttribute: name => opens && name === 'data-projections-opens-focus'})
   const page = elements => ({querySelectorAll: () => elements})
   const drawn = page([element('uses'), element('fold', JSON.stringify(['tool:other'])), element('eval:merge')])
   const all = () => true
@@ -115,6 +120,9 @@ test('an item the picture may not draw on its own opens on what holds it, neares
   assert.equal(drawsFocus(drawn, 'does-not-exist', [], all), false)
   assert.equal(drawsFocus(page([element('uses')]), 'tool:other', [], all), false)
   assert.equal(drawsFocus(null, 'uses', []), false)
+  // Drawn where a renderer places its own view: opened on only where that renderer opens on the item, else unsaid.
+  assert.equal(drawsFocus(page([element('uses', null, placedBy(true))]), 'uses', [], all), true)
+  assert.equal(drawsFocus(page([element('uses', null, placedBy(false))]), 'uses', [], all), undefined)
   // An element kept but not shown (a removed row faded out at After) isn't drawn.
   assert.equal(
     drawsFocus(drawn, 'uses', [], () => false),

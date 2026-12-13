@@ -1,4 +1,5 @@
 // The graph drawn for one laid-out transition.
+import {opensFocusAttribute} from '../../focus.js'
 import {useMemo, useRef, useState, type CSSProperties} from 'react'
 import {entityLabels, keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererFocus} from '@githubnext/projections-renderer-sdk/protocol'
@@ -141,6 +142,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
         <div
           className="graph-scroll pk-dot-grid"
           data-projections-scroll="graph"
+          {...(request?.id === undefined ? {} : {[opensFocusAttribute]: ''})}
           role="region"
           aria-label="Scrollable graph"
           tabIndex={0}

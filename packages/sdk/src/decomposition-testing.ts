@@ -11,6 +11,7 @@ export interface Composition {
   readonly added: readonly string[]
 }
 
+/** Fresh built-in and extended runs to compare for conformance. */
 export interface ComposeOptions {
   /** Each callback must perform a fresh analysis and run. */
   readonly builtIn: () => Extraction | Promise<Extraction>

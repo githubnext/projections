@@ -1,5 +1,6 @@
 /** JSON values accepted by the extraction protocol. */
 export type Json = null | boolean | number | string | Json[] | {[key: string]: Json}
+/** JSON object data carried by an entity or relationship. */
 export type Data = {[key: string]: Json}
 
 /** Canonical JSON, rejecting values the extraction protocol cannot represent. */

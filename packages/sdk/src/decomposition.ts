@@ -21,6 +21,7 @@ export class Namespace {
   }
 }
 
+/** A typed entity drawn by an extractor pass. */
 export interface Node<T extends object = Data> extends Pick<Entity, 'evidence' | 'confidence' | 'previousIds'> {
   readonly id: string
   readonly kind: string
@@ -28,6 +29,7 @@ export interface Node<T extends object = Data> extends Pick<Entity, 'evidence' |
   readonly data?: T
 }
 
+/** A typed relationship before its deterministic ID is assigned. */
 export interface Edge<T extends object = Data> extends Pick<Entity, 'evidence' | 'confidence' | 'previousIds'> {
   readonly kind: string
   readonly from: string
@@ -35,6 +37,7 @@ export interface Edge<T extends object = Data> extends Pick<Entity, 'evidence' |
   readonly data?: T
 }
 
+/** A typed relationship with its deterministic ID. */
 export interface Relationship<T extends object = Data> extends Edge<T> {
   readonly id: string
 }
@@ -181,6 +184,7 @@ export class Flow<Analysis, Step = never> {
   }
 }
 
+/** A named operation over the shared flow, run in composition order. */
 export interface Pass<Analysis, Step = never> {
   readonly name: string
   run(flow: Flow<Analysis, Step>): void | Promise<void>
